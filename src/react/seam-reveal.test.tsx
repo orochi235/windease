@@ -1,7 +1,7 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { Suspense, use } from 'react';
 import { createPortal } from 'react-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { type Affordance, stripStrategy } from '../index.js';
 import { asNodeId } from '../node.js';
@@ -93,6 +93,25 @@ const up = (el: HTMLElement, x: number, y = 0) =>
   fireEvent.pointerUp(el, { pointerId: 1, clientX: x, clientY: y });
 const armed = (el: HTMLElement) => el.getAttribute('data-reveal-armed');
 const stateOf = (store: Store, id: typeof SIDE) => store.getNode(id)?.lifecycle.state;
+
+it.each(['release', 'unmount'])(
+  'keeps the browser from dragging or selecting text under a held reveal, until %s',
+  (end) => {
+    const { container, handle } = mount(seed(['side']), 'side');
+    const text = document.body.appendChild(document.createElement('p'));
+    onTestFinished(() => text.remove());
+    const starts = (type: string) =>
+      text.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+    down(handle);
+    expect(starts('dragstart')).toBe(false);
+    expect(starts('selectstart')).toBe(false);
+    if (end === 'release') up(handle, 0);
+    else cleanup();
+    expect(container.isConnected).toBe(end === 'release');
+    expect(starts('dragstart')).toBe(true);
+    expect(starts('selectstart')).toBe(true);
+  },
+);
 
 it('leaves a covered reveal as a keyboard action', () => {
   const store = seed(['editor']);
