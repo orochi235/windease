@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Controlled source callbacks receive the destination order and cell written by a store-owned destination.
+
 - Torn tabs land at the pointer’s local position when a preview moves the receiving container.
 
 - Replacing a drop target’s bounds also replaces its inherited frame and clips.

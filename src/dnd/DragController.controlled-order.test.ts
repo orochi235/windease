@@ -181,7 +181,11 @@ describe('controlled child order', () => {
     engine.drop();
     expect(from).toHaveBeenCalledExactlyOnceWith(
       ['a', 'c'],
-      expect.objectContaining({ toOrder: ['b', 'x', 'y'] }),
+      expect.objectContaining({ toOrder: ['y', 'x', 'b'], cell: { col: 0, row: 0 } }),
+    );
+    expect(to).toHaveBeenLastCalledWith(
+      ['b', 'x', 'y'],
+      expect.objectContaining({ toOrder: ['b', 'x', 'y'], insertIndex: 0 }),
     );
     expect(shown).toEqual(cells(s.truth));
     expect(shown?.map(([id]) => id)).toEqual(['y', 'x', 'b']);
