@@ -220,6 +220,22 @@ describe('a container drawn headless', () => {
     },
   );
 
+  it('takes a membership-based measurement with the pane when the source survives', () => {
+    const s = makeStore('custom');
+    s.setHints(A, CONTENT);
+    const { seen, strategy } = recorder();
+    const size = { w: 130, h: 70 };
+
+    floatNode(s, strategy, A, ROOT, {
+      at: { x: 5, y: 5 },
+      naturalSizeOf: (parent, pane) =>
+        s.truth.getParent(pane)?.id === parent && pane === A ? size : undefined,
+    });
+
+    expect(s.truth.getChildren(STACK).map((child) => child.id)).toEqual([B, C]);
+    expect(seen[0]?.incoming?.natural).toEqual(size);
+  });
+
   it('keeps an implicit window position when its cascade moves', () => {
     const s = cascade([A, B]);
     const held = draw(s, desktop).get(B);

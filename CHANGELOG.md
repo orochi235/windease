@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Tears and drag acceptance retain a pane’s measured size when the pane leaves a source container that stays mounted.
+
 - Docking back into the same paged stack keeps the tab on its assigned page.
 
 - Docking in place only selects a pane when it joins the tab layer, and moving authored desktop icons preserves their coordinates.
