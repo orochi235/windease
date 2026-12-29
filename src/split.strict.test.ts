@@ -4,8 +4,10 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
+import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { LayoutStrategy } from './layout-types.js';
@@ -2092,7 +2094,7 @@ describe('a strict flatten judged by the row its parent draws', () => {
     ).toMatchObject({ axis: 'x', needed: 1, available: 0, unit: 'panes' });
   });
 
-  it('refuses a new pane that the row leaves out', () => {
+  it.each([false, true])('refuses a pane the row leaves out, full row=%s', (fullRow) => {
     const lanes: LayoutStrategy<void, string> = {
       name: 'lanes',
       arranges: 'row',
@@ -2108,7 +2110,17 @@ describe('a strict flatten judged by the row its parent draws', () => {
     );
     s.setStrategy(id('z'), 'lanes');
     s.patchPlacement(id('b'), { lane: 1 });
-    expect(split(s, 'b', { w: 400, h: 100 })).toMatchObject({
+    const size = { w: 400, h: 100 };
+    runStrategyForContainer(s, id('z'), size, lanes, undefined);
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size, ...(fullRow && { rowSize: size }) },
+        }),
+      ),
+    ).toMatchObject({
       needed: 2,
       available: 1,
       unit: 'panes',
@@ -2171,5 +2183,212 @@ describe('strict split of a container a host draws', () => {
     });
     expect([...host.layout().placements.keys()]).toEqual(['a', 'b', 'n']);
     host.destroy();
+  });
+});
+
+describe('strict admission against renderer placements', () => {
+  const size = { w: 300, h: 200 };
+  const minSize = { w: 100, h: 50 };
+  const hostFor = (s: Store, strategy: LayoutStrategy<void, string>) => {
+    const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+    host.setViewport(size);
+    return host;
+  };
+
+  it.each(['split', 'splitInto'] as const)('refuses an omitted replacement in %s', (operation) => {
+    const s = seeded({ fill: true });
+    const host = hostFor(s, {
+      ...stripStrategy,
+      layout: (input) =>
+        stripStrategy.layout({ ...input, items: input.items.filter(({ id }) => id !== 'g') }),
+    });
+    expect(host.layout().placements.has(id('b'))).toBe(true);
+    const strict = { size, minSize };
+    const error = catchIt(() => {
+      if (operation === 'split') {
+        s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
+      } else {
+        s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end', strict });
+      }
+    });
+    expect(error).toMatchObject({ code: 'no-space', unit: 'panes' });
+    host.destroy();
+  });
+
+  it('allows wrapping an inactive stack tab', () => {
+    const s = seeded();
+    s.setStrategy(id('z'), 'stack');
+    s.updateContainerConfig(id('z'), { activeId: id('a') });
+    const host = new ContainerHost(s, id('z'), new Map([['stack', stackStrategy as never]]));
+    host.setViewport(size);
+    expect(host.layout().placements.has(id('b'))).toBe(false);
+    s.split(id('b'), {
+      direction: 'y',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size, minSize },
+    });
+    expect(order(s, id('g'))).toEqual(['b', 'n']);
+    host.destroy();
+  });
+
+  it('uses the registered strip when reconfiguring a root', () => {
+    const s = seeded({ fill: true });
+    const host = hostFor(s, {
+      ...stripStrategy,
+      layout: (input) =>
+        stripStrategy.layout({ ...input, container: { ...input.container, w: 200 } }),
+    });
+    expect(
+      catchIt(() =>
+        s.split(id('z'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size, minSize: { w: 120, h: 0 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space' });
+    host.destroy();
+  });
+
+  it('uses the registered grid when reconfiguring a root', () => {
+    const s = seeded();
+    const host = new ContainerHost(
+      s,
+      id('z'),
+      new Map([
+        [
+          'grid',
+          {
+            ...gridStrategy,
+            layout: (input: Parameters<typeof gridStrategy.layout>[0]) =>
+              gridStrategy.layout({ ...input, items: input.items.filter(({ id }) => id !== 'n') }),
+          } as never,
+        ],
+      ]),
+    );
+    host.setViewport(size);
+    expect(() =>
+      s.split(id('z'), { direction: 'grid', into: 2, newIds: [id('n')], strict: { size } }),
+    ).toThrow(NoSpaceError);
+    host.destroy();
+  });
+
+  it('uses the root registry inside a new split column', () => {
+    const s = seeded({ fill: true });
+    const host = hostFor(s, {
+      ...stripStrategy,
+      layout: (input) =>
+        stripStrategy.layout({ ...input, items: input.items.filter(({ id }) => id !== 'n') }),
+    });
+    expect(() =>
+      s.split(id('z'), {
+        direction: 'both',
+        into: [1, 2],
+        groupIds: [id('g'), id('column')],
+        newIds: [id('n')],
+        strict: { size },
+      }),
+    ).toThrow(NoSpaceError);
+    host.destroy();
+  });
+
+  it.each([true, false])('reuses capacity left by a withheld sibling, row size=%s', (sized) => {
+    const s = seeded({ axis: 'x', gap: 0, maxItems: 2, overflowMode: 'unplaced' });
+    s.setHints(id('b'), { minSize: { w: 250, h: 0 } });
+    const host = hostFor(s, stripStrategy);
+    s.split(id('a'), {
+      direction: 'x',
+      newIds: [id('n')],
+      strict: { size, minSize, ...(sized && { rowSize: size }) },
+    });
+    expect(order(s, id('z'))).toEqual(['a', 'n', 'b']);
+    host.destroy();
+  });
+});
+
+describe('strict row retention', () => {
+  const rowSize = { w: 400, h: 200 };
+
+  it('retains drawn siblings that a host filter would remove', () => {
+    const s = seeded({ fill: true });
+    const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]), {
+      includeChild: (node) => node.id !== 'a' || order(s, id('z')).length === 2,
+    });
+    host.setViewport(rowSize);
+    expect(host.layout().placements.has(id('a'))).toBe(true);
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size: rowSize, rowSize },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', unit: 'panes' });
+    host.destroy();
+  });
+
+  it.each(['inset', 'right', 'left'] as const)('ignores a floating palette at %s', (edge) => {
+    const floating = floatingStrategy(stripStrategy);
+    const strategy = {
+      ...floating,
+      layout: (input: Parameters<typeof floating.layout>[0]) => {
+        const result = floating.layout(input);
+        const palette = result.placements.get('a');
+        if (edge !== 'left' || !palette) return result;
+        // A renderer may let its floating layer extend to the left of the viewport.
+        const placements = new Map(result.placements);
+        placements.set('a', { ...palette, x: -15 });
+        return { ...result, placements, overflow: { w: 0, h: 0, ...result.overflow, left: 15 } };
+      },
+    };
+    const build = () => {
+      const s = seeded(
+        { axis: 'x', fill: true, padding: 20, gap: 0 },
+        new Store({ strategies: new Map([['strip', strategy as never]]) }),
+      );
+      s.patchPlacement(id('a'), {
+        floating: true,
+        size: { w: edge === 'right' ? 410 : 100, h: 50 },
+      });
+      s.setContainerState(id('z'), { at: { a: { x: 0, y: 0, anchor: 'top-right' } } });
+      return s;
+    };
+    const split = (s: Store, w: number) =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('n')],
+        strict: { size: rowSize, rowSize, minSize: { w, h: 0 } },
+      });
+    expect(() => split(build(), 100)).not.toThrow();
+    expect(() => split(build(), 190)).toThrow(NoSpaceError);
+  });
+});
+
+describe('grid caps when a split clears an explicit dimension', () => {
+  it.each([
+    ['cols', 'maxCols', false],
+    ['cols', 'maxCols', true],
+    ['rows', 'maxRows', false],
+    ['rows', 'maxRows', true],
+  ] as const)('keeps maxItems after clearing %s with %s, strict=%s', (dimension, cap, checked) => {
+    const s = seeded();
+    const size = { w: 600, h: 400 };
+    s.setStrategy(id('z'), 'grid');
+    s.updateContainerConfig(id('z'), { cols: 2, rows: 2, maxCols: 4, maxRows: 4, maxItems: 8 });
+    s.split(id('z'), {
+      direction: 'grid',
+      into: 2,
+      newIds: [id('n')],
+      config: { [dimension]: undefined },
+      ...(checked && { strict: { size } }),
+    });
+    const config = s.getContainerView(id('z'))?.config;
+    expect(config).toMatchObject({ maxItems: 8, [cap === 'maxCols' ? 'maxRows' : 'maxCols']: 4 });
+    expect(config).not.toHaveProperty(cap);
+    expect(runStrategyForContainer(s, id('z'), size, gridStrategy, undefined).placements.size).toBe(
+      3,
+    );
   });
 });

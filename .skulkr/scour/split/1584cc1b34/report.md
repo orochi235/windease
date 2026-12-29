@@ -1,11 +1,11 @@
 # split: saturation
 
-Repeated blind reviews of the area `split` (7 files, 1166 lines) at the frozen commit
+Repeated blind reviews of the area `split` (8 files, 1166 lines) at the frozen commit
 `1584cc1b34`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.40, or 40 occasions have run.
-Stopped: D2 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report split` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: the next defect would cost about $0.54, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.54. `skulkr ledger report split` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        4 |   2 |       11 |   9 |   1 |       23.0 |   12.0 |    57.9% | $0.50 |    $0.13 |     2.9 |
 |   4 | codex  |        5 |   2 |       13 |   9 |   3 |       23.1 |   10.1 |    38.8% | $0.58 |    $0.16 |     3.1 |
 |   5 | codex  |        7 |   2 |       15 |  10 |   1 |       33.0 |   18.0 |    36.6% | $0.56 |    $0.17 |     2.6 |
+|   6 | codex  |        4 |   4 |       19 |  14 |   1 |       56.9 |   37.9 |    45.4% | $0.44 |    $0.16 |     2.7 |
+|   7 | codex  |        3 |   3 |       22 |  17 |   1 |       80.3 |   58.3 |    50.5% | $0.39 |    $0.16 |     2.7 |
+|   8 | codex  |        5 |   1 |       23 |  14 |   5 |       40.1 |   17.1 |    33.4% | $0.48 |    $0.17 |     2.9 |
+|   9 | codex  |        3 |   0 |       23 |  13 |   4 |       41.8 |   18.8 |    29.4% | $0.49 |    $0.19 |     3.3 |
+|  10 | codex  |        4 |   0 |       23 |  12 |   3 |       44.6 |   21.6 |    25.3% | $0.43 |    $0.21 |     2.8 |
 
 ## Estimates
 
@@ -28,8 +33,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       15 |       33.0 |   18.0 |    36.6% |       – |
-| all sources | Chao2     |         5 |       15 |        5.0 |   18.0 |    36.6% |       – |
+| codex       | Chao2     |         5 |        8 |        8.8 |    0.8 |     7.0% |       – |
+| all sources | Chao2     |        10 |       23 |       10.0 |   21.6 |    25.3% |       – |
 
 ## Defects
 
@@ -52,3 +57,11 @@ Each source's column counts the occasions that found the defect.
 | D13 | Strict flatten runs the built-in strip layout for custom row strategies instead of the strategy's own layout | src/split/fit.ts:238 (rowFlattenShortfall)                                  |     4 |     1 | medium   |
 | D14 | Strict split validates the wrapper's contents even when the parent withholds the wrapper                     | src/split/limits.ts:93 (assertDrawn)                                        |     5 |     1 | medium   |
 | D15 | Supplying rowSize bypasses the cross-axis padding check for a strict flatten                                 | src/split/fit.ts:245 (rowFlattenShortfall)                                  |     5 |     1 | low      |
+| D16 | Strict wrap can commit a group the parent strategy never places                                              | src/split/fit.ts:240 (assertSplitFits)                                      |     6 |     1 | medium   |
+| D17 | Slot-only strict flatten can commit a pane the row strategy always omits                                     | src/split/fit.ts:314 (flattenShortfall)                                     |     6 |     2 | medium   |
+| D18 | Changing grid dimensions can activate a carried cap that makes the grid unrenderable                         | src/split/config.ts:41 (reconfiguredGridPatch)                              |     6 |     3 | medium   |
+| D19 | Strict flatten overlooks a previously drawn sibling removed by the host filter                               | src/split/row.ts:85 (rowFlattenShortfall)                                   |     6 |     3 | medium   |
+| D20 | An unchanged floating pane can block a strict split of the tiled row                                         | src/split/row.ts:100 (rowFlattenShortfall)                                  |     7 |     4 | medium   |
+| D21 | A strict full-row split rejects a capacity slot it can reuse from an already withheld sibling                | src/split/fit.ts:289 (flattenShortfall)                                     |     7 |     2 | medium   |
+| D22 | A strict wrap can commit even when its parent collapses the new wrapper below the requested floor            | src/split/fit.ts:240 (assertSplitFits)                                      |     7 |     1 | medium   |
+| D23 | Strict root reconfiguration can validate against a different strategy than the one the host renders          | src/split/fit.ts:253 (assertSplitFits)                                      |     8 |     3 | medium   |
