@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Custom wrapper ID makers can account for the other wrapper’s reserved ID, and split drops recover when both makers return the same ID.
+
 - Tear placement uses the local viewport dimensions of rotated SVG targets.
 
 - Drop capacity follows actual visible child growth, including redirected arrivals and visibility changes in landing hooks.

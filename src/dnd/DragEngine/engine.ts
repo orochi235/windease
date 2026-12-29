@@ -122,16 +122,13 @@ export class DragEngine {
       readCollapseDrag: () => this.inFlight,
       readWrapperId: (kind, other) => {
         const reserved = this.wrapperIds.get(kind);
-        const custom = kind === 'stack' ? options.makeStackId : options.makeSplitId;
-        if (
-          reserved !== undefined &&
-          (custom || reserved !== other) &&
-          !store.truth.getNode(reserved)
-        )
+        if (reserved !== undefined && reserved !== other && !store.truth.getNode(reserved))
           return reserved;
         const gesture = this.gesture;
         const make = kind === 'stack' ? this.makers.makeStackId : this.makers.makeSplitId;
-        const id = custom ? custom() : make(other);
+        const proposed = other === undefined ? make() : make(other);
+        const id =
+          kind === 'split' && proposed === other ? createIdMaker(store, kind)(other) : proposed;
         if (this.gesture === gesture) this.wrapperIds.set(kind, id);
         return id;
       },

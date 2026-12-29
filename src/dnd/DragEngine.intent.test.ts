@@ -780,6 +780,31 @@ describe('DragEngine — drop intent', () => {
     expect(order(s, 's1')).toEqual([asNodeId('b'), asNodeId('p')]);
   });
 
+  it.each([false, true])(
+    'reserves distinct custom wrapper IDs (honors taken: %s)',
+    (honorsTaken) => {
+      const s = buildStore();
+      const zone = asNodeId('z');
+      const first = asNodeId('custom-1');
+      const other = asNodeId('custom-2');
+      const make = (taken?: NodeId) => (honorsTaken && taken === first ? other : first);
+      s.updateContainerConfig(zone, { drop: { wrap: { strategyId: 'stack' } } });
+      const e = new DragEngine(s, { makeStackId: make, makeSplitId: make });
+      e.addDropTarget(zone, target({ kind: 'split', ontoId: 'b', axis: 'x', edge: 'end' }));
+      const source = asNodeId('p');
+      e.tryBegin(source);
+      e.updateHoverByPoint(50, 50);
+      const preview = e.previewOutcome?.reader;
+      const wrapper = preview?.getParent(source);
+      const split = wrapper && preview?.getParent(wrapper.id);
+      expect(wrapper?.id).toBe(honorsTaken ? other : first);
+      expect(split?.id).toBe(honorsTaken ? first : asNodeId('split-1'));
+      e.drop();
+      expect(s.truth.getParent(source)?.id).toBe(wrapper?.id);
+      expect(s.truth.getParent(wrapper!.id)?.id).toBe(split?.id);
+    },
+  );
+
   it.each(['stack', 'split'] as const)(
     'skips a custom sibling wrapper ID when generating the %s ID',
     (generated) => {

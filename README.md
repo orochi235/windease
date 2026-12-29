@@ -1743,7 +1743,10 @@ config: {
 
 A pane that already has that strategy, such as a whole stack dragged by its
 band, is placed as it is. The wrap is part of the drop's one undo step, and its
-id comes from `makeStackId`. A stack made this way is held to the dropped
+id comes from `makeStackId`. When a split needs two wrappers, custom
+`makeStackId` and `makeSplitId` callbacks can receive the other wrapper's
+reserved ID as an optional argument. If the two IDs still collide, the
+split uses a generated ID. A stack made this way is held to the dropped
 pane's `hints.minSize` plus room for its tab band, so the pane keeps its own minimum.
 
 A stack is itself a drop target, so it would take every drop over it before

@@ -193,14 +193,14 @@ export interface DragEngineOptions {
   /** Id for a container a stack drop creates, or `drop.wrap` puts a
    *  split-dropped pane in. Defaults to `stack-N`, skipping any id the store
    *  already holds. */
-  makeStackId?: () => NodeId;
+  makeStackId?: (taken?: NodeId) => NodeId;
   /** Container config for a stack a drop creates — `headerSize` above all,
    *  since the strip it reserves room for is the host's to draw and its height
    *  is the host's to know. */
   stackConfig?: Record<string, unknown>;
   /** Id for a container a split drop creates. Defaults to `split-N`, skipping
    *  any id the store already holds. */
-  makeSplitId?: () => NodeId;
+  makeSplitId?: (taken?: NodeId) => NodeId;
   /** Container config for the strip a split drop creates, merged over its
    *  default `fill` and over the `reorder`, `touchScroll`, and `drop` it
    *  takes from the container it splits. The split intent always sets `axis`. */
