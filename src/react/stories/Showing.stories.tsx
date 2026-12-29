@@ -23,6 +23,7 @@ import {
   GeometryProvider,
   Provider,
   StrategyRegistryProvider,
+  useStack,
 } from '../index.js';
 import '../styles.css';
 import './capabilities.css';
@@ -110,6 +111,21 @@ function Readout({ store }: { store: Store }) {
   );
 }
 
+function SwitchTab() {
+  const { tabs, activeId, activate } = useStack(TABS);
+  const nextTab = () => {
+    if (tabs.length < 2) return;
+    const index = tabs.findIndex(({ id }) => id === activeId);
+    const next = tabs[(index + 1) % tabs.length];
+    if (next) activate(next.id);
+  };
+  return (
+    <button type="button" onClick={nextTab}>
+      Switch tab
+    </button>
+  );
+}
+
 /**
  * A stack, a paged grid, and a dock that collapses while it is empty. The arrow
  * keys, the pane that takes focus when one closes, and a drag all skip the same
@@ -150,13 +166,6 @@ export const StackPagesAndDock: Story = () => {
     const id = store.truth.focusedId;
     if (id !== null) store.unregisterNode(id);
   };
-  const nextTab = () => {
-    const config = store.truth.getNode(TABS)?.container?.config as
-      | { activeId?: string }
-      | undefined;
-    const next = store.truth.getChildren(TABS).find((tab) => tab.id !== config?.activeId);
-    if (next) store.setActiveChild(TABS, next.id);
-  };
 
   return (
     <Provider store={store}>
@@ -165,9 +174,7 @@ export const StackPagesAndDock: Story = () => {
           <GeometryProvider>
             <FocusProvider>
               <div className="cap-bar">
-                <button type="button" onClick={nextTab}>
-                  Switch tab
-                </button>
+                <SwitchTab />
                 <button type="button" onClick={closeFocused}>
                   Close focused pane
                 </button>
