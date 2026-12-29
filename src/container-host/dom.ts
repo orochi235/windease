@@ -541,10 +541,7 @@ export function observePointer(
   win?.addEventListener('blur', clear);
   // A detached element's own scroll events do not reach its owner document.
   const sample = () => sampleScroll(s, dom);
-  const doc = el.ownerDocument;
-  const page = doc?.scrollingElement === el;
-  const scrollTarget = page ? doc : el;
-  scrollTarget.addEventListener('scroll', sample, { passive: true });
+  el.addEventListener('scroll', sample, { passive: true });
   el.addEventListener('pointermove', move, true);
   el.addEventListener('pointerenter', enter);
   el.addEventListener('pointerleave', leave);
@@ -552,7 +549,7 @@ export function observePointer(
   const off = () => {
     stopWatching();
     win?.removeEventListener('blur', clear);
-    scrollTarget.removeEventListener('scroll', sample);
+    el.removeEventListener('scroll', sample);
     el.removeEventListener('pointermove', move, true);
     el.removeEventListener('pointerenter', enter);
     el.removeEventListener('pointerleave', leave);
