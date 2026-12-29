@@ -42,7 +42,7 @@ export class DropTrials {
       keep = () => true,
     }: { naturalSizeOf?: DragEngineOptions['naturalSizeOf']; keep?: () => boolean } = {},
   ): DropTrial {
-    const version = coreOf(this.store).version;
+    const { version, locksSuspended } = coreOf(this.store);
     if (version !== this.#version) {
       this.clear();
       this.#version = version;
@@ -53,6 +53,7 @@ export class DropTrials {
     if (plan.kind === 'tear') return { outcome: run(measure), plan, inputs: [] };
     const scene = typeof scope === 'string' ? [scope] : scope;
     const key = JSON.stringify([
+      locksSuspended !== 0,
       [...scene, naturalSizeOf].map(this.#keyPart),
       planParts(plan).map(this.#keyPart),
     ]);

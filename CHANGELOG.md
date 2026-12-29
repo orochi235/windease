@@ -8,6 +8,24 @@ section below.
 
 ## Unreleased
 
+- A dragged sticky heading keeps its frozen drop slot over the scrolling panes beneath it.
+
+- Docking previews recheck admission when locks are suspended or restored.
+
+- Stack drops dock floating panes when the wrapped stack enables tearing in its inner options.
+
+- Controlled source callbacks receive the destination order and cell written by a store-owned destination.
+
+- Torn tabs land at the pointer’s local position when a preview moves the receiving container.
+
+- Replacing a drop target’s bounds also replaces its inherited frame and clips.
+
+- Auto-scroll follows the scrolling box when its drop target stays fixed or disappears from the resting layout.
+
+- Displaced drop targets that supply clips without a frame remain hittable within their bounds.
+
+- Hit testing follows the parent still drawing a drop target during a throttled move.
+
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 
 - Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.

@@ -1,6 +1,7 @@
 import { describe, expect, it, type Mock, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, type ScreenRectInput, Store } from '../index.js';
 import { onScreen } from '../space.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import type { DropTarget } from './DragEngine/index.js';
 import { DragEngine } from './DragEngine/index.js';
 import type { TargetClip } from './DragEngine/types.js';
@@ -12,8 +13,7 @@ const [OUTER, MIDDLE, INNER, HOME, MOVING] = ['outer', 'middle', 'inner', 'home'
 const box = (x: number, y: number, w: number, h: number): ScreenRectInput => ({ x, y, w, h, z: 0 });
 
 /** `middle` in `outer`, and `inner` in `middle`, with a pane to drag from elsewhere. */
-function scene(options?: ConstructorParameters<typeof DragEngine>[1]) {
-  const store = new Store();
+function scene(options?: ConstructorParameters<typeof DragEngine>[1], store = new Store()) {
   const container = { strategyId: 'strip', config: {} };
   store.registerNode(createNode({ id: OUTER, container }));
   store.registerNode(createNode({ id: MIDDLE, parentId: OUTER, container }));
@@ -62,6 +62,30 @@ it('hits a nested target where it belongs, not where a preview has pushed it', (
   engine.cancel();
 });
 
+it('maps a reparented target through the parent still drawing it', () => {
+  const store = new Store({
+    throttle: { notifyMs: 32, dwell: { transit: 100 } },
+    clock: new FakeClock(),
+  });
+  const { engine, hoverAt } = scene(undefined, store);
+  store.flushNow();
+  engine.addDropTarget(OUTER, { bounds: () => null, ...pushing(100) });
+  engine.addDropTarget(HOME, { bounds: () => null, ...pushing(20) });
+  engine.addDropTarget(MIDDLE, { bounds: () => box(0, 100, 100, 50) });
+  engine.tryBegin(MOVING);
+  store.moveNode(MIDDLE, HOME);
+  store.truth.getNode(MIDDLE)!.membership!.transit.send('beginClaim');
+  expect(store.getPending(MIDDLE)?.dwellMs).toBe(100);
+  expect(store.published.getParent(MIDDLE)?.id).toBe(OUTER);
+  expect(store.truth.getParent(MIDDLE)?.id).toBe(HOME);
+  expect(hoverAt(50, 25)).toBe(MIDDLE);
+  expect(hoverAt(50, 110)).toBeUndefined();
+  store.flushNow();
+  expect(hoverAt(50, 25)).toBeUndefined();
+  expect(hoverAt(50, 110)).toBe(MIDDLE);
+  engine.cancel();
+});
+
 it('adds up the displacement of every enclosing container', () => {
   const { engine, hoverAt } = scene();
   engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 400), ...pushing(100) });
@@ -88,6 +112,20 @@ it('skips a target only the preview draws', () => {
   engine.addDropTarget(INNER, { bounds: () => box(0, 0, 100, 100), depth: () => 2 });
   engine.tryBegin(MOVING);
   expect(hoverAt(50, 50)).toBe(OUTER);
+  engine.cancel();
+});
+
+it('uses bounds as the frame of a displaced target that leaves frame out', () => {
+  const { engine, hoverAt } = scene();
+  engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 100), ...pushing(80) });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, 80, 100, 50),
+    clips: () => [clipY(0, 40, OUTER)],
+    depth: () => 1,
+  });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 30)).toBe(MIDDLE);
+  expect(hoverAt(50, 45)).toBe(OUTER);
   engine.cancel();
 });
 
@@ -118,6 +156,23 @@ it('leaves out the part of a displaced target something inside its container cli
   engine.tryBegin(MOVING);
   expect(hoverAt(50, 10)).toBe(MIDDLE);
   expect(hoverAt(50, 40)).toBe(OUTER);
+  engine.cancel();
+});
+
+it.each([false, true])('uses the latest bounds layer for a target (displaced: %s)', (displaced) => {
+  const { engine, hoverAt } = scene();
+  const y = displaced ? 80 : 0;
+  engine.addDropTarget(OUTER, { bounds: () => null, ...(displaced ? pushing(y) : {}) });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, y, 100, 50),
+    frame: () => box(0, y, 100, 50),
+    clips: () => [],
+  });
+  const remove = engine.addDropTarget(MIDDLE, { bounds: () => null });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 25)).toBeUndefined();
+  remove();
+  expect(hoverAt(50, 25)).toBe(MIDDLE);
   engine.cancel();
 });
 
@@ -164,6 +219,7 @@ it('commits a tear its own resolver accepts only where the target belongs', () =
   expect(engine.state()?.hover).toMatchObject({ targetId: MIDDLE, tear: true, accepted: true });
   engine.drop();
   expect(store.truth.getParent(MOVING)?.id).toBe(MIDDLE);
+  expect(store.getPlacement(MOVING)).toMatchObject({ x: 50, y: 110 });
 });
 
 it('leaves a target drawn at another point out of the paint order there', () => {
@@ -252,6 +308,45 @@ describe('auto-scroll of a scroller a preview has moved', () => {
     return { ...s, inner, outer };
   }
   const dyOf = (by: Mock<(dx: number, dy: number) => boolean>) => Math.sign(by.mock.lastCall![1]);
+
+  it.each(['fixed target', 'target withheld after a hit'])(
+    'maps the scrolling box through its owner with a %s',
+    (kind) => {
+      const { engine, hoverAt } = scene();
+      const by = vi.fn((_dx: number, _dy: number) => true);
+      const fixed = kind === 'fixed target';
+      let withheld = false;
+      let raw: ReturnType<typeof onScreen>;
+      engine.addDropTarget(OUTER, {
+        bounds: () => null,
+        childPoints: () => (_, point) => {
+          raw = point;
+          return onScreen({ x: point.x, y: point.y + 80 });
+        },
+      });
+      engine.addDropTarget(MIDDLE, {
+        bounds: () => null,
+        childPoints: () => (_, point) => (withheld ? undefined : fixed ? raw : point),
+      });
+      engine.addDropTarget(INNER, {
+        bounds: () => box(0, fixed ? 0 : 80, 100, 240),
+        scroll: { bounds: () => box(0, 80, 100, 200), within: () => MIDDLE, by },
+      });
+      engine.tryBegin(MOVING);
+      expect(hoverAt(50, 195)).toBe(INNER);
+      if (fixed) {
+        expect(by).toHaveBeenCalled();
+        expect(dyOf(by)).toBe(1);
+      } else {
+        by.mockClear();
+        withheld = true;
+        expect(hoverAt(50, 205)).toBeUndefined();
+        expect(by).toHaveBeenCalled();
+        expect(dyOf(by)).toBe(1);
+      }
+      engine.cancel();
+    },
+  );
 
   it('follows the edge the pointer is near where the scroller belongs', () => {
     const { hoverAt, inner } = scrollers();

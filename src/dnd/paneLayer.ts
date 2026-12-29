@@ -3,9 +3,9 @@ import type { StickyInset } from '../layout-types.js';
 /** A box on screen or in layout pixels, as long as the point is in the same. */
 type Box = { x: number; y: number; z: number; w: number; h: number };
 
-/** What a point in a container with sticky panes is over. */
 type StickyGutter = { held: 'x' | 'y'; before: string };
 
+/** What a point in a container with sticky panes is over. */
 export type PaneLayer =
   /** The frontmost pane there. */
   | { pane: string }
@@ -29,16 +29,18 @@ export function paneLayerAt(
 ): PaneLayer | undefined {
   let front: { id: string; z: number; stuck: boolean } | undefined;
   for (const { id, rect } of panes) {
-    if (id === source || !within(rect, point, 'x') || !within(rect, point, 'y')) continue;
+    if (!within(rect, point, 'x') || !within(rect, point, 'y')) continue;
     const stuck = sticky.has(id);
+    if (id === source && !stuck) continue;
     // A sticky pane is drawn over those that scroll beneath it at its own depth.
     if (!front || rect.z > front.z || (rect.z === front.z && (stuck || !front.stuck)))
       front = { id, z: rect.z, stuck };
   }
-  return front ? { pane: front.id } : stickyGutterAt(panes, sticky, point, quarter);
+  if (front && front.id !== source) return { pane: front.id };
+  return stickyGutterAt(panes, sticky, point, quarter);
 }
 
-/** The frozen track holding the point when no pane is under it. */
+/** The frozen track holding the point when no pane but the one in flight is under it. */
 export function stickyGutterAt(
   panes: readonly { id: string; rect: Box }[],
   sticky: ReadonlyMap<string, StickyInset>,

@@ -108,32 +108,41 @@ export function commitControlled(
       : undefined;
   if (!toCommit && !fromCommit && !requestedCommit) return false;
 
-  const order = (id: NodeId) => [...(reader.getNode(id)?.container?.childOrder ?? [])];
+  const order = (id: NodeId, tree = reader) => [...(tree.getNode(id)?.container?.childOrder ?? [])];
   const destinationOrder = order(toParentId);
   const index = redirected
     ? destinationOrder.indexOf(movedId)
     : requestedIndex(store, movedId, toParentId, insertIndex);
-  const settledCell = settled.placement.cell as LayoutCell | undefined;
-  const cell =
-    typeof settledCell?.col === 'number' && typeof settledCell.row === 'number'
-      ? settledCell
-      : undefined;
-  const clearsCell = membership.placement.cell !== undefined && settledCell === undefined;
-  const proposal = (): ChildOrderChange => ({
-    movedId,
-    fromParentId,
-    toParentId,
-    insertIndex: index,
-    ...(fromParentId !== toParentId ? { toOrder: order(toParentId) } : {}),
-    ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
-  });
-  const destinationChange = toCommit && proposal();
-  const sourceChange = fromCommit && proposal();
-  const requestedChange = requestedCommit && proposal();
+  const proposal = (tree: TruthView, landing = settled): ChildOrderChange => {
+    const settledCell = landing.placement.cell as LayoutCell | undefined;
+    const cell =
+      typeof settledCell?.col === 'number' && typeof settledCell.row === 'number'
+        ? settledCell
+        : undefined;
+    const clearsCell = membership.placement.cell !== undefined && settledCell === undefined;
+    return {
+      movedId,
+      fromParentId,
+      toParentId,
+      insertIndex: index,
+      ...(fromParentId !== toParentId ? { toOrder: order(toParentId, tree) } : {}),
+      ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
+    };
+  };
+  const destinationChange = toCommit && proposal(reader);
   const sourceOrder = fromCommit && order(fromParentId);
   const requestedOrder = requestedCommit && order(requestedParentId);
   store.transact(() => {
     if (toCommit && destinationChange) toCommit(destinationOrder, destinationChange);
+    if (!fromCommit && !requestedCommit) return;
+    const committed =
+      toCommit && isStoreOrderCommit(toCommit)
+        ? store.truth.getNode(movedId)?.membership
+        : undefined;
+    const landing = committed?.parentId === toParentId ? committed : undefined;
+    const tree = landing ? store.truth : reader;
+    const sourceChange = fromCommit && proposal(tree, landing);
+    const requestedChange = requestedCommit && proposal(tree, landing);
     if (fromCommit && sourceOrder && sourceChange) fromCommit(sourceOrder, sourceChange);
     if (requestedCommit && requestedOrder && requestedChange)
       requestedCommit(requestedOrder, requestedChange);

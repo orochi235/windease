@@ -124,6 +124,33 @@ describe('live drop admission', () => {
     expect(engine.state()).toBeNull();
   });
 
+  it('docks a float into a new stack whose inner config enables tear', () => {
+    const store = setup('custom-float');
+    const strategy = floatingStrategy(stripStrategy);
+    const stackStrategyWrapped = floatingStrategy(stackStrategy);
+    const engine = new DragEngine(store, {
+      getStrategy: (id) =>
+        (id === 'custom-float'
+          ? strategy
+          : id === 'stack'
+            ? stackStrategyWrapped
+            : undefined) as never,
+      stackConfig: { inner: { tear: 'float' } },
+    });
+    store.patchPlacement(pane, { floating: true });
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    expect(store.truth.getParent(pane)?.container?.childOrder).toEqual([onto, pane]);
+    expect(store.getPlacement(pane)).toEqual({});
+  });
+
   it('stacks a tiled source before a transaction listener changes its placement', () => {
     const store = setup('floating-strip');
     const strategy = floatingStrategy(stripStrategy);

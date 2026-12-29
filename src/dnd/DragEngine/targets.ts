@@ -96,6 +96,11 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
   const merged: Record<string, unknown> = {};
   let cedesWithResolver = false;
   for (const layer of layers) {
+    // A bounds registration owns the geometry of its box.
+    if (layer.bounds !== undefined) {
+      delete merged.frame;
+      delete merged.clips;
+    }
     // Where a drop lands is one question with two forms of answer; a layer
     // that gives either replaces both.
     if (layer.getInsertionIndex || layer.getDropIntent) {
@@ -156,7 +161,8 @@ export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
   const readers = new Map<NodeId, ChildPoints | undefined>();
   const pointIn = (id: NodeId): ScreenPoint | undefined => {
     if (points.has(id)) return points.get(id);
-    const parent = world.store.truth.getNode(id)?.membership?.parentId;
+    const node = world.store.published.getNode(id) ?? world.store.truth.getNode(id);
+    const parent = node?.membership?.parentId;
     let at: ScreenPoint | undefined = point;
     if (parent !== undefined) {
       at = pointIn(parent);
@@ -181,7 +187,7 @@ function displacedFrame(
   point: ScreenPoint,
   pointIn: PointIn,
 ): ScreenRectInput | null {
-  const frame = target.frame?.();
+  const frame = target.frame ? target.frame() : target.bounds();
   if (!frame || !contains(frame, at)) return null;
   const clips = target.clips?.();
   if (!clips) return null;
@@ -200,9 +206,9 @@ export function scrollPoint(
   point: ScreenPoint,
   pointIn: PointIn,
 ): ScreenPoint {
-  const own = pointIn(id) ?? point;
   const scroll = target?.scroll;
-  if (own === point || !scroll?.within) return own;
+  if (!scroll) return point;
+  if (!scroll.within) return pointIn(id) ?? point;
   const pane = scroll.within();
   return (pane === undefined ? undefined : pointIn(pane)) ?? point;
 }
@@ -338,7 +344,7 @@ function readIntent(
     : resolved && { ...resolved };
 }
 
-/** Where a drop on `hit` at `point` would land: a tear, or the intent and
+/** Where a drop on `hit` would land: a tear, or the intent and
  *  seam `target` (the hit's registration, read before any auto-scroll)
  *  reports before any admission trial adjusts the requested seam. */
 export function candidateFor(
@@ -346,13 +352,12 @@ export function candidateFor(
   draggingId: NodeId | undefined,
   hit: Hit,
   target: DropTarget | undefined,
-  point: ScreenPoint,
 ): DropCandidate {
   const intent = hit.resolution
     ? hit.resolution.intent
     : readIntent(world, hit.id, target, hit.point);
   if (intent?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
-    return { targetId: hit.id, tear: true, cursor: point };
+    return { targetId: hit.id, tear: true, cursor: hit.point };
   }
   // An intent that names a seam is the authority on the index too, so the
   // two answers cannot disagree about where the drop lands.

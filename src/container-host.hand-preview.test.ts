@@ -4,12 +4,15 @@ import { ContainerHost } from './container-host/index.js';
 import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
 import { DragEngine } from './dnd/DragEngine/index.js';
 import { tryHandPreview } from './dnd/hand-preview.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
+import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { HostPreview, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
+import { floatNode } from './tear.js';
 import { commitDrop } from './test-utils/drop-outcome.js';
 
 const Z = asNodeId('z');
@@ -71,6 +74,38 @@ function committed(store: Store, host: ContainerHost, preview: HostPreview) {
 }
 
 describe('a preview set by hand', () => {
+  it.each([false, true])(
+    'retries docking when resize locks change (suspended first: %s)',
+    (first) => {
+      const store = scene('stack', { tear: 'float', show: 'all' });
+      const desktop = desktopStrategy();
+      const desk = asNodeId('desk');
+      store.registerNode(
+        createNode({ id: desk, container: { strategyId: 'desktop', config: {} } }),
+      );
+      floatNode(store, desktop as never, A, desk, {
+        at: { x: 10, y: 20 },
+        size: { w: 200, h: 140 },
+      });
+      store.setLock(A, { resize: true });
+      const host = new ContainerHost(
+        store,
+        Z,
+        new Map([
+          ['desktop', desktop as never],
+          ['stack', stackStrategy as never],
+        ]),
+      );
+      host.setViewport(VIEWPORT);
+      host.setPreview({ insertId: A, insertIndex: 0, cursor });
+      const read = () => host.layout().isPreview;
+      const under = (suspended: boolean) => (suspended ? store.withLocksSuspended(read) : read());
+      expect(under(first)).toBe(first);
+      expect(under(!first)).toBe(!first);
+      host.destroy();
+    },
+  );
+
   it('lays out an insert among pins as the commit does', () => {
     const store = scene();
     store.setPinned(B, 1);
