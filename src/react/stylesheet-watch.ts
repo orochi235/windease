@@ -109,6 +109,7 @@ export function watchStyleInputs(
   doc: Document,
   report: (topologyChanged: boolean) => void,
   accepts: (record: MutationRecord) => boolean = () => true,
+  stateEvents: readonly string[] = [],
 ): StylesheetWatch & { settled(): void } {
   const view = doc.defaultView;
   const options = {
@@ -125,6 +126,7 @@ export function watchStyleInputs(
   const hear = (records: MutationRecord[]) => {
     let topologyChanged = false;
     let stylesheetChanged = false;
+    let textChanged = false;
     let attributes: MutationRecord[] | undefined;
     for (const record of records) {
       if (
@@ -135,6 +137,7 @@ export function watchStyleInputs(
         stylesheetChanged = true;
       if (!accepts(record)) continue;
       if (record.type === 'childList') topologyChanged = true;
+      if (record.type === 'characterData') textChanged = true;
       if (record.type === 'attributes') {
         attributes ??= [];
         attributes.push(record);
@@ -142,7 +145,12 @@ export function watchStyleInputs(
           topologyChanged = true;
       }
     }
-    if (topologyChanged || stylesheetChanged || (attributes && changesAttribute(attributes)))
+    if (
+      topologyChanged ||
+      stylesheetChanged ||
+      textChanged ||
+      (attributes && changesAttribute(attributes))
+    )
       read(topologyChanged);
   };
   const changes = view?.MutationObserver && new view.MutationObserver(hear);
@@ -161,18 +169,19 @@ export function watchStyleInputs(
     );
     read(topologyChanged || mayChangeTopology === true);
   };
+  const events = [...CSS_VISIBILITY_EVENTS, ...stateEvents];
   const watched = new Set<Document | ShadowRoot>();
   const listen = (tree: Document | ShadowRoot) => {
     watched.add(tree);
     changes?.observe(tree, options);
     tree.addEventListener('load', onLoad, true);
     tree.addEventListener('slotchange', onSlot, true);
-    for (const type of CSS_VISIBILITY_EVENTS) tree.addEventListener(type, onEffect, true);
+    for (const type of events) tree.addEventListener(type, onEffect, true);
   };
   const unlisten = (tree: Document | ShadowRoot) => {
     tree.removeEventListener('load', onLoad, true);
     tree.removeEventListener('slotchange', onSlot, true);
-    for (const type of CSS_VISIBILITY_EVENTS) tree.removeEventListener(type, onEffect, true);
+    for (const type of events) tree.removeEventListener(type, onEffect, true);
     watched.delete(tree);
   };
   listen(doc);
