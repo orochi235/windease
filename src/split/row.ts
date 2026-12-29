@@ -37,16 +37,22 @@ export function layOutRow(
   inputs: ReturnType<typeof focusLayoutInputs> & {
     strategy: NonNullable<ReturnType<typeof focusLayoutInputs>['strategy']>;
   },
+  atViewport = false,
 ): LaidRow {
   const { strategy, includeChild, pointer } = inputs;
   const inherited = strictContext(store, parent.id);
   const context = {
     ...inherited,
     includeChild,
+    natural: atViewport ? inputs.natural : undefined,
     pointer,
     registry: inputs.registry ?? inherited.registry,
   };
-  const row = layoutRow(store.truth, parent.id, context, { readNatural: strictNatural(strict) });
+  const row = layoutRow(store.truth, parent.id, context, {
+    readNatural: atViewport
+      ? (read, id) => strict.naturalSizes?.get(id) ?? read()
+      : strictNatural(strict),
+  });
   const options = strategyOptions(parent.container?.config);
   const { items } = row;
   const state = containerStateFor(store.truth, parent.id, strategy, { items, options });

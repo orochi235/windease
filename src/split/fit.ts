@@ -99,8 +99,8 @@ function resolveSplitLayout(store: Store, node: Node, builtIn: LayoutStrategy<vo
   return {
     kind: strategy === builtIn ? ('built-in' as const) : ('registered' as const),
     viewport: inputs.viewport,
-    layout: (size: Size, strict: SplitStrict, limits: StrictLimits) =>
-      layOutRow(store, node, size, strict, limits, { ...inputs, strategy }),
+    layout: (size: Size, strict: SplitStrict, limits: StrictLimits, atViewport = false) =>
+      layOutRow(store, node, size, strict, limits, { ...inputs, strategy }, atViewport),
   };
 }
 
@@ -263,10 +263,15 @@ function holderLayout(store: Store, id: NodeId, strict: SplitStrict): LaidRow | 
   if (!holder) return undefined;
   const inputs = focusLayoutInputs(store, holder);
   if (!inputs.viewport || !inputs.strategy) return undefined;
-  return layOutRow(store, holder, inputs.viewport, strict, new Map(), {
-    ...inputs,
-    strategy: inputs.strategy,
-  });
+  return layOutRow(
+    store,
+    holder,
+    inputs.viewport,
+    strict,
+    new Map(),
+    { ...inputs, strategy: inputs.strategy },
+    true,
+  );
 }
 
 export function targetWasDrawn(store: Store, id: NodeId, strict: SplitStrict): boolean | undefined {
@@ -311,11 +316,12 @@ export function strictBefore(
 ): StrictBefore {
   const limits = strictLimits(store, id, input, mode);
   const parent = mode === 'flatten' ? store.truth.getParent(id) : undefined;
-  const inputs = parent && focusLayoutInputs(store, parent);
-  const size = strict.rowSize ?? inputs?.viewport;
+  const resolved = parent && resolveSplitLayout(store, parent, stripStrategy);
+  const rowSize = strict.rowSize;
+  const size = rowSize ?? (resolved?.kind !== 'none' ? resolved?.viewport : undefined);
   const row =
-    parent && size && inputs?.strategy
-      ? layOutRow(store, parent, size, strict, new Map(), { ...inputs, strategy: inputs.strategy })
+    resolved && resolved.kind !== 'none' && size
+      ? resolved.layout(size, strict, new Map(), rowSize === undefined)
       : undefined;
   const arrangement = row && parent && arrangementOf(store.truth, parent);
   return {
@@ -425,7 +431,7 @@ function flattenShortfall(
   const resolved = resolveSplitLayout(store, parent, stripStrategy);
   if (resolved.kind === 'none') return undrawn(axis, capacity);
   const viewport = strict.rowSize ?? resolved.viewport;
-  const after = viewport && resolved.layout(viewport, strict, limits);
+  const after = viewport && resolved.layout(viewport, strict, limits, strict.rowSize === undefined);
   if (!after && resolved.kind === 'built-in' && zoomedOf(parentItems, parentConfig.zoom)) {
     return { axis, needed: capacity, available: 1, unit: 'panes' };
   }

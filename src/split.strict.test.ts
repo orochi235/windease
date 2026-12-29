@@ -2496,3 +2496,29 @@ it.each(['first', 'second'])('uses the settled capacity of the %s column', (colu
   if (column === 'first') expect(error).toBeUndefined();
   else expect(error).toMatchObject({ code: 'no-space', needed: 2, available: 1, unit: 'panes' });
 });
+
+it.each([false, true])('wraps beside measured content, handed sizes=%s', (handed) => {
+  const s = seeded({ axis: 'x', overflowMode: 'unplaced' });
+  s.setHints(id('a'), {
+    minSize: { w: 0, h: 0 },
+    sizing: { w: 'content' },
+    preferredSize: { w: 80, h: 0 },
+  });
+  s.setHints(id('b'), { sizing: { w: 'content' } });
+  const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 100, h: 200 });
+  const naturalSizes = new Map([
+    [id('a'), { w: 20, h: 200 }],
+    [id('b'), { w: 80, h: 200 }],
+  ]);
+  for (const [pane, natural] of naturalSizes) host.setNaturalSize(pane, natural);
+  expect(host.layout().placements.get(id('b'))?.w).toBe(80);
+  s.split(id('b'), {
+    direction: 'y',
+    groupId: id('g'),
+    newIds: [id('n')],
+    strict: { size: { w: 80, h: 200 }, ...(handed && { naturalSizes }) },
+  });
+  expect(host.layout().placements.get(id('g'))?.w).toBe(80);
+  host.destroy();
+});
