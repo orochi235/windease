@@ -627,6 +627,22 @@ describe('seam buries on real-software layouts', () => {
       expect(outliner / properties).toBeCloseTo(200 / (main - 202), 9);
     });
 
+    it.each([undefined, 'parent', 'child'])('retains nested zoom until both zooms clear (%s)', (first) => {
+      const { store, merge } = merging(blender);
+      const zoom = (id: string, target?: string) =>
+        store.updateContainerConfig(asNodeId(id), { zoom: target });
+      if (first) zoom('blender', 'bl-main');
+      zoom('bl-right', 'bl-outliner');
+      merge('bl-viewport');
+      expect(orderOf(store, 'bl-right')).toEqual(['bl-outliner', 'bl-properties']);
+      if (first) {
+        zoom(first === 'parent' ? 'blender' : 'bl-right');
+        expect(orderOf(store, 'bl-right')).toEqual(['bl-outliner', 'bl-properties']);
+      }
+      zoom(first === 'child' ? 'blender' : 'bl-right');
+      expect(orderOf(store, 'bl-right')).toBeUndefined();
+    });
+
     it('keeps a promoted column zoomed until the user unzooms', () => {
       const { store, merge } = merging(blender);
       store.updateContainerConfig(asNodeId('blender'), { zoom: 'bl-main' });

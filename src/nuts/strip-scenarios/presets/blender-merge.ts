@@ -50,7 +50,11 @@ function settleSlot(store: Store, id: NodeId): void {
     const survivor = children[0]!;
     store.unsplit(id, { force: true });
     settleSlot(store, survivor);
-  } else if ((config.axis ?? 'x') === (parentConfig.axis ?? 'x') && parentConfig.zoom !== id) {
+  } else if (
+    (config.axis ?? 'x') === (parentConfig.axis ?? 'x') &&
+    parentConfig.zoom !== id &&
+    !children.some((child) => child === config.zoom)
+  ) {
     flatten(store, node, children, config.axis ?? 'x', config.gap ?? 0);
   }
 }
