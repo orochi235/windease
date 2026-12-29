@@ -147,17 +147,20 @@ describe('every hook is asked about the panes the host draws', () => {
       } as never,
       id('plain'),
       ROOT,
-      undefined,
-    ).admits();
+    ).admits({
+      kind: 'insert',
+      draggingId: id('plain'),
+      targetId: ROOT,
+      index: undefined,
+      clearCell: false,
+    });
     expect(byId(seen.get('canAccept'))).toEqual(drawn);
   });
 
   it('renameChild', () => {
     const { store, seen, drawn, byId } = recorded();
     store.split(id('plain'), { direction: 'y', newIds: [id('new')], groupId: id('group') });
-    // A split suspends locks, so the nested pane's doesn't reach `nest`.
-    const unlocked = drawn.map(({ lock: _, ...item }) => item);
-    expect(byId(seen.get('renameChild'))).toEqual(unlocked);
+    expect(byId(seen.get('renameChild'))).toEqual(drawn);
   });
 
   it('float.place', () => {

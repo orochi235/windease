@@ -270,6 +270,126 @@
    "at": "2026-12-18T18:33:36.966Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5386852,
+   "minutes": 2.8406166666666666,
+   "at": "2026-12-26T09:47:27.646Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.6834701999999999,
+   "minutes": 3.7447666666666666,
+   "at": "2026-12-26T09:51:13.993Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.5883459,
+   "minutes": 3.6362833333333335,
+   "at": "2026-12-26T09:54:54.951Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5124018,
+   "minutes": 2.8609166666666668,
+   "at": "2026-12-26T09:57:49.075Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.6682673,
+   "minutes": 3.238516666666667,
+   "at": "2026-12-26T10:01:08.986Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.5726178000000001,
+   "minutes": 2.7356,
+   "at": "2026-12-26T10:03:56.394Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.6186783,
+   "minutes": 3.1768333333333336,
+   "at": "2026-12-26T10:07:09.980Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.4531008000000001,
+   "minutes": 2.0210333333333335,
+   "at": "2026-12-26T10:09:13.478Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.46222209999999997,
+   "minutes": 2.2772666666666663,
+   "at": "2026-12-26T10:11:32.767Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.5944592,
+   "minutes": 3.2180666666666666,
+   "at": "2026-12-26T10:14:48.169Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -845,7 +965,8 @@
     11,
     22,
     23,
-    24
+    24,
+    32
    ],
    "sources": {
     "codex": [
@@ -853,7 +974,8 @@
      11,
      22,
      23,
-     24
+     24,
+     32
     ]
    },
    "fix": [
@@ -1856,12 +1978,417 @@
      23
     ]
    }
+  },
+  {
+   "id": "D71",
+   "claim": "Closing a window can strand keyboard focus on the page",
+   "where": "src/react/stories/DesktopControls.stories.tsx:233 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "Focus Notes' title-band move control, then activate its Close button without moving focus, as a programmatic button click does. In Hide or Unregister mode the story removes the focused title-band control along with the window. It skips the handoff because the active element was a move control, so focus falls back to the page even though Reopen notes is now available.",
+   "size": "function",
+   "cause": "focus handoff checks the close button instead of the closing window's focus ownership",
+   "confidence": "sure",
+   "recurs": "D32",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "The empty top of the hand dock covers the bottom of the land row",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:986 (YourHand)",
+   "severity": "medium",
+   "scenario": "On a tall board where the land row is near its designed height, try to grab an upright land at the bottom of its visible face. The hand reserves 216px in the layout, but its pointer-active 216px dock is anchored 22px above the floor. The dock extends past the 6px inter-band gap and the tableau's bottom padding, so its empty upper strip can intercept the press over the bottom of the land card. Only the hand's exposed cards and its own band should intercept table input.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "design",
+   "cause": "the dock's visual clearance also shifts its pointer-active box",
+   "confidence": "likely",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Dragging an aura discards the host's visible tab scroll for the duration of the drag",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:747 (AuraSlot)",
+   "severity": "medium",
+   "scenario": "Attach enough auras to a unit for its tab strip to overflow, scroll right to the last tabs, then drag an aura over the unit. The resting strip unmounts and the live layout starts at the left with no scroll element or carried offset. Tabs that were visible can disappear while the drop index is computed against the newly positioned tabs. The saved offset is applied only when the resting strip comes back.",
+   "fix": [
+    "src/react/stories/exotic-board.css",
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "separate resting and live strips share only the resting strip's scroll restoration",
+   "confidence": "sure",
+   "recurs": "D68",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    28,
+    30,
+    31,
+    34
+   ],
+   "sources": {
+    "codex": [
+     25,
+     28,
+     30,
+     31,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Dragging a window past the top or left shifts the entire overlap desktop",
+   "where": "src/react/stories/DesktopOverlap.stories.tsx:44 (useOverlapStore)",
+   "severity": "medium",
+   "scenario": "Drag Back's title bar left past the desktop edge. Once Back's x becomes negative, the desktop's left margin increases to compensate. Front and Tray move right even though only Back was dragged. The desktop origin and the stationary windows should stay put.",
+   "size": "line",
+   "cause": "unclamped desktop without a scroll binding",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     26,
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/react/stories/DesktopOverlap.stories.tsx"
+   ]
+  },
+  {
+   "id": "D75",
+   "claim": "A crowded live aura row spills onto neighboring cards during a drag",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:755 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Attach twelve auras to one untapped unit, then drag another affordable aura. The resting row scrolls within the card, but the live row has a minimum run of 108 logical pixels before padding, wider than the host's roughly 107-pixel face. The extra tabs paint past the card onto its neighbors and there is no scroller for reaching the end within the host.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "function",
+   "cause": "resting scroll container replaced by an unscrolled live layer",
+   "confidence": "likely",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Reopening a window can send keyboard focus above the visible page",
+   "where": "src/react/stories/DesktopControls.stories.tsx:272 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "In a short story viewport, close Notes and scroll down to its Reopen button. Activate it with Enter while the original title bar is above the viewport. Focus moves to the restored Close button without scrolling, so the keyboard user loses sight of the focused control. The handoff should bring the restored control into view.",
+   "size": "line",
+   "cause": "unconditional scroll suppression during focus handoff",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Keyboard close and reopen lose their focus handoff when the desktop is rendered in a shadow root",
+   "where": "src/react/stories/DesktopControls.stories.tsx:232 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "Mount WindowControls in a shadow root and press Enter on Close notes in hide or unregister mode. The document's active element is the shadow host, so the close handler never schedules focus for Reopen notes. Tabbing to Reopen notes and pressing Enter also fails to return focus to the window, because the check at line 359 reads the document's active element again.",
+   "fix": [
+    "src/react/stories/DesktopControls.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "focus checks read the document instead of the containing shadow root",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "The split-on-drop story cannot scroll to an offscreen pane during a touch drag",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:138 (SplitOnDrop)",
+   "severity": "low",
+   "scenario": "Open the story at the initial scroll position in a 320px-wide touch viewport. Grab Alpha by its header and drag toward Charlie. The fixed 660px stage leaves Charlie offscreen, the grip suppresses touch panning, and the Container has no scroll ref for edge scrolling. The user must cancel the drag and reposition the page before trying again. The stage should fit the viewport or let an active drag scroll it.",
+   "fix": [
+    "src/react/stories/DropOnEdge.stories.tsx",
+    "src/react/stories/drop-on-edge.css"
+   ],
+   "size": "function",
+   "cause": "fixed-width stage without drag scrolling",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "The overlap desktop ignores its declared 440 × 400 size",
+   "where": "src/react/stories/DesktopOverlap.stories.tsx:119 (DropOnTop)",
+   "severity": "medium",
+   "scenario": "Open the story in a host of a different width or one with an auto-height parent → the desktop takes the host's width and resolves its height against the host, while Back, Front and Tray still use the fixed coordinates for the 440 × 400 surface. In an auto-height parent, the absolute-positioned windows contribute no height and the hint can start at the top of the desktop rather than below the tray.",
+   "fix": [
+    "src/react/stories/DesktopOverlap.stories.tsx",
+    "src/react/stories/desktop.css"
+   ],
+   "size": "line",
+   "cause": "Container's inline percentage dimensions override the story's class dimensions",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "The hand's drop outline tracks the placeholder instead of the live dock",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:928 (Band)",
+   "severity": "low",
+   "scenario": "Drag one of your field cards back to your hand → the accepted-drop outline is painted around the placeholder at the bottom of MAIN, while the actual drop dock is positioned 22px above the bottom by .xb-hand-dock. The feedback is offset from the target, leaving a highlighted strip at the bottom where the hand cannot receive a drop.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx",
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "function",
+   "cause": "hover classes are applied to the space reservation instead of the registered drop surface",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    34
+   ],
+   "sources": {
+    "codex": [
+     29,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "A crowded aura row can lose its append drop position",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:730 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Use Draw and the mana pool to attach thirteen auras to one upright unit, then drag another aura to the unit's right edge → the 13th tab's midpoint is at least 108 logical pixels from the left, beyond the 107px-wide card. The live target has no scroller and refuses cursor positions outside its bounds, so the midpoint test always inserts before an existing tab. The resting row scrolls, but it is removed for the duration of the drag.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx",
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "function",
+   "cause": "unscrollable drop target uses midpoints beyond its reachable width",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Canceling an attached-aura drag drops focus from the original tab",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:747 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Focus an aura tab attached to a unit on your field, start dragging that tab, then cancel with Escape. The source unit qualifies as an aura target, so AuraSlot unmounts the focused resting button when the drag starts. On cancellation it mounts a fresh resting button and restores only scrollLeft. Focus does not return to the original tab even though the aura never moved.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "focused tab unmounted during drag",
+   "confidence": "likely",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "A dragged window can cover the Drop on Top instructions",
+   "where": "src/react/stories/DesktopOverlap.stories.tsx:44 (useOverlapStore)",
+   "severity": "low",
+   "scenario": "Drag the Tray's title down past the 400px desktop and release over the instructions. The desktop configuration applies no clamp and its Container has no clipped frame, so the window and its panes cover the instructions. The title should remain inside the demo.",
+   "fix": [
+    "src/react/stories/DesktopOverlap.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "no window drag clamp",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Title bars covered by another window in the overlap demo still receive keyboard focus",
+   "where": "src/react/stories/DesktopOverlap.stories.tsx:123 (DropOnTop)",
+   "severity": "medium",
+   "scenario": "Drag Front to Back's position so the two equal-sized windows coincide, with Front still on top. Tab through the title-bar handles → Back's fully covered handle remains a tab stop, so focus disappears behind Front. Only exposed title-bar handles should be in the tab sequence.",
+   "size": "function",
+   "cause": "unfiltered desktop title-bar affordances",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A touch swipe that starts on a land in the land row starts a card drag instead of scrolling the story",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:437 (makeStore)",
+   "severity": "medium",
+   "scenario": "On a touch device, swipe vertically over a card in Your lands to scroll the story. This band enables whole-card reorder with the default touch behavior, so its card wrapper sets `touch-action: none` and a swipe can start a drag. The same swipe over Your units or Your hand scrolls until the user holds a card to drag it.",
+   "size": "line",
+   "cause": "missing hold-to-drag config on the lands band",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "An aura can be moved from the hand to the field without its mana cost being paid",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:279 (canPlay)",
+   "severity": "medium",
+   "scenario": "Pay to attach an aura to a unit, return the unit with its aura to Your hand, then drag the aura tab directly onto another field unit while the mana pool is empty. The drop accepts and the move listener charges nothing because the aura's immediate parent is a card. Moving that same tab into the hand row before playing it requires mana. Both paths bring the aura out of the hand, so admission and payment should use the source's owning band.",
+   "size": "function",
+   "cause": "admission and payment check the immediate parent instead of the owning band",
+   "confidence": "likely",
+   "recurs": "D5",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Stoplights move ahead of their windows when zooming",
+   "where": "src/react/stories/DesktopControls.stories.tsx:314 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "Click Mail's green light with reduced motion off. The story uses the default 150 ms placement transition for Mail, but its title-band affordances and the story's occlusion filter immediately use the final fullscreen rectangle. The lights jump to the upper left while Mail's title is still moving there, and controls on other windows disappear while those windows are still exposed. The controls and their visibility should follow the painted windows.",
+   "fix": [
+    "src/react/stories/DesktopControls.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "animated windows with unanimated affordance geometry",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Table cards still ease toward a new box on every animation frame of a turn",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:931 (Band)",
+   "severity": "low",
+   "scenario": "Tap a land in a crowded table band. The RAF driver updates its turn and strip footprint each frame. The wrapper rotates to the new angle immediately, while its size and position and the neighboring cards' positions keep restarting the default 150 ms settle transition. The card and its neighbors trail the footprint strip has reserved for the current turn, then continue moving after the turn ends. The band's placement should track the same animation frame as its rotation, as the hand already does.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "settle transitions layered over a frame-driven turn",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1521,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "75412e290bb5ef563b45e4ea9449f8ed9bee6051",
  "fixMoves": [
   {
    "run": 25,
@@ -1903,6 +2430,20 @@
    "after": 21,
    "from": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
    "to": "ab8cd22ca44fa00eb1aef0d95b9f1f4fc5e14411",
+   "changed": true
+  },
+  {
+   "run": 344,
+   "after": 24,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "bf5ff3c1451b5dbcc43d3bcfbf0e7b480f7d2fe8",
+   "changed": true
+  },
+  {
+   "run": 450,
+   "after": 34,
+   "from": "fd78a6aaeee5a6d085ccaf6641d641011c7f1750",
+   "to": "75412e290bb5ef563b45e4ea9449f8ed9bee6051",
    "changed": true
   }
  ],
@@ -1966,6 +2507,12 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 0.974
+  },
+  {
+   "after": 24,
+   "from": "bf5ff3c1451b5dbcc43d3bcfbf0e7b480f7d2fe8",
+   "to": "fd78a6aaeee5a6d085ccaf6641d641011c7f1750",
+   "kept": 1
   }
  ]
 }

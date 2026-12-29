@@ -19,6 +19,7 @@ import {
   stripStrategy,
 } from './index.js';
 import { limitHints } from './layout-node-adapter.js';
+import { captureTrace } from './test-utils/capture-trace.js';
 
 function layoutOf(store: Store, parentId: NodeId, container = { w: 1200, h: 800 }) {
   const node = store.getNode(parentId);
@@ -149,6 +150,56 @@ describe('split slot handoff', () => {
     },
   );
 
+  it.each([
+    { before: { cols: 2, maxCols: 4 }, config: { maxItems: 8 }, dropped: [] },
+    { before: { tracks: { cols: [80, 80] }, maxCols: 4 }, config: { maxItems: 8 }, dropped: [] },
+    { before: { rows: 2, maxRows: 4 }, config: { maxItems: 8 }, dropped: [] },
+    { before: { cols: 2, maxItems: 8 }, config: { maxCols: 4 }, dropped: [] },
+    // Explicit columns leave the rows to the row cap, which does conflict.
+    { before: { cols: 2, maxCols: 4, maxRows: 3 }, config: { maxItems: 8 }, dropped: ['maxRows'] },
+    {
+      before: { cols: 2, maxCols: 4 },
+      config: { cols: undefined, maxItems: 8 },
+      dropped: ['maxCols'],
+    },
+    { before: { maxItems: 8 }, config: { maxCols: 4 }, dropped: ['maxItems'] },
+  ])(
+    'drops only the caps a reconfigured grid cannot hold together: $before with $config',
+    ({ before, config, dropped }) => {
+      const s = seeded();
+      s.showNode(pane);
+      s.setStrategy(root, 'grid');
+      s.updateContainerConfig(root, before);
+      const held = { ...(s.truth.getContainerView(root)?.config as Record<string, unknown>) };
+      s.split(root, { direction: 'grid', into: 2, newIds: [first], config });
+      const expected: Record<string, unknown> = { ...held, ...config };
+      for (const key of dropped) delete expected[key];
+      const after = s.truth.getContainerView(root)?.config as Record<string, unknown>;
+      expect({ ...after }).toEqual(expected);
+      expect(layoutOf(s, root).placements.size).toBe(2);
+    },
+  );
+
+  it.each([
+    ['wraps', pane],
+    ['reconfigures', root],
+  ])('lets config.cols win over cols where a grid split %s, and says so once', (_, target) => {
+    const s = seeded();
+    s.showNode(pane);
+    const trace = captureTrace('store');
+    s.split(target, {
+      direction: 'grid',
+      into: 4,
+      groupId: wrapper,
+      newIds: [first, asNodeId('n2'), asNodeId('n3')],
+      cols: 2,
+      config: { cols: 4 },
+    });
+    const grid = target === pane ? wrapper : root;
+    expect(s.truth.getContainerView(grid)?.config).toMatchObject({ cols: 4 });
+    expect(trace.matching(/config\.cols 4 overrides cols 2/)).toHaveLength(1);
+  });
+
   it('returns a survivor to the default page of its outer slot', () => {
     const s = seeded();
     s.setStrategy(root, 'page');
@@ -172,6 +223,28 @@ describe('split slot handoff', () => {
     expect(s.getPlacement(pane)).not.toHaveProperty('page');
     expect(layout.placements.has(pane)).toBe(true);
   });
+
+  it.each([false, true])(
+    'wraps the only pane of an assigned page, so the new one lands beside it (strict: %s)',
+    (strict) => {
+      const pager = pageStrategy(stripStrategy);
+      const s = new Store({ strategies: new Map([['page', pager as never]]) });
+      s.registerNode(createNode({ id: root, container: { strategyId: 'page', config: {} } }));
+      s.registerNode(createNode({ id: pane, parentId: root, placement: { page: 1 } }));
+      s.showNode(pane);
+      s.setContainerState(root, { page: 1 });
+      const size = { w: 400, h: 100 };
+      s.split(pane, {
+        direction: 'x',
+        groupId: wrapper,
+        newIds: [first],
+        ...(strict ? { strict: { size, rowSize: size } } : {}),
+      });
+      expect(s.getContainerView(root)?.childOrder).toEqual([wrapper]);
+      expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
+      expect(s.getPlacement(wrapper)).toMatchObject({ page: 1 });
+    },
+  );
 
   it('keeps a flattened run in order after a pinned sibling', () => {
     const s = seeded();
@@ -1965,7 +2038,7 @@ describe('Store.split — locks', () => {
 
   // registerNode never checks 'accept', so the case above passes either way.
   // This is the real proof: applyWrap's patchPlacement checks 'resize', which is not in split's own list.
-  it('runs internal calls suspended, so an axis outside the contract does not refuse', () => {
+  it('forces its own steps, so an axis outside the contract does not refuse', () => {
     const store = seeded();
     store.setLock(asNodeId('p1'), { resize: true });
 
@@ -1977,6 +2050,48 @@ describe('Store.split — locks', () => {
 
     expect(store.getContainerView(asNodeId('g'))?.childOrder).toEqual(['p1', 'p2']);
     expect(store.getPlacement(asNodeId('p1')).size).toBeUndefined();
+  });
+
+  it('leaves unrelated locks standing for the strategy hooks a split and an unsplit run', () => {
+    const store = seeded();
+    const [zone, pane, sibling, group] = ['z', 'p1', 'locked', 'g'].map(asNodeId) as [
+      NodeId,
+      NodeId,
+      NodeId,
+      NodeId,
+    ];
+    store.registerNode(createNode({ id: sibling, parentId: zone, lock: { resize: true } }));
+    store.showNode(pane);
+    store.showNode(sibling);
+    const refused: string[] = [];
+    const resizeSibling = (hook: string) => {
+      try {
+        store.patchPlacement(sibling, { size: { w: 50 } });
+      } catch (error) {
+        refused.push(`${hook}: ${(error as { code?: string }).code}`);
+      }
+    };
+    const strategy: LayoutStrategy<unknown, string> = {
+      ...(stripStrategy as unknown as LayoutStrategy<unknown, string>),
+      depart(_id, state) {
+        resizeSibling('depart');
+        return state;
+      },
+      land({ state }) {
+        resizeSibling('land');
+        return state;
+      },
+    };
+    const host = new ContainerHost(store, zone, new Map([['strip', strategy as never]]));
+    store.setContainerState(zone, {});
+
+    store.split(pane, { direction: 'y', groupId: group, newIds: [asNodeId('p2')] });
+    expect(refused).toContain('depart: locked');
+    refused.length = 0;
+    store.unsplit(group);
+    expect(refused).toContain('land: locked');
+    expect(store.truth.getPlacement(sibling)).not.toHaveProperty('size');
+    host.destroy();
   });
 });
 

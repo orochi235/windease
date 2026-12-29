@@ -1,11 +1,11 @@
 # layout.grid_1: saturation
 
-Repeated blind reviews of the area `layout.grid_1` (9 files, 987 lines) at the frozen commit
+Repeated blind reviews of the area `layout.grid_1` (5 files, 987 lines) at the frozen commit
 `4764ad5034`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D97 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report layout.grid_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D107 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.39. `skulkr ledger report layout.grid_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -42,6 +42,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  25 | codex  |        4 |   1 |       79 |  42 |  19 |      123.6 |   44.6 |    27.2% | $0.40 |    $0.13 |     2.0 |
 |  26 | codex  |        3 |   1 |       80 |  43 |  18 |      129.4 |   49.4 |    27.4% | $0.42 |    $0.13 |     2.1 |
 |  27 | codex  |        4 |   0 |       80 |  41 |  19 |      122.6 |   42.6 |    25.4% | $0.36 |    $0.13 |     1.5 |
+|  28 | codex  |        8 |   8 |       88 |  49 |  19 |      148.9 |   60.9 |    29.0% | $0.46 |    $0.13 |     3.6 |
+|  29 | codex  |        8 |   1 |       89 |  43 |  26 |      123.3 |   34.3 |    24.0% | $0.43 |    $0.13 |     2.8 |
+|  30 | codex  |        6 |   1 |       90 |  43 |  23 |      128.9 |   38.9 |    23.3% | $0.45 |    $0.13 |     2.8 |
+|  31 | codex  |        4 |   0 |       90 |  43 |  23 |      128.9 |   38.9 |    22.9% | $0.38 |    $0.14 |     2.1 |
+|  32 | codex  |        5 |   1 |       91 |  44 |  21 |      135.7 |   44.7 |    22.9% | $0.47 |    $0.14 |     3.2 |
 
 ## Estimates
 
@@ -50,8 +55,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         9 |       18 |       32.8 |   14.8 |    26.6% |       – |
-| all sources | Chao2     |        33 |       96 |       27.0 |   39.0 |    21.0% |       – |
+| codex       | Chao2     |         5 |       11 |       12.8 |    1.8 |     7.5% |       – |
+| all sources | Chao2     |        38 |      107 |       32.0 |   41.2 |    19.6% |       – |
 
 ## Defects
 
@@ -83,7 +88,7 @@ Each source's column counts the occasions that found the defect.
 | D22  | Same-grid cell preview changes the compacting tie-break order                                                                                 | src/layout/grid-drop.ts:16 (projectGridDrop)         |     – |     0 | medium   |
 | D23  | In a compact grid, an unpinned explicit cell can take the last slot before a pinned item gets it                                              | src/layout/grid-cells.ts:84 (reserveCells)           |     1 |     1 | medium   |
 | D24  | A flow pin whose span cannot fit leaves a capacity slot empty                                                                                 | src/layout/grid-cells.ts:95 (reserveCells)           |     – |     0 | medium   |
-| D25  | Explicit cells can leave a pinned span with no room even though the pin fits when placed alone                                                | src/layout/grid-cells.ts:102 (reserveCells)          |     – |     0 | medium   |
+| D25  | Explicit cells can leave a pinned span with no room even though the pin fits when placed alone                                                | src/layout/grid-cells.ts:102 (reserveCells)          |    31 |     1 | medium   |
 | D26  | A direct cell preview can drop the arriving child's span                                                                                      | src/layout/grid-drop.ts:19 (projectGridDrop)         |     – |     0 | low      |
 | D27  | Grid packing drops legacy span values from layout items that callers build themselves                                                         | src/layout/grid-cells.ts:39 (clampSpan)              |     – |     0 | low      |
 | D28  | Wide and tall auto-balance choose grid dimensions from children that maxItems already excludes                                                | src/layout/grid/dims.ts:160 (resolveDims)            |     1 |     3 | medium   |
@@ -165,3 +170,14 @@ Each source's column counts the occasions that found the defect.
 | D104 | Compact layout traces a capacity collision as an out-of-bounds stored row                                                                     | src/layout/grid/layout.ts:31 (traceCells)            |    24 |     1 | low      |
 | D105 | Compact admission without a source counts panes gravity has already pushed out                                                                | src/layout/grid/admission.ts:66 (fitsCapacity)       |    25 |     1 | low      |
 | D106 | Between alignment can cull overlapping rows that fit in the viewport                                                                          | src/layout/grid/geometry.ts:102 (alignment)          |    26 |     1 | medium   |
+| D107 | An ordinary unit drop can evict a resident span even when the area check passes                                                               | src/layout/grid/admission.ts:144 (fitsCapacity)      |    28 |     5 | medium   |
+| D108 | Compact admission accepts a drop that pushes a resident out of the last row                                                                   | src/layout/grid/admission.ts:36 (fitsCompactArrival) |    28 |     3 | medium   |
+| D109 | Compact admission ignores an explicit column bound when rows are uncapped                                                                     | src/layout/grid/admission.ts:127 (fitsCapacity)      |    28 |     3 | medium   |
+| D110 | An unplaced explicit span can veto a valid cell drop                                                                                          | src/layout/grid/admission.ts:80 (fitsReservation)    |    28 |     5 | medium   |
+| D111 | Fit orientation sizes a compact grid from flowing panes that the item cap excludes                                                            | src/layout/grid/dims.ts:270 (resolveDims)            |    28 |     3 | medium   |
+| D112 | A rejected overlapping span can set the minimum width of a fitted grid                                                                        | src/layout/grid/dims.ts:202 (fittedCols)             |    28 |     4 | medium   |
+| D113 | Compact flow admission can make room for an arriving unit by dropping a resident span                                                         | src/layout/grid/admission.ts:49 (fitsCompactArrival) |    28 |     2 | medium   |
+| D114 | Reorder admission can approve moving the dragged pane into overflow                                                                           | src/layout/grid/admission.ts:137 (fitsCapacity)      |    28 |     2 | medium   |
+| D115 | Compact admission can count free cells already covered by a feasible span                                                                     | src/layout/grid/admission.ts:51 (fitsCompactArrival) |    29 |     1 | medium   |
+| D116 | Fit orientation scores a fixed-height grid using imaginary row heights                                                                        | src/layout/grid/dims.ts:236 (fittedCols)             |    30 |     1 | medium   |
+| D117 | Compact rows that never place can make the grid wider than needed                                                                             | src/layout/grid/dims.ts:326 (resolveDims)            |    32 |     1 | medium   |

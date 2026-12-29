@@ -119,6 +119,16 @@ test.describe('grid placement.cell — periodic table', () => {
       .toBe(Math.round(h.y));
     await place(page, 'h', 1, 0);
     await expect(notice).toBeVisible();
+    for (const change of [
+      () => page.getByTestId('cell-target').selectOption('he'),
+      () => page.getByTestId('cell-col').fill('2'),
+      () => page.getByTestId('cell-row').fill('1'),
+    ]) {
+      await change();
+      await expect(notice).toHaveCount(0);
+      await place(page, 'h', 1, 0);
+      await expect(notice).toBeVisible();
+    }
     await page.getByTestId('cell-drop').check();
     await expect(notice).toBeVisible();
     await dragOxygenToPeriod2();

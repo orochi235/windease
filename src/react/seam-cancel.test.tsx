@@ -3,9 +3,12 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   captureSeam,
+  createDragLog,
   createNode,
   desktopStrategy,
+  floatingStrategy,
   gridStrategy,
   type LayoutStrategy,
   type Node,
@@ -25,10 +28,34 @@ afterEach(() => {
 
 const Z = asNodeId('z');
 const id = asNodeId;
+const layoutHandle: LayoutStrategy['layout'] = () => ({
+  placements: new Map(),
+  affordances: [
+    { id: 'grow', kind: 'resize-x', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 }, affects: [] },
+  ],
+});
+const stateful: LayoutStrategy = {
+  name: 'stateful',
+  layout: layoutHandle,
+  dispatchAffordance: ({ store, parentId }) => {
+    store.setContainerState(parentId, (store.truth.getContainerState(parentId) as number) + 1);
+  },
+};
 const strategies = {
+  stateful,
+  reducing: { ...stateful, reduce: (state: unknown) => (state as number) + 10 } as LayoutStrategy,
   strip: stripStrategy as never,
   grid: gridStrategy as never,
   desktop: desktopStrategy() as never as LayoutStrategy,
+  floating: floatingStrategy(gridStrategy) as never as LayoutStrategy,
+  counter: {
+    name: 'counter',
+    layout: layoutHandle,
+    dispatchAffordance: ({ store, parentId }) => {
+      const count = store.truth.getNode(parentId)?.container?.config as number;
+      store.updateContainerConfig(parentId, count + 1);
+    },
+  } as LayoutStrategy,
 };
 
 const at = (clientX: number, clientY = 0) => ({
@@ -126,6 +153,17 @@ describe('canceling a resize drag', () => {
     expect(placement(store, 'b')).toEqual({ size: { w: 123 }, mine: 1 });
   });
 
+  it('puts back what the app wrote between two steps of the drag', async () => {
+    const { container, store } = mount('strip', NEIGHBOR, ROW);
+    await drag(container, 'resize-x-a', [[20, 0]]);
+    await act(async () => store.patchPlacement(id('a'), { size: { w: 150 } }));
+    await act(async () => fireEvent.pointerMove(window, at(130, 100)));
+    expect(placement(store, 'a')).not.toEqual({ size: { w: 150 } });
+    await pressEscape();
+    expect(placement(store, 'a')).toEqual({ size: { w: 150 } });
+    expect(placement(store, 'b')).toEqual({ size: { w: 200 } });
+  });
+
   it('keeps the sizes and reports them when a lock taken mid-drag forbids putting them back', async () => {
     const { container, store, heard } = mount('strip', NEIGHBOR, ROW);
     await drag(container, 'resize-x-a', [[20, 0]]);
@@ -217,6 +255,161 @@ describe('canceling a resize drag', () => {
     expect(placement(store, 'a')).toEqual(was);
   });
 
+  describe('with a placement its owner commits', () => {
+    const was = { size: { w: 200 } };
+    /** `answer` is what the owner makes of each proposal, held back until `flush` when `late`. */
+    async function owned(answer: (w: number) => number, late = false) {
+      const store = new Store();
+      const handed: number[] = [];
+      const owed: (() => void)[] = [];
+      let set: (w: number) => void = () => {};
+      function App() {
+        const [w, setW] = useState(200);
+        set = setW;
+        return (
+          <Zone
+            id={Z}
+            strategyId="strip"
+            config={NEIGHBOR}
+            viewport={{ w: 600, h: 200 }}
+            affordances
+          >
+            <Panel
+              id={id('a')}
+              placement={{ size: { w } }}
+              onPlacementChange={(next: Record<string, unknown>) => {
+                const { w: asked } = next.size as { w: number };
+                handed.push(asked);
+                if (late) owed.push(() => setW(answer(asked)));
+                else setW(answer(asked));
+              }}
+            />
+            <Panel id={id('b')} />
+          </Zone>
+        );
+      }
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={strategies}>
+            <App />
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      await act(async () => {});
+      const flush = () =>
+        act(async () => {
+          for (const land of owed.splice(0)) land();
+        });
+      return { store, container, handed, flush, set: (w: number) => act(async () => set(w)) };
+    }
+
+    it.each<[string, (w: number) => number]>([
+      ['as proposed', (w) => w],
+      ['clamped', (w) => Math.min(w, 210)],
+    ])('restores what it committed %s', async (_name, answer) => {
+      const { store, container, handed } = await owned(answer);
+      await drag(container, 'resize-x-a', [
+        [20, 0],
+        [40, 0],
+      ]);
+      expect(placement(store, 'a')).toEqual({ size: { w: answer(handed.at(-1)!) } });
+      await pressEscape();
+      expect(placement(store, 'a')).toEqual(was);
+    });
+
+    it('hands back the old size before it has committed any', async () => {
+      const { store, container, handed, flush } = await owned((w) => w, true);
+      await drag(container, 'resize-x-a', [
+        [20, 0],
+        [40, 0],
+      ]);
+      expect(placement(store, 'a')).toEqual(was);
+      await pressEscape();
+      expect(handed.at(-1)).toBe(200);
+      await flush();
+      expect(placement(store, 'a')).toEqual(was);
+    });
+
+    it('keeps a size set after its answer', async () => {
+      const { store, container, handed, set } = await owned((w) => w);
+      await drag(container, 'resize-x-a', [[20, 0]]);
+      await set(150);
+      const asked = handed.length;
+      await pressEscape();
+      expect(placement(store, 'a')).toEqual({ size: { w: 150 } });
+      expect(handed).toHaveLength(asked);
+    });
+  });
+
+  it.each(['stateful', 'reducing'])(
+    'puts back state the handler wrote straight to the store (%s)',
+    async (strategyId) => {
+      const { container, store, heard } = mount(strategyId, {}, [['a', {}]]);
+      store.setContainerState(Z, 1);
+      const state = () => store.truth.getContainerState(Z);
+      await drag(container, 'grow', [
+        [5, 0],
+        [9, 0],
+      ]);
+      const reached = strategyId === 'reducing' ? 23 : 3;
+      expect(state()).toBe(reached);
+      await pressEscape();
+      expect(state()).toBe(1);
+      expect(heard).toEqual([]);
+
+      await drag(container, 'grow', [
+        [5, 0],
+        [9, 0],
+      ]);
+      await release();
+      expect(state()).toBeGreaterThanOrEqual(reached);
+      expect(heard).toHaveLength(1);
+    },
+  );
+
+  it("puts back a strategy's own number, unless the app changed it", async () => {
+    for (const newer of [undefined, 9]) {
+      const { container, store, unmount } = mount('counter', 1 as never, [['a', {}]]);
+      const config = () => store.truth.getNode(Z)?.container?.config;
+      await drag(container, 'grow', [
+        [5, 0],
+        [9, 0],
+      ]);
+      expect(config()).toBe(3);
+      if (newer !== undefined) await act(async () => store.updateContainerConfig(Z, newer));
+      await pressEscape();
+      expect(config()).toBe(newer ?? 1);
+      unmount();
+    }
+  });
+
+  it.each([
+    ['grid', (config: object) => config],
+    ['floating', (inner: object) => ({ inner })],
+  ])('puts back dragged columns and keeps the rows the app set (%s)', async (strategyId, wrap) => {
+    const cols = [100, 100, '1fr'];
+    const { container, store } = mount(
+      strategyId,
+      wrap({ cols: 3, resizable: true, tracks: { cols } }) as Record<string, unknown>,
+      ['a', 'b', 'c'].map((name) => [name, {}] as const),
+    );
+    const read = () => {
+      const config = store.truth.getNode(Z)?.container?.config as Record<string, unknown>;
+      return ((config.inner ?? config) as { tracks: Record<string, unknown> }).tracks;
+    };
+    await drag(container, 'track-x-0', [[10, 0]]);
+    const dragged = read();
+    expect(dragged.cols).not.toEqual(cols);
+    await act(async () =>
+      store.updateContainerConfig(
+        Z,
+        wrap({ cols: 3, resizable: true, tracks: { ...dragged, rows: [50] } }),
+      ),
+    );
+    await pressEscape();
+    expect(read()).toEqual({ cols, rows: [50] });
+  });
+
   it("restores a workspace root's size", async () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
@@ -258,6 +451,68 @@ describe('restoreSeam', () => {
   const resize = (store: Store, name: string, w: number, force = false) =>
     store.patchPlacement(id(name) as NodeId, { size: { w } }, { force });
 
+  it('undoes only a custom seam’s writes when given the gesture log', () => {
+    const { store } = row();
+    const host = new ContainerHost(store, Z, new Map([['strip', stripStrategy]]));
+    host.setViewport({ w: 800, h: 300 });
+    const handle = host.layout().affordances[0]!;
+    const before = captureSeam(store, handle);
+    const log = createDragLog();
+    host.dispatchAffordance(
+      { affordanceId: handle.id, kind: 'drag', payload: { dx: 30 } },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      log,
+    );
+    expect(placement(store, 'a')).not.toEqual(ROW[0]![1]);
+    resize(store, 'c', 177);
+    expect(restoreSeam(store, before, undefined, log)).toBe(true);
+    expect(placement(store, 'a')).toEqual(ROW[0]![1]);
+    expect(placement(store, 'c')?.size).toEqual({ w: 177 });
+    host.destroy();
+  });
+
+  it('ignores a newly locked root whose size did not change', () => {
+    const store = new Store();
+    for (const name of ['a', 'b']) {
+      store.registerNode(createNode({ id: id(name), kind: 'zone', hints: { size: { w: 100 } } }));
+    }
+    const before = captureSeam(store, { ...seam, affects: ['a', 'b'] });
+    store.setHints(id('a'), { size: { w: 150 } });
+    store.setLock(id('b'), { resize: true });
+    expect(restoreSeam(store, before)).toBe(true);
+    expect(store.truth.getNode(id('a'))?.hints?.size).toEqual({ w: 100 });
+  });
+
+  it.each(['replace', 'move'])('leaves a pane a preceding placement writer can %s', (change) => {
+    const { store, before } = row();
+    const destination = id('other');
+    store.registerNode(
+      createNode({ id: destination, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    resize(store, 'a', 77);
+    resize(store, 'b', 88);
+    expect(
+      restoreSeam(store, before, (pane, patch, options) => {
+        store.patchPlacement(pane, patch, options);
+        if (pane !== id('a')) return;
+        if (change === 'move')
+          store.moveNode(id('b'), destination, undefined, {
+            arrivalPlacement: { size: { w: 60 } },
+          });
+        else {
+          store.unregisterNode(id('b'));
+          store.registerNode(
+            createNode({ id: id('b'), parentId: Z, placement: { size: { w: 60 } } }),
+          );
+        }
+      }),
+    ).toBe(true);
+    expect(placement(store, 'b')?.size).toEqual({ w: 60 });
+  });
+
   it('puts back every captured size, and removes one that was not there', () => {
     const { store, before } = row();
     for (const name of ['a', 'b', 'c']) resize(store, name, 77);
@@ -281,6 +536,7 @@ describe('restoreSeam', () => {
     store.setLock(id('b'), { resize: true });
     const before = captureSeam(store, { ...seam, affects: ['a'] });
     resize(store, 'b', 150, true);
+    store.setLock(id('b'), { resize: true, hide: true });
     expect(restoreSeam(store, before)).toBe(true);
     expect(placement(store, 'b')).toEqual({ size: { w: 200 } });
   });

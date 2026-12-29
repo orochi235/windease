@@ -80,6 +80,19 @@ test.describe('stack tab band', () => {
     expect((await settledBox(body(page, 'extra-1'))).h).toBeGreaterThanOrEqual(70);
   });
 
+  test('switching a large strip to stacked side bars leaves the body its full width', async ({
+    page,
+  }) => {
+    await open(page, 'strip', 'left');
+    const add = page.getByTestId('add-pane');
+    for (let i = 0; i < 19; i++) await add.click();
+    await page.getByTestId('addon-control').click();
+    await page.locator('input[name="tabs"][value="stacked"]').check();
+    await page.getByRole('button', { name: 'Close modal' }).click();
+    await expect(page.getByTestId('ts-band').getByRole('tab')).toHaveCount(22);
+    expect((await settledBox(body(page, 'editor'))).w).toBeCloseTo(120, 1);
+  });
+
   test('clicking a stacked title bar shows its pane', async ({ page }) => {
     await open(page, 'stacked', 'bottom');
     await tab(page, 'console').click();

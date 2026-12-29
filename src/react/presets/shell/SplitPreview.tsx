@@ -1,6 +1,5 @@
 import type { Affordance, ContainerLayout, Node, NodeId } from '../../../index.js';
-import { controlLayer, type placedPaint } from '../../../paint-rank.js';
-import { childAffordanceOwner } from '../../affordance-hit.js';
+import { childAffordanceOwner, controlLayer, type placedPaint } from '../../../paint-rank.js';
 import {
   type DropPreviewState,
   splitPreviewPane,
@@ -8,8 +7,19 @@ import {
 } from '../../dnd/useDropPreview.js';
 import type { LayoutInfo, Rect } from '../../LayoutContext.js';
 
-/** The shade paints over the pane it stands on: the incoming pane when drawn, else the
- *  split's target, or the top pane at or below the incoming depth when that differs. */
+/** The strategy depth of a pane the layout has placed for a preview but this host does not
+ *  draw, or undefined when there is none. */
+export function undrawnPreviewDepth(
+  placements: ReadonlyMap<NodeId, Rect>,
+  drawn: Pick<ReadonlyMap<NodeId, unknown>, 'has'>,
+  sourceId: NodeId | undefined,
+): number | undefined {
+  return sourceId === undefined || drawn.has(sourceId) ? undefined : placements.get(sourceId)?.z;
+}
+
+/** The shade paints over the pane it stands on, which is the incoming pane when drawn and
+ *  the split's target otherwise. One at another depth than its target has a layer of its
+ *  own in `paint`, and follows the top pane at or below it. */
 export function presetSplitShade(
   drawn: ReadonlyMap<NodeId, Rect>,
   state: DropPreviewState,
@@ -17,33 +27,40 @@ export function presetSplitShade(
   hasLayoutPreview: boolean,
   paint: ReturnType<typeof presetPlacedPaint>,
 ): LayoutInfo['splitShade'] {
-  const usesSource =
-    hasLayoutPreview && state.laidOut && state.sourceId !== undefined && drawn.has(state.sourceId);
+  const laidOut = hasLayoutPreview && state.laidOut;
+  const usesSource = laidOut && state.sourceId !== undefined && drawn.has(state.sourceId);
   const id = splitPreviewPane(drawn, state, usesSource);
   const style = splitPreviewStyle(layout.placements, state, layout, hasLayoutPreview);
   const pane = id && drawn.get(id);
   if (!id || !style || !pane) return undefined;
-  const incoming =
-    hasLayoutPreview && state.laidOut && state.sourceId !== undefined
-      ? layout.placements.get(state.sourceId)
-      : undefined;
-  if (!paint || !incoming || incoming.z === pane.z) {
+  const incoming = laidOut
+    ? undrawnPreviewDepth(layout.placements, drawn, state.sourceId)
+    : undefined;
+  if (!paint || incoming === undefined || incoming === pane.z) {
     return { id, style: { ...style, zIndex: paint?.depths.get(id) ?? Math.round(pane.z) } };
   }
-  const zIndex = paint.paneDepth(incoming.z);
+  const zIndex = paint.paneDepth(incoming);
   // Panes at the shade's own layer are ordered by the DOM, so it follows the top one.
   let over = id;
-  for (const [paneId, depth] of paint.depths) if (depth === zIndex) over = paneId;
+  let top = -Infinity;
+  for (const [paneId, depth] of paint.depths) {
+    if (depth <= zIndex && depth > top) {
+      over = paneId;
+      top = depth;
+    }
+  }
   return { id: over, style: { ...style, zIndex } };
 }
 
 /** Allocate distinct CSS layers for pane and control depths that round to the
  *  same integer. Equal pane depths follow Store order, and a control shares the
- *  layer of the top pane at its own depth, which it paints over as it draws later. */
+ *  layer of the top pane at its own depth, which it paints over as it draws later.
+ *  `undrawnDepth` is that of an incoming pane this host does not draw, and has a layer too. */
 export function presetPlacedPaint(
   placements: ReadonlyMap<NodeId, Rect>,
   children: readonly Node[],
   affordances: readonly Affordance[],
+  undrawnDepth?: number,
 ) {
   // Every strategy depth in use, by the integer it rounds to, with its panes.
   const layers = new Map<number, Map<number, NodeId[]>>();
@@ -66,45 +83,30 @@ export function presetPlacedPaint(
     const rect = placements.get(id);
     if (rect) at(rect.z).push(id);
   }
-  if (layers.size === 0) return undefined;
   for (const affordance of affordances) at(controlLayer(affordance));
-  const controls = new Map<number, number>();
-  const offsets = new Map<number, number>();
+  if (layers.size === 0) return undefined;
+  if (undrawnDepth !== undefined) at(undrawnDepth);
+  // The top slot of each strategy depth.
+  const tops = new Map<number, number>();
   let offset = 0;
   for (const z of [...layers.keys()].sort((a, b) => a - b)) {
     const layer = layers.get(z)!;
     let next = z + offset;
-    offsets.set(z, offset);
     for (const value of [...layer.keys()].sort((a, b) => a - b)) {
       const ids = layer.get(value)!;
       for (const [i, id] of ids.entries()) depths.set(id, next + i);
       next += Math.max(1, ids.length);
-      controls.set(value, next - 1);
+      tops.set(value, next - 1);
     }
     offset = next - 1 - z;
   }
   return {
     depths,
     /** The depth of one of `affordances`. */
-    affordanceDepth: (affordance: Affordance) => controls.get(controlLayer(affordance))!,
-    /** Where a pane that is not drawn would paint: with the top pane at or below its depth in
-     *  the same layer, else under that layer's panes, else in a layer of its own. */
-    paneDepth(value: number) {
-      const z = Math.round(value);
-      let first: number | undefined;
-      let below: number | undefined;
-      for (const [own, ids] of layers.get(z) ?? []) {
-        for (const id of ids) {
-          const depth = depths.get(id)!;
-          first = Math.min(first ?? depth, depth);
-          if (own <= value) below = Math.max(below ?? depth, depth);
-        }
-      }
-      if (first !== undefined) return below ?? first - 1;
-      // Layers are in ascending order here, and one at `z` holds controls alone.
-      for (const [layer, before] of offsets) if (layer >= z) return z + before;
-      return z + offset;
-    },
+    affordanceDepth: (affordance: Affordance) => tops.get(controlLayer(affordance))!,
+    /** Where a pane at `undrawnDepth` paints: with the top pane at its depth, else in a slot
+     *  of its own. */
+    paneDepth: (value: number) => tops.get(value) ?? Math.round(value),
   };
 }
 

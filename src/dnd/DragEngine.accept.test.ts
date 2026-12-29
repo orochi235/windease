@@ -9,6 +9,7 @@ import {
   desktopStrategy,
   type LayoutItem,
   type LayoutStrategy,
+  type NodeId,
   type ScreenRectInput,
   Store,
 } from '../index.js';
@@ -1052,6 +1053,7 @@ describe('DragEngine — wrap drops', () => {
 
     expect(acceptPolicy.mock.lastCall?.[0].items).toContainEqual({
       id: `${intent.kind}-1`,
+      kind: 'group',
       hints: { minSize },
     });
     expect(e.state()?.hover?.accepted).toBe(false);
@@ -1464,6 +1466,34 @@ describe('DragEngine — config.accepts', () => {
     expect(s.truth.getNode(source)?.membership?.parentId).toBe(parent);
   });
 
+  it.each([
+    ['p', 'tool', true],
+    ['t', 'panel', false],
+  ])('kinds asks what %s was before a landing hook made it a %s', (sourceId, landed, accepted) => {
+    const s = acceptsStore({ kinds: ['panel'] });
+    const retag: LayoutStrategy<unknown> = {
+      name: 'retag',
+      land: ({ ids, store, state }) => {
+        for (const id of ids) store.setKind(id, landed);
+        return state;
+      },
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const z2 = asNodeId('z2');
+    const host = new ContainerHost(s, z2, new Map([['none', retag as never]]));
+    const e = new DragEngine(s);
+    e.addDropTarget(z2, at(SQUARE));
+    e.tryBegin(asNodeId(sourceId));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(accepted);
+    e.drop();
+    expect(s.truth.getNode(asNodeId(sourceId))).toMatchObject({
+      kind: 'tool',
+      membership: { parentId: accepted ? 'z2' : 'z1' },
+    });
+    host.destroy();
+  });
+
   it('kinds refuses a source with no kind', () => {
     const s = acceptsStore({ kinds: ['panel'] });
     s.registerNode(createNode({ focus: true, id: asNodeId('bare'), parentId: asNodeId('z1') }));
@@ -1492,6 +1522,42 @@ describe('DragEngine — config.accepts', () => {
 
   it('max lets a container already over it reorder its own children', () => {
     expect(hover(acceptsStore({ max: 1 }), 'a')).toBe(true);
+  });
+
+  it.each([
+    { kind: 'stack', ontoId: 'a' },
+    { kind: 'split', ontoId: 'a', axis: 'y', edge: 'end' },
+  ] as const)('max lets a container already over it take a $kind from elsewhere', (intent) => {
+    const s = acceptsStore({ max: 1 });
+    expect(hover(s, 'p', { getDropIntent: () => ({ kind: 'insert', index: 0 }) })).toBe(false);
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z2'), at(SQUARE, { getDropIntent: () => intent }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getContainerView(asNodeId('z2'))?.childOrder).toHaveLength(2);
+    expect(s.truth.getAncestors(asNodeId('p')).map(({ id }) => id)).toContain('z2');
+  });
+
+  it('max of a hovered container over it lets a wrap inside its descendant through', () => {
+    const s = acceptsStore({ max: 1 });
+    s.registerNode(
+      createNode({
+        id: asNodeId('inner'),
+        parentId: asNodeId('z2'),
+        container: { strategyId: 'none', config: {} },
+      }),
+    );
+    s.showNode(asNodeId('inner'));
+    s.moveNode(asNodeId('a'), asNodeId('inner'));
+    expect(hover(s, 'p', { getDropIntent: () => ({ kind: 'stack', ontoId: 'a' }) })).toBe(true);
+  });
+
+  it('max still counts a tab a stack join adds', () => {
+    const s = acceptsStore({ max: 2 });
+    s.setStrategy(asNodeId('z2'), 'stack');
+    expect(hover(s, 'p', { getDropIntent: () => ({ kind: 'stack', ontoId: 'a' }) })).toBe(false);
   });
 
   it('kinds and max both have to pass', () => {
@@ -1622,4 +1688,35 @@ describe('DragEngine — refusal traces', () => {
     e.updateHoverByPoint(50, 50);
     expect(capture.matching(/REJECT/)).toHaveLength(2);
   });
+});
+
+it('reports a drop that committed as one when its listeners loop', () => {
+  const store = new Store();
+  const [from, to, pane] = ['from', 'to', 'pane'].map(asNodeId) as [NodeId, NodeId, NodeId];
+  for (const id of [from, to])
+    store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: pane, parentId: from }));
+  for (const id of [from, to, pane]) store.showNode(id);
+  let n = 0;
+  store.events.on('node.moved', () => store.patchPlacement(pane, { n: ++n }));
+  store.events.on('node.placementChanged', () => store.patchPlacement(pane, { n: ++n }));
+  const engine = new DragEngine(store);
+  engine.addDropTarget(to, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+  engine.tryBegin(pane);
+  configureTrace('dnd');
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    engine.drop({ x: 50, y: 50 });
+    const lines = log.mock.calls.map((call) => call.join(' '));
+    expect(lines.some((line) => line.includes('event-loop') || line.includes('listeners'))).toBe(
+      true,
+    );
+    expect(lines.filter((line) => line.includes('cancel ('))).toEqual([]);
+  } finally {
+    log.mockRestore();
+    configureTrace(null);
+  }
+  expect(n).toBeGreaterThan(1);
+  expect(store.truth.getParent(pane)?.id).toBe(to);
+  expect(engine.state()).toBeNull();
 });

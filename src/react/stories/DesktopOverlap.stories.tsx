@@ -2,14 +2,7 @@ export default { title: 'Desktop overlap' };
 
 import type { Story } from '@ladle/react';
 import { useMemo, useRef } from 'react';
-import {
-  asNodeId,
-  createNode,
-  desktopStrategy,
-  type NodeId,
-  Store,
-  stripStrategy,
-} from '../../index.js';
+import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -19,10 +12,11 @@ import {
   StrategyRegistryProvider,
   useDropTarget,
 } from '../index.js';
+import { raiseOnMoveKey, uncoveredDesktopStrategy } from './uncovered-desktop.js';
 import './desktop.css';
 import './windease.css';
 
-const STRATEGIES = { desktop: desktopStrategy() as never, strip: stripStrategy as never };
+const STRATEGIES = { desktop: uncoveredDesktopStrategy() as never, strip: stripStrategy as never };
 const ZONE = asNodeId('overlap-desk');
 
 /** Registered in this order, so Back starts under Front. Tray sits clear of both. */
@@ -41,7 +35,7 @@ function useOverlapStore(): Store {
         lock: { accept: true },
         container: {
           strategyId: 'desktop',
-          config: { drag: true, handleSize: 26, raise: 'click' },
+          config: { drag: true, handleSize: 26, raise: 'click', clamp: 'all' },
         },
       }),
     );
@@ -116,12 +110,9 @@ export const DropOnTop: Story = () => {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
-          <Container
-            parentId={ZONE}
-            chrome={CHROME}
-            className="desktop-demo overlap-demo"
-            affordances
-          />
+          <div onKeyDownCapture={raiseOnMoveKey(store)}>
+            <Container parentId={ZONE} chrome={CHROME} viewport={{ w: 440, h: 400 }} affordances />
+          </div>
         </DragProvider>
         <p className="desktop-hint">
           Drag a pane from the tray onto the area where Back and Front overlap: it joins the window

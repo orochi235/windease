@@ -14,28 +14,54 @@ import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';
 import {
+  type AttachedHost,
   containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
+  reachesLayout,
 } from './strategy-visibility.js';
 
-/** Shared wrappers keep the inner strategy's options and stacking rules. */
-function withoutSharedWrappers(strategy: object | undefined): object | undefined {
-  let wrapper = strategy && wrappedStrategy(strategy);
-  while (wrapper && wrapper.options === 'shared') {
-    strategy = wrapper.inner;
-    wrapper = wrappedStrategy(strategy);
-  }
-  return strategy;
+/** The strategy one wrapper in from `strategy`, and the options it reads. */
+function layerInside(strategy: object, options: Record<string, unknown>) {
+  const pager = pageInnerStrategy(strategy);
+  if (pager)
+    return {
+      kind: 'pager' as const,
+      strategy: pager,
+      options: pageInnerOptions(options, pager),
+      assigned: options.mode !== 'flowed',
+      items: undefined,
+    };
+  const wrapper = wrappedStrategy(strategy);
+  if (!wrapper) return undefined;
+  const shared = wrapper.options === 'shared';
+  return {
+    kind: shared ? ('shared' as const) : ('nested' as const),
+    strategy: wrapper.inner,
+    options: shared ? options : innerConfig(options, true),
+    assigned: false,
+    items: wrapper.items,
+  };
 }
 
-/** Whether some of a desktop's icons are windows of a desktop inside it, which stacks them by
- *  rank. Any other icon layer sets its own depths. */
-function ranksIcons(desktop: object, options: Record<string, unknown>): boolean {
-  const inner = withoutSharedWrappers(wrappedStrategy(desktop)?.inner);
-  if (!inner || !hasDesktopLayout(inner)) return false;
-  const inside = innerConfig(options, true);
-  return !wrappedStrategy(inner) || inside.minimize !== 'icon' || ranksIcons(inner, inside);
+/** How a desktop's icons stack when some are windows of a desktop inside it, which stacks them by
+ *  rank: `assigned` when a pager in between shows only those of one page. Undefined for any other
+ *  icon layer, which sets its own depths. Pagers and shared wrappers pass those depths on. */
+function iconRanking(
+  desktop: object,
+  options: Record<string, unknown>,
+): { assigned: boolean } | undefined {
+  let layer = layerInside(desktop, options);
+  let assigned = false;
+  while (layer && !hasDesktopLayout(layer.strategy)) {
+    layer = layerInside(layer.strategy, layer.options);
+    if (layer?.kind === 'nested') return undefined;
+    assigned ||= layer?.assigned === true;
+  }
+  if (!layer) return undefined;
+  if (!wrappedStrategy(layer.strategy) || layer.options.minimize !== 'icon') return { assigned };
+  const deeper = iconRanking(layer.strategy, layer.options);
+  return deeper && { assigned: assigned || deeper.assigned };
 }
 
 /** A desktop’s own options, the assigned page scope it paints within, and which children reach it. */
@@ -48,11 +74,14 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   while (strategy) {
     if (hasDesktopLayout(strategy)) {
+      const ranking = iconRanking(strategy, options);
       return {
         options,
         icons: wrappedStrategy(strategy) !== undefined,
-        ranksIcons: ranksIcons(strategy, options),
+        ranksIcons: ranking !== undefined,
         assigned,
+        /** Whether its icons show one assigned page at a time, whatever its windows do. */
+        assignedIcons: assigned || ranking?.assigned === true,
         /** Whether the wrappers around the desktop leave it this child to stack. */
         holds(child: Node): boolean {
           if (filters.length === 0) return true;
@@ -61,22 +90,16 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
         },
       };
     }
-    const pager = pageInnerStrategy(strategy);
-    if (pager) {
-      assigned ||= options.mode !== 'flowed';
-      strategy = pager;
-      options = pageInnerOptions(options, pager);
-      continue;
-    }
-    const wrapper = wrappedStrategy(strategy);
-    if (!wrapper) break;
-    if (wrapper.items) {
-      const { items } = wrapper;
+    const layer = layerInside(strategy, options);
+    if (!layer) break;
+    assigned ||= layer.assigned;
+    const { items } = layer;
+    if (items) {
       const current = options;
       filters.push((candidates) => items(candidates, current));
     }
-    strategy = wrapper.inner;
-    if (wrapper.options !== 'shared') options = innerConfig(options, true);
+    strategy = layer.strategy;
+    options = layer.options;
   }
 }
 
@@ -95,7 +118,7 @@ export function raiseModeFor(
 export function effectiveStack(
   view: StoreView,
   node: Node,
-  ...options: [config?: unknown, previewStrategy?: object]
+  ...options: [config?: unknown, previewStrategy?: object, host?: AttachedHost]
 ) {
   const arrangement = arrangementOf(view, node, ...options);
   return arrangement?.arranges === 'stack' ? arrangement : undefined;
@@ -111,17 +134,19 @@ export function stackIncludes(view: StoreView, parent: Node, child: Node): boole
  * around it: its own settings, and which children it tiles. This is how to ask
  * what kind of strategy a container has; its `strategyId` is only what the app
  * called it. Without a strategy in `configAndStrategy` it reads the mounted
- * host's, then a built-in registered under that id.
+ * host's, then a built-in registered under that id. `host` is the view to read
+ * for. Without it the settings are the newest view's, and a child any view
+ * lays out counts.
  */
 export function arrangementOf(
   view: StoreView,
   node: Node,
-  ...configAndStrategy: [config?: unknown, previewStrategy?: object]
+  ...configAndStrategy: [config?: unknown, previewStrategy?: object, host?: AttachedHost]
 ) {
-  const [config, previewStrategy] = configAndStrategy;
+  const [config, previewStrategy, host] = configAndStrategy;
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
-  const layout = focusLayoutInputs(view.store, node);
+  const layout = focusLayoutInputs(view.store, node, undefined, host);
   const { includeChild, noted, strategy: drawnStrategy } = layout;
   const stored = view.getContainerState(node.id);
   const outerStrategy = previewStrategy ?? drawnStrategy;
@@ -136,7 +161,7 @@ export function arrangementOf(
   const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
-  const areas: ((size: Size) => Size)[] = [];
+  const areas: ((size: Size) => { size: Size; dy: number })[] = [];
   let paged = false;
   let flowed = false;
   let pageScoped = false;
@@ -146,7 +171,7 @@ export function arrangementOf(
       paged = true;
       const config = options;
       const pageState = state;
-      areas.push((size) => areaOf(size, config).size);
+      areas.push((size) => areaOf(size, config));
       stateFrames.push(config.mode === 'flowed' ? 'nested' : 'assigned');
       if (config.mode === 'flowed') flowed = true;
       else {
@@ -184,12 +209,15 @@ export function arrangementOf(
   if (!arranges) return undefined;
   const items = (candidates: LayoutItem[]) =>
     filters.reduce((result, filter) => filter(result), candidates);
+  /** Whether the named view hands this child to its layout, or any view does where none is named. */
+  const admits = (child: Node): boolean =>
+    host ? includeChild?.(child) !== false : reachesLayout(view.store, node, child);
   /** Whether the arrangement tiles this child, whatever the host filters out. */
   const tiles = (child: Node): boolean => {
     if (!pageScoped) return items([nodeToLayoutItem(child)]).length > 0;
     const siblings = container.childOrder.flatMap((id) => {
       const sibling = id === child.id ? child : view.getNode(id);
-      return sibling?.lifecycle.state === 'visible' && includeChild?.(sibling) !== false
+      return sibling?.lifecycle.state === 'visible' && admits(sibling)
         ? [nodeToLayoutItem(sibling)]
         : [];
     });
@@ -208,8 +236,15 @@ export function arrangementOf(
     /** A flowed pager moves a child that does not fit to the next page. */
     flowed,
     tiles,
-    /** The area it lays out in, given the container's. */
-    area: (size: Size): Size => areas.reduce((result, area) => area(result), size),
+    /** The area it lays out in, given the container's size, and how far down it starts. */
+    area: (container: Size): { size: Size; dy: number } =>
+      areas.reduce(
+        (outer, area) => {
+          const { size, dy } = area(outer.size);
+          return { size, dy: outer.dy + dy };
+        },
+        { size: container, dy: 0 },
+      ),
     /**
      * The state to store so the selected child's assigned page shows, keeping each
      * wrapper's own. The pages are read from the state last drawn, which a headless
@@ -246,9 +281,10 @@ export function arrangementOf(
     /** Whether the wrapper filters admit the tab on arrival, regardless of host or page. */
     takesTab,
     filtersTabs: tabFilters.length > 0,
-    /** Eligibility to select a tab also applies to tabs on other pages. */
+    /** Whether the tab can be selected, on any page and in any view: every host of the
+     *  container shares the selection. */
     includesTab(child: Node): boolean {
-      return includeChild?.(child) !== false && takesTab(child);
+      return reachesLayout(view.store, node, child) && takesTab(child);
     },
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(
@@ -258,13 +294,11 @@ export function arrangementOf(
       );
     },
     members(children: readonly Node[]): Set<string> {
-      const candidates = children
-        .filter((child) => includeChild?.(child) !== false)
-        .map((child) => nodeToLayoutItem(child));
+      const candidates = children.filter(admits).map((child) => nodeToLayoutItem(child));
       return new Set(items(candidates).map(({ id }) => id));
     },
     includes(child: Node): boolean {
-      return includeChild?.(child) !== false && tiles(child);
+      return admits(child) && tiles(child);
     },
   };
 }

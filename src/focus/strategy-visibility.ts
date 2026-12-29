@@ -10,14 +10,15 @@ import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
-import { strategyOptions } from '../same-config.js';
+import { sameConfig, strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
+import { capturingTrialInputs, recordTrialInput, recordTrialInputOnce } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 
-interface AttachedHost {
+export interface AttachedHost {
   identity: object;
   registry: StrategyRegistry;
   viewport: () => Size | null;
@@ -25,8 +26,13 @@ interface AttachedHost {
   drag: () => CollapseDrag | undefined;
   pointer: () => { x: number; y: number } | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  /** Ask the collapse policy again, as a host attached below filters its children. */
+  /** A host of `id`, somewhere below, came, left others drawing it, or lays its children out with
+   *  other inputs. What this one projects from there, a limit, a lock, or a collapse, may have moved. */
+  nestedChanged?: (id: NodeId) => void;
+  /** Ask the collapse policy again, as a headless layout below filters its children differently. */
   recollapse?: () => void;
+  /** What drew a child container was rolled back. The store may still be mid-undo. */
+  undone?: () => void;
   /** Replaced whenever `viewport`, `natural`, or `pointer` would answer differently. */
   inputs: () => object;
   watchInputs: (listener: () => void) => () => void;
@@ -35,8 +41,36 @@ interface AttachedHost {
 const attached = new WeakMap<Store, Map<NodeId, Set<AttachedHost>>>();
 const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 
+const storeWatchers = new WeakMap<Store, Set<() => void>>();
+
 function hostsChanged(store: Store, parentId: NodeId): void {
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+  for (const watcher of [...(storeWatchers.get(store) ?? [])]) watcher();
+}
+
+/**
+ * Hear that hosts came or went anywhere in `store`, for a reader whose answer
+ * descends through containers, as `limitHints` does. The hosts of one commit
+ * attach one by one, so they are reported once, on the next microtask.
+ */
+export function watchHosts(store: Store, listener: () => void): () => void {
+  let live = true;
+  let owed = false;
+  const watcher = () => {
+    if (owed) return;
+    owed = true;
+    queueMicrotask(() => {
+      owed = false;
+      if (live) listener();
+    });
+  };
+  const watchers = storeWatchers.get(store) ?? new Set();
+  storeWatchers.set(store, watchers);
+  watchers.add(watcher);
+  return () => {
+    live = false;
+    watchers.delete(watcher);
+  };
 }
 
 export function navigationHost(
@@ -55,12 +89,17 @@ export function navigationHost(
   return matchingRegistry ?? latest;
 }
 
-/** Hear when the host `focusHost` names for this container changes, or its `inputs` do. */
-export function watchFocusHost(store: Store, parentId: NodeId, listener: () => void): () => void {
-  let host = focusHost(store, parentId);
+/** Hear when the host `find` names for this container changes, or its `inputs` do. */
+export function watchHost(
+  store: Store,
+  parentId: NodeId,
+  find: () => AttachedHost | undefined,
+  listener: () => void,
+): () => void {
+  let host = find();
   let release = host?.watchInputs(listener);
   const watcher = () => {
-    const next = focusHost(store, parentId);
+    const next = find();
     if (next === host) return;
     release?.();
     host = next;
@@ -82,6 +121,24 @@ export function watchFocusHost(store: Store, parentId: NodeId, listener: () => v
   };
 }
 
+/** Tell every host above `parentId` that a host of it came or went, or that its inputs changed. */
+export function nestedHostChanged(store: Store, parentId: NodeId): void {
+  const containers = attached.get(store);
+  let above = store.truth.getParent(parentId);
+  for (; above; above = store.truth.getParent(above.id))
+    for (const host of containers?.get(above.id) ?? []) host.nestedChanged?.(parentId);
+}
+
+/** A headless layout's filter decides whether its container is empty, so tell the hosts of the one above it. */
+function recheckOccupancy(
+  store: Store,
+  above: NodeId | undefined,
+  how: 'recollapse' | 'undone' = 'recollapse',
+): void {
+  if (above === undefined || !store.collapsePolicy) return;
+  for (const host of focusHosts(store, above)) host[how]?.();
+}
+
 /** Use the same strategy registry as the host that owns this container. */
 export function registerFocusStrategies(
   store: Store,
@@ -99,14 +156,14 @@ export function registerFocusStrategies(
     containers.set(parentId, hosts);
   }
   hosts.add(host);
-  // Its filter can empty the container. Detaching asks nothing: a parent that
-  // stops drawing an empty container would draw it again for its lost filter.
-  const above = store.truth.getParent(parentId)?.id;
-  if (above !== undefined) for (const host of containers.get(above) ?? []) host.recollapse?.();
+  nestedHostChanged(store, parentId);
   hostsChanged(store, parentId);
   return () => {
     if (!hosts.delete(host)) return;
-    if (hosts.size === 0 && containers.get(parentId) === hosts) containers.delete(parentId);
+    // The last host to go asks nothing: a parent that stops drawing an empty
+    // container would draw it again for its lost filter.
+    if (hosts.size > 0) nestedHostChanged(store, parentId);
+    else if (containers.get(parentId) === hosts) containers.delete(parentId);
     hostsChanged(store, parentId);
   };
 }
@@ -122,9 +179,20 @@ export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHos
 
 /** Whether any host drawing `parent` hands `child` to its layout. */
 export function reachesLayout(store: Store, parent: Node, child: Node): boolean {
+  const reached = passesFilters(store, parent, child);
+  if (capturingTrialInputs(store))
+    recordTrialInput(store, () => passesFilters(store, parent, child) === reached);
+  return reached;
+}
+
+function passesFilters(store: Store, parent: Node, child: Node): boolean {
   const hosts = attached.get(store)?.get(parent.id);
   if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
-  for (const { includeChild } of hosts) if (includeChild?.(child) !== false) return true;
+  // A host without the strategy draws nothing, except where CSS lays the children out.
+  const strategyId = parent.hints?.render === 'flow' ? undefined : parent.container?.strategyId;
+  for (const { registry, includeChild } of hosts)
+    if ((strategyId === undefined || registry.has(strategyId)) && includeChild?.(child) !== false)
+      return true;
   return false;
 }
 
@@ -137,8 +205,9 @@ interface HeadlessInputs {
   includeChild: ((node: Node) => boolean) | undefined;
   pointer: { x: number; y: number } | undefined;
   drag: CollapseDrag | undefined;
+  registry?: StrategyRegistry | undefined;
 }
-interface HeadlessLayout {
+export interface HeadlessLayout {
   strategyId: string;
   strategy: AnyStrategy;
   isCurrent: () => boolean;
@@ -147,14 +216,15 @@ interface HeadlessLayout {
 
 const headless = new WeakMap<Store, WeakMap<object, HeadlessLayout>>();
 
+/** Record what lays `parent` out. Returns how to put the record before it back. */
 export function noteHeadlessStrategy(
   store: Store,
   parent: Node,
   strategy: AnyStrategy,
   inputs?: HeadlessInputs,
-): void {
+): (() => void) | undefined {
   const strategyId = parent.container?.strategyId;
-  if (strategyId === undefined) return;
+  if (strategyId === undefined) return undefined;
   let containers = headless.get(store);
   if (!containers) {
     containers = new WeakMap();
@@ -167,12 +237,20 @@ export function noteHeadlessStrategy(
     previous?.strategyId === strategyId && previous.isCurrent() ? previous : undefined;
   // A strategy-only note can seed a container before its first render. Once
   // drawn, keep the layout inputs even if that hint nominates another strategy.
-  if (!inputs && current && (current.inputs || current.strategy === strategy)) return;
-  coreOf(store).journal.note(entries, lifecycle, () => {
+  if (!inputs && current && (current.inputs || current.strategy === strategy)) return undefined;
+  const restore = () => {
     if (previous) entries.set(lifecycle, previous);
     else entries.delete(lifecycle);
+  };
+  const above = parent.membership?.parentId;
+  const core = coreOf(store);
+  // Only a filter lets a headless layout empty the container.
+  const filters = Boolean(inputs?.includeChild ?? previous?.inputs?.includeChild) && !core.trial;
+  core.journal.note(entries, lifecycle, () => {
+    restore();
+    if (!core.trial) recheckOccupancy(store, above, 'undone');
   });
-  entries.set(lifecycle, {
+  const noted: HeadlessLayout = {
     strategyId,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
@@ -187,7 +265,14 @@ export function noteHeadlessStrategy(
           },
         }
       : {}),
-  });
+  };
+  entries.set(lifecycle, noted);
+  if (filters) recheckOccupancy(store, above);
+  return () => {
+    if (entries.get(lifecycle) !== noted) return;
+    restore();
+    if (filters) recheckOccupancy(store, above);
+  };
 }
 
 function notedLayout(store: Store, node: Node) {
@@ -197,21 +282,118 @@ function notedLayout(store: Store, node: Node) {
     : undefined;
 }
 
+/** Whether the headless layout that last drew `parentId`, if one did, lays `child` out. */
+export function headlessIncludes(store: Store, parentId: NodeId, child: Node): boolean {
+  const parent = store.truth.getNode(parentId);
+  return !parent || notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
+}
+
+/**
+ * Make the trial being captured, if any, depend on what lays `node` out: the
+ * same mounted host, or a headless layout that would still answer the same. A
+ * headless redraw notes a new layout every time, so its answers are compared,
+ * not the note. Its filter records each child it is asked about by itself.
+ */
+function recordLayoutSource(
+  store: Store,
+  node: Node,
+  host: AttachedHost | undefined,
+  noted: HeadlessLayout | undefined,
+): void {
+  if (!capturingTrialInputs(store)) return;
+  const { id } = node;
+  recordTrialInputOnce(store, `source:${id}`, () => {
+    let seen = noted;
+    return () => {
+      if (focusHost(store, id) !== host) return false;
+      if (host) return true;
+      const live = store.truth.getNode(id);
+      const now = live && notedLayout(store, live);
+      if (now === seen) return true;
+      if (
+        now?.strategy !== seen?.strategy ||
+        !now?.inputs !== !seen?.inputs ||
+        // No child was asked about while there was no filter.
+        (now?.inputs?.includeChild && !seen?.inputs?.includeChild)
+      )
+        return false;
+      seen = now;
+      return true;
+    };
+  });
+}
+
+/** `inputs` of a headless layout, each recorded for the trial being captured as it is read. */
+function recordedInputs(store: Store, node: Node, inputs: HeadlessInputs) {
+  const record = (key: string, same: (now: HeadlessInputs, seen: HeadlessInputs) => boolean) =>
+    recordTrialInputOnce(store, `${key}:${node.id}`, () => {
+      let seen = inputs;
+      return () => {
+        const live = store.truth.getNode(node.id);
+        const now = live && notedLayout(store, live)?.inputs;
+        if (now === seen) return true;
+        if (!now || !same(now, seen)) return false;
+        seen = now;
+        return true;
+      };
+    });
+  return {
+    get noted() {
+      record(
+        'state',
+        (now, seen) =>
+          Object.is(now.storedState, seen.storedState) && sameConfig(now.state, seen.state),
+      );
+      return inputs;
+    },
+    get viewport() {
+      record('viewport', (now, seen) => sameConfig(now.viewport, seen.viewport));
+      return inputs.viewport;
+    },
+    get pointer() {
+      record('pointer', (now, seen) => sameConfig(now.pointer, seen.pointer));
+      return inputs.pointer;
+    },
+  };
+}
+
+/** The headless layout last noted for `node` under `strategyId`, which a strategy change has
+ *  since retired. For judging how the container was; {@link notedLayout} says how it is. */
+export function retiredLayout(
+  store: Store,
+  node: Node,
+  strategyId: string,
+): HeadlessLayout | undefined {
+  const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
+  return noted?.strategyId === strategyId ? noted : undefined;
+}
+
 /** The last viewport measured for this strategy, even during host attachment. */
 export function notedViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
   const noted = notedLayout(store, parent);
   return noted?.strategy === strategy ? noted.inputs?.viewport : undefined;
 }
 
-/** What the last headless layout of `parentId` was handed for its children's sizes. */
+/** What the last headless layout of `parentId` was handed for its children's sizes, until a
+ *  host attached since has measured one of them itself. */
 export function notedNaturalSizes(
   store: Store,
   parentId: NodeId,
 ): ReadonlyMap<string, Size> | undefined {
   const parent = store.truth.getNode(parentId);
-  return parent && !focusHost(store, parentId)
-    ? notedLayout(store, parent)?.inputs?.natural
-    : undefined;
+  const natural = parent && notedLayout(store, parent)?.inputs?.natural;
+  if (!natural) return undefined;
+  for (const host of attached.get(store)?.get(parentId) ?? [])
+    if (host.natural().size > 0) return undefined;
+  return natural;
+}
+
+/** A host measured the container, so what a headless layout was handed is out of date, even
+ *  for a child the host stops measuring. */
+export function dropNotedNaturalSizes(store: Store, parentId: NodeId): void {
+  const parent = store.truth.getNode(parentId);
+  const inputs = parent && notedLayout(store, parent)?.inputs;
+  if (inputs) inputs.natural = undefined;
 }
 
 /** The outermost slot removed when this subtree and its empty ancestors leave. */
@@ -279,9 +461,11 @@ export function containerStrategy(
 ): AnyStrategy | undefined {
   const id = node.container?.strategyId;
   if (id === undefined || node.hints?.render === 'flow') return undefined;
-  const registry = lookup.drawnBy ?? focusHost(store, node.id)?.registry;
+  const host = lookup.drawnBy ? undefined : focusHost(store, node.id);
+  const registry = lookup.drawnBy ?? host?.registry;
+  const noted = registry ? undefined : notedLayout(store, node);
+  if (!lookup.drawnBy) recordLayoutSource(store, node, host, noted);
   if (registry) return registry.get(id);
-  const noted = notedLayout(store, node);
   return (
     (noted?.inputs && noted.strategy) ?? registeredStrategy(store, id, noted?.strategy, lookup)
   );
@@ -304,28 +488,53 @@ export function strategyNamed(
   return registeredStrategy(store, strategyId, undefined, lookup);
 }
 
-/** Inputs from whichever renderer owns this pane's parent layout. */
+/** Inputs from whichever renderer owns this pane's parent layout. `retired` stands in for the
+ *  noted layout of a container described as it was. */
 export function focusLayoutInputs(
   store: Store,
   parent: Node,
   supplied?: StrategyRegistry,
   host = focusHost(store, parent.id),
+  retired?: HeadlessLayout,
 ) {
-  const noted = host ? undefined : notedLayout(store, parent);
-  const strategy = containerStrategy(store, parent, {
-    drawnBy: host?.registry,
-    supplied,
-  });
-  return {
+  const noted = host ? undefined : (retired ?? notedLayout(store, parent));
+  // A retired layout is settled, so a trial has nothing live to depend on.
+  const past = noted !== undefined && noted === retired;
+  if (!past) recordLayoutSource(store, parent, host, noted);
+  const strategy =
+    past && parent.hints?.render !== 'flow'
+      ? noted.strategy
+      : containerStrategy(store, parent, { drawnBy: host?.registry, supplied });
+  const layout = {
     host,
     noted: noted?.inputs,
+    /** Whether a headless layout drew it. Unlike `noted`, asking leaves a trial free of its state. */
+    drawn: noted?.inputs !== undefined,
     strategy,
     viewport: host ? host.viewport() : noted?.inputs?.viewport,
     natural: host ? host.natural() : noted?.inputs?.natural,
     includeChild: host ? host.includeChild : noted?.inputs?.includeChild,
     pointer: host ? host.pointer() : noted?.inputs?.pointer,
     drag: host ? host.drag() : noted?.inputs?.drag,
+    registry: host ? host.registry : (noted?.inputs?.registry ?? supplied),
   };
+  return noted?.inputs && !past && capturingTrialInputs(store)
+    ? Object.defineProperties(
+        layout,
+        Object.getOwnPropertyDescriptors(recordedInputs(store, parent, noted.inputs)),
+      )
+    : layout;
+}
+
+/** The drag `parent` is laid out for: the caller's, or its renderer's where the caller has no
+ *  say. Null is a say, that there is none. */
+export function layoutDrag(
+  store: Store,
+  parent: Node | undefined,
+  drag: CollapseDrag | null | undefined,
+): CollapseDrag | undefined {
+  if (drag !== undefined) return drag ?? undefined;
+  return parent && focusLayoutInputs(store, parent).drag;
 }
 
 export function hasCurrentFocusLayout(
@@ -341,6 +550,7 @@ export function hasCurrentFocusLayout(
   if (strategy.arranges === 'stack') return true;
   const options = strategyOptions(container.config);
   if (strategy === gridStrategy) return !gridUsesViewportForColumns(options);
+  if (store.strategies?.has(container.strategyId)) return true;
   return (
     strategy.arranges === 'row' &&
     (typeof options.zoom === 'string' || readCount(options.maxItems) !== undefined)
@@ -366,6 +576,8 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
+  /** The headless layout that drew the container before its strategy changed. */
+  retired?: HeadlessLayout | undefined;
 }
 
 export function projectedFocusPromotion(

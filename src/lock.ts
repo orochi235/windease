@@ -66,12 +66,12 @@ export function resolveLock(node: Node, input: boolean | LockSet): LockSet {
  * `lock.destroy`, or null when nothing does. Returns the blocker rather than a
  * boolean so a refusal can name which descendant refused.
  *
- * Reads through `isLocked`, so `withLocksSuspended` clears it: `unsplit`
- * and `hydrate` both destroy subtrees under suspension and must not be stopped
- * by a lock they already decided to ignore.
+ * Reads through `isLocked`, so `withLocksSuspended` clears it: `hydrate`
+ * destroys subtrees under suspension and must not be stopped by a lock it
+ * already decided to ignore.
  */
 export function destroyBlockedBy(
-  truth: Pick<TruthView, 'getNode' | 'isLocked'>,
+  truth: Pick<TruthView, 'view' | 'getNode' | 'isLocked'>,
   id: NodeId,
 ): NodeId | null {
   const pending = [id];

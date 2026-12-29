@@ -1,0 +1,156 @@
+{
+ "run": 449,
+ "areas": [
+  {
+   "area": "stories.strip-tabs",
+   "ledgerCommit": "e632a70ae260096e6282c994765c784805fd115e",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "691d354e8c1e66e91ceb63b17486476be02e6a7a",
+     "defects": [
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Strip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Strip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D61",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Strip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Strip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx",
+        "src/react/stories/tab-stack.css"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/StrategyMap.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "- [D55] Fill Pane keeps and copies every resize report (scour): fixed d3fb7718. The story now holds only the count and the last save. The existing Fill Pane browser spec covers it, so I added no test.",
+       "sha": "d3fb7718"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "- [D58] Seam Reach's scroll mode expands the page (scour): fixed 2d5fb9fc. The row now scrolls in a named region `row.width` wide, with a tab stop in `scroll` mode. I measured all four rows in all four overflow modes in Chromium, and only crowded under `scroll` overflows.",
+       "sha": "2d5fb9fc"
+      },
+      {
+       "id": "D61",
+       "verdict": "fixed",
+       "line": "- [D61] Seam Reach hides its resize handles (scour): fixed 2d5fb9fc. The same wrapper carries `strip-stage`, and zero-gap rows now draw visible grips.",
+       "sha": "2d5fb9fc"
+      },
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "- [D62] Seam Reach promises an End limit where the seam can keep growing (scour): fixed 21b0bccd. I corrected the hint and the doc comment. The new browser case pins library behavior that was already right, so it also passes on the old story.",
+       "sha": "21b0bccd"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "- [D57] Tab and panel ids collide between two tab-stack examples (scour): fixed a648b9f6. Each example prefixes its ids with `useId()`, through one shared pair of helpers.",
+       "sha": "a648b9f6"
+      },
+      {
+       "id": "D60",
+       "verdict": "fixed",
+       "line": "- [D60] Show and Fallback misstates when an initial tab takes selection (scour): fixed 60f58b96. `show: 'dropped'` is in the initial config, and the comment and later update are gone. Existing browser specs confirm LICENSE opens first and a dropped Notes is selected.",
+       "sha": "60f58b96"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "- [D63] Removing the final tab can lose keyboard focus on Safari (scour): fixed 14bdf796. Focus is handed on when it is anywhere in the actions line, which replaces D30's check of the clicked button alone. I reproduced it in Chromium with a click that moves no focus, not in WebKit.",
+       "sha": "14bdf796"
+      },
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "- [D59] A large stack switched to side title bars gets less than its reserved body width (scour): fixed d9bf523c. `stackedExtent` now counts the stack's border, which covers all four sides and both places that read it.",
+       "sha": "d9bf523c"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "- [D56] The strategy map can miss a store publication during mount (scour): fixed e4e79adc. The map redraws once after subscribing, which costs one extra map layout per mount and nothing per update.",
+       "sha": "e4e79adc"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour449-stories.strip-tabs-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 3,
+       "total": 3
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6416469999999996,
+     "minutes": 19.880083333333335
+    }
+   ]
+  }
+ ],
+ "commit": "691d354e8c1e66e91ceb63b17486476be02e6a7a",
+ "on": "main",
+ "started": "2026-12-28T00:28:17.162Z"
+}

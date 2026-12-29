@@ -8,7 +8,8 @@
   "src/test-utils/fake-clock.ts",
   "src/test-utils/pack-contract.ts",
   "src/test-utils/record-events.ts",
-  "src/test-utils/store-state.ts"
+  "src/test-utils/store-state.ts",
+  "src/test-utils/strip-rows.ts"
  ],
  "occasions": [
   {
@@ -142,6 +143,66 @@
    "at": "2026-12-18T22:09:06.545Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5633815,
+   "minutes": 2.1233666666666666,
+   "at": "2026-12-26T06:22:12.204Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4846564,
+   "minutes": 2.2265333333333333,
+   "at": "2026-12-26T06:24:32.350Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.478263,
+   "minutes": 2.08235,
+   "at": "2026-12-26T06:26:41.058Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.47838480000000005,
+   "minutes": 1.8715666666666666,
+   "at": "2026-12-26T06:28:42.124Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.406089,
+   "minutes": 1.8902833333333333,
+   "at": "2026-12-26T06:30:39.580Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2255,11 +2316,13 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    13
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     13
     ]
    }
   },
@@ -2612,6 +2675,223 @@
      12
     ]
    }
+  },
+  {
+   "id": "D112",
+   "claim": "Conflicting wrapper overrides produce an impossible split plan",
+   "where": "src/test-utils/drop-outcome.ts:26 (planOf)",
+   "severity": "low",
+   "scenario": "In the wrapped-source split fixture in src/dnd/structuralDrop.test.ts, pass the same free ID as both split.wrapperId and sourceWrapperId. planDrop sees the conflict and requests another split ID with the source ID reserved, but the fixed split maker returns that same ID again. The plan names both new containers identically, so withDropOutcome and commitDrop fail at the store instead of resolving the reservation to distinct IDs or rejecting it during planning.",
+   "fix": [
+    "src/dnd/hand-preview.ts",
+    "src/test-utils/drop-outcome.test.ts",
+    "src/dnd/DragEngine/commit/plan.ts"
+   ],
+   "size": "function",
+   "cause": "fixed ID makers ignore the reserved ID",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Recorded reorder payloads lose their previous order",
+   "where": "src/test-utils/record-events.ts:32 (recordEvents)",
+   "severity": "low",
+   "scenario": "Record node.reordered after reordering two children, then call previousOrderOfReorder on the recorded payload. It returns undefined because src/store/events.ts keys that context by the original payload object. The existing assertion in src/store.changes.test.ts can read the previous order with a raw listener, but gives a different result if it uses this recorder to assert after the mutation.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "function",
+   "cause": "cloning breaks identity-keyed event context",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A reused size object rewrites the recorded placement event",
+   "where": "src/test-utils/record-events.ts:36 (recordEvents)",
+   "severity": "low",
+   "scenario": "Call patchPlacement with a local size object holding w: 100, then replace the placement with a fresh size before reusing the original object in a later fixture step and setting its w to 200. The first entry’s changes.size.to now reports 200 although the event reported 100. The recorder copies the change entry while retaining the nested value.",
+   "size": "function",
+   "cause": "shallow copy of change values",
+   "confidence": "sure",
+   "recurs": "D107",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/test-utils/record-events.test.ts"
+   ]
+  },
+  {
+   "id": "D115",
+   "claim": "A captured store state can change when a retired placement value is reused",
+   "where": "src/test-utils/store-state.ts:12 (plainNode)",
+   "severity": "low",
+   "scenario": "Set a pane’s size using a local object with w: 100 and capture the store. Replace the size with a fresh object, then reuse the original object and set its w to 200. The old capture now reports 200 in both its truth and published records even though it was taken at 100. A state capture used for before-and-after comparison should retain the captured size.",
+   "size": "function",
+   "cause": "snapshot shares nested node values",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Bounded rotation checks can pass when rejected boxes disappear",
+   "where": "src/test-utils/pack-contract.ts:414 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer places the same boxes in the bounded pallet and van fixtures with rotate on as it does today, but drops the unplaced list when the rotated bin is full. The rotation checks still pass because they inspect placed geometry, placement count, and channels, and the only rotated fixture that checks unplaced expects it absent. The partition assertion uses rotation off, so this contract misses a regression that makes rejected boxes disappear from an overflow tray.",
+   "size": "function",
+   "cause": "bounded partition checks omit rotated results",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Direct dispatch applies the old strategy's patches after the hook swaps the parent's strategy",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:55 (dispatch)",
+   "severity": "medium",
+   "scenario": "Extend the real-Store hook fixture in src/test-utils/dispatch-strategy-affordance.test.ts so its hook calls `store.setStrategy(root, 'grid')` and returns its usual paired 120px and 80px patches. Both children still belong to the parent, so the helper writes both patches. ContainerHost's dispatch path checks that the original strategy is still installed after the hook and skips those patches.",
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.test.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional strategy freshness check",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Rollback snapshots miss replacement of a lifecycle subscription under the same ID",
+   "where": "src/test-utils/store-state.ts:50 (captureStoreState)",
+   "severity": "low",
+   "scenario": "Reuse the store-state attachment fixture with a registered pane ID and replace its attachment via `writeSubscription(coreOf(store), pane, () => () => {})`. The ID set, version and node records all remain equal, while the real listener attachment has been replaced. The before and after snapshots compare equal, so the rollback assertion cannot distinguish a restored attachment from a leftover replacement.",
+   "fix": [
+    "src/test-utils/store-state.test.ts"
+   ],
+   "size": "function",
+   "cause": "snapshot records subscription keys without attachment identity",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Store snapshots cannot detect a canceled publication timer",
+   "where": "src/test-utils/store-state.ts:57 (captureStoreState)",
+   "severity": "low",
+   "scenario": "The throttled drop-trial tests compare snapshots to check that pending flushes survive the trial. If rollback leaves the dirty episodes and published records intact but cancels the scheduled flush, both snapshots compare equal. Advancing the fixture's FakeClock would leave the pending nodes unpublished. The snapshot records the episodes but has no observation of their scheduled delivery.",
+   "fix": [
+    "src/store/trial.test.ts"
+   ],
+   "size": "function",
+   "cause": "pending episodes are captured without the flush schedule",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A resize lock added during direct dispatch makes a valid size hold fail",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:36 (dispatch)",
+   "severity": "low",
+   "scenario": "Start with the direct seam fixture's right pane rendering at its natural 100 px width with no fixed size and both panes unlocked. In the dispatch hook, lock the right pane against resize and return a 100 px hold for it plus a 120 px write for the left pane. The helper skips computing geometry before the hook and then rejects both patches because it cannot verify the right pane's hold. ContainerHost already has the pre-dispatch geometry and can apply the pair without resizing the locked pane.",
+   "size": "function",
+   "cause": "rendered geometry gated on pre-hook lock state",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2954,7 +3234,7 @@
   "lines": 691
  },
  "lines": 858,
- "reviewAt": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+ "reviewAt": "a7f181a2c5f687bf5e9a4404dab018759f5cc345",
  "fixMoves": [
   {
    "run": 294,
@@ -2968,6 +3248,13 @@
    "after": 7,
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
+  },
+  {
+   "run": 359,
+   "after": 12,
+   "from": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+   "to": "8fedfe75cf58918252913c22814541b0ef805c1b",
    "changed": true
   }
  ],
@@ -3007,6 +3294,15 @@
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "changed": false
+  },
+  {
+   "id": "D100",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "8fedfe75cf58918252913c22814541b0ef805c1b",
+   "to": "8fedfe75cf58918252913c22814541b0ef805c1b",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3021,6 +3317,13 @@
    "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "to": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
    "kept": 1
+  },
+  {
+   "after": 12,
+   "from": "8fedfe75cf58918252913c22814541b0ef805c1b",
+   "to": "a7f181a2c5f687bf5e9a4404dab018759f5cc345",
+   "kept": 0.922,
+   "gained": 1
   }
  ]
 }

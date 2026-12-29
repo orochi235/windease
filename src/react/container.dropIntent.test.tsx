@@ -12,7 +12,7 @@ import {
   stripStrategy,
   type View,
 } from '../index.js';
-import { Container, type DropIntentContext } from './Container.js';
+import { Container, type DropIntentContext, type OverlayRenderer } from './Container.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
 import type { Chrome } from './NodeRenderer.js';
 import { Provider } from './Provider.js';
@@ -784,6 +784,48 @@ describe('<Container splitPreview>', () => {
       edge: 'start',
     });
   });
+
+  it.each(['element', 'layout'] as const)(
+    "hits and shades a pane only the overlay draws under '%s'",
+    async (splitPreview) => {
+      const store = makeStore();
+      let controller!: DragController;
+      const overlay: OverlayRenderer = ({ placements }) =>
+        [...placements].map(([id, { x, y, w, h }]) => (
+          <div
+            key={id}
+            data-node={id}
+            style={{ position: 'absolute', left: x, top: y, width: w, height: h }}
+          />
+        ));
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <DragProvider>
+              <CaptureController into={(c) => (controller = c)} />
+              <Container
+                parentId={Z}
+                viewport={{ w: 200, h: 100 }}
+                overlay={overlay}
+                splitOnDrop
+                splitPreview={splitPreview}
+              />
+            </DragProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+
+      await hover(controller, container, { x: 150, y: 5 });
+
+      expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: 'b' });
+      const el = preview(container);
+      expect([el?.style.left, el?.style.top, el?.style.height]).toEqual(
+        splitPreview === 'element' ? ['100px', '0px', '50px'] : ['0px', '0px', '50px'],
+      );
+      // Over the overlay's panes, which are later in the document than the library's own.
+      expect(el?.nextElementSibling).toBeNull();
+    },
+  );
 
   it('draws nothing when splitPreview is none', async () => {
     const store = makeStore();

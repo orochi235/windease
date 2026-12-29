@@ -1,0 +1,57 @@
+import type { StickyInset } from '../layout-types.js';
+
+/** A box on screen or in layout pixels, as long as the point is in the same. */
+type Box = { x: number; y: number; z: number; w: number; h: number };
+
+/** What a point in a container with sticky panes is over. */
+export type PaneLayer =
+  /** The frontmost pane there. */
+  | { pane: string }
+  /** The space between two panes of a frozen row (`held: 'y'`) or column (`'x'`), and the one before it. */
+  | { held: 'x' | 'y'; before: string };
+
+/**
+ * The layer a point is on: the frontmost pane of all under it, else the frozen row or column
+ * that holds the gutter it is in. Undefined over the scrolling content between panes.
+ *
+ * `quarter` says the rects and point are on a screen the container is a quarter turn from,
+ * where a pane held on its y is held on the screen's x. The pane in flight, `source`, keeps
+ * its place in a frozen row but is never the one aimed at.
+ */
+export function paneLayerAt(
+  panes: readonly { id: string; rect: Box }[],
+  sticky: ReadonlyMap<string, StickyInset>,
+  point: { x: number; y: number },
+  source?: string,
+  quarter = false,
+): PaneLayer | undefined {
+  let front: { id: string; z: number; stuck: boolean } | undefined;
+  for (const { id, rect } of panes) {
+    if (id === source || !within(rect, point, 'x') || !within(rect, point, 'y')) continue;
+    const stuck = sticky.has(id);
+    // A sticky pane is drawn over those that scroll beneath it at its own depth.
+    if (!front || rect.z > front.z || (rect.z === front.z && (stuck || !front.stuck)))
+      front = { id, z: rect.z, stuck };
+  }
+  if (front) return { pane: front.id };
+  for (const held of ['y', 'x'] as const) {
+    const across = quarter ? (held === 'x' ? 'y' : 'x') : held;
+    const along = across === 'x' ? 'y' : 'x';
+    const extent = along === 'x' ? 'w' : 'h';
+    let before: { id: string; at: number } | undefined;
+    let after = false;
+    for (const { id, rect } of panes) {
+      if (sticky.get(id)?.[held] === undefined || !within(rect, point, across)) continue;
+      const at = rect[along];
+      if (at <= point[along] && (!before || at >= before.at)) before = { id, at };
+      if (at + rect[extent] >= point[along]) after = true;
+    }
+    if (before && after) return { held, before: before.id };
+  }
+  return undefined;
+}
+
+function within(rect: Box, point: { x: number; y: number }, axis: 'x' | 'y'): boolean {
+  const extent = axis === 'x' ? rect.w : rect.h;
+  return extent > 0 && point[axis] >= rect[axis] && point[axis] <= rect[axis] + extent;
+}

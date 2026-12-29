@@ -1,8 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
-import type { Node, NodeId, PlacementCommit } from '../../index.js';
+import type { Node, NodeHints, NodeId, PlacementCommit } from '../../index.js';
 import { paintDepthsFor, paintRankOf } from '../../paint-rank.js';
-import type { ElementInput } from '../../view-dom.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
 import { type ChildRegistryAPI, useParentId } from '../ParentContext.js';
@@ -14,11 +13,6 @@ import {
 } from '../placement-hosts.js';
 import type { PresetShellProps } from './shell/types.js';
 
-/** A missing scroll element leaves viewport measurement to the shell. */
-export function presetViewportTarget(shell: ElementInput, scrollRef?: ElementInput): ElementInput {
-  return scrollRef ?? shell;
-}
-
 /** Read the live strategy even when the preset has no layout host yet. */
 export function usePresetStrategy(id: NodeId): string | undefined {
   const store = useStore();
@@ -26,6 +20,16 @@ export function usePresetStrategy(id: NodeId): string | undefined {
     useNodeSelector(id, (node) => node.container?.strategyId) ??
     store.truth.getNode(id)?.container?.strategyId
   );
+}
+
+/** Whether CSS arranges this preset's children: by the live hint, which the store can change
+ *  under the JSX, and by the declared one until the node is registered. */
+export function useFlowHint(id: NodeId, declared: NodeHints | undefined): boolean {
+  const store = useStore();
+  const published = useNodeSelector(id, (node) => node.hints?.render === 'flow');
+  if (published !== undefined) return published;
+  const node = store.truth.getNode(id);
+  return (node ? node.hints : declared)?.render === 'flow';
 }
 
 /** CSS slots and paint depth for a flow preset's children. `childOrder` is

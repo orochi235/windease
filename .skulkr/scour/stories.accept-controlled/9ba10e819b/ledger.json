@@ -274,6 +274,102 @@
    "at": "2026-12-18T19:05:02.196Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5160533,
+   "minutes": 2.4310666666666667,
+   "at": "2026-12-26T09:31:01.663Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.45659980000000006,
+   "minutes": 2.1056166666666662,
+   "at": "2026-12-26T09:33:10.136Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.4554045,
+   "minutes": 2.0410666666666666,
+   "at": "2026-12-26T09:35:16.715Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.6005677,
+   "minutes": 2.783716666666667,
+   "at": "2026-12-26T09:38:07.008Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.47301540000000003,
+   "minutes": 2.2993333333333332,
+   "at": "2026-12-26T09:40:27.320Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.4948106,
+   "minutes": 3.1279166666666667,
+   "at": "2026-12-28T00:50:42.879Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.5246519000000001,
+   "minutes": 3.548033333333333,
+   "at": "2026-12-28T00:54:39.988Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.5900291,
+   "minutes": 3.7680833333333332,
+   "at": "2026-12-28T00:58:48.409Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -1304,12 +1400,183 @@
      24
     ]
    }
+  },
+  {
+   "id": "D45",
+   "claim": "Changing the sidebar collapse policy discards the experiment's layout",
+   "where": "src/react/stories/CollapsePolicy.stories.tsx:151 (SidebarThatShuts)",
+   "severity": "low",
+   "scenario": "Resize the sidebar, drag Files into Main, then pick another policy to see how it treats that empty sidebar. The selector remounts the workspace with a fresh store, putting Files back in the sidebar and restoring its width to 220. The policy should be applied to the existing empty sidebar and its saved width so the user can compare the policies on the same layout.",
+   "fix": [
+    "src/react/stories/CollapsePolicy.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "policy selection replaces the seeded store and remounts its provider",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     25,
+     28,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "The controlled placement story rounds the width before writing it back",
+   "where": "src/react/stories/Controlled.stories.tsx:78 (Placement)",
+   "severity": "low",
+   "scenario": "With “commit what the seam proposes” checked, drag at a browser zoom that delivers fractional CSS-pixel pointer coordinates. A proposed width of 220.4px is displayed as 220 and committed as 220px, so the first movement can appear to do nothing. The story promises to write the width it was handed and should preserve that width in host state.",
+   "fix": [
+    "src/react/stories/Controlled.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "display rounding used for committed width",
+   "confidence": "sure",
+   "recurs": "D36",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27,
+    29,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27,
+     29,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Accept and reject hover feedback relies on color alone",
+   "where": "src/react/stories/AcceptPolicy.stories.tsx:132 (AcceptZone)",
+   "severity": "low",
+   "scenario": "Drag Palette over Panels only, then compare with dragging Alpha over the same target. The frame changes to a solid border in both cases, and only its colors distinguish refusal from acceptance. A visitor who cannot distinguish those colors cannot read the verdict before release. Show the accepted or refused state as text or a distinct symbol as well.",
+   "fix": [
+    "src/react/stories/accept-policy.css"
+   ],
+   "size": "function",
+   "cause": "identical border treatment for both verdicts",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "The grid collapse demo puts the right-hand drop target offscreen on phones",
+   "where": "src/react/stories/CollapsePolicy.stories.tsx:218 (Board)",
+   "severity": "low",
+   "scenario": "Open Grid Column That Shuts in a 390px phone viewport at its initial scroll position and follow the instructions to drag Card 2 into its right neighbor → the right column starts 485px into the grid, beyond the screen. The story uses a fixed 720px viewport and supplies no horizontal scrolling during the drag. The two neighboring destinations should be reachable during the drag the walkthrough describes.",
+   "fix": [
+    "src/react/stories/collapse-policy.css"
+   ],
+   "size": "function",
+   "cause": "fixed grid viewport without a fit or drag scrolling",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The canvas example leaves its root in the mounted lifecycle state",
+   "where": "src/react/stories/CanvasHost.stories.tsx:26 (makeStore)",
+   "severity": "low",
+   "scenario": "Opening the story shows the tiles and attaches the container even though its registered scene node never becomes visible. A host following the example and calling hideNode on the scene to hide the canvas gets a no-op because hideNode only transitions visible nodes.",
+   "size": "line",
+   "cause": "missing showNode call for the scene root",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/react/stories/ContentSizing.stories.tsx"
+   ]
+  },
+  {
+   "id": "D50",
+   "claim": "The content-sizing examples leave both roots unable to hide",
+   "where": "src/react/stories/ContentSizing.stories.tsx:25 (makeDock), src/react/stories/ContentSizing.stories.tsx:226 (makeNoteRow)",
+   "severity": "low",
+   "scenario": "Both store-driven examples render children under a root that remains mounted. A host following either setup and calling hideNode on the dock or note row gets a no-op and the content stays on screen. The root needs the same showNode transition the examples give each child.",
+   "size": "line",
+   "cause": "missing showNode calls for the roots",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/react/stories/ContentSizing.stories.tsx"
+   ]
+  },
+  {
+   "id": "D51",
+   "claim": "The card-count controls lose keyboard focus when the count reaches its minimum or maximum",
+   "where": "src/react/stories/Channels.stories.tsx:81 (RecedingRow)",
+   "severity": "low",
+   "scenario": "Tab to “add card” at eight cards and press Enter. Adding the ninth card disables the focused button, so the browser drops focus from the control. The same happens when “remove card” takes the count from three to two. Focus should stay on the control so the user can continue navigating the toolbar after reaching a limit.",
+   "fix": [
+    "src/react/stories/Channels.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "native disabled state replaces the focused button's enabled state after its own activation",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1423,
- "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "reviewAt": "40765bcc1c699cac0a77dfe928066a6f4a1b7559",
  "fixMoves": [
   {
    "run": 28,
@@ -1378,6 +1645,15 @@
    "from": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
    "to": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
    "changed": false
+  },
+  {
+   "id": "D33",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "to": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1386,6 +1662,18 @@
    "from": "5b9c62af605b32ffeaa1e58bdcf41928fe49d145",
    "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 0.911
+  },
+  {
+   "after": 24,
+   "from": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "to": "0e9c6cfced61d2bd7faebfa025dc3b2c3b87478a",
+   "kept": 1
+  },
+  {
+   "after": 29,
+   "from": "0e9c6cfced61d2bd7faebfa025dc3b2c3b87478a",
+   "to": "40765bcc1c699cac0a77dfe928066a6f4a1b7559",
+   "kept": 1
   }
  ]
 }

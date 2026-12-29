@@ -817,6 +817,66 @@
    "at": "2026-12-22T17:32:16.713Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 74,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/74-codex.md",
+   "costUsd": 0.65147,
+   "minutes": 3.4668666666666668,
+   "at": "2026-12-26T04:59:01.016Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 75,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/75-codex.md",
+   "costUsd": 0.5667985,
+   "minutes": 2.78275,
+   "at": "2026-12-26T05:01:51.232Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 76,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/76-codex.md",
+   "costUsd": 0.7005691,
+   "minutes": 3.3811,
+   "at": "2026-12-26T05:05:17.085Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 77,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/77-codex.md",
+   "costUsd": 0.5990023000000001,
+   "minutes": 3.1830666666666665,
+   "at": "2026-12-26T05:08:32.778Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 78,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/78-codex.md",
+   "costUsd": 0.7354864,
+   "minutes": 4.072233333333333,
+   "at": "2026-12-26T05:12:40.968Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
   }
  ],
  "defects": [
@@ -6530,11 +6590,391 @@
      73
     ]
    }
+  },
+  {
+   "id": "D242",
+   "claim": "A reorder announcement can compare against a before-placement that never existed",
+   "where": "src/focus/announcer.ts:142 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Start with a zero-width Rail before focused Editor in a laid-out strip. In one transaction, set Rail's size to a positive width, set Rail's fill flag in a separate placement patch, and reorder Editor before Rail. The first placement event is reversed against final truth, so the saved prior Rail still has fill enabled. Since fill overrides size, the old projection counts Rail as visible and tells the user that Editor moved to first position even though Editor was already the first visible pane.",
+   "fix": [
+    "src/store/events.ts",
+    "src/store/patches.ts"
+   ],
+   "size": "design",
+   "cause": "first placement delta reversed against final truth",
+   "confidence": "sure",
+   "recurs": "D205",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    75,
+    76,
+    77,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     75,
+     76,
+     77,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D243",
+   "claim": "Geometry explicitly marked stale can remove a visible peer from a reorder announcement",
+   "where": "src/focus/announced-order.ts:69 (reorderedPeers)",
+   "severity": "medium",
+   "scenario": "A renderer supplies an old zero-width rect and returns false from isCurrent for a peer that both the before and after layouts place at full width. Reorder the focused pane across that peer before the renderer updates its measurement. The peer is dropped from both orders, so the crossing can be completely silent. Its stale rect should not override the current layout's visible-peer answer.",
+   "size": "function",
+   "cause": "forced belief in measurement currency",
+   "confidence": "sure",
+   "recurs": "D235",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D244",
+   "claim": "A stale ancestor rectangle can block navigation to a measured child",
+   "where": "src/focus/navigable.ts:77 (canNavigateWithin)",
+   "severity": "medium",
+   "scenario": "A headless renderer opens a nested pane and measures its focusable child, but still has the enclosing pane's old zero-width rectangle and reports it as stale via isCurrent. The layout says the ancestor is open, yet arrow and cycle navigation reject the child at the ancestor's rectangle check. An explicitly stale ancestor measurement should not veto the current open layout.",
+   "size": "function",
+   "cause": "extent checked before measurement currency",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    76
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D245",
+   "claim": "Moving the focused pane into a destination expanded by a placement patch can suppress the move announcement",
+   "where": "src/focus/revealed.ts:65 (rearrangedIntoView)",
+   "severity": "medium",
+   "scenario": "Draw a nested Dock at width zero in a strip. In one transaction, give Dock a positive placement.size.w and move focused Editor from another container into Dock. With a geometry source still reporting Dock's zero-width rectangle and no isCurrent hook, shownBranch suppresses the move announcement even though the current layout places Dock at full width. The placement change is recorded but never used to determine that Dock's old measurement was overtaken.",
+   "size": "function",
+   "cause": "previous visibility projection ignores placement changes",
+   "confidence": "sure",
+   "recurs": "D223",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    75,
+    76,
+    77
+   ],
+   "sources": {
+    "codex": [
+     74,
+     75,
+     76,
+     77
+    ]
+   },
+   "fix": [
+    "src/focus/announcer.ts"
+   ]
+  },
+  {
+   "id": "D246",
+   "claim": "Removing one of two child hosts can leave an empty pane expanded",
+   "where": "src/focus/strategy-visibility.ts:106 (registerFocusStrategies)",
+   "severity": "medium",
+   "scenario": "A parent strip uses an empty-container collapse policy. Its Dock has two attached hosts, one displaying a visible child and the other filtering that child out. After the parent has cached the open layout, destroy the host that displays the child. The remaining host shows nothing, so reachesLayout now reports false, but the parent is never asked to recompute on detach and can keep its expanded layout indefinitely. Checking the parent when a host remains avoids the attach/detach loop described for removing the last host.",
+   "size": "function",
+   "cause": "detach skips parent collapse invalidation even with remaining hosts",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D247",
+   "claim": "Paging an inner desktop stops its ranked windows from raising",
+   "where": "src/focus/arrangement.ts:34 (ranksIcons)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(pageStrategy(desktopStrategy())) with the outer desktop configured to minimize as icons and raise on focus. On page zero, minimize two overlapping windows. The pager forwards the inner desktop's ranks into the outer icon layer. Focus the lower window. The raise check calls ranksIcons, which stops at the pager and refuses to update the rank, leaving the focused icon under its peer. A pager forwards the inner desktop's depth just as a shared wrapper does.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "design",
+   "cause": "icon rank detection stops at pager wrappers",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    75,
+    76
+   ],
+   "sources": {
+    "codex": [
+     74,
+     75,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D248",
+   "claim": "A tab shown by one host cannot be selected if the newer host filters it out",
+   "where": "src/focus/arrangement.ts:251 (includesTab)",
+   "severity": "medium",
+   "scenario": "Two hosts draw the same stack with the same strategy. The first admits tabs A and B, and the newer host admits only C. A is the active tab in the first host. Activate B there through setActiveChild. The stack's eligibility check uses only the newer host's filter, so setActiveChild returns without selecting B even though B is a selectable tab in the first host.",
+   "fix": [
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "shared tab selection uses only the newest host's filter",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D249",
+   "claim": "Store-registered pagers lose their visibility veto in keyboard navigation, so panes the pager withholds can be admitted",
+   "where": "src/focus/strategy-visibility.ts:331 (hasCurrentFocusLayout)",
+   "severity": "medium",
+   "scenario": "A headless host registers pageStrategy(stripStrategy) in StoreOptions.strategies, renders it directly, then switches from page 0 to page 1 before updating its geometry. A next or cycle request can select a pane with a usable old rect on page 0. The pager's shownChildren query knows which assigned page is showing, but treeShowing downgrades its unplaced answer to unknown. Passing the same registry again as ResolveInput.strategies makes the off-page pane ineligible.",
+   "size": "function",
+   "cause": "the current-layout check recognizes caller registries but misses store registries",
+   "confidence": "sure",
+   "recurs": "D164",
+   "firstOccasion": 75,
+   "sightings": [
+    75,
+    77,
+    78
+   ],
+   "sources": {
+    "codex": [
+     75,
+     77,
+     78
+    ]
+   },
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/showing.ts"
+   ]
+  },
+  {
+   "id": "D250",
+   "claim": "A reorder announcement counts a newly admitted peer in the position and total even though current geometry marks that peer unplaced",
+   "where": "src/focus/announced-order.ts:100 (reorderedPeers)",
+   "severity": "medium",
+   "scenario": "A headless strip caps its row at two panes. Reorder the row from Editor, Notes, Preview to Preview, Editor, Notes with Editor focused. Preview enters the strategy's visible order, but the geometry source reports isPlaced(Preview) as false and isCurrent(Preview, truth) as true. Preview still counts in the new ordinal because the newly admitted branch tests only collapse. The announcer reads Editor as position 2 of 2 even though the same geometry excludes Preview from navigation.",
+   "size": "function",
+   "cause": "newly admitted branch skips current placement evidence",
+   "confidence": "sure",
+   "firstOccasion": 76,
+   "sightings": [
+    76,
+    77
+   ],
+   "sources": {
+    "codex": [
+     76,
+     77
+    ]
+   }
+  },
+  {
+   "id": "D251",
+   "claim": "A transaction that closes the focused pane and adds a replacement announces that nothing is left to focus",
+   "where": "src/focus/announcer.ts:157 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Close the only focused pane and register, show, and focus its replacement inside one store.transact call. The successor event captured to: null at the close step. Its listener speaks “Nothing left to focus” after commit even though the replacement already holds focus and is the only state the user can observe.",
+   "size": "line",
+   "cause": "intermediate successor used to describe committed focus",
+   "confidence": "sure",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "codex": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D252",
+   "claim": "A strategy change loses the old headless layout when comparing a return move",
+   "where": "src/focus/announcer.ts:202 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Draw Editor and Notes using runStrategyForContainer with a custom strategy ID and stackStrategy, with Editor the active and focused tab. In one transaction move Editor out, change the source to a strip, and move Editor back to its original slot. The old layout showed Editor alone and the strip shows both. The old container record restores the ID, but the strategy change invalidated its only registration for focus projection. The historical order falls back to both visible children, so the move is silent.",
+   "fix": [
+    "src/focus/revealed.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "historical arrangement omits the drawn strategy and inputs",
+   "confidence": "sure",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D253",
+   "claim": "Move announcements discard the layout host's active drag when judging collapsed geometry",
+   "where": "src/focus/announced-order.ts:45 (reachableArrivals)",
+   "severity": "medium",
+   "scenario": "A host sets a drag that opens an empty drawer from zero to 80 pixels. Move the focused Editor into the drawer's parent while a geometry adapter still reports the drawer collapsed and has no optional activeDrag method. The tree projection uses the host's drag and admits the drawer, but the final geometry check uses resting collapse and omits it, understating the Editor's position or total.",
+   "size": "function",
+   "cause": "geometry query omits the host drag fallback",
+   "confidence": "sure",
+   "recurs": "D233",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D254",
+   "claim": "Focus succession rejects a promoted survivor based on a wrapper that is about to disappear",
+   "where": "src/focus/successor.ts:61 (isShownSuccessor)",
+   "severity": "low",
+   "scenario": "In a visible strip, create a nested group with autoUnsplit and two visible panes A and B. Before the group itself is shown, set initial focus to A and remove A, for example while reconciling a saved selection during setup. Store focus permits mounted ancestors and unregister projects B as promoted into the strip. The successor check still rejects B because its current ancestor is mounted, leaving focus empty or sending it elsewhere even though B becomes visible in the group's slot.",
+   "size": "function",
+   "cause": "focusability walks the old ancestor chain before checking the promotion",
+   "confidence": "sure",
+   "recurs": "D109",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D255",
+   "claim": "An attached host with no matching strategy keeps its parent dock from collapsing",
+   "where": "src/focus/strategy-visibility.ts:127 (reachesLayout)",
+   "severity": "low",
+   "scenario": "Give a dock one visible child and attach its only ContainerHost with a registry that omits the dock's strategy ID. This can also happen when setStrategy changes the dock to an ID absent from its host's registry. The host returns an empty layout and focus projection classifies its children as unplaced. The empty-dock collapse policy is skipped because reachesLayout counts the child as reaching layout even though no host can lay it out.",
+   "size": "function",
+   "cause": "host reachability checks the filter without checking strategy availability",
+   "confidence": "sure",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D256",
+   "claim": "A peer in an expanded destination is omitted from the move announcement",
+   "where": "src/focus/revealed.ts:103 (undrawnGeometry)",
+   "severity": "medium",
+   "scenario": "Move a focused Editor into a measured strip after expanding its first peer from 0px to 80px in the same transaction. The geometry source still reports the previous zero-width box and leaves isCurrent undefined. The current layout projection includes both panes, but undrawnGeometry treats the peer's box as current because the peer neither moved nor changed lifecycle and its parent did not change strategy, config, or state. Editor is announced as position 1 of 1 instead of 2 of 2.",
+   "size": "function",
+   "cause": "placement-only changes are omitted from geometry invalidation",
+   "confidence": "sure",
+   "recurs": "D133",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D257",
+   "claim": "A round-trip move that crosses a hidden sibling announces a visible position that has not changed",
+   "where": "src/focus/announcer.ts:191 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Start with a strip ordered Editor, Hidden, Logs with Hidden already hidden and Editor focused. Within one transaction, move Editor to another strip and back at index 1 to get Hidden, Editor, Logs. The final visible order stays Editor, Logs, but the deferred announcement says Editor moved to the original strip, position 1 of 2. Returning to the same parent should use the original visible order to detect a no-op even when the structural index changed.",
+   "size": "line",
+   "cause": "visible-order comparison gated on structural index",
+   "confidence": "sure",
+   "recurs": "D29",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D258",
+   "claim": "Changing a headless dock's child filter leaves its parent host's collapse layout cached and stale",
+   "where": "src/focus/strategy-visibility.ts:175 (noteHeadlessStrategy)",
+   "severity": "medium",
+   "scenario": "Draw an open dock with a visible child in a parent strip's ContainerHost. Draw the dock separately with runStrategyForContainer and then draw it again with an includeChild filter that excludes its only child. The headless renderer now draws an empty dock and a fresh collapse query sees it as empty, but the parent host still returns its cached open extent since the headless input update never tells the parent host to recheck collapse.",
+   "size": "function",
+   "cause": "recording headless filters omits parent layout invalidation",
+   "confidence": "sure",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "576e53d88c533e4fcc6dd241656607f118b02dff",
+ "reviewAt": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "fixMoves": [
   {
    "run": 16,
@@ -6688,6 +7128,13 @@
    "after": 73,
    "from": "5e2d14a4b7cc6fac50d7b97176bc819fa4aa47e9",
    "to": "576e53d88c533e4fcc6dd241656607f118b02dff",
+   "changed": true
+  },
+  {
+   "run": 386,
+   "after": 73,
+   "from": "576e53d88c533e4fcc6dd241656607f118b02dff",
+   "to": "9be60c33823eb099885e80e7b6566d99abc1abc6",
    "changed": true
   }
  ],
@@ -6862,6 +7309,15 @@
    "from": "e59e84b212167c83e3c6c4862b35c84d9637e028",
    "to": "e59e84b212167c83e3c6c4862b35c84d9637e028",
    "changed": false
+  },
+  {
+   "id": "D230",
+   "run": null,
+   "verdict": "fixed",
+   "after": 73,
+   "from": "9be60c33823eb099885e80e7b6566d99abc1abc6",
+   "to": "9be60c33823eb099885e80e7b6566d99abc1abc6",
+   "changed": false
   }
  ],
  "drifts": [
@@ -6919,6 +7375,12 @@
    "from": "5f263c343cc6fef53d8a1b05909e585d75bb7bb9",
    "to": "881b756aa37e9993034df2d8649cb990d39a670c",
    "kept": 0.994
+  },
+  {
+   "after": 73,
+   "from": "9be60c33823eb099885e80e7b6566d99abc1abc6",
+   "to": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "kept": 1
   }
  ]
 }

@@ -23,6 +23,15 @@ async function visible(page: Page, r: number, c: number, read = boxOf) {
 }
 
 test.describe('grid placement.sticky', () => {
+  test('the sheet can be focused and scrolled with the keyboard', async ({ page }) => {
+    await openStory(page, `${STORY}&mode=preview`);
+    const sheet = page.getByRole('region', { name: 'Frozen spreadsheet' });
+    await page.keyboard.press('Tab');
+    await expect(sheet).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  });
+
   test('headings hold at the top and row numbers at the left as the sheet scrolls', async ({
     page,
   }) => {

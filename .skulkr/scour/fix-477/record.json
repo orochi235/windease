@@ -1,0 +1,285 @@
+{
+ "run": 477,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+     "defects": [
+      {
+       "id": "D336",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D337",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D326",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts",
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D329",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/plan.ts",
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D340",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D330",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D331",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D333",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D341",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D328",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D332",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D338",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      },
+      {
+       "id": "D339",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      },
+      {
+       "id": "D327",
+       "recurrent": false,
+       "files": [
+        "src/dnd/acceptsConfig.ts"
+       ]
+      },
+      {
+       "id": "D334",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D325",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D336",
+       "verdict": "fixed",
+       "line": "[D336] a stack join can rewrite an unrelated controlled order (scour): fixed 5bf552fd. The order guard now covers every plan kind: insert, cell, stack, split and tear.",
+       "sha": "5bf552fd"
+      },
+      {
+       "id": "D337",
+       "verdict": "fixed",
+       "line": "[D337] a host-backed owner suppresses the store-backed owner's preview (scour): fixed b9594b99. A controlled hover with a store-backed owner now runs one extra nested trial per new plan, not per sample. Host-only drops run no extra trial.",
+       "sha": "b9594b99"
+      },
+      {
+       "id": "D326",
+       "verdict": "fixed",
+       "line": "[D326] admission judges the proposed order, not the committed one (scour): fixed b9594b99. Arrow-key resolution (`checkReparentPolicy`) is now judged by its order owners too.",
+       "sha": "b9594b99"
+      },
+      {
+       "id": "D329",
+       "verdict": "fixed",
+       "line": "[D329] a stack plan commits into a different parent after its wrapper is named (scour): fixed e4e94a48. The hover and the commit share `plannedDrop`; the D205 recurrence is handled by that one rule.",
+       "sha": "e4e94a48"
+      },
+      {
+       "id": "D340",
+       "verdict": "fixed",
+       "line": "[D340] a committed drop is reported as canceled after a listener loop (scour): fixed 4f0b2f2e",
+       "sha": "4f0b2f2e"
+      },
+      {
+       "id": "D330",
+       "verdict": "fixed",
+       "line": "[D330] two frame loops run after a drag is replaced from inside a shadow notification (scour): fixed ab88f107",
+       "sha": "ab88f107"
+      },
+      {
+       "id": "D331",
+       "verdict": "fixed",
+       "line": "[D331] a shadow observer is told of a root after the drag ended (scour): fixed 230df3d0",
+       "sha": "230df3d0"
+      },
+      {
+       "id": "D333",
+       "verdict": "fixed",
+       "line": "[D333] a throwing element reader stops the frame loop (scour): fixed 5d60ee45",
+       "sha": "5d60ee45"
+      },
+      {
+       "id": "D341",
+       "verdict": "fixed",
+       "line": "[D341] a nested host's changed limits leave the cached admission in place (scour): fixed 809a99a1. The dependency is now recorded in the shared lookups, replacing the two hand-written records behind D283.",
+       "sha": "809a99a1"
+      },
+      {
+       "id": "D328",
+       "verdict": "fixed",
+       "line": "[D328] a new headless child filter leaves the cached admission in place (scour): fixed 809a99a1. An equivalent headless redraw, even with a new inline filter or a moved pointer, still reuses the trial.",
+       "sha": "809a99a1"
+      },
+      {
+       "id": "D332",
+       "verdict": "fixed",
+       "line": "[D332] a landing hook's real destination is never asked (scour): fixed ef7dbce7. It covers hover, release and keyboard moves, with a README line and a dated entry in `docs/decisions.md`. A pane that only takes the slot of a target it dissolves is not treated as a redirect.",
+       "sha": "ef7dbce7"
+      },
+      {
+       "id": "D338",
+       "verdict": "fixed",
+       "line": "[D338] a provisional collapse refusal is kept after the answer it assumed changes (scour): fixed a2966e22. Question: two policies that contradict each other (A accepts only if B does, B only if A does not) have no stable answer. From reading the code, they would now be asked again on each sample, where before they froze on a stale answer. Is that acceptable?",
+       "sha": "a2966e22"
+      },
+      {
+       "id": "D339",
+       "verdict": "fixed",
+       "line": "[D339] releasing inside a store transaction refuses an accepted drop (scour): fixed 426fa735",
+       "sha": "426fa735"
+      },
+      {
+       "id": "D327",
+       "verdict": "fixed",
+       "line": "[D327] an over-capacity target rejects a cross-parent wrap (scour): fixed 2c722285. I changed one existing keyboard test: a pane that takes the slot of the group it empties is now admitted at `max`, as the ruling implies.",
+       "sha": "2c722285"
+      },
+      {
+       "id": "D334",
+       "verdict": "fixed",
+       "line": "[D334] a split clears a resize-locked pane's `fill` (scour): fixed f3ad4943",
+       "sha": "f3ad4943"
+      },
+      {
+       "id": "D325",
+       "verdict": "fixed",
+       "line": "[D325] a tear is accepted on hover and refused on release (scour): fixed 97a59f0b",
+       "sha": "97a59f0b"
+      }
+     ],
+     "commits": 14,
+     "branch": "scour477-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 37,
+      "testFiles": {
+       "failed": 0,
+       "passed": 276,
+       "total": 276
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 6.155427000000001,
+     "minutes": 26.2784
+    },
+    {
+     "n": 2,
+     "on": "2897989be2b5a8e6b960a6243a4d3cdb2267568f",
+     "defects": [
+      {
+       "id": "D335",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D335",
+       "verdict": "fixed",
+       "line": "[D335] An empty drawn-placement map suppresses the stack-size fallback (scour): fixed 495dc438. The rule is that a drawn map stands in for the stack layout only when it gives a body with an area. Zero-area maps, as from a host with a 0×0 viewport, broke the same rule and are fixed with it. One function, `bodySize`, now decides this for both the drawn map and the layout run. In the reproduction the old code refused the tear outright, not just sized it wrongly. The layout run is still reused while its inputs are unchanged, and a drawn map that gives a body costs what it did before.",
+       "sha": "495dc438"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour477-dnd_1-b2",
+     "verify": {
+      "ok": true,
+      "files": 37,
+      "testFiles": {
+       "failed": 0,
+       "passed": 276,
+       "total": 276
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.3262416,
+     "minutes": 4.243266666666667
+    }
+   ]
+  }
+ ],
+ "commit": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+ "on": "main",
+ "started": "2026-12-28T05:22:32.429Z"
+}

@@ -1,6 +1,7 @@
-import { InvariantViolationError, runSynchronous } from '../errors.js';
+import { InvariantViolationError, noteRolledBack, runSynchronous } from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
+import { RESPONSE_LIMIT } from '../response-limit.js';
 import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
@@ -50,6 +51,14 @@ export interface Transaction {
   flush: boolean;
   reset: boolean;
   duePublication: (() => void) | undefined;
+  /** Who to tell whether the change stood, once the outermost call settles. */
+  settling: Settlement[] | null;
+}
+
+interface Settlement {
+  readonly done: (stood: boolean) => void;
+  /** False once a nested call that contained the change has rolled back. */
+  stands: boolean;
 }
 
 /** Events being delivered, and what still follows them. */
@@ -64,8 +73,6 @@ export interface DeliverySession {
   notify: (() => void) | null;
 }
 
-/** Listener responses that may follow from one change before it counts as a loop. */
-const RESPONSE_LIMIT = 1000;
 const NAMED_IN_LOOP_ERROR = 6;
 // Subscriber flushes are synchronous and each nested notification uses stack space.
 const NOTIFICATION_LIMIT = 32;
@@ -93,6 +100,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     flush: false,
     reset: false,
     duePublication: undefined,
+    settling: null,
   };
   c.transaction = tx;
   const version = c.version;
@@ -101,6 +109,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
   try {
     result = fn();
   } catch (error) {
+    if (c.version !== version) noteRolledBack(error);
     c.journal.undoTo(0);
     c.version = version;
     c.journal.clear();
@@ -108,6 +117,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     if (tx.queue.length > 0 && !c.trial) c.changes.undone();
     if (tx.duePublication && c.trial) queueMicrotask(tx.duePublication);
     else tx.duePublication?.();
+    settle(tx, false);
     throw error;
   }
   c.journal.clear();
@@ -115,9 +125,41 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
   try {
     commit(c, tx);
   } finally {
-    tx.duePublication?.();
+    // What was written stands even if delivering it threw.
+    try {
+      tx.duePublication?.();
+    } finally {
+      settle(tx, true);
+    }
   }
   return result;
+}
+
+function settle(tx: Transaction, committed: boolean): void {
+  for (const { done, stands } of tx.settling ?? []) {
+    try {
+      done(committed && stands);
+    } catch (error) {
+      trace('store', 'transaction settlement callback threw', error);
+    }
+  }
+}
+
+/**
+ * Ask to hear whether what was just written stands, once the outermost open
+ * `store.transact` settles: `done(true)` after it commits and its events are
+ * delivered, `done(false)` if it, or a nested call around the write, rolled back.
+ * Returns false, and never calls `done`, when no transaction is open and the
+ * write already stands. Pass it as a gesture's `settle`.
+ *
+ * @group Store
+ */
+export function whenTransactionSettles(store: Store, done: (stood: boolean) => void): boolean {
+  const tx = coreOf(store).transaction;
+  if (!tx) return false;
+  tx.settling ??= [];
+  tx.settling.push({ done, stands: true });
+  return true;
 }
 
 function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: TransactionPair): T {
@@ -126,17 +168,20 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
   const { pair: outerPair, touched, globals, flush, reset } = tx;
   const queued = tx.queue.length;
   const linked = tx.links?.length ?? 0;
+  const settling = tx.settling?.length ?? 0;
   tx.pair ??= pair ?? null;
   let result: T;
   try {
     result = fn();
   } catch (error) {
+    if (c.version !== version) noteRolledBack(error);
     c.journal.undoTo(mark.at);
     c.version = version;
     c.journal.release(mark);
     const reported = tx.queue.length > queued;
     tx.queue.length = queued;
     if (tx.links) tx.links.length = linked;
+    for (const settlement of tx.settling?.slice(settling) ?? []) settlement.stands = false;
     Object.assign(tx, { pair: outerPair, touched, globals, flush, reset });
     if (reported && !c.trial) c.changes.undone();
     throw error;
@@ -293,10 +338,17 @@ function deliver(c: StoreCore, session: DeliverySession): InvariantViolationErro
   for (;;) {
     const next = session.queue[session.at];
     if (next) {
-      if (next.responses > RESPONSE_LIMIT) return abandon(c, session, next);
+      if (next.responses > RESPONSE_LIMIT) return abandonLoop(c, session, next);
       session.at += 1;
       session.current = next;
-      next.run();
+      try {
+        next.run();
+      } catch (error) {
+        // Listeners' own errors are caught where they are called. A machine reports a loop.
+        if (!(error instanceof InvariantViolationError)) throw error;
+        abandon(c, session);
+        return error;
+      }
     } else if (session.pair) closePair(c, session);
     else return undefined;
   }
@@ -312,17 +364,26 @@ function closePair(c: StoreCore, session: DeliverySession): void {
   c.emitter.deliver(name, { ...pair });
 }
 
-/** Stop a loop of listeners: what committed stands, and what is queued goes unheard. */
-function abandon(c: StoreCore, session: DeliverySession, next: Delivery): InvariantViolationError {
-  const events = [...session.queue.slice(Math.max(0, session.at - NAMED_IN_LOOP_ERROR), session.at)]
-    .map(({ name }) => name)
-    .concat(next.name);
+/** Drop what is queued unheard. What committed stands. */
+function abandon(c: StoreCore, session: DeliverySession): void {
   session.queue.length = session.at;
   // A history listener still needs its pair closed, or it would never record again.
   if (session.began) closePair(c, session);
   session.queue.length = 0;
   session.pair = null;
   c.changes.undone();
+}
+
+/** Stop a loop of listeners. */
+function abandonLoop(
+  c: StoreCore,
+  session: DeliverySession,
+  next: Delivery,
+): InvariantViolationError {
+  const events = [...session.queue.slice(Math.max(0, session.at - NAMED_IN_LOOP_ERROR), session.at)]
+    .map(({ name }) => name)
+    .concat(next.name);
+  abandon(c, session);
   trace('store', `event loop: stopped after ${RESPONSE_LIMIT} responses`, events);
   return new InvariantViolationError(
     'event-loop',

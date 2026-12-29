@@ -5,7 +5,8 @@ import { spanReach } from './reach.js';
 
 // The non-compact `spanReach` as it stood before probes rolled back instead of
 // cloning, frozen with the packing it depends on. It is the oracle the
-// differential test holds the live one to.
+// differential test holds the live one to. Its occupancy is a flat array, not a
+// Set, because it is cloned once per probe.
 function wholeSpan(v: number | undefined, limit: number | undefined): number {
   if (v === undefined) return 1;
   if (!Number.isFinite(v)) return v === Number.POSITIVE_INFINITY && limit !== undefined ? limit : 1;
@@ -29,7 +30,7 @@ function explicitCell(item: LayoutItem): { col: number; row: number } | undefine
 class CellPacker {
   readonly cols: number;
   readonly rowCap: number | undefined;
-  private readonly taken = new Set<number>();
+  private taken: boolean[] = [];
   private cursor = 0;
 
   constructor(cols: number, rowCap: number | undefined) {
@@ -39,7 +40,7 @@ class CellPacker {
 
   clone(): CellPacker {
     const copy = new CellPacker(this.cols, this.rowCap);
-    for (const cell of this.taken) copy.taken.add(cell);
+    copy.taken = this.taken.slice();
     copy.cursor = this.cursor;
     return copy;
   }
@@ -56,9 +57,9 @@ class CellPacker {
         const blocked = this.blockedAt(col, row, cSpan, rSpan);
         if (blocked < 0) {
           for (let dr = 0; dr < rSpan; dr++) {
-            for (let dc = 0; dc < cSpan; dc++) taken.add((row + dr) * cols + col + dc);
+            for (let dc = 0; dc < cSpan; dc++) taken[(row + dr) * cols + col + dc] = true;
           }
-          while (taken.has(this.cursor)) this.cursor++;
+          while (taken[this.cursor]) this.cursor++;
           return { col, row };
         }
         col = blocked + 1;
@@ -71,16 +72,18 @@ class CellPacker {
   reserve(col: number, row: number, cSpan: number, rSpan: number): boolean {
     if (this.blockedAt(col, row, cSpan, rSpan) >= 0) return false;
     for (let dr = 0; dr < rSpan; dr++) {
-      for (let dc = 0; dc < cSpan; dc++) this.taken.add((row + dr) * this.cols + col + dc);
+      for (let dc = 0; dc < cSpan; dc++) {
+        this.taken[(row + dr) * this.cols + col + dc] = true;
+      }
     }
-    while (this.taken.has(this.cursor)) this.cursor++;
+    while (this.taken[this.cursor]) this.cursor++;
     return true;
   }
 
   private blockedAt(col: number, row: number, cSpan: number, rSpan: number): number {
     for (let dr = 0; dr < rSpan; dr++) {
       const base = (row + dr) * this.cols + col;
-      for (let dc = cSpan - 1; dc >= 0; dc--) if (this.taken.has(base + dc)) return col + dc;
+      for (let dc = cSpan - 1; dc >= 0; dc--) if (this.taken[base + dc]) return col + dc;
     }
     return -1;
   }
@@ -238,6 +241,11 @@ function randomLayout(seed: number, celledPct: number): Layout {
   return { items, cols, rowCap, itemCap };
 }
 
+// Each sweep runs as interleaved slices that together cover every seed, so one
+// test's work stays far below the timeout on a loaded machine.
+const SLICES = 4;
+const slices = Array.from({ length: SLICES }, (_, i) => i + 1);
+
 describe('grid spanReach', () => {
   it('never offers a vertical maximum below a flowed span in an uncapped grid', () => {
     const tall = { id: 'tall', placement: { span: { rows: 5 } } };
@@ -246,91 +254,100 @@ describe('grid spanReach', () => {
       rows: 5,
     });
   });
-  it('reaches the same spans as the cloning oracle over 3000 random grids', () => {
-    let probes = 0;
-    for (let seed = 1; seed <= 3000; seed++) {
-      const { items, cols, rowCap, itemCap } = randomLayout(
-        seed,
-        [0, 30, 70, 100][seed % 4] as number,
-      );
-      for (const id of [...items.map((it) => it.id), 'missing']) {
-        const want = oracleReach(items, id, cols, rowCap, itemCap);
-        const got = spanReach(items, id, cols, rowCap, itemCap);
-        if (got.cols !== want.cols || got.rows !== want.rows) {
-          expect({ seed, id, got }).toEqual({ seed, id, got: want });
+  it.each(slices)(
+    'reaches the same spans as the cloning oracle over 3000 random grids (slice %i)',
+    (slice) => {
+      let probes = 0;
+      for (let seed = slice; seed <= 3000; seed += SLICES) {
+        const { items, cols, rowCap, itemCap } = randomLayout(
+          seed,
+          [0, 30, 70, 100][seed % 4] as number,
+        );
+        for (const id of [...items.map((it) => it.id), 'missing']) {
+          const want = oracleReach(items, id, cols, rowCap, itemCap);
+          const got = spanReach(items, id, cols, rowCap, itemCap);
+          if (got.cols !== want.cols || got.rows !== want.rows) {
+            expect({ seed, id, got }).toEqual({ seed, id, got: want });
+          }
+          probes++;
         }
-        probes++;
       }
-    }
-    expect(probes).toBeGreaterThan(20000);
-  });
+      expect(probes).toBeGreaterThan(20000 / SLICES);
+    },
+  );
 
   // Flowed grids whose row cap leaves only a few spare rows, so most spans
   // starve the rest or place nowhere: the cases the reach search cuts short.
-  it('reaches the same spans as the oracle over 400 nearly full flowed grids', () => {
-    let probes = 0;
-    for (let seed = 1; seed <= 400; seed++) {
-      const rand = prng(seed * 7919);
-      const cols = rand(2, 12);
-      const count = rand(4, 30);
-      const items: LayoutItem[] = [];
-      let area = 0;
-      for (let i = 0; i < count; i++) {
-        const span = { cols: rand(1, Math.max(1, cols >> 1)), rows: rand(1, 4) };
-        area += span.cols * span.rows;
-        items.push({ id: `i${i}`, placement: { span } });
-      }
-      const rowCap = Math.ceil(area / cols) + rand(0, 4);
-      const itemCap = rand(0, 5) === 0 ? rand(1, count) : Number.POSITIVE_INFINITY;
-      for (const { id } of items) {
-        const want = oracleReach(items, id, cols, rowCap, itemCap);
-        const got = spanReach(items, id, cols, rowCap, itemCap);
-        if (got.cols !== want.cols || got.rows !== want.rows) {
-          expect({ seed, id, got }).toEqual({ seed, id, got: want });
+  it.each(slices)(
+    'reaches the same spans as the oracle over 400 nearly full flowed grids (slice %i)',
+    (slice) => {
+      let probes = 0;
+      for (let seed = slice; seed <= 400; seed += SLICES) {
+        const rand = prng(seed * 7919);
+        const cols = rand(2, 12);
+        const count = rand(4, 30);
+        const items: LayoutItem[] = [];
+        let area = 0;
+        for (let i = 0; i < count; i++) {
+          const span = { cols: rand(1, Math.max(1, cols >> 1)), rows: rand(1, 4) };
+          area += span.cols * span.rows;
+          items.push({ id: `i${i}`, placement: { span } });
         }
-        probes++;
+        const rowCap = Math.ceil(area / cols) + rand(0, 4);
+        const itemCap = rand(0, 5) === 0 ? rand(1, count) : Number.POSITIVE_INFINITY;
+        for (const { id } of items) {
+          const want = oracleReach(items, id, cols, rowCap, itemCap);
+          const got = spanReach(items, id, cols, rowCap, itemCap);
+          if (got.cols !== want.cols || got.rows !== want.rows) {
+            expect({ seed, id, got }).toEqual({ seed, id, got: want });
+          }
+          probes++;
+        }
       }
-    }
-    expect(probes).toBeGreaterThan(5000);
-  });
+      expect(probes).toBeGreaterThan(5000 / SLICES);
+    },
+  );
 
   // Few distinct sizes that don't tile the width or the cap, so whole runs of
   // free cells are too narrow or too short for anything: the room bound prunes
   // most spans here, celled items included.
-  it('reaches the same spans as the oracle over 400 nearly full fragmented grids', () => {
-    let probes = 0;
-    for (let seed = 1; seed <= 400; seed++) {
-      const rand = prng(seed * 104729);
-      const cols = rand(5, 13);
-      const count = rand(4, 24);
-      const widths = [rand(2, 5), rand(2, 5)];
-      const heights = [rand(1, 4), rand(2, 5)];
-      const items: LayoutItem[] = [];
-      let area = 0;
-      for (let i = 0; i < count; i++) {
-        const span = { cols: widths[rand(0, 1)] as number, rows: heights[rand(0, 1)] as number };
-        area += span.cols * span.rows;
-        items.push({ id: `i${i}`, placement: { span } });
-      }
-      const rowCap = Math.ceil(area / cols) + rand(0, 6);
-      for (const item of items) {
-        if (rand(0, 5) === 0) {
-          item.placement = {
-            ...item.placement,
-            cell: { col: rand(0, cols - 1), row: rand(0, rowCap - 1) },
-          };
+  it.each(slices)(
+    'reaches the same spans as the oracle over 400 nearly full fragmented grids (slice %i)',
+    (slice) => {
+      let probes = 0;
+      for (let seed = slice; seed <= 400; seed += SLICES) {
+        const rand = prng(seed * 104729);
+        const cols = rand(5, 13);
+        const count = rand(4, 24);
+        const widths = [rand(2, 5), rand(2, 5)];
+        const heights = [rand(1, 4), rand(2, 5)];
+        const items: LayoutItem[] = [];
+        let area = 0;
+        for (let i = 0; i < count; i++) {
+          const span = { cols: widths[rand(0, 1)] as number, rows: heights[rand(0, 1)] as number };
+          area += span.cols * span.rows;
+          items.push({ id: `i${i}`, placement: { span } });
+        }
+        const rowCap = Math.ceil(area / cols) + rand(0, 6);
+        for (const item of items) {
+          if (rand(0, 5) === 0) {
+            item.placement = {
+              ...item.placement,
+              cell: { col: rand(0, cols - 1), row: rand(0, rowCap - 1) },
+            };
+          }
+        }
+        const itemCap = rand(0, 5) === 0 ? rand(1, count) : Number.POSITIVE_INFINITY;
+        for (const { id } of items) {
+          const want = oracleReach(items, id, cols, rowCap, itemCap);
+          const got = spanReach(items, id, cols, rowCap, itemCap);
+          if (got.cols !== want.cols || got.rows !== want.rows) {
+            expect({ seed, id, got }).toEqual({ seed, id, got: want });
+          }
+          probes++;
         }
       }
-      const itemCap = rand(0, 5) === 0 ? rand(1, count) : Number.POSITIVE_INFINITY;
-      for (const { id } of items) {
-        const want = oracleReach(items, id, cols, rowCap, itemCap);
-        const got = spanReach(items, id, cols, rowCap, itemCap);
-        if (got.cols !== want.cols || got.rows !== want.rows) {
-          expect({ seed, id, got }).toEqual({ seed, id, got: want });
-        }
-        probes++;
-      }
-    }
-    expect(probes).toBeGreaterThan(4000);
-  });
+      expect(probes).toBeGreaterThan(4000 / SLICES);
+    },
+  );
 });

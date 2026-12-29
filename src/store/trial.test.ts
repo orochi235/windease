@@ -96,17 +96,21 @@ describe('a trial', () => {
       });
 
       it('leaves a throttled store’s published view and pending flushes as they were', () => {
+        const clock = new FakeClock();
         const store = build(
-          new Store({
-            throttle: { notifyMs: 50, dwell: { lifecycle: 50 } },
-            clock: new FakeClock(),
-          }),
+          new Store({ throttle: { notifyMs: 50, dwell: { lifecycle: 50 } }, clock }),
         );
+        store.setMeta(B, { title: 'pending' });
+        store.hideNode(C);
         const before = captureStoreState(store);
         const machines = captureStoreMachineIdentities(store);
         runTrial(store, () => operate(store));
         expect(captureStoreState(store)).toEqual(before);
         expect(captureStoreMachineIdentities(store)).toEqual(machines);
+        for (const pane of [B, C]) expect(store.getPending(pane)).not.toBeNull();
+        clock.advance(50);
+        for (const pane of [B, C]) expect(store.getPending(pane)).toBeNull();
+        expect(store.getNode(B)?.meta?.title).toBe('pending');
       });
 
       it('reads as the store does once the operation commits', () => {

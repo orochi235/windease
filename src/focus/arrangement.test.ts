@@ -259,3 +259,42 @@ it.each([
     host.destroy();
   },
 );
+
+it.each([false, true])(
+  'selects a tab any host of the stack shows, with that host attached last: %s',
+  (last) => {
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: ROOT,
+        container: { strategyId: 'stack', config: { activeId: 'a', show: 'dropped' } },
+      }),
+    );
+    for (const pane of ['a', 'b', 'c', 'd']) {
+      store.registerNode(createNode({ id: id(pane), parentId: ROOT, focus: true }));
+      store.showNode(id(pane));
+    }
+    const registry = new Map([['stack', stackStrategy as never]]);
+    const views = [['a', 'b', 'late'], ['c']];
+    const hosts = (last ? views.reverse() : views).map((shown) => {
+      const host = new ContainerHost(store, ROOT, registry, {
+        includeChild: ({ id }) => shown.includes(id),
+      });
+      host.setViewport({ w: 100, h: 100 });
+      return host;
+    });
+    const active = () => store.truth.getNode(ROOT)?.container?.config;
+    store.setActiveChild(ROOT, id('b'));
+    expect(active()).toMatchObject({ activeId: 'b' });
+    store.setActiveChild(ROOT, id('d'));
+    expect(active()).toMatchObject({ activeId: 'b' });
+    store.registerNode(
+      createNode({ id: id('from'), container: { strategyId: 'strip', config: {} } }),
+    );
+    store.registerNode(createNode({ id: id('late'), parentId: id('from'), focus: true }));
+    store.showNode(id('late'));
+    store.moveNode(id('late'), ROOT);
+    expect(active()).toMatchObject({ activeId: 'late' });
+    for (const host of hosts) host.destroy();
+  },
+);

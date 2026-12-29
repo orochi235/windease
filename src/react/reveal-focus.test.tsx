@@ -1,8 +1,9 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store } from '../index.js';
+import { type Affordance, asNodeId, createNode, Store } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { Context } from './Provider.js';
+import { bindPress, containerBinding } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
 import { Workspace, WorkspaceRoot } from './Workspace.js';
 
@@ -17,16 +18,22 @@ function mount() {
   store.registerNode(createNode({ id: PANE, kind: 'panel', parentId: ROOT, focus: true }));
   store.showNode(PANE);
   store.hideNode(PANE);
+  const affordance: Affordance = {
+    id: 'reveal-x-pane',
+    kind: 'resize-x',
+    rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
+    reveal: { id: PANE, threshold: 24, direction: 1 },
+  };
   const { getByRole, getByTestId } = render(
     <main data-testid="outside">
       <div data-testid="scope">
         <RevealHandle
-          affordance={{
-            id: 'reveal-x-pane',
-            kind: 'resize-x',
-            rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
-            reveal: { id: PANE, threshold: 24, direction: 1 },
-          }}
+          affordance={affordance}
+          binding={bindPress(
+            containerBinding(store, store.published, undefined, null),
+            store.published,
+            affordance,
+          )}
           store={store}
           hitPad={0}
           tabStop

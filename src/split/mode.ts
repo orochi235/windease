@@ -3,6 +3,7 @@ import { arrangementOf } from '../focus/arrangement.js';
 import type { NodeId } from '../node.js';
 import type { SplitInput } from '../split-types.js';
 import type { Store } from '../store/index.js';
+import { createPane } from './group.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';
 
@@ -28,7 +29,8 @@ export function resolveMode(store: Store, id: NodeId, input: SplitInput): SplitM
   const node = store.truth.getNode(id);
   if (!node?.membership) return 'reconfigure';
   if (input.direction === 'x' || input.direction === 'y') {
-    const parent = store.truth.getNode(node.membership.parentId);
+    const { parentId } = node.membership;
+    const parent = store.truth.getNode(parentId);
     const row = parent && arrangementOf(store.truth, parent);
     if (
       row?.arranges === 'row' &&
@@ -36,8 +38,9 @@ export function resolveMode(store: Store, id: NodeId, input: SplitInput): SplitM
       // A flowed pager could put the new panes on another page.
       !row.flowed &&
       row.tiles(node) &&
-      // The new panes carry no placement, so the row must also tile a child without one.
-      row.tiles({ ...node, membership: { ...node.membership, placement: {} } })
+      // The row must also tile a new pane, beside the target rather than in its place: the
+      // target's assignment can be all that keeps a page.
+      input.newIds.every((newId) => row.tiles(createPane(newId, parentId)))
     ) {
       return 'flatten';
     }

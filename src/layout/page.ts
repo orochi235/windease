@@ -1,6 +1,7 @@
 // The pager strategy wrapper: its pieces live in src/layout/page/.
 export {
   areaOf,
+  innerLayer,
   innerOptions,
   isPageStrategy,
   type PageAffordanceMeta,

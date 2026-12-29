@@ -4,6 +4,7 @@ import { ContainerHost } from './container-host/index.js';
 import { NoSpaceError } from './errors.js';
 import { HistoryController } from './history.js';
 import { gridStrategy } from './layout/grid/index.js';
+import { withDerivedLimits } from './layout/limits.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { tilt, warp } from './layout/warp.js';
@@ -256,3 +257,15 @@ it('a strict split beside a group counts the panes inside it', () => {
   expect(() => split(299)).toThrow(NoSpaceError);
   expect(split(300)).toHaveLength(3);
 });
+
+it.each([
+  [undefined, 'w', { max: { w: 100 } }],
+  [undefined, 'h', { max: { h: 100 } }],
+  [90, 'w', { max: { h: 100 } }],
+] as const)(
+  'keeps a container floor over a child-derived cap (turn %s, axis %s)',
+  (turn, axis, derived) => {
+    const hints = { minSize: { w: 150, h: 150 } };
+    expect(withDerivedLimits(hints, derived, turn)?.maxSize?.[axis]).toBe(150);
+  },
+);

@@ -14,6 +14,29 @@ const ARITY: Record<string, number> = {
   Z: 0,
 };
 
+const NUMBER = /[\s,]*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)/iy;
+/** An arc's two flags are one digit each, and may run into the number after them. */
+const FLAG = /[\s,]*([01])/y;
+
+/** The numbers after a path command, or undefined when they are not whole sets of its arguments. */
+function readNumbers(command: string, args: string): number[] | undefined {
+  const arity = ARITY[command];
+  if (arity === undefined) return undefined;
+  const numbers: number[] = [];
+  const text = args.trimEnd();
+  for (let at = 0; at < text.length; ) {
+    const place = numbers.length % 7;
+    const token = command === 'A' && (place === 3 || place === 4) ? FLAG : NUMBER;
+    token.lastIndex = at;
+    const read = token.exec(text);
+    if (!read) return undefined;
+    numbers.push(Number(read[1]));
+    at = token.lastIndex;
+  }
+  const whole = arity ? numbers.length > 0 && numbers.length % arity === 0 : !numbers.length;
+  return whole ? numbers : undefined;
+}
+
 /** Where a cubic curve turns back along one axis, as positions from 0 to 1. */
 function turns(p0: number, p1: number, p2: number, p3: number): number[] {
   const a = p3 - 3 * p2 + 3 * p1 - p0;
@@ -63,19 +86,29 @@ function arcExtremes([x0, y0]: Point, numbers: readonly number[]): Point[] {
     });
 }
 
-/** Bounds of the area an SVG path draws, or undefined when its data cannot be read. */
+const NOWHERE = [Infinity, Infinity, -Infinity, -Infinity] as const;
+
+/** Bounds of the area an SVG path fills, or undefined when its data cannot be read. */
 export function pathBounds(
   data: string,
 ): { x: number; y: number; w: number; h: number } | undefined {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
+  let [left, top, right, bottom] = NOWHERE;
+  /** The subpath being read. One with no width or no height fills nothing. */
+  let [subLeft, subTop, subRight, subBottom] = NOWHERE;
   const add = ([x, y]: Point) => {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x);
-    bottom = Math.max(bottom, y);
+    subLeft = Math.min(subLeft, x);
+    subTop = Math.min(subTop, y);
+    subRight = Math.max(subRight, x);
+    subBottom = Math.max(subBottom, y);
+  };
+  const endSubpath = () => {
+    if (subRight > subLeft && subBottom > subTop) {
+      left = Math.min(left, subLeft);
+      top = Math.min(top, subTop);
+      right = Math.max(right, subRight);
+      bottom = Math.max(bottom, subBottom);
+    }
+    [subLeft, subTop, subRight, subBottom] = NOWHERE;
   };
   let at: Point = [0, 0];
   let start: Point = at;
@@ -98,15 +131,15 @@ export function pathBounds(
   for (const [, letter = '', args = ''] of data.matchAll(/([a-z])([^a-df-z]*)/gi)) {
     let command = letter.toUpperCase();
     const relative = letter !== command;
-    const arity = ARITY[command];
-    const numbers = (args.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
-    if (arity === undefined || (arity ? !numbers.length || numbers.length % arity : numbers.length))
-      return undefined;
+    const numbers = readNumbers(command, args);
+    if (!numbers) return undefined;
     if (command === 'Z') {
+      endSubpath();
       at = start;
       curve = '';
       continue;
     }
+    const arity = ARITY[command]!;
     for (let i = 0; i < numbers.length; i += arity) {
       const n = numbers.slice(i, i + arity);
       const [ox, oy] = relative ? at : [0, 0];
@@ -118,6 +151,7 @@ export function pathBounds(
             ? [at[0], n[0]! + oy]
             : point(arity - 2);
       if (command === 'M') {
+        endSubpath();
         at = start = end;
         curve = '';
         // Further pairs after a move are lines.
@@ -148,7 +182,8 @@ export function pathBounds(
       at = end;
     }
   }
-  // A path that draws nothing clips everything away.
+  endSubpath();
+  // A path that fills nothing clips everything away.
   return left > right
     ? { x: 0, y: 0, w: 0, h: 0 }
     : { x: left, y: top, w: right - left, h: bottom - top };

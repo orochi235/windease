@@ -24,13 +24,16 @@ function reachAfter(
     const item = items[i]!;
     const size = sizes[i]!;
     held += size;
-    const limit =
-      direction > 0
-        ? (effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY)
-        : effectiveMinAxis(item, axis);
+    const min = effectiveMinAxis(item, axis);
+    const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
+    const limit = direction > 0 ? max : min;
     if (item.lock?.resize === true || (limit - size) * direction < 0) {
       reached += size;
-    } else if (step === undefined || limit === Number.POSITIVE_INFINITY) {
+    } else if (
+      step === undefined ||
+      limit === Number.POSITIVE_INFINITY ||
+      stepDown(max, step) < stepUp(min, step)
+    ) {
       reached += limit;
     } else {
       const whole = direction > 0 ? stepDown(limit, step) : stepUp(limit, step);

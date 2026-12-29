@@ -36,6 +36,20 @@ test.describe('moveNodes', () => {
     await expect(order(page, 'batch', 'dock')).toHaveText('alpha bravo charlie echo');
   });
 
+  test('selecting only the first Dock pane leaves both comparisons available to edit', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const loop = board(page, 'loop');
+    for (const id of ['alpha', 'bravo', 'charlie']) await loop.getByTestId(`pick-${id}`).uncheck();
+    await loop.getByTestId('pick-echo').check();
+    await expect(page.getByTestId('move-loop')).toBeDisabled();
+    await expect(page.getByTestId('move-batch')).toBeDisabled();
+    await loop.getByTestId('pick-alpha').check();
+    await expect(page.getByTestId('move-loop')).toBeEnabled();
+    await expect(page.getByTestId('move-batch')).toBeEnabled();
+  });
+
   test('a second comparison starts from the same tree as the first', async ({ page }) => {
     await openStory(page, STORY);
     const loop = board(page, 'loop').getByTestId('move-loop');
@@ -73,6 +87,9 @@ test.describe('moveNodes', () => {
 
     await expect(board(page, 'loop').getByTestId('error-loop')).toContainText('LockedError');
     await expect(board(page, 'batch').getByTestId('error-batch')).toContainText('LockedError');
+    await board(page, 'loop').getByTestId('pick-charlie').uncheck();
+    await expect(page.getByTestId('error-loop')).toHaveCount(0);
+    await expect(page.getByTestId('error-batch')).toHaveCount(0);
 
     for (const which of ['loop', 'batch'] as const) {
       await expect(order(page, which, 'dock')).toHaveText('echo');

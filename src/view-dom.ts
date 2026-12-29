@@ -1,5 +1,6 @@
 import type { PlacedRect } from './layout-types.js';
 import type { ScreenPoint } from './space.js';
+import { trace } from './trace.js';
 import { type AxisScale, type FitMode, fitView, type View } from './view.js';
 
 /** A measured element or a ref to it. A state-backed callback ref can report
@@ -21,6 +22,17 @@ export function composedParent(el: Element): Element | null {
   if (el.parentElement) return el.parentElement;
   const root = el.getRootNode?.();
   return root && 'host' in root ? (root as ShadowRoot).host : null;
+}
+
+/** Whether this is a dialog in the browser's top layer, which escapes the `inert` of its ancestors. */
+export function isNativeModal(el: Element): boolean {
+  if (el.localName !== 'dialog' || !el.isConnected) return false;
+  try {
+    return el.matches('dialog:modal');
+  } catch {
+    // Older DOM implementations do not support the native modal selector.
+    return false;
+  }
 }
 
 /** Composed ancestry includes light-DOM content assigned into slots. */
@@ -48,6 +60,16 @@ export function flatTreeContains(parent: Element, child: Element): boolean {
   return false;
 }
 
+/** What an element renders inside it: its shadow tree, or what a slot is assigned, over its own children. */
+export function renderedChildren(parent: Element): Iterable<Node> {
+  if (parent.localName === 'slot' && 'assignedNodes' in parent) {
+    const slot = parent as HTMLSlotElement;
+    const assigned = slot.assignedNodes();
+    if (assigned.length > 0) return assigned;
+  }
+  return (parent.shadowRoot ?? parent).childNodes;
+}
+
 /** Whether an ancestor establishes the containing block for fixed descendants. */
 const POSITIONED_CONTAINING_PROPERTIES = [
   'transform',
@@ -55,6 +77,7 @@ const POSITIONED_CONTAINING_PROPERTIES = [
   'rotate',
   'scale',
   'translate',
+  'offset-path',
 ] as const;
 
 export function establishesPositionedBlock(el: Element, style: CSSStyleDeclaration): boolean {
@@ -244,13 +267,16 @@ const ANGLE_UNITS: Readonly<Record<string, number>> = {
   turn: 2 * Math.PI,
 };
 
+/** A CSS `<angle>` in radians. */
+function angleOf(value: string | undefined): number | undefined {
+  const angle = value?.match(/^(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i);
+  return angle ? Number(angle[1]) * (ANGLE_UNITS[angle[2]!.toLowerCase()] ?? 0) : undefined;
+}
+
 function individualRotation(value: string | undefined): LinearTransform {
   const parts = value?.trim().split(/\s+/) ?? [];
-  const angle = parts
-    .pop()
-    ?.match(/^(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)$/i);
-  if (!angle) return IDENTITY_MATRIX;
-  const radians = Number(angle[1]) * (ANGLE_UNITS[angle[2] ?? ''] ?? 0);
+  const radians = angleOf(parts.pop());
+  if (radians === undefined) return IDENTITY_MATRIX;
   const axis =
     parts.length === 3
       ? parts.map(Number)
@@ -274,41 +300,150 @@ function individualRotation(value: string | undefined): LinearTransform {
   };
 }
 
+/** The direction, in radians, a motion path runs in where the element sits on it. Undefined for a
+ *  path whose direction cannot be read here. */
+function pathDirection(el: Element, path: string, distance: string): number | undefined {
+  const ray = /^ray\(\s*([^\s)]+)/.exec(path);
+  // A ray points up at zero, a quarter turn back from the x axis.
+  if (ray) {
+    const angle = angleOf(ray[1]);
+    return angle === undefined ? undefined : angle - Math.PI / 2;
+  }
+  const data = /^path\((?:\s*(?:evenodd|nonzero)\s*,)?\s*(["'])(.*)\1\s*\)/s.exec(path)?.[2];
+  if (data === undefined) return undefined;
+  const line = el.ownerDocument.createElementNS(SVG_NS, 'path') as SVGPathElement;
+  line.setAttribute('d', data);
+  const length = line.getTotalLength?.();
+  if (!length) return undefined;
+  const along = Number.parseFloat(distance) || 0;
+  let at = distance.endsWith('%') ? (along / 100) * length : along;
+  // Travel wraps around a closed path and stops at the ends of an open one.
+  if (/z\s*$/i.test(data)) at -= Math.floor(at / length) * length;
+  at = Math.max(0, Math.min(at, length));
+  const step = Math.min(0.5, length / 2);
+  const from = line.getPointAtLength(Math.max(0, at - step));
+  const to = line.getPointAtLength(Math.min(length, at + step));
+  return Math.atan2(to.y - from.y, to.x - from.x);
+}
+
+/** The turn a motion path gives an element. */
+function motionRotation(el: Element, css: CSSStyleDeclaration, path: string): LinearTransform {
+  const parts = (css.getPropertyValue('offset-rotate') || 'auto').trim().split(/\s+/);
+  let radians = angleOf(parts.find((part) => angleOf(part) !== undefined)) ?? 0;
+  const reversed = parts.includes('reverse');
+  if (reversed || parts.includes('auto')) {
+    const direction = pathDirection(el, path, css.getPropertyValue('offset-distance'));
+    if (direction === undefined) {
+      trace('container', `offset-path: direction of ${path} unread, measured as unturned`);
+      return IDENTITY_MATRIX;
+    }
+    radians += direction + (reversed ? Math.PI : 0);
+  }
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  return { a: cos, b: sin, c: -sin, d: cos };
+}
+
+/** The transform that applies `inner`, then `outer`. */
+function composed(outer: LinearTransform, inner: LinearTransform): LinearTransform {
+  return {
+    a: outer.a * inner.a + outer.c * inner.b,
+    b: outer.b * inner.a + outer.d * inner.b,
+    c: outer.a * inner.c + outer.c * inner.d,
+    d: outer.b * inner.c + outer.d * inner.d,
+  };
+}
+
+/** How an outermost `<svg>` stretches its viewBox over its own CSS box. */
+function viewBoxScale(svg: SVGSVGElement): AxisScale {
+  const box = svg.viewBox?.baseVal;
+  const { w, h } = contentBoxSize(svg);
+  if (!box || !(box.width > 0 && box.height > 0 && w > 0 && h > 0)) return { x: 1, y: 1 };
+  const x = w / box.width;
+  const y = h / box.height;
+  const fit = svg.getAttribute('preserveAspectRatio') ?? '';
+  if (/\bnone\b/.test(fit)) return { x, y };
+  const scale = /\bslice\b/.test(fit) ? Math.max(x, y) : Math.min(x, y);
+  return { x: scale, y: scale };
+}
+
+/**
+ * The outermost `<svg>` around an SVG element, and the element's user space in
+ * that svg's own CSS pixels: every viewBox and transform between the two.
+ */
+function svgSpan(el: Element): { svg: SVGSVGElement; matrix: LinearTransform } | undefined {
+  let svg = (el as SVGElement).ownerSVGElement;
+  while (svg?.ownerSVGElement) svg = svg.ownerSVGElement;
+  // Both reach the screen through the same ancestors, which cancel.
+  const inner = (el as SVGGraphicsElement).getScreenCTM?.();
+  const outer = svg?.getScreenCTM?.();
+  const inverse =
+    outer && inverseFrame({ a: outer.a, b: outer.b, c: outer.c, d: outer.d, x: 0, y: 0 });
+  if (!svg || !inner || !inverse) return undefined;
+  const scale = viewBoxScale(svg);
+  const { a, b, c, d } = composed(inverse, inner);
+  return {
+    svg,
+    matrix: { a: a * scale.x, b: b * scale.y, c: c * scale.x, d: d * scale.y },
+  };
+}
+
+function fraction(value: string | undefined): number {
+  const parsed = Number.parseFloat(value ?? '');
+  return Number.isFinite(parsed) ? parsed / (value?.endsWith('%') ? 100 : 1) : 1;
+}
+
+/** `matrix` inside one element's own `transform`, motion path, `scale` and `rotate`. */
+function withOwnTransform(
+  win: Window & Partial<Pick<typeof globalThis, 'DOMMatrixReadOnly'>>,
+  el: Element,
+  css: CSSStyleDeclaration,
+  { a, b, c, d }: LinearTransform,
+): LinearTransform {
+  const transform = css.transform;
+  let outer: LinearTransform =
+    transform && transform !== 'none' && win.DOMMatrixReadOnly
+      ? new win.DOMMatrixReadOnly(transform)
+      : IDENTITY_MATRIX;
+  // The path's turn falls between the element's transform and its scale.
+  const path = css.getPropertyValue?.('offset-path');
+  if (path && path !== 'none') outer = composed(motionRotation(el, css, path), outer);
+  const [x, y = x] = css.scale?.trim().split(/\s+/) ?? [];
+  const sx = fraction(x);
+  const sy = fraction(y);
+  const leftX = sx * (outer.a * a + outer.c * b);
+  const leftY = sy * (outer.b * a + outer.d * b);
+  const rightX = sx * (outer.a * c + outer.c * d);
+  const rightY = sy * (outer.b * c + outer.d * d);
+  const rotate = individualRotation(css.rotate);
+  return {
+    a: rotate.a * leftX + rotate.c * leftY,
+    b: rotate.b * leftX + rotate.d * leftY,
+    c: rotate.a * rightX + rotate.c * rightY,
+    d: rotate.b * rightX + rotate.d * rightY,
+  };
+}
+
 /** Compose the linear part of the element's own and ancestor transforms. */
 export function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
   let matrix = IDENTITY_MATRIX;
   if (win) {
-    const fraction = (value: string | undefined): number => {
-      const parsed = Number.parseFloat(value ?? '');
-      return Number.isFinite(parsed) ? parsed / (value?.endsWith('%') ? 100 : 1) : 1;
-    };
     const measuredZoom = (el as Element & { currentCSSZoom?: number }).currentCSSZoom;
     let zoom = measuredZoom ?? 1;
     for (let node: Element | null = el; node !== null; node = composedParent(node)) {
+      if (node !== el && node.localName === 'foreignObject') {
+        // The native matrix holds the CSS transforms inside the svg as well.
+        const span = svgSpan(node);
+        if (span) {
+          matrix = composed(span.matrix, matrix);
+          node = span.svg;
+        }
+      }
       const css = win.getComputedStyle(node);
       if (measuredZoom === undefined) zoom *= fraction(css.zoom);
       if (css.display === 'contents' || isOrdinaryInline(node, css)) continue;
-      const transform = css.transform;
-      const outer =
-        transform && transform !== 'none' && win.DOMMatrixReadOnly
-          ? new win.DOMMatrixReadOnly(transform)
-          : IDENTITY_MATRIX;
-      const [x, y = x] = css.scale?.trim().split(/\s+/) ?? [];
-      const sx = fraction(x);
-      const sy = fraction(y);
-      const { a, b, c, d } = matrix;
-      const leftX = sx * (outer.a * a + outer.c * b);
-      const leftY = sy * (outer.b * a + outer.d * b);
-      const rightX = sx * (outer.a * c + outer.c * d);
-      const rightY = sy * (outer.b * c + outer.d * d);
-      const rotate = individualRotation(css.rotate);
-      matrix = {
-        a: rotate.a * leftX + rotate.c * leftY,
-        b: rotate.b * leftX + rotate.d * leftY,
-        c: rotate.a * rightX + rotate.c * rightY,
-        d: rotate.b * rightX + rotate.d * rightY,
-      };
+      matrix = withOwnTransform(win, node, css, matrix);
     }
     if (zoom > 0 && zoom !== 1) {
       const { a, b, c, d } = matrix;
@@ -331,6 +466,50 @@ export function svgTransform(el: Element): ElementTransform | undefined {
   const x = bounds?.x ?? 0;
   const y = bounds?.y ?? 0;
   return { a, b, c, d, x: e + a * x + c * y, y: f + b * x + d * y };
+}
+
+/** The SVG element whose coordinates lay out `el`, when `el` is a viewport nested in another SVG. */
+function viewportParent(el: Element): SVGGraphicsElement | undefined {
+  const parent = el.localName === 'svg' ? el.parentElement : null;
+  return parent?.namespaceURI === SVG_NS && parent.localName !== 'foreignObject'
+    ? (parent as Element as SVGGraphicsElement)
+    : undefined;
+}
+
+/**
+ * An element's own size and its transform into viewport space, from what lays it out: SVG user
+ * units for a graphic, those of the SVG around it for a nested viewport, and CSS for the rest.
+ * A viewport's own viewBox scales what it holds, not its box.
+ */
+export function ownBox(
+  el: Element,
+  rect: DOMRectReadOnly,
+): { frame: ElementTransform; size: () => { w: number; h: number } } {
+  const parent = viewportParent(el);
+  const outer = parent?.getScreenCTM?.();
+  const win = el.ownerDocument?.defaultView;
+  if (outer && win) {
+    const css = win.getComputedStyle(el);
+    const own = withOwnTransform(win, el, css, IDENTITY_MATRIX);
+    const matrix = composed(outer, own);
+    const length = (declared: string, attribute: SVGAnimatedLength | undefined) => {
+      const size = pixels(declared);
+      // A percentage stays one in computed style.
+      return Number.isFinite(size) ? size : (attribute?.baseVal.value ?? 0);
+    };
+    const svg = el as Partial<SVGSVGElement>;
+    const w = length(css.width, svg.width);
+    const h = length(css.height, svg.height);
+    // The screen bounds keep the box's center.
+    const x = rect.x + rect.width / 2 - (matrix.a * w + matrix.c * h) / 2;
+    const y = rect.y + rect.height / 2 - (matrix.b * w + matrix.d * h) / 2;
+    return { frame: { ...matrix, x, y }, size: () => ({ w, h }) };
+  }
+  const native = el.localName === 'svg' ? undefined : svgTransform(el);
+  const bounds = native && svgBounds(el);
+  if (native && bounds)
+    return { frame: native, size: () => ({ w: bounds.width, h: bounds.height }) };
+  return { frame: native ?? cssBoxTransform(el, rect), size: () => borderBoxSize(el) };
 }
 
 /** A box's transform from its layout coordinates into viewport space. */
@@ -374,18 +553,60 @@ export function cssBoxTransform(
   };
 }
 
-/** Replace only the rounded border contribution in the DOM client inset. */
-export function clientInsets(el: Element): { x: number; y: number } {
+/**
+ * The box inside the border and scrollbars, from the border box's own corner. The DOM rounds its
+ * client metrics to whole pixels, so CSS lengths replace all of them but the scrollbars.
+ */
+export function clientArea(el: Element): { x: number; y: number; w: number; h: number } {
+  const { clientLeft = 0, clientTop = 0, clientWidth = 0, clientHeight = 0 } = el;
   const css = el.ownerDocument?.defaultView?.getComputedStyle(el);
   const inset = (client: number, width: string) => {
     const border = pixels(width);
     // clientLeft can include a scrollbar on the left in right-to-left layouts.
     return Number.isFinite(border) ? border + Math.max(0, client - Math.round(border)) : client;
   };
+  const sized = css && !isOrdinaryInline(el, css) ? css : undefined;
   return {
-    x: inset(el.clientLeft ?? 0, css?.borderLeftWidth ?? ''),
-    y: inset(el.clientTop ?? 0, css?.borderTopWidth ?? ''),
+    x: inset(clientLeft, css?.borderLeftWidth ?? ''),
+    y: inset(clientTop, css?.borderTopWidth ?? ''),
+    w: paddingExtent(
+      clientWidth,
+      sized,
+      sized?.width,
+      [sized?.paddingLeft, sized?.paddingRight],
+      [sized?.borderLeftWidth, sized?.borderRightWidth],
+    ),
+    h: paddingExtent(
+      clientHeight,
+      sized,
+      sized?.height,
+      [sized?.paddingTop, sized?.paddingBottom],
+      [sized?.borderTopWidth, sized?.borderBottomWidth],
+    ),
   };
+}
+
+type Sides = readonly (string | undefined)[];
+
+function sumPixels(sides: Sides): number {
+  return sides.reduce((sum, side) => sum + (pixels(side ?? '') || 0), 0);
+}
+
+/** One extent of the padding box less its scrollbar, at CSS precision where `declared` gives it. */
+function paddingExtent(
+  client: number,
+  style: CSSStyleDeclaration | undefined,
+  declared: string | undefined,
+  padding: Sides,
+  border: Sides,
+): number {
+  const size = pixels(declared ?? '');
+  if (!Number.isFinite(size)) return client;
+  const paddingBox =
+    style?.boxSizing === 'border-box' ? size - sumPixels(border) : size + sumPixels(padding);
+  // Whatever a whole pixel or more narrows the client box is a scrollbar, not rounding.
+  const omitted = paddingBox - client;
+  return paddingBox - (omitted >= 1 ? Math.round(omitted) : 0);
 }
 
 export function inverseFrame({ a, b, c, d, x, y }: ElementTransform) {
@@ -415,10 +636,12 @@ export function pointOnDescendant(point: ScreenPoint, el: Element): boolean {
     if (hit !== root.host) break;
     hit = root.elementFromPoint(point.x, point.y);
   }
+  // A pane in the element's own shadow root is reported as the element too.
+  if (hit === el && el.shadowRoot) hit = el.shadowRoot.elementFromPoint(point.x, point.y);
   return hit !== null && hit !== el && composedContains(el, hit);
 }
 
-/** A screen hit within the visible border box, including a rotated or skewed box. */
+/** A screen hit within the border box, including a rotated or skewed box. */
 export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
   const rect = el.getBoundingClientRect();
   const inside = (box: DOMRectReadOnly) =>
@@ -447,14 +670,11 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
       );
     });
   }
-  const isSvgGraphics = el.namespaceURI === SVG_NS && el.localName !== 'svg';
-  const svg = isSvgGraphics ? svgTransform(el) : undefined;
-  const frame = svg ?? cssBoxTransform(el, rect);
+  const { frame, size } = ownBox(el, rect);
   if (frame.b === 0 && frame.c === 0) return true;
   const inverse = inverseFrame(frame);
   if (!inverse) return false;
-  const graphic = svg && svgBounds(el);
-  const { w, h } = graphic ? { w: graphic.width, h: graphic.height } : borderBoxSize(el);
+  const { w, h } = size();
   const dx = point.x - frame.x;
   const dy = point.y - frame.y;
   const x = inverse.a * dx + inverse.c * dy;
@@ -471,8 +691,9 @@ export function elementFragments(el: Element): DOMRect[] | undefined {
 /**
  * Recover the own size of each fragment of `el` from its axis-aligned screen
  * bounds. Near a 45-degree turn those bounds give only the sum of the two
- * extents, so the line height comes from the element's own offset size, less
- * how far apart the lines lie. A size is undefined when that is missing too.
+ * extents, so the extent every fragment shares comes from the element's own
+ * layout: an inline's line height, or the column width of a block split across
+ * columns. A size is undefined when that is missing too.
  */
 export function fragmentBoxSizes(
   el: Element,
@@ -487,13 +708,13 @@ export function fragmentBoxSizes(
   const conditioning = Math.abs(determinant) / Math.max(a * d, b * c);
   // Dividing by a small determinant magnifies the rounding of the bounds past
   // the half pixel an offset size is rounded by.
-  const line = conditioning < 0.05 ? lineExtent(el, matrix, fragments) : undefined;
+  const shared = conditioning < 0.05 ? sharedExtent(el, matrix, fragments) : undefined;
   return fragments.map(({ width, height }) => {
-    if (line) {
-      const { extent, vertical } = line;
-      const [across, along] = vertical ? [a + b, c + d] : [c + d, a + b];
+    if (shared) {
+      const { extent, axis } = shared;
+      const [across, along] = axis === 'w' ? [a + b, c + d] : [c + d, a + b];
       const length = Math.max(0, (width + height - across * extent) / along);
-      return vertical ? { w: extent, h: length } : { w: length, h: extent };
+      return axis === 'w' ? { w: extent, h: length } : { w: length, h: extent };
     }
     if (!(conditioning > 1e-9)) return undefined;
     return {
@@ -503,14 +724,27 @@ export function fragmentBoxSizes(
   });
 }
 
-/** The extent across the line that every fragment of a wrapped inline has. */
-function lineExtent(el: Element, matrix: LinearTransform, fragments: readonly DOMRectReadOnly[]) {
+/** The one extent every fragment of `el` has: across the line for a wrapped inline, along it for
+ *  a block split across columns. */
+function sharedExtent(
+  el: Element,
+  matrix: LinearTransform,
+  fragments: readonly DOMRectReadOnly[],
+): { extent: number; axis: 'w' | 'h' } | undefined {
   const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
-  const inverse = inverseFrame({ ...matrix, x: 0, y: 0 });
-  // Only an inline's offset box spans its lines; a block split across columns
-  // reports its unsplit height.
-  if (!inverse || !style || !isOrdinaryInline(el, style)) return undefined;
+  if (!style) return undefined;
   const vertical = /^(?:vertical|sideways)/.test(style.writingMode ?? '');
+  if (!isOrdinaryInline(el, style)) {
+    // A block split across columns keeps its inline size in each. Its offset box cannot say:
+    // that is the unsplit height, or spans the columns.
+    const axis = vertical ? 'h' : 'w';
+    if (!Number.isFinite(pixels(vertical ? style.height : style.width))) return undefined;
+    const extent = borderBoxSize(el)[axis];
+    return extent > 0 ? { extent, axis } : undefined;
+  }
+  // An inline's offset box spans its lines.
+  const inverse = inverseFrame({ ...matrix, x: 0, y: 0 });
+  if (!inverse) return undefined;
   let first = Number.POSITIVE_INFINITY;
   let last = Number.NEGATIVE_INFINITY;
   for (const { x, y, width, height } of fragments) {
@@ -522,7 +756,7 @@ function lineExtent(el: Element, matrix: LinearTransform, fragments: readonly DO
   }
   const { offsetWidth = 0, offsetHeight = 0 } = el as HTMLElement;
   const extent = (vertical ? offsetWidth : offsetHeight) - (last - first);
-  return extent > 0 ? { extent, vertical } : undefined;
+  return extent > 0 ? { extent, axis: vertical ? 'w' : 'h' } : undefined;
 }
 
 /** The untransformed content extent, excluding padding, borders and scrollbars. */
@@ -536,32 +770,20 @@ export function contentBoxSize(el: Element): { w: number; h: number } {
     const bounds = svgBounds(el);
     if (bounds) return { w: bounds.width, h: bounds.height };
   }
-  const content = (client: number, declared: string, padding: string[], border: string[]) => {
-    const pad = padding.reduce((sum, side) => sum + (pixels(side) || 0), 0);
-    const size = pixels(declared);
-    if (!Number.isFinite(size)) return Math.max(0, client - pad);
-    const paddingBox =
-      style?.boxSizing === 'border-box'
-        ? size - border.reduce((sum, side) => sum + (pixels(side) || 0), 0)
-        : size + pad;
-    // Preserve fractional layout dimensions while accounting for a scrollbar
-    // that made the client box narrower than the CSS padding box.
-    const omitted = paddingBox - client;
-    const scrollbar = omitted >= 1 ? Math.round(omitted) : 0;
-    return Math.max(0, paddingBox - pad - scrollbar);
-  };
+  const content = (client: number, declared: string | undefined, padding: Sides, border: Sides) =>
+    Math.max(0, paddingExtent(client, style, declared, padding, border) - sumPixels(padding));
   return {
     w: content(
       el.clientWidth,
-      style?.width ?? '',
-      [style?.paddingLeft ?? '', style?.paddingRight ?? ''],
-      [style?.borderLeftWidth ?? '', style?.borderRightWidth ?? ''],
+      style?.width,
+      [style?.paddingLeft, style?.paddingRight],
+      [style?.borderLeftWidth, style?.borderRightWidth],
     ),
     h: content(
       el.clientHeight,
-      style?.height ?? '',
-      [style?.paddingTop ?? '', style?.paddingBottom ?? ''],
-      [style?.borderTopWidth ?? '', style?.borderBottomWidth ?? ''],
+      style?.height,
+      [style?.paddingTop, style?.paddingBottom],
+      [style?.borderTopWidth, style?.borderBottomWidth],
     ),
   };
 }

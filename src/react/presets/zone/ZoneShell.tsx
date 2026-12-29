@@ -13,22 +13,24 @@ import { useStore } from '../../Provider.js';
 import { ResizeGestureContext } from '../../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
 import {
+  authoredStyle,
   DEFAULT_SETTLE_MS,
   FITTED_BOX,
   fitFrameStyle,
-  splitFrameStyles,
+  useAttachedElement,
   useDropContainerLayout,
+  useFittedStyle,
   useOverflowExtent,
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
-  viewStyle,
+  viewedStyle,
 } from '../../useContainerLayout.js';
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { useZoomedFootprint } from '../../zoomed-footprint.js';
 import { dropBag } from '../drop-bag.js';
-import { presetViewportTarget, usePresetFlowLayout } from '../layout-hooks.js';
+import { useFlowHint, usePresetFlowLayout } from '../layout-hooks.js';
 import {
   presetGeometryLayout,
   presetRenders,
@@ -42,6 +44,7 @@ import {
   presetBasePaint,
   presetPlacedPaint,
   presetSplitShade,
+  undrawnPreviewDepth,
 } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { ZoneProps } from './Zone.js';
@@ -50,24 +53,27 @@ export type ZoneShellProps = ZoneProps & {
   id: NodeId;
   elementRef: RefObject<HTMLDivElement | null>;
   measure: PresetShellProps['measure'];
-  placesChildren: boolean;
+  hasStrategy: boolean;
 };
 
 /** The same React shell owns descendants as a zone enters and leaves layout. */
 export function ZoneShell(props: ZoneShellProps) {
+  const style = authoredStyle(props.style);
   const store = useStore();
   const kind = useNodeSelector(props.id, (node) => node.kind) ?? props.kind ?? 'zone';
   const childrenRegistry = usePresetChildRegistry();
   const registry = useOptionalStrategyRegistry();
-  const initialStrategy = props.hints?.render !== 'flow' ? props.strategyId : undefined;
+  const isFlow = useFlowHint(props.id, props.hints);
   const placesChildren =
-    props.placesChildren ||
-    (!store.truth.getNode(props.id) &&
-      initialStrategy !== undefined &&
-      registry?.has(initialStrategy) === true);
+    !isFlow &&
+    (props.hasStrategy ||
+      (!store.truth.getNode(props.id) &&
+        props.strategyId !== undefined &&
+        registry?.has(props.strategyId) === true));
   const ref = props.elementRef;
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const viewportTarget = presetViewportTarget(ref, props.scrollRef);
+  const scroller = useAttachedElement(props.scrollRef);
+  const viewportTarget = scroller ?? ref;
   const measuresOwnBox = viewportTarget === ref && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
@@ -88,16 +94,12 @@ export function ZoneShell(props: ZoneShellProps) {
     props.viewport,
   );
   const view = placesChildren ? layout.view : flowView;
+  const placed = placesChildren && layout.mode === 'placed';
   const zoomedScroll =
-    placesChildren &&
-    props.scrollRef != null &&
-    !props.fit &&
-    layout.mode === 'placed' &&
-    layout.viewport !== null &&
-    layout.view.scale < 1;
+    scroller !== null && !props.fit && (!placed || layout.viewport !== null) && view.scale < 1;
   // Before anything below measures where the box is drawn.
-  useZoomedFootprint(ref, layout.view, zoomedScroll);
-  useScrollOffset(props.scrollRef, layout.observeScroll);
+  useZoomedFootprint(ref, view, zoomedScroll);
+  useScrollOffset(scroller, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
     layout.viewport,
@@ -127,9 +129,9 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const overflowExtent = useOverflowExtent(layout, ref, props.fit, props.style);
+  const overflowExtent = useOverflowExtent(layout, ref, props.fit, style);
   const extent = placesChildren ? overflowExtent : undefined;
-  const fitted = props.fit ? splitFrameStyles(props.style) : undefined;
+  const fitted = useFittedStyle(ref, props.fit !== undefined, style);
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
     ...(props.fit ? FITTED_BOX : null),
@@ -137,15 +139,12 @@ export function ZoneShell(props: ZoneShellProps) {
     ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
     ...extent,
     // An authored size can hold the box short of the extent it reports, so the
-    // wrapper clips and the box never does.
-    ...(extent || zoomedScroll ? { overflow: 'visible' } : null),
-    ...(measuresOwnBox && extent
-      ? { width: props.style?.width, height: props.style?.height }
-      : null),
-    ...viewStyle(view),
-    ...(fitted?.boxStyle ?? props.style),
+    // wrapper clips and the box never does. Content CSS flows clips as authored.
+    ...(extent || (placed && zoomedScroll) ? { overflow: 'visible' } : null),
+    ...(measuresOwnBox && extent ? { width: style?.width, height: style?.height } : null),
+    ...viewedStyle(view, fitted?.boxStyle ?? style),
   };
-  useOverflowOrigin(props.scrollRef, extent, props.style);
+  useOverflowOrigin(scroller, extent, style);
 
   const flowLayout = usePresetFlowLayout(
     props.id,
@@ -164,7 +163,12 @@ export function ZoneShell(props: ZoneShellProps) {
   );
   const renders = presetRenders(childrenRegistry, imperative);
   const renderedLayout = renderedPresetLayout(layout, renders);
-  const paint = presetPlacedPaint(renderedLayout.placements, allChildren, layout.affordances);
+  const paint = presetPlacedPaint(
+    renderedLayout.placements,
+    allChildren,
+    layout.affordances,
+    undrawnPreviewDepth(layout.placements, renderedLayout.placements, layoutInfo.previewSourceId),
+  );
   if (paint) layoutInfo.placedDepth = paint.depths;
   const shade = presetSplitShade(
     renderedLayout.placements,
@@ -179,7 +183,7 @@ export function ZoneShell(props: ZoneShellProps) {
     props.id,
     ref,
     presetGeometryLayout(renderedLayout, layoutInfo.unplaced, undrawn),
-    props.scrollRef,
+    scroller,
   );
   const imperativeRenders = useImperativeChildren(
     props.id,
@@ -205,7 +209,7 @@ export function ZoneShell(props: ZoneShellProps) {
         initialParentId={props.parentId}
         className={props.className}
         style={zoneStyle}
-        flowView={placesChildren && layout.mode === 'placed' ? undefined : view}
+        flowView={placed ? undefined : view}
         title={props.title}
         testId={props['data-testid']}
         sort={props.sort}
@@ -221,8 +225,8 @@ export function ZoneShell(props: ZoneShellProps) {
           style: props.fit
             ? {
                 ...fitFrameStyle(props.fit, props.viewport, view, props.unclipped),
-                direction: props.style?.direction,
-                writingMode: props.style?.writingMode,
+                direction: style?.direction,
+                writingMode: style?.writingMode,
                 ...fitted?.frameItems,
               }
             : { display: 'contents' },
@@ -252,8 +256,9 @@ export function ZoneShell(props: ZoneShellProps) {
           onActiveChange={setDraggingAffordanceId}
           onBuryArmChange={setBuryArmedId}
           visible={layout.visible}
-          placements={layout.placements}
+          placements={renderedLayout.placements}
           sticky={layout.sticky}
+          paneDepths={paint?.depths}
           writePlacement={layout.writePlacement}
         />
         {measuresOwnBox && <ScrollExtent extent={extent} />}

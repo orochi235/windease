@@ -4,8 +4,8 @@ Repeated blind reviews of the area `throttle` (11 files, 862 lines) at the froze
 `77edb81fc6`, with no fixes between them, from `codex`, `claude`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D78 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report throttle` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.40, or 40 occasions have run.
+Stopped: D86 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.46. `skulkr scour report throttle` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -47,6 +47,17 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  30 | codex  |        3 |   1 |       83 |  35 |  24 |      107.7 |   24.7 |    20.6% | $0.33 |    $0.18 |     3.3 |
 |  31 | codex  |        3 |   1 |       84 |  35 |  25 |      107.7 |   23.7 |    20.2% | $0.28 |    $0.18 |     1.9 |
 |  32 | codex  |        3 |   0 |       84 |  34 |  26 |      105.5 |   21.5 |    19.3% | $0.31 |    $0.18 |     4.5 |
+|  33 | codex  |        1 |   1 |       85 |  35 |  26 |      107.8 |   22.8 |    19.8% | $0.40 |    $0.18 |     2.9 |
+|  34 | codex  |        4 |   4 |       89 |  39 |  26 |      117.4 |   28.4 |    21.7% | $0.49 |    $0.18 |     3.4 |
+|  35 | codex  |        2 |   0 |       89 |  37 |  28 |      112.7 |   23.7 |    20.2% | $0.44 |    $0.19 |     2.6 |
+|  36 | codex  |        2 |   2 |       91 |  39 |  28 |      117.4 |   26.4 |    21.2% | $0.44 |    $0.19 |     2.3 |
+|  37 | codex  |        3 |   2 |       93 |  41 |  27 |      123.3 |   30.3 |    22.0% | $0.45 |    $0.19 |     3.2 |
+|  38 | codex  |        3 |   1 |       94 |  40 |  29 |      120.9 |   26.9 |    21.0% | $0.42 |    $0.19 |     2.3 |
+|  39 | codex  |        2 |   0 |       94 |  39 |  29 |      119.6 |   25.6 |    20.3% | $0.47 |    $0.19 |     3.3 |
+|  40 | codex  |        3 |   1 |       95 |  39 |  29 |      120.6 |   25.6 |    20.0% | $0.44 |    $0.20 |     3.1 |
+|  41 | codex  |        2 |   1 |       96 |  40 |  28 |      123.9 |   27.9 |    20.3% | $0.40 |    $0.20 |     2.4 |
+|  42 | codex  |        4 |   0 |       96 |  39 |  28 |      122.5 |   26.5 |    19.4% | $0.43 |    $0.20 |     2.9 |
+|  43 | codex  |        2 |   0 |       96 |  38 |  29 |      120.3 |   24.3 |    18.7% | $0.39 |    $0.21 |     2.4 |
 
 ## Estimates
 
@@ -55,9 +66,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex          | Chao2     |         5 |        7 |        8.8 |    1.8 |    14.1% |       – |
-| all sources    | Chao2     |        35 |       84 |       32.0 |  468.0 |    84.8% |       – |
-| codex × claude | Chapman   |         – |       84 |      552.0 |  468.0 |        – |       0 |
+| codex          | Chao2     |        11 |       12 |       14.4 |    2.4 |    12.4% |       – |
+| all sources    | Chao2     |        46 |       96 |       43.0 |  540.0 |    84.9% |       – |
+| codex × claude | Chapman   |         – |       96 |      636.0 |  540.0 |        – |       0 |
 
 ## Defects
 
@@ -149,3 +160,15 @@ Each source's column counts the occasions that found the defect.
 | D82 | An armed stagger timer can delay unrelated updates after its overflow becomes dwell-gated                                                              | src/throttle/publisher/flush.ts:89 (schedule)                                                                |    29 |     2 |      0 | medium   |
 | D83 | A group still waiting for dwell can acquire an overflow delay                                                                                          | src/throttle/publisher/flush.ts:169 (publishWave)                                                            |    30 |     2 |      0 | medium   |
 | D84 | A new focus episode can report a gate opening time earlier than the episode began                                                                      | src/throttle/publisher/gate.ts:107 (eligibleAt)                                                              |    31 |     1 |      0 | low      |
+| D85 | An episode that becomes eligible during a full stagger wave can publish without waiting out the stagger interval                                       | src/throttle/publisher/flush.ts:305 (publishWave)                                                            |    33 |     3 |      0 | medium   |
+| D86 | A structural focus handoff can discard an unrelated lifecycle dwell                                                                                    | src/throttle/publisher/gate.ts:75 (bypassesDwell)                                                            |    34 |     5 |      0 | medium   |
+| D87 | A throwing publication observer interrupts a standalone forced drain                                                                                   | src/throttle/publisher/flush.ts:283 (publishWave)                                                            |    34 |     3 |      0 | low      |
+| D88 | A late structural bypass backdates the reported dwell opening                                                                                          | src/throttle/publisher/gate.ts:104 (eligibleAt)                                                              |    34 |     2 |      0 | low      |
+| D89 | Reset can carry a structural focus exemption into a different handoff                                                                                  | src/throttle/publisher/drain.ts:50 (reset)                                                                   |    34 |     1 |      0 | low      |
+| D90 | Staggered tab arrivals can briefly select an unrelated tab                                                                                             | src/throttle/publisher/mark.ts:158 (commitChanges)                                                           |    36 |     2 |      0 | medium   |
+| D91 | A stack can switch tabs while published focus stays on the tab it hid                                                                                  | src/throttle/publisher/globals.ts:55 (focusLinks)                                                            |    36 |     3 |      0 | medium   |
+| D92 | Long host timers add a full extra chunk after a delayed wake-up                                                                                        | src/throttle/clock.ts:20 (LongTimer constructor)                                                             |    37 |     4 |      0 | low      |
+| D93 | A reset can report an unsatisfied lifecycle dwell as unforced                                                                                          | src/throttle/publisher/drain.ts:46 (reset)                                                                   |    37 |     2 |      0 | low      |
+| D94 | Focus can remain unpublished forever when a fresh focus target arrives at each notify boundary                                                         | src/throttle/publisher/flush.ts:185 (publishWave)                                                            |    38 |     1 |      0 | medium   |
+| D95 | An old focus handoff can expire a newly shown ancestor's dwell, so the ancestor publishes before its own dwell has elapsed                             | src/throttle/publisher/gate.ts:103 (eligibleAt)                                                              |    40 |     1 |      0 | medium   |
+| D96 | Reset exposes new records while still reporting their old episodes as pending                                                                          | src/throttle/publisher/drain.ts:62 (reset)                                                                   |    41 |     1 |      0 | low      |

@@ -45,11 +45,27 @@ test.describe("grid orientation 'fit'", () => {
     const orientation = page.getByTestId('fit-orientation');
     await orientation.selectOption('wide');
     await page.getByTestId('addon-control').click();
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        const panes = [...document.querySelectorAll<HTMLElement>('[data-node^="fit-"]')];
+        if (panes.length !== 16 || !panes.every((pane) => pane.style.top !== '')) return;
+        const firstRow = panes.filter((pane) => pane.style.top === panes[0]?.style.top);
+        document.body.dataset.firstFitColumns = String(firstRow.length);
+        observer.disconnect();
+      });
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['style'],
+      });
+    });
     await page.locator('input#tileCount').fill('16');
     await page.getByRole('button', { name: 'Close modal' }).click();
     await expect(tile(page, 16)).toBeVisible();
     await expect(orientation).toHaveValue('wide');
     await expect(page.getByTestId('fit-tiling')).toHaveText('4 × 4');
+    await expect(page.locator('body')).toHaveAttribute('data-first-fit-columns', '4');
   });
 
   test('fitting leaves the cells squarer than squaring the count does', async ({ page }) => {

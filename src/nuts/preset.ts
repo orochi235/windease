@@ -1,4 +1,3 @@
-import { DuplicateNodeError } from '../errors.js';
 import { layoutRow, UNHOSTED } from '../layout-node-adapter.js';
 import type { Size } from '../layout-types.js';
 import { type LockSet, mergeLockSet } from '../lock.js';
@@ -12,6 +11,7 @@ import {
   createPresetNode,
   initialPresetStack,
   isPresetPin,
+  loadPresetNodes,
   type PresetEntry,
 } from './preset-initial.js';
 
@@ -66,6 +66,8 @@ export interface PanePresetNode extends PresetFields {
 }
 
 export type PresetNode = ContainerPresetNode | PanePresetNode;
+/** A preset root has no parent to supply placement. */
+export type RootPresetNode = PresetNode & { placement?: never };
 export type PresetItemTemplate = Omit<PresetFields, 'id'> &
   PresetContainerFields & { strategy?: string };
 export type PresetDataChild =
@@ -125,7 +127,7 @@ export interface Preset {
   description: string;
   viewport: Size;
   /** What the product's layout engine decides, whatever the content: strategies, config, floors, pins, spans, locks, state. */
-  mechanics: PresetNode;
+  mechanics: RootPresetNode;
   /** What the content decides: titles, content-driven sizes, and the children a content container holds. */
   data?: PresetData;
 }
@@ -296,64 +298,9 @@ export function presetNodes(preset: Preset, tree = presetTree(preset)): PresetEn
 /** Registers `preset` into `store` (a new one by default). Throws on a duplicate id. */
 export function presetToStore(preset: Preset, store: Store = new Store()): Store {
   const entries = presetNodes(preset);
-  const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
-  assertPresetInitialFocus(preset, declared, 'forced', store);
+  assertPresetInitialFocus(preset, entries, 'forced', store);
+  const live = loadPresetNodes(store, entries, 'forced');
   const focus = preset.data?.initialFocus;
-  const explicitPins: { id: NodeId; at: number }[] = [];
-  const implicitPins: NodeId[] = [];
-  const built = entries.map(({ node, parentId }) => {
-    const id = asNodeId(node.id);
-    if (store.truth.getNode(id)) throw new DuplicateNodeError(id);
-    const { pinned, ...placement } = node.placement ?? {};
-    const owner = parentId === undefined ? undefined : declared.get(parentId)?.node;
-    if (owner && owner.allowsPinning !== false) {
-      if (pinned === true) implicitPins.push(id);
-      else if (typeof pinned === 'number') explicitPins.push({ id, at: pinned });
-    }
-    return {
-      node: createPresetNode(node, parentId, placement),
-      state: node.state,
-      hidden: node.hidden,
-    };
-  });
-  const lifecycles = new Map(built.map(({ node }) => [node.id, node.lifecycle]));
-  const live = (id: NodeId) => {
-    const node = store.truth.getNode(id);
-    return node && node.lifecycle === lifecycles.get(id) ? node : undefined;
-  };
-  for (const { node, state } of built) {
-    const parentId = node.membership?.parentId;
-    if (parentId !== undefined && !live(parentId)?.container) continue;
-    store.registerNode(node);
-    if (
-      node.container &&
-      state !== undefined &&
-      live(node.id)?.container?.strategyId === node.container.strategyId
-    )
-      store.setContainerState(node.id, state, { force: true });
-  }
-  const pinParent = (id: NodeId) => {
-    const declaredParent = declared.get(id)?.parentId;
-    const actualParent = live(id)?.membership?.parentId;
-    if (actualParent === undefined || actualParent !== declaredParent) return;
-    const container = live(actualParent)?.container;
-    if (container?.allowsPinning) return container;
-  };
-  for (const { id, at } of explicitPins) {
-    const parent = pinParent(id);
-    if (parent && at < parent.childOrder.length)
-      store.setPinned(id, at, { force: true, preserveCell: true });
-  }
-  for (const id of implicitPins) {
-    if (pinParent(id)) store.setPinned(id, undefined, { force: true });
-  }
-  for (const { node } of built) {
-    if (live(node.id)) store.showNode(node.id);
-  }
-  // Stack fallback sees the complete, visible sibling order before hiding its active pane.
-  for (const { node, hidden } of built) {
-    if (hidden && live(node.id)) store.hideNode(node.id, { force: true });
-  }
   if (focus !== undefined && live(asNodeId(focus))) store.focusNode(asNodeId(focus));
   return store;
 }
@@ -484,16 +431,14 @@ export function presetProperties(preset: Preset): PresetProperty[] {
   return rows;
 }
 
-/** `node`'s config with the active tab loading leaves it, whether declared or chosen by a fallback. */
+/** The config a loaded container stores, including any stack fallback. */
 function loadedConfig(node: PresetNode): Record<string, unknown> {
-  if (node.strategy !== 'stack') return node.config ?? {};
-  const { config, ...selection } = initialPresetStack(node, 'forced');
-  const selects = node.config?.activeId !== undefined || config.activeId !== undefined;
-  return 'active' in selection && selects ? { ...config, activeId: selection.active } : config;
+  return node.strategy === 'stack'
+    ? initialPresetStack(node, 'forced').config
+    : (node.config ?? {});
 }
 
 function formatValue(v: unknown): string {
-  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
-  if (typeof v === 'string' || typeof v === 'boolean') return String(v);
+  if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return String(v);
   return JSON.stringify(v);
 }

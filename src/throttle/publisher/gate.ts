@@ -1,7 +1,7 @@
 import { viewOf } from '../../fsm.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { focusLinks } from './globals.js';
+import { publicationLinks } from './globals.js';
 import type { DirtyEntry, PublisherState } from './state.js';
 
 /** Announce the start of an episode once, before any observer can drain it. */
@@ -52,7 +52,7 @@ export function emitPublished(
 }
 
 export function focusGate(s: PublisherState) {
-  const links = s.dirty ? focusLinks(s, s.dirty) : new Set<NodeId>();
+  const links = publicationLinks(s).focus;
   const focusHandoff = s.publishedFocusedId !== s.readGlobals().focusedId;
   const structural =
     focusHandoff &&
@@ -60,24 +60,46 @@ export function focusGate(s: PublisherState) {
       (id) =>
         s.dirty?.get(id)?.bypass && s.publishedLifecycles?.get(id) !== s.truth.get(id)?.lifecycle,
     );
-  const deadline =
-    s.maxWaitMs > 0 && s.focusPendingSince !== undefined
-      ? s.focusPendingSince + s.maxWaitMs
-      : Infinity;
-  return { links, structural, deadline };
+  const episode = s.focusEpisode;
+  const deadline = s.maxWaitMs > 0 && episode ? episode.since + s.maxWaitMs : Infinity;
+  return { links, structural, deadline, notifyAt: episode?.notifyAt ?? Infinity };
 }
 
 type FocusGate = ReturnType<typeof focusGate>;
 
-/** Structural groups share their own bypass. A registration or removal
- *  also opens the focus dwell of its handoff partners. */
-function bypassesDwell(s: PublisherState, entry: DirtyEntry, focus: FocusGate): boolean {
-  if (entry.bypass || (focus.structural && entry.machine === 'focus' && focus.links.has(entry.id)))
-    return true;
+/**
+ * When the notify window of the handoff in `group` closed, or `Infinity` when
+ * it holds none. A record that joins a handoff publishes with it, so a stream
+ * of fresh focus targets cannot each hold it for a window of their own.
+ */
+export function handoffNotifyAt(group: readonly [NodeId, DirtyEntry][], focus: FocusGate): number {
+  return focus.links.size > 0 && group.some(([id]) => focus.links.has(id))
+    ? focus.notifyAt
+    : Infinity;
+}
+
+/** A structural group shares its own bypass, which opens every dwell. */
+function bypassesDwell(s: PublisherState, entry: DirtyEntry): boolean {
+  if (entry.bypass) return true;
   for (const member of entry.group ?? []) {
     if (member.bypass && s.dirty?.get(member.id) === member) return true;
   }
   return false;
+}
+
+/** When `dwell` has gone quiet. One that gates nothing was never closed. */
+function quietAt(entry: DirtyEntry, dwell: { touched: number; dwellMs: number }): number {
+  return dwell.dwellMs === 0 ? entry.since : dwell.touched + dwell.dwellMs;
+}
+
+/**
+ * When every dwell that applies to `entry` has gone quiet. A registration or
+ * removal waives the focus dwell of its handoff partners, and only that: a
+ * partner's own lifecycle or transit dwell still holds it.
+ */
+function settledAt(s: PublisherState, entry: DirtyEntry, focus: FocusGate): number {
+  if (bypassesDwell(s, entry)) return entry.since;
+  return quietAt(entry, focus.structural && focus.links.has(entry.id) ? entry.unfocused : entry);
 }
 
 export function forcedAt(
@@ -86,7 +108,7 @@ export function forcedAt(
   now: number,
   focus: FocusGate,
 ): boolean {
-  return now - entry.touched < entry.dwellMs && !bypassesDwell(s, entry, focus);
+  return now < settledAt(s, entry, focus);
 }
 
 /**
@@ -95,20 +117,22 @@ export function forcedAt(
  * not dwell-gated (`bypass`, or `dwellMs === 0`) opened its gate the
  * moment it went dirty, so it reports `since`.
  *
+ * A pending focus handoff has a cap of its own, counted from when published
+ * focus fell behind. It ends the focus dwell of the records in the handoff and
+ * leaves their other dwells to run.
+ *
  * A pure function of the entry — it never reads the clock, so two
  * callers in the same tick always agree. Single source of truth for
  * `isEligible`, `scheduleRecheck`, and the public `getPending`
  * descriptor; do not re-inline this expression at a call site.
  */
 export function eligibleAt(s: PublisherState, entry: DirtyEntry, focus: FocusGate): number {
-  if (entry.dwellMs === 0 || bypassesDwell(s, entry, focus)) return entry.since;
-  const byDwell = entry.touched + entry.dwellMs;
-  const byMaxWait = s.maxWaitMs > 0 ? entry.since + s.maxWaitMs : Number.POSITIVE_INFINITY;
-  return Math.min(
-    byDwell,
-    byMaxWait,
-    focus.links.has(entry.id) ? Math.max(entry.since, focus.deadline) : Infinity,
-  );
+  const settled = settledAt(s, entry, focus);
+  const byMaxWait = s.maxWaitMs > 0 ? entry.since + s.maxWaitMs : Infinity;
+  const byHandoff = focus.links.has(entry.id)
+    ? Math.max(entry.since, focus.deadline, quietAt(entry, entry.unfocused))
+    : Infinity;
+  return Math.min(settled, byMaxWait, byHandoff);
 }
 
 /**

@@ -1,0 +1,359 @@
+{
+ "run": 486,
+ "areas": [
+  {
+   "area": "layout.warp_2",
+   "ledgerCommit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ca80c6e1d397c079d5effdf3bde1862276ef491c",
+     "defects": [
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": true,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/invert.ts",
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/swell.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/swell.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/tilt.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/swell.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts",
+        "src/layout/warp/swell.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/invert.ts",
+        "src/layout/warp/compose.ts",
+        "src/layout/warp/tilt.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] Wrapped strip bury travel, scour | fixed c7c2effd. Is replaying up to two layouts per eligible wrapped seam acceptable?",
+       "sha": "c7c2effd"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] Free-standing channel frames inherit pane depth, scour | fixed 82a349f0",
+       "sha": "82a349f0"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] Equal channel bounds collide across definitions, scour | fixed 82a349f0",
+       "sha": "82a349f0"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] A second warp creates phantom frozen tracks, scour | fixed 5e9823de",
+       "sha": "5e9823de"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] Mirrored resize uses the encoded edge, scour | fixed 39bdaa02",
+       "sha": "39bdaa02"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] Swell loses floating grabs made through padding, scour | fixed a2083af3",
+       "sha": "a2083af3"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] Single-axis swell resize loses the press offset, scour | fixed 15f763fa",
+       "sha": "15f763fa"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] Tilted south resize scales the press offset, scour | fixed 15f763fa",
+       "sha": "15f763fa"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] Tilt plus swell overshoots grid dividers, scour | fixed e9902b46. Is one weak-map entry per pane-owned swell seam acceptable?",
+       "sha": "e9902b46"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] Empty swelled seam bands lag the pointer, scour | fixed e9902b46",
+       "sha": "e9902b46"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] Tall tilted floating panes jump depth branches, scour | fixed b947a2a1",
+       "sha": "b947a2a1"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour486-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 272,
+       "total": 272
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1457438999999998,
+     "minutes": 10.544441666666666
+    }
+   ]
+  },
+  {
+   "area": "layout.grid_3",
+   "ledgerCommit": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ca80c6e1d397c079d5effdf3bde1862276ef491c",
+     "defects": [
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": true,
+       "files": [
+        "src/layout/grid/sticky.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/tiling.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] Headless focus includes undersized pixel cells, scour | fixed 8d071bd8",
+       "sha": "8d071bd8"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Vacant compact drops push down residents, scour | fixed b5916587",
+       "sha": "b5916587"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Local compact drops evict placed panes, scour | fixed b5916587. Is one baseline geometry calculation per local cell preview acceptable?",
+       "sha": "b5916587"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Flowed drop trials bypass pinned slots, scour | fixed b5916587",
+       "sha": "b5916587"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] Compact displacements compare against the old row, scour | fixed b5916587. Is one source-free tiling calculation per local displacement hit acceptable?",
+       "sha": "b5916587"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Pixel seams advertise an unwritable range, scour | fixed 3a6a6e2b",
+       "sha": "3a6a6e2b"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Share seams appear when neither track can resize, scour | fixed 3a6a6e2b",
+       "sha": "3a6a6e2b"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] Grid seams advertise travel across a plateau, scour | fixed 3a6a6e2b",
+       "sha": "3a6a6e2b"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Overlapping sticky spans detach seam bands, scour | fixed dd70e07d",
+       "sha": "dd70e07d"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Rejected spans narrow fit-oriented cells, scour | fixed c7d8070c. Is one admission probe per eligible fit layout with explicit cells acceptable?",
+       "sha": "c7d8070c"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Content sizing can change the measured fit orientation, scour | fixed 27adda87",
+       "sha": "27adda87"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour486-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 272,
+       "total": 272
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1457438999999998,
+     "minutes": 10.544441666666666
+    }
+   ]
+  }
+ ],
+ "commit": "ca80c6e1d397c079d5effdf3bde1862276ef491c",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T08:08:31.146Z"
+}

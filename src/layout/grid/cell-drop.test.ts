@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../../constructors.js';
+import { ContainerHost } from '../../container-host/index.js';
 import { layoutOutcome } from '../../container-host/outcome-preview.js';
 import type { LayoutItem } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
@@ -17,6 +18,98 @@ const cellAt = (items: LayoutItem[], point: { x: number; y: number }, options = 
   gridStrategy.cellAt?.({ items, container: CONTAINER, options, point, sourceId: 'drag' });
 
 describe('gridStrategy.cellAt', () => {
+  const explicit = (id: string, col: number, row: number): LayoutItem => ({
+    id,
+    placement: { cell: { col, row } },
+  });
+
+  it('refuses a compact vacant drop that pushes down an explicit resident', () => {
+    expect(
+      gridStrategy.cellAt?.({
+        items: [explicit('resident', 1, 0)],
+        insertItem: { id: 'wide', placement: { span: { cols: 2 } } },
+        sourceId: 'wide',
+        container: { w: 200, h: 200 },
+        options: { cols: 2, compact: 'up', cell: { h: 100 }, drop: { cell: true, fit: 'refuse' } },
+        point: { x: 50, y: 50 },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('refuses a local compact displacement that evicts a placed pane', () => {
+    expect(
+      gridStrategy.cellAt?.({
+        items: [explicit('a', 0, 0), explicit('b', 0, 1), explicit('drag', 1, 0)],
+        sourceId: 'drag',
+        container: { w: 200, h: 200 },
+        options: { cols: 2, maxRows: 2, compact: 'up', drop: { cell: 'displace' } },
+        point: { x: 50, y: 50 },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('refuses a flowed displacement when an occupant holds the target slot', () => {
+    expect(
+      gridStrategy.cellAt?.({
+        items: [{ id: 'held', placement: { pinned: true } }],
+        sourceId: 'drag',
+        insertItem: { id: 'drag' },
+        container: { w: 100, h: 200 },
+        options: { cols: 1, compact: 'up', drop: { cell: 'displace' } },
+        point: { x: 50, y: 50 },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('uses full store slots when a hidden child precedes a pinned flowed occupant', () => {
+    const store = new Store();
+    const grid = asNodeId('grid');
+    const source = asNodeId('source');
+    const options = { cols: 1, compact: 'up', drop: { cell: 'displace' } };
+    store.registerNode(
+      createNode({
+        id: grid,
+        container: { strategyId: 'grid', config: options, allowsPinning: true },
+      }),
+    );
+    store.registerNode(createNode({ id: asNodeId('hidden'), parentId: grid }));
+    const held = asNodeId('held');
+    store.registerNode(createNode({ id: held, parentId: grid }));
+    store.setPinned(held, 1);
+    store.showNode(held);
+    store.registerNode(createNode({ id: source }));
+    store.showNode(source);
+    expect(store.truth.getPinnedIndex(held)).toBe(1);
+    const host = new ContainerHost(store, grid, new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 100, h: 200 });
+    expect(host.cellAt({ x: 50, y: 50 }, source)).toBeUndefined();
+    host.destroy();
+  });
+
+  it('accepts displacement into the row the occupant settles at after departure', () => {
+    const items = [explicit('drag', 0, 0), explicit('b', 0, 1), explicit('c', 0, 2)];
+    const container = { w: 100, h: 300 };
+    const options = { cols: 1, compact: 'up', drop: { cell: 'displace' } };
+    const point = { x: 50, y: 250 };
+    const cell = gridStrategy.cellAt?.({ items, sourceId: 'drag', container, options, point });
+    expect(cell).toBeDefined();
+    const preview = gridStrategy.layout({
+      items,
+      container,
+      options,
+      state: undefined,
+      preview: {
+        insertId: 'drag',
+        reorder: true,
+        originalCell: { col: 0, row: 0 },
+        cell: cell!,
+        cursor: point,
+      },
+    });
+    expect(preview.isPreview).toBe(true);
+    expect(preview.placements.get('drag')?.y).toBe(100);
+  });
+
   it('previews and commits strict displacement ahead of a flowed occupant', () => {
     const store = new Store();
     const z = asNodeId('z');

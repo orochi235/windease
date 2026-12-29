@@ -7,7 +7,7 @@ import type { ScreenPoint } from '../../space.js';
 import { coreOf } from '../../store/core.js';
 import type { LayoutInfo } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
-import { DragContext } from './DragProvider.js';
+import { DragContext } from './DragContext.js';
 
 export type { SplitPreviewMode };
 

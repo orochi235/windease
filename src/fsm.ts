@@ -1,5 +1,6 @@
 import { InvariantViolationError } from './errors.js';
 import type { NodeId } from './node.js';
+import { RESPONSE_LIMIT } from './response-limit.js';
 import { trace } from './trace.js';
 
 function catchRejection(result: unknown, report: (error: unknown) => void): void {
@@ -24,12 +25,36 @@ export type MachineSubscriber<S extends string, E extends string> = (
   event: E,
 ) => void;
 
+/** Told of a transition as it happens, ahead of everyone else. `announce` queues the machine's own
+ *  entry callback and subscribers where it is called, or once every observer has run. An observer
+ *  calls it after its own event and before it changes anything else, so all three are heard in the
+ *  order the changes were made. */
+export type MachineObserver<S extends string, E extends string> = (
+  next: S,
+  prev: S,
+  event: E,
+  announce: () => void,
+) => void;
+
+const nothing = () => {};
+
 interface Transition<S extends string, E extends string> {
-  identity: symbol;
   next: S;
   prev: S;
   event: E;
   subscribers: MachineSubscriber<S, E>[];
+  /** How many subscriber responses led to this one, within the delivery it joined. */
+  responses: number;
+}
+
+/** Subscribers kept answering each other: what was accepted stands, and the rest goes unheard. */
+function loopError<S extends string, E extends string>({ prev, next }: Transition<S, E>) {
+  trace('store', `machine loop: stopped after ${RESPONSE_LIMIT} responses at ${prev} → ${next}`);
+  return new InvariantViolationError(
+    'event-loop',
+    `machine subscribers kept answering each other past ${RESPONSE_LIMIT} changes: … → ${prev} → ${next}`,
+    { prev, next },
+  );
 }
 
 const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
@@ -82,7 +107,7 @@ export function captureMachineState<S extends string, E extends string>(
 /** Observe an accepted transition before its entry callback and public subscribers. */
 export function observeTransitions<S extends string, E extends string>(
   machine: Machine<S, E>,
-  observer: MachineSubscriber<S, E>,
+  observer: MachineObserver<S, E>,
 ): () => void {
   return machine[OBSERVE_TRANSITIONS](observer);
 }
@@ -98,11 +123,12 @@ export class Machine<S extends string, E extends string = string> {
   #state: S;
   private readonly def: MachineDef<S, E>;
   private readonly subs = new Set<MachineSubscriber<S, E>>();
-  private readonly observers = new Set<MachineSubscriber<S, E>>();
+  private readonly observers = new Set<MachineObserver<S, E>>();
   private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
-  private ownedPending: Transition<S, E>[] | undefined;
-  private latest: symbol | undefined;
+  /** The transition whose subscribers are being told. */
+  private current: Transition<S, E> | undefined;
+  private latest: Transition<S, E> | undefined;
   private owners: Set<{ owner: MachineOwner; id: NodeId }> | undefined;
   private ownership: { owner: MachineOwner; id: NodeId } | undefined;
 
@@ -127,72 +153,87 @@ export class Machine<S extends string, E extends string = string> {
       owner.around(this, () => this.advance(owner, next, event));
       return true;
     }
-    const prev = this.state;
-    this.#state = next;
-    const transition = { identity: Symbol(), next, prev, event, subscribers: [...this.subs] };
-    this.latest = transition.identity;
-    this.pending.push(transition);
-    const outermost = !this.delivering;
-    this.delivering = true;
-    try {
+    const transition = this.accept(next, event);
+    this.deliver(transition, () => {
+      const { prev } = transition;
       for (const observer of [...this.observers]) {
         const report = (error: unknown) =>
           trace('store', `machine observer threw after ${prev} → ${next}`, error);
         try {
-          catchRejection(observer(next, prev, event), report);
+          catchRejection(observer(next, prev, event, nothing), report);
         } catch (error) {
           report(error);
         }
       }
-      if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-        if (this.latest !== transition.identity) {
-          trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
-          return true;
-        }
-        this.enter(next, prev);
-      }
-    } finally {
-      if (outermost) this.deliver();
-    }
+      this.enter(transition);
+    });
     return true;
   }
 
-  /** A transition its store owns: an observer's throw is the store's to undo. */
-  private advance(owner: MachineOwner, next: S, event: E): void {
-    const prev = this.state;
-    const outermost = this.ownedPending === undefined;
-    this.ownedPending ??= [];
-    const pending = this.ownedPending;
+  private accept(next: S, event: E): Transition<S, E> {
+    const prev = this.#state;
     this.#state = next;
-    const transition = { identity: Symbol(), next, prev, event, subscribers: [...this.subs] };
-    this.latest = transition.identity;
-    pending.push(transition);
+    const transition = { next, prev, event, subscribers: [...this.subs], responses: 0 };
+    this.latest = transition;
+    return transition;
+  }
+
+  /**
+   * A transition its store owns: an observer's throw is the store's to undo. An observer that
+   * goes on to change another machine queues this one's delivery first, by `announce`.
+   */
+  private advance(owner: MachineOwner, next: S, event: E): void {
+    const transition = this.accept(next, event);
+    let owed = this.def.onEnter !== undefined || transition.subscribers.length > 0;
+    const announce = () => {
+      if (!owed) return;
+      owed = false;
+      owner.defer(() => this.deliver(transition, () => this.enter(transition)));
+    };
+    for (const observer of [...this.observers]) observer(next, transition.prev, event, announce);
+    announce();
+  }
+
+  /**
+   * Tell `transition`'s subscribers once `before` has run, and then those of every transition
+   * accepted meanwhile. Both an owned and a standalone transition come through here, so one
+   * that changes hands during a delivery still waits its turn.
+   */
+  private deliver(transition: Transition<S, E>, before: () => void): void {
+    if (this.current) transition.responses = this.current.responses + 1;
+    this.pending.push(transition);
+    const outermost = !this.delivering;
+    this.delivering = true;
     try {
-      for (const observer of [...this.observers]) observer(next, prev, event);
-      if (
-        outermost &&
-        (this.def.onEnter || pending.some(({ subscribers }) => subscribers.length > 0))
-      )
-        owner.defer(() => this.announce(pending));
+      before();
     } finally {
-      if (outermost) this.ownedPending = undefined;
+      if (outermost) this.drain();
     }
   }
 
-  private announce(transitions: readonly Transition<S, E>[]): void {
-    for (const transition of transitions) {
-      const { next, prev } = transition;
-      if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-        if (transition.identity === this.latest) this.enter(next, prev);
-        else trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
-      }
-      this.tell(transition);
-    }
-  }
-
-  private enter(next: S, prev: S): void {
+  private drain(): void {
     try {
-      catchRejection(this.def.onEnter?.[next]?.(this), (error) =>
+      for (const transition of this.pending) {
+        if (transition.responses > RESPONSE_LIMIT) throw loopError(transition);
+        this.current = transition;
+        this.tell(transition);
+      }
+    } finally {
+      this.pending.length = 0;
+      this.current = undefined;
+      this.delivering = false;
+    }
+  }
+
+  private enter(transition: Transition<S, E>): void {
+    const { next, prev } = transition;
+    if (!this.def.onEnter || !Object.hasOwn(this.def.onEnter, next)) return;
+    if (this.latest !== transition) {
+      trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
+      return;
+    }
+    try {
+      catchRejection(this.def.onEnter[next]?.(this), (error) =>
         trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
       );
     } catch (error) {
@@ -243,12 +284,9 @@ export class Machine<S extends string, E extends string = string> {
   [CAPTURE_STATE](): () => void {
     const state = this.#state;
     const latest = this.latest;
-    const pending = this.ownedPending;
-    const length = pending?.length ?? 0;
     return () => {
       this.#state = state;
       this.latest = latest;
-      if (pending) pending.length = length;
     };
   }
 
@@ -257,22 +295,13 @@ export class Machine<S extends string, E extends string = string> {
     this.latest = undefined;
   }
 
-  private deliver(): void {
-    try {
-      for (const transition of this.pending) this.tell(transition);
-    } finally {
-      this.pending.length = 0;
-      this.delivering = false;
-    }
-  }
-
   private next(event: E): S | undefined {
     if (!Object.hasOwn(this.def.transitions, this.state)) return undefined;
     const row = this.def.transitions[this.state];
     return row && Object.hasOwn(row, event) ? row[event] : undefined;
   }
 
-  [OBSERVE_TRANSITIONS](observer: MachineSubscriber<S, E>): () => void {
+  [OBSERVE_TRANSITIONS](observer: MachineObserver<S, E>): () => void {
     this.observers.add(observer);
     return () => this.observers.delete(observer);
   }
@@ -324,7 +353,7 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
     this.#live[RESTORE_STATE](state);
   }
 
-  override [OBSERVE_TRANSITIONS](observer: MachineSubscriber<S, E>): () => void {
+  override [OBSERVE_TRANSITIONS](observer: MachineObserver<S, E>): () => void {
     return this.#live[OBSERVE_TRANSITIONS](observer);
   }
 
@@ -344,6 +373,13 @@ export function viewOf<S extends string, E extends string>(
 }
 
 const identities = new WeakMap<object, object>();
+
+/** @internal The machine a published record's view stands for, or `machine` itself. */
+export function liveMachine<S extends string, E extends string>(
+  machine: Machine<S, E>,
+): Machine<S, E> {
+  return machineIdentity(machine) as Machine<S, E>;
+}
 
 /** @internal Identify the same live machine across frozen publications. */
 export function machineIdentity<S extends string, E extends string>(

@@ -1,11 +1,11 @@
 # container-host_1: saturation
 
-Repeated blind reviews of the area `container-host_1` (6 files, 997 lines) at the frozen commit
+Repeated blind reviews of the area `container-host_1` (7 files, 997 lines) at the frozen commit
 `fe7d14571b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D151 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report container-host_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.30. `skulkr ledger report container-host_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -42,6 +42,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  25 | codex  |        4 |   1 |       76 |  40 |   9 |      161.3 |   85.3 |    24.2% | $0.55 |    $0.17 |     3.0 |
 |  26 | codex  |        5 |   1 |       77 |  40 |  10 |      153.9 |   76.9 |    23.5% | $0.41 |    $0.17 |     1.8 |
 |  27 | codex  |        5 |   1 |       78 |  41 |   9 |      167.9 |   89.9 |    23.4% | $0.42 |    $0.17 |     1.9 |
+|  28 | codex  |        6 |   6 |       84 |  47 |   9 |      202.3 |  118.3 |    26.0% | $0.69 |    $0.17 |     4.6 |
+|  29 | codex  |        3 |   3 |       87 |  50 |   9 |      221.1 |  134.1 |    27.3% | $0.62 |    $0.17 |     3.1 |
+|  30 | codex  |        5 |   3 |       90 |  51 |  11 |      204.3 |  114.3 |    27.0% | $0.65 |    $0.17 |     3.6 |
+|  31 | codex  |        8 |   3 |       93 |  51 |  12 |      197.9 |  104.9 |    25.9% | $0.90 |    $0.17 |     4.3 |
+|  32 | codex  |        5 |   2 |       95 |  52 |  13 |      195.8 |  100.8 |    25.7% | $0.61 |    $0.18 |     2.9 |
+|  33 | codex  |        4 |   2 |       97 |  53 |  14 |      194.3 |   97.3 |    25.7% | $0.64 |    $0.18 |     3.4 |
 
 ## Estimates
 
@@ -50,8 +56,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       11 |       23.9 |   12.9 |    20.1% |       – |
-| all sources | Chao2     |        49 |      130 |       27.0 |  115.0 |    22.7% |       – |
+| codex       | Chao2     |         6 |       19 |       31.0 |   12.0 |    33.2% |       – |
+| all sources | Chao2     |        55 |      149 |       33.0 |  126.5 |    24.3% |       – |
 
 ## Defects
 
@@ -220,3 +226,22 @@ Each source's column counts the occasions that found the defect.
 | D159 | A split preview sizes a turned content pane's replacement with the unturned measurement                                                       | src/container-host/outcome-preview.ts:192 (withWrapperSizes)         |    25 |     1 | low      |
 | D160 | Split previews underestimate the overflow reported by the new wrapper's strategy                                                              | src/container-host/outcome-preview.ts:289 (previewLayout)            |    26 |     1 | low      |
 | D161 | A max-content measurement can drop another pane's ancestry update                                                                             | src/container-host/dom.ts:32 (maxContentWidth)                       |    27 |     1 | low      |
+| D162 | Pointer-driven layouts freeze when the pointer moves over chrome that stops pointermove from bubbling                                         | src/container-host/dom.ts:426 (observePointer)                       |    28 |     1 | medium   |
+| D163 | Content-width measurement stays stale after an ancestor changes a styling attribute                                                           | src/container-host/ancestry.ts:51 (createAncestryWatch)              |    28 |     2 | medium   |
+| D164 | Content-width measurement misses text updates inside a pane's shadow chrome                                                                   | src/container-host/dom.ts:240 (observeNatural)                       |    28 |     1 | medium   |
+| D165 | A content observer bound before its element is inserted never starts watching the new ancestors                                               | src/container-host/dom.ts:158 (observeNatural)                       |    28 |     4 | medium   |
+| D166 | A horizontal split preview shrinks the outer stack's tab band                                                                                 | src/container-host/outcome-preview.ts:421 (projectSlotChannel)       |    28 |     1 | medium   |
+| D167 | A prospective split receives pointer input even when the pointer is outside its box                                                           | src/container-host/outcome-preview.ts:307 (previewLayout)            |    28 |     1 | medium   |
+| D168 | A drag can leave ancestor layouts cached with their old descendant size limits                                                                | src/container-host/inputs.ts:136 (collapseKey)                       |    29 |     5 | medium   |
+| D169 | A max-content measurement stays stale when a container query changes only the intrinsic width                                                 | src/container-host/dom.ts:213 (observeNatural)                       |    29 |     1 | low      |
+| D170 | The one-tab wrapper in a split preview loses its dragged pane's measured size                                                                 | src/container-host/outcome-preview.ts:235 (previewLayout)            |    29 |     2 | medium   |
+| D171 | Destroying a host during attach leaves new store subscriptions installed                                                                      | src/container-host/host.ts:92 (attach)                               |    30 |     2 | medium   |
+| D172 | A flattened split preview loses the paint order inside the new group                                                                          | src/container-host/outcome-preview.ts:341 (previewLayout)            |    30 |     1 | low      |
+| D173 | A stationary hand-set preview can retain a detached landing host's answer                                                                     | src/container-host/compute.ts:77 (currentLayout)                     |    30 |     1 | medium   |
+| D174 | Previewing a strip eagerly probes every seam's limits                                                                                         | src/container-host/outcome-preview.ts:479 (handleAsDrawn)            |    31 |     2 | medium   |
+| D175 | A preview seam can resize a different neighbor than the one it shows                                                                          | src/container-host/outcome-preview.ts:387 (previewLayout)            |    31 |     2 | medium   |
+| D176 | A throttled descendant lock leaves the ancestor seam advertising travel it refuses                                                            | src/container-host/compute.ts:32 (permitted)                         |    31 |     1 | low      |
+| D177 | A flattened split preview loses the channels declared for unplaced outer panes                                                                | src/container-host/outcome-preview.ts:354 (previewLayout)            |    32 |     1 | low      |
+| D178 | A newly split wrapper previews nested panes without the limits from the supplied strategy registry                                            | src/container-host/outcome-preview.ts:59 (layoutOutcome)             |    32 |     1 | medium   |
+| D179 | A preview exposes seams a host cannot dispatch                                                                                                | src/container-host/outcome-preview.ts:386 (previewLayout)            |    33 |     1 | low      |
+| D180 | An unplaced incoming pane can mark a grid preview as visible                                                                                  | src/container-host/compute.ts:62 (compute)                           |    33 |     1 | low      |

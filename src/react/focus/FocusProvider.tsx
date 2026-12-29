@@ -1,5 +1,4 @@
 import {
-  createContext,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -25,7 +24,8 @@ import {
   resolveNavigation,
 } from '../../index.js';
 import { measuredCollapsed } from '../../showing.js';
-import { DragContext } from '../dnd/DragProvider.js';
+import { containerControl } from '../container-controls.js';
+import { DragContext } from '../dnd/DragContext.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
@@ -44,6 +44,7 @@ import {
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
+import { type FocusBinding, FocusBindingContext } from './FocusBindingContext.js';
 import { createPaneScopes } from './pane-scopes.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 import { watchVisibility } from './visibility-watch.js';
@@ -62,20 +63,6 @@ function visibleGeometry(root: HTMLElement, geometry: GeometrySource): GeometryS
   };
 }
 
-interface FocusBinding {
-  /** True while the adapter is writing DOM focus from model focus; the
-   *  `focusin` this causes must be ignored or the two directions oscillate. */
-  applying: { current: boolean };
-  observeScope: (element: Element) => () => void;
-  /**
-   * Who carries `tabIndex 0` when model focus is absent or outside the
-   * visible subtree.
-   */
-  entryId: NodeId | null | undefined;
-  entryElement: HTMLElement | null;
-}
-
-const FocusBindingContext = createContext<FocusBinding | null>(null);
 /**
  * The enclosing {@link FocusProvider}'s binding, or `null` when there is none.
  * Presets use it to register themselves as focusable; absence is legitimate,
@@ -606,16 +593,21 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       registry?.refreshFlowGeometry();
       const acceptance = {
         strategies,
+        ...(navigationGeometry.activeDrag ? { activeDrag: navigationGeometry.activeDrag } : {}),
         ...(registry
           ? {
               allowsSiblingReorder: (parentId: NodeId) =>
                 registry.allowsSiblingReorder(parentId, target ?? undefined, el),
             }
           : {}),
+        // A drag controller's answer comes first: a host can register its own there, over a
+        // container's. Without a controller, or where it has none, the container's stands.
+        acceptPolicyFor: (parentId: NodeId) =>
+          drag?.acceptPolicyFor(parentId) ?? containerControl(store, parentId, 'acceptPolicy'),
+        orderControlFor: (parentId: NodeId) =>
+          drag?.orderControlFor(parentId) ?? containerControl(store, parentId, 'commitOrder'),
         ...(drag
           ? {
-              acceptPolicyFor: (parentId: NodeId) => drag.acceptPolicyFor(parentId),
-              orderControlFor: (parentId: NodeId) => drag.orderControlFor(parentId),
               naturalSizeOf: (parentId: NodeId, id: NodeId) => drag.naturalSizeOf(parentId, id),
             }
           : {}),

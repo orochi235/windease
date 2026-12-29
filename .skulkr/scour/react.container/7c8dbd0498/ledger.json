@@ -536,6 +536,78 @@
    "at": "2026-12-18T21:22:47.278Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.40760260000000004,
+   "minutes": 2.05285,
+   "at": "2026-12-26T07:00:52.910Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.5453618,
+   "minutes": 2.8464,
+   "at": "2026-12-26T07:03:49.707Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.44808529999999996,
+   "minutes": 2.3997166666666665,
+   "at": "2026-12-26T07:06:18.534Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.4255238,
+   "minutes": 2.1308,
+   "at": "2026-12-26T07:08:31.083Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.458395,
+   "minutes": 2.25115,
+   "at": "2026-12-26T07:10:51.254Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 54,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/54-codex.md",
+   "costUsd": 0.4980985,
+   "minutes": 2.2373333333333334,
+   "at": "2026-12-26T07:13:09.536Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -4029,12 +4101,335 @@
      47
     ]
    }
+  },
+  {
+   "id": "D153",
+   "claim": "Memoized portaled panes can stay in their old store order after a JSX reorder",
+   "where": "src/react/ParentContext.tsx:159 (useChildRegistry.compareOrder)",
+   "severity": "medium",
+   "scenario": "In the sibling-order test's flow zone, render the panels in one portal outside the zone and wrap each Panel in React.memo. Reorder the keyed portal children from a,b to b,a without changing panel props. React moves the DOM, but the registry observes only the zone and its internal shadow roots. Neither memoized panel reports, and compareOrder has no outside entries to move, so childOrder remains a,b. The same path puts a newly prepended c after a,b when c alone reports.",
+   "size": "design",
+   "cause": "portal order inferred from layout effects instead of DOM order",
+   "confidence": "sure",
+   "recurs": "D128",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    52,
+    53,
+    54
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     52,
+     53,
+     54
+    ]
+   },
+   "fix": [
+    "src/react/sibling-order.test.tsx"
+   ]
+  },
+  {
+   "id": "D154",
+   "claim": "A nested store can drag a same-ID pane in the outer store",
+   "where": "src/react/Provider.tsx:13 (StoreScope)",
+   "severity": "medium",
+   "scenario": "Under an outer Provider and DragProvider, mount an inner Provider with a different store and a visible pane whose ID also exists in the outer store. Render a DragHandle in the inner pane without an inner DragProvider. StoreScope changes useStore but leaves the outer DragContext in scope. useDragHandle validates the inner pane through useStore, then passes its ID to the outer controller. Dragging the inner handle and dropping on an outer target moves the outer pane.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/useDropTarget.ts",
+    "src/react/dnd/DragProvider.tsx",
+    "src/react/ParentContext.tsx"
+   ],
+   "size": "design",
+   "cause": "drag controller context can cross a store boundary",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    51,
+    53,
+    54
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     51,
+     53,
+     54
+    ]
+   }
+  },
+  {
+   "id": "D155",
+   "claim": "Releasing a modifier flushes an in-progress keyboard resize report",
+   "where": "src/react/AffordanceHandle.tsx:859 (AffordanceHandle.onKeyUp)",
+   "severity": "low",
+   "scenario": "Focus a strip separator, hold Shift and an along-axis arrow, and release Shift while continuing to hold the arrow. The Shift keyup emits seam.resized while the arrow is still repeating. Further repeats resize the pane again and releasing the arrow emits a second report. The README promises one report when the resize key comes up.",
+   "size": "function",
+   "cause": "resize report flushes on any keyup",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    52,
+    53,
+    54
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     52,
+     53,
+     54
+    ]
+   },
+   "fix": [
+    "src/react/seam-resized.test.tsx"
+   ]
+  },
+  {
+   "id": "D156",
+   "claim": "A resize cut short can report a replacement pane as resized",
+   "where": "src/react/AffordanceHandle.tsx:118 (emitResize)",
+   "severity": "medium",
+   "scenario": "Drag a strip seam far enough to resize a pane, then have the app replace that pane with a fresh registration at the same ID and under the same parent before pointerup. The handle ends the old press when it sees the registration change, but emitResize checks only that the ID still belongs to the parent. A listener using the README's save-on-resize pattern reads and saves the new pane's placement as if the gesture had resized it.",
+   "size": "function",
+   "cause": "report filters against ID and parent without registration identity",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    51,
+    54
+   ],
+   "sources": {
+    "codex": [
+     49,
+     51,
+     54
+    ]
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "Keyboard hide can undo a newer app resize of a pane the seam only held",
+   "where": "src/react/AffordanceHandle.tsx:440 (AffordanceHandle.revalidateKeyboardPress)",
+   "severity": "medium",
+   "scenario": "Use the squeezed 400px strip from seam-resized.test.tsx with overshoot set to hide. Take the b/main seam to b's floor with Home. That resize holds a at its drawn width, outside the seam's affects list. While the separator stays focused, the app changes a's width to 140px, leaving b at its 100px floor. Push left to arm b and confirm with Enter. Revalidation skips a because it was held rather than resized, but commitBury restores a's pre-gesture width over the app's 140px.",
+   "size": "line",
+   "cause": "settled-size checks omit held panes that hide restores",
+   "confidence": "likely",
+   "recurs": "D146",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "A clamped move key can announce a later unrelated window move",
+   "where": "src/react/AffordanceHandle.tsx:794 (AffordanceHandle.onKeyDown)",
+   "severity": "low",
+   "scenario": "Focus a desktop window's move handle and press toward the edge while the window is already clamped. stepKeyboard returns true when the live affordance accepts dispatch, even when the window remains in place. The code stores the original coordinates as a pending keyboard move. If the app later repositions the window while the handle still has focus, the live region announces that change as the landing of the earlier key press. After a successful key move, landed also remains true across further unrelated moves until blur.",
+   "size": "function",
+   "cause": "movement announcement uses persistent coordinate comparison without a confirmed key write",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "Children slotted through a closed shadow root are ordered by light DOM order instead of their slot order",
+   "where": "src/react/ParentContext.tsx:106 (compareComposedOrder)",
+   "severity": "low",
+   "scenario": "Use the sibling-order test's slotted Zone with a custom element whose shadow root is closed. Put A and B in named slots and render B's slot first. A light DOM element's assignedSlot is null when its slot is in a closed root, so the comparator uses the light DOM order A,B. Moving the slots inside the closed root also escapes the registry's observer. The store should follow the visible order B,A.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "composed-order detection relies on open shadow root APIs",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "Pressing the gutter can leave a pointer session attached after the handle unmounts",
+   "where": "src/react/AffordanceHandle.tsx:680 (AffordanceHandle.onPointerDown)",
+   "severity": "medium",
+   "scenario": "Resize with an arrow, and click the handle before releasing the arrow. The press installs window listeners and then emits the pending seam.resized. If the listener synchronously closes the layout with flushSync, unmount cleanup finds no pointer in the ref and cannot detach the new session. The old handler then records the press against the detached element and keeps following the pointer until a window termination event. Teardown should close the session immediately.",
+   "size": "function",
+   "cause": "pointer session acquired before reentrant reporting with no registered cleanup",
+   "confidence": "sure",
+   "recurs": "D136",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    52,
+    53,
+    54
+   ],
+   "sources": {
+    "codex": [
+     50,
+     52,
+     53,
+     54
+    ]
+   },
+   "fix": [
+    "src/react/seam-resized.test.tsx"
+   ]
+  },
+  {
+   "id": "D161",
+   "claim": "A resize that unmounts its own handle during the store event can go unreported",
+   "where": "src/react/AffordanceHandle.tsx:345 (AffordanceHandle.dispatch)",
+   "severity": "medium",
+   "scenario": "Drag a strip seam while a node.placementChanged listener synchronously switches off the affordance overlay with flushSync. The placement commits and the listener unmounts the handle before ContainerHost dispatch returns and merges its step log. Cleanup consumes the empty report. The widths stay changed but no seam.resized arrives for that step.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "gesture cleanup can publish before the committed step is logged",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    51
+   ],
+   "sources": {
+    "codex": [
+     50,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D162",
+   "claim": "Releasing an armed hide can overwrite a newer pane size with the size captured earlier in the gesture",
+   "where": "src/react/AffordanceHandle.tsx:391 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "In a neighbor strip with overshoot set to hide, push a pane to its minimum until armed. While still holding the pointer, change that pane's stored width from the minimum to a smaller width through a host control. The drawn width stays clamped at the minimum and the seam, victim and bound stay the same. Release without moving the pointer. The keyboard path checks for independently changed sizes, but this pointer release restores the width from pointerdown and discards the host's later write. The newer declared width should survive the hide or invalidate the arm.",
+   "fix": [
+    "src/layout/seam-bury.ts",
+    "src/react/seam-bury.test.tsx"
+   ],
+   "size": "function",
+   "cause": "pointer hide restoration uses the initial capture without checking last written sizes",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     50,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "Inserting a portaled child before an ordinary sibling appends it to the end of the store order instead of its declared position",
+   "where": "src/react/ParentContext.tsx:282 (useChildRegistry.snapshot)",
+   "severity": "medium",
+   "scenario": "In a declarative container with ordinary children A and B and no explicit order, insert a portaled child P before A in JSX. The bound registry starts from A,B and appends P. DOM sorting can only permute A and B, and the portal reporting pass can only permute the existing outside slots, so the store receives A,B,P instead of P,A,B.",
+   "size": "function",
+   "cause": "portal reports can only permute existing outside slots",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "Keyboard hide emits a resize report that the concepts guide says is suppressed",
+   "where": "src/react/AffordanceHandle.tsx:808 (AffordanceHandle.onKeyDown)",
+   "severity": "low",
+   "scenario": "The concepts guide describes pointer and keyboard gestures together and says a gesture that ends by hiding a pane is silent. With a hide-enabled strip seam, press Home, push farther with the arrow until it arms, then press Enter. The first keyup reports the resize and Enter reports the restored size. The second notification is explicitly asserted by src/react/seam-resized.test.tsx, so consumers following the guide can miss a notification their listeners will receive.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "documentation omits the keyboard restoration notification",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "Confirming a keyboard bury can restore the captured sizes over a resize a synchronous listener made during the confirmation",
+   "where": "src/react/AffordanceHandle.tsx:805 (AffordanceHandle.onKeyDown)",
+   "severity": "medium",
+   "scenario": "Arm a hide with the arrow still held so a resize report is pending, then press Enter. A seam.resized listener can change another captured pane's size while leaving the victim at the endpoint, for example on a strip with independent pane resizing. The confirmation checks the victim and endpoint but skips checking the captured sizes again after reporting. The hide can then restore the older size over the listener's change.",
+   "size": "function",
+   "cause": "resize capture validated before notifying listeners",
+   "confidence": "likely",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+ "reviewAt": "1851167e41fda960521d7c3b61e82985a7db2778",
  "fixMoves": [
   {
    "run": 11,
@@ -4139,6 +4534,13 @@
    "after": 48,
    "from": "210b03d4bcbfdf5b3cd6ce35873791e2c7313aff",
    "to": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "changed": true
+  },
+  {
+   "run": 370,
+   "after": 48,
+   "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "to": "714d23025972181040a254efe0ee8735e5513036",
    "changed": true
   }
  ],
@@ -4315,6 +4717,12 @@
    "from": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "to": "9540d526f71ba63b0ad3667beafb062a52282c6f",
    "kept": 0.985
+  },
+  {
+   "after": 48,
+   "from": "714d23025972181040a254efe0ee8735e5513036",
+   "to": "1851167e41fda960521d7c3b61e82985a7db2778",
+   "kept": 0.925
   }
  ]
 }

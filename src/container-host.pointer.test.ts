@@ -50,7 +50,14 @@ describe('ContainerHost pointer input', () => {
     h.destroy();
 
     expect(added).toHaveBeenCalledTimes(5);
-    expect(removed.mock.calls).toEqual(added.mock.calls.map(([name, handler]) => [name, handler]));
+    // A listener is removed only by its own capture phase; `passive` plays no part in the match.
+    const bindings = (calls: typeof added.mock.calls | typeof removed.mock.calls) =>
+      calls.map(([name, handler, options]) => [
+        name,
+        handler,
+        typeof options === 'object' ? !!options.capture : !!options,
+      ]);
+    expect(bindings(removed.mock.calls)).toEqual(bindings(added.mock.calls));
   });
   it('starts on pointerenter and clears captured movement outside its geometry', () => {
     const { host: h } = host();
@@ -116,6 +123,30 @@ describe('ContainerHost pointer input', () => {
     h.observePointer(el as unknown as Element, { over: 'panes' });
     el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 80 }));
     expect(seen(h)).toMatchObject({ x: 20, y: -40 });
+    h.destroy();
+  });
+
+  it('finds a pane drawn past the box in the element’s own shadow root', () => {
+    const { host: h } = host();
+    const doc = new EventTarget();
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      shadowRoot: { elementFromPoint: (): unknown => hit },
+      ownerDocument: Object.assign(doc, { elementFromPoint: () => el }),
+      getBoundingClientRect: () => ({ left: 30, top: 120, width: 200, height: 100 }),
+    });
+    let hit: unknown = { parentElement: null, getRootNode: () => ({ host: el }) };
+    h.observePointer(el as unknown as Element, { over: 'panes' });
+    const move = () =>
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 80 }));
+    move();
+    expect(seen(h)).toMatchObject({ x: 20, y: -40 });
+    // A root over nothing of its own answers with nothing, or with its host.
+    for (hit of [null, el]) {
+      move();
+      expect(seen(h)).toMatchObject({ x: -1, y: -1 });
+    }
     h.destroy();
   });
 

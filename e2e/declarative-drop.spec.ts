@@ -151,6 +151,25 @@ test.describe('a custom dropIntent replaces the hit-test', () => {
     await expect(page.getByTestId('dd-readout')).toHaveText(/alpha/);
   });
 
+  for (const [scale, target, stacks] of [
+    [0.5, 'bravo', true],
+    [2, 'charlie', false],
+  ] as const) {
+    test(`stacking uses layout widths at scale ${scale}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1600, height: 900 });
+      await openStory(page, STORY);
+      await page.locator('.dd-frame').evaluate((el, scale) => {
+        el.style.transform = `scale(${scale})`;
+        el.style.transformOrigin = 'top left';
+      }, scale);
+      const pane = await settledBox(page.locator(`[data-node="${target}"]`));
+      await dropAt(page, 'grip-alpha', { x: pane.x + pane.w / 2, y: pane.y + pane.h / 2 });
+      await expect(page.getByTestId('dd-readout')).toHaveText(
+        stacks ? /stack-\d+:bravo,alpha/ : /^shelf:[a-z,]+$/,
+      );
+    });
+  }
+
   test('the sliver uses its rendered neighbors after a reorder', async ({ page }) => {
     await openStory(page, STORY);
     const readout = page.getByTestId('dd-readout');

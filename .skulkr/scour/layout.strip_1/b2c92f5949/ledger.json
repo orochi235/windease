@@ -230,6 +230,78 @@
    "at": "2026-12-18T18:05:44.076Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.4592325,
+   "minutes": 2.50435,
+   "at": "2026-12-26T08:29:19.143Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4475965,
+   "minutes": 2.4338833333333336,
+   "at": "2026-12-26T08:31:48.451Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.46032809999999996,
+   "minutes": 2.50585,
+   "at": "2026-12-26T08:34:21.967Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4186845,
+   "minutes": 2.2753,
+   "at": "2026-12-26T08:36:43.152Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.3826869,
+   "minutes": 1.8924166666666666,
+   "at": "2026-12-26T08:38:37.734Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.46685719999999997,
+   "minutes": 2.3709166666666666,
+   "at": "2026-12-26T08:41:03.709Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1000,6 +1072,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D89"
    }
   },
   {
@@ -2847,6 +2923,290 @@
      20
     ]
    }
+  },
+  {
+   "id": "D102",
+   "claim": "Fixed off-step panes consume extra room in the resize ceiling",
+   "where": "src/layout/strip/bounds.ts:36 (reachAfter)",
+   "severity": "medium",
+   "scenario": "In a 250px strip with step 10, use pixel widths 100, 45, 55 and 50, with min and max fixed at 45 and 55 for the middle panes. Drag the first seam right. The combined downstream floor is computed as 105px and the leading pane stops at 140px. Both fixed panes can retain their existing widths while the last gives up 50px, so the first pane should reach 150px.",
+   "size": "function",
+   "cause": "one remainder allowance applied to panes that cannot snap",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     21,
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Full end-aligned rows use different resize rules in the README and in dispatch",
+   "where": "src/layout/strip/drag/dispatch.ts:139 (proposeStrip)",
+   "severity": "low",
+   "scenario": "In a full 300px end-aligned strip with three 100px pixel panes, give the middle pane a 100px minimum and the last a 50px minimum. Drag the first seam 20px right. The trailing branch clamps at the middle pane's floor, although the README says a full row resizes the leading pane and the panes after it absorb the change. The regression test in src/layout/strip.justify-drag.test.ts explicitly expects the single-neighbor path for rightward travel, so the README needs to describe its directional limit.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "full-row documentation omits the rightward case",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "A leading fill pane freezes its seam in scroll and overlap strips",
+   "where": "src/layout/strip/drag/admission.ts:263 (redistributeResize)",
+   "severity": "medium",
+   "scenario": "In a 300px scroll strip, put a fill pane first and a 100px pixel pane second. The seam is at 200px. Drag it left by 20px. The scroll path proposes only a new size for the fill pane, which the storage code discards, and its sibling already renders at its stored size. The seam has no travel in either direction. The documented fill behavior should resize the other pane to 120px and leave the fill pane at 180px. A fitting overlap strip has the same failure through its separate single-pane proposal path.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts",
+    "src/layout/strip/drag/admission.ts"
+   ],
+   "size": "function",
+   "cause": "single-pane resize paths cannot write the fill pane",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "An end-aligned seam cannot grow the pixel pane beside a trailing fill pane",
+   "where": "src/layout/strip/drag/dispatch.ts:138 (proposeStrip)",
+   "severity": "medium",
+   "scenario": "In a 300px end-aligned strip, put a 100px pixel pane before a fill pane. Dragging left shrinks the pixel pane and the fill pane takes the remainder. Dragging right from the starting layout asks only for a smaller fill pane, so the storage code drops the proposal and the seam reports that it is already at its maximum. The pixel pane can grow to 120px and naturally leave 180px for the fill pane.",
+   "fix": [
+    "src/layout/strip/drag/admission.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "trailing-only resize targets a pane whose width cannot be stored",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     24,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A capped pane loses its stored width when a seam moves elsewhere in a squeezed fill row",
+   "where": "src/layout/strip/drag/stored.ts:76 (unsqueezed)",
+   "severity": "medium",
+   "scenario": "In a 700px neighbor strip, use two 300px panes, a third with stored width 600px and max width 300px, and a fill pane with min width 100px. The first three render at 200px. Drag the first seam 30px right. The third pane's 200px rendered width is divided by its raw 600px request to infer the squeeze factor, even though the allocator first caps the request at 300px. The verification rejects that factor and the fallback pins the third pane at 200px. Widening the strip leaves that pane at 200px even though its documented stored width should have survived and the pane should render at 300px.",
+   "fix": [
+    "src/layout/strip/drag/stored.ts"
+   ],
+   "size": "line",
+   "cause": "squeeze factor uses uncapped request",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "A stepped seam stalls when two following panes can each yield only part of a step, though together they could yield a whole one",
+   "where": "src/layout/strip/bounds.ts:41 (reachAfter)",
+   "severity": "medium",
+   "scenario": "In a 300px default redistribute strip with step 10, give three panes fixed widths of 100px and set the last two minima to 95px. Drag the first seam right by 10px. The ceiling only counts one pane's 5px below its rounded floor, so the first pane is capped at 105px and snaps back to 100px. The row allocator can actually render fixed requests of 110px, 95px, and 95px: it spreads the rounding adjustment between the last two panes without crossing either minimum.",
+   "fix": [
+    "src/layout/strip/bounds.ts"
+   ],
+   "size": "function",
+   "cause": "reach calculation assumes only one pane can absorb a fractional remainder",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "A controlled resize-locked sibling can block a neighbor seam it does not touch",
+   "where": "src/layout/strip/drag/stored.ts:303 (pinRest)",
+   "severity": "medium",
+   "scenario": "Render a 600px neighbor strip with three panes storing 240px each. All three squeeze to 200px. Give the third pane lock.resize and register its documented onPlacementChange control. Dragging the first seam 10px proposes 210px and 190px for its neighbors plus a 200px stored width to hold the third pane. The strategy's probes count that hold as valid, but applyPlacements aborts the batch on a controlled locked hold. The seam advertises travel and then stays put even though the requested transfer leaves the locked pane at 200px.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "hold proposals assume locked panes accept storage writes",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A neighbor drag grows a sized pane without taking width from its capped fill neighbor",
+   "where": "src/layout/strip/drag/admission.ts:107 (neighborResize)",
+   "severity": "medium",
+   "scenario": "In a 300px neighbor strip with two panes, give the first a stored width of 100px and the second placement.fill with max width 100px. The row renders 100px, 100px with 100px of slack. A 20px rightward drag proposes widths of 120px and 80px, but storage drops the fill pane's write. It still gets 100px, and the seam reaches 120px by consuming slack. Neighbor mode promises a transfer within the pair that conserves its total. This transfer cannot be represented while the fill pane stays capped and there is slack.",
+   "fix": [
+    "src/layout/strip/drag/stored.ts"
+   ],
+   "size": "function",
+   "cause": "neighbor resize simulates a fill width it cannot store",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A capped leading fill pane cannot be shrunk by dragging its seam",
+   "where": "src/layout/strip/drag/admission.ts:272 (redistributeResize)",
+   "severity": "medium",
+   "scenario": "Make a 400px start-aligned strip with a leading placement.fill pane capped at 200px and a trailing fixed 100px pane with no cap. The panes render at 200px and 100px with 100px slack. Drag the seam 20px left. Growing the trailing pane to 220px would take up the slack, shrink the fill pane to 180px, and preserve its fill behavior. The roomy-row branch never redistributes on a shrink, so the only planned write targets the fill pane and is discarded. The seam also advertises no leftward travel.",
+   "size": "function",
+   "cause": "roomy-row redistribution assumes the dragged pane accepts a direct size write",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A neighbor seam drag changes an unrelated fill pane and the seam travels only half the drag",
+   "where": "src/layout/strip/drag/admission.ts:107 (neighborResize)",
+   "severity": "medium",
+   "scenario": "In a 500px neighbor-mode strip, place a 100px fixed pane B between two panes A and C marked placement.fill. The widths are 200px, 100px, and 200px. Drag the seam between A and B 20px right. The proposal targets A at 220px and B at 80px, but A cannot store its target and pinRest skips C. The row renders at 210px, 80px, and 210px, moving the seam 10px and resizing C. Neighbor mode should refuse a trade it cannot make while holding panes outside the pair.",
+   "fix": [
+    "src/layout/strip/drag/stored.ts",
+    "src/layout/strip/drag/admission.ts"
+   ],
+   "size": "function",
+   "cause": "neighbor proposals assume fill panes outside the pair can hold their rendered sizes",
+   "confidence": "sure",
+   "recurs": "D35",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "The fill option's docs describe preferred sizes as discarded although the row still honors them",
+   "where": "src/layout/strip/config.ts:8 (StripConfig)",
+   "severity": "low",
+   "scenario": "In a 300px strip with fill enabled, give one pane a stored width of 100px, another an ordinary preferred width of 80px, and a third neither. The comment says the stored size switches the row away from ordinary preferred sizes. The second pane still gets 80px through unhintedAxis and the third gets 120px.",
+   "size": "line",
+   "cause": "outdated sizing description",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "A capped sibling and a locked fill pane can block a valid smaller resize",
+   "where": "src/layout/strip/drag/admission.ts:251 (redistributeResize)",
+   "severity": "medium",
+   "scenario": "In a 300px default strip, A and B store 100px widths, B has a maximum of 120px, and C fills the remaining 100px with lock.resize. Drag A's gutter left by 10px. A can shrink to 90px and B can grow to 110px while C stays at 100px. Instead the shrink limit probes A at zero, B absorbs only 20px, and C grows. The locked-fill guard in reach.ts rejects the probe, so the gutter reports no leftward travel and refuses the valid 10px drag.",
+   "fix": [
+    "src/layout/strip/reach.ts"
+   ],
+   "size": "function",
+   "cause": "endpoint probe exceeds unlocked absorption",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3013,7 +3373,7 @@
   "after": 14,
   "lines": 1600
  },
- "reviewAt": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+ "reviewAt": "f4427c79bec291ed197c693fd775de05880ed5c9",
  "fixMoves": [
   {
    "run": 139,
@@ -3049,6 +3409,13 @@
    "from": "383f94f39678933929e2691019dedce61472e220",
    "to": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
    "changed": true
+  },
+  {
+   "run": 336,
+   "after": 20,
+   "from": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+   "to": "7a362bc9fed5d5e5c95eabe3aa9c419b75bc83c8",
+   "changed": true
   }
  ],
  "lines": 999,
@@ -3070,6 +3437,15 @@
    "from": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": true
+  },
+  {
+   "id": "D91",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "7a362bc9fed5d5e5c95eabe3aa9c419b75bc83c8",
+   "to": "7a362bc9fed5d5e5c95eabe3aa9c419b75bc83c8",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3090,6 +3466,12 @@
    "from": "a7035f2f5427b7fbd3a28fa91a2708c5c7d575f2",
    "to": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
    "kept": 1
+  },
+  {
+   "after": 20,
+   "from": "7a362bc9fed5d5e5c95eabe3aa9c419b75bc83c8",
+   "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "kept": 0.894
   }
  ]
 }

@@ -11,13 +11,15 @@ import {
   useState,
 } from 'react';
 import { readDropConfig } from '../../container-config.js';
+import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { raiseModeFor } from '../../focus/arrangement.js';
 import { accessibleName, drawnSize, type NodeId, type PlacedRect, stuckRect } from '../../index.js';
 import { placedPaint } from '../../paint-rank.js';
 import { declaresNoStrategy } from '../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
 import { AffordanceLayer } from '../affordances.js';
-import { DragContext } from '../dnd/DragProvider.js';
+import { registerContainerControls } from '../container-controls.js';
+import { DragContext } from '../dnd/DragContext.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
 import { splitPreviewPane, splitPreviewStyle, useDropPreview } from '../dnd/useDropPreview.js';
 import { useReorderSources } from '../dnd/useReorderSources.js';
@@ -36,22 +38,28 @@ import {
 import { NodeRenderer, resolveChrome } from '../NodeRenderer.js';
 import { registrationKey } from '../node-registration-key.js';
 import { useStore } from '../Provider.js';
-import { presetAffordances, presetPlacedPaint } from '../presets/shell/SplitPreview.js';
+import {
+  presetAffordances,
+  presetPlacedPaint,
+  undrawnPreviewDepth,
+} from '../presets/shell/SplitPreview.js';
 import { ResizeGestureContext } from '../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import {
+  authoredStyle,
   DEFAULT_SETTLE_MS,
   FITTED_BOX,
   fitFrameStyle,
   placedPaneStyle,
   settleTransition,
-  splitFrameStyles,
+  useAttachedElement,
   useDropContainerLayout,
+  useFittedStyle,
   useOverflowExtent,
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
-  viewStyle,
+  viewedStyle,
 } from '../useContainerLayout.js';
 import { useSettle } from '../useSettle.js';
 import { useZoomedFootprint } from '../zoomed-footprint.js';
@@ -62,6 +70,8 @@ import {
   type OverlayRenderer,
   type StoreContainerProps,
 } from './props.js';
+
+const NO_PLACEMENTS: ReadonlyMap<NodeId, PlacedRect> = new Map();
 
 /** Keep the overlay subtree mounted when its caller supplies an inline renderer. */
 function OverlaySlot({ render, context }: { render: OverlayRenderer; context: OverlayContext }) {
@@ -77,7 +87,7 @@ export function StoreContainer({
   unclipped,
   scrollRef,
   className,
-  style,
+  style: givenStyle,
   overlay,
   settleMs = DEFAULT_SETTLE_MS,
   affordances = false,
@@ -93,8 +103,12 @@ export function StoreContainer({
   edgeScroll,
   pointer,
 }: StoreContainerProps) {
+  const style = authoredStyle(givenStyle);
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  // The one answer to whether something else scrolls this box, for what is measured and
+  // for how the box is sized: a box measured as the viewport must not grow by its overflow.
+  const scroller = useAttachedElement(scrollRef);
   const store = useStore();
   const parent = useNode(parentId);
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: unknown; raise?: string };
@@ -107,6 +121,8 @@ export function StoreContainer({
     () => (chrome ? children.filter((child) => resolveChrome(chrome, child)) : []),
     [children, chrome],
   );
+  // The panes drawn in this box: with no chrome, the overlay draws every pane the strategy placed.
+  const drawnChildren = chrome ? chromeChildren : children;
   const focusBinding = useFocusBinding();
   usePaneFocusScope(ref, focusBinding);
   const focusedId = useFocusedNode()?.id ?? null;
@@ -118,7 +134,7 @@ export function StoreContainer({
 
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     parentId,
-    scrollRef ?? ref,
+    scroller ?? ref,
     viewport,
     dropPreview.preview,
     pointer,
@@ -128,22 +144,21 @@ export function StoreContainer({
   const effectiveFit = viewport ? fit : undefined;
   useViewBinding(layout.setView, view, effectiveFit, frameRef, viewport);
   const zoomedScroll =
-    scrollRef !== undefined &&
+    scroller !== null &&
     !effectiveFit &&
-    layout.mode === 'placed' &&
-    layout.viewport !== null &&
+    (layout.mode === 'flow' || layout.viewport !== null) &&
     layout.view.scale < 1;
   // Before anything below measures where the box is drawn.
   useZoomedFootprint(ref, layout.view, zoomedScroll);
 
   const renderedPlacements = useMemo(() => {
     const placed = new Map<NodeId, PlacedRect>();
-    for (const child of chromeChildren) {
+    for (const child of drawnChildren) {
       const rect = layout.placements.get(child.id);
       if (rect) placed.set(child.id, rect);
     }
     return placed;
-  }, [chromeChildren, layout.placements]);
+  }, [drawnChildren, layout.placements]);
   // By registration, so a pane that takes over a removed one's id measures itself.
   const contentWidths = useRef<
     { parent: NodeId; widths: ReadonlyMap<number, PlacedMeasureWidth> } | undefined
@@ -175,10 +190,10 @@ export function StoreContainer({
     ref,
     {
       ...layout,
-      placements: renderedPlacements,
+      placements: chrome ? renderedPlacements : NO_PLACEMENTS,
       unplaced: undrawn.length > 0 ? [...layout.unplaced, ...undrawn] : layout.unplaced,
     },
-    scrollRef,
+    scroller,
   );
   const readRenderedBaseLayout = useCallback(() => {
     const base = readBaseLayout();
@@ -187,12 +202,20 @@ export function StoreContainer({
       (raises ? presetPlacedPaint(base.placements, children, base.affordances) : undefined) ??
       placedPaint(base.placements, base.affordances);
     const placements = new Map<NodeId, PlacedRect>();
-    for (const child of chromeChildren) {
+    // Aimed at only where the overlay marks its panes, which is how a drop finds them.
+    const box = ref.current;
+    const marked =
+      chrome !== undefined ||
+      (box !== null &&
+        childElementsForContainer(box).some(
+          ({ element }) => !element.hasAttribute('data-preview-source'),
+        ));
+    for (const child of marked ? drawnChildren : []) {
       const rect = base.placements.get(child.id);
       if (rect) placements.set(child.id, { ...rect, z: paint?.depths.get(child.id) ?? rect.z });
     }
     return { ...base, placements };
-  }, [chromeChildren, children, raises, readBaseLayout]);
+  }, [chrome, drawnChildren, children, raises, readBaseLayout]);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
@@ -205,12 +228,19 @@ export function StoreContainer({
     geometryOwner,
   );
 
-  useScrollOffset(scrollRef, layout.observeScroll);
+  useScrollOffset(scroller, layout.observeScroll);
 
   useEffect(() => {
-    if (!active || !dragController || !onChildOrderChange) return;
-    return dragController.registerOrderControl(parentId, onChildOrderChange);
-  }, [active, dragController, parentId, onChildOrderChange]);
+    if (!active || !onChildOrderChange) return;
+    const offStore = registerContainerControls(store, parentId, {
+      commitOrder: () => onChildOrderChange,
+    });
+    const offDrag = dragController?.registerOrderControl(parentId, onChildOrderChange);
+    return () => {
+      offDrag?.();
+      offStore();
+    };
+  }, [active, store, dragController, parentId, onChildOrderChange]);
 
   const firstSeen = useRef(new Map<NodeId, number>());
   const dropCfg = readDropConfig(containerCfg);
@@ -235,14 +265,14 @@ export function StoreContainer({
           requireCell: dropCfg.fit === 'refuse' && 'all',
         }
       : {}),
-    ...(scrollRef !== undefined ? { scrollRef } : {}),
+    ...(scroller ? { scrollRef: scroller } : {}),
     sticky: layout.sticky,
     ...(acceptPolicy ? { acceptPolicy } : {}),
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
   const overflowExtent = useOverflowExtent(layout, ref, effectiveFit, style);
-  const leadingOverflow = !viewport && scrollRef === undefined ? overflowExtent : undefined;
+  const leadingOverflow = !viewport && !scroller ? overflowExtent : undefined;
   const {
     settleMs: effectiveSettleMs,
     resizing,
@@ -251,8 +281,8 @@ export function StoreContainer({
   } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
-  const extent = viewport || scrollRef !== undefined ? overflowExtent : undefined;
-  const fitted = effectiveFit ? splitFrameStyles(style) : undefined;
+  const extent = viewport || scroller ? overflowExtent : undefined;
+  const fitted = useFittedStyle(ref, effectiveFit !== undefined, style);
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
@@ -260,9 +290,8 @@ export function StoreContainer({
         width: viewport.w,
         height: viewport.h,
         ...extent,
-        ...(zoomedScroll ? { overflow: 'visible' } : null),
-        ...viewStyle(layout.view),
-        ...(fitted?.boxStyle ?? style),
+        ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
+        ...viewedStyle(layout.view, fitted?.boxStyle ?? style),
       }
     : {
         marginLeft: leadingOverflow?.marginLeft,
@@ -271,11 +300,10 @@ export function StoreContainer({
         width: '100%',
         height: '100%',
         ...extent,
-        ...(zoomedScroll ? { overflow: 'visible' } : null),
-        ...viewStyle(layout.view),
-        ...style,
+        ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
+        ...viewedStyle(layout.view, style),
       };
-  useOverflowOrigin(scrollRef, extent, style);
+  useOverflowOrigin(scroller, extent, style);
   const framed = (box: ReactNode) => (
     <div
       ref={frameRef}
@@ -435,9 +463,16 @@ export function StoreContainer({
   );
   const shadeId = splitPreviewPane(layout.placements, dropPreview, layout.isPreview);
   const paint =
-    (raises ? presetPlacedPaint(layout.placements, children, layout.affordances) : undefined) ??
-    placedPaint(layout.placements, layout.affordances);
+    (raises
+      ? presetPlacedPaint(
+          layout.placements,
+          children,
+          layout.affordances,
+          undrawnPreviewDepth(layout.placements, live, previewSourceId),
+        )
+      : undefined) ?? placedPaint(layout.placements, layout.affordances);
   const ontoId = dropPreview.drawSplit?.ontoId as NodeId | undefined;
+  const paneCarriesShade = chrome !== undefined && shadeId !== undefined && ids.includes(shadeId);
   // An incoming pane of another container has no depth of its own here. It shares
   // the split pane's when the strategy put both on one layer.
   const depthOf = (id: NodeId, z: number): number => {
@@ -480,7 +515,7 @@ export function StoreContainer({
         const withShade = (pane: ReactNode) => (
           <Fragment key={id}>
             {pane}
-            {shadeId === id && splitStyle ? (
+            {paneCarriesShade && shadeId === id && splitStyle ? (
               <div
                 className="windease-split-preview"
                 style={{ ...splitStyle, zIndex: z }}
@@ -554,10 +589,9 @@ export function StoreContainer({
         render={affordances}
         affordances={presetAffordances(
           layout.affordances,
-          chrome ? renderedPlacements : layout.placements,
+          renderedPlacements,
           paint,
           previewSourceId,
-          // With no chrome, the overlay draws every pane the strategy placed.
           (id) => !chrome || live.has(id),
         )}
         dispatch={layout.dispatchAffordance}
@@ -571,11 +605,23 @@ export function StoreContainer({
         onActiveChange={setDraggingAffordanceId}
         onBuryArmChange={setBuryArmedId}
         visible={layout.visible}
-        placements={layout.placements}
+        placements={renderedPlacements}
         sticky={layout.sticky}
+        paneDepths={paint?.depths}
         writePlacement={layout.writePlacement}
       />
       {renderedOverlay}
+      {/* Over the pane it splits, which here is the overlay's to draw. */}
+      {splitStyle && shadeId !== undefined && !paneCarriesShade ? (
+        <div
+          className="windease-split-preview"
+          style={{
+            ...splitStyle,
+            zIndex: depthOf(shadeId, layout.placements.get(shadeId)?.z ?? 0),
+          }}
+          aria-hidden="true"
+        />
+      ) : null}
     </>,
     true,
   );

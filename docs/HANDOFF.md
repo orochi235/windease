@@ -24,12 +24,14 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
   canceled seam drag put the panes back where they started (done, `src/drag-log.ts`). He then said to
   push the cancel change too once it landed. x-helm has no remote.
 - **Choices in the cancel.** It covers everything the built-in handle drags: seams, grid tracks and spans, desktop windows (moves too),
-  and workspace roots. A value the app changed mid-drag is kept. A drag cut short by a changed tree or a vanished seam keeps its sizes
+  and workspace roots. A value the app changed mid-drag is kept,
+  key by key inside a config or a size. For a pane its owner commits, the drag's values are those it handed over and the owner's first
+  change after a handoff, which can be a clamped one. A drag cut short by a changed tree or a vanished seam keeps its sizes
   and now sends `seam.resized`. Arrow keys are not undone by Escape. An app's own seam calls `restoreSeam`.
 - Two suite runs each had one browser test time out in `openStory` waiting for the story to load, then pass on retry
   (`tab-stack.spec.ts:83`, 60 of 60 on a rerun, and `custom-seam.spec.ts:291`). It looks like node load, not the code.
 - `npx biome check` run inside a worktree crawls. Use `biome format --write <files>` there and lint on the fleet.
-- Left from the splits: the scour area name `react.gesture-binding` no longer fits what it holds, and `scour rename` lists four other
+- Left from the splits: the scour area name `react.gesture-binding` no longer fits what it holds, and `skulkr area migrate --dry` lists four other
   drifted names.
 
 ## Releasing
@@ -70,16 +72,16 @@ Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app a
 
 ## Ruling scour defects
 
-A `fix` ruling is only in the plan until a fix run takes it, and queueing one (`scour fix add <area>`) waits for the
+A `fix` ruling is only in the plan until a fix run takes it, and queueing one (`skulkr fix add <area>`) waits for the
 maintainer to ask.
 
-What awaits a ruling: `node $S scour rule --config .skulkr/config.mjs`. Delves keep filing while they run, so each
+What awaits a ruling: `node $S question ls --config .skulkr/config.mjs`. Delves keep filing while they run, so each
 round rules what is listed when it starts. The live ledgers are `~/.local/state/skulkr/windease/scour/<area>/ledger.json`,
 not the repo's `.skulkr/scour/` copies.
 
 Method: a background general-purpose agent per one to three areas gets "Read
 `scripts/scour-guided/ruling-brief.md` and follow it exactly. Your areas: …" and returns a table.
-Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…> <ruling> --why "…"`
+Record each `fix`/`dismiss`/`fixed` line with `node $S defect rule <area> <ids…> <ruling> --why "…"`
 (ids as separate arguments; each call commits `.skulkr/scour/rulings.jsonl` on `main`). Bring
 `question` lines to Mike with AskUserQuestion, recommendation first, and record his call as `fix`
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
@@ -102,8 +104,8 @@ collection `answers`. Every card is answered and recorded (2026-12-17). A held d
 - **windease's scour areas have names** (`.skulkr/scour/names.json`), e.g. `core.store`,
   `layout.grid`, `stories.helpers`, each prefixed with its partition area so tier rules still cover
   it.
-- **`scour cut <areas…>` replaces the delve queue** and starts a drain if none runs. To pause, use
-  `scour pause` (added in skulkr `skulkr@b68ec66`), not killing processes; killing drops the running areas
+- **`skulkr delve order <areas…>` replaces the delve queue** and starts a drain if none runs. To pause, use
+  `skulkr delve pause` (added in skulkr `skulkr@b68ec66`), not killing processes; killing drops the running areas
   from the queue.
 - windease is registered in `~/.config/skulkr/tenants.json` **read-only**, so the skulkr service
   never starts a round on its own; making it live is Mike's call. The `stories` areas are on the

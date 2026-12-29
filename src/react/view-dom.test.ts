@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { elementFrame } from '../element-frame.js';
-import { onScreen } from '../space.js';
+import { onScreen, screenDelta } from '../space.js';
 import { toLayoutDelta } from '../view.js';
 import {
   elementScale,
   establishesPositionedBlock,
+  type LinearTransform,
+  linearTransform,
   observeFit,
   pointInElementBox,
   transformedBounds,
@@ -37,6 +39,124 @@ function childRectIn(el: Element, rect: DOMRect, css = '') {
   el.append(child);
   return elementFrame(el).rectOf(child);
 }
+
+describe('HTML inside an svg', () => {
+  // Numbers a browser reported: an svg turned 15 degrees inside a frame turned 30, a stretched
+  // viewBox nested in it, and a group turned 10 around the foreignObject.
+  const turn = (deg: number) => {
+    const angle = (deg * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return { a: cos, b: sin, c: -sin, d: cos };
+  };
+  const times = (m: LinearTransform, n: LinearTransform) => ({
+    a: m.a * n.a + m.c * n.b,
+    b: m.b * n.a + m.d * n.b,
+    c: m.a * n.c + m.c * n.d,
+    d: m.b * n.c + m.d * n.d,
+  });
+
+  it.each([
+    ['none', { x: 4, y: 2 }],
+    ['xMidYMid meet', { x: 2, y: 2 }],
+    ['xMidYMid slice', { x: 4, y: 4 }],
+  ])('maps rotated HTML through a viewBox fitted with %s', (fit, scale) => {
+    const frame = document.createElement('div');
+    frame.style.rotate = '30deg';
+    frame.innerHTML =
+      `<svg viewBox="0 0 100 100" preserveAspectRatio="${fit}" style="rotate: 15deg">` +
+      '<svg><g style="rotate: 80deg"><foreignObject><div></div></foreignObject></g></svg></svg>';
+    const svg = frame.querySelector('svg')!;
+    svg.style.cssText += '; width: 400px; height: 200px';
+    Object.defineProperty(svg, 'viewBox', { value: { baseVal: { width: 100, height: 100 } } });
+    vi.spyOn(svg, 'clientWidth', 'get').mockReturnValue(400);
+    vi.spyOn(svg, 'clientHeight', 'get').mockReturnValue(200);
+    const html = frame.querySelector('foreignObject div') as HTMLElement;
+    html.style.rotate = '45deg';
+    const viewBox = { a: scale.x, b: 0, c: 0, d: scale.y };
+    // The nested viewport stretches x by two, and the group turns by ten.
+    const nested = times({ a: 2, b: 0, c: 0, d: 1 }, turn(10));
+    const outer = times(turn(45), viewBox);
+    Object.assign(svg, { getScreenCTM: () => outer });
+    const holder = frame.querySelector('foreignObject')!;
+    Object.assign(holder, { getScreenCTM: () => times(outer, nested) });
+
+    const expected = times(times(outer, nested), turn(45));
+    const actual = linearTransform(html);
+    for (const key of ['a', 'b', 'c', 'd'] as const) expect(actual[key]).toBeCloseTo(expected[key]);
+    // The viewBox does not scale the svg's own CSS box.
+    expect(linearTransform(svg).a).toBeCloseTo(turn(45).a);
+  });
+});
+
+describe('an element on a motion path', () => {
+  /** Give jsdom, which measures no paths, a straight line for the path "M x y L x y". */
+  const measurePaths = () => {
+    const create = document.createElementNS.bind(document);
+    vi.spyOn(document, 'createElementNS').mockImplementation(((ns: string, name: string) => {
+      const el = create(ns, name);
+      if (name !== 'path') return el;
+      const ends = () =>
+        el
+          .getAttribute('d')!
+          .match(/-?[\d.]+/g)!
+          .map(Number);
+      const length = () => {
+        const [x = 0, y = 0, tx = 0, ty = 0] = ends();
+        return Math.hypot(tx - x, ty - y);
+      };
+      return Object.assign(el, {
+        getTotalLength: length,
+        getPointAtLength: (at: number) => {
+          const [x = 0, y = 0, tx = 0, ty = 0] = ends();
+          const t = at / length();
+          return { x: x + (tx - x) * t, y: y + (ty - y) * t };
+        },
+      });
+    }) as typeof document.createElementNS);
+  };
+  const styled = (el: Element, offset: Record<string, string>) => {
+    const { getComputedStyle } = window;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((node) => {
+      const css = getComputedStyle.call(window, node);
+      if (node !== el) return css;
+      return new Proxy(css, {
+        get: (target, key) =>
+          key === 'getPropertyValue'
+            ? (name: string) => offset[name] ?? target.getPropertyValue(name)
+            : Reflect.get(target, key),
+      });
+    });
+  };
+  const angleIn = (el: Element) => {
+    const { a, b } = linearTransform(el);
+    return (Math.atan2(b, a) * 180) / Math.PI;
+  };
+
+  it.each([
+    ['auto 0deg', 'path("M 0 0 L 100 100")', 45],
+    ['auto 190deg', 'path("M 0 0 L 100 100")', -125],
+    ['reverse', 'path("M 0 0 L 100 100")', -135],
+    ['30deg', 'path("M 0 0 L 100 100")', 30],
+    ['30deg', 'circle(30px)', 30],
+    ['auto', 'ray(30deg)', -60],
+    ['auto', 'circle(30px)', 0],
+  ])('turns with offset-rotate %s on %s', (rotate, path, degrees) => {
+    measurePaths();
+    const parent = document.createElement('div');
+    const child = parent.appendChild(document.createElement('div'));
+    const offset = { 'offset-path': path, 'offset-rotate': rotate, 'offset-distance': '50%' };
+    styled(parent, offset);
+    expect(angleIn(parent)).toBeCloseTo(degrees);
+    expect(angleIn(child)).toBeCloseTo(degrees);
+    vi.restoreAllMocks();
+  });
+
+  it('holds its fixed descendants', () => {
+    const block = document.createElement('div');
+    const style = { getPropertyValue: (key: string) => (key === 'offset-path' ? 'ray(1deg)' : '') };
+    expect(establishesPositionedBlock(block, style as never)).toBe(true);
+  });
+});
 
 describe('DOM view measurements', () => {
   it('uses only effective CSS transforms when locating fixed containing blocks', () => {
@@ -129,6 +249,20 @@ describe('DOM view measurements', () => {
     expect(elementFrame(el).matrix).toEqual({ a: 2, b: 0, c: 0, d: 2 });
   });
 
+  it('puts the client box where its content starts and ends at a fractional border', () => {
+    const target = document.createElement('div');
+    target.style.cssText = 'box-sizing: border-box; width: 60px; height: 40px; border: 1.5px solid';
+    const metrics = { offsetWidth: 60, offsetHeight: 40, clientLeft: 2, clientTop: 2 };
+    // A 15px scrollbar on the right.
+    for (const [key, value] of Object.entries({ ...metrics, clientWidth: 42, clientHeight: 37 }))
+      Object.defineProperty(target, key, { value });
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 240, 160));
+    const frame = elementFrame(target);
+    const corner = frame.toScreen({ x: 0, y: 0, z: 0, w: 42, h: 37 });
+    expect(corner).toMatchObject({ x: 16, y: 26 });
+    expect(frame.client).toEqual(corner);
+  });
+
   it('maps each fragment of a rotated inline before finding its layout bounds', () => {
     const frame = document.createElement('div');
     frame.style.cssText = 'width: 200px; height: 100px; rotate: 30deg';
@@ -219,6 +353,100 @@ describe('DOM view measurements', () => {
     expect(vertical ? hit(23, 64) : hit(58, 49)).toBe(false);
   });
 
+  it.each([
+    ['horizontal-tb', 45],
+    ['horizontal-tb', 44.9],
+    ['vertical-rl', 45],
+    ['vertical-rl', 44.9],
+  ])('keeps a %s block split across columns to its fragments at %f degrees', (mode, turn) => {
+    const angle = (turn * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const vertical = mode === 'vertical-rl';
+    // Two columns 80px wide: the block fills the first and takes 30px of the second.
+    const boxes: [number, number, number, number][] = vertical
+      ? [
+          [0, 0, 100, 80],
+          [70, 90, 30, 80],
+        ]
+      : [
+          [0, 0, 80, 100],
+          [90, 0, 80, 30],
+        ];
+    const block = document.createElement('div');
+    block.style.cssText = `writing-mode: ${mode}; rotate: ${turn}deg; width: ${
+      vertical ? 130 : 80
+    }px; height: ${vertical ? 80 : 130}px`;
+    vi.spyOn(block, 'getClientRects').mockReturnValue(
+      boxes.map(([x, y, w, h]) => {
+        const box = transformedBounds({ a: cos, b: sin, c: -sin, d: cos }, { x, y, w, h });
+        return new DOMRect(box.x + 200, box.y + 100, box.w, box.h);
+      }) as unknown as DOMRectList,
+    );
+    vi.spyOn(block, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 500, 500));
+    const hit = (x: number, y: number) =>
+      pointInElementBox(
+        onScreen({ x: 200 + cos * x - sin * y, y: 100 + sin * x + cos * y }),
+        block,
+      );
+    const [x, y, w, h] = boxes[1]!;
+    expect(hit(x + w / 2, y + h / 2)).toBe(true);
+    expect(hit(x + w - 2, y + h - 2)).toBe(true);
+    // Beside the short fragment, inside its screen bounds.
+    expect(vertical ? hit(x - 8, y + h / 2) : hit(x + w / 2, y + h + 8)).toBe(false);
+  });
+
+  it.each([
+    ['horizontal-tb', 45],
+    ['horizontal-tb', 44.9],
+    ['vertical-rl', 45],
+  ])('recovers a %s block split across columns and turned %f degrees', (mode, turn) => {
+    const angle = (turn * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const project = (x: number, y: number, w: number, h: number) => {
+      const box = transformedBounds({ a: cos, b: sin, c: -sin, d: cos }, { x, y, w, h });
+      return new DOMRect(box.x + 200, box.y + 100, box.w, box.h);
+    };
+    const vertical = mode === 'vertical-rl';
+    // Two columns 80px across, the block filling 100px of the first and 30px of the second.
+    const columns: [number, number, number, number][] = vertical
+      ? [
+          [0, 0, 100, 80],
+          [70, 90, 30, 80],
+        ]
+      : [
+          [0, 0, 80, 100],
+          [90, 0, 80, 30],
+        ];
+    const frame = document.createElement('div');
+    frame.style.cssText = `width: 200px; height: 200px; rotate: ${turn}deg`;
+    vi.spyOn(frame, 'offsetWidth', 'get').mockReturnValue(200);
+    vi.spyOn(frame, 'offsetHeight', 'get').mockReturnValue(200);
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(project(0, 0, 200, 200));
+    const child = frame.appendChild(document.createElement('div'));
+    child.style.cssText = `writing-mode: ${mode}; box-sizing: border-box; ${
+      vertical ? 'height: 80px; width: 130px' : 'width: 80px; height: 130px'
+    }`;
+    vi.spyOn(child, 'getClientRects').mockReturnValue(
+      columns.map((column) => project(...column)) as unknown as DOMRectList,
+    );
+    vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 400));
+
+    const { x, y, w, h } = elementFrame(frame).rectOf(child);
+    expect(x).toBeCloseTo(0, 0);
+    expect(y).toBeCloseTo(0, 0);
+    expect(w).toBeCloseTo(vertical ? 100 : 170, 0);
+    expect(h).toBeCloseTo(vertical ? 170 : 100, 0);
+
+    const hit = (lx: number, ly: number) =>
+      pointInElementBox(
+        onScreen({ x: 200 + cos * lx - sin * ly, y: 100 + sin * lx + cos * ly }),
+        child,
+      );
+    // In the short column, and past its end but inside its screen bounds.
+    expect(vertical ? hit(75, 130) : hit(130, 25)).toBe(true);
+    expect(vertical ? hit(65, 130) : hit(130, 35)).toBe(false);
+  });
+
   it('measures an inline span from the rendered inline box', () => {
     const span = document.createElement('span');
     span.style.cssText = 'display: inline; width: 100px; height: 100px';
@@ -290,6 +518,20 @@ describe('DOM view measurements', () => {
     });
   });
 
+  it.each([2, -2])('scales an SVG by its own viewBox, reflected or not (%s)', (a) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    document.createElement('div').append(svg);
+    Object.defineProperty(svg, 'getScreenCTM', {
+      value: () => ({ a, b: 0, c: 0, d: 3, e: 200, f: 0 }),
+    });
+    const { scale, toLayoutDelta } = elementFrame(svg);
+    expect(scale).toEqual({ x: a, y: 3 });
+    expect(toLayoutDelta(screenDelta(onScreen({ x: 0, y: 0 }), onScreen({ x: a, y: 3 })))).toEqual({
+      dx: 1,
+      dy: 1,
+    });
+  });
+
   it('maps pointer coordinates from the SVG shape’s own bounding box', () => {
     const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     Object.defineProperty(rect, 'getBBox', { value: () => new DOMRect(40, 30, 100, 60) });
@@ -314,6 +556,39 @@ describe('DOM view measurements', () => {
     });
 
     expect(elementFrame(frame).rectOf(svg)).toEqual({ x: 20, y: 20, z: 0, w: 100, h: 100 });
+  });
+
+  it.each([
+    ['stretched', 4, 2],
+    ['uniform', 2, 2],
+  ])('measures a nested SVG viewport in a rotated %s viewBox', (_name, sx, sy) => {
+    const outer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const nested = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    outer.style.cssText = 'width: 400px; height: 200px; rotate: 30deg';
+    nested.style.cssText = 'width: 40px; height: 20px';
+    document.createElement('div').append(outer);
+    outer.append(nested);
+    const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    const matrix = { a: sx * cos, b: sx * sin, c: -sy * sin, d: sy * cos };
+    Object.defineProperty(outer, 'getScreenCTM', { value: () => ({ ...matrix, e: 50, f: 60 }) });
+    // Its own viewBox scales only what it holds.
+    Object.defineProperty(nested, 'getScreenCTM', {
+      value: () => ({ a: 9 * matrix.a, b: 9 * matrix.b, c: matrix.c, d: matrix.d, e: 0, f: 0 }),
+    });
+    const at = (x: number, y: number) =>
+      onScreen({ x: 50 + matrix.a * x + matrix.c * y, y: 60 + matrix.b * x + matrix.d * y });
+    const box = transformedBounds(matrix, { x: 10, y: 15, w: 40, h: 20 });
+    vi.spyOn(nested, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(50 + box.x, 60 + box.y, box.w, box.h),
+    );
+
+    const rect = elementFrame(outer).rectOf(nested);
+    expect(rect.x).toBeCloseTo(10);
+    expect(rect.y).toBeCloseTo(15);
+    expect(rect.w).toBeCloseTo(40);
+    expect(rect.h).toBeCloseTo(20);
+    expect(pointInElementBox(at(12, 16), nested)).toBe(true);
+    expect(pointInElementBox(at(8, 25), nested)).toBe(false);
   });
 
   it('maps a rotated child from its center and untransformed size', () => {

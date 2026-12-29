@@ -14,6 +14,7 @@ import {
   Store,
   stackStrategy,
 } from '../index.js';
+import { Container } from './Container.js';
 import { useStack } from './dnd/useStack.js';
 import { type LayoutInfo, LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
@@ -349,21 +350,146 @@ describe('useStack', () => {
   });
 
   it('follows the host of a stack it draws outside of', async () => {
-    const store = seeded({ tabs: 'stacked', headerSize: 20 });
+    const store = seeded();
     const seen = mount(store);
-    const strategies = new Map([['stack', stackStrategy as never]]);
+    const showsLastWhenShort = {
+      ...stackStrategy,
+      layout: (input: Parameters<typeof stackStrategy.layout>[0]) =>
+        stackStrategy.layout({
+          ...input,
+          options: { ...input.options, activeId: input.container.h < 100 ? 'b' : 'a' },
+        }),
+    };
+    const strategies = new Map([['stack', showsLastWhenShort as never]]);
     const host = new ContainerHost(store, id('s1'), strategies);
     await act(async () => host.setViewport({ w: 200, h: 200 }));
     expect(seen.current?.activeId).toBe(id('a'));
-    // Two header bars leave the body no height.
     await act(async () => host.setViewport({ w: 200, h: 40 }));
-    expect(seen.current?.activeId).toBeUndefined();
+    expect(seen.current?.activeId).toBe(id('b'));
     const taller = new ContainerHost(store, id('s1'), strategies);
     await act(async () => taller.setViewport({ w: 200, h: 200 }));
     expect(seen.current?.activeId).toBe(id('a'));
     await act(async () => taller.destroy());
-    expect(seen.current?.activeId).toBeUndefined();
+    expect(seen.current?.activeId).toBe(id('b'));
     host.destroy();
+  });
+
+  it.each([
+    ['stack', { activeId: 'b', headerSize: 24 }],
+    ['floating-stack', { inner: { activeId: 'b', headerSize: 24 } }],
+    ['paged-stack', { inner: { activeId: 'b', headerSize: 24 } }],
+  ])('selects one tab in and out of scope when a %s has no room for its body', (name, config) => {
+    const store = seeded(config);
+    store.setStrategy(id('s1'), name);
+    const strategy = { 'floating-stack': floatingStack, 'paged-stack': pagedStack }[name];
+    const host = new ContainerHost(
+      store,
+      id('s1'),
+      new Map([[name, (strategy ?? stackStrategy) as never]]),
+    );
+    host.setViewport({ w: 300, h: 24 });
+    const { placements, channels } = host.layout();
+    expect(placements.get(id('b'))?.h).toBe(0);
+    const scoped = mount(store, new Map(channels), { placements }).current;
+    const external = mount(store).current;
+    expect(scoped?.activeId).toBe(id('b'));
+    expect(external?.activeId).toBe(id('b'));
+    expect(external?.tabs.map((tab) => tab.id)).toEqual(scoped?.tabs.map((tab) => tab.id));
+    host.destroy();
+  });
+
+  describe('with views that disagree about which children are tabs', () => {
+    const PLAIN = { stack: stackStrategy as never };
+    const FLOATING = { stack: floatingStack as never };
+    type Model = ReturnType<typeof useStack>;
+
+    function Strip({ name, models }: { name: string; models: Map<string, Model> }) {
+      models.set(name, useStack(id('s1')));
+      return null;
+    }
+
+    function floatingFirstTab() {
+      const store = seeded();
+      store.registerNode(createNode({ kind: 'panel', id: id('c'), parentId: id('s1') }));
+      store.showNode(id('c'));
+      store.patchPlacement(id('a'), { floating: true });
+      return store;
+    }
+
+    const tabsOf = (model: Model | undefined) => model?.tabs.map((tab) => tab.id);
+
+    it.each([
+      ['plain', 'floating'],
+      ['floating', 'plain'],
+    ])('describes the view each strip is inside, with %s mounted before %s', async (...order) => {
+      const store = floatingFirstTab();
+      const models = new Map<string, Model>();
+      const strategies: Record<string, typeof PLAIN> = { plain: PLAIN, floating: FLOATING };
+      const views = (names: string[]) => (
+        <Provider store={store}>
+          {names.map((name) => (
+            <StrategyRegistryProvider key={name} strategies={strategies[name]!}>
+              <Container
+                parentId={id('s1')}
+                viewport={{ w: 300, h: 200 }}
+                overlay={<Strip name={name} models={models} />}
+              />
+            </StrategyRegistryProvider>
+          ))}
+        </Provider>
+      );
+      const { rerender } = render(views(order.slice(0, 1)));
+      await act(async () => rerender(views(order)));
+
+      expect(tabsOf(models.get('plain'))).toEqual(['a', 'b', 'c']);
+      expect(models.get('plain')?.activeId).toBe('a');
+      expect(tabsOf(models.get('floating'))).toEqual(['b', 'c']);
+      expect(models.get('floating')?.activeId).toBe('b');
+
+      const config = () => store.getNode(id('s1'))?.container?.config;
+      await act(async () => models.get('plain')?.activate(id('c')));
+      expect(models.get('plain')?.activeId).toBe('c');
+      await act(async () => models.get('floating')?.activate(id('a')));
+      expect(config()).toEqual({ activeId: 'c' });
+      await act(async () => models.get('plain')?.activate(id('a')));
+      expect(config()).toEqual({ activeId: 'a' });
+      expect(models.get('plain')?.activeId).toBe('a');
+      // Every strip has rendered again since the last view mounted.
+      expect(tabsOf(models.get('plain'))).toEqual(['a', 'b', 'c']);
+      expect(tabsOf(models.get('floating'))).toEqual(['b', 'c']);
+      expect(models.get('floating')?.activeId).toBe('b');
+    });
+
+    it.each([
+      ['plain', PLAIN, FLOATING, ['a', 'b', 'c']],
+      ['floating', FLOATING, PLAIN, ['b', 'c']],
+    ])(
+      'activates the tabs of a mounted %s view from a strip under another registry',
+      async (_name, mounted, strips, listed) => {
+        const store = floatingFirstTab();
+        const models = new Map<string, Model>();
+        render(
+          <Provider store={store}>
+            <StrategyRegistryProvider strategies={strips}>
+              <Strip name="external" models={models} />
+            </StrategyRegistryProvider>
+            <StrategyRegistryProvider strategies={mounted}>
+              <Container parentId={id('s1')} viewport={{ w: 300, h: 200 }} />
+            </StrategyRegistryProvider>
+          </Provider>,
+        );
+        await act(async () => {});
+        expect(tabsOf(models.get('external'))).toEqual(listed);
+        for (const tab of [...listed].reverse()) {
+          await act(async () => models.get('external')?.activate(id(tab)));
+          expect(models.get('external')?.activeId).toBe(tab);
+        }
+        const before = store.getNode(id('s1'))?.container?.config;
+        await act(async () => models.get('external')?.activate(id('a')));
+        expect(models.get('external')?.activeId).toBe(listed[0]);
+        expect(store.getNode(id('s1'))?.container?.config).toEqual(before);
+      },
+    );
   });
 
   it('reports no band outside the stack layout', () => {

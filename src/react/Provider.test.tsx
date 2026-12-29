@@ -1,6 +1,12 @@
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { asNodeId, gridStrategy, Store } from '../index.js';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useContext } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DragController } from '../dnd/DragController.js';
+import { asNodeId, createNode, gridStrategy, Store } from '../index.js';
+import { DragContext } from './dnd/DragContext.js';
+import { DragHandle } from './dnd/DragHandle.js';
+import { DragProvider } from './dnd/DragProvider.js';
+import { FocusProvider, useFocusBinding } from './focus/FocusProvider.js';
 import { Provider, useStore } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -86,5 +92,73 @@ describe('a Provider inside a tree', () => {
     const store = new Store();
     mount(store, store);
     expect(store.getNode(asNodeId('inner'))?.membership?.parentId).toBe('pane');
+  });
+
+  /** Two stores that both hold `z > p`, the inner one rendered inside the outer's DragProvider. */
+  function mountGrip(sameStore: boolean, ownDragProvider: boolean) {
+    const make = () => {
+      const store = new Store();
+      const zone = asNodeId('z');
+      store.registerNode(
+        createNode({ kind: 'zone', id: zone, container: { strategyId: 'grid', config: {} } }),
+      );
+      store.registerNode(createNode({ kind: 'panel', id: asNodeId('p'), parentId: zone }));
+      store.showNode(zone);
+      store.showNode(asNodeId('p'));
+      return store;
+    };
+    const seen: Record<string, DragController | null> = {};
+    let binding: ReturnType<typeof useFocusBinding> = null;
+    function Probe({ name }: { name: string }) {
+      seen[name] = useContext(DragContext);
+      const focus = useFocusBinding();
+      if (name === 'inner') binding = focus;
+      return null;
+    }
+    const outer = make();
+    const grip = (
+      <>
+        <Probe name="inner" />
+        <DragHandle nodeId={asNodeId('p')}>
+          <b>grip</b>
+        </DragHandle>
+      </>
+    );
+    render(
+      <Provider store={outer}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy }}>
+          <DragProvider dragThreshold={0}>
+            <FocusProvider>
+              <Probe name="outer" />
+              <Provider store={sameStore ? outer : make()}>
+                {ownDragProvider ? <DragProvider dragThreshold={0}>{grip}</DragProvider> : grip}
+              </Provider>
+            </FocusProvider>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    return { seen, binding: () => binding };
+  }
+
+  it('refuses a grip that would drag a pane of the enclosing store with the same id', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => mountGrip(false, false)).toThrow(/inside <DragProvider>/);
+    quiet.mockRestore();
+  });
+
+  it('drags its own pane under a DragProvider of its own', () => {
+    const { seen, binding } = mountGrip(false, true);
+    fireEvent.pointerDown(screen.getByText('grip'), { pointerId: 1, clientX: 5, clientY: 5 });
+    expect(seen.inner?.state()?.draggingId).toBe('p');
+    expect(seen.outer?.state()).toBeNull();
+    expect(binding()).toBeNull();
+    act(() => seen.inner?.cancel());
+  });
+
+  it('shares the drag controller and focus binding around it when the store is the same', () => {
+    const { seen, binding } = mountGrip(true, false);
+    expect(seen.inner).toBe(seen.outer);
+    expect(binding()).not.toBeNull();
   });
 });

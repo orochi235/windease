@@ -1,0 +1,360 @@
+{
+ "run": 482,
+ "areas": [
+  {
+   "area": "stories.custom-desktop",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5955b1dc00860e78b25f3805a937fac6733184e0",
+     "defects": [
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativeContainer.stories.tsx"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativeDrop.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] Missing resize completion events (scour) | fixed 59d21569",
+       "sha": "59d21569"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] Seam drift after horizontal scrolling (scour) | fixed 20b2c348. Is a fresh DOM frame measurement per pointer sample acceptable?",
+       "sha": "20b2c348"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] Incorrect drag travel and bury threshold at scale (scour) | fixed 20b2c348",
+       "sha": "20b2c348"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] Cancel overwrites another grip’s resize (scour) | fixed fdfa8177. Is recording each written or held pane per sample acceptable?",
+       "sha": "fdfa8177"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] Clipping detaches a pressed title bar (scour) | fixed 9f6e222f",
+       "sha": "9f6e222f"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] Full clipped shelf hides Restore (scour) | fixed 4a67e178",
+       "sha": "4a67e178"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] Returning focus leaves a counter covered (scour) | fixed f7b8924a",
+       "sha": "f7b8924a"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] Interrupted presses remain in the pan frame (scour) | fixed 220f104a",
+       "sha": "220f104a"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] Book names change with sibling order (scour) | fixed 67ffa3e1",
+       "sha": "67ffa3e1"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] Scaling changes the sliver rule (scour) | fixed b83bae0b. Is reading the frame scale on stack hovers acceptable?",
+       "sha": "b83bae0b"
+      }
+     ],
+     "commits": 29,
+     "branch": "scour482-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 3,
+       "total": 3
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.49247215,
+     "minutes": 15.624583333333335
+    }
+   ]
+  },
+  {
+   "area": "stories.accept-controlled",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5955b1dc00860e78b25f3805a937fac6733184e0",
+     "defects": [
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ContentSizing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ContentSizing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/accept-policy.css"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Channels.stories.tsx"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CollapsePolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/collapse-policy.css"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Controlled.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] Canvas root never becomes visible (scour) | fixed c98d2f71",
+       "sha": "c98d2f71"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Content-sizing roots cannot hide (scour) | fixed c98d2f71",
+       "sha": "c98d2f71"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Hover verdict relies on color (scour) | fixed 07de1757",
+       "sha": "07de1757"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Count limits drop keyboard focus (scour) | fixed f9424228",
+       "sha": "f9424228"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Changing collapse policy discards the workspace layout (scour) | fixed d0084a8a",
+       "sha": "d0084a8a"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Phone layout puts grid neighbors out of reach (scour) | fixed f90e2653",
+       "sha": "f90e2653"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Controlled placement rounds the committed width (scour) | fixed e5f03e2d",
+       "sha": "e5f03e2d"
+      }
+     ],
+     "commits": 29,
+     "branch": "scour482-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 3,
+       "total": 3
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.044730505,
+     "minutes": 10.937208333333333
+    }
+   ]
+  },
+  {
+   "area": "stories.pack-split",
+   "ledgerCommit": "e632a70ae260096e6282c994765c784805fd115e",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5955b1dc00860e78b25f3805a937fac6733184e0",
+     "defects": [
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx",
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/tear-spot.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] Preset tabs intercept modified browser shortcuts (scour) | fixed e5f62763",
+       "sha": "e5f62763"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] Horizontal arrows ignore drawn tab order (scour) | fixed e5f62763",
+       "sha": "e5f62763"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] Keyboard tear-out misses clear edge slots (scour) | fixed e6040266. Is the extra candidate scan on the keyboard fallback acceptable?",
+       "sha": "e6040266"
+      }
+     ],
+     "commits": 29,
+     "branch": "scour482-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 3,
+       "total": 3
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.44774164499999997,
+     "minutes": 4.687374999999999
+    }
+   ]
+  }
+ ],
+ "commit": "5955b1dc00860e78b25f3805a937fac6733184e0",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T07:08:56.821Z"
+}

@@ -1,11 +1,11 @@
-import { CONTAINER_CONFIG_KEYS } from '../../container-config.js';
 import { columnStrategy } from '../../layout/column.js';
+import { checkStrategyConfig } from '../../layout/config-check.js';
 import { justifiedStrategy } from '../../layout/justified.js';
 import { shelfStrategy } from '../../layout/shelf.js';
 import { skylineStrategy } from '../../layout/skyline.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Scenario } from '../invariants.js';
-import { type Preset, presetScenario } from '../preset.js';
+import { type Preset, presetScenario, presetTree } from '../preset.js';
 
 export const PACKERS = ['shelf', 'skyline', 'column'] as const;
 export type PackerId = (typeof PACKERS)[number];
@@ -33,17 +33,19 @@ export function ownStrategy(preset: Preset): PackStrategyId {
 
 /**
  * `preset` with its root packed by `strategy` instead — how one preset is run through every packer.
- * The root's config keeps only the keys `strategy` or any container reads.
+ * The root drops saved state and keeps only config entries the destination accepts.
  */
 export function withStrategy(preset: Preset, strategy: PackStrategyId): Preset {
   const { mechanics } = preset;
   if (mechanics.strategy === strategy) return preset;
-  const next = { ...mechanics, strategy };
+  const { state: _state, ...root } = mechanics;
+  const next = { ...root, strategy };
   if (mechanics.config) {
     const spec = PACK_STRATEGIES[strategy].configSpec ?? {};
     next.config = Object.fromEntries(
       Object.entries(mechanics.config).filter(
-        ([key]) => Object.hasOwn(spec, key) || CONTAINER_CONFIG_KEYS.has(key),
+        ([key, value]) =>
+          value !== undefined && checkStrategyConfig(strategy, { [key]: value }, spec).length === 0,
       ),
     );
   }
@@ -52,11 +54,7 @@ export function withStrategy(preset: Preset, strategy: PackStrategyId): Preset {
 
 /** How many items the content packs into `preset`'s root. */
 export function packItemCount(preset: Preset): number {
-  const { id, children } = preset.mechanics;
-  const added = preset.data?.children;
-  return (
-    (children?.length ?? 0) + (added && Object.hasOwn(added, id) ? (added[id]?.length ?? 0) : 0)
-  );
+  return (presetTree(preset).children ?? []).filter((child) => !child.hidden).length;
 }
 
 /** Each preset's root as a flat scenario, run by `packer`. */

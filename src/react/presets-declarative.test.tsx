@@ -1384,7 +1384,8 @@ describe('declarative presets', () => {
     expect(pane.parentElement?.style).toMatchObject({
       gridColumn: '2 / span 2',
       alignSelf: 'start',
-      marginInline: '5px',
+      marginLeft: '5px',
+      marginRight: '5px',
     });
   });
 

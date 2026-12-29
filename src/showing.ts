@@ -1,5 +1,11 @@
-import { type CollapseDrag, collapseProjection, resolveCollapse } from './collapse.js';
-import { arrangementOf, effectiveStack } from './focus/arrangement.js';
+import {
+  type CollapseAnswer,
+  type CollapseDrag,
+  collapseProjection,
+  projectedRename,
+  resolveCollapse,
+} from './collapse.js';
+import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
   focusChildOrder,
@@ -7,21 +13,20 @@ import {
   focusLayoutInputs,
   focusOrderAfterRemoval,
   hasCurrentFocusLayout,
+  layoutDrag,
   projectedFocusPromotion,
   type VisibilityProjection,
 } from './focus/strategy-visibility.js';
 import type { GeometrySource } from './focus/types.js';
-import { mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
-import { pageInnerStrategy } from './layout/page.js';
+import { mergeConfigRecord } from './layout/inner-config.js';
 import { stackStrategy } from './layout/stack.js';
 import { layoutInput, layoutRow } from './layout-node-adapter.js';
-import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
+import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import { departStrategies } from './store/participants.js';
-import { renamedChild } from './store/replace-slot.js';
 import type { StoreView } from './store/view.js';
 import { naturalSizeRevision } from './tear.js';
 import { trace } from './trace.js';
@@ -73,33 +78,46 @@ export const DROPPABLE: Accepts = {
 };
 
 export interface ShowingProjection extends VisibilityProjection {
-  /** The strategy that draws the container, where the caller has already resolved it. */
+  /** The strategy that draws the container, where the caller has already resolved it and no
+   *  host does. Each host draws with its own. */
   strategy?: LayoutStrategy<unknown, string, unknown> | undefined;
 }
 
 type LayoutInputs = ReturnType<typeof focusLayoutInputs>;
 
-/**
- * Whether every layer of `strategy` says for itself what can be entered. A
- * wrapper answers for an inner strategy that does not by laying it out, without
- * the hidden children the real layout is given, so the real layout is asked instead.
- */
-function hasOwnAnswer(strategy: object): boolean {
-  if (!('shownChildren' in strategy) || !strategy.shownChildren) return false;
-  const inner = pageInnerStrategy(strategy) ?? wrappedStrategy(strategy)?.inner;
-  return !inner || hasOwnAnswer(inner);
-}
+const drawingStrategy = ({ strategy }: ShowingProjection, layout: LayoutInputs) =>
+  layout.host ? layout.strategy : (strategy ?? layout.strategy);
 
-/** What each child's lifecycle says, for a container whose layout cannot say more. */
-function lifecycleAnswers(view: StoreView, order: readonly NodeId[]): Map<NodeId, Showing> {
+/** What each child's lifecycle and the host's filter say, for a container whose layout cannot say
+ *  more. */
+function lifecycleAnswers(
+  view: StoreView,
+  children: ReadonlyMap<NodeId, Node>,
+  includeChild: LayoutInputs['includeChild'],
+  departing: NodeId | undefined,
+): Map<NodeId, Showing> {
   const answers = new Map<NodeId, Showing>();
-  for (const id of order) {
-    const child = view.getNode(id);
-    if (!child) continue;
+  const refuses = (child: Node) => {
+    try {
+      return includeChild?.(child) === false;
+    } catch (error) {
+      trace('workspace', `includeChild threw for ${child.id}, taken as shown: ${error}`);
+      return false;
+    }
+  };
+  for (const [id, child] of children) {
     const state = view.stateOf(child.lifecycle);
-    answers.set(id, state === 'visible' ? 'unknown' : state === 'mounted' ? 'mounted' : 'hidden');
+    if (refuses(child)) answers.set(id, 'filtered');
+    else if (state === 'visible') answers.set(id, id === departing ? 'hidden' : 'unknown');
+    else answers.set(id, state === 'mounted' ? 'mounted' : 'hidden');
   }
   return answers;
+}
+
+/** `item` stated just large enough to enter, whatever capped it. */
+function roomy({ hints: { maxSize: _cap, ...hints } = {}, ...item }: LayoutItem): LayoutItem {
+  const size = { w: MIN_NAVIGABLE_PX, h: MIN_NAVIGABLE_PX };
+  return { ...item, hints, placement: { ...item.placement, size } };
 }
 
 /** What one host's layout says about each child. */
@@ -112,51 +130,53 @@ function askHost(
   const { store } = view;
   const container = parent.container;
   if (!container) return new Map();
-  const { host, viewport, natural, includeChild, noted, pointer } = layout;
-  const strategy = projection.strategy ?? layout.strategy;
+  const { host, viewport, natural, includeChild, noted, pointer, registry } = layout;
+  const strategy = drawingStrategy(projection, layout);
   const { departing, order = container.childOrder } = projection;
-  if (parent.hints?.render === 'flow') return lifecycleAnswers(view, order);
-  if (host && !strategy) return new Map(order.map((id) => [id, 'unplaced']));
-  if (!strategy) return lifecycleAnswers(view, order);
+  const read = (id: NodeId) => view.getNode(id);
+  const promotion = projection.replacement ?? projectedFocusPromotion(view, projection);
+  const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
+  const remove =
+    projection.removeSlot === true && departing !== undefined && order.includes(departing);
+  const pinnedOrder = remove
+    ? focusOrderAfterRemoval(view, order, departing, container.allowsPinning)
+    : order;
+  const projected = focusChildOrder(pinnedOrder, replacement);
+  const projectedNodes = new Map<NodeId, Node>();
+  for (const id of projected) {
+    const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
+    if (!child) continue;
+    const original = child.membership?.placement;
+    const placement = projection.placements?.get(id) ?? original;
+    projectedNodes.set(
+      id,
+      placement && placement !== original && child.membership
+        ? { ...child, membership: { ...child.membership, placement } }
+        : child,
+    );
+  }
+  const unarranged = () => lifecycleAnswers(view, projectedNodes, includeChild, departing);
+  if (parent.hints?.render === 'flow') return unarranged();
+  if (host && !strategy) return new Map(projected.map((id) => [id, 'unplaced']));
+  if (!strategy) return unarranged();
   try {
-    const read = (id: NodeId) => view.getNode(id);
     const navigation = projection.navigation;
     const drag = navigation && (navigation.drag === undefined ? layout.drag : navigation.drag);
     const omitted =
       departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
-    const promotion = projection.replacement ?? projectedFocusPromotion(view, projection);
-    const replacement = promotion?.group.membership?.parentId === parent.id ? promotion : undefined;
     const sourceNatural = replacement && focusLayoutInputs(store, replacement.group).natural;
-    const remove =
-      projection.removeSlot === true && departing !== undefined && order.includes(departing);
-    const pinnedOrder = remove
-      ? focusOrderAfterRemoval(view, order, departing, container.allowsPinning)
-      : order;
-    const projected = focusChildOrder(pinnedOrder, replacement);
-    const projectedParent =
-      projected === container.childOrder
+    // The projection takes out what departs and settles the rest, so it needs the row whole.
+    const before =
+      order === container.childOrder
         ? parent
-        : { ...parent, container: { ...container, childOrder: [...projected] } };
-    const projectedNodes = new Map<NodeId, Node>();
-    for (const id of projected) {
-      const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
-      if (!child) continue;
-      const original = child.membership?.placement;
-      const placement = projection.placements?.get(id) ?? original;
-      projectedNodes.set(
-        id,
-        placement && placement !== original && child.membership
-          ? { ...child, membership: { ...child.membership, placement } }
-          : child,
-      );
-    }
+        : { ...parent, container: { ...container, childOrder: [...order] } };
     const collapse = collapseProjection(
       view,
-      (id) => (id === parent.id ? projectedParent : (projectedNodes.get(id) ?? read(id))),
+      (id) => (id === parent.id ? before : (projectedNodes.get(id) ?? read(id))),
       omitted,
       replacement,
     );
-    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer };
+    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer, registry };
     const row = layoutRow(
       view,
       parent.id,
@@ -172,7 +192,8 @@ function askHost(
         collapse,
       },
     );
-    const { items } = row;
+    const { items, hidden } = row;
+    const beside = { ...(pointer ? { pointer } : {}), ...(hidden.length > 0 ? { hidden } : {}) };
     const openedByDrag = new Set<NodeId>();
     for (const { id, collapse: held } of drag ? items : []) {
       if (!held || held.extent < MIN_NAVIGABLE_PX) continue;
@@ -180,26 +201,21 @@ function askHost(
       if (resting && held.extent > resting.extent) openedByDrag.add(id as NodeId);
     }
     let options = strategyOptions(container.config);
-    let stack = effectiveStack(view, parent, options);
+    const arranged = (config: unknown) => arrangementOf(view, parent, config, strategy, host);
+    let arrangement = arranged(options);
     let stored = container.state;
     if (replacement && strategy.renameChild) {
-      const { items } = layoutRow(view, parent.id, ctx);
-      const renamed = renamedChild(strategy, {
-        from: replacement.group.id,
-        to: replacement.survivor.id,
-        childOrder: container.childOrder,
-        items,
-        state: stored === undefined ? strategy.initialState?.(items, options) : stored,
-        options,
-      });
-      if (renamed.state !== undefined) stored = renamed.state;
+      const departed = departing === undefined ? undefined : new Set([departing]);
+      const renamed = projectedRename(view, read, parent, departed, replacement, strategy);
+      if ('state' in renamed) stored = renamed.state;
       if (renamed.options) {
         options = mergeConfigRecord(options, renamed.options);
-        stack = effectiveStack(view, parent, options);
+        arrangement = arranged(options);
       }
     } else if (replacement) {
       const { group, survivor } = replacement;
-      const selection = arrangementOf(view, parent, options);
+      if (replacement.parentState !== undefined) stored = replacement.parentState;
+      const selection = arrangement;
       if (selection) {
         const patch = {
           ...(selection.arranges === 'stack' && selection.options.activeId === group.id
@@ -209,10 +225,11 @@ function askHost(
         };
         if (Object.keys(patch).length) {
           options = mergeConfigRecord(options, selection.patch(patch));
-          stack = effectiveStack(view, parent, options);
+          arrangement = arranged(options);
         }
       }
     }
+    const stack = arrangement?.arranges === 'stack' ? arrangement : undefined;
     if (departing !== undefined && stack && order.includes(departing)) {
       const child = read(departing);
       if (child?.lifecycle.state === 'visible' && stack.includes(child)) {
@@ -240,9 +257,28 @@ function askHost(
     let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {
       if (state === undefined) return;
-      for (const answering of departStrategies(store, parent.id)) {
+      const strategies = departStrategies(store, parent.id);
+      const beforeDeparture =
+        viewport && strategies.length > 0
+          ? layoutRow(view, parent.id, ctx, {
+              children: order.flatMap((id) => read(id) ?? []),
+            })
+          : undefined;
+      for (const answering of strategies) {
         try {
-          state = answering.depart?.(id, state);
+          state = answering.depart?.(
+            id,
+            state,
+            viewport && beforeDeparture
+              ? {
+                  items: beforeDeparture.items,
+                  container: viewport,
+                  options: strategyOptions(container.config),
+                  ...(pointer ? { pointer } : {}),
+                  ...(beforeDeparture.hidden.length ? { hidden: beforeDeparture.hidden } : {}),
+                }
+              : undefined,
+          );
           return;
         } catch (error) {
           trace('workspace', `${answering.name}.depart threw during focus projection: ${error}`);
@@ -274,21 +310,20 @@ function askHost(
       const { placements } = strategy.layout(
         layoutInput(row, { pointer }, { state, options, container: viewport }),
       );
-      const enterable = hasOwnAnswer(strategy)
-        ? strategy.shownChildren?.({
-            items,
-            state,
-            options,
-            container: viewport,
-            ...(pointer ? { pointer } : {}),
-          })
-        : undefined;
+      const shown = strategy.shownChildren?.({
+        items,
+        state,
+        options,
+        container: viewport,
+        ...beside,
+      });
+      const enterable = shown && new Set<string>(shown);
       for (const id of asked.keys()) {
         const r = placements.get(id);
         if (!r) answers.set(id, 'unplaced');
         else if (r.collapsed) put(id, 'collapsed');
         else if (!usableRect(r)) answers.set(id, 'small');
-        else put(id, !enterable || enterable.includes(id) ? 'open' : 'small');
+        else put(id, !enterable || enterable.has(id) ? 'open' : 'small');
       }
       return answers;
     }
@@ -300,7 +335,7 @@ function askHost(
         ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
         : asking;
     const ask = (asking: typeof items) => {
-      const query = { items: judge(asking), state, options, ...(pointer ? { pointer } : {}) };
+      const query = { items: judge(asking), state, options, ...beside };
       if (strategy.shownChildren) return strategy.shownChildren(query);
       if (!stack) return undefined;
       const tabs = stack.items(query.items);
@@ -314,25 +349,42 @@ function askHost(
         front && asking.map(({ id }) => id).filter((id) => !tabIds.has(id) || front.includes(id))
       );
     };
-    const eligible = ask(items);
+    const entered = ask(items);
+    const eligible = entered && new Set<string>(entered);
+    if (!eligible) {
+      for (const id of asked.keys()) answers.set(id, 'unknown');
+      return answers;
+    }
+    // `shownChildren` says what can be entered, so a row's pane it leaves out may only be too
+    // small. One it takes once stated large enough has a place.
+    const inRow = new Set(
+      arrangement?.arranges === 'row' ? arrangement.items(items).map(({ id }) => id) : [],
+    );
+    const enlarged = (item: LayoutItem): LayoutItem => (inRow.has(item.id) ? roomy(item) : item);
+    const small = items.some((i) => inRow.has(i.id) && !i.collapse && !eligible.has(i.id))
+      ? new Set<string>(
+          ask(
+            items.map((item) => (item.collapse || eligible.has(item.id) ? item : enlarged(item))),
+          ),
+        )
+      : undefined;
     const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
     for (const [id, item] of asked) {
-      if (!eligible) put(id, 'unknown');
-      else if (eligible.includes(id)) put(id, 'open');
-      else {
-        const { collapse: held, ...open } = item;
-        // A collapsed tab has no edge to be held at. Another tab is simply in front.
-        const opens =
-          held && !tabbed.has(id)
-            ? ask(items.map((each) => (each === item ? open : each)))
-            : undefined;
-        put(id, opens?.includes(id) ? 'collapsed' : 'unplaced');
-      }
+      const { collapse: held, ...open } = item;
+      if (eligible.has(id)) put(id, 'open');
+      else if (!held) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
+      // A collapsed tab has no edge to be held at. Another tab is simply in front.
+      else if (
+        !tabbed.has(id) &&
+        ask(items.map((each) => (each === item ? enlarged(open) : each)))?.includes(id)
+      )
+        put(id, 'collapsed');
+      else answers.set(id, 'unplaced');
     }
     return answers;
   } catch (error) {
     trace('workspace', `${strategy.name} showing threw: ${error}`);
-    return lifecycleAnswers(view, order);
+    return unarranged();
   }
 }
 
@@ -351,9 +403,13 @@ const SHOWN_ORDER: readonly Showing[] = [
 function hostAnswers(view: StoreView, parent: Node, projection: ShowingProjection) {
   const { store } = view;
   const hosts = focusHosts(store, parent.id);
-  const layouts = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
-    focusLayoutInputs(store, parent, projection.strategies, host),
+  const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
+    focusLayoutInputs(store, parent, projection.strategies, host, projection.retired),
   );
+  // A host draws nothing until it is measured, unless the browser arranges its children, so
+  // what its strategy would infer does not outrank what another host has drawn.
+  const measured = parent.hints?.render === 'flow' ? [] : every.filter((layout) => layout.viewport);
+  const layouts = measured.length > 0 ? measured : every;
   return {
     layouts,
     ask: () => {
@@ -389,7 +445,7 @@ export function childrenShowing(
 ): ReadonlyMap<NodeId, Showing> {
   const { store } = view;
   const { layouts, ask } = hostAnswers(view, parent, projection);
-  const { strategy, strategies, navigation, ...rest } = projection;
+  const { strategy: _strategy, strategies: _strategies, navigation, ...rest } = projection;
   // A collapse policy can answer differently as the drag it is shown moves, and
   // the version the memo is keyed on counts writes to truth.
   if (
@@ -398,14 +454,18 @@ export function childrenShowing(
     Object.values(rest).some((v) => v !== undefined)
   )
     return ask();
+  const { version, locksSuspended } = coreOf(store);
   const inputs = [
-    coreOf(store).version,
+    version,
+    // Suspended locks are off the items a strategy reads.
+    locksSuspended !== 0,
     naturalSizeRevision(store),
-    strategy,
     navigation !== undefined,
     ...layouts.flatMap((layout) => [
       layout.host,
-      strategy ?? layout.strategy,
+      // Replaced as the host redraws, which asks a filter over its own state again.
+      layout.host?.inputs(),
+      drawingStrategy(projection, layout),
       layout.viewport,
       layout.natural,
       layout.includeChild,
@@ -435,6 +495,39 @@ export function shownChildren(
   )
     return undefined;
   return new Set(answers.flatMap(([id, showing]) => (ENTERABLE[showing] ? [id] : [])));
+}
+
+/**
+ * Whether `parent`'s layout draws a child or leaves it out for another tab, page,
+ * or zoom, or for want of room. Undefined where the layout has no say in it.
+ */
+export function drawsChild(view: StoreView, parent: Node, child: NodeId): boolean | undefined {
+  const showing = childrenShowing(view, parent).get(child);
+  if (showing === 'unplaced') return false;
+  return showing === 'open' || showing === 'small' || showing === 'collapsed' ? true : undefined;
+}
+
+/**
+ * The one child `parent`'s layout draws in place of others, such as a stack's
+ * front tab or a zoomed pane. Undefined where it draws several, or leaves none out.
+ */
+export function chosenChild(
+  view: StoreView,
+  parent: Node,
+  projection?: ShowingProjection,
+): NodeId | undefined {
+  const drawn: NodeId[] = [];
+  let leavesOut = false;
+  for (const [id, showing] of childrenShowing(view, parent, projection)) {
+    if (showing === 'unplaced') leavesOut = true;
+    else if (showing === 'open' || showing === 'small' || showing === 'collapsed') drawn.push(id);
+  }
+  if (!leavesOut) return undefined;
+  if (drawn.length <= 1) return drawn[0];
+  // A wrapper can draw some children outside the arrangement that chooses.
+  const members = arrangementOf(view, parent)?.members(view.getChildren(parent.id));
+  const chosen = members ? drawn.filter((id) => members.has(id)) : drawn;
+  return chosen.length === 1 ? chosen[0] : undefined;
 }
 
 /** How a node with no parent to lay it out shows. A mounted root can still render its subtree. */
@@ -495,10 +588,9 @@ export function measuredUnplaced(geometry: GeometrySource, id: NodeId): boolean 
 export interface ShowingQuery {
   view: StoreView;
   geometry: GeometrySource;
+  /** Undefined leaves it to whatever lays the container out. Null is no drag. */
   drag: CollapseDrag | null | undefined;
   strategies?: StrategyRegistry | undefined;
-  /** Take the geometry's word even where it was measured from another tree. */
-  believe?: boolean;
 }
 
 /** What the tree says, with an answer nothing current backs left for the geometry. */
@@ -521,18 +613,29 @@ export function treeShowing(
   };
 }
 
+/** What the collapse policy holds a pane at during `drag`, and whether the drag opened it. */
+export function heldCollapse(
+  ask: (drag?: CollapseDrag) => CollapseAnswer | null,
+  drag: CollapseDrag | undefined,
+): { held: CollapseAnswer | null; opened: boolean } {
+  const held = ask(drag);
+  if (!held || !drag || held.extent < MIN_NAVIGABLE_PX) return { held, opened: false };
+  const resting = ask();
+  return { held, opened: resting !== null && held.extent > resting.extent };
+}
+
 /**
  * The last drawn geometry's say in `tree`'s answer. It settles what the tree
  * cannot, and can lower a pane the tree shows, but only when it was measured
  * from this tree. It never brings a pane back.
  */
 export function withGeometry(
-  { view, geometry, drag, strategies, believe }: ShowingQuery,
+  { view, geometry, drag, strategies }: ShowingQuery,
   id: NodeId,
   tree: Showing,
 ): Showing {
   if (tree !== 'open' && tree !== 'unknown') return tree;
-  if (!believe && tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
+  if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
   if (measuredUnplaced(geometry, id)) return 'unplaced';
   const rect = geometry.rectOf(id);
   const collapsed = measuredCollapsed(geometry, id);
@@ -540,11 +643,11 @@ export function withGeometry(
   const sized = (): Showing => (!rect ? tree : usableRect(rect) ? 'open' : 'small');
   if (collapsed === false || parent?.hints?.render === 'flow')
     return collapsed ? 'collapsed' : sized();
-  const held = resolveCollapse(view, { id, ...(drag ? { drag } : {}) });
-  if (held && drag && held.extent >= MIN_NAVIGABLE_PX) {
-    const resting = resolveCollapse(view, { id });
-    if (resting !== null && held.extent > resting.extent) return 'open';
-  }
+  const { held, opened } = heldCollapse(
+    (active) => resolveCollapse(view, { id, ...(active ? { drag: active } : {}) }),
+    layoutDrag(view.store, parent, drag),
+  );
+  if (opened) return 'open';
   if (collapsed) return 'collapsed';
   if (held === null) return sized();
   if (!rect) return 'collapsed';

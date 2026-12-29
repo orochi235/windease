@@ -18,7 +18,7 @@ Owner tags, after the priority:
 - **[waiting]** — nothing to do until something outside happens
 
 `[scour]` after the tags marks a structural change the skulkr defect data says would end a recurring
-cluster. `skulkr causes <id> --tenant windease` lists a cause's defects, and `--done <id> --in <sha>`
+cluster. `skulkr cause show <id> --tenant windease` lists a cause's defects, and `skulkr cause close <id> --in <sha>`
 records its fix. Counts are of defects found before the fixes of 2026-12-17/18, so re-read them first.
 
 ---

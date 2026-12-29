@@ -1,0 +1,413 @@
+{
+ "area": "split",
+ "commit": "1584cc1b3475ebc7ca50d635b27325cd99db6b9b",
+ "files": [
+  "src/split/apply.ts",
+  "src/split/config.ts",
+  "src/split/fit.ts",
+  "src/split/group.ts",
+  "src/split/limits.ts",
+  "src/split/locks.ts",
+  "src/split/mode.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3453476,
+   "minutes": 2.2024166666666667,
+   "at": "2026-12-26T06:07:04.991Z",
+   "findings": 4
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.6318053000000001,
+   "minutes": 3.997333333333333,
+   "at": "2026-12-26T06:11:07.144Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.49561180000000005,
+   "minutes": 2.8964666666666665,
+   "at": "2026-12-26T06:14:05.525Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.5797286,
+   "minutes": 3.0843833333333333,
+   "at": "2026-12-26T06:17:12.932Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.5619747,
+   "minutes": 2.6477833333333334,
+   "at": "2026-12-26T06:19:54.556Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A strict flatten can make an existing pane disappear in an unplaced row",
+   "where": "src/split/fit.ts:238 (rowFlattenShortfall)",
+   "severity": "medium",
+   "scenario": "A 300px strip uses `overflowMode: 'unplaced'` and displays A with a 100px minimum followed by B with a 150px minimum. Split A with `strict.rowSize` set to the row's viewport and a 100px minimum for the new pane. The row admits A and the new pane, then withholds B because only 100px remain. The strict split succeeds even though the whole row no longer fits.",
+   "size": "function",
+   "cause": "admission discards the layout's result for existing siblings",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Reconfiguring a grid deletes a compatible capacity setting",
+   "where": "src/split/config.ts:30 (reconfiguredGridPatch)",
+   "severity": "medium",
+   "scenario": "A root grid uses `{ cols: 2, maxCols: 4 }`. Split the root with `direction: 'grid'` and `config: { maxItems: 8 }`. The split deletes `maxCols` even though explicit `cols` makes that cap inactive and compatible with `maxItems`. If the host later clears `cols` and `maxItems` to return to an auto-balanced grid, the four-column cap has been lost. In the reverse case, adding `maxCols` to a grid with explicit `cols` deletes the still-active `maxItems`, allowing children past the old limit immediately.",
+   "size": "function",
+   "cause": "cap conflicts are inferred from key presence without resolving explicit dimensions",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/split/config.ts"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "A strict split can refuse a collapsed pane whose actual extent satisfies the requested floor",
+   "where": "src/split/limits.ts:27 (checkedFloor)",
+   "severity": "medium",
+   "scenario": "An empty container in a vertical strip has `maxSize.h: 40` and a collapse policy that holds it at 80px. Split it vertically in a roomy row with `strict.minSize.h: 60`. The precheck throws with 40px available. Strip layout uses the policy's 80px extent ahead of the pane's cap, so both panes can satisfy 60px.",
+   "size": "function",
+   "cause": "precheck compares a collapsed pane's floor with an inactive cap",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A strict split can admit a nested pane below its new derived minimum",
+   "where": "src/split/limits.ts:121 (strictPane)",
+   "severity": "medium",
+   "scenario": "An x-strip root contains an x-strip group with a 200px-minimum empty container and a 20px-minimum ordinary pane. A collapse policy holds the empty container at 0px while the root is an x-strip and opens it when the root switches to a y-strip. Strictly split the root in y with a 150px-wide viewport and enough height. The group now requires 220px of width, but admission substitutes its cached pre-split 20px floor into the final layout and accepts. The inner row overflows its 150px slot.",
+   "size": "function",
+   "cause": "cached pre-split limits override the final tree's derived floor",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "A split suspends unrelated locks inside strategy hooks",
+   "where": "src/split/apply.ts:33 (splitNode), src/split/apply.ts:239 (unsplitNode)",
+   "severity": "medium",
+   "scenario": "A mounted parent strategy has a `depart` hook that calls `store.patchPlacement` to resize a resize-locked sibling. On an ordinary move the lock refuses the hook's write. On a wrapping split the same hook runs synchronously inside the lock suspension and the sibling's resize commits. The same scope exposes unsplit's synchronous `land` hook to the bypass. A split without `force` should only exempt its own internal writes.",
+   "fix": [
+    "src/split/group.ts",
+    "src/store/participants.ts"
+   ],
+   "size": "design",
+   "cause": "ambient lock suspension spans user callbacks",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Strict flatten measures a resting row during an active drag",
+   "where": "src/split/limits.ts:118 (strictPane)",
+   "severity": "medium",
+   "scenario": "Mount a horizontal strip with an empty container whose collapse policy returns zero at rest and holds 160px during an accepting drag. With the drag active, split another pane in that row using `strict.rowSize` of 300px and a 100px width floor. The fit check drops the empty container to zero and admits the split, while the host's current drag layout reserves 160px and cannot fit both 100px panes in the remaining 140px. The fit check should use the collapse state of the row the caller measured.",
+   "fix": [
+    "src/split/fit.ts",
+    "src/split/limits.ts"
+   ],
+   "size": "function",
+   "cause": "unhosted projection drops collapse drag input",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Strict flatten ignores the viewport recorded by a headless renderer",
+   "where": "src/split/fit.ts:303 (flattenShortfall)",
+   "severity": "medium",
+   "scenario": "In a 200px strip with `overflowMode: 'unplaced'`, keep two visible 100px panes pinned and a third, formerly visible 100px pane hidden. Record the current row with `runStrategyForContainer`. Split the hidden pane on the strip's axis with its last visible slot as `strict.size` and a 50px minimum, omitting `rowSize`. The slot check admits the new pane, but the full row withholds it behind the two pinned panes. The same geometry with a mounted ContainerHost refuses the split because that path reads the viewport.",
+   "size": "line",
+   "cause": "viewport lookup only checks mounted hosts",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Strict flatten misses newly clipped siblings at the leading edge",
+   "where": "src/split/fit.ts:245 (rowFlattenShortfall)",
+   "severity": "low",
+   "scenario": "In a 500px horizontal squeeze strip with `fill: false`, `defaultItemSize: 100` and `gap: -160`, put two fixed 200px panes in order. Strictly split the first pane with `rowSize` supplied and a 100px minimum. Before the split the sibling starts at x=40. After it the first pane and the new 100px pane fit, but the sibling starts at x=-20. Strip reports the 20px as `overflow.left`. The fit check drops that field and the sibling's rect, so it accepts a row that crosses its leading edge.",
+   "size": "function",
+   "cause": "projects trailing overflow only",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Splitting the only pane on an assigned page sends the new pane to another page",
+   "where": "src/split/mode.ts:40 (resolveMode), src/split/fit.ts:279 (flattenShortfall)",
+   "severity": "medium",
+   "scenario": "Show page 1 of an assigned pager over a horizontal strip, with one visible pane assigned to page 1 and no explicit page count. Split that pane horizontally. The mode check tests an empty placement by replacing the incumbent in its calculation. That removes the only page-1 assignment, clamps the simulated pager to page 0, and makes the hypothetical pane appear eligible. The actual split keeps the incumbent on page 1 and registers the new pane on page 0. Strict flatten also accepts this case because it filters out the new pane before checking fit. Mode selection should evaluate the incoming pane alongside the incumbent.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "tests a replacement to predict an insertion",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Strict splitting can write a minimum height greater than a pane's maximum height",
+   "where": "src/split/limits.ts:26 (checkedFloor)",
+   "severity": "medium",
+   "scenario": "Give a visible pane maxSize.h = 60 and split horizontally with strict.minSize = { w: 40, h: 100 } in a 300 × 200 slot. Only the x maximum is checked. The strip stretches across the slot, so the placement check passes and the split persists minSize.h = 100 alongside maxSize.h = 60. The new strict floor should be refused, as it is when the same pane is hidden.",
+   "fix": [
+    "src/split/limits.ts",
+    "src/split/fit.ts"
+   ],
+   "size": "function",
+   "cause": "maximum checks limited to the main axis while both floor axes are written",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A two-axis split can report a width shortage when only height runs out",
+   "where": "src/split/fit.ts:123 (columnsPlacementShortfall)",
+   "severity": "low",
+   "scenario": "Split into two columns in a 220 × 100 slot with overflowMode set to scroll. The original pane has a width floor of 180px and a measured content height of 140px. Give new panes a 20px width floor. The columns fit at 180px and 40px, and the first inner strip runs past the bottom. The fallback assumes both columns need 180px and replaces the vertical shortage with a NoSpaceError reporting that 360px of width is needed.",
+   "fix": [
+    "src/split/fit.ts"
+   ],
+   "size": "function",
+   "cause": "fallback substitutes equal column widths for the actual layout",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Strict flatten can leave an existing sibling below its floor when the row uses rowSize",
+   "where": "src/split/fit.ts:238 (rowFlattenShortfall)",
+   "severity": "medium",
+   "scenario": "In a filled 400×100 horizontal strip with center cross alignment, give the first of two equal panes aspect 2 and a height floor of 90. It starts 200×100. Strictly split the second horizontally with rowSize 400×100 and no new minimum. The first pane falls to about 133×67, but the split commits. The rowSize contract judges the whole resulting row, so the first pane's shortfall should refuse the split.",
+   "size": "function",
+   "cause": "full-row layout narrowed to the split panes before checking floors",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Strict flatten runs the built-in strip layout for custom row strategies instead of the strategy's own layout",
+   "where": "src/split/fit.ts:238 (rowFlattenShortfall)",
+   "severity": "medium",
+   "scenario": "A registered horizontal strategy declares arranges: 'row' and lays out a strip in the viewport after reserving a 100px leading toolbar. In a 400px viewport two panes start at 150px each. Split the second with rowSize 400×100 and a 120px width floor. The built-in strip simulation fits three panes, but the installed strategy has only 300px and either draws below the requested floors or extends past its area.",
+   "fix": [
+    "src/split/mode.ts",
+    "src/split/limits.ts"
+   ],
+   "size": "design",
+   "cause": "arrangement classification used as a substitute for the installed layout",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Strict split validates the wrapper's contents even when the parent withholds the wrapper",
+   "where": "src/split/limits.ts:93 (assertDrawn)",
+   "severity": "medium",
+   "scenario": "Place a visible panel on page 1 of a mounted assigned pager, switch to page 0, then call a strict wrapping split on the panel with its last drawn size. The wrapper inherits page 1. The check counts it as drawn because its lifecycle is visible and the host has no includeChild filter. It then lays out the wrapper's interior in isolation and commits even though the parent withholds the entire wrapper. A strict operation that requires the replacement to be drawn should reject this state.",
+   "fix": [
+    "src/split/fit.ts"
+   ],
+   "size": "function",
+   "cause": "host inclusion is treated as proof of layout placement",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Supplying rowSize bypasses the cross-axis padding check for a strict flatten",
+   "where": "src/split/fit.ts:245 (rowFlattenShortfall)",
+   "severity": "low",
+   "scenario": "Flatten into a horizontal strip with `padding: 15`, a 20px-high viewport, and no height floor. With `strict.rowSize`, both panes get zero height at y=15 and the split commits because their rects are within the viewport. The row's padding alone needs 30px. The other strict strip path explicitly rejects padding that exceeds the slot.",
+   "size": "line",
+   "cause": "the full-row path omits the padding budget check",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "lines": 1166
+}

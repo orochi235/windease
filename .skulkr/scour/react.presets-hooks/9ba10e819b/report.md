@@ -1,11 +1,11 @@
 # react.presets-hooks: saturation
 
-Repeated blind reviews of the area `react.presets-hooks` (6 files, 1571 lines) at the frozen commit
+Repeated blind reviews of the area `react.presets-hooks` (7 files, 1571 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D149 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D159 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.29. `skulkr ledger report react.presets-hooks` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -78,6 +78,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  61 | codex  |        2 |   0 |      155 |  74 |  38 |      225.9 |   70.9 |    24.3% | $0.34 |    $0.17 |     1.6 |
 |  62 | codex  |        2 |   1 |      156 |  75 |  38 |      228.8 |   72.8 |    24.5% | $0.32 |    $0.17 |     1.5 |
 |  63 | codex  |        4 |   1 |      157 |  76 |  38 |      231.8 |   74.8 |    24.5% | $0.34 |    $0.17 |     1.3 |
+|  64 | codex  |        4 |   4 |      161 |  80 |  38 |      243.9 |   82.9 |    25.5% | $0.34 |    $0.17 |     1.5 |
+|  65 | codex  |        6 |   2 |      163 |  78 |  42 |      234.3 |   71.3 |    24.4% | $0.44 |    $0.17 |     2.4 |
+|  66 | codex  |        6 |   1 |      164 |  78 |  39 |      240.8 |   76.8 |    23.9% | $0.35 |    $0.17 |     1.9 |
+|  67 | codex  |        6 |   1 |      165 |  79 |  38 |      245.9 |   80.9 |    23.8% | $0.46 |    $0.17 |     2.1 |
+|  68 | codex  |        6 |   1 |      166 |  80 |  38 |      249.0 |   83.0 |    23.7% | $0.38 |    $0.17 |     1.8 |
 
 ## Estimates
 
@@ -86,8 +91,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        13 |       13 |       21.3 |    8.3 |    17.8% |       – |
-| all sources | Chao2     |        63 |      157 |       63.0 |   74.8 |    24.5% |       – |
+| codex       | Chao2     |         5 |        9 |       13.8 |    4.8 |    12.2% |       – |
+| all sources | Chao2     |        68 |      166 |       68.0 |   83.0 |    23.7% |       – |
 
 ## Defects
 
@@ -253,3 +258,12 @@ Each source's column counts the occasions that found the defect.
 | D156 | Nested placed geometry can use pane chrome as its slot and lose the chrome inset                                                                                                                                     | src/react/focus/usePublishGeometry.ts:396 (usePublishGeometry)                                                            |    58 |     1 | medium   |
 | D157 | Slot identity changes leave the placed-geometry registry stale                                                                                                                                                       | src/react/focus/usePublishGeometry.ts:228 (usePublishGeometry)                                                            |    62 |     1 | low      |
 | D158 | CSS sticky placements mix measured coordinates with a projected transition offset, so published focus geometry is wrong                                                                                              | src/react/focus/usePublishGeometry.ts:456 (usePublishGeometry)                                                            |    63 |     1 | medium   |
+| D159 | Compact SVG arc flags cause the workspace to discard the clip bounds                                                                                                                                                 | src/react/path-bounds.ts:102 (pathBounds)                                                                                 |    64 |     5 | medium   |
+| D160 | An omitted SVG arc can enlarge the workspace clip bounds                                                                                                                                                             | src/react/path-bounds.ts:127 (pathBounds)                                                                                 |    64 |     5 | low      |
+| D161 | Replacing a strategy with different captured behavior can carry a held press into the replacement                                                                                                                    | src/react/press-binding.ts:30 (strategyDefinition)                                                                        |    64 |     5 | medium   |
+| D162 | Distinct dynamic strategy definitions remain in memory after their providers unmount                                                                                                                                 | src/react/press-binding.ts:38 (strategyDefinition)                                                                        |    64 |     5 | low      |
+| D163 | Reordering a strategy object's fields invalidates an otherwise unchanged press                                                                                                                                       | src/react/press-binding.ts:32 (strategyDefinition)                                                                        |    65 |     4 | low      |
+| D164 | A withheld measurement box can add horizontal scroll to a bounded container                                                                                                                                          | src/react/measure.tsx:123 (unplacedMeasureStyle)                                                                          |    65 |     1 | medium   |
+| D165 | An unplaced measured pane can still paint its fixed-position descendants                                                                                                                                             | src/react/measure.tsx:125 (unplacedMeasureStyle)                                                                          |    66 |     1 | low      |
+| D166 | Measuring a turned preset pane feeds its border back into its width                                                                                                                                                  | src/react/measure.tsx:65 (MeasuredContent)                                                                                |    67 |     1 | medium   |
+| D167 | Measuring only a placed pane's width changes how its children size vertically                                                                                                                                        | src/react/measure.tsx:79 (MeasuredContent)                                                                                |    68 |     1 | medium   |

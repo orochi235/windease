@@ -4,6 +4,47 @@ import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
 import { CSS_VISIBILITY_EVENTS } from './css-visibility-events.js';
 import type { PaneScopes } from './pane-scopes.js';
 
+const CONTENTS = { attributes: true, childList: true, subtree: true };
+/** An ancestor's own attributes, and the siblings a selector can hide a pane by. */
+const AROUND = { attributes: true, childList: true };
+
+/**
+ * What each node has to be watched for. An observer keeps one set of options
+ * per node, so a node watched for two reasons needs both in one call.
+ */
+function watchedNodes(
+  root: Element,
+  panes: PaneScopes,
+  shadows: ReadonlySet<Node>,
+): Map<Node, MutationObserverInit> {
+  const watched = new Map<Node, MutationObserverInit>([[root, CONTENTS]]);
+  for (const tree of shadows) watched.set(tree, CONTENTS);
+  const around = (element: Element) => {
+    for (let item = composedParent(element); item; item = composedParent(item)) {
+      if (!watched.has(item)) watched.set(item, AROUND);
+    }
+  };
+  around(root);
+  for (const pane of panes.elements()) {
+    if (root.contains(pane)) continue;
+    watched.set(pane, CONTENTS);
+    around(pane);
+  }
+  return watched;
+}
+
+/** Every element whose size a container query between the page and a pane can read. */
+function sizedAncestors(root: Element, panes: PaneScopes): Set<Element> {
+  const sized = new Set<Element>();
+  for (let item: Element | null = root; item; item = composedParent(item)) sized.add(item);
+  for (const pane of panes.elements()) {
+    for (let item = composedParent(pane); item && !sized.has(item); item = composedParent(item)) {
+      sized.add(item);
+    }
+  }
+  return sized;
+}
+
 export function watchVisibility(
   root: HTMLElement,
   panes: PaneScopes,
@@ -14,6 +55,8 @@ export function watchVisibility(
   let document: Document | undefined;
   let observer: MutationObserver | undefined;
   let sheets: ReturnType<typeof watchStylesheets> | undefined;
+  let resizes: ResizeObserver | undefined;
+  const sized = new Set<Element>();
   const listeners = new Set<EventTarget>();
   /** Panes mounted outside the root, whose own ancestors the host can change. */
   const outside = new Map<Element, AncestryWatch>();
@@ -46,6 +89,8 @@ export function watchVisibility(
   };
   const stop = () => {
     observer?.disconnect();
+    resizes?.disconnect();
+    sized.clear();
     sheets?.stop();
     document?.defaultView?.removeEventListener('resize', responsive);
     for (const target of listeners) unlisten(target);
@@ -70,19 +115,19 @@ export function watchVisibility(
             refresh();
           })) ||
         undefined;
+      resizes = view?.ResizeObserver ? new view.ResizeObserver(responsive) : undefined;
       sheets = watchStylesheets(document, responsive);
       view?.addEventListener('resize', responsive);
     }
     observer?.disconnect();
     const shadows = new Set(panes.trees());
     for (let item: Element | null = root; item; item = composedParent(item)) {
-      observer?.observe(item, { attributes: true });
       const tree = item.getRootNode();
       if ('host' in tree) shadows.add(tree as ShadowRoot);
     }
-    const options = { attributes: true, childList: true, subtree: true };
-    observer?.observe(root, options);
-    for (const tree of shadows) observer?.observe(tree, options);
+    for (const [node, options] of watchedNodes(root, panes, shadows)) {
+      observer?.observe(node, options);
+    }
     const left = new Set(outside.keys());
     for (const pane of panes.elements()) {
       if (root.contains(pane)) continue;
@@ -90,15 +135,18 @@ export function watchVisibility(
       const watch = outside.get(pane);
       if (watch) watch.sync();
       else outside.set(pane, watchAncestry(pane, onPaneMove));
-      observer?.observe(pane, options);
-      for (let parent = pane.parentElement; parent; parent = parent.parentElement) {
-        observer?.observe(parent, { attributes: true });
-        if (parent.shadowRoot) break;
-      }
     }
     for (const pane of left) {
       outside.get(pane)?.stop();
       outside.delete(pane);
+    }
+    if (resizes) {
+      // Observing an element again reports its size again, so only changes are touched.
+      const next = sizedAncestors(root, panes);
+      for (const element of sized) if (!next.has(element)) resizes.unobserve(element);
+      for (const element of next) if (!sized.has(element)) resizes.observe(element);
+      sized.clear();
+      for (const element of next) sized.add(element);
     }
     sheets?.follow(shadows);
     const targets = new Set<EventTarget>(shadows);

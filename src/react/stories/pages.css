@@ -2,6 +2,7 @@
   display: flex;
   gap: 16px;
   width: 760px;
+  max-width: 100%;
   height: 400px;
 }
 
@@ -20,37 +21,34 @@
   background: #334155;
 }
 
-.pages-cell-drop {
+.pages-frame {
   container-type: inline-size;
 }
 
-.pages-row--cell-drop {
-  max-width: 100%;
-}
-
-.pages-row--cell-drop .pages-inbox {
+.pages-inbox {
   min-height: 0;
   overflow: auto;
 }
 
 @container (width < 760px) {
-  .pages-row--cell-drop {
+  .pages-row {
     flex-direction: column;
     width: 100%;
     height: auto;
   }
 
-  .pages-row--cell-drop .pages-inbox {
+  .pages-row .pages-inbox {
     flex: 0 0 144px;
   }
 
-  .pages-row--cell-drop .pages-desk {
+  .pages-row .pages-desk {
     flex: 0 0 296px;
   }
 }
 
 .pages-tiles {
-  width: 440px;
+  width: 100%;
+  max-width: 440px;
   height: 300px;
   position: relative;
   border-radius: 8px;
@@ -93,6 +91,11 @@
 .pages-window__body {
   flex: 1;
   padding: 8px;
+}
+
+.pages-transfer {
+  margin-top: 4px;
+  cursor: grab;
 }
 
 .pages-move {

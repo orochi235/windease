@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -419,6 +420,79 @@ describe("touchScroll: 'hold'", () => {
     wait(TOUCH_HOLD_DELAY);
     expect(controller().state()?.draggingId).toBe('b');
     up();
+  });
+
+  describe('a pressed icon replaced on pointerdown', () => {
+    /** Zone children reordered by the whole row or by a handle, and a DragHandle, each with an icon. */
+    function icons(reorder: true | 'handle', replaced: 'icon' | 'handle' = 'icon') {
+      const store = makeStore('hold');
+      store.updateContainerConfig(Z, { reorder });
+      let controller!: DragController;
+      function Icon({ name }: { name: string }) {
+        const [held, setHeld] = useState(false);
+        const press = () => setHeld(true);
+        const icon = held ? (
+          <b key="held" data-testid={`${name}-held`} />
+        ) : (
+          <i key="idle" data-testid={name} onPointerDown={press} />
+        );
+        return (
+          <span key={held && replaced === 'handle' ? 'b' : 'a'} data-windease-handle="">
+            {icon}
+          </span>
+        );
+      }
+      function Capture() {
+        controller = useDragController();
+        return null;
+      }
+      const view = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <DragProvider dragOverlay={null}>
+              <Capture />
+              <Container
+                parentId={Z}
+                chrome={{ panel: ({ node }) => <Icon name={`row-${node.id}`} /> }}
+                viewport={{ w: 100, h: 200 }}
+              />
+              <DragHandle nodeId={asNodeId('b')} touchScroll="hold">
+                <Icon name="grip" />
+              </DragHandle>
+            </DragProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      const press = (name: string, pointerType: string) => {
+        down(view.getByTestId(name), pointerType);
+        expect(view.queryByTestId(name)).toBeNull();
+        view.getByTestId(`${name}-held`);
+        if (pointerType === 'mouse') move(10, 30);
+        else wait(TOUCH_HOLD_DELAY);
+      };
+      return { press, dragging: () => controller.state()?.draggingId };
+    }
+
+    it.each([
+      ['grip', 'mouse', true, 'b'],
+      ['grip', 'touch', true, 'b'],
+      ['row-a', 'mouse', true, 'a'],
+      ['row-a', 'touch', true, 'a'],
+      ['row-a', 'mouse', 'handle', 'a'],
+      ['row-a', 'touch', 'handle', 'a'],
+    ] as const)('still drags from %s by %s under reorder: %s', (name, type, reorder, id) => {
+      const { press, dragging } = icons(reorder);
+      press(name, type);
+      expect(dragging()).toBe(id);
+      up();
+    });
+
+    it.each(['mouse', 'touch'])('refuses by %s once the reorder handle itself is gone', (type) => {
+      const { press, dragging } = icons('handle', 'handle');
+      press('row-a', type);
+      expect(dragging()).toBeUndefined();
+      up();
+    });
   });
 
   it('touchScroll: true leaves touch input to scrolling and keeps the mouse threshold', () => {

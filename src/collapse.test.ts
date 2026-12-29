@@ -10,7 +10,9 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { projectDeparture } from './drop-departure.js';
 import { stripStrategy } from './layout/strip/index.js';
+import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type ContainerCap } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { shownChildren } from './showing.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -23,9 +25,14 @@ const PANEL = asNodeId('panel');
 /** root ▸ [side (a group, holding `panel` unless `empty`), main]. */
 function scene(
   policy?: CollapsePolicy,
-  { empty = true, clock }: { empty?: boolean; clock?: FakeClock } = {},
+  {
+    empty = true,
+    clock,
+    strategies,
+  }: { empty?: boolean; clock?: FakeClock; strategies?: StrategyRegistry } = {},
 ) {
   const store = new Store({
+    ...(strategies ? { strategies } : {}),
     ...(policy ? { collapsePolicy: policy } : {}),
     ...(clock ? { clock, throttle: { notifyMs: 100 } } : {}),
   });
@@ -120,8 +127,13 @@ describe('a policy reading the parent an unsplit lifts a pane into', () => {
   const OTHER = asNodeId('other');
 
   /** parent ▸ [group ▸ [panel, tray], other]; `tray` is empty. */
-  function lifting(strategyId: 'stack' | 'strip', config: object, policy: CollapsePolicy) {
-    const store = scene(policy);
+  function lifting(
+    strategyId: 'stack' | 'strip' | 'moded',
+    config: object,
+    policy: CollapsePolicy,
+    strategies?: StrategyRegistry,
+  ) {
+    const store = scene(policy, strategies ? { strategies } : {});
     store.registerNode(createNode({ id: PARENT, container: { strategyId, config } }));
     store.registerNode(
       createNode({
@@ -177,6 +189,104 @@ describe('a policy reading the parent an unsplit lifts a pane into', () => {
       opensWhen(({ config }) => (config as { activeId?: string }).activeId === TRAY),
     );
     expect(extents(store)).toEqual([{ extent: 40 }, { extent: 40 }]);
+  });
+
+  it('finds the tab a stack falls back to when its active one leaves', () => {
+    const configs: unknown[] = [];
+    const store = scene(({ id, getNode }) => {
+      const parent = getNode(PARENT)?.container;
+      if (id === TRAY) configs.push(parent?.config);
+      return (parent?.config as { activeId?: string })?.activeId === TRAY ? null : { extent: 0 };
+    });
+    store.registerNode(
+      createNode({
+        id: PARENT,
+        container: { strategyId: 'stack', config: { activeId: PANEL, fallback: 'next' } },
+      }),
+    );
+    store.registerNode(createNode({ id: PANEL, parentId: PARENT }));
+    store.registerNode(
+      createNode({ id: TRAY, parentId: PARENT, container: { strategyId: 'strip', config: {} } }),
+    );
+    for (const id of [PARENT, PANEL, TRAY]) store.showNode(id);
+    const shown = shownChildren(store.truth, store.truth.getNode(PARENT)!, {
+      departing: PANEL,
+      removeSlot: true,
+    });
+    const projected = configs.at(-1);
+    store.moveNode(PANEL, ROOT);
+    expect(projected).toEqual({ activeId: TRAY, fallback: 'next' });
+    expect(store.truth.getNode(PARENT)?.container?.config).toEqual(projected);
+    expect(shown).toEqual(new Set([TRAY]));
+  });
+
+  describe('whose strategy carries its state across', () => {
+    /** Writes down what it is asked with: its state, and each child held collapsed. */
+    const moded: LayoutStrategy<unknown, string, unknown> = {
+      ...(stripStrategy as unknown as LayoutStrategy<unknown, string, unknown>),
+      name: 'moded',
+      initialState: () => 'seeded',
+      renameChild: ({ state, items }) => ({
+        state: `${state} ${items.map(({ id, collapse }) => `${id}:${collapse?.extent}`)}`,
+      }),
+    };
+    /** The state the policy reads as projected, as focus projects it, and once committed. */
+    function states(prepare: (store: Store) => void) {
+      const seen: unknown[] = [];
+      const store = lifting(
+        'moded',
+        {},
+        ({ id, parentId, getNode }) => {
+          if (id === TRAY && parentId === PARENT) seen.push(getNode(PARENT)?.container?.state);
+          return { extent: 0 };
+        },
+        new Map([['moded', moded]]),
+      );
+      prepare(store);
+      const { removed, replacement } = projectDeparture(store.truth, PANEL, ROOT);
+      resolveCollapse(store.truth, { id: TRAY }, removed, replacement);
+      const projected = seen.at(-1);
+      shownChildren(store.truth, store.truth.getNode(PARENT)!, {
+        departing: PANEL,
+        removeSlot: true,
+      });
+      const focused = seen.at(-1);
+      store.moveNode(PANEL, ROOT);
+      expect(store.truth.getParent(TRAY)?.id).toBe(PARENT);
+      return { projected, focused, committed: store.truth.getContainerState(PARENT) };
+    }
+
+    it.each<[string, (store: Store) => void, string]>([
+      ['a stored null', (store) => store.setContainerState(PARENT, null), 'null'],
+      ['nothing stored', () => {}, 'seeded'],
+      [
+        'a state only the last layout was handed',
+        (store) => void runStrategyForContainer(store, PARENT, { w: 600, h: 400 }, moded, 'drawn'),
+        'drawn',
+      ],
+    ])('reads what the unsplit will store, from %s', (_name, prepare, state) => {
+      const { projected, focused, committed } = states(prepare);
+      expect(committed).toBe(`${state} group:undefined,other:undefined`);
+      expect(projected).toBe(committed);
+      expect(focused).toBe(committed);
+    });
+
+    it('hands the rename an empty collapsed sibling as the unsplit does', () => {
+      const { projected, focused, committed } = states((store) => {
+        store.unregisterNode(OTHER);
+        store.registerNode(
+          createNode({
+            id: OTHER,
+            parentId: PARENT,
+            container: { strategyId: 'strip', config: {} },
+          }),
+        );
+        store.showNode(OTHER);
+      });
+      expect(committed).toBe('seeded group:undefined,other:0');
+      expect(projected).toBe(committed);
+      expect(focused).toBe(committed);
+    });
   });
 
   it('finds the zoom left behind when only a hidden pane remained', () => {

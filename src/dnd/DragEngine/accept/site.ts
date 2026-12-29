@@ -15,8 +15,12 @@ export interface DropSite {
   readonly targetId: NodeId;
   /** The container the pointer is over: `targetId` or an ancestor of it. */
   readonly hoveredId: NodeId;
+  /** The target's own container, where a drop that dissolves the target leaves the source. */
+  readonly outerId: NodeId | undefined;
   /** The source's parent before the drop, where its natural size is measured. */
   readonly sourceParentId: NodeId;
+  /** The source's kind before a landing hook can change it. */
+  readonly sourceKind: string | undefined;
   /** The source already sits in the target. */
   readonly withinParent: boolean;
   /** The drop wraps the onto-child in a new group. */
@@ -84,7 +88,11 @@ export function sourceFree(store: DropWorld['store'], draggingId: NodeId): boole
 }
 
 /** Whether `targetId` is drawn and its lock lets it take a drop. */
-export function targetOpen(world: DropWorld, targetId: NodeId): boolean {
+export function targetOpen(
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'> &
+    Partial<Pick<DropWorld, 'rejectTraces'>>,
+  targetId: NodeId,
+): boolean {
   if (!dropBranchVisible(world.store, targetId, world)) {
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return false;
@@ -157,12 +165,7 @@ export function siteFor(
     const from =
       intent?.kind === 'split'
         ? splitDockingFrom(world, draggingId, targetId)
-        : dockingFromFor(
-            world,
-            draggingId,
-            targetId,
-            newStack ? 'newStack' : intent?.kind === 'stack' ? 'stack' : 'insert',
-          );
+        : dockingFromFor(world, draggingId, targetId, newStack ? 'newStack' : undefined);
     if (from && orderControls.has(parentId)) {
       traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
       return undefined;
@@ -181,7 +184,9 @@ export function siteFor(
   return {
     targetId,
     hoveredId,
+    outerId: target.membership?.parentId,
     sourceParentId: parentId,
+    sourceKind: source?.kind,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
     originalStrategy: dropStrategyAt(world, target),

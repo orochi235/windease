@@ -1,0 +1,360 @@
+{
+ "run": 483,
+ "areas": [
+  {
+   "area": "layout.shelf-stack",
+   "ledgerCommit": "00f3b4002fb422358aa1f05e390a1172ceca2896",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3b3278b11bbd19f1894cf53c89f6cca1afe78127",
+     "defects": [
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx",
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts",
+        "src/layout/strip/handles.ts",
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/layout/shelf.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/paginate.ts",
+        "src/layout/shelf.ts"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/layout/stack.ts"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/layout/stack.ts"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/layout/sticky.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "[D55] Custom cancel erased unrelated size updates (scour) — fixed 6f04195a",
+       "sha": "6f04195a"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] An untouched root’s new lock blocked cancel (scour) — fixed 6f04195a",
+       "sha": "6f04195a"
+      },
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "[D59] An unrelated lock change blocked size restoration (scour) — fixed 6f04195a",
+       "sha": "6f04195a"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "[D58] A cancel writer restored size onto a replacement pane (scour) — fixed 6f04195a",
+       "sha": "6f04195a"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] A cancel writer restored size onto a pane that moved (scour) — fixed 6f04195a",
+       "sha": "6f04195a"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] A stale reveal opened a moved or replaced pane (scour) — fixed 54b092d8",
+       "sha": "54b092d8"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Shelf overflow omitted padding in narrow viewports (scour) — fixed eaeb9f8c",
+       "sha": "eaeb9f8c"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Flowed pagination docs omitted the sorted packer exception (scour) — fixed bc72cd34",
+       "sha": "bc72cd34"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Stack limits omitted a collapsed tab’s body minimum (scour) — fixed fe4d60b9",
+       "sha": "fe4d60b9"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] Stack limits omitted the tab band when tabs had no minimum (scour) — fixed 968f61e8",
+       "sha": "968f61e8"
+      },
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "[D62] A partial frozen overlap hid the entire seam (scour) — fixed dc5530c3. Can the sticky layout budget accommodate extra band scans for partial overlaps?",
+       "sha": "dc5530c3"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour483-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 276,
+       "total": 276
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7567913000000001,
+     "minutes": 11.762116666666667
+    }
+   ]
+  },
+  {
+   "area": "layout.grid_1",
+   "ledgerCommit": "4764ad5034fe92edbd891a6723ac1e042cec4724",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3b3278b11bbd19f1894cf53c89f6cca1afe78127",
+     "defects": [
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts",
+        "src/layout/grid/tiling.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/dims.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] A compact arrival evicted the last resident (scour) — fixed d16c0542. Can the admission budget accommodate up to two packing probes for complex arrivals?",
+       "sha": "d16c0542"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] A compact unit arrival evicted a flowing span (scour) — fixed d16c0542",
+       "sha": "d16c0542"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] An impossible span distorted compact admission (scour) — fixed d16c0542",
+       "sha": "d16c0542"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] A failed explicit reservation blocked a valid drop (scour) — fixed d16c0542",
+       "sha": "d16c0542"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Uncapped rows bypassed the compact column bound (scour) — fixed d16c0542",
+       "sha": "d16c0542"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Reorder admission let the dragged pane overflow (scour) — fixed d16c0542",
+       "sha": "d16c0542"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] A unit arrival evicted a resident span (scour) — fixed d16c0542",
+       "sha": "d16c0542"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] A rejected span widened a fitted grid (scour) — fixed 3c99f2bd. Can the layout budget accommodate an extra reservation pass when explicit cells affect sizing?",
+       "sha": "3c99f2bd"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Compact fit sized columns for panes excluded by the item cap (scour) — fixed 3c99f2bd",
+       "sha": "3c99f2bd"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Unplaced compact rows widened the grid (scour) — fixed 3c99f2bd",
+       "sha": "3c99f2bd"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Fit scoring ignored fixed row height (scour) — fixed ed38da03",
+       "sha": "ed38da03"
+      }
+     ],
+     "commits": 16,
+     "branch": "scour483-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 276,
+       "total": 276
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7567913000000001,
+     "minutes": 11.762116666666667
+    }
+   ]
+  }
+ ],
+ "commit": "3b3278b11bbd19f1894cf53c89f6cca1afe78127",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T07:28:50.919Z"
+}

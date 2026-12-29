@@ -7,6 +7,8 @@ import {
   useLayoutEffect,
   useState,
 } from 'react';
+import { elementFrame } from '../../element-frame.js';
+import { borderBoxSize } from '../../view-dom.js';
 
 interface Insets {
   top: number;
@@ -57,15 +59,16 @@ export function useReportMapInsets(
     const inner = body.current;
     if (!report || !outer || !inner) return;
     const observer = new ResizeObserver(() => {
-      const f = outer.getBoundingClientRect();
-      const b = inner.getBoundingClientRect();
-      const left = b.left - f.left + inner.clientLeft;
-      const top = b.top - f.top + inner.clientTop;
+      const origin =
+        outer === inner ? { x: 0, y: 0 } : elementFrame(outer).within(elementFrame(inner).origin);
+      const { w, h } = borderBoxSize(outer);
+      const left = origin.x + inner.clientLeft;
+      const top = origin.y + inner.clientTop;
       report(id, {
         top,
         left,
-        right: f.right - b.right + inner.offsetWidth - inner.clientWidth - inner.clientLeft,
-        bottom: f.bottom - b.bottom + inner.offsetHeight - inner.clientHeight - inner.clientTop,
+        right: w - left - inner.clientWidth,
+        bottom: h - top - inner.clientHeight,
       });
     });
     observer.observe(outer);

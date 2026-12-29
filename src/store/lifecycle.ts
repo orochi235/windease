@@ -6,7 +6,7 @@ import {
   NodeNotFoundError,
 } from '../errors.js';
 import { focusDepartureScope } from '../focus/strategy-visibility.js';
-import { assertMachineOwner, observeTransitions, ownMachine } from '../fsm.js';
+import { assertMachineOwner, liveMachine, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -39,7 +39,7 @@ import {
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
 } from './options.js';
-import { departFrom } from './participants.js';
+import { captureDeparture, departFrom } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
 import { linkChanges, markDirty, markGlobalsDirty, markRegistered } from './transaction.js';
 import {
@@ -62,9 +62,26 @@ export function registerNode(c: StoreCore, node: Node, activate = true): void {
   registerSnapshotNode(c, node, activate);
 }
 
+/** `node` with its live machines. A record read from a throttled store holds views of them, whose
+ *  state stays what was published. */
+function withLiveMachines(node: Node): Node {
+  const { focus, membership } = node;
+  const lifecycle = liveMachine(node.lifecycle);
+  const liveFocus = focus && liveMachine(focus);
+  const transit = membership && liveMachine(membership.transit);
+  if (lifecycle === node.lifecycle && liveFocus === focus && transit === membership?.transit)
+    return node;
+  return {
+    ...node,
+    lifecycle,
+    ...(liveFocus ? { focus: liveFocus } : {}),
+    ...(membership && transit ? { membership: { ...membership, transit } } : {}),
+  };
+}
+
 /** `registerNode` for a snapshot's hydrate, which may carry `pinned`: kept when the parent allows pinning. */
 export function registerSnapshotNode(c: StoreCore, input: Node, activate = true): void {
-  let node = input;
+  let node = withLiveMachines(input);
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
   }
@@ -134,9 +151,16 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
   trace('store', `register: ${node.id} (kind=${node.kind})`);
 }
 
+// A lifecycle notification runs after the slot has been removed. Keep the
+// row from before unregister removes it, scoped to that synchronous transition.
+const unregisteringRows = new WeakMap<
+  LifecycleCap,
+  NonNullable<ReturnType<typeof captureDeparture>>
+>();
+
 /** Keep the store in step with a node's lifecycle, whoever sends the event. */
 function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): () => void {
-  return observeTransitions(lifecycle, (to, from) => {
+  return observeTransitions(lifecycle, (to, from, _event, announce) => {
     const live = c.nodes.get(id);
     if (live?.lifecycle !== lifecycle) return;
     writeNode(c, id, { ...live });
@@ -153,7 +177,8 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     const standing =
       leaves && parent && standingIn(c.store.truth, parent, live, from === 'visible');
     const depart = () => {
-      if (to === 'destroyed') departFrom(c, parentId, id);
+      announce();
+      if (to === 'destroyed') departFrom(c, parentId, id, unregisteringRows.get(lifecycle));
     };
     emitAround(c.store.events, depart, 'node.transitioned', { id, machine: 'lifecycle', from, to });
     if (to === 'visible') selectPendingArrival(c, id, lifecycle);
@@ -406,6 +431,7 @@ function detachAndRemove(c: StoreCore, expected: Node): boolean {
   const node = c.nodes.get(id);
   if (!node || !isSameRecord(c, id, expected.lifecycle)) return false;
   const { membership } = node;
+  const before = membership && captureDeparture(c, membership.parentId);
   if (membership) {
     arrange(c, membership.parentId, { remove: new Set([id]) });
   } else {
@@ -417,7 +443,12 @@ function detachAndRemove(c: StoreCore, expected: Node): boolean {
     trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
   }
   if (c.focusedId === id) writeFocusedId(c, null);
-  node.lifecycle.send('destroy');
+  if (before) unregisteringRows.set(node.lifecycle, before);
+  try {
+    node.lifecycle.send('destroy');
+  } finally {
+    if (before) unregisteringRows.delete(node.lifecycle);
+  }
   // A departure hook may unregister this record and register another with its ID.
   if (!isSameRecord(c, id, node.lifecycle)) return false;
   removeNode(c, id);

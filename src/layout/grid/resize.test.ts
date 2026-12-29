@@ -16,7 +16,7 @@ const items = (n: number): LayoutItem[] =>
 const run = (its: LayoutItem[], options: Record<string, unknown> = OPTS) =>
   gridStrategy.layout({ items: its, container: CONTAINER, state: undefined as void, options });
 
-const affordanceOf = (its: LayoutItem[], id: string, options = OPTS) =>
+const affordanceOf = (its: LayoutItem[], id: string, options: Record<string, unknown> = OPTS) =>
   run(its, options).affordances.find((a) => a.id === id);
 
 /** Four items auto-balance to 2x2, so w1 has a seam on both edges. */
@@ -506,11 +506,21 @@ it('keeps the current span when nudging to the right of the overlapping track un
 });
 
 it.each([
-  [{ w: 400, h: 100 }, 4],
-  [{ w: 400, h: 300 }, 3],
-] as const)('advertises only a fitted span dispatch can reach in %j', (container, maximum) => {
+  { w: 400, h: 100 },
+  { w: 400, h: 300 },
+  { w: 1000, h: 100 },
+])('advertises only a fitted span dispatch can reach in %j', (container) => {
   const panes = items(4);
-  const options = { resizable: true, orientation: 'fit' };
+  const options = { resizable: true, orientation: 'fit' } as const;
+  let maximum = 1;
+  for (let cols = 2; cols <= 40; cols++) {
+    const direct = geometry.gridGeometry(
+      [{ ...panes[0]!, placement: { span: { cols } } }, ...panes.slice(1)],
+      container,
+      options,
+    );
+    if (direct.cells.size === panes.length && direct.cells.get('w1')?.cols === cols) maximum = cols;
+  }
   const affordance = gridStrategy
     .layout({ items: panes, container, options, state: undefined })
     .affordances.find(({ id }) => id === 'resize-x-w1')!;
@@ -629,4 +639,89 @@ it.each([undefined, 40])('returns a shrinking span to its press size with row he
       }),
     ).toEqual([{ id: 'a', patch: { span: { rows: to } } }]);
   }
+});
+
+it('offers all fixed rows that fit and skips unreachable logical rows', () => {
+  const options = { cols: 1, cell: { h: 40 }, overflowMode: 'unplaced', resizable: true };
+  expect(affordanceOf(items(1), 'resize-y-w1', options)?.bounds?.valueMax).toBe(10);
+  const probe = vi.spyOn(geometry, 'gridGeometry');
+  try {
+    const result = run(items(10), { ...options, maxRows: 5000 });
+    expect(result.affordances).toEqual([]);
+    expect(probe).toHaveBeenCalledTimes(1);
+  } finally {
+    probe.mockRestore();
+  }
+});
+
+it.each([
+  {
+    axis: 'x',
+    options: { cols: 4, cell: { w: 20 }, gap: -30 },
+    from: 2,
+    to: 3,
+    delta: 10,
+    count: 1,
+  },
+  {
+    axis: 'x',
+    options: { cols: 3, cell: { w: 80 }, justify: 'end' },
+    from: 3,
+    to: 2,
+    delta: -80,
+    count: 1,
+  },
+  {
+    axis: 'y',
+    options: { cols: 1, cell: { h: 100 }, align: 'center' },
+    from: 1,
+    to: 2,
+    delta: 35,
+    count: 2,
+  },
+] as const)(
+  'snaps a span by its settled edge motion with $options',
+  ({ axis, options: config, from, to, delta, count }) => {
+    const options = { ...OPTS, ...config };
+    const container = { w: 300, h: 400 };
+    const dimension = axis === 'x' ? 'cols' : 'rows';
+    const panesAt = (value: number) => [
+      { id: 'a', placement: { span: { [dimension]: value } } },
+      ...items(count - 1),
+    ];
+    const handleAt = (value: number) =>
+      gridStrategy
+        .layout({ items: panesAt(value), container, options, state: undefined })
+        .affordances.find(({ id }) => id === `resize-${axis}-a`)!;
+    const handle = handleAt(from);
+    const start = { x: handle.rect.x + handle.rect.w / 2, y: handle.rect.y + handle.rect.h / 2 };
+    const press = { point: start, snap: { value: from, pixels: handle.bounds!.pointerStep! } };
+    for (const [current, point, expected] of [
+      [from, { ...start, [axis]: start[axis] + delta }, to],
+      [to, start, from],
+    ] as const) {
+      const affordance = handleAt(current);
+      expect(
+        gridStrategy.dispatchAffordance?.({
+          event: { kind: 'drag', affordanceId: affordance.id, payload: { point, press } },
+          affordance,
+          items: panesAt(current),
+          container,
+          options,
+          store: new Store(),
+          parentId: asNodeId('z'),
+        }),
+      ).toEqual([{ id: 'a', patch: { span: { [dimension]: expected } } }]);
+    }
+  },
+);
+
+it('allows a locked pane to reflow across equal fractional rows', () => {
+  const panes = [
+    { id: 'a' },
+    { id: 'locked', lock: { resize: true } },
+    { id: 'reserved', placement: { cell: { col: 0, row: 1 }, span: { cols: 2 } } },
+  ];
+  const options = { ...OPTS, cols: 2, tracks: { rows: [30.1, 30.1, 30.1] } };
+  expect(affordanceOf(panes, 'resize-x-a', options)?.bounds?.valueMax).toBe(2);
 });

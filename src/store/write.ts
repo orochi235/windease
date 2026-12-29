@@ -19,7 +19,8 @@ interface Entry {
   undo: () => void;
   group: object;
   key: unknown;
-  priorLifecycle: Node['lifecycle'] | undefined;
+  /** The record a node write replaced. */
+  prior: Node | undefined;
   /** Where this key was noted before, for when this entry is undone. */
   earlier: number | undefined;
 }
@@ -74,6 +75,17 @@ export class Journal {
     }
   }
 
+  /** The nodes written from entry `from` on, each with the record it had before. */
+  *replaced(
+    nodes: ReadonlyMap<NodeId, Node>,
+    from: number,
+  ): Iterable<readonly [id: NodeId, prior: Node | undefined]> {
+    for (let i = from; i < this.#entries.length; i++) {
+      const { group, key, prior } = this.#entries[i]!;
+      if (group === nodes) yield [key as NodeId, prior];
+    }
+  }
+
   mark(): number {
     const at = this.#entries.length;
     this.#mark = at;
@@ -109,12 +121,12 @@ export class Journal {
   [BEFORE_WRITE]: (() => void) | undefined;
 
   /** Keep how to put `key` of `group` back, unless this mark already has it. */
-  note(group: object, key: unknown, undo: () => void, priorLifecycle?: Node['lifecycle']): void {
+  note(group: object, key: unknown, undo: () => void, prior?: Node): void {
     if (this.#mark === null) return;
     this[BEFORE_WRITE]?.();
     const earlier = this.#find(group, key);
     if (earlier !== undefined && earlier >= this.#mark) return;
-    this.#entries.push({ undo, group, key, earlier, priorLifecycle });
+    this.#entries.push({ undo, group, key, earlier, prior });
     if (this.#noted) this.#index(group, key, this.#entries.length - 1);
     else if (this.#entries.length > SEARCHED) {
       this.#noted = new Map();
@@ -127,7 +139,7 @@ export class Journal {
     let at = this.#find(nodes, node.id);
     if (at === undefined) return false;
     while (this.#entries[at]!.earlier !== undefined) at = this.#entries[at]!.earlier!;
-    return this.#entries[at]!.priorLifecycle !== node.lifecycle;
+    return this.#entries[at]!.prior?.lifecycle !== node.lifecycle;
   }
 
   #find(group: object, key: unknown): number | undefined {
@@ -295,7 +307,7 @@ function noteNode(c: StoreCore, id: NodeId): void {
       truthOf(c).nodes.set(id, prior);
       c.ranks.restore(id, rank);
     },
-    prior?.lifecycle,
+    prior,
   );
 }
 

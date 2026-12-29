@@ -3,12 +3,14 @@ import { Suspense, use } from 'react';
 import { createPortal } from 'react-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
-import { stripStrategy } from '../index.js';
+import { type Affordance, stripStrategy } from '../index.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { FocusProvider } from './focus/FocusProvider.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
+import { bindPress, containerBinding } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -16,8 +18,7 @@ const SIDE = asNodeId('side');
 const AUX = asNodeId('aux');
 
 /** A 600px row of side, editor and aux, with `hidden` already dragged shut. */
-function seed(hidden: string[], axis: 'x' | 'y' = 'x', sideStack = false) {
-  const store = new Store();
+function seed(hidden: string[], axis: 'x' | 'y' = 'x', sideStack = false, store = new Store()) {
   store.registerNode(
     createNode({
       id: asNodeId('root'),
@@ -45,6 +46,7 @@ function seed(hidden: string[], axis: 'x' | 'y' = 'x', sideStack = false) {
     store.showNode(asNodeId(id));
   }
   for (const id of hidden) store.hideNode(asNodeId(id));
+  store.flushNow();
   return store;
 }
 
@@ -69,6 +71,19 @@ function mount(store: Store, id: string, axis: 'x' | 'y' = 'x', width = 600) {
   if (!handle) throw new Error(`no handle for ${id}`);
   return { container, handle: handle as HTMLElement };
 }
+
+const REVEAL_SIDE: Affordance = {
+  id: 'reveal-x-side',
+  kind: 'resize-x',
+  rect: { x: 0, y: 0, z: 0, w: 4, h: 100 },
+  reveal: { id: SIDE, threshold: 24, direction: 1 },
+};
+const bindingOf = (store: Store) =>
+  bindPress(
+    containerBinding(store, store.published, undefined, null),
+    store.published,
+    REVEAL_SIDE,
+  );
 
 const down = (el: HTMLElement) =>
   fireEvent.pointerDown(el, { pointerId: 1, clientX: 0, clientY: 0 });
@@ -148,12 +163,8 @@ describe('reveal handle — pointer', () => {
     const renderHandle = (store: Store) => (
       <RevealHandle
         store={store}
-        affordance={{
-          id: 'reveal-x-side',
-          kind: 'resize-x',
-          rect: { x: 0, y: 0, z: 0, w: 4, h: 100 },
-          reveal: { id: SIDE, threshold: 24, direction: 1 },
-        }}
+        affordance={REVEAL_SIDE}
+        binding={bindingOf(store)}
         hitPad={4}
         label="Show explorer"
         tabStop
@@ -175,6 +186,33 @@ describe('reveal handle — pointer', () => {
     expect(stateOf(replaced, SIDE)).toBe('hidden');
     fireEvent.keyDown(handle, { key: 'Enter' });
     expect(stateOf(replaced, SIDE)).toBe('visible');
+  });
+
+  it.each([
+    ['another definition ends', true, 'hidden'],
+    ['the same definition built again keeps', false, 'visible'],
+  ])('%s a held reveal', (_name, replaces, state) => {
+    const store = seed(['side']);
+    const ui = (strategy: typeof stripStrategy) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: strategy as never }}>
+          <Container
+            parentId={asNodeId('root')}
+            chrome={CHROME}
+            viewport={{ w: 600, h: 600 }}
+            affordances
+          />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { container, rerender } = render(ui(stripStrategy));
+    const handle = container.querySelector<HTMLElement>('[data-affordance-hit="reveal-x-side"]')!;
+    down(handle);
+    moveTo(handle, 30);
+    rerender(ui({ ...stripStrategy, ...(replaces ? { name: 'other' } : {}) }));
+    expect(handle.isConnected).toBe(true);
+    up(handle, 30);
+    expect(stateOf(store, SIDE)).toBe(state);
   });
 
   let store: Store;
@@ -264,20 +302,64 @@ describe('reveal handle — pointer', () => {
     }
   });
 
-  it('keeps the press scale after the handle is covered and tracks moves outside it', () => {
-    const { handle } = mount(store, 'side');
-    const width = vi.spyOn(handle, 'offsetWidth', 'get').mockReturnValue(10);
-    vi.spyOn(handle, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, Number.parseFloat(handle.style.width) * 2, 100),
-    );
-    down(handle);
-    width.mockReturnValue(0);
-    moveTo(document.body, 30);
-    expect(armed(handle)).toBeNull();
-    moveTo(document.body, 50);
-    expect(armed(handle)).toBe('true');
-    up(document.body, 50);
-    expect(stateOf(store, SIDE)).toBe('visible');
+  /** Give the handle a measurable box, in a container drawn at the returned scale. */
+  function drawScaled(container: HTMLElement, handle: HTMLElement) {
+    const view = { scale: 1 };
+    const box = container.querySelector('[data-node-container]');
+    const read = window.getComputedStyle.bind(window);
+    const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      const css = read(el, pseudo);
+      if (el !== box) return css;
+      return new Proxy(css, {
+        get: (target, key) => {
+          if (key === 'scale') return String(view.scale);
+          const value = Reflect.get(target, key, target);
+          // A declaration's methods refuse to run on the proxy itself.
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    });
+    const width = vi
+      .spyOn(handle, 'offsetWidth', 'get')
+      .mockReturnValue(Number.parseFloat(handle.style.width));
+    handle.getBoundingClientRect = () =>
+      new DOMRect(0, 0, handle.offsetWidth * view.scale, 100 * view.scale);
+    return { view, width, restore: () => styles.mockRestore() };
+  }
+
+  it('keeps reading the scale after the handle is covered and tracks moves outside it', () => {
+    const { container, handle } = mount(store, 'side');
+    const drawn = drawScaled(container, handle);
+    try {
+      drawn.view.scale = 2;
+      down(handle);
+      drawn.width.mockReturnValue(0);
+      moveTo(document.body, 30);
+      expect(armed(handle)).toBeNull();
+      moveTo(document.body, 50);
+      expect(armed(handle)).toBe('true');
+      up(document.body, 50);
+      expect(stateOf(store, SIDE)).toBe('visible');
+    } finally {
+      drawn.restore();
+    }
+  });
+
+  it('converts each move at the scale the view has by then', () => {
+    const { container, handle } = mount(store, 'side');
+    const drawn = drawScaled(container, handle);
+    try {
+      down(handle);
+      moveTo(handle, 10);
+      drawn.view.scale = 2;
+      // 10 layout pixels so far, and 13 more: short of the threshold of 24.
+      moveTo(handle, 36);
+      expect(armed(handle)).toBeNull();
+      moveTo(handle, 40);
+      expect(armed(handle)).toBe('true');
+    } finally {
+      drawn.restore();
+    }
   });
 
   it('disarms when dragged back, and then shows nothing', () => {
@@ -373,6 +455,27 @@ describe('reveal handle — hit area', () => {
 });
 
 describe('reveal handle — keyboard', () => {
+  it('shows no replacement of the pane it was drawn for', () => {
+    const throttled = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    const store = seed(['side'], 'x', false, throttled);
+    const { handle } = mount(store, 'side');
+    act(() => {
+      store.unregisterNode(SIDE);
+      store.registerNode(createNode({ id: SIDE, parentId: asNodeId('root') }));
+      store.showNode(SIDE);
+      store.hideNode(SIDE);
+      store.setChildOrder(asNodeId('root'), [SIDE, asNodeId('editor'), AUX]);
+    });
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    fireEvent.click(handle, { detail: 0 });
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+    act(() => store.flushNow());
+    fireEvent.keyDown(document.querySelector('[data-affordance-hit="reveal-x-side"]')!, {
+      key: 'Enter',
+    });
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
+  });
+
   it('is a button named for the pane it shows', () => {
     const { handle } = mount(seed(['side']), 'side');
     expect(handle.tagName).toBe('BUTTON');
@@ -403,12 +506,8 @@ describe('reveal handle — keyboard', () => {
       const subscribe = vi.spyOn(store, 'subscribe').mockReturnValue(off);
       const { getByRole } = render(
         <RevealHandle
-          affordance={{
-            id: 'reveal-x-side',
-            kind: 'resize-x',
-            rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
-            reveal: { id: SIDE, threshold: 24, direction: 1 },
-          }}
+          affordance={REVEAL_SIDE}
+          binding={bindingOf(store)}
           store={store}
           hitPad={0}
           tabStop
@@ -467,12 +566,8 @@ describe('reveal handle — keyboard', () => {
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <FocusProvider>
             <RevealHandle
-              affordance={{
-                id: 'reveal',
-                kind: 'resize-x',
-                rect: { x: 0, y: 0, z: 0, w: 4, h: 100 },
-                reveal: { id: SIDE, threshold: 24, direction: 1 },
-              }}
+              affordance={REVEAL_SIDE}
+              binding={bindingOf(store)}
               store={store}
               hitPad={0}
               tabStop
@@ -537,12 +632,8 @@ describe('reveal handle — keyboard', () => {
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <FocusProvider>
             <RevealHandle
-              affordance={{
-                id: 'reveal-x-side',
-                kind: 'resize-x',
-                rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
-                reveal: { id: SIDE, threshold: 24, direction: 1 },
-              }}
+              affordance={REVEAL_SIDE}
+              binding={bindingOf(store)}
               store={store}
               hitPad={0}
               tabStop

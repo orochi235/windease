@@ -1,5 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { flushSync } from 'react-dom';
+import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
@@ -41,10 +43,23 @@ function renderRow({ config = {}, w = 600, throttle = false } = {}) {
     parents.add(e.parentId);
     heard.push({ affordanceId: e.affordanceId, resized: [...e.resized].sort(), held: e.held });
   });
+  let setAffordances!: (on: boolean) => void;
+  function Row() {
+    const [affordances, set] = useState(true);
+    setAffordances = set;
+    return (
+      <Container
+        parentId={Z}
+        chrome={() => null}
+        viewport={{ w, h: 100 }}
+        affordances={affordances}
+      />
+    );
+  }
   const view = render(
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-        <Container parentId={Z} chrome={() => null} viewport={{ w, h: 100 }} affordances />
+        <Row />
       </StrategyRegistryProvider>
     </Provider>,
   );
@@ -55,7 +70,7 @@ function renderRow({ config = {}, w = 600, throttle = false } = {}) {
     el.setPointerCapture = () => {};
     return el;
   };
-  return { ...view, store, heard, parents, seam };
+  return { ...view, store, heard, parents, seam, setAffordances };
 }
 
 const at = (clientX: number) => ({
@@ -129,6 +144,17 @@ describe('seam.resized', () => {
     expect(heard).toHaveLength(2);
   });
 
+  it('waits for the arrow key itself when a modifier comes up first', async () => {
+    const { heard, seam } = renderRow();
+    const el = seam('a');
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight', shiftKey: true }));
+    await act(async () => fireEvent.keyUp(el, { key: 'Shift' }));
+    expect(heard).toEqual([]);
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight' }));
+    await act(async () => fireEvent.keyUp(el, { key: 'ArrowRight' }));
+    expect(heard).toHaveLength(1);
+  });
+
   it('stays silent for a drag that hides a pane, and reports sizes a key bury puts back', async () => {
     const config = { overshoot: 'hide' };
     const pointer = renderRow({ config });
@@ -155,6 +181,47 @@ describe('seam.resized', () => {
     expect(width(keys.store, 'b')).toBe(200);
     expect(keys.heard).toHaveLength(2);
     expect(keys.heard[1]!.resized).toEqual(['b']);
+  });
+
+  it('leaves out a pane registered again under the id of one the drag resized', async () => {
+    const { store, heard, seam } = renderRow();
+    await act(async () => fireEvent.pointerDown(seam('a'), at(200)));
+    await act(async () => fireEvent.pointerMove(window, at(230)));
+    await act(async () =>
+      store.transact(() => {
+        store.unregisterNode(id('b'));
+        const placement = { size: { w: 150 } };
+        store.registerNode(createNode({ kind: 'panel', id: id('b'), parentId: Z, placement }));
+        store.showNode(id('b'));
+        store.setChildOrder(Z, ['a', 'b', 'main'].map(id));
+      }),
+    );
+    await act(async () => fireEvent.pointerUp(window, { ...at(230), buttons: 0 }));
+    expect(heard).toEqual([{ affordanceId: 'resize-x-a', resized: ['a'], held: [] }]);
+  });
+
+  it('reports the step whose own store event takes the handle away', async () => {
+    const { store, heard, seam, setAffordances } = renderRow();
+    await act(async () => fireEvent.pointerDown(seam('b'), at(400)));
+    store.events.on('node.placementChanged', () => flushSync(() => setAffordances(false)));
+    await act(async () => fireEvent.pointerMove(window, at(430)));
+    expect(width(store, 'b')).toBeGreaterThan(200);
+    expect(heard).toEqual([{ affordanceId: 'resize-x-b', resized: ['b'], held: [] }]);
+  });
+
+  it('ends a press at once when the report it makes takes the handle away', async () => {
+    const { store, seam, setAffordances } = renderRow();
+    const el = seam('b');
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight' }));
+    store.events.on('seam.resized', () => flushSync(() => setAffordances(false)));
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    await act(async () => fireEvent.pointerDown(el, at(400)));
+    const listening = (spy: typeof added | typeof removed) =>
+      spy.mock.calls.filter(([type]) => type === 'pointermove').length;
+    expect(listening(added)).toBeGreaterThan(0);
+    expect(listening(removed)).toBe(listening(added));
+    vi.restoreAllMocks();
   });
 
   it('has the final size in truth when it is heard, under a throttle', async () => {

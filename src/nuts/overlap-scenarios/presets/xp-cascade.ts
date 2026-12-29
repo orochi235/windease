@@ -25,6 +25,9 @@ const XP_CSS = `
 }
 `;
 
+const STEP = 24;
+const SLOTS = 18;
+
 export const CASCADE_200: Preset = {
   id: 'cascade-200-windows',
   source: 'Windows XP Explorer after 200 "New Window" commands, each cascaded',
@@ -36,15 +39,26 @@ export const CASCADE_200: Preset = {
     id: 'cascade-desktop',
     kind: 'zone',
     strategy: 'desktop',
-    config: { cascade: 24, wrap: true, drag: true, handleSize: BAR, raise: 'click' },
+    config: {
+      cascade: STEP,
+      wrap: true,
+      drag: true,
+      clamp: 'bar',
+      handleSize: BAR,
+      raise: 'click',
+    },
     item: WINDOW_ITEM,
   },
   data: {
     css: XP_CSS,
     children: {
-      'cascade-desktop': Array.from({ length: 200 }, (_, i) =>
-        win(`cascade-${i + 1}`, `My Computer (${i + 1})`, 480, 360),
-      ),
+      'cascade-desktop': Array.from({ length: 200 }, (_, i) => {
+        const offset = (i % SLOTS) * STEP;
+        return win(`cascade-${i + 1}`, `My Computer (${i + 1})`, 480, 360, {
+          x: offset,
+          y: offset,
+        });
+      }),
     },
   },
 };

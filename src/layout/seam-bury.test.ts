@@ -309,6 +309,26 @@ describe('seam action transaction guards', () => {
     },
   );
 
+  it('refuses a reveal released from the pane’s former owner', () => {
+    const store = seed();
+    store.hideNode(a);
+    store.moveNode(a, outside);
+    commitReveal(store, seam, root);
+    expect(store.truth.getNode(a)?.lifecycle.state).toBe('hidden');
+  });
+
+  it('refuses a hidden replacement when the host supplies the captured lifecycle', () => {
+    const store = seed();
+    store.hideNode(a);
+    const lifecycle = store.truth.getNode(a)!.lifecycle;
+    store.unregisterNode(a);
+    store.registerNode(createNode({ id: a, parentId: root }));
+    store.showNode(a);
+    store.hideNode(a);
+    commitReveal(store, seam, root, lifecycle);
+    expect(store.truth.getNode(a)?.lifecycle.state).toBe('hidden');
+  });
+
   it('finishes a hide whose begin listener locks the parent, and refuses the reveal after it', () => {
     const store = seed();
     store.events.on('transaction.begin', ({ label }) => {

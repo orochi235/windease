@@ -4,7 +4,8 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
-import { asNodeId } from './node.js';
+import { asNodeId, type Node } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 import { withDropOutcome } from './test-utils/drop-outcome.js';
 
@@ -311,5 +312,92 @@ describe('ContainerHost with a collapse policy', () => {
     expect(host.layout().affordances).toHaveLength(1);
     store.moveNode(TOOL, MAIN);
     expect(host.layout().affordances).toHaveLength(0);
+  });
+});
+
+describe('an empty child judged by what draws it', () => {
+  const nothing = () => false;
+  const draw = (store: Store, includeChild?: (node: Node) => boolean) =>
+    runStrategyForContainer(
+      store,
+      SIDE,
+      { w: 240, h: 600 },
+      stripStrategy,
+      undefined as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      includeChild,
+    );
+
+  it('collapses when the host that showed its pane detaches and another remains', () => {
+    const { store, host } = scene(collapse());
+    const shows = new ContainerHost(store, SIDE, REGISTRY);
+    const hides = new ContainerHost(store, SIDE, REGISTRY, { includeChild: nothing });
+    expect(widths(host)).toEqual([240, 760]);
+    shows.destroy();
+    expect(widths(host)).toEqual([0, 1000]);
+    hides.destroy();
+  });
+
+  it('collapses when a headless draw filters its pane out, telling a listener once', () => {
+    const { store, host } = scene(collapse());
+    draw(store);
+    expect(widths(host)).toEqual([240, 760]);
+    let told = 0;
+    host.subscribe(() => told++);
+    draw(store, nothing);
+    expect(widths(host)).toEqual([0, 1000]);
+    draw(store, nothing);
+    expect(told).toBe(1);
+    draw(store);
+    expect(widths(host)).toEqual([240, 760]);
+  });
+
+  it('opens again when the headless draw is rolled back', async () => {
+    const { store, host } = scene(collapse());
+    draw(store);
+    expect(widths(host)).toEqual([240, 760]);
+    const inTransaction: boolean[] = [];
+    let open = false;
+    host.subscribe(() => inTransaction.push(open));
+    expect(() =>
+      store.transact(() => {
+        open = true;
+        try {
+          draw(store, nothing);
+          expect(widths(host)).toEqual([0, 1000]);
+          throw new Error('back out');
+        } finally {
+          open = false;
+        }
+      }),
+    ).toThrow('back out');
+    expect(widths(host)).toEqual([240, 760]);
+    await Promise.resolve();
+    expect(inTransaction).not.toContain(true);
+    expect(inTransaction.length).toBeGreaterThan(0);
+  });
+
+  it('collapses when its only host lacks its strategy, unless another host has it', () => {
+    const { store, host } = scene(collapse());
+    expect(widths(host)).toEqual([240, 760]);
+    const lacks = new ContainerHost(store, SIDE, new Map());
+    expect(widths(host)).toEqual([0, 1000]);
+    const has = new ContainerHost(store, SIDE, REGISTRY);
+    expect(widths(host)).toEqual([240, 760]);
+    lacks.destroy();
+    store.setStrategy(SIDE, 'missing');
+    expect(widths(host)).toEqual([0, 1000]);
+    has.destroy();
+  });
+
+  it('keeps a flow child open, which CSS draws without a strategy', () => {
+    const { store, host } = scene(collapse());
+    store.setHints(SIDE, { render: 'flow' });
+    const side = new ContainerHost(store, SIDE, new Map());
+    expect(widths(host)).toEqual([240, 760]);
+    side.destroy();
   });
 });

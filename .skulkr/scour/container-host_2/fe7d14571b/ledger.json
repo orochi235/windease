@@ -196,6 +196,78 @@
    "at": "2026-12-18T20:45:56.501Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5992854000000001,
+   "minutes": 3.5560833333333335,
+   "at": "2026-12-26T07:17:15.671Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.49126609999999993,
+   "minutes": 2.5590333333333333,
+   "at": "2026-12-26T07:19:54.303Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5200268,
+   "minutes": 2.58365,
+   "at": "2026-12-26T07:22:37.849Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.7564134,
+   "minutes": 4.309216666666667,
+   "at": "2026-12-26T07:27:16.927Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.6801258,
+   "minutes": 3.3554833333333334,
+   "at": "2026-12-26T07:30:45.735Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5248305,
+   "minutes": 2.9561166666666665,
+   "at": "2026-12-26T07:33:46.879Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1663,8 +1735,14 @@
    "cause": "placement observers run between preflight and forced writes",
    "confidence": "sure",
    "recurs": "D52",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   },
    "carried": {
     "area": "container-host",
     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
@@ -1672,7 +1750,8 @@
     "sightings": [
      19
     ]
-   }
+   },
+   "firstOccasion": 19
   },
   {
    "id": "D64",
@@ -3574,6 +3653,317 @@
      15
     ]
    }
+  },
+  {
+   "id": "D137",
+   "claim": "A fill proposal for an indirectly affected resize-locked pane throws",
+   "where": "src/container-host/placement.ts:175 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "A custom strip affordance proposes `{ fill: true }` for a secondary pane that has `lock.resize` and is outside the affordance's `affects` list. The host recognizes size, share and span when refusing a locked secondary pane, so this proposal falls through to `assertPlacementPatch`, which recognizes fill and throws `LockedError`. The gesture should be refused cleanly just as it is for a size proposal to the same pane. The later forced write's lock recheck also omits fill.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "function",
+   "cause": "inconsistent classification of resize keys",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "A cell query mixes the published destination with an unpublished incoming pane",
+   "where": "src/container-host/state.ts:221 (incomingLayoutItem)",
+   "severity": "medium",
+   "scenario": "A throttled store holds an incoming pane's lifecycle publication. Before the dwell expires, patch its grid span from one column to two, then query the destination grid with `host.cellAt(point, paneId)`. The grid's resident items and configuration come from the published tree, but the incoming span comes from truth. Its cell query can reject or displace a resident using a two-column footprint while the published pane still has a one-column footprint. The query should project both the destination and the incoming pane from one store view.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/container-host/state.ts"
+   ],
+   "size": "function",
+   "cause": "incoming projection hardcodes truth",
+   "confidence": "sure",
+   "recurs": "D101",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "Grid span drags write placement without reporting a resize to the gesture",
+   "where": "src/container-host/placement.ts:239 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "Drag a grid span handle far enough to grow a one-column pane to two columns. The span patch lands and is recorded in the drag log, but the pane is missing from the dispatch's `written` set, which only receives size and share patches. `AffordanceHandle` therefore treats a span-only pointer step as having written nothing. In particular, releasing before the grid update paints can miss the final-resize signal the React path derives from a write. Controlled span proposals have the same omission in `deliverNotices`.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "write tracking omits span",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Mounting a nested host can leave the outer row using pre-mount size limits",
+   "where": "src/container-host/wire.ts:38 (wire)",
+   "severity": "medium",
+   "scenario": "Cache an outer strip's layout while its inner strip has no host and contributes a pane with a large `minSize`. Then attach the inner host with an `includeChild` filter that excludes that pane, as a mounted view can do without altering the store. Derived limits now use the new filter, but registering the host only asks the outer host to recheck collapse. With no collapse policy it does nothing, so the outer layout retains the old minimum and seam travel until an unrelated invalidation.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "nested host attachment invalidates collapse alone",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "Nested strategies can read hints the outer cache never invalidates for, leaving the outer layout stale",
+   "where": "src/container-host/wire.ts:208 (wire)",
+   "severity": "medium",
+   "scenario": "A custom nested strategy's pure `limits` hook uses a child's `preferredSize.w` as the width floor for a displayed widget. Cache its enclosing strip's layout, then update that preferred width with `store.setHints`. The changed widget is a grandchild of the outer host, and the hints event only checks nested dependencies for render, minSize, maxSize and turn. The outer strip keeps the previous floor even though a fresh layout would use the new width.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "descendant hint invalidation assumes built-in limit inputs",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "A throttle publication listener can read the layout from before the publication",
+   "where": "src/container-host/wire.ts:172 (wire)",
+   "severity": "medium",
+   "scenario": "Hide a visible strip pane under a lifecycle dwell, then read the host's layout while the pane is still published as visible. When the dwell expires, a `throttle.published` listener sees the pane as hidden in `store.published`, but `host.layout()` still includes its old rectangle. The change handler only sets `publishedChild`, and the subscriber that consumes it runs after event delivery. The layout should reflect the already published record inside that listener.",
+   "size": "function",
+   "cause": "cache invalidation deferred until subscribers run",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "An affordance hook can commit its reorder while silently losing its placement proposal",
+   "where": "src/container-host/strategy-calls.ts:296 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A custom click affordance calls the supplied `store.reorderInParent` to move a pane to the front and returns a patch to give that same pane its new explicit coordinates. The hook is allowed to reorder through the supplied store. The reorder replaces `childOrder`, so the freshness check rejects the returned patch against the pre-hook array. The outer mutation still commits the reorder by itself. A strategy that produces both changes in one dispatch should apply both together.",
+   "size": "function",
+   "cause": "post-hook freshness check uses the pre-hook child order",
+   "confidence": "sure",
+   "recurs": "D123",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20
+    ]
+   },
+   "fix": [
+    "src/container-host/placement.ts"
+   ]
+  },
+  {
+   "id": "D144",
+   "claim": "Placement controls can retain callbacks after their host is destroyed",
+   "where": "src/container-host/placement.ts:59 (registerPlacementControl)",
+   "severity": "low",
+   "scenario": "Keep a host reference in an asynchronous UI task, destroy the host during unmount, then let the task finish registering its child's placement control. The registration adds the callback to the destroyed host's map after teardown has cleared it. The dead host retains the callback and anything it captures until the caller explicitly releases it or the host is collected.",
+   "size": "line",
+   "cause": "registration lacks a destroyed-host guard",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "The source host can retain a departed pane's final content measurement",
+   "where": "src/container-host/wire.ts:102 (removeBinding)",
+   "severity": "medium",
+   "scenario": "In a headless host on a throttled store, move a content-sized pane to another container. Before the move publishes, report a new measurement through the source host's setNaturalSize while that host still draws the pane. Publication takes the pane away, but cleanup compares the latest size object with the one captured when truth moved and skips deletion. The old host retains a measurement for a pane it no longer draws, and can keep one per departed pane.",
+   "size": "function",
+   "cause": "measurement value identity used as binding identity",
+   "confidence": "sure",
+   "recurs": "D128",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "A dispatch from a store listener can skip the atomic placement handoff",
+   "where": "src/container-host/strategy-calls.ts:406 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Dispatch a desktop title drag with a locked neighbor that needs a cascade hold from a node.metaChanged listener. Register a placement owner in the drag's node.placementChanged observer. Both atomic writes land, but the response's events are queued behind the listener, so the direct handoff searches for the owner before the observer runs. The same drag outside a listener hands the committed placement to the newly registered owner.",
+   "size": "line",
+   "cause": "handoff checks open transaction but bypasses the active delivery queue",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A nested filter can change the group's size floor without invalidating the outer layout",
+   "where": "src/container-host/wire.ts:127 (wire)",
+   "severity": "medium",
+   "scenario": "Put a stack in an outer strip and filter its tabs by focus in a separate branch, as in the cross-branch filter pattern exercised by container-host.test.ts. Give the two tabs different minimum widths. When focus switches, the stack's own filter invalidates its layout, but the outer strip sees no changed container, child, or local filter result. The displayed outer placement keeps the prior minimum width while live seam dispatch recomputes the new minimum.",
+   "fix": [
+    "src/container-host/state.ts"
+   ],
+   "size": "design",
+   "cause": "ancestor caches do not track nested child admission",
+   "confidence": "sure",
+   "recurs": "D117",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "Flowed page navigation drops the pointer used to lay out the pages",
+   "where": "src/container-host/strategy-calls.ts:429 (command)",
+   "severity": "low",
+   "scenario": "Wrap a pointer-aware strategy in a flowed pager. For example, let it reserve half the row for hover details and withhold overflow while the pointer is over the row. Two panes that fit on one page without the pointer now occupy two pages, and the pager draws the second page button. A headless shortcut using `host.command({ type: 'next' })` while the pointer is there still clamps to the first page. The pager's command repaginates without a pointer, while its layout paginates with the host's pointer.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout/page/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "command context drops the layout pointer",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "A landing hook that updates config loses its returned strategy state",
+   "where": "src/container-host/strategy-calls.ts:490 (land)",
+   "severity": "medium",
+   "scenario": "A custom strategy's landing hook records the arriving pane as active with updateContainerConfig, as in src/layout/wrapper-forwarding.test.ts, and also returns new strategy state with the pane's initial placement. Move a pane into the mounted container. The config write replaces the config object, so the host's isCurrent check discards the returned state even though the same strategy is still installed. The active selection lands without the state that gives the pane its placement.",
+   "size": "function",
+   "cause": "config identity is treated as strategy installation identity after a hook allowed to write config",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3829,7 +4219,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "27f053f0bc7e602ef6b3157bce9c1760f15498b7",
+ "reviewAt": "746ecea99fe26ab47b6e6e56caba741cf5004a71",
  "drifts": [
   {
    "after": 0,
@@ -3848,6 +4238,12 @@
    "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "to": "cb151cb3d6c4088c072430a206c8217705a8aecc",
    "kept": 0.995
+  },
+  {
+   "after": 17,
+   "from": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "to": "746ecea99fe26ab47b6e6e56caba741cf5004a71",
+   "kept": 0.976
   }
  ],
  "lines": 1113,
@@ -3871,6 +4267,13 @@
    "after": 11,
    "from": "26c2ce88de32ef8feab4706c95bcd6de8f9e7075",
    "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
+   "changed": true
+  },
+  {
+   "run": 355,
+   "after": 17,
+   "from": "27f053f0bc7e602ef6b3157bce9c1760f15498b7",
+   "to": "29c0a37f983938d5d920616894d64c3eff16d588",
    "changed": true
   }
  ],
@@ -3910,6 +4313,15 @@
    "from": "cb151cb3d6c4088c072430a206c8217705a8aecc",
    "to": "27f053f0bc7e602ef6b3157bce9c1760f15498b7",
    "changed": true
+  },
+  {
+   "id": "D128",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "to": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "changed": false
   }
  ]
 }

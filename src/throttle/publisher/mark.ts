@@ -2,10 +2,10 @@ import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
-import { notifyDeadline, schedule } from './flush.js';
+import { schedule } from './flush.js';
 import { eligibleAt, emitPending, focusGate } from './gate.js';
 import { linkedEntries, updateFocusEpisode } from './globals.js';
-import type { DirtyEntry, PublisherState } from './state.js';
+import { type DirtyEntry, notifyDeadline, type PublisherState } from './state.js';
 
 /**
  * What is currently being withheld for `id`, or `null` if nothing is —
@@ -36,7 +36,7 @@ export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null 
 
 /**
  * Only a dwell-gated FSM transition restarts the debounce clock
- * (`touched`). A call with no `machine` tag — or one whose machine has no
+ * (`touched`). A call with no machines — or whose machines have no
  * configured dwell — still marks the node dirty (so it publishes on the
  * usual window/dwell schedule) but must NOT push the deadline out, or a
  * dwelling node fed a steady stream of ordinary field writes (activity,
@@ -47,7 +47,7 @@ export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null 
 export function markDirty(
   s: PublisherState,
   id: NodeId,
-  opts?: { machine?: MachineName; bypass?: boolean },
+  opts?: { machines?: readonly MachineName[]; bypass?: boolean },
   deferred = false,
 ): DirtyEntry | undefined {
   let created: DirtyEntry | undefined;
@@ -58,33 +58,20 @@ export function markDirty(
       s.registrationOrder?.set(id, s.nextRegistration++);
     }
     const now = s.clock.now();
-    const dwellForMachine = opts?.machine ? (s.policy?.dwell?.[opts.machine] ?? 0) : 0;
-    const restartsDebounce = dwellForMachine > 0;
-    const existing = dirty.get(id);
-    if (existing) {
-      existing.coalesced++;
-      if (restartsDebounce) existing.touched = now;
-      // A node dwells for the longest gate that applies to it. The
-      // `?? null` here is unreachable: `dwellForMachine > 0` is only
-      // true when `opts.machine` produced it, so `opts?.machine` is
-      // always set on this branch — `machine` never gets cleared by a
-      // winning dwell.
-      if (dwellForMachine > existing.dwellMs) {
-        existing.dwellMs = dwellForMachine;
-        existing.machine = opts?.machine ?? null;
-      }
-      if (opts?.bypass) existing.bypass = true;
-    } else {
-      const entry: DirtyEntry = {
+    const machines = opts?.machines ?? [];
+    let entry = dirty.get(id);
+    if (entry) entry.coalesced++;
+    else {
+      entry = {
         id,
         since: now,
         notifyAt: notifyDeadline(s, now),
         pendingAnnounced: false,
         touched: now,
-        dwellMs: dwellForMachine,
-        // Same invariant as above: dwellForMachine > 0 implies opts.machine is set.
-        machine: dwellForMachine > 0 ? (opts?.machine ?? null) : null,
-        bypass: opts?.bypass ?? false,
+        dwellMs: 0,
+        unfocused: { touched: now, dwellMs: 0 },
+        machine: null,
+        bypass: false,
         coalesced: 0,
       };
       dirty.set(id, entry);
@@ -93,8 +80,22 @@ export function markDirty(
       // when additional changes join.
       trace(
         'throttle',
-        `pending: ${id} withheld from ${now} (mark: ${opts?.machine ?? 'untagged'}${opts?.bypass ? ', bypass' : ''})`,
+        `pending: ${id} withheld from ${now} (mark: ${machines.join('+') || 'untagged'}${opts?.bypass ? ', bypass' : ''})`,
       );
+    }
+    if (opts?.bypass) entry.bypass = true;
+    for (const machine of machines) {
+      const dwellMs = s.policy?.dwell?.[machine] ?? 0;
+      if (dwellMs === 0) continue;
+      // A node dwells for the longest gate that applies to it.
+      entry.touched = now;
+      if (dwellMs > entry.dwellMs) {
+        entry.dwellMs = dwellMs;
+        entry.machine = machine;
+      }
+      if (machine === 'focus') continue;
+      entry.unfocused.touched = now;
+      entry.unfocused.dwellMs = Math.max(entry.unfocused.dwellMs, dwellMs);
     }
   }
   schedule(s, !deferred);
@@ -147,8 +148,7 @@ export function commitChanges(
 ): void {
   const episodes: DirtyEntry[] = [];
   for (const { id, bypass, machines } of changes) {
-    const machine = slowest(s, machines);
-    const episode = markDirty(s, id, machine ? { bypass, machine } : { bypass }, true);
+    const episode = markDirty(s, id, { bypass, machines }, true);
     if (episode) episodes.push(episode);
   }
   for (const { ids, registers } of links) {
@@ -162,15 +162,6 @@ export function commitChanges(
   s.batchEpisodeEvents(() => {
     for (const episode of episodes) emitPending(s, episode);
   });
-}
-
-/** The machine that holds a node back longest. */
-function slowest(s: PublisherState, machines: readonly MachineName[]): MachineName | undefined {
-  const dwell = (name: MachineName) => s.policy?.dwell?.[name] ?? 0;
-  return machines.reduce<MachineName | undefined>(
-    (worst, name) => (worst === undefined || dwell(name) > dwell(worst) ? name : worst),
-    undefined,
-  );
 }
 
 export function markGlobalsDirty(s: PublisherState): void {

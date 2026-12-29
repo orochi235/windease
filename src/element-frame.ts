@@ -1,4 +1,4 @@
-import type { PlacedRect, Rect } from './layout-types.js';
+import type { PlacedRect, Rect, Size } from './layout-types.js';
 import {
   type LayoutDelta,
   type LayoutPoint,
@@ -10,8 +10,7 @@ import {
 } from './space.js';
 import { type AxisScale, toLayoutDelta, toLocalPoint } from './view.js';
 import {
-  borderBoxSize,
-  clientInsets,
+  clientArea,
   composedParent,
   cssBoxTransform,
   type ElementTransform,
@@ -22,8 +21,7 @@ import {
   type LinearTransform,
   linearTransform,
   measuredScale,
-  SVG_NS,
-  svgBounds,
+  ownBox,
   svgTransform,
   transformedBounds,
   transformedPlacementBounds,
@@ -62,9 +60,26 @@ export function scrollOffset(el: Element): ScrollOffset {
   return { x: el.scrollLeft ?? 0, y: el.scrollTop ?? 0 } as ScrollOffset;
 }
 
+/** The size of the frame an element's content scrolls in, or null where it has none to
+ *  report: hidden, or not laid out at all. */
+export function scrollClip(el: Element): Size | null {
+  const { clientWidth: w, clientHeight: h } = el;
+  return w > 0 && h > 0 ? { w, h } : null;
+}
+
 /** An element's border box on screen. */
 export function screenBox(el: Element): ScreenRect {
   return boxOf(el.getBoundingClientRect());
+}
+
+/** The box on screen of an element, or of the text in a text node. */
+export function nodeBox(node: Node): ScreenRect {
+  if (node.nodeType === 1) return screenBox(node as Element);
+  const range = node.ownerDocument?.createRange();
+  range?.selectNodeContents(node);
+  // jsdom has ranges but does not measure them.
+  const box = range?.getBoundingClientRect?.();
+  return box ? boxOf(box) : onScreen({ x: 0, y: 0, z: 0, w: 0, h: 0 });
 }
 
 function boxOf({ left: x, top: y, right, bottom, width, height }: DOMRect): ScreenRect {
@@ -80,17 +95,17 @@ function layoutOrigin(
   return { x: scale.x < 0 ? rect.right : rect.left, y: scale.y < 0 ? rect.bottom : rect.top };
 }
 
-/** Screen bounds of the box inside the border and scrollbars. `frame` maps the
- *  border box's own CSS pixels onto the screen. */
-function clientBox(el: Element, frame: ElementTransform): ScreenRect {
-  const { clientLeft = 0, clientTop = 0, clientWidth = 0, clientHeight = 0 } = el;
-  const { x, y, w, h } = transformedBounds(frame, {
-    x: clientLeft,
-    y: clientTop,
-    w: clientWidth,
-    h: clientHeight,
-  });
+/** Screen bounds of `area`, a box in the border box's own CSS pixels, which `frame` maps. */
+function clientBox(area: ReturnType<typeof clientArea>, frame: ElementTransform): ScreenRect {
+  const { x, y, w, h } = transformedBounds(frame, area);
   return onScreen({ x: frame.x + x, y: frame.y + y, z: 0, w, h });
+}
+
+/** The scale an SVG's own transform draws at, by the length its turned axes come out at. */
+function svgScale({ a, b, c, d }: ElementTransform): AxisScale {
+  return b === 0 && c === 0
+    ? { x: a || 1, y: d || 1 }
+    : { x: Math.hypot(a, b) || 1, y: Math.hypot(c, d) || 1 };
 }
 
 export function elementFrame(el: Element): ElementFrame {
@@ -99,8 +114,9 @@ export function elementFrame(el: Element): ElementFrame {
   const svg = svgTransform(el);
   const frame = svg ?? cssBoxTransform(el, outer, matrix);
   const inverse = inverseFrame(frame);
-  const scale = measuredScale(el, svg ? undefined : matrix, outer);
-  const inset = svg ? { x: 0, y: 0 } : clientInsets(el);
+  const scale = svg ? svgScale(svg) : measuredScale(el, matrix, outer);
+  const area = clientArea(el);
+  const inset = svg ? { x: 0, y: 0 } : area;
   const scroll = scrollOffset(el);
   // From the border box's own origin to the origin of its scrolled content.
   const offset = { x: scroll.x - inset.x, y: scroll.y - inset.y };
@@ -120,7 +136,7 @@ export function elementFrame(el: Element): ElementFrame {
 
   return {
     box,
-    client: clientBox(el, svg ? cssBoxTransform(el, outer, matrix) : frame),
+    client: clientBox(area, svg ? cssBoxTransform(el, outer, matrix) : frame),
     scale,
     origin: onScreen({ x: frame.x, y: frame.y }),
     scroll,
@@ -189,11 +205,7 @@ export function elementFrame(el: Element): ElementFrame {
       const center = toLayout(
         onScreen({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }),
       );
-      const viewport = child.namespaceURI === SVG_NS && child.localName === 'svg';
-      const native = viewport ? undefined : svgTransform(child);
-      const bounds = native ? svgBounds(child) : undefined;
-      const size = bounds ? { w: bounds.width, h: bounds.height } : borderBoxSize(child);
-      const node = bounds && native ? native : cssBoxTransform(child, rect);
+      const { frame: node, size } = ownBox(child, rect);
       const { w, h } = transformedBounds(
         {
           a: inverse.a * node.a + inverse.c * node.b,
@@ -201,7 +213,7 @@ export function elementFrame(el: Element): ElementFrame {
           c: inverse.a * node.c + inverse.c * node.d,
           d: inverse.b * node.c + inverse.d * node.d,
         },
-        { x: 0, y: 0, ...size },
+        { x: 0, y: 0, ...size() },
       );
       return { x: center.x - w / 2, y: center.y - h / 2, z: 0, w, h };
     },

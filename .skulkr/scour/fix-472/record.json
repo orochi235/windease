@@ -1,0 +1,258 @@
+{
+ "run": 472,
+ "areas": [
+  {
+   "area": "tear",
+   "ledgerCommit": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
+     "defects": [
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/tear/wrap.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": true,
+       "files": [
+        "src/tear/float.ts",
+        "src/layout-types.ts",
+        "src/layout/warp/compose.ts",
+        "src/layout/page/strategy.ts",
+        "src/tear/wrap.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": true,
+       "files": [
+        "src/tear/float.ts",
+        "src/layout/desktop/strategy.ts",
+        "src/layout/page/strategy.ts",
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts",
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts",
+        "src/layout/float-size-record.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": true,
+       "files": [
+        "src/tear/wrap.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/tear/wrap.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/tear/wrap.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/tear/dock.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/tear/hosts.ts",
+        "src/tear/departure.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/tear/metadata.ts",
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "- [D21] A dock that gives back only the preferred size skips the resize lock (scour): fixed 14fe24c4",
+       "sha": "14fe24c4"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "- [D16] A tear writes the old strategy's state into its replacement (scour): fixed 68535cb1. It now throws `float-strategy-replaced` and rolls back.",
+       "sha": "68535cb1"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "- [D17] An unsized transfer into a warp is positioned by the zoomed size (scour): fixed c54e93fb",
+       "sha": "c54e93fb"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "- [D20] Docking out of a wrapped desktop keeps the zoom size (scour): fixed c54e93fb",
+       "sha": "c54e93fb"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "- [D28] Refloating or docking out of a desktop inside a wrapper carries the zoom size (scour): fixed c54e93fb",
+       "sha": "c54e93fb"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "- [D19] Pruning the source loses a caller-supplied measurement (scour): fixed 4f4b4506",
+       "sha": "4f4b4506"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "- [D29] A float hook erases a fixed size it never wrote (scour): fixed 46334fd4. As the ruling accepts, a hook-written size in an older snapshot has no record, so it stays on the pane after a dock; the changelog says so.",
+       "sha": "46334fd4"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "- [D18] Wrapping a floating pane changes the width of its slot (scour): fixed e3c3f5bd",
+       "sha": "e3c3f5bd"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "- [D27] Slot replacement discards a placement-only float hook's answer (scour): fixed 6da7c1a5",
+       "sha": "6da7c1a5"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "- [D31] A wrapper around a zoomed window stays large after unzooming (scour): fixed d7a99793",
+       "sha": "d7a99793"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "- [D25] A headless transfer leaves panes attached to a departed snap target (scour): fixed be281cf8",
+       "sha": "be281cf8"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "- [D23] `dockNode` cannot dock a pane in place into its own container's stack (scour): fixed f09b38e2",
+       "sha": "f09b38e2"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "- [D24] Docking seeds float state from a host that never drew the container (scour): fixed cbd0d21a",
+       "sha": "cbd0d21a"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "- [D22] A second drag discards the first drag's measurement preference (scour): fixed 10459335",
+       "sha": "10459335"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "- [D30] Mounting a host hides headless measurements before its first reading (scour): fixed d3cdf5bc",
+       "sha": "d3cdf5bc"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "- [D26] Wrapping an authored desktop icon erases its coordinates (scour): fixed caa15a6a. This also covers the outer-only desktop check in `src/dnd/DragEngine/tree.ts` that D28 mentioned.",
+       "sha": "caa15a6a"
+      }
+     ],
+     "commits": 14,
+     "branch": "scour472-tear-b1",
+     "verify": {
+      "ok": true,
+      "files": 26,
+      "testFiles": {
+       "failed": 0,
+       "passed": 253,
+       "total": 253
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 6.1260592,
+     "minutes": 40.96625
+    }
+   ]
+  }
+ ],
+ "commit": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
+ "on": "main",
+ "started": "2026-12-28T04:05:16.786Z"
+}

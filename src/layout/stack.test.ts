@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
 import { stackStrategy } from './stack.js';
+import { stripStrategy } from './strip/index.js';
 
 const items: LayoutItem[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 const container = { w: 400, h: 300 };
@@ -84,4 +85,39 @@ describe('stackStrategy', () => {
       'zoom',
     ]);
   });
+});
+
+it.each(['top', 'bottom', 'left', 'right'])(
+  'reserves the entire stacked tab band on the %s',
+  (side) => {
+    const options = { side, tabs: 'stacked', tabSize: 12, padding: 2 };
+    const key = side === 'top' || side === 'bottom' ? 'h' : 'w';
+    expect(stackStrategy.limits?.({ items, options })).toEqual({ min: { [key]: 40 } });
+    expect(stackStrategy.limits?.({ items: [], options })).toBeUndefined();
+  },
+);
+
+it('keeps a collapsed tab’s body floor because stack gives it the full body', () => {
+  const tab = { id: 'nested', collapse: { extent: 24 }, hints: { minSize: { w: 0, h: 80 } } };
+  expect(stackStrategy.limits?.({ items: [tab], options: { headerSize: 32 } })).toEqual({
+    min: { h: 112 },
+  });
+});
+
+it('stops a vertical strip seam at the tab band', () => {
+  const limits = stackStrategy.limits?.({ items, options: { headerSize: 32 } });
+  const result = stripStrategy.layout({
+    items: [
+      {
+        id: 'stack',
+        hints: { minSize: { w: 0, h: limits?.min?.h ?? 0 } },
+        placement: { size: { h: 80 } },
+      },
+      { id: 'other' },
+    ],
+    container,
+    options: { axis: 'y', resizeMode: 'neighbor' },
+    state: undefined,
+  });
+  expect(result.affordances[0]?.bounds?.valueMin).toBe(32);
 });

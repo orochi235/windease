@@ -4,8 +4,8 @@ Repeated blind reviews of the area `focus` (12 files, 470 lines) at the frozen c
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D230 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.29. `skulkr scour report focus` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D242 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr ledger report focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -88,6 +88,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  71 | codex  |        5 |   2 |      236 | 135 |  46 |      431.3 |  195.3 |    31.1% | $0.56 |    $0.15 |     2.8 |
 |  72 | codex  |        4 |   1 |      237 | 135 |  46 |      432.3 |  195.3 |    30.8% | $0.42 |    $0.16 |     1.7 |
 |  73 | codex  |        4 |   1 |      238 | 136 |  46 |      436.3 |  198.3 |    30.8% | $0.47 |    $0.16 |     1.8 |
+|  74 | codex  |        7 |   7 |      245 | 143 |  46 |      464.3 |  219.3 |    31.9% | $0.65 |    $0.16 |     3.5 |
+|  75 | codex  |        4 |   1 |      246 | 141 |  49 |      446.2 |  200.2 |    31.1% | $0.57 |    $0.16 |     2.8 |
+|  76 | codex  |        6 |   2 |      248 | 142 |  47 |      459.7 |  211.7 |    30.9% | $0.70 |    $0.16 |     3.4 |
+|  77 | codex  |        7 |   3 |      251 | 143 |  49 |      457.0 |  206.0 |    30.7% | $0.60 |    $0.16 |     3.2 |
+|  78 | codex  |        7 |   4 |      255 | 146 |  49 |      469.7 |  214.7 |    30.9% | $0.74 |    $0.16 |     4.1 |
 
 ## Estimates
 
@@ -96,7 +101,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        73 |      238 |       73.0 |  198.3 |    30.8% |       – |
+| codex       | Chao2     |         5 |       17 |       30.3 |   13.3 |    28.1% |       – |
+| all sources | Chao2     |        78 |      255 |       78.0 |  214.7 |    30.9% |       – |
 
 ## Defects
 
@@ -345,3 +351,20 @@ Each source's column counts the occasions that found the defect.
 | D239 | Partial geometry currency disables the announcement fallback for every pane                                                                                     | src/focus/revealed.ts:77 (undrawnGeometry)                                                                        |    71 |     1 | medium   |
 | D240 | A late-mounted view can take over arrow navigation for a different view                                                                                         | src/focus/resolve.ts:134 (builtinResolve)                                                                         |    72 |     1 | medium   |
 | D241 | A nested desktop's focus-raise setting also raises panes outside that desktop                                                                                   | src/focus/arrangement.ts:74 (raiseModeFor)                                                                        |    73 |     1 | medium   |
+| D242 | A reorder announcement can compare against a before-placement that never existed                                                                                | src/focus/announcer.ts:142 (bindAnnouncer)                                                                        |    74 |     5 | medium   |
+| D243 | Geometry explicitly marked stale can remove a visible peer from a reorder announcement                                                                          | src/focus/announced-order.ts:69 (reorderedPeers)                                                                  |    74 |     1 | medium   |
+| D244 | A stale ancestor rectangle can block navigation to a measured child                                                                                             | src/focus/navigable.ts:77 (canNavigateWithin)                                                                     |    74 |     2 | medium   |
+| D245 | Moving the focused pane into a destination expanded by a placement patch can suppress the move announcement                                                     | src/focus/revealed.ts:65 (rearrangedIntoView)                                                                     |    74 |     4 | medium   |
+| D246 | Removing one of two child hosts can leave an empty pane expanded                                                                                                | src/focus/strategy-visibility.ts:106 (registerFocusStrategies)                                                    |    74 |     2 | medium   |
+| D247 | Paging an inner desktop stops its ranked windows from raising                                                                                                   | src/focus/arrangement.ts:34 (ranksIcons)                                                                          |    74 |     3 | medium   |
+| D248 | A tab shown by one host cannot be selected if the newer host filters it out                                                                                     | src/focus/arrangement.ts:251 (includesTab)                                                                        |    74 |     1 | medium   |
+| D249 | Store-registered pagers lose their visibility veto in keyboard navigation, so panes the pager withholds can be admitted                                         | src/focus/strategy-visibility.ts:331 (hasCurrentFocusLayout)                                                      |    75 |     3 | medium   |
+| D250 | A reorder announcement counts a newly admitted peer in the position and total even though current geometry marks that peer unplaced                             | src/focus/announced-order.ts:100 (reorderedPeers)                                                                 |    76 |     2 | medium   |
+| D251 | A transaction that closes the focused pane and adds a replacement announces that nothing is left to focus                                                       | src/focus/announcer.ts:157 (bindAnnouncer)                                                                        |    76 |     1 | medium   |
+| D252 | A strategy change loses the old headless layout when comparing a return move                                                                                    | src/focus/announcer.ts:202 (bindAnnouncer)                                                                        |    77 |     1 | medium   |
+| D253 | Move announcements discard the layout host's active drag when judging collapsed geometry                                                                        | src/focus/announced-order.ts:45 (reachableArrivals)                                                               |    77 |     1 | medium   |
+| D254 | Focus succession rejects a promoted survivor based on a wrapper that is about to disappear                                                                      | src/focus/successor.ts:61 (isShownSuccessor)                                                                      |    77 |     1 | low      |
+| D255 | An attached host with no matching strategy keeps its parent dock from collapsing                                                                                | src/focus/strategy-visibility.ts:127 (reachesLayout)                                                              |    78 |     1 | low      |
+| D256 | A peer in an expanded destination is omitted from the move announcement                                                                                         | src/focus/revealed.ts:103 (undrawnGeometry)                                                                       |    78 |     1 | medium   |
+| D257 | A round-trip move that crosses a hidden sibling announces a visible position that has not changed                                                               | src/focus/announcer.ts:191 (bindAnnouncer)                                                                        |    78 |     1 | low      |
+| D258 | Changing a headless dock's child filter leaves its parent host's collapse layout cached and stale                                                               | src/focus/strategy-visibility.ts:175 (noteHeadlessStrategy)                                                       |    78 |     1 | medium   |

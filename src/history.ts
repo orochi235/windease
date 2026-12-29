@@ -1,4 +1,5 @@
 import { changeStands, runSynchronous, WindeaseError } from './errors.js';
+import { sameLeaf } from './same-config.js';
 import type { SynchronousCallback } from './store/core.js';
 import { trace } from './trace.js';
 
@@ -14,6 +15,19 @@ export interface HistoryControllerOptions<TSnapshot = unknown> {
 
 const DEFAULT_CAPACITY = 100;
 
+/** The bytes a buffer or a view over one holds, or undefined for anything else. */
+function bytesOf(value: object): Uint8Array | undefined {
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value))
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  return undefined;
+}
+
+function sameBytes(first: Uint8Array, second: Uint8Array): boolean {
+  return first.length === second.length && first.every((byte, i) => byte === second[i]);
+}
+
+/** Compares every kind of data `structuredClone` copies, since `serialize` clones each time. */
 function sameTransactionSnapshot(
   first: unknown,
   second: unknown,
@@ -23,8 +37,19 @@ function sameTransactionSnapshot(
   if (typeof first !== 'object' || !first || typeof second !== 'object' || !second) return false;
   const prototype = Object.getPrototypeOf(first);
   if (prototype !== Object.getPrototypeOf(second)) return false;
+  const leaf = sameLeaf(first, second);
+  if (leaf !== undefined) return leaf;
+  const bytes = bytesOf(first);
+  if (bytes) {
+    const other = bytesOf(second);
+    return !!other && sameBytes(bytes, other);
+  }
+  const collection = first instanceof Map || first instanceof Set;
   if (Array.isArray(first)) {
     if (!Array.isArray(second) || first.length !== second.length) return false;
+  } else if (collection) {
+    if (!(second instanceof Map || second instanceof Set) || first.size !== second.size)
+      return false;
   } else if (prototype !== Object.prototype && prototype !== null) {
     return false;
   }
@@ -35,6 +60,7 @@ function sameTransactionSnapshot(
     seen.set(first, compared);
   }
   compared.add(second);
+  if (collection) return sameTransactionSnapshot([...first], [...(second as typeof first)], seen);
   const keys = Reflect.ownKeys(first);
   if (keys.length !== Reflect.ownKeys(second).length) return false;
   return keys.every((key) => {

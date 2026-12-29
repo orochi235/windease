@@ -293,7 +293,7 @@ export function usePublishGeometry(
         }
         const nextAncestors = new Set<Element>();
         for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
-          mutations?.observe(parent, { attributes: true });
+          mutations?.observe(parent, { attributes: true, childList: true });
           if (measuresOrigin) nextAncestors.add(parent);
         }
         // Observing an element again reports its size again, which would

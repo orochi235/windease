@@ -1,4 +1,12 @@
-import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from 'react';
 import {
   type ContainerHost,
   type FitMode,
@@ -12,11 +20,16 @@ import { bindingElement, type ElementInput } from '../../view-dom.js';
 
 export const noBinding = () => () => {};
 
-export const viewportHosts = new WeakMap<EventTarget, Map<NodeId, ContainerHost>>();
+/** The hosts laying panes out in each box, by the container they lay out. */
+export const layoutBoxHosts = new WeakMap<EventTarget, Map<NodeId, ContainerHost>>();
+
+/** The host behind each `registerPlacementControl` a layout hands out, which names the view
+ *  that drew a `LayoutScope` carrying it. */
+export const scopeHosts = new WeakMap<object, ContainerHost>();
 
 export function layoutHostInPath(path: readonly EventTarget[], parentId: NodeId) {
   for (const element of path) {
-    const host = viewportHosts.get(element)?.get(parentId);
+    const host = layoutBoxHosts.get(element)?.get(parentId);
     if (host) return host;
   }
 }
@@ -25,7 +38,11 @@ export function layoutHostInPath(path: readonly EventTarget[], parentId: NodeId)
  * Keep `bind` attached to whatever element `ref` holds after each commit. An
  * effect keyed on the ref object would never see the element behind it
  * replaced, and would leave the binding on a detached node. Re-binds only
- * when the element or `bind` itself changes; `null` binds nothing.
+ * when the element or `bind` itself changes, so a fresh wrapper around the same
+ * element keeps its binding; `null` binds nothing.
+ *
+ * React attaches an enclosing element's ref after its children's layout effects, so
+ * the ref is read again once the whole commit is attached.
  */
 export function useElementBinding(
   ref: ElementInput,
@@ -34,14 +51,16 @@ export function useElementBinding(
   const bound = useRef<{
     el: Element;
     bind: (el: Element) => () => void;
-    ref: ElementInput;
     off: () => void;
   } | null>(null);
+  const latest = useRef(ref);
+  const rebind = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
+    latest.current = ref;
     const update = () => {
-      const el = bind ? bindingElement(ref) : null;
+      const el = bind ? bindingElement(latest.current) : null;
       const cur = bound.current;
-      if (cur && cur.el === el && cur.bind === bind && cur.ref === ref) return;
+      if (cur && cur.el === el && cur.bind === bind) return;
       cur?.off();
       bound.current = null;
       if (!el || !bind) return;
@@ -50,7 +69,6 @@ export function useElementBinding(
       const connection = {
         el,
         bind,
-        ref,
         off: () => {
           observer?.disconnect();
           off();
@@ -67,15 +85,41 @@ export function useElementBinding(
       // supplied the ref did not render the replacement itself.
       observer?.observe(el);
     };
+    rebind.current = update;
     update();
   });
+  useEffect(() => rebind.current?.());
   useLayoutEffect(
     () => () => {
+      rebind.current = null;
       bound.current?.off();
       bound.current = null;
     },
     [],
   );
+}
+
+/**
+ * The element `input` holds, or null for a prop left out, null, or a ref with nothing
+ * attached. Renders again when what is attached is no longer what the render read, so
+ * everything a render derives from the element switches together.
+ */
+export function useAttachedElement(input: ElementInput | undefined): Element | null {
+  const el = bindingElement(input);
+  const latest = useRef({ input, el });
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
+  useLayoutEffect(() => {
+    latest.current = { input, el };
+  });
+  const watch = useCallback(() => {
+    const check = () => {
+      if (bindingElement(latest.current.input) !== latest.current.el) refresh();
+    };
+    check();
+    return check;
+  }, []);
+  useElementBinding(input ?? null, watch);
+  return el;
 }
 
 /**

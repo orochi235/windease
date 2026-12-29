@@ -17,7 +17,7 @@ export { dockedWrapperHints, dockPlacementFor, dockPreferredSize } from './tear/
 export type { FloatInput } from './tear/types.js';
 export {
   assertFloatWrapPlacement,
+  floatSlotIn,
   prepareFloatSlot,
   prepareWrapDock,
-  recordedFloatSize,
 } from './tear/wrap.js';

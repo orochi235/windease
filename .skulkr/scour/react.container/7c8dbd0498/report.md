@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.container` (6 files, 1347 lines) at th
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.27. `skulkr scour report react.container` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.40, or 40 occasions have run.
+Stopped: D153 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.52. `skulkr scour report react.container` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -63,6 +63,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  46 | codex  |        4 |   3 |      148 |  94 |  23 |      335.9 |  187.9 |    37.2% | $0.51 |    $0.17 |     7.5 |
 |  47 | codex  |        4 |   2 |      150 |  94 |  25 |      323.0 |  173.0 |    36.6% | $0.59 |    $0.17 |     5.2 |
 |  48 | codex  |        4 |   0 |      150 |  91 |  28 |      294.8 |  144.8 |    34.8% | $0.47 |    $0.18 |     4.0 |
+|  49 | codex  |        6 |   6 |      156 |  97 |  28 |      320.6 |  164.6 |    36.3% | $0.41 |    $0.17 |     2.1 |
+|  50 | codex  |        7 |   4 |      160 |  98 |  31 |      311.8 |  151.8 |    35.7% | $0.55 |    $0.17 |     2.8 |
+|  51 | codex  |        6 |   2 |      162 |  97 |  33 |      301.8 |  139.8 |    34.5% | $0.45 |    $0.17 |     2.4 |
+|  52 | codex  |        4 |   0 |      162 |  96 |  31 |      307.8 |  145.8 |    33.7% | $0.43 |    $0.17 |     2.1 |
+|  53 | codex  |        7 |   1 |      163 |  95 |  32 |      301.4 |  138.4 |    32.6% | $0.46 |    $0.18 |     2.3 |
+|  54 | codex  |        5 |   0 |      163 |  95 |  31 |      305.9 |  142.9 |    32.0% | $0.50 |    $0.18 |     2.2 |
 
 ## Estimates
 
@@ -71,7 +77,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        48 |      150 |       48.0 |  144.8 |    34.8% |       – |
+| codex       | Chao2     |         6 |       13 |       15.2 |    2.2 |     8.8% |       – |
+| all sources | Chao2     |        54 |      163 |       54.0 |  142.9 |    32.0% |       – |
 
 ## Defects
 
@@ -231,3 +238,16 @@ Each source's column counts the occasions that found the defect.
 | D150 | A pane omitted from the shadow tree can block the ordering of slotted siblings                                                                                  | src/react/ParentContext.tsx:103 (compareComposedOrder)                                                    |    46 |     1 | low      |
 | D151 | Escape leaves the keyboard hide gesture's original sizes captured before overshoot                                                                              | src/react/AffordanceHandle.tsx:563 (AffordanceHandle.onKeyDown)                                           |    47 |     1 | medium   |
 | D152 | A flow split preview can paint behind the pane it should shade                                                                                                  | src/react/Container.tsx:765 (StoreContainer)                                                              |    47 |     1 | low      |
+| D153 | Memoized portaled panes can stay in their old store order after a JSX reorder                                                                                   | src/react/ParentContext.tsx:159 (useChildRegistry.compareOrder)                                           |    49 |     5 | medium   |
+| D154 | A nested store can drag a same-ID pane in the outer store                                                                                                       | src/react/Provider.tsx:13 (StoreScope)                                                                    |    49 |     5 | medium   |
+| D155 | Releasing a modifier flushes an in-progress keyboard resize report                                                                                              | src/react/AffordanceHandle.tsx:859 (AffordanceHandle.onKeyUp)                                             |    49 |     5 | low      |
+| D156 | A resize cut short can report a replacement pane as resized                                                                                                     | src/react/AffordanceHandle.tsx:118 (emitResize)                                                           |    49 |     3 | medium   |
+| D157 | Keyboard hide can undo a newer app resize of a pane the seam only held                                                                                          | src/react/AffordanceHandle.tsx:440 (AffordanceHandle.revalidateKeyboardPress)                             |    49 |     2 | medium   |
+| D158 | A clamped move key can announce a later unrelated window move                                                                                                   | src/react/AffordanceHandle.tsx:794 (AffordanceHandle.onKeyDown)                                           |    49 |     2 | low      |
+| D159 | Children slotted through a closed shadow root are ordered by light DOM order instead of their slot order                                                        | src/react/ParentContext.tsx:106 (compareComposedOrder)                                                    |    50 |     1 | low      |
+| D160 | Pressing the gutter can leave a pointer session attached after the handle unmounts                                                                              | src/react/AffordanceHandle.tsx:680 (AffordanceHandle.onPointerDown)                                       |    50 |     4 | medium   |
+| D161 | A resize that unmounts its own handle during the store event can go unreported                                                                                  | src/react/AffordanceHandle.tsx:345 (AffordanceHandle.dispatch)                                            |    50 |     2 | medium   |
+| D162 | Releasing an armed hide can overwrite a newer pane size with the size captured earlier in the gesture                                                           | src/react/AffordanceHandle.tsx:391 (AffordanceHandle)                                                     |    50 |     3 | medium   |
+| D163 | Inserting a portaled child before an ordinary sibling appends it to the end of the store order instead of its declared position                                 | src/react/ParentContext.tsx:282 (useChildRegistry.snapshot)                                               |    51 |     1 | medium   |
+| D164 | Keyboard hide emits a resize report that the concepts guide says is suppressed                                                                                  | src/react/AffordanceHandle.tsx:808 (AffordanceHandle.onKeyDown)                                           |    51 |     1 | low      |
+| D165 | Confirming a keyboard bury can restore the captured sizes over a resize a synchronous listener made during the confirmation                                     | src/react/AffordanceHandle.tsx:805 (AffordanceHandle.onKeyDown)                                           |    53 |     1 | medium   |

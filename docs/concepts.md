@@ -350,7 +350,8 @@ Every mutation runs in one: the open `transact`, or one of its own. A raw
 - **A listener's change** is its own transaction. It commits at once, and its
   events join the end of the queue, inside a pair that is still open. So an event
   describes a change, not the current state.
-- **Loops** stop after 1,000 responses with `event-loop`.
+- **Loops** stop after 1,000 responses with `event-loop`, as do the subscribers of a
+  machine no store owns.
 
 Some code runs inside the transaction and its writes belong to it: a strategy's
 `land` and `depart`, the raise step, and controlled placement and order
@@ -400,6 +401,14 @@ individual fields) is held. Under a throttle a published record's machines
 are frozen at the state they were published with, so a held record reads
 its old `lifecycle.state`; `send`, `can` and `subscribe` on one still act on
 the live machine in truth.
+
+Some records publish together, once every one of their gates is open. A
+container and the child its layout has just chosen over the others (a stack's
+front tab, a zoomed pane) are such a pair while that child is still
+withheld, so the layout never falls back to another child in between. So are a
+focus handoff and every container that switches from the old focus to the new
+one. Which child is chosen is the strategy's answer, wrappers and pages
+included, never a reading of `activeId`. Neither side opens the other's dwell.
 
 **Pending** is the third observable state: a node whose truth has moved
 but whose published record hasn't caught up yet. `store.getPending(id)`
@@ -568,7 +577,9 @@ Built-ins:
   page assignment.
   In flowed mode, once a prefix fits and a longer prefix is refused, the
   inner strategy must refuse every longer prefix. It may refuse short
-  prefixes before the first fit, as justified layout does.
+  prefixes before the first fit, as justified layout does. A packer's `sort`
+  can make a longer prefix fit after a shorter one was refused, so the pager
+  may stop early. Order the children directly to avoid this sort effect.
 - **`shelfStrategy`**, **`columnStrategy`**, **`skylineStrategy`** — pack items
   at their own size (`natural`, else `hints.preferredSize`) into the container's
   width, in rows, masonry columns, or the lowest free spot. They grow downward;
@@ -650,8 +661,14 @@ Supply `size` for an ordinary tab that has no usable fixed, preferred, or
 measured size. Use the stack body's dimensions to keep the same extent as a
 dragged tear.
 
-`sizeRecord` is reserved for float records with a finite `wrote` size and a
-`prior` size or `null`. A caller's existing value with another shape survives
+A `placement.size` belongs to the pane unless the hook wrote it. When `place`
+returns a `size` and `keys` lists it, `sizeRecord` keeps that size
+(`strategyPlacementSize`) and the one it replaced (`priorPlacementSize`), so
+leaving the container takes back the first and restores the second. A size the
+hook did not write stays, even when `keys` lists `size`.
+
+`sizeRecord` is reserved for float records: a finite `wrote` size with a
+`prior` size or `null`, either of the two fixed sizes above, or both. A caller's existing value with another shape survives
 floating and docking. Windease uses the reserved `__windeaseFloatSizeRecord`
 key to track the size it replaced in that case.
 
@@ -816,7 +833,9 @@ given up. A pinned child whose slot shifts is a `node.reordered`, like any other
 
 `seam.resized` reports a finished resize gesture, by pointer or keyboard: the panes
 it `resized`, and those it only `held` where they were drawn. A canceled drag
-puts its sizes back and is silent, and so is one that ends by hiding a pane.
+puts its sizes back and is silent, and so is a drag that ends by hiding a pane. Each
+resize key is reported as it comes up, so when Enter then hides a pane and puts the
+sizes back, a second report names the panes the first ones did.
 
 `node.closeRequested` is a request rather than a report: `requestClose(store, id)`
 emits it and changes nothing, and the listener decides what closing means.

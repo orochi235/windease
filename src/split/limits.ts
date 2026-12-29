@@ -1,7 +1,7 @@
 import { NoSpaceError } from '../errors.js';
 import { focusLayoutInputs } from '../focus/strategy-visibility.js';
 import { layoutStrip } from '../layout/strip/layout.js';
-import { layoutItem, limitHints, UNHOSTED } from '../layout-node-adapter.js';
+import { type LayoutContext, layoutItem, limitHints, UNHOSTED } from '../layout-node-adapter.js';
 import type { LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { floorOf, type SplitShortfall } from '../split-fit.js';
@@ -9,29 +9,6 @@ import type { SplitInput, SplitStrict } from '../split-types.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import type { SplitMode } from './mode.js';
-
-/** A strict split cannot demand more than an existing pane can draw. */
-function checkedFloor(
-  store: Store,
-  id: NodeId,
-  operation: string,
-  node: Node | undefined,
-  minSize: Partial<Size> | undefined,
-  axes: readonly ('x' | 'y')[],
-): Size {
-  const limits = node && limitHints(store.truth, node);
-  // A turned pane's floor limits the slot it occupies, as the strip reads it, so it meets the cap
-  // in the same units as any other pane's.
-  const floor = floorOf(limits?.minSize, minSize);
-  for (const axis of axes) {
-    const key = axis === 'x' ? 'w' : 'h';
-    const max = limits?.maxSize?.[key];
-    if (typeof max === 'number' && Number.isFinite(max) && max >= 0 && floor[key] > max) {
-      refuse(id, operation, { axis, needed: floor[key], available: max });
-    }
-  }
-  return floor;
-}
 
 /** Apply the same strict floor used for admission to an existing pane. */
 export function applyStrictFloor(store: Store, id: NodeId, strict: SplitStrict | undefined): void {
@@ -47,37 +24,60 @@ type SplitLayoutItem = LayoutItem & { requestedFloor?: Partial<Size> };
 
 export type StrictPane = SplitLayoutItem & { hints: { minSize: Size } };
 
-/** What a strict split asks of a pane it keeps, read before the split raises the pane's own floor. */
-interface PaneLimits {
-  floor: Size;
-  requestedFloor?: Partial<Size>;
+/** A pane a strict split keeps: the floor its own hints held before the split raised them, which
+ *  would lift the cap its children put on it, and the floor the split asks of it, if any. */
+interface KeptPane {
+  ownFloor: Size | undefined;
+  requestedFloor: Size | undefined;
 }
 
-export type StrictLimits = ReadonlyMap<NodeId, PaneLimits>;
+export type StrictLimits = ReadonlyMap<NodeId, KeptPane>;
 
-/** The floors of `ids`, each raised to `minSize`. Throws for one its own maximum forbids. */
+/** The panes a strict split keeps, read before it raises their floors to `requestedFloor`. */
 export function paneLimits(
+  store: Store,
+  ids: readonly NodeId[],
+  requestedFloor: Size | undefined,
+): StrictLimits {
+  // biome-ignore lint/plugin: the pane's own floor is wanted here, without what its children need.
+  const ownFloor = (id: NodeId) => store.truth.getNode(id)?.hints?.minSize;
+  return new Map(ids.map((id) => [id, { ownFloor: ownFloor(id), requestedFloor }]));
+}
+
+/** Throw when a kept pane's floor passes its own cap in the tree the split leaves: along the row's
+ *  `axis`, or on both axes for a hidden pane, which no layout will judge. */
+export function assertCapsAllow(
   store: Store,
   id: NodeId,
   operation: string,
-  ids: readonly NodeId[],
-  minSize: Partial<Size> | undefined,
-  axes: readonly ('x' | 'y')[],
-): StrictLimits {
-  const limits = new Map<NodeId, PaneLimits>();
-  for (const pane of ids) {
+  axis: 'x' | 'y' | undefined,
+  strict: SplitStrict,
+  limits: StrictLimits,
+): void {
+  for (const [pane, { ownFloor, requestedFloor }] of limits) {
     const node = store.truth.getNode(pane);
-    if (node?.lifecycle.state !== 'visible') {
-      if (minSize) checkedFloor(store, id, operation, node, minSize, ['x', 'y']);
-      continue;
+    if (!node) continue;
+    const visible = node.lifecycle.state === 'visible';
+    if (visible ? axis === undefined : !requestedFloor) continue;
+    const { minSize: _raised, ...own } = node.hints ?? {};
+    const hints = limitHints(
+      store.truth,
+      { ...node, hints: { ...own, ...(ownFloor && { minSize: ownFloor }) } },
+      strictContext(store, node.membership?.parentId).drag,
+    );
+    // A turned pane's floor limits the slot it occupies, as the strip reads it, so it meets the
+    // cap in the same units as any other pane's.
+    const floor = floorOf(hints?.minSize, requestedFloor);
+    for (const a of visible ? [axis!] : (['x', 'y'] as const)) {
+      const key = a === 'x' ? 'w' : 'h';
+      const max = hints?.maxSize?.[key];
+      if (typeof max !== 'number' || !Number.isFinite(max) || max < 0 || floor[key] <= max)
+        continue;
+      // A row draws a held pane at the extent it is held at, whatever its cap.
+      if (visible && strictPane(store, node, strict, limits).collapse) continue;
+      refuse(id, operation, { axis: a, needed: floor[key], available: max });
     }
-    const floor = checkedFloor(store, id, operation, node, minSize, axes);
-    limits.set(pane, {
-      floor,
-      ...(minSize ? { requestedFloor: minSize } : {}),
-    });
   }
-  return limits;
 }
 
 /** The visible children `parentId` lays out: its host's `includeChild` can leave some out. */
@@ -107,6 +107,32 @@ export function assertDrawn(
   }
 }
 
+/** What a strict split lays the panes of `parentId` out with: the drag their row is drawn under, so
+ *  a container held open for it is held here too. A wrapper nothing draws yet is under the drag of
+ *  the nearest container that is drawn. */
+export function strictContext(store: Store, parentId: NodeId | undefined): LayoutContext {
+  let parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
+  while (parent) {
+    const { host, noted, drag, registry } = focusLayoutInputs(store, parent);
+    if (host || noted) return { ...UNHOSTED, drag, registry };
+    parent = store.truth.getParent(parent.id);
+  }
+  return UNHOSTED;
+}
+
+/** A strict split is judged by the measurements it was handed, not by whatever is mounted. */
+export const strictNatural =
+  ({ naturalSizes }: SplitStrict) =>
+  (_mounted: unknown, id: NodeId): Size | undefined =>
+    naturalSizes?.get(id);
+
+/** `item` at the floor the split promised. */
+export function withStrictFloor(item: LayoutItem, limits: StrictLimits): StrictPane {
+  const requestedFloor = limits.get(item.id as NodeId)?.requestedFloor;
+  const minSize = floorOf(item.hints?.minSize, requestedFloor);
+  return { ...item, hints: { ...item.hints, minSize }, ...(requestedFloor && { requestedFloor }) };
+}
+
 /** A pane as the finished split holds it, at the floor the split promised. */
 export function strictPane(
   store: Store,
@@ -114,12 +140,9 @@ export function strictPane(
   strict: SplitStrict,
   limits: StrictLimits,
 ): StrictPane {
-  // A strict split is judged by the measurements it was handed, not by whatever is mounted.
-  const item = layoutItem(store.truth, node, UNHOSTED, {
-    readNatural: () => strict.naturalSizes?.get(node.id),
-  });
-  const { floor = floorOf(item.hints?.minSize), ...requested } = limits.get(node.id) ?? {};
-  return { ...item, hints: { ...item.hints, minSize: floor }, ...requested };
+  const context = strictContext(store, node.membership?.parentId);
+  const item = layoutItem(store.truth, node, context, { readNatural: strictNatural(strict) });
+  return withStrictFloor(item, limits);
 }
 
 export function strictStripLayout(
@@ -152,19 +175,13 @@ export function strictLimits(
   input: SplitInput,
   mode: SplitMode,
 ): StrictLimits {
-  const root = mode === 'reconfigure';
-  const axes: readonly ('x' | 'y')[] =
-    input.direction === 'grid'
-      ? []
-      : [input.direction === 'both' ? (root ? 'x' : 'y') : input.direction];
-  return paneLimits(
-    store,
-    id,
-    'split',
-    root ? shownChildren(store, id).map((child) => child.id) : [id],
-    root ? undefined : input.strict?.minSize,
-    axes,
-  );
+  return mode === 'reconfigure'
+    ? paneLimits(
+        store,
+        shownChildren(store, id).map((child) => child.id),
+        undefined,
+      )
+    : paneLimits(store, [id], input.strict?.minSize);
 }
 
 export function refuse(id: NodeId, operation: string, short: SplitShortfall): never {

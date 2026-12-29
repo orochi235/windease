@@ -3,6 +3,7 @@ import { type ReactNode, Suspense, startTransition, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, desktopStrategy, Store } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { AffordanceLayer } from './affordances.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
@@ -18,8 +19,8 @@ function renderDesktop(
   config: Record<string, unknown>,
   props: { affordanceTabStops?: boolean; overlay?: ReactNode } = {},
   width = 50,
+  store = new Store(),
 ) {
-  const store = new Store();
   store.registerNode(
     createNode({ kind: 'zone', id: ZONE, container: { strategyId: 'desktop', config } }),
   );
@@ -39,6 +40,7 @@ function renderDesktop(
     );
     store.showNode(asNodeId(id));
   }
+  store.flushNow();
   const view = render(
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
@@ -349,7 +351,11 @@ describe('desktop affordances in <Container>', () => {
         edgeEnd,
       );
       fireEvent.click(getByRole('button', { name: 'First page' }));
-      expect(dispatch).toHaveBeenCalledWith({ affordanceId: 'page:0', kind: 'click', payload: {} });
+      expect(dispatch.mock.lastCall?.[0]).toEqual({
+        affordanceId: 'page:0',
+        kind: 'click',
+        payload: {},
+      });
     },
   );
 
@@ -409,52 +415,162 @@ describe('desktop affordances in <Container>', () => {
     expect(getByRole('button', { name: 'Close' }).style.zIndex).toBe('5');
   });
 
-  it.each(['Enter', ' '])('refuses a %j press held across its window’s replacement', (key) => {
-    const store = new Store();
-    const id = asNodeId('a');
-    store.registerNode(
-      createNode({ kind: 'zone', id: ZONE, container: { strategyId: 'desktop', config: {} } }),
-    );
-    const open = () => {
-      store.registerNode(createNode({ kind: 'window', id, parentId: ZONE }));
-      store.showNode(id);
-    };
-    open();
-    const dispatch = vi.fn();
-    const { getByRole } = render(
-      <AffordanceLayer
-        render
-        affordances={[
-          {
-            id: 'minimize',
-            kind: 'click',
-            childId: id,
-            rect: { x: 0, y: 0, w: 10, h: 10, z: 1 },
-            name: 'Minimize',
-          },
-        ]}
-        dispatch={dispatch}
-        store={store}
-        parentId={ZONE}
-        hitPad={4}
-        keyStep={8}
-        tabStop
-        onActiveChange={() => {}}
-      />,
-    );
-    const button = getByRole('button', { name: 'Minimize' });
-    fireEvent.keyDown(button, { key });
-    fireEvent.click(button, { detail: 0 });
-    expect(dispatch).toHaveBeenCalledTimes(1);
-    act(() => {
-      store.unregisterNode(id);
+  it.each(['Enter', ' '])(
+    'refuses a %j press held across its window’s replacement',
+    async (key) => {
+      const store = new Store();
+      const id = asNodeId('a');
+      store.registerNode(
+        createNode({ kind: 'zone', id: ZONE, container: { strategyId: 'desktop', config: {} } }),
+      );
+      const open = () => {
+        store.registerNode(createNode({ kind: 'window', id, parentId: ZONE }));
+        store.showNode(id);
+      };
       open();
+      const dispatch = vi.fn();
+      const { getByRole } = render(
+        <AffordanceLayer
+          render
+          affordances={[
+            {
+              id: 'minimize',
+              kind: 'click',
+              childId: id,
+              rect: { x: 0, y: 0, w: 10, h: 10, z: 1 },
+              name: 'Minimize',
+            },
+          ]}
+          dispatch={dispatch}
+          store={store}
+          parentId={ZONE}
+          hitPad={4}
+          keyStep={8}
+          tabStop
+          onActiveChange={() => {}}
+        />,
+      );
+      const button = getByRole('button', { name: 'Minimize' });
+      fireEvent.keyDown(button, { key });
+      fireEvent.click(button, { detail: 0 });
+      expect(dispatch).toHaveBeenCalledTimes(1);
+      act(() => {
+        store.unregisterNode(id);
+        open();
+      });
+      fireEvent.click(button, { detail: 0 });
+      expect(dispatch).toHaveBeenCalledTimes(1);
+      fireEvent.blur(button);
+      // Drawn for the replacement once the store has published it.
+      await act(async () => {});
+      fireEvent.click(button, { detail: 0 });
+      expect(dispatch).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('clicks once for a held Enter, and again for the next press', () => {
+    const { store, hit } = renderDesktop({ controls: ['close'] });
+    const requests = vi.fn();
+    store.events.on('node.closeRequested', requests);
+    const close = hit('desktop:close:a');
+    for (const repeat of [false, true, true]) {
+      fireEvent.keyDown(close, { key: 'Enter', repeat });
+      fireEvent.click(close, { detail: 0 });
+    }
+    expect(requests).toHaveBeenCalledOnce();
+    fireEvent.keyUp(close, { key: 'Enter' });
+    fireEvent.keyDown(close, { key: 'Enter' });
+    fireEvent.click(close, { detail: 0 });
+    expect(requests).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a second Space press bound when the first one’s cleanup runs under it', () => {
+    vi.useFakeTimers();
+    try {
+      const { store, hit } = renderDesktop({ controls: ['close'] });
+      const requests = vi.fn();
+      store.events.on('node.closeRequested', requests);
+      const close = hit('desktop:close:a');
+      fireEvent.keyDown(close, { key: ' ' });
+      fireEvent.keyUp(close, { key: ' ' });
+      fireEvent.click(close, { detail: 0 });
+      fireEvent.keyDown(close, { key: ' ' });
+      vi.runAllTimers();
+      store.setStrategy(ZONE, 'other');
+      store.setStrategy(ZONE, 'desktop');
+      fireEvent.keyUp(close, { key: ' ' });
+      fireEvent.click(close, { detail: 0 });
+      expect(requests).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe('under a throttle, before a change is published', () => {
+    const throttled = () => new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    const a = asNodeId('a');
+
+    it('refuses every press on controls drawn for a replaced window', () => {
+      const { store, hit } = renderDesktop(
+        { controls: ['close'], drag: true },
+        {},
+        50,
+        throttled(),
+      );
+      const requests = vi.fn();
+      store.events.on('node.closeRequested', requests);
+      const press = () => {
+        const close = hit('desktop:close:a');
+        fireEvent.pointerDown(close, { button: 0 });
+        fireEvent.click(close, { detail: 1 });
+        fireEvent.click(close, { detail: 0 });
+        fireEvent.keyDown(close, { key: 'Enter' });
+        fireEvent.click(close, { detail: 0 });
+        fireEvent.keyUp(close, { key: 'Enter' });
+        fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowRight' });
+      };
+      act(() => {
+        store.unregisterNode(a);
+        store.registerNode(
+          createNode({
+            id: a,
+            parentId: ZONE,
+            kind: 'window',
+            placement: { x: 0, y: 0 },
+            hints: { preferredSize: { w: 50, h: 50 } },
+          }),
+        );
+        store.showNode(a);
+      });
+      act(press);
+      expect(requests).not.toHaveBeenCalled();
+      expect(store.truth.getNode(a)?.membership?.placement.x).toBe(0);
+      act(() => store.flushNow());
+      act(press);
+      expect(requests).toHaveBeenCalledTimes(3);
+      expect(store.truth.getNode(a)?.membership?.placement.x).toBe(8);
     });
+
+    it('does not restore a window the app minimized under a Minimize button', () => {
+      const { store, hit } = renderDesktop({ controls: ['minimize'] }, {}, 50, throttled());
+      act(() => store.patchPlacement(a, { minimized: true }));
+      fireEvent.click(hit('desktop:minimize:a'), { detail: 0 });
+      expect(store.truth.getNode(a)?.membership?.placement.minimized).toBe(true);
+      act(() => store.flushNow());
+      fireEvent.click(hit('desktop:minimize:a'), { detail: 0 });
+      expect(store.truth.getNode(a)?.membership?.placement.minimized).not.toBe(true);
+    });
+  });
+
+  it('ends a held Space when the button under it turns from Minimize to Restore', async () => {
+    const { store, hit } = renderDesktop({ controls: ['minimize'] });
+    const button = hit('desktop:minimize:a');
+    fireEvent.keyDown(button, { key: ' ' });
+    await act(async () => store.patchPlacement(asNodeId('a'), { minimized: true }));
+    expect(hit('desktop:minimize:a')).toBe(button);
+    fireEvent.keyUp(button, { key: ' ' });
     fireEvent.click(button, { detail: 0 });
-    expect(dispatch).toHaveBeenCalledTimes(1);
-    fireEvent.blur(button);
-    fireEvent.click(button, { detail: 0 });
-    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(placementOf(store, 'a')).toMatchObject({ minimized: true });
   });
 
   it('retains mounted handle order after a suspended removal', async () => {
@@ -599,6 +715,21 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:drag:a').nextElementSibling?.textContent).toBe('');
   });
 
+  it('says nothing when the app moves a window after a key moved it, or a clamped one could not', async () => {
+    const { store, hit } = renderDesktop({ drag: true, clamp: true });
+    const said = (id: string) => hit(`desktop:drag:${id}`).nextElementSibling?.textContent;
+    const place = (id: string, x: number) =>
+      act(async () => store.patchPlacement(asNodeId(id), { x }));
+    fireEvent.keyDown(hit('desktop:drag:a'), { key: 'ArrowLeft' });
+    await place('a', 60);
+    expect(hit('desktop:drag:a').style.left).not.toBe('0px');
+    expect(said('a')).toBe('');
+    fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowRight' });
+    expect(said('b')).toBe('b at 28, 0');
+    await place('b', 90);
+    expect(said('b')).toBe('b at 28, 0');
+  });
+
   it('says nothing for a key that a clamped window could not follow', () => {
     const { store, hit } = renderDesktop({ drag: true, clamp: true });
     const said = () => hit('desktop:drag:a').nextElementSibling?.textContent;
@@ -694,6 +825,31 @@ describe('desktop affordances in <Container>', () => {
     fireEvent.click(button!);
     expect(dispatched).toBe(true);
     expect(store.getNode(ZONE)?.container?.childOrder).toEqual(['a', 'b']);
+  });
+
+  it.each([
+    ['desktop:drag:a', 'drag-xy', 0.25],
+    ['desktop:resize:s:a', 'resize-y', undefined],
+  ] as const)('reports where %s was grabbed only when it moves the pane', (id, kind, ratio) => {
+    const dispatch = vi.fn();
+    const view = render(
+      <AffordanceLayer
+        render
+        affordances={[{ id, childId: 'a', kind, rect: { x: 0, y: 0, z: 1, w: 100, h: 20 } }]}
+        dispatch={dispatch}
+        store={new Store()}
+        hitPad={0}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    const handle = view.container.querySelector<HTMLElement>(`[data-affordance-hit="${id}"]`)!;
+    handle.getBoundingClientRect = () => DOMRect.fromRect({ width: 100, height: 20 });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 50, clientY: 5 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 60, clientY: 9 });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls[0]![0].payload.handleGrabRatioY).toBe(ratio);
   });
 
   it('keeps a band out of the tab order when affordance tab stops are off', () => {

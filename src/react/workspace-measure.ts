@@ -1,9 +1,9 @@
+import { clipEdge, containsPaint, overflowOf } from '../clip-box.js';
 import { elementFrame, holdingAncestors } from '../element-frame.js';
-import type { NodeId, Rect } from '../index.js';
+import type { NodeId, Rect, Size } from '../index.js';
 import { onScreen, type ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import { borderBoxSize, elementScale, linearTransform, measuredScale } from '../view-dom.js';
-import { components, cssLength } from './css-length.js';
 import { clipPathBounds } from './workspace-clip-path.js';
 
 export type ZoomFrame = {
@@ -16,41 +16,15 @@ export type ZoomFrame = {
   transform?: string;
 };
 type Box = Omit<Rect, 'z'>;
-export type MeasuredRoot = Rect & { scaleX: number; scaleY: number; clip: Box };
-
-function containsPaint(style: CSSStyleDeclaration | undefined): boolean {
-  return (
-    /\b(?:paint|strict|content)\b/.test(style?.contain ?? '') ||
-    style?.contentVisibility === 'auto' ||
-    style?.contentVisibility === 'hidden'
-  );
-}
-
-function clippedOverflow(value: string | undefined): boolean {
-  return Boolean(value && value !== 'visible');
-}
-
-/** The box a non-scrolling frame clips to, from its `overflow-clip-margin`. */
-function clipEdge(style: CSSStyleDeclaration | undefined, boxes: Record<string, Box>): Box {
-  const padding = boxes['padding-box']!;
-  // A scroll container ignores the margin and clips at its padding edge.
-  if (
-    /hidden|auto|scroll|overlay/.test(`${style?.overflowX} ${style?.overflowY} ${style?.overflow}`)
-  )
-    return padding;
-  let edge = padding;
-  let margin = 0;
-  for (const part of components(style?.getPropertyValue?.('overflow-clip-margin') ?? '')) {
-    edge = boxes[part] ?? edge;
-    margin = cssLength(part, 0) || margin;
-  }
-  return {
-    x: edge.x - margin,
-    y: edge.y - margin,
-    w: edge.w + 2 * margin,
-    h: edge.h + 2 * margin,
-  };
-}
+export type MeasuredRoot = Rect & {
+  scaleX: number;
+  scaleY: number;
+  clip: Box;
+  /** What its padding and border add to a CSS `width` or `height`: nothing when they are inside it. */
+  outset: Size;
+  /** Its writing mode runs lines down the page, so its inline size is its height. */
+  vertical: boolean;
+};
 
 /** Resolve the workspace's padding box in the zoomed root's containing block. */
 export function measureZoomFrame(
@@ -69,8 +43,8 @@ export function measureZoomFrame(
       if (
         style.display !== 'contents' &&
         (containsPaint(style) ||
-          clippedOverflow(style.overflowX || style.overflow) ||
-          clippedOverflow(style.overflowY || style.overflow) ||
+          overflowOf(style, 'x') !== 'visible' ||
+          overflowOf(style, 'y') !== 'visible' ||
           (style.clipPath && style.clipPath !== 'none'))
       ) {
         trace('workspace', 'Ancestor can clip the zoomed root', { id, frame });
@@ -127,6 +101,24 @@ export function clipBox<T extends Box>(box: T, bounds: Box, clipX = true, clipY 
     y,
     w: clipX ? Math.max(0, Math.min(box.x + box.w, bounds.x + bounds.w) - x) : box.w,
     h: clipY ? Math.max(0, Math.min(box.y + box.h, bounds.y + bounds.h) - y) : box.h,
+  };
+}
+
+/** The padding and border a CSS size leaves out, as `box-sizing` has it. */
+function sizeOutset(style: CSSStyleDeclaration | undefined): Size {
+  if (!style || style.boxSizing === 'border-box') return { w: 0, h: 0 };
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  return {
+    w:
+      px(style.paddingLeft) +
+      px(style.paddingRight) +
+      px(style.borderLeftWidth) +
+      px(style.borderRightWidth),
+    h:
+      px(style.paddingTop) +
+      px(style.paddingBottom) +
+      px(style.borderTopWidth) +
+      px(style.borderBottomWidth),
   };
 }
 
@@ -249,8 +241,8 @@ export function measure(
       else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }
     const clips = {
-      x: hasBox && clippedOverflow(style?.overflowX || style?.overflow),
-      y: hasBox && clippedOverflow(style?.overflowY || style?.overflow),
+      x: hasBox && overflowOf(style, 'x') !== 'visible',
+      y: hasBox && overflowOf(style, 'y') !== 'visible',
     };
     // A quarter turn swaps the axes. At any other angle a single clipped axis
     // leaves a slanted band, whose bounds have no edge.
@@ -299,7 +291,8 @@ export function measure(
     // the workspace still determines the resize budget and starting size.
     let clip = workspace.shape ? clipBox(budget, workspace.shape) : budget;
     const view = el.ownerDocument.defaultView;
-    const ownClip = view?.getComputedStyle(el).clipPath;
+    const style = view?.getComputedStyle(el);
+    const ownClip = style?.clipPath;
     const ownShape = ownClip && ownClip !== 'none' ? contentOf(el).shape : undefined;
     if (ownShape) clip = clipBox(clip, ownShape);
     for (const { element: parent, holds } of holdingAncestors(el)) {
@@ -314,7 +307,9 @@ export function measure(
       );
       if (bounds.shape) clip = clipBox(clip, bounds.shape);
     }
-    out.set(id, { ...rect, z: 0, scaleX, scaleY, clip });
+    const outset = sizeOutset(style);
+    const vertical = /^(vertical|sideways)-/.test(style?.writingMode ?? '');
+    out.set(id, { ...rect, z: 0, scaleX, scaleY, clip, outset, vertical });
   }
   return out;
 }
@@ -334,6 +329,9 @@ export function sameRects(
       o.h !== r.h ||
       o.scaleX !== r.scaleX ||
       o.scaleY !== r.scaleY ||
+      o.outset.w !== r.outset.w ||
+      o.outset.h !== r.outset.h ||
+      o.vertical !== r.vertical ||
       o.clip.x !== r.clip.x ||
       o.clip.y !== r.clip.y ||
       o.clip.w !== r.clip.w ||

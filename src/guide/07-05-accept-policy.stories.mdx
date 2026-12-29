@@ -56,8 +56,9 @@ config: { axis: 'y', accepts: { kinds: ['panel'], max: 4 } }
 ```
 
 `false` refuses every drop; `kinds` refuses a dragged node whose `kind` is not
-listed; `max` refuses a drop that would leave more visible children than that,
-except a reorder within the container. A drag checks `lock.accept`, then
+listed; `max` refuses a drop that would leave the container laying out more
+children than that, except a reorder within it. Hidden children do not count, nor
+do any its host's `includeChild` filters out. A drag checks `lock.accept`, then
 `accepts`, then `acceptPolicy`, then the strategy's `canAccept`. The first two
 only refuse, so a callback can refuse more than the rule but never less.
 

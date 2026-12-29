@@ -5,6 +5,7 @@ import {
   useCallback,
   useInsertionEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,11 +15,11 @@ import {
   accessibleName,
   clipUnderBand,
   commitReveal,
-  frozenPaneRects,
   type NodeId,
   type Rect,
   type StickyInset,
   stuckRect,
+  trace,
   type VisibleRect,
 } from '../index.js';
 import { DESKTOP_DRAG_PREFIX, DESKTOP_RESIZE_PREFIX } from '../layout/desktop/config.js';
@@ -26,7 +27,7 @@ import { DESKTOP_DEPTH_PREFIX } from '../layout/desktop-controls.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
 import { clipUnderBands } from '../layout/sticky.js';
 import type { Store } from '../store/index.js';
-import { AffordanceHandle, affectedPanes, type WritePlacement } from './AffordanceHandle.js';
+import { AffordanceHandle, type WritePlacement } from './AffordanceHandle.js';
 import {
   AFFORDANCE_BASE,
   affordancePaintDepth,
@@ -34,7 +35,15 @@ import {
   raiseOnPress,
 } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
-import { bindingId, containerBinding } from './press-binding.js';
+import {
+  bindingKey,
+  bindPress,
+  clickAction,
+  containerBinding,
+  isBound,
+  type PressBinding,
+  sameBinding,
+} from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
@@ -81,6 +90,7 @@ function affordanceLabel(store: Store, aff: Affordance): string | undefined {
 }
 
 const noBuryArmChange = () => {};
+const NO_BINDINGS: ReadonlyMap<Affordance, PressBinding> = new Map();
 
 export interface AffordanceLayerProps {
   /** `true` for the built-in handle, or a renderer that fully replaces it. */
@@ -107,6 +117,8 @@ export interface AffordanceLayerProps {
    *  under a frozen pane is clipped against. */
   placements?: ReadonlyMap<NodeId, Rect>;
   sticky?: ReadonlyMap<NodeId, StickyInset> | undefined;
+  /** The CSS layer each pane paints in, where that is not its placement's rounded depth. */
+  paneDepths?: ReadonlyMap<NodeId, number> | undefined;
   /** How a seam bury puts sizes back: through placement control where a child
    *  has it. Absent, straight to the store. */
   writePlacement?: WritePlacement;
@@ -153,6 +165,11 @@ function clipFrozenHit(hit: Rect, visible: Rect, axis: 'x' | 'y', band: Rect): R
     return { ...hit, [axis]: limit, [span]: hit[axis] + hit[span] - limit };
   if (visible[axis] + visible[span] <= band[axis])
     return { ...hit, [span]: band[axis] - hit[axis] };
+  const crossLimit = band[cross] + band[length];
+  if (visible[cross] >= crossLimit)
+    return { ...hit, [cross]: crossLimit, [length]: hit[cross] + hit[length] - crossLimit };
+  if (visible[cross] + visible[length] <= band[cross])
+    return { ...hit, [length]: band[cross] - hit[cross] };
   return clipUnderBand(hit, axis, { [axis]: band }, undefined);
 }
 
@@ -177,6 +194,14 @@ function clipPageBarHit(hit: Rect, bar: Rect): Rect {
     if (barEnd >= end) return { ...hit, [span]: bar[axis] - start };
   }
   return hit;
+}
+
+/** Something drawn over the container that can hide part of a handle. */
+interface Cover {
+  /** What of it is on screen. */
+  rect: Rect;
+  /** The CSS layer it paints in. */
+  depth: number;
 }
 
 function CustomAffordance({
@@ -264,6 +289,7 @@ export function AffordanceLayer({
   visible,
   placements,
   sticky,
+  paneDepths,
   writePlacement,
 }: AffordanceLayerProps) {
   // Each handle keeps its committed slot within the same hit priority.
@@ -275,7 +301,28 @@ export function AffordanceLayer({
   const armedVictims = useRef(new Map<string, NodeId>());
   const labels = () =>
     render ? JSON.stringify(affordances.map((aff) => affordanceLabel(store, aff))) : '';
-  useSyncExternalStore((cb) => store.subscribe(cb), labels, labels);
+  const subscribe = useCallback((notify: () => void) => store.subscribe(notify), [store]);
+  useSyncExternalStore(subscribe, labels, labels);
+  const registry = useOptionalStrategyRegistry();
+  const off = !render;
+  // From the published store, as everything else on screen is. The same map until a
+  // publication changes one of them, which renders the controls again.
+  const readBindings = useMemo(() => {
+    if (off) return () => NO_BINDINGS;
+    let read = NO_BINDINGS;
+    return () => {
+      const view = store.published;
+      const container = containerBinding(store, view, parentId, registry);
+      const current = affordances.every((aff) => {
+        const binding = read.get(aff);
+        return binding !== undefined && isBound(binding, container, view);
+      });
+      if (!current)
+        read = new Map(affordances.map((aff) => [aff, bindPress(container, view, aff)]));
+      return read;
+    };
+  }, [off, affordances, store, parentId, registry]);
+  const bindings = useSyncExternalStore(subscribe, readBindings, readBindings);
   const seen = firstSeen.current;
   const ordered = [...affordances].sort(
     (a, b) =>
@@ -312,25 +359,13 @@ export function AffordanceLayer({
     if (victim !== null) armedVictims.current.set(handle, victim);
     publishBuryArm([...armedVictims.current.values()].at(-1) ?? null);
   };
-  const registry = useOptionalStrategyRegistry();
   const renderMode = typeof render === 'function' ? 'custom' : render ? 'default' : 'off';
   const keyFor = useCallback(
     (aff: Affordance) => {
       const key = gestureIdentity?.(aff) ?? aff.id;
-      if (renderMode !== 'custom') return key;
-      return JSON.stringify([
-        ...containerBinding(store, parentId, registry),
-        key,
-        aff.kind,
-        affectedPanes(store, aff).map(({ id, lifecycle, state, parentId }) => [
-          id,
-          bindingId(lifecycle),
-          state,
-          parentId,
-        ]),
-      ]);
+      return renderMode === 'custom' ? bindingKey(bindings.get(aff)!, key) : key;
     },
-    [store, parentId, registry, renderMode, gestureIdentity],
+    [bindings, renderMode, gestureIdentity],
   );
   const handoffs = useRef(new Set<() => void>());
   const holdHandoff = useCallback((cancel: () => void) => {
@@ -398,66 +433,99 @@ export function AffordanceLayer({
       titleBands.set(layer + id.slice(DESKTOP_DRAG_PREFIX.length), shownAt(aff.rect, aff.sticky));
     }
   }
-  const pageBars = affordances
+  const pageBars: Cover[] = affordances
     .filter((aff) => aff.kind === 'click' && unscopedAffordanceId(aff.id).startsWith('page:'))
     .map((aff) => ({ rect: aff.rect, depth: affordancePaintDepth(aff) }));
-  const frozen =
-    placements && sticky && visible
-      ? frozenPaneRects(placements, sticky, visible)
-      : { x: [], y: [] };
-  const seams: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
-  for (const aff of ordered) {
-    const axis = seamAxis(aff);
-    if (!axis || aff.reveal || !aff.kind.startsWith('resize-')) continue;
+  const paneDepth = (id: string) => {
+    const placed = placements?.get(id as NodeId);
+    return placed && (paneDepths?.get(id as NodeId) ?? Math.round(placed.z));
+  };
+  const frozen: { x: Cover[]; y: Cover[] } = { x: [], y: [] };
+  if (placements && sticky && visible) {
+    for (const [id, inset] of sticky) {
+      const placed = placements.get(id);
+      if (!placed || !(placed.w > 0 && placed.h > 0)) continue;
+      const cover = { rect: stuckRect(placed, inset, visible), depth: paneDepth(id)! };
+      if (inset.x !== undefined) frozen.x.push(cover);
+      if (inset.y !== undefined) frozen.y.push(cover);
+    }
+  }
+  /**
+   * The frozen panes a handle scrolls beneath. That is decided by the panes it belongs to,
+   * lowest first: a grid lifts a column's seam over the heading row it crosses, and it still
+   * passes under a frozen column. A handle that names no placed pane passes under them all.
+   */
+  const frozenOver = (aff: Affordance, axis: 'x' | 'y'): Rect[] => {
+    if (frozen[axis].length === 0 || aff.sticky?.[axis] !== undefined) return [];
+    let own = Number.POSITIVE_INFINITY;
+    if (aff.childId !== undefined) own = paneDepth(aff.childId) ?? own;
+    for (const id of aff.affects ?? []) own = Math.min(own, paneDepth(id) ?? own);
+    const covers =
+      own === Number.POSITIVE_INFINITY
+        ? frozen[axis]
+        : frozen[axis].filter(({ depth }) => depth >= own);
+    return covers.map(({ rect }) => rect);
+  };
+  /** Each handle where it is drawn, and what is left of it past the frozen panes. */
+  const drawn = ordered.map((aff) => {
+    const across = seamAxis(aff);
     const rect = shownAt(aff.rect, aff.sticky);
-    const shown = clipUnderBands(rect, axis, frozen[axis], aff.sticky, visible);
-    if (shown.w > 0 && shown.h > 0) seams[axis].push(shown);
+    const bands = across ? frozenOver(aff, across) : [];
+    const shown = across ? clipUnderBands(rect, across, bands, aff.sticky, visible) : rect;
+    return { across, rect, bands, shown, depth: affordancePaintDepth(aff) };
+  });
+  // The seams and reveals that can hide a reveal, by what of them is still drawn.
+  const seams: { x: Cover[]; y: Cover[] } = { x: [], y: [] };
+  const reveals: { x: Cover[]; y: Cover[] } = { x: [], y: [] };
+  for (const [index, aff] of ordered.entries()) {
+    const { across, shown, depth } = drawn[index]!;
+    if (!across || aff.reveal || !aff.kind.startsWith('resize-')) continue;
+    if (shown.w > 0 && shown.h > 0) seams[across].push({ rect: shown, depth });
   }
   const keyboardGroups = new Set<string>();
   return (
     <>
       {ordered.map((placed, index) => {
-        const across = seamAxis(placed);
-        const rect = shownAt(placed.rect, placed.sticky);
-        const shown = across
-          ? clipUnderBands(rect, across, frozen[across], placed.sticky, visible)
-          : rect;
+        const { across, rect, bands, shown, depth } = drawn[index]!;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
+        const binding = bindings.get(placed)!;
+        // The store can hold a replacement for what this control still shows.
+        const isLive = () =>
+          isBound(binding, containerBinding(store, store.truth, parentId, registry), store.truth);
         const canCommit = () =>
-          (renderMode !== 'custom' || keyFor(aff) === key) &&
+          isLive() &&
           reveal !== undefined &&
           (parentId === undefined ||
             store.truth.getNode(reveal.id as NodeId)?.membership?.parentId === parentId) &&
           (permitsReveal?.(aff) ?? true);
-        const key = keyFor(aff);
+        const key = keyFor(placed);
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
         const dispatchAtTrack: ContainerLayout['dispatchAffordance'] = (event, ...rest) => {
-          if (renderMode === 'custom' && keyFor(aff) !== key) return;
-          if (
-            event.kind === 'click' &&
-            aff.kind === 'click' &&
-            aff.childId !== undefined &&
-            event.affordanceId === aff.id &&
-            !unscopedAffordanceId(aff.id).startsWith(DESKTOP_DEPTH_PREFIX)
-          ) {
+          // A built-in resize handle checks its own press, once for each sample.
+          if ((renderMode === 'custom' || event.kind === 'click') && !isLive()) {
+            trace('dnd', `press on ${aff.id} refused: the store holds a replacement`);
+            return;
+          }
+          if (event.kind === 'click' && aff.kind === 'click' && event.affordanceId === aff.id) {
             const [written, held, permits, onDispatched, log] = rest;
-            const id = aff.childId as NodeId;
-            const lifecycle = store.truth.getNode(id)?.lifecycle;
+            const id = aff.childId as NodeId | undefined;
+            const lifecycle = id === undefined ? undefined : store.truth.getNode(id)?.lifecycle;
+            const raises =
+              lifecycle && !unscopedAffordanceId(aff.id).startsWith(DESKTOP_DEPTH_PREFIX);
             return dispatch(
               event,
               written,
               held,
-              permits,
+              // The live layout can already give this id another action.
+              (live) =>
+                (live === undefined ||
+                  (live.childId === id && clickAction(live) === binding.action)) &&
+                (permits?.(live) ?? true),
               (live) => {
-                if (
-                  live.kind === 'click' &&
-                  live.childId === id &&
-                  lifecycle &&
-                  store.truth.getNode(id)?.lifecycle === lifecycle
-                ) {
+                if (raises && store.truth.getNode(id!)?.lifecycle === lifecycle) {
                   raiseOnPress(store, live, parentId);
                 }
                 onDispatched?.(live);
@@ -486,15 +554,12 @@ export function AffordanceLayer({
           // Preserve the button's keyboard action after all pointer geometry is covered.
           clipHitArea = (hit) => ({ ...hit, w: 0, h: 0 });
         } else if (across) {
-          const covers = placed.sticky?.[across] === undefined ? [...frozen[across]] : [];
+          const covers = [...bands];
           if (aff.reveal) {
-            covers.push(...seams[across]);
-            for (let i = 0; i < index; i++) {
-              const other = ordered[i]!;
-              if (other.reveal && seamAxis(other) === across) {
-                covers.push(shownAt(other.rect, other.sticky));
-              }
+            for (const cover of [...seams[across], ...reveals[across]]) {
+              if (cover.depth >= depth) covers.push(cover.rect);
             }
+            reveals[across].push({ rect: shown, depth });
           }
           if (covers.length > 0) {
             clipHitArea = (hit) =>
@@ -522,7 +587,6 @@ export function AffordanceLayer({
         }
         if (aff.kind.startsWith('resize-') && pageBars.length > 0) {
           const clipFrozen = clipHitArea;
-          const depth = affordancePaintDepth(aff);
           clipHitArea = (hit) =>
             pageBars.reduce(
               (area, bar) => (bar.depth >= depth ? clipPageBarHit(area, bar.rect) : area),
@@ -549,7 +613,7 @@ export function AffordanceLayer({
             reveal={
               reveal
                 ? () => {
-                    if (canCommit()) commitReveal(store, aff);
+                    if (canCommit()) commitReveal(store, aff, parentId);
                   }
                 : undefined
             }
@@ -560,9 +624,8 @@ export function AffordanceLayer({
           <ClickAffordance
             key={key}
             affordance={aff}
+            binding={binding}
             dispatch={dispatchAtTrack}
-            store={store}
-            parentId={parentId}
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
           />
@@ -570,7 +633,9 @@ export function AffordanceLayer({
           <RevealHandle
             key={key}
             affordance={aff}
+            binding={binding}
             store={store}
+            parentId={parentId}
             hitPad={hitPad}
             clipHitArea={clipHitArea}
             canCommit={canCommit}
@@ -598,6 +663,7 @@ export function AffordanceLayer({
             canCommitBury={permitsBuryCommit}
             clipHitArea={clipHitArea}
             writePlacement={writePlacement}
+            isLive={isLive}
             childRect={child && shownAt(child, childInset)}
           />
         );
@@ -606,44 +672,45 @@ export function AffordanceLayer({
   );
 }
 
+/** One press of Enter or Space. The browser clicks for it, and again for each repeat of a held Enter. */
+interface KeyPress {
+  key: string;
+  /** Whether it has clicked, never began here, or its control has changed. It clicks
+   *  no more until its keyup. */
+  spent: boolean;
+}
+
 interface ClickAffordanceProps {
   affordance: Affordance;
+  binding: PressBinding;
   dispatch: ContainerLayout['dispatchAffordance'];
-  store: Store;
-  parentId: NodeId | undefined;
   tabStop: boolean;
   label: string | undefined;
 }
 
 /** A `click` affordance: an empty native button, which sends one `'click'` event
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
-function ClickAffordance({
-  affordance,
-  dispatch,
-  store,
-  parentId,
-  tabStop,
-  label,
-}: ClickAffordanceProps) {
-  const owner = () =>
-    affordance.childId === undefined
-      ? undefined
-      : store.truth.getNode(affordance.childId as NodeId)?.lifecycle;
-  const registry = useOptionalStrategyRegistry();
-  const pressBinding = () =>
-    JSON.stringify([
-      ...containerBinding(store, parentId, registry),
-      affordance.childId,
-      bindingId(owner()),
-    ]);
-  const pressed = useRef<string | null>(null);
-  const keyed = useRef<string | null>(null);
+function ClickAffordance({ affordance, binding, dispatch, tabStop, label }: ClickAffordanceProps) {
+  const pressed = useRef(false);
+  // Null while no key is held, which is how assistive technology clicks.
+  const keyed = useRef<KeyPress | null>(null);
+  const rendered = useRef(binding);
+  useLayoutEffect(() => {
+    const before = rendered.current;
+    rendered.current = binding;
+    if (sameBinding(before, binding)) return;
+    pressed.current = false;
+    if (keyed.current) keyed.current.spent = true;
+  }, [binding]);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    const pointer = event.detail > 0;
-    const held = pointer ? pressed.current : keyed.current;
-    pressed.current = null;
-    // Assistive technology clicks with neither a pointer press nor a key held.
-    if ((pointer || held !== null) && held !== pressBinding()) return;
+    const pointed = pressed.current;
+    pressed.current = false;
+    if (event.detail > 0) {
+      if (!pointed) return;
+    } else if (keyed.current) {
+      if (keyed.current.spent) return;
+      keyed.current.spent = true;
+    }
     dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
   };
   const { rect } = affordance;
@@ -669,24 +736,27 @@ function ClickAffordance({
       data-affordance={affordance.id}
       data-affordance-kind={affordance.kind}
       onPointerDown={(event) => {
-        if (event.button === 0) pressed.current = pressBinding();
+        if (event.button === 0) pressed.current = true;
       }}
       onPointerCancel={() => {
-        pressed.current = null;
+        pressed.current = false;
       }}
       onKeyDown={(event) => {
-        if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) {
-          keyed.current = pressBinding();
-        }
+        const { key, repeat } = event;
+        if (key !== 'Enter' && key !== ' ') return;
+        // A repeat with no press here is of a key that went down on another control.
+        if (repeat) keyed.current ??= { key, spent: true };
+        else keyed.current = { key, spent: false };
       }}
       onKeyUp={(event) => {
+        const press = keyed.current;
+        if (press?.key !== event.key) return;
         // A browser clicks for Space just after this event, still under the held press.
         if (event.key === 'Enter') keyed.current = null;
-        else if (event.key === ' ') {
+        else
           setTimeout(() => {
-            keyed.current = null;
+            if (keyed.current === press) keyed.current = null;
           });
-        }
       }}
       onBlur={() => {
         keyed.current = null;

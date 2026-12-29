@@ -1,0 +1,163 @@
+{
+ "run": 491,
+ "areas": [
+  {
+   "area": "core.part1_4",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "6aa2af6715de33fb3866458016ce473cc7f2b625",
+     "defects": [
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts",
+        "src/layout/grid/drop.ts",
+        "src/layout/preview-items.ts",
+        "src/dnd/DragEngine/commit/plan.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts",
+        "src/dnd/DragEngine/commit/plan.ts",
+        "src/layout/grid/cells.ts",
+        "src/layout/grid/drop.ts",
+        "src/layout/preview-items.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/layout/preview-items.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/react/strategies.tsx",
+        "src/throttle/policy.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/lock.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] Mixed flow and reserving drop targets (scour) | fixed 646d6126",
+       "sha": "646d6126"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Flow instructions accepted in stored cells (scour) | fixed 646d6126",
+       "sha": "646d6126"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] Missing splice requirement for direct insert previews (scour) | fixed 464ca8a6",
+       "sha": "464ca8a6"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] Duplicate insertion implied by the host preview contract (scour) | fixed 464ca8a6",
+       "sha": "464ca8a6"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Incorrect `Affordance.childId` write guarantee (scour) | fixed f09e33df",
+       "sha": "f09e33df"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] Strategy result IDs narrowing host hook inputs (scour) | fixed 67af062a",
+       "sha": "67af062a"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Screen points accepted for float placement (scour) | fixed 853563f8",
+       "sha": "853563f8"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Strategy registration missing the state seed requirement (scour) | fixed 9f4a0477",
+       "sha": "9f4a0477"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Destroy-lock checks accepting mixed store views (scour) | fixed b13c52bd",
+       "sha": "b13c52bd"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour491-core.part1_4-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5418637,
+     "minutes": 7.3418
+    }
+   ]
+  }
+ ],
+ "commit": "6aa2af6715de33fb3866458016ce473cc7f2b625",
+ "on": "main",
+ "started": "2026-12-28T08:55:44.886Z"
+}

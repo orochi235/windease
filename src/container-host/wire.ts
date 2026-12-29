@@ -2,13 +2,14 @@ import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { nestedLayoutDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
+import { coreOf } from '../store/core.js';
 import { parentBeforeRemoval } from '../store/events.js';
-import { type Participant, registerParticipant } from '../store/participants.js';
+import { type Participant, registerParticipant, watchParticipants } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
 import { undisplacedLayout } from './compute.js';
-import { recollapse, writeNatural } from './inputs.js';
+import { recheck, recollapse, writeNatural } from './inputs.js';
 import { filterChanged, type HostState, holdNotices, invalidate, payNotice } from './state.js';
-import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
+import { depart, departureLayout, holdRaisedPlacement, land } from './strategy-calls.js';
 
 /** The host's part in a move or raise of its container's children. */
 function participant(s: HostState): Participant {
@@ -18,7 +19,8 @@ function participant(s: HostState): Participant {
       const strategy = strategyId === undefined ? undefined : s.registry.get(strategyId);
       return s.destroyed || !strategy?.[hook] ? undefined : strategy;
     },
-    depart: (id) => depart(s, id),
+    captureDeparture: () => departureLayout(s),
+    depart: (id, context) => depart(s, id, context),
     includes: (child) => !s.destroyed && (s.includeChild?.(child) ?? true),
     land: (ids, promotedId, includes) => land(s, ids, promotedId, includes),
     raised: (previousOrder, force) => {
@@ -29,28 +31,55 @@ function participant(s: HostState): Participant {
 
 /** Subscribe the host to every store change that can move its layout. Each
  *  unsubscribe goes on `s.unsubs` for `destroy` to run. */
-export function wire(s: HostState, identity: object): void {
-  const store = s.store;
+export function wire(s: HostState, identity: object): boolean {
+  const { store, unsubs } = s;
+  const current = () => !s.destroyed && s.unsubs === unsubs;
+  const own = (unsubscribe: () => void) => {
+    if (!current()) {
+      unsubscribe();
+      return false;
+    }
+    unsubs.push(unsubscribe);
+    return true;
+  };
+  unsubs.push(() => {
+    s.noticeOwed = false;
+  });
   s.containerRef = store.published.getNode(s.parentId)?.container;
   s.inputs = {};
-  s.unsubs.push(registerParticipant(store, s.parentId, participant(s)));
-  s.unsubs.push(
-    registerFocusStrategies(store, s.parentId, {
-      identity,
-      registry: s.registry,
-      viewport: () => s.viewport,
-      natural: () => s.natural,
-      drag: () => s.drag ?? undefined,
-      pointer: () => s.pointer ?? undefined,
-      includeChild: s.includeChild,
-      recollapse: () => recollapse(s),
-      inputs: () => s.inputs,
-      watchInputs: (listener) => {
-        s.inputListeners.add(listener);
-        return () => s.inputListeners.delete(listener);
-      },
-    }),
-  );
+  /** Mark the layout stale, telling listeners once no operation is open around the change. */
+  const markStale = (mark: () => void) => {
+    holdNotices(s, mark);
+    if (coreOf(store).transaction) queueMicrotask(() => payNotice(s));
+    else payNotice(s);
+  };
+  if (
+    !own(
+      registerFocusStrategies(store, s.parentId, {
+        identity,
+        registry: s.registry,
+        viewport: () => s.viewport,
+        natural: () => s.natural,
+        drag: () => s.drag ?? undefined,
+        pointer: () => s.pointer ?? undefined,
+        includeChild: s.includeChild,
+        nestedChanged: (id) => {
+          if (s.cache && !s.dirty && nestedLayoutDependency(store.truth, s.parentId, id))
+            markStale(() => recheck(s));
+        },
+        recollapse: () => {
+          if (current()) markStale(() => recollapse(s));
+        },
+        undone: () => markStale(() => invalidate(s)),
+        inputs: () => s.inputs,
+        watchInputs: (listener) => {
+          s.inputListeners.add(listener);
+          return () => s.inputListeners.delete(listener);
+        },
+      }),
+    )
+  )
+    return false;
   /**
    * Whether this host's preview draws `id`, which may be measured by another
    * host: the dragged pane, a node the drop moves, or a child it lands here.
@@ -65,7 +94,7 @@ export function wire(s: HostState, identity: object): void {
         outcome.reader.getNode(id as NodeId)?.membership?.parentId === s.parentId)
     );
   };
-  s.unsubs.push(
+  unsubs.push(
     registerFloatHost(store, s.parentId, {
       registry: s.registry,
       viewport: () => s.viewport,
@@ -94,12 +123,15 @@ export function wire(s: HostState, identity: object): void {
     Binding
   >();
   const pendingMoves = new Map<NodeId, Binding>();
-  const removeBinding = (id: NodeId, binding: Binding) => {
+  const removeBinding = (id: NodeId, binding: Binding, publishedMove = false) => {
     if (binding.release && s.naturalReleases.get(id) === binding.release) {
       s.naturalReleases.delete(id);
       binding.release();
       writeNatural(s, id, null);
-    } else if (!s.naturalReleases.has(id) && s.natural.get(id) === binding.size) {
+    } else if (
+      !s.naturalReleases.has(id) &&
+      (publishedMove || s.natural.get(id) === binding.size)
+    ) {
       writeNatural(s, id, null);
     }
     if (s.placementControls.get(id) === binding.control) s.placementControls.delete(id);
@@ -110,32 +142,24 @@ export function wire(s: HostState, identity: object): void {
         pendingMoves.delete(id);
       } else if (store.published.getParent(id)?.id !== s.parentId) {
         pendingMoves.delete(id);
-        removeBinding(id, binding);
+        removeBinding(id, binding, true);
       }
     }
   };
-  let publishedChild = false;
-  let wired = true;
   let renderMode = store.published.getNode(s.parentId)?.hints?.render;
-  s.unsubs.push(() => {
-    wired = false;
-    s.noticeOwed = false;
-  });
 
   // A synchronous read may have cached the prior published inputs after a
   // truth event. Invalidate again when the new inputs actually publish.
-  s.unsubs.push(
+  unsubs.push(
     store.subscribe(() => {
       const next = s.store.published.getNode(s.parentId);
       if (
         next?.container !== s.containerRef ||
         next?.hints?.render !== renderMode ||
-        publishedChild ||
         filterChanged(s)
       ) {
         s.containerRef = next?.container;
         renderMode = next?.hints?.render;
-        publishedChild = false;
         invalidate(s);
       }
       finishPublishedMoves();
@@ -154,8 +178,8 @@ export function wire(s: HostState, identity: object): void {
   // An unregistered child has already left `childOrder` when its event fires.
   const formerChild = (id: NodeId) => s.cachedChildren.has(id);
   const concerns = (id: NodeId) => self(id) || child(id);
-  // A child empties or fills through its own children, which the checks on
-  // this container and its children miss.
+  // A child empties or fills through its own children and strategy, which the
+  // checks on this container and its children miss.
   const occupancyChanged = () => recollapse(s);
 
   const changed = (change: StoreChange) => {
@@ -169,7 +193,7 @@ export function wire(s: HostState, identity: object): void {
         const { id } = change.payload;
         // A previewed pane is drawn as the published tree has it, wherever its host is.
         if (child(id) || formerChild(id) || previewParticipant(id) || nestedDependency(id))
-          publishedChild = true;
+          invalidate(s);
         return;
       }
       case 'container.added':
@@ -181,6 +205,8 @@ export function wire(s: HostState, identity: object): void {
       case 'container.configChanged':
       case 'container.strategyChanged': {
         const { id } = change.payload;
+        // The child's own hosts may not have the strategy, which leaves it empty.
+        if (change.name === 'container.strategyChanged' && child(id)) occupancyChanged();
         if (self(id) || nestedDependency(id)) invalidate(s);
         return;
       }
@@ -202,15 +228,11 @@ export function wire(s: HostState, identity: object): void {
       case 'node.pinnedChanged':
       case 'node.metaChanged':
       case 'node.kindChanged':
+      case 'node.hintsChanged':
+      case 'node.lockChanged':
       case 'turn.frame':
         if (concerns(change.payload.id) || nestedDependency(change.payload.id)) invalidate(s);
         return;
-      case 'node.hintsChanged': {
-        const { id, changes } = change.payload;
-        const carried = ['render', 'minSize', 'maxSize', 'turn'].some((key) => key in changes);
-        if (concerns(id) || (carried && nestedDependency(id))) invalidate(s);
-        return;
-      }
       case 'node.activityChanged': {
         const { id } = change.payload;
         if (nestedDependency(id)) invalidate(s);
@@ -235,7 +257,7 @@ export function wire(s: HostState, identity: object): void {
         if (fromParentId === s.parentId && toParentId !== s.parentId) {
           pendingMoves.set(id, captureBinding(id));
           queueMicrotask(() => {
-            if (wired) finishPublishedMoves();
+            if (current()) finishPublishedMoves();
           });
         }
         if (
@@ -252,17 +274,9 @@ export function wire(s: HostState, identity: object): void {
         if (self(change.payload.parentId) || nestedDependency(change.payload.parentId))
           invalidate(s);
         return;
-      case 'node.lockChanged': {
-        // A resize lock lands on a *child*, leaving the parent's reference
-        // untouched — without the child clause the layout goes stale holding
-        // affordances the lock forbids.
-        const { id, from, to } = change.payload;
-        if (concerns(id) || (from.resize !== to.resize && nestedDependency(id))) invalidate(s);
-        return;
-      }
     }
   };
-  s.unsubs.push(
+  unsubs.push(
     watchStoreChanges(store, {
       changed: (change) => holdNotices(s, () => changed(change)),
       settled: (change) => {
@@ -278,4 +292,10 @@ export function wire(s: HostState, identity: object): void {
       undone: () => holdNotices(s, () => invalidate(s)),
     }),
   );
+  unsubs.push(
+    watchParticipants(store, () => {
+      if (current() && s.preview) markStale(() => invalidate(s));
+    }),
+  );
+  return own(registerParticipant(store, s.parentId, participant(s)));
 }

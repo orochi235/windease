@@ -1,11 +1,11 @@
 # nuts.grid-invariants: saturation
 
-Repeated blind reviews of the area `nuts.grid-invariants` (2 files, 1331 lines) at the frozen commit
+Repeated blind reviews of the area `nuts.grid-invariants` (3 files, 1331 lines) at the frozen commit
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.40. `skulkr scour report nuts.grid-invariants` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D18 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr ledger report nuts.grid-invariants` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,6 +32,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  15 | codex  |        2 |   0 |       15 |   8 |   3 |       25.0 |   10.0 |    29.2% | $0.27 |    $0.28 |     1.2 |
 |  16 | codex  |        1 |   0 |       15 |   8 |   3 |       25.0 |   10.0 |    29.3% | $0.26 |    $0.30 |     1.1 |
 |  17 | codex  |        1 |   0 |       15 |   8 |   3 |       25.0 |   10.0 |    29.4% | $0.25 |    $0.31 |     1.0 |
+|  18 | codex  |        4 |   4 |       19 |  12 |   3 |       41.7 |   22.7 |    38.9% | $0.38 |    $0.27 |     1.6 |
+|  19 | codex  |        3 |   0 |       19 |   8 |   7 |       23.3 |    4.3 |    21.4% | $0.33 |    $0.28 |     1.5 |
+|  20 | codex  |        4 |   1 |       20 |   9 |   4 |       29.6 |    9.6 |    22.6% | $0.39 |    $0.29 |     1.7 |
+|  21 | codex  |        5 |   1 |       21 |  10 |   3 |       36.9 |   15.9 |    22.6% | $0.41 |    $0.30 |     1.8 |
+|  22 | codex  |        4 |   1 |       22 |  11 |   3 |       41.3 |   19.3 |    22.8% | $0.37 |    $0.30 |     1.9 |
+|  23 | codex  |        3 |   0 |       22 |  11 |   3 |       41.3 |   19.3 |    21.5% | $0.34 |    $0.31 |     1.9 |
 
 ## Estimates
 
@@ -40,29 +46,36 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        11 |        4 |        9.5 |    5.5 |    93.8% |       – |
-| all sources | Chao2     |        17 |       15 |       17.0 |   10.0 |    29.4% |       – |
+| codex       | Chao2     |         6 |        7 |        9.5 |    2.5 |    10.4% |       – |
+| all sources | Chao2     |        23 |       22 |       23.0 |   19.3 |    21.5% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                                                       | where                                                         | first | codex | severity |
-|-----|------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|------:|------:|----------|
-| D1  | The Windows 8 preset squeezes additional columns into the screen                                                             | src/nuts/grid-scenarios.ts:712 (win8-start-screen preset)     |     1 |     3 | medium   |
-| D2  | The fragmented Android preset supplies the wrong widget to drag                                                              | src/nuts/grid-scenarios.ts:845 (android-fragmented preset)    |     1 |     3 | medium   |
-| D3  | Explicit null strategy state is replaced with initial state                                                                  | src/nuts/invariants.ts:25 (runScenario)                       |     1 |     3 | medium   |
-| D4  | The full Android icon page accepts reorders that leave every icon in place                                                   | src/nuts/grid-scenarios.ts:830 (android-full-by-count preset) |     1 |     2 | medium   |
-| D5  | A Grafana resize can push the bottom of the dashboard past its frame                                                         | src/nuts/grid-scenarios.ts:750 (grafana-node-exporter preset) |     1 |     1 | medium   |
-| D6  | Serializing the grid pathology corpus removes the inputs it is meant to test                                                 | src/nuts/grid-scenarios.ts:1084 (PATHOLOGICAL)                |     1 |     1 | low      |
-| D7  | A signed seed can generate values below the requested lower bound                                                            | src/nuts/invariants.ts:95 (prng)                              |     1 |     3 | low      |
-| D8  | A partially filled Pixel workspace changes its row sizes when an app is dropped into it                                      | src/nuts/grid-scenarios.ts:155 (pixelHome)                    |     2 |     2 | medium   |
-| D9  | Flattening the grid scenarios gives nested containers the root viewport instead of their own                                 | src/nuts/grid-scenarios.ts:1051 (presetGridScenarios)         |     2 |     2 | medium   |
-| D10 | runScenario accepts state that the target strategy cannot read, without validating it                                        | src/nuts/invariants.ts:26 (runScenario)                       |     4 |    14 | medium   |
-| D11 | runScenario drops typed affordance metadata from the layout result it returns                                                | src/nuts/invariants.ts:22 (runScenario)                       |     6 |     1 | low      |
-| D12 | Flat strip scenarios run through runScenario lose the controls that reveal hidden (overflowed) panes                         | src/nuts/invariants.ts:31 (runScenario)                       |     6 |     1 | low      |
-| D13 | Overlap reports can label two different overlapping pairs with the same identifying string                                   | src/nuts/invariants.ts:72 (overlaps)                          |     7 |     2 | low      |
-| D14 | When a strategy requires state but has no initializer, runScenario calls it with undefined state.                            | src/nuts/invariants.ts:35 (runScenario)                       |     8 |     1 | medium   |
-| D15 | runScenario widens a strategy's placement IDs to arbitrary strings, losing the strategy's typed IDs in the result it returns | src/nuts/invariants.ts:33 (runScenario)                       |     9 |     1 | low      |
-| D16 | malformedRects overlooks invalid dimensions in a turned placement                                                            | src/nuts/invariants.ts:52 (malformedRects)                    |    10 |     1 | low      |
-| D17 | runScenario discards the pointer and preview carried by an existing layout input, so the strategy never receives them        | src/nuts/invariants.ts:39 (runScenario)                       |    11 |     1 | low      |
+| id  | defect                                                                                                                                 | where                                                         | first | codex | severity |
+|-----|----------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|------:|------:|----------|
+| D1  | The Windows 8 preset squeezes additional columns into the screen                                                                       | src/nuts/grid-scenarios.ts:712 (win8-start-screen preset)     |     1 |     3 | medium   |
+| D2  | The fragmented Android preset supplies the wrong widget to drag                                                                        | src/nuts/grid-scenarios.ts:845 (android-fragmented preset)    |     1 |     3 | medium   |
+| D3  | Explicit null strategy state is replaced with initial state                                                                            | src/nuts/invariants.ts:25 (runScenario)                       |     1 |     3 | medium   |
+| D4  | The full Android icon page accepts reorders that leave every icon in place                                                             | src/nuts/grid-scenarios.ts:830 (android-full-by-count preset) |     1 |     2 | medium   |
+| D5  | A Grafana resize can push the bottom of the dashboard past its frame                                                                   | src/nuts/grid-scenarios.ts:750 (grafana-node-exporter preset) |     1 |     1 | medium   |
+| D6  | Serializing the grid pathology corpus removes the inputs it is meant to test                                                           | src/nuts/grid-scenarios.ts:1084 (PATHOLOGICAL)                |     1 |     1 | low      |
+| D7  | A signed seed can generate values below the requested lower bound                                                                      | src/nuts/invariants.ts:95 (prng)                              |     1 |     3 | low      |
+| D8  | A partially filled Pixel workspace changes its row sizes when an app is dropped into it                                                | src/nuts/grid-scenarios.ts:155 (pixelHome)                    |     2 |     2 | medium   |
+| D9  | Flattening the grid scenarios gives nested containers the root viewport instead of their own                                           | src/nuts/grid-scenarios.ts:1051 (presetGridScenarios)         |     2 |     2 | medium   |
+| D10 | runScenario accepts state that the target strategy cannot read, without validating it                                                  | src/nuts/invariants.ts:26 (runScenario)                       |     4 |    14 | medium   |
+| D11 | runScenario drops typed affordance metadata from the layout result it returns                                                          | src/nuts/invariants.ts:22 (runScenario)                       |     6 |     1 | low      |
+| D12 | Flat strip scenarios run through runScenario lose the controls that reveal hidden (overflowed) panes                                   | src/nuts/invariants.ts:31 (runScenario)                       |     6 |     1 | low      |
+| D13 | Overlap reports can label two different overlapping pairs with the same identifying string                                             | src/nuts/invariants.ts:72 (overlaps)                          |     7 |     2 | low      |
+| D14 | When a strategy requires state but has no initializer, runScenario calls it with undefined state.                                      | src/nuts/invariants.ts:35 (runScenario)                       |     8 |     1 | medium   |
+| D15 | runScenario widens a strategy's placement IDs to arbitrary strings, losing the strategy's typed IDs in the result it returns           | src/nuts/invariants.ts:33 (runScenario)                       |     9 |     1 | low      |
+| D16 | malformedRects overlooks invalid dimensions in a turned placement                                                                      | src/nuts/invariants.ts:52 (malformedRects)                    |    10 |     1 | low      |
+| D17 | runScenario discards the pointer and preview carried by an existing layout input, so the strategy never receives them                  | src/nuts/invariants.ts:39 (runScenario)                       |    11 |     1 | low      |
+| D18 | Strip overflow can withhold the requested initial focus                                                                                | src/nuts/preset-initial.ts:216 (initialPresetStrip)           |    18 |     6 | medium   |
+| D19 | Initial focus can land on a child withheld by grid capacity                                                                            | src/nuts/preset-initial.ts:244 (assertPresetInitialFocus)     |    18 |     5 | medium   |
+| D20 | Collapse preflight reads a stack's config before its hidden-tab fallback                                                               | src/nuts/preset-initial.ts:179 (createCollapseCheck)          |    18 |     6 | medium   |
+| D21 | Initial-focus preflight assumes the name "stack" always selects the built-in strategy                                                  | src/nuts/preset-initial.ts:244 (assertPresetInitialFocus)     |    18 |     4 | medium   |
+| D22 | Declarative focus preflight gives collapse policies state that the arrange lock prevents                                               | src/nuts/preset-initial.ts:186 (createCollapseCheck)          |    20 |     1 | low      |
+| D23 | Stack fallback collapse checks lose earlier sibling hides                                                                              | src/nuts/preset-initial.ts:148 (initialPresetStack)           |    21 |     1 | low      |
+| D24 | Adding initial focus to an already mounted preset validates it against the preset's original tab selection rather than the current one | src/nuts/preset-initial.ts:245 (assertPresetInitialFocus)     |    22 |     1 | medium   |

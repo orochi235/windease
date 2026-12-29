@@ -51,6 +51,27 @@ test.describe('a custom strategy reading its own placement key', () => {
     await expect(overlay).toHaveCount(0);
   });
 
+  test('the drag ghost stays inside the visible page at its edges', async ({ page }) => {
+    await openStory(page, STORY);
+    const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
+    const { width, height } = page.viewportSize()!;
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(width - 2, height - 2, { steps: 12 });
+    const overlay = page.getByTestId('windease-drag-overlay');
+    const right = async () => ((box) => box.x + box.w)(await settledBox(overlay));
+    const bottom = async () => ((box) => box.y + box.h)(await settledBox(overlay));
+    await expect.poll(right).toBeCloseTo(width - 8, 0);
+    await expect.poll(bottom).toBeCloseTo(height - 8, 0);
+    // A classic scrollbar or a pinch zoom narrows this; neither can be produced here.
+    await overlay.locator('..').evaluate((host) => {
+      host.style.setProperty('--windease-visible-right', '600px');
+    });
+    await expect.poll(right).toBeCloseTo(592, 0);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+  });
+
   test('a newly opened popover stays beneath the drag ghost', async ({ page }) => {
     await openStory(page, STORY);
     const from = centerOf(await settledBox(page.getByTestId('card-invoice')));

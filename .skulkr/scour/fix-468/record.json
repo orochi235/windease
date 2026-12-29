@@ -1,0 +1,254 @@
+{
+ "run": 468,
+ "areas": [
+  {
+   "area": "react.presets_2",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "240e1622b7be1eb9e0bf82690b75d3211bc2ac13",
+     "defects": [
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D132",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx",
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/sibling-order.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/sibling-order.ts"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/sibling-order.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/Zone.tsx"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/Zone.tsx"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/Zone.tsx"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/SplitPreview.tsx"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/SplitPreview.tsx"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D135",
+       "recurrent": false,
+       "files": [
+        "src/constructors.ts"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/imperative-children.tsx"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] (scour): fixed 94193441ce (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "94193441ce"
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] (scour): fixed f90216ea16 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "f90216ea16"
+      },
+      {
+       "id": "D132",
+       "verdict": "fixed",
+       "line": "[D132] (scour): fixed bf0e2e0035 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "bf0e2e0035"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] (scour): fixed ce7c737606 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "ce7c737606"
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] (scour): fixed ce7c737606 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "ce7c737606"
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] (scour): fixed 6b9d97b593 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "6b9d97b593"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] (scour): fixed 47a9be240b (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "47a9be240b"
+      },
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] (scour): fixed 598ac98f28 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "598ac98f28"
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] (scour): fixed d87dd173a6 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "d87dd173a6"
+      },
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] (scour): fixed 5e32ffe530 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "5e32ffe530"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] (scour): fixed 5e32ffe530 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "5e32ffe530"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] (scour): fixed 254c026e67 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "254c026e67"
+      },
+      {
+       "id": "D135",
+       "verdict": "fixed",
+       "line": "[D135] (scour): fixed a2da47e0a0 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "a2da47e0a0"
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "[D142] (scour): fixed 9e949e4e4b (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "9e949e4e4b"
+      },
+      {
+       "id": "D139",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      }
+     ],
+     "commits": 16,
+     "branch": "scour468-react.presets_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 243,
+       "total": 243
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 4.889612,
+     "minutes": 48.26715
+    }
+   ]
+  }
+ ],
+ "commit": "240e1622b7be1eb9e0bf82690b75d3211bc2ac13",
+ "on": "main",
+ "started": "2026-12-28T01:36:33.431Z",
+ "landing": "left out: scour468-react.presets_2-b1 is not in main; red: batch/2026-12-28-scour468 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-28-scour468; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-468",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 25,
+    "testFiles": {
+     "failed": 0,
+     "passed": 244,
+     "total": 244
+    }
+   },
+   "costUsd": 0.36806979999999995,
+   "at": "2026-12-28T02:46:28.661Z"
+  }
+ ]
+}

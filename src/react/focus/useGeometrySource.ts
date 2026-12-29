@@ -130,8 +130,17 @@ function createRegistry(): GeometryRegistry {
       const bindings = siblingReorders.get(id);
       if (!origin && !root) return bindings?.at(-1)?.allowed ?? true;
       const newest = bindings?.slice().reverse();
-      const owner =
-        origin && newest?.find(({ element }) => element && composedContains(element, origin));
+      // Layout effects run child-first, so the newest view around the origin can be an outer one.
+      let around: Element | undefined;
+      let owner: { allowed: boolean } | undefined;
+      for (const binding of (origin && newest) || []) {
+        const { element } = binding;
+        if (!element || element === around || !composedContains(element, origin!)) continue;
+        if (root && !inFocusScope(root, element)) continue;
+        if (around && !composedContains(around, element)) continue;
+        around = element;
+        owner = binding;
+      }
       const visible = () =>
         newest?.find(
           ({ element }) =>

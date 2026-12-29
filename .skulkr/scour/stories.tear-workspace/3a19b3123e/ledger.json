@@ -5,7 +5,9 @@
   "src/react/stories/TearOut.stories.tsx",
   "src/react/stories/Throttling.stories.tsx",
   "src/react/stories/Workspace.stories.tsx",
+  "src/react/stories/ZoomFrame.stories.tsx",
   "src/react/stories/board-art.ts",
+  "src/react/stories/map-insets.tsx",
   "src/react/stories/nearestDropRect.ts"
  ],
  "occasions": [
@@ -314,6 +316,66 @@
    "minutes": 1.8178333333333334,
    "at": "2026-12-18T19:00:58.858Z",
    "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5964714,
+   "minutes": 2.7789166666666665,
+   "at": "2026-12-26T09:43:26.464Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.6094115999999999,
+   "minutes": 2.9169833333333335,
+   "at": "2026-12-26T09:46:23.319Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.635767,
+   "minutes": 2.8057499999999997,
+   "at": "2026-12-26T09:49:15.259Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.552024,
+   "minutes": 2.3568166666666666,
+   "at": "2026-12-26T09:51:39.123Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.5703795,
+   "minutes": 2.5265833333333334,
+   "at": "2026-12-26T09:54:13.775Z",
+   "matcher": "claude-opus-5-6",
    "findings": 3
   }
  ],
@@ -1830,12 +1892,221 @@
      27
     ]
    }
+  },
+  {
+   "id": "D67",
+   "claim": "Switching the Zoom Frame preset control keeps the wrong store",
+   "where": "src/react/stories/ZoomFrame.stories.tsx:200 (InScrollers)",
+   "severity": "medium",
+   "scenario": "Open with preset enabled and turn it off → the store-driven containers have no seeded roots or panels, so the zoom cases lose their tiles. Switching from the default in the other direction reuses IDs already seeded for the store-driven path instead of giving the presets an empty store.",
+   "fix": [
+    "src/react/stories/ZoomFrame.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "Provider captures its initial store and has no key tied to preset",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     31,
+     32,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "The shadow-root Zone case loses the preset stylesheet",
+   "where": "src/react/stories/ZoomFrame.stories.tsx:171 (ShadowHost)",
+   "severity": "low",
+   "scenario": "Open In Scrollers with preset enabled and compare the shadow case with the ordinary 150% width case → the shadow case pulls in the sizing rule from Scroller's local style tag, but the document stylesheet cannot reach its Zone or Panels. The Zone loses its baseline overflow clipping at scale 1 and the Panels lose their full-size chrome.",
+   "fix": [
+    "src/react/stories/ZoomFrame.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "ShadowHost portals JSX without installing the preset stylesheet in the shadow root",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "A keyboard tear can paint a palette over an existing palette's Dock button",
+   "where": "src/react/stories/TearOut.stories.tsx:290 (PanelStackTabs)",
+   "severity": "low",
+   "scenario": "In body mode, put the first two floating palettes near layout x=60 and x=370 with their top edges at y=0, then use Shift+Enter on the final tab → both Dock buttons are near the top and their horizontal spacing leaves no gap wide enough for a 280-by-450 palette in the searched area. The fallback at x=40, y=30 paints over the first palette's Dock button, so it cannot be clicked until a palette is moved. The story should keep the Dock controls operable after keyboard tear.",
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx",
+    "src/react/stories/tear-spot.ts"
+   ],
+   "size": "function",
+   "cause": "placement fallback ignores the protected controls when there is no clear full-palette rectangle",
+   "confidence": "likely",
+   "recurs": "D63",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Nearest-tile insertion uses the wrong side in a reflected layout",
+   "where": "src/react/stories/nearestDropRect.ts:30 (nearestInsertIntent)",
+   "severity": "low",
+   "scenario": "Use the Exotic Pack row drop callback in a horizontally mirrored host. Drop just to the screen-right of a tile's midpoint → that is its leading half in the container's insertion order, yet the callback inserts after it. The container supplies the reversed direction to custom resolvers and its built-in resolver uses it.",
+   "fix": [
+    "src/react/stories/nearestDropRect.ts"
+   ],
+   "size": "function",
+   "cause": "hard-coded ascending screen-coordinate test ignores the direction in DropIntentContext",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    31
+   ],
+   "sources": {
+    "codex": [
+     29,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Holding Shift+Enter can tear a tab out and dock it again on the same press",
+   "where": "src/react/stories/TearOut.stories.tsx:282 (PanelStackTabs)",
+   "severity": "low",
+   "scenario": "Hold Shift+Enter on a selected tab until Enter repeats. The first keydown floats it and transfers focus to Dock. In browsers that activate a focused button on repeated Enter keydowns, the next keydown activates Dock even though Shift is still held, and focus returns to the tab, which can tear again on the following repeat. One shortcut press should float the tab once.",
+   "size": "function",
+   "cause": "focus transfer exposes Dock to the tear shortcut's repeated keydowns",
+   "confidence": "likely",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    32
+   ],
+   "sources": {
+    "codex": [
+     30,
+     32
+    ]
+   },
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ]
+  },
+  {
+   "id": "D72",
+   "claim": "The cloth motif's art floats above the declared ground line",
+   "where": "src/react/stories/board-art.ts:93 (MOTIFS.cloth)",
+   "severity": "low",
+   "scenario": "Deal a generated Dish Towel or Bath Mat. Its silhouette ends around y=84 while the art renderer aligns the y=100 ground line at the bottom, leaving a visible gap beneath the object. The motif contract says it should sit on the ground.",
+   "size": "line",
+   "cause": "silhouette ends above y=100",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Scaling a story frame makes the strategy map undercount group chrome",
+   "where": "src/react/stories/map-insets.tsx:61 (useReportMapInsets)",
+   "severity": "low",
+   "scenario": "Put the Exotic Grid story under a host with transform: scale(0.5), then open its strategy map. A group title that takes 20 layout pixels reports a 10-pixel top inset from getBoundingClientRect. StrategyMap subtracts 10 from a layout-space height and draws the children too high in the group. Border and scrollbar terms in the same calculation still use unscaled DOM dimensions.",
+   "size": "function",
+   "cause": "screen-space offsets mixed with layout-space sizes",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Pruned tree groups leave stale measurements in the map cache",
+   "where": "src/react/stories/map-insets.tsx:73 (useReportMapInsets)",
+   "severity": "low",
+   "scenario": "In the Golden Layout tree story, repeatedly split a tab off into a new one-tab stack and drag the tab back so the temporary stack auto-prunes. Each measured temporary stack leaves its ID and insets in the mounted MapInsetsProvider. The record grows with the number of distinct temporary stacks, even when the live workspace returns to the same size. Unmounting a group should remove its cached measurement.",
+   "size": "design",
+   "cause": "observer cleanup leaves the reported entry behind",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33
+    ]
+   },
+   "fix": [
+    "src/react/stories/map-insets.tsx"
+   ]
+  },
+  {
+   "id": "D75",
+   "claim": "The zoom story changes the strip layout when switching rendering APIs",
+   "where": "src/react/stories/ZoomFrame.stories.tsx:152 (Scroller)",
+   "severity": "low",
+   "scenario": "Compare the same fixed-size case in Container mode and preset mode. Container lays out the two panes with a 4px gap, while the preset lays them out with the default 0px gap. The preset toggle is meant to exercise the same zoom case through Zone, so both paths should start with the same strip configuration.",
+   "size": "line",
+   "cause": "preset omits the strip gap",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1976,
- "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "reviewAt": "fd78a6aaeee5a6d085ccaf6641d641011c7f1750",
  "fixMoves": [
   {
    "run": 33,
@@ -1871,6 +2142,13 @@
    "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "to": "f9a2490e9708089feec384d9b3d8e748567c7648",
    "changed": true
+  },
+  {
+   "run": 327,
+   "after": 28,
+   "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "to": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1900,6 +2178,24 @@
    "from": "f9a2490e9708089feec384d9b3d8e748567c7648",
    "to": "2612d5f0547fc2cc0c6b00a51f15aeb28217ace7",
    "changed": false
+  },
+  {
+   "id": "D58",
+   "run": null,
+   "verdict": "fixed",
+   "after": 28,
+   "from": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "to": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "changed": false
+  },
+  {
+   "id": "D60",
+   "run": null,
+   "verdict": "fixed",
+   "after": 28,
+   "from": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "to": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1909,6 +2205,13 @@
    "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 0.988,
    "gained": 1
+  },
+  {
+   "after": 28,
+   "from": "37ea4c06cb14cae61710b866ef87354e07381c5e",
+   "to": "fd78a6aaeee5a6d085ccaf6641d641011c7f1750",
+   "kept": 0.879,
+   "gained": 2
   }
  ]
 }

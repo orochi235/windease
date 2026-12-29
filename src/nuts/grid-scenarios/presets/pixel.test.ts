@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DragEngine } from '../../../dnd/DragEngine/index.js';
+import { visibleSeamOf } from '../../../dnd/seamIndex.js';
 import { gridStrategy } from '../../../layout/grid/index.js';
 import { stripStrategy } from '../../../layout/strip/index.js';
 import type { LayoutCell } from '../../../layout-types.js';
@@ -123,13 +124,15 @@ describe('a Pixel reorder onto an occupied icon cell', () => {
 describe('the Pixel page hit-test', () => {
   const rect = (col: number, row: number) =>
     onScreen({ x: col * 100, y: row * 100, z: 0, w: 90, h: 90 });
-  const hit = (
+  const intent = (
     sourceId: string,
     over: { x: number; y: number },
     cell: LayoutCell | null | undefined,
   ) => {
     const rects = order()
-      .filter((id) => id !== sourceId)
+      .filter(
+        (id) => id !== sourceId && store.truth.getNode(asNodeId(id))?.lifecycle.state === 'visible',
+      )
       .flatMap((id) => {
         const at = cellOf(id);
         return at ? [{ id, rect: rect(at[0]!, at[1]!) }] : [];
@@ -141,10 +144,74 @@ describe('the Pixel page hit-test', () => {
       rects,
       point: onScreen(over),
       sourceId: asNodeId(sourceId),
-      visibleIndex: (seam) => seam,
+      visibleIndex: (seam) =>
+        visibleSeamOf(
+          store,
+          PAGE,
+          asNodeId(sourceId),
+          rects.map(({ id }) => id),
+          seam,
+        ),
       cell,
     });
   };
+
+  const hit = intent;
+
+  const moveOver = (source: string, over: string, right: boolean, expected: number[]) => {
+    const position = cellOf(over)!;
+    const x = position[0]! * 100 + (right ? 80 : 10);
+    const y = position[1]! * 100 + 40;
+    const sourceId = asNodeId(source);
+    const engine = new DragEngine(store, { getStrategy: () => gridStrategy as never });
+    engine.registerOrderControl(PAGE, pixelPageOrder(store));
+    engine.addDropTarget(PAGE, { bounds, getDropIntent: () => hit(source, { x, y }, undefined) });
+    engine.tryBegin(sourceId);
+    engine.updateHoverByPoint(x, y);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    const cell = engine.previewOutcome?.reader.getNode(sourceId)?.membership?.placement
+      .cell as LayoutCell;
+    expect(cell && [cell.col, cell.row]).toEqual(expected);
+    engine.drop();
+    expect(cellOf(source)).toEqual(expected);
+  };
+
+  it.each([
+    ['app-19', true, [2, 4]],
+    ['app-19', false, [1, 4]],
+    ['app-20', true, [1, 0]],
+    ['app-20', false, [0, 0]],
+  ] as const)('uses cell reading order around %s (right half %s)', (over, right, expected) => {
+    open('android-full-by-count');
+    drop('app-1', PICKER, {});
+    drop('app-20', PAGE, { cell: { col: 0, row: 0 } });
+    moveOver('app-3', over, right, [...expected]);
+  });
+
+  it('commits a cell reorder at the original child-order index', () => {
+    open('android-fragmented');
+    drop('app-1', PAGE, { cell: { col: 3, row: 4 } });
+    // With app-1 removed, app-2 is at index 0, app-1's original raw index.
+    moveOver('app-1', 'app-2', false, [1, 0]);
+  });
+
+  it.each(['app-20', 'app-10'])('skips hidden %s when reordering', (hidden) => {
+    open('android-full-by-count');
+    store.hideNode(asNodeId(hidden));
+    if (hidden === 'app-20') moveOver('app-1', 'app-19', true, [2, 4]);
+    else moveOver('app-1', 'app-9', true, [0, 2]);
+  });
+
+  it('keeps the resized one-cell clock a widget', () => {
+    open('android-fragmented');
+    const clock = asNodeId('clock-4x2');
+    store.patchPlacement(clock, { span: { cols: 1, rows: 1 } });
+    for (const x of [10, 80])
+      expect(hit('app-1', { x, y: 140 }, undefined)).toEqual({ kind: 'reject' });
+    expect(hit(clock, { x: 10, y: 40 }, undefined)).toEqual({ kind: 'reject' });
+    drop('app-3', PAGE, { before: 'app-1' });
+    expect(cellOf(clock)).toEqual([0, 1]);
+  });
 
   it('keeps a drop on a cell the item fits', () => {
     open('android-full-by-count');

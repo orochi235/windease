@@ -1,0 +1,286 @@
+{
+ "run": 450,
+ "areas": [
+  {
+   "area": "stories.desktop-board",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "691d354e8c1e66e91ceb63b17486476be02e6a7a",
+     "defects": [
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx",
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css",
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx",
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DropOnEdge.stories.tsx",
+        "src/react/stories/drop-on-edge.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D86",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D85",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D81",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D73",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D82",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D75",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D80",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D72",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D88",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D77",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D71",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D76",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D87",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D78",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      }
+     ],
+     "commits": 0,
+     "branch": null,
+     "verify": null,
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 45.19136666666667
+    },
+    {
+     "n": 2,
+     "on": "25cd3dd989821a7b7212d1c5cab7812905f35915",
+     "defects": [
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopOverlap.stories.tsx"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopOverlap.stories.tsx"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopOverlap.stories.tsx",
+        "src/react/stories/desktop.css"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopOverlap.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "- [D74] Dragging a window past the top or left shifts the whole overlap desktop (scour): fixed 65cae2d2. The Container now has a fixed 440×400 viewport and `clamp: 'all'`. A new e2e test drags the Tray past all four edges and checks that the other windows and the hint stay put. It fails on the old story.",
+       "sha": "65cae2d2"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "- [D83] A dragged window can cover the Drop on Top instructions (scour): fixed 65cae2d2. The same clamp holds the whole window inside the surface, and the past-the-bottom drag in that test covers it.",
+       "sha": "65cae2d2"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "- [D79] The overlap desktop ignores its declared 440 × 400 size (scour): fixed 65cae2d2. The size now comes from the viewport, and the dead `.overlap-demo` CSS rule is gone. A new e2e test with a narrow, auto-height host fails on the old story.",
+       "sha": "65cae2d2"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "- [D84] Covered title bars in the overlap demo still take keyboard focus (scour): fixed e2e5d9a1. The covered-affordance filter moved from the desktop controls story into `src/react/stories/uncovered-desktop.ts`, and both stories use it. The round-light test stays as the controls story's click case. A new e2e test checks that Back's handle leaves the tab order when covered and returns afterwards.",
+       "sha": "e2e5d9a1"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour450-stories.desktop-board-b2",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.7558168,
+     "minutes": 21.173666666666666
+    }
+   ]
+  }
+ ],
+ "commit": "691d354e8c1e66e91ceb63b17486476be02e6a7a",
+ "on": "main",
+ "started": "2026-12-28T00:29:17.229Z"
+}

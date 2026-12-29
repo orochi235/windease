@@ -30,7 +30,12 @@ import {
 } from '../index.js';
 import { PageDots } from './PageDots.js';
 import './pages.css';
-import { focusPageButton, PAGE_BUTTON, useDragEndsOnPageSwitch } from './usePageSwitch.js';
+import {
+  focusPageButton,
+  isOverPageButton,
+  PAGE_BUTTON,
+  useDragEndsOnPageSwitch,
+} from './usePageSwitch.js';
 import './windease.css';
 
 const STRATEGIES = {
@@ -124,7 +129,15 @@ function makeDesktops(): Store {
     createNode({
       kind: 'zone',
       id: DESK,
-      container: { strategyId: 'desktops', config: { pages: PAGES, bar: BAR, raise: 'click' } },
+      container: {
+        strategyId: 'desktops',
+        config: {
+          pages: PAGES,
+          bar: BAR,
+          raise: 'click',
+          inner: { drag: true, handleSize: 24, clamp: 'bar' },
+        },
+      },
     }),
   );
   s.showNode(DESK);
@@ -168,12 +181,21 @@ export const Desktops: Story = () => {
     () => ({
       window: ({ node }) => (
         <div className="pages-window">
-          <DragHandle nodeId={node.id} className="pages-window__bar">
-            <span>{String(node.meta?.title ?? node.id)}</span>
-          </DragHandle>
+          {node.membership?.parentId === DESK ? (
+            <div className="pages-window__bar">{String(node.meta?.title ?? node.id)}</div>
+          ) : (
+            <DragHandle nodeId={node.id} className="pages-window__bar">
+              {String(node.meta?.title ?? node.id)}
+            </DragHandle>
+          )}
           <div className="pages-window__body">
             {node.membership?.parentId === DESK ? (
-              <PageSelect id={node.id} page={node.membership.placement.page} scope={scope} />
+              <>
+                <PageSelect id={node.id} page={node.membership.placement.page} scope={scope} />
+                <DragHandle nodeId={node.id} className="pages-transfer">
+                  Drag to inbox
+                </DragHandle>
+              </>
             ) : (
               'Drag me in'
             )}
@@ -189,30 +211,37 @@ export const Desktops: Story = () => {
         <DragProvider>
           <GeometryProvider>
             <FocusProvider>
-              <section
-                ref={scope}
-                className="pages-row"
-                aria-label="Virtual desktops"
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
-                tabIndex={0}
-              >
-                <section className="pages-inbox">
-                  <Container parentId={INBOX} chrome={chrome} className="pages-fill" />
+              <div className="pages-frame">
+                <section
+                  ref={scope}
+                  className="pages-row"
+                  aria-label="Virtual desktops"
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
+                  tabIndex={0}
+                >
+                  <section className="pages-inbox">
+                    <Container parentId={INBOX} chrome={chrome} className="pages-fill" />
+                  </section>
+                  <section className="pages-desk">
+                    <Container
+                      parentId={DESK}
+                      chrome={chrome}
+                      className="pages-fill"
+                      affordances
+                      dropIntent={(ctx) =>
+                        isOverPageButton(scope.current, ctx.point)
+                          ? { kind: 'reject' }
+                          : ctx.resolve()
+                      }
+                      overlay={(layout) => <PageBar layout={layout} scope={scope} />}
+                    />
+                  </section>
                 </section>
-                <section className="pages-desk">
-                  <Container
-                    parentId={DESK}
-                    chrome={chrome}
-                    className="pages-fill"
-                    affordances
-                    overlay={(layout) => <PageBar layout={layout} scope={scope} />}
-                  />
-                </section>
-              </section>
+              </div>
               <p className="pages-hint">
                 Click a page number, or press <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, to switch
-                desktops. Each window's menu moves it to another desktop. A window dragged in from
-                the left lands on the desktop you are looking at.
+                desktops. Drag a title bar to move a window, or use its menu to send it to another
+                desktop. Windows dragged in from the inbox land on the desktop you are looking at.
               </p>
             </FocusProvider>
           </GeometryProvider>
@@ -254,12 +283,7 @@ function beforeTileUnder(
   scope: HTMLElement | null,
   { rects, point, visibleIndex, sourceId }: DropIntentContext,
 ): DropIntent {
-  for (const button of scope?.querySelectorAll(PAGE_BUTTON) ?? []) {
-    const { left, right, top, bottom } = button.getBoundingClientRect();
-    if (point.x >= left && point.x < right && point.y >= top && point.y < bottom) {
-      return { kind: 'reject' };
-    }
-  }
+  if (isOverPageButton(scope, point)) return { kind: 'reject' };
   if (rects.length === 0) {
     // Nothing drawn to drop beside: the tile keeps its own seam among the visible tiles.
     const order = store.getNode(TILES)?.container?.childOrder ?? [];
@@ -269,9 +293,26 @@ function beforeTileUnder(
       ? { kind: 'reject' }
       : { kind: 'insert', index: order.slice(0, index).filter(visible).length };
   }
-  const seam = rects.filter(
-    ({ rect: r }) => r.y + r.h <= point.y || (r.y <= point.y && r.x + r.w <= point.x),
-  ).length;
+  let row = Infinity;
+  let distance = Infinity;
+  let earlier = 0;
+  let inRow = 0;
+  let beforePointer = 0;
+  for (const { rect } of rects) {
+    const gap = Math.max(rect.y - point.y, point.y - (rect.y + rect.h), 0);
+    if (gap < distance || (gap === distance && rect.y > row)) {
+      earlier += inRow;
+      row = rect.y;
+      distance = gap;
+      inRow = 0;
+      beforePointer = 0;
+    }
+    if (rect.y === row) {
+      inRow++;
+      if (rect.x + rect.w <= point.x) beforePointer++;
+    }
+  }
+  const seam = earlier + beforePointer;
   return { kind: 'insert', index: visibleIndex(seam) };
 }
 
@@ -295,39 +336,42 @@ export const Flowed: Story = () => {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <GeometryProvider>
-            <section
-              ref={scope}
-              aria-label="Paged tiles"
-              // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
-              tabIndex={0}
-            >
-              <div className="pages-tiles">
-                <Container
-                  parentId={TILES}
-                  chrome={chrome}
-                  className="pages-fill"
-                  affordances
-                  dropIntent={(context) => beforeTileUnder(store, scope.current, context)}
-                  overlay={(layout) => <PageBar layout={layout} scope={scope} />}
-                />
-              </div>
-              <button
-                type="button"
-                className="pages-add"
-                onClick={() => {
-                  addTile(store, next);
-                  setNext(next + 1);
-                }}
+            <FocusProvider>
+              <section
+                ref={scope}
+                aria-label="Paged tiles"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: The demo has scoped Page Up and Page Down shortcuts.
+                tabIndex={0}
               >
-                Add a tile
-              </button>
-            </section>
+                <div className="pages-tiles">
+                  <Container
+                    parentId={TILES}
+                    chrome={chrome}
+                    className="pages-fill"
+                    affordances
+                    dropIntent={(context) => beforeTileUnder(store, scope.current, context)}
+                    overlay={(layout) => <PageBar layout={layout} scope={scope} />}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="pages-add"
+                  onClick={() => {
+                    addTile(store, next);
+                    setNext(next + 1);
+                  }}
+                >
+                  Add a tile
+                </button>
+              </section>
+            </FocusProvider>
           </GeometryProvider>
         </DragProvider>
         <p className="pages-hint">
           Tiles flow onto a new page when this one is full. Click a page number, or press{' '}
           <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, to turn the page. Drag a tile to move it: it
-          lands before the tile you drop it on, on whichever page is shown.
+          lands before the tile you drop it on, on whichever page is shown. Use the arrow keys to
+          focus tiles.
         </p>
       </StrategyRegistryProvider>
     </Provider>

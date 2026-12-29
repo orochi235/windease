@@ -147,7 +147,13 @@ export function StrategyMap({
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
   const [tick, setTick] = useState(0);
-  useEffect(() => store.subscribe(() => setTick((t) => t + 1)), [store]);
+  useEffect(() => {
+    const redraw = () => setTick((t) => t + 1);
+    const stop = store.subscribe(redraw);
+    // The store may have published between the first render and this subscription.
+    redraw();
+    return stop;
+  }, [store]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is the store-changed signal.
   const boxes = useMemo(
     () => mapTree(store, asNodeId(rootId), viewport, registry, contentInsets, clipRoot),

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type ScreenRectInput, Store } from '../index.js';
+import { captureTrace } from '../test-utils/capture-trace.js';
 import { DragEngine, type DropTarget } from './DragEngine/index.js';
 
 const CARD: ScreenRectInput = { x: 0, y: 0, z: 0, w: 100, h: 100 };
@@ -32,6 +33,16 @@ describe('DragEngine paint order', () => {
     e.updateHoverByPoint(20, 50);
     expect(e.state()?.hover?.targetId).toBe('back');
     expect(topmost).not.toHaveBeenCalled();
+  });
+
+  it('traces the winner again when the pointer returns from outside', () => {
+    const e = new DragEngine(board(), { topmost: () => asNodeId('front') });
+    e.addDropTarget(asNodeId('back'), at(CARD));
+    e.addDropTarget(asNodeId('front'), at(CARD));
+    e.tryBegin(asNodeId('aura'));
+    const traces = captureTrace('dnd');
+    for (const x of [50, 60, 500, 50]) e.updateHoverByPoint(x, 50);
+    expect(traces.matching(/painted over/)).toHaveLength(2);
   });
 
   it('keeps registration order when the host has no answer', () => {

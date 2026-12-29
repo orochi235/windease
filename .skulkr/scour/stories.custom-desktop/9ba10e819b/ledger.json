@@ -4,6 +4,7 @@
  "files": [
   "src/react/stories/CustomSeam.stories.tsx",
   "src/react/stories/CustomStrategy.stories.tsx",
+  "src/react/stories/DeclarativeContainer.stories.tsx",
   "src/react/stories/DeclarativeDrop.stories.tsx",
   "src/react/stories/DeclarativePlayground.stories.tsx",
   "src/react/stories/Desktop.stories.tsx"
@@ -293,6 +294,66 @@
    "at": "2026-12-18T22:52:00.389Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.4795437,
+   "minutes": 2.3964833333333333,
+   "at": "2026-12-26T09:50:35.201Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5463279000000001,
+   "minutes": 2.8823333333333334,
+   "at": "2026-12-26T09:53:34.744Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5713275,
+   "minutes": 2.975566666666667,
+   "at": "2026-12-26T09:56:36.474Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.6754230999999999,
+   "minutes": 3.2659,
+   "at": "2026-12-26T09:59:55.577Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.5306133000000001,
+   "minutes": 2.7879666666666667,
+   "at": "2026-12-26T10:02:45.215Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -2264,12 +2325,241 @@
      26
     ]
    }
+  },
+  {
+   "id": "D90",
+   "claim": "Canceling one custom seam drag overwrites the resize made by a second, concurrent drag",
+   "where": "src/react/stories/CustomSeam.stories.tsx:234 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Hold the Files–Editor seam with one finger, then use a second finger on the Editor–Terminal seam. The second grip starts its own session and resizes Editor. Cancel the first pointer while the second stays down and the first grip restores its original Editor width over the second grip's write. The shared pane should have only one active resize owner.",
+   "size": "function",
+   "cause": "pointer ownership is per grip while adjacent grips share a pane",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     29,
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "The custom seam never emits the resize completion event",
+   "where": "src/react/stories/CustomSeam.stories.tsx:163 (GripSeam)",
+   "severity": "low",
+   "scenario": "Drag Files–Editor 30px and release without arming a close, or press and release an arrow key on that seam. The pane sizes commit, but a host listening for the documented seam.resized event receives nothing. The custom renderer only dispatches layout changes and signals paint state.",
+   "size": "function",
+   "cause": "resize reporting is implemented by the replaced built-in handle",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     27,
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "Tabbing back to a counter covered by another window can leave it covered",
+   "where": "src/react/stories/Desktop.stories.tsx:511 (RaiseDesktop)",
+   "severity": "medium",
+   "scenario": "In click mode, Tab to the covered win-1 counter so it raises and becomes the store's focused window. Click win-3's exposed counter so win-3 covers win-1 again. Tab back via the uncovered win-2 counter. The capture handler suppresses focus updates for both intervening controls, so FocusProvider still sees win-1 as focused and skips the raise when real focus returns to its covered counter.",
+   "size": "function",
+   "cause": "the covered-control exception relies on a stale store focus id",
+   "confidence": "sure",
+   "recurs": "D83",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "Interrupted affordance presses leave stale entries in the pan frame's pointer map",
+   "where": "src/react/stories/Desktop.stories.tsx:663 (FitFrame)",
+   "severity": "low",
+   "scenario": "In pan mode, start a touch resize and switch away from the browser before releasing. The pointer session ends on window blur and releases capture. If the finger lifts outside the document, the frame receives neither of the events it uses to delete the entry. The mounted frame retains the element and accumulates entries when the sequence repeats with new touch pointer IDs.",
+   "size": "function",
+   "cause": "pointer tracking omits capture loss and window blur",
+   "confidence": "likely",
+   "recurs": "D81",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "A custom seam drag keeps a screen-space offset after horizontal scrolling, so the seam no longer tracks the pointer",
+   "where": "src/react/stories/CustomSeam.stories.tsx:228 (GripSeam)",
+   "severity": "low",
+   "scenario": "Open the fixed-width story in a viewport narrow enough to scroll horizontally. Hold a seam with the mouse, scroll the story sideways with a horizontal wheel, then move the pointer again. The seam stays offset from its original grab point because the next resize uses only the change in clientX and misses the movement of the row under the pointer.",
+   "size": "function",
+   "cause": "pointer samples use viewport coordinates without tracking the row origin",
+   "confidence": "likely",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Canceling the custom gesture during teardown leaves its resize applied",
+   "where": "src/react/stories/CustomSeam.stories.tsx:163 (GripSeam)",
+   "severity": "low",
+   "scenario": "Resize Files with the Files–Editor pointer grip, then, while holding the pointer, tab to the Editor–Terminal grip and use Left and Enter to close Editor. Removing Editor removes the original grip. The unmount cancellation runs the gesture's onEnd, which stops the pointer session without calling its cancel callback, so Files retains the canceled pointer drag's width instead of recovering its starting width.",
+   "size": "function",
+   "cause": "restoration lives only in the pointer session's cancel callback",
+   "confidence": "likely",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "The custom grip under-resizes and arms late in a scaled host",
+   "where": "src/react/stories/CustomSeam.stories.tsx:228 (GripSeam)",
+   "severity": "low",
+   "scenario": "Embed the custom seam story in a host scaled to 50%, as windease supports for its layout surfaces. Move the pointer 40 screen pixels right. The grip sends 40 layout pixels and moves roughly 20 screen pixels. The gap from the pointer increases on further movement, and the bury threshold is also applied in the wrong units.",
+   "size": "function",
+   "cause": "raw client-coordinate delta passed to layout dispatch",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "The sliver rule changes when the same shelf is scaled",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:75 (noStackOnSlivers)",
+   "severity": "low",
+   "scenario": "Render the shelf in a 50%-scaled host and drop Alpha on the middle of Bravo. Bravo has more than 160 layout pixels for its tab strip, but its screen rectangle is less than 160px wide. The story inserts Alpha beside Bravo where the unscaled shelf stacks them. Conversely, at 200% the 90px Sliver passes the same test.",
+   "size": "function",
+   "cause": "pane width threshold compares screen and layout units",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Clip mode ends a title-bar drag before the user releases it",
+   "where": "src/react/stories/Desktop.stories.tsx:235 (BEHAVIOR_STRATEGIES.layout)",
+   "severity": "medium",
+   "scenario": "In Behavior, select Clip with Clamp set to None. Drag a visible title bar below the desktop, pause long enough for the layout to paint, then move the still-held pointer back. The story removes the active title-bar affordance when it leaves the viewport. Its unmount ends the pointer session and leaves the window offscreen, so moving back or pressing Escape has no effect.",
+   "size": "design",
+   "cause": "visibility filter removes the active pointer handle",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Keyboard navigation identifies books by position instead of their displayed titles",
+   "where": "src/react/stories/DeclarativeContainer.stories.tsx:80 (SiblingOrder)",
+   "severity": "low",
+   "scenario": "Focus Atlas with a screen reader, then enable User arranges and move Atlas to the end. The pane's accessible name changes from “panel 1” to “panel 3” even though the same book is focused. Its accessible name should remain “atlas” across the reorder.",
+   "size": "line",
+   "cause": "panel titles are supplied only to the visual header",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "Minimizing a window into a full clipped icon shelf hides its restore button",
+   "where": "src/react/stories/Desktop.stories.tsx:249 (behaviorConfig)",
+   "severity": "low",
+   "scenario": "In Behavior, choose clip and icon minimize. Add and minimize windows until 29 are minimized alongside the two original icons. The shelf fits six 72px icons per row and five rows in the viewport with the 8px gap. The next icon is on a sixth row outside the clipped desktop, where its restore affordance is removed. A full shelf should decline this icon placement so desktop can use its shaded fallback.",
+   "size": "line",
+   "cause": "clipped desktop uses an unbounded icon shelf",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1611,
- "reviewAt": "e5a876531db35556af00c8e7e3496b7cd89c7450",
+ "reviewAt": "31aa7e104a906d7014752d9ef826943feece1777",
  "fixMoves": [
   {
    "run": 23,
@@ -2343,6 +2633,15 @@
    "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "to": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "changed": false
+  },
+  {
+   "id": "D80",
+   "run": null,
+   "verdict": "fixed",
+   "after": 26,
+   "from": "e5a876531db35556af00c8e7e3496b7cd89c7450",
+   "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "changed": true
   }
  ],
  "drifts": [
@@ -2357,6 +2656,13 @@
    "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "to": "e5a876531db35556af00c8e7e3496b7cd89c7450",
    "kept": 0.997
+  },
+  {
+   "after": 26,
+   "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "to": "31aa7e104a906d7014752d9ef826943feece1777",
+   "kept": 0.995,
+   "gained": 1
   }
  ]
 }

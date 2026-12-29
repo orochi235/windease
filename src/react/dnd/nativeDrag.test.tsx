@@ -237,50 +237,50 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     act(() => controller.cancel());
   });
 
-  it.each(['replace node', 'replace target'])(
-    'abandons a pending explicit press after %s',
-    (change) => {
-      const store = new Store();
-      const id = asNodeId('p');
-      store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
-      const register = () => {
-        store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
-        store.showNode(id);
-      };
-      register();
-      let controller!: ReturnType<typeof useDragController>;
-      function Grip({ version }: { version: number }) {
-        controller = useDragController();
-        return (
-          <DragHandle nodeId={id}>
-            <button key={version} data-testid="target" type="button">
-              Grip
-            </button>
-          </DragHandle>
-        );
-      }
-      const tree = (version: number) => (
-        <Provider store={store}>
-          <DragProvider>
-            <Grip version={version} />
-          </DragProvider>
-        </Provider>
+  it.each([
+    ['abandons', 'replace node'],
+    ['keeps', 'replace target'],
+  ])('%s a pending explicit press after %s', (outcome, change) => {
+    const store = new Store();
+    const id = asNodeId('p');
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    const register = () => {
+      store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+      store.showNode(id);
+    };
+    register();
+    let controller!: ReturnType<typeof useDragController>;
+    function Grip({ version }: { version: number }) {
+      controller = useDragController();
+      return (
+        <DragHandle nodeId={id}>
+          <button key={version} data-testid="target" type="button">
+            Grip
+          </button>
+        </DragHandle>
       );
-      const { getByTestId, rerender } = render(tree(0));
-      const press = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
-      fireEvent.pointerDown(getByTestId('target'), press);
-      if (change === 'replace target') rerender(tree(1));
-      else {
-        act(() => {
-          store.unregisterNode(id);
-          register();
-        });
-      }
-      fireEvent.pointerMove(getByTestId('target'), { ...press, clientX: 20 });
-      expect(controller.state()).toBeNull();
-      fireEvent.pointerUp(window, press);
-    },
-  );
+    }
+    const tree = (version: number) => (
+      <Provider store={store}>
+        <DragProvider>
+          <Grip version={version} />
+        </DragProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(tree(0));
+    const press = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
+    fireEvent.pointerDown(getByTestId('target'), press);
+    if (change === 'replace target') rerender(tree(1));
+    else {
+      act(() => {
+        store.unregisterNode(id);
+        register();
+      });
+    }
+    fireEvent.pointerMove(getByTestId('target'), { ...press, clientX: 20 });
+    expect(controller.state()?.draggingId).toBe(outcome === 'keeps' ? id : undefined);
+    fireEvent.pointerUp(window, press);
+  });
 
   it('lets native drags bubble through a locked grip', () => {
     const store = new Store();
@@ -510,6 +510,8 @@ it('claims the rendered slot assignment of a contents grip and releases replaced
   grip.style.display = 'contents';
   const slot = grip.appendChild(document.createElement('slot'));
   slot.name = 'grip';
+  // jsdom's stylesheet leaves out what browsers give a slot.
+  slot.style.display = 'contents';
   const first = host.appendChild(document.createElement('span'));
   const second = host.appendChild(document.createElement('span'));
   first.slot = 'grip';
@@ -527,6 +529,76 @@ it('claims the rendered slot assignment of a contents grip and releases replaced
     release();
     expect(second.hasAttribute('data-windease-grip-content')).toBe(false);
     host.remove();
+  }
+});
+
+it.each([
+  {
+    name: 'a class on a sibling',
+    css: '.expanded + span { display: block }',
+    change: (sibling: HTMLElement) => sibling.classList.add('expanded'),
+  },
+  {
+    name: "a class on an ancestor's sibling",
+    css: '.expanded + div > span { display: block }',
+    change: (sibling: HTMLElement) =>
+      sibling.parentElement!.previousElementSibling!.classList.add('expanded'),
+  },
+  {
+    name: 'a checkbox beside it',
+    css: ':checked + span { display: block }',
+    change: (sibling: HTMLElement) => sibling.click(),
+  },
+  {
+    name: 'a stylesheet added to the head',
+    css: '',
+    change: () => {
+      const sheet = document.head.appendChild(document.createElement('style'));
+      sheet.dataset.late = '';
+      sheet.textContent = 'section span { display: block }';
+    },
+  },
+  {
+    name: 'a stylesheet that finishes loading',
+    css: '',
+    change: (_: HTMLElement, sheet: HTMLStyleElement) => {
+      sheet.sheet?.insertRule('section span { display: block }');
+      sheet.dispatchEvent(new Event('load'));
+    },
+  },
+])('follows the display $name gives an inline grip', async ({ css, change }) => {
+  const sheet = document.head.appendChild(document.createElement('style'));
+  sheet.textContent = css;
+  const section = document.body.appendChild(document.createElement('section'));
+  section.innerHTML = '<i></i><div><input type="checkbox"><span></span></div>';
+  const grip = section.querySelector('span')!;
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    change(section.querySelector('input')!, sheet);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+  } finally {
+    release();
+    section.remove();
+    for (const late of document.querySelectorAll('[data-late]')) late.remove();
+    sheet.remove();
+  }
+});
+
+it('claims the box an authored display gives a slot inside a contents grip', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  const slot = grip.attachShadow({ mode: 'open' }).appendChild(document.createElement('slot'));
+  slot.style.display = 'block';
+  slot.append('Drag');
+  const release = bindGripDisplay(grip);
+  try {
+    expect(slot.hasAttribute('data-windease-grip-content')).toBe(true);
+    expect(slot.hasAttribute('data-windease-inline-grip-content')).toBe(false);
+  } finally {
+    release();
+    grip.remove();
   }
 });
 

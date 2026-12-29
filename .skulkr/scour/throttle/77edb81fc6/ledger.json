@@ -366,6 +366,138 @@
    "at": "2026-12-18T21:00:06.436Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.40284870000000006,
+   "minutes": 2.9469499999999997,
+   "at": "2026-12-26T05:54:47.444Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.4863896,
+   "minutes": 3.35225,
+   "at": "2026-12-26T05:58:13.635Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.44084750000000006,
+   "minutes": 2.5653333333333332,
+   "at": "2026-12-26T06:00:49.373Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.4369208,
+   "minutes": 2.3049,
+   "at": "2026-12-26T06:03:09.113Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.4536257,
+   "minutes": 3.231733333333333,
+   "at": "2026-12-26T06:06:25.378Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.41933729999999997,
+   "minutes": 2.2964333333333333,
+   "at": "2026-12-26T06:08:46.629Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.4733996,
+   "minutes": 3.347633333333333,
+   "at": "2026-12-26T06:12:13.409Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.4362557,
+   "minutes": 3.056416666666667,
+   "at": "2026-12-26T06:15:20.481Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.3957886,
+   "minutes": 2.4215333333333335,
+   "at": "2026-12-26T06:17:47.918Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.43239950000000005,
+   "minutes": 2.8629000000000002,
+   "at": "2026-12-26T06:20:41.538Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.3932249,
+   "minutes": 2.4295833333333334,
+   "at": "2026-12-26T06:23:09.877Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -2460,6 +2592,313 @@
      31
     ]
    }
+  },
+  {
+   "id": "D85",
+   "claim": "An episode that becomes eligible during a full stagger wave can publish without waiting out the stagger interval",
+   "where": "src/throttle/publisher/flush.ts:305 (publishWave)",
+   "severity": "medium",
+   "scenario": "Configure notifyMs 10, lifecycle dwell 300, and stagger batch 1 with ms 40. Start with published mounted containers S and T and a visible pane B under S. Show both containers, hide B, and edit the metadata of an independent node A in the same notify window. When A publishes at 10 ms, move B to T in A's throttle.published listener. The move links S, T, and B and bypasses their dwell. Their notify deadlines have already passed, so the group is now eligible, but all three missed the readiness snapshot. The scheduler arms another timer for immediately instead of spacing the next wave by 40 ms.",
+   "size": "function",
+   "cause": "overflow uses a fixed wave-start readiness snapshot",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    35,
+    37
+   ],
+   "sources": {
+    "codex": [
+     33,
+     35,
+     37
+    ]
+   },
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ]
+  },
+  {
+   "id": "D86",
+   "claim": "A structural focus handoff can discard an unrelated lifecycle dwell",
+   "where": "src/throttle/publisher/gate.ts:75 (bypassesDwell)",
+   "severity": "medium",
+   "scenario": "Configure lifecycle dwell of 100 ms, focus dwell of 200 ms, and a 10 ms notify window. Publish a root with focused panel A and hidden panel B. Show B, unregister A before the notify window closes, and focus B if succession has not already done so. B's pending show and focus now share an episode whose winning machine is focus. A's unregister opens the focus handoff gate, and B publishes its show at 10 ms even though its separate 100 ms lifecycle dwell is still open. The structural focus exception should remove the focus dwell only.",
+   "fix": [
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "size": "design",
+   "cause": "a single winning machine represents all applicable dwells",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    38,
+    40,
+    42,
+    43
+   ],
+   "sources": {
+    "codex": [
+     34,
+     38,
+     40,
+     42,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "A throwing publication observer interrupts a standalone forced drain",
+   "where": "src/throttle/publisher/flush.ts:283 (publishWave)",
+   "severity": "low",
+   "scenario": "Use the standalone Publisher with two already-published, independent nodes. Mark both for updates under a 100 ms notify window, and have onPublished throw on the older node. Call flushNow before the window expires. The first record installs, but the observer error leaves the second record dirty and re-arms its ordinary timer. The drain should finish installing its pending records before reporting the observer error, as reset does.",
+   "size": "function",
+   "cause": "observer failures escape the wave's per-group loop",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    42
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     42
+    ]
+   },
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ]
+  },
+  {
+   "id": "D88",
+   "claim": "A late structural bypass backdates the reported dwell opening",
+   "where": "src/throttle/publisher/gate.ts:104 (eligibleAt)",
+   "severity": "low",
+   "scenario": "With a fake clock, a 100 ms notify window, and 200 ms lifecycle dwell, publish a visible, unfocused root. Hide it at t=0, then unregister it at t=30 before it publishes. The pending deletion still has since=0, and getPending reports eligibleAt=0 even though the gate was closed until the unregister opened it at t=30. PendingPublish documents the time the gate opens.",
+   "fix": [
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/payloads.ts"
+   ],
+   "size": "design",
+   "cause": "the bypass flag records no activation time",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    39
+   ],
+   "sources": {
+    "codex": [
+     34,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Reset can carry a structural focus exemption into a different handoff",
+   "where": "src/throttle/publisher/drain.ts:50 (reset)",
+   "severity": "low",
+   "scenario": "In a standalone Publisher, stage an independent edit before removing focused A and handing focus to existing B under focus dwell. During reset, have the independent edit's publication callback hand focus from B to existing C, marking both focus records. Reset has already installed B as focused, so the new B-to-C handoff has no structural bypass. When reset drains the linked B and C entries before dwell expires, its saved exemption still suppresses forced for B because B coalesced into the same entry. B and C should both report forced for the new handoff.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "reset caches a handoff-specific exemption by mutable dirty-entry identity",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "Staggered tab arrivals can briefly select an unrelated tab",
+   "where": "src/throttle/publisher/mark.ts:158 (commitChanges)",
+   "severity": "medium",
+   "scenario": "In an established stack with `show: 'dropped'`, start with two visible tabs A and B and B selected. Register and show C and D in one notify window with stagger batch 1. The first wave publishes the stack and C, with the stack's latest `activeId` already set to D. D is still withheld, so the stack falls back to A for a wave. The visible selection should go from B to D without flashing A.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "registration grouping tracks the parent order but omits the parent's selection dependency",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    43
+   ],
+   "sources": {
+    "codex": [
+     36,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "A stack can switch tabs while published focus stays on the tab it hid",
+   "where": "src/throttle/publisher/globals.ts:55 (focusLinks)",
+   "severity": "medium",
+   "scenario": "Start with visible stack children A and B, with A selected and focused. Use `notifyMs: 10` and `dwell: { focus: 100 }`. Select B and focus it in the same transaction. At 10 ms the stack publishes its selection of B, but published focus still names A until 100 ms. The visible tab and the focus handoff should publish together. Both ancestors still pass `rendersSubtree` and have the same parent, so the changed stack is omitted from the focus group.",
+   "fix": [
+    "src/throttle/publisher/state.ts",
+    "src/store/store.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/store/container.ts",
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "design",
+   "cause": "focus grouping checks ancestor lifecycle and parent IDs but omits strategy visibility",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     36,
+     40,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "Long host timers add a full extra chunk after a delayed wake-up",
+   "where": "src/throttle/clock.ts:20 (LongTimer constructor)",
+   "severity": "low",
+   "scenario": "Arm the documented clock through the same long-delay path exercised by the host-limit test, with a delay of 30 days. If the process is suspended across the first timeout and wakes after day 30, the first callback still arms another 5.1 days of waiting. The deadline has passed, so the publication should be due on wake-up.",
+   "size": "function",
+   "cause": "decrements nominal chunks instead of recomputing against a deadline",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38,
+    39,
+    42
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38,
+     39,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A reset can report an unsatisfied lifecycle dwell as unforced",
+   "where": "src/throttle/publisher/drain.ts:46 (reset)",
+   "severity": "low",
+   "scenario": "Extend the standalone reset-listener scenario exercised in src/throttle.test.ts. Begin with a dirty independent node X, then stage removal of the published focus owner A and transfer focus to the existing node B. Reset records B's focus dwell as structurally bypassed. When X's publication callback marks B with a longer lifecycle dwell, B keeps the same dirty entry but changes its governing machine to lifecycle. Reset drains B immediately with forced false even though this lifecycle gate is unsatisfied and the structural focus exception does not apply to it.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "reset caches a focus-only bypass by mutable entry identity",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    42
+   ],
+   "sources": {
+    "codex": [
+     37,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Focus can remain unpublished forever when a fresh focus target arrives at each notify boundary",
+   "where": "src/throttle/publisher/flush.ts:185 (publishWave)",
+   "severity": "medium",
+   "scenario": "Use a 100 ms notify window, 50 ms focus dwell, and a 200 ms max-wait cap. In a published list of focusable panes, a keyboard or feed driver focuses a different pane every 100 ms. With an injected clock, queue the driver's boundary callbacks before the publication callbacks for those timestamps. Each time the publisher wakes, the latest target has just entered the next notify window. The original focus remains published even after the handoff's cap expires. This repeats for as long as the driver selects fresh targets.",
+   "fix": [
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/gate.ts"
+   ],
+   "size": "design",
+   "cause": "A fresh focus target inherits the handoff's expired dwell cap but keeps a separate future notify deadline, which blocks the whole handoff.",
+   "confidence": "sure",
+   "recurs": "D75",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "An old focus handoff can expire a newly shown ancestor's dwell, so the ancestor publishes before its own dwell has elapsed",
+   "where": "src/throttle/publisher/gate.ts:103 (eligibleAt)",
+   "severity": "medium",
+   "scenario": "Set notifyMs to 10, focus dwell to 100, lifecycle dwell to 300 and maxWaitMs to 300. Begin handing off focus at t=0 and select a different visible target every 60 ms so the handoff remains pending. At t=280 show a previously hidden root and focus its already-visible child. The root joins the focus group, and the existing focus cap publishes its show at t=300, after 20 ms. The cap on the old handoff should release focus dwell without expiring the root's own lifecycle gate, due at t=580.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/state.ts"
+   ],
+   "size": "design",
+   "cause": "the handoff deadline caps every linked record's dwell",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "Reset exposes new records while still reporting their old episodes as pending",
+   "where": "src/throttle/publisher/drain.ts:62 (reset)",
+   "severity": "low",
+   "scenario": "With two independent nodes A and B held by a 100 ms lifecycle dwell, call the documented `store.resetPublished()` at 90 ms. In A's `throttle.published` listener, `getNode(B)` already returns B's new state, yet `getPending(B)` still reports B's old episode as withheld. If A's listener also takes 20 ms, B's eventual event reports `heldMs: 110` and `forced: false`, although reset made B's state visible at 90 ms while its dwell was still closed. The projection, pending state, and episode payload should agree on when B published.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "reset installs the projection before completing its episodes",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2504,7 +2943,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+ "reviewAt": "7d2ed75a09a0a1e385a829cc920596c835b05660",
  "fixMoves": [
   {
    "run": 176,
@@ -2593,6 +3032,12 @@
    "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "to": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
    "kept": 1
+  },
+  {
+   "after": 32,
+   "from": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "to": "7d2ed75a09a0a1e385a829cc920596c835b05660",
+   "kept": 0.988
   }
  ],
  "spotFixes": [
@@ -2613,6 +3058,15 @@
    "from": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
    "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "changed": false
+  },
+  {
+   "id": "D78",
+   "run": null,
+   "verdict": "fixed",
+   "after": 32,
+   "from": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
+   "to": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "changed": true
   }
  ]
 }

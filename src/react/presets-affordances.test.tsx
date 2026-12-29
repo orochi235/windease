@@ -686,7 +686,7 @@ it('refuses a held custom dispatch after a resize participant is replaced before
   expect(dispatch).toHaveBeenCalledTimes(1);
 });
 
-it('refuses a held childless click after its strategy is replaced', () => {
+it('refuses a held childless click after its strategy is replaced', async () => {
   const store = new Store();
   store.registerNode(createNode({ id: Z, container: { strategyId: 'page-1', config: {} } }));
   const dispatch = vi.fn();
@@ -710,7 +710,51 @@ it('refuses a held childless click after its strategy is replaced', () => {
   act(() => store.setStrategy(Z, 'page-2'));
   fireEvent.click(button, { detail: 1 });
   expect(dispatch).not.toHaveBeenCalled();
+  // Drawn for the new strategy once the store has published it.
+  await act(async () => {});
   fireEvent.pointerDown(button, { button: 0 });
   fireEvent.click(button, { detail: 1 });
   expect(dispatch).toHaveBeenCalledOnce();
+});
+
+it('retires a held custom reveal when its slot offers another hidden pane', async () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+  for (const id of [A, B]) {
+    store.registerNode(createNode({ id, parentId: Z }));
+    store.showNode(id);
+    store.hideNode(id);
+  }
+  let custom!: AffordanceRenderArgs;
+  const layer = (hidden: NodeId) => (
+    <AffordanceLayer
+      store={store}
+      parentId={Z}
+      hitPad={0}
+      keyStep={1}
+      tabStop
+      onActiveChange={() => {}}
+      affordances={[
+        {
+          id: 'slot',
+          kind: 'resize-x',
+          rect: { x: 0, y: 0, z: 0, w: 4, h: 10 },
+          reveal: { id: hidden, threshold: 4, direction: 1 },
+        },
+      ]}
+      render={(args) => {
+        custom = args;
+        return null;
+      }}
+      dispatch={() => {}}
+    />
+  );
+  const { rerender } = render(layer(A));
+  const held = custom.reveal!;
+  await act(async () => store.showNode(A));
+  rerender(layer(B));
+  act(held);
+  expect(store.truth.getNode(B)?.lifecycle.state).toBe('hidden');
+  act(custom.reveal!);
+  expect(store.truth.getNode(B)?.lifecycle.state).toBe('visible');
 });

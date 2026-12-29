@@ -1,11 +1,11 @@
 # nuts.preset-strip: saturation
 
-Repeated blind reviews of the area `nuts.preset-strip` (1 file, 1244 lines) at the frozen commit
+Repeated blind reviews of the area `nuts.preset-strip` (2 files, 1244 lines) at the frozen commit
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.27. `skulkr scour report nuts.preset-strip` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.33. `skulkr ledger report nuts.preset-strip` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -33,6 +33,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  16 | codex  |        5 |   1 |       49 |  19 |  20 |       57.5 |    8.5 |    18.1% | $0.37 |    $0.12 |     1.5 |
 |  17 | codex  |        5 |   0 |       49 |  18 |  18 |       57.5 |    8.5 |    16.7% | $0.36 |    $0.12 |     1.5 |
 |  18 | codex  |        7 |   2 |       51 |  20 |  17 |       62.1 |   11.1 |    17.8% | $0.42 |    $0.13 |     2.1 |
+|  19 | codex  |        2 |   2 |       53 |  22 |  17 |       66.5 |   13.5 |    19.5% | $0.41 |    $0.13 |     1.9 |
+|  20 | codex  |        3 |   2 |       55 |  23 |  18 |       69.0 |   14.0 |    19.9% | $0.40 |    $0.13 |     1.6 |
+|  21 | codex  |        3 |   1 |       56 |  23 |  18 |       70.0 |   14.0 |    19.4% | $0.44 |    $0.14 |     2.0 |
+|  22 | codex  |        3 |   1 |       57 |  24 |  17 |       73.2 |   16.2 |    19.9% | $0.44 |    $0.14 |     2.0 |
+|  23 | codex  |        3 |   1 |       58 |  24 |  18 |       73.3 |   15.3 |    19.4% | $0.47 |    $0.15 |     2.1 |
 
 ## Estimates
 
@@ -41,8 +46,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |        7 |        9.3 |    2.3 |    12.5% |       – |
-| all sources | Chao2     |        18 |       51 |       18.0 |   11.1 |    17.8% |       – |
+| codex       | Chao2     |         5 |        7 |        9.4 |    2.4 |    25.4% |       – |
+| all sources | Chao2     |        23 |       58 |       23.0 |   15.3 |    19.4% |       – |
 
 ## Defects
 
@@ -102,3 +107,10 @@ Each source's column counts the occasions that found the defect.
 | D50 | Reorder defaults stop at the first level of split-drop wrappers, so wrappers nested deeper do not get them                             | src/nuts/preset.ts:179 (withReorder)              |    16 |     1 | low      |
 | D51 | Initial focus treats a collapsed stack child as zoomed                                                                                 | src/nuts/preset.ts:357 (initialPresetStack)       |    18 |     1 | medium   |
 | D52 | Declarative focus validation predicts a pin that the arrange lock suppresses                                                           | src/nuts/preset.ts:347 (initialPresetStack)       |    18 |     1 | medium   |
+| D53 | Preset loading can give initial focus to a grid pane that is never drawn                                                               | src/nuts/preset.ts:300 (presetToStore)            |    19 |     5 | medium   |
+| D54 | Properties merges distinct fractional config values into a single displayed value                                                      | src/nuts/preset.ts:496 (formatValue)              |    19 |     1 | low      |
+| D55 | Stack properties report an activeId the loaded store never wrote                                                                       | src/nuts/preset.ts:492 (loadedConfig)             |    20 |     2 | low      |
+| D56 | Preset mechanics accepts placement on a root that the loader rejects                                                                   | src/nuts/preset.ts:128 (Preset)                   |    20 |     3 | low      |
+| D57 | A destroyed pane still passes the preset loader's live-record check                                                                    | src/nuts/preset.ts:320 (presetToStore)            |    21 |     1 | medium   |
+| D58 | A hidden container still produces a populated preset scenario                                                                          | src/nuts/preset.ts:374 (presetScenario)           |    22 |     1 | low      |
+| D59 | A replacement container can inherit saved state from the installation it replaced                                                      | src/nuts/preset.ts:331 (presetToStore)            |    23 |     1 | low      |

@@ -52,9 +52,11 @@ interface ZoneOptions extends CommonBindingProps, PresentationalProps, Affordanc
    * Optional renderer for children that exist in the store but were NOT
    * declared as JSX siblings (i.e. added imperatively via
    * `store.registerNode`). Receives the node; the returned ReactNode is
-   * wrapped in an absolute-positioned box at the strategy-computed rect.
-   * When omitted, imperative-only children still occupy a strategy slot
-   * but render no DOM — preserves previous behavior.
+   * wrapped in a box the zone draws. Where a strategy places the children,
+   * the box is absolutely positioned at the strategy-computed rect. In CSS
+   * flow it is an ordinary child of the zone's element, sized and arranged
+   * by your CSS. When omitted, imperative-only children render no DOM, though
+   * a strategy still gives them a slot.
    */
   renderImperative?: (node: Node) => ReactNode;
   /**
@@ -113,6 +115,8 @@ export function Zone({ fit, ...props }: ZoneProps) {
         container: {
           strategyId: props.strategyId ?? FLOW_STRATEGY_ID,
           config: props.config ?? {},
+          // The reconcile below waits out an arrange lock declared by this same mount.
+          state: props.state,
           ...defined(policies),
         },
         meta: props.meta,
@@ -146,18 +150,25 @@ export function Zone({ fit, ...props }: ZoneProps) {
         declaredConfig.current,
         registry,
       );
-      if (!store.truth.isLocked(id, 'arrange')) {
-        const previous = declaredPolicies.current;
-        if (previous.allowsPinning !== policies.allowsPinning) {
-          store.setAllowsPinning(id, policies.allowsPinning ?? true);
-        }
-        if (previous.autoPrune !== policies.autoPrune) {
-          store.setAutoPrune(id, policies.autoPrune ?? false);
-        }
-        if (previous.autoUnsplit !== policies.autoUnsplit) {
-          store.setAutoUnsplit(id, policies.autoUnsplit ?? false);
-        }
+      const previous = declaredPolicies.current;
+      const changed =
+        previous.allowsPinning !== policies.allowsPinning ||
+        previous.autoPrune !== policies.autoPrune ||
+        previous.autoUnsplit !== policies.autoUnsplit;
+      if (changed && !store.truth.isLocked(id, 'arrange')) {
+        // Recorded first and written together: a listener may lock this zone, or render it.
         declaredPolicies.current = policies;
+        store.transact(() => {
+          if (previous.allowsPinning !== policies.allowsPinning) {
+            store.setAllowsPinning(id, policies.allowsPinning ?? true);
+          }
+          if (previous.autoPrune !== policies.autoPrune) {
+            store.setAutoPrune(id, policies.autoPrune ?? false);
+          }
+          if (previous.autoUnsplit !== policies.autoUnsplit) {
+            store.setAutoUnsplit(id, policies.autoUnsplit ?? false);
+          }
+        });
       }
     },
   });
@@ -175,10 +186,9 @@ export function Zone({ fit, ...props }: ZoneProps) {
 
   const store = useStore();
   const strategyId = usePresetStrategy(id);
-  // A flow zone takes the plain path even with its strategy registered: the
-  // hint is the declaration, not the absence of a registry entry.
-  const canProvideLayout =
-    props.hints?.render !== 'flow' && !!strategyId && !!registry && registry.has(strategyId);
+  // The shell reads the live `render` hint, which can keep a registered strategy from running.
+  // Subscribed to here, a change would re-render this and write the declared hint back.
+  const hasStrategy = !!strategyId && !!registry && registry.has(strategyId);
   // A config skipped under this zone's arrange lock applies on the unlock render.
   useForceRerenderOnLockChange(store, id);
   useForceRerenderOnLockChange(store, id, 'parent');
@@ -191,7 +201,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
       id={id}
       elementRef={elementRef}
       measure={measure}
-      placesChildren={canProvideLayout}
+      hasStrategy={hasStrategy}
     />
   );
 }

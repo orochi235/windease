@@ -6,11 +6,16 @@
   "src/react/Workspace.tsx",
   "src/react/affordance-hit.ts",
   "src/react/affordances.tsx",
-  "src/react/focus/FocusProvider.tsx",
-  "src/react/focus/domFocusAdapter.ts",
-  "src/react/focus/placement-scroll.ts",
-  "src/react/focus/useFlowGeometry.ts",
-  "src/react/focus/useGeometrySource.ts"
+  "src/react/container-layout/binding.ts",
+  "src/react/container-layout/layout.ts",
+  "src/react/container-layout/overflow.ts",
+  "src/react/container-layout/styles.ts",
+  "src/react/container/Container.tsx",
+  "src/react/container/declarative.tsx",
+  "src/react/container/flow.tsx",
+  "src/react/container/props.ts",
+  "src/react/container/store.tsx",
+  "src/react/css-length.ts"
  ],
  "occasions": [
   {
@@ -682,6 +687,114 @@
    "at": "2026-12-18T19:45:40.117Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.7350507,
+   "minutes": 3.6589666666666667,
+   "at": "2026-12-26T07:35:50.569Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.8549519999999999,
+   "minutes": 4.1459166666666665,
+   "at": "2026-12-26T07:40:06.032Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.7814041999999999,
+   "minutes": 3.4413666666666667,
+   "at": "2026-12-26T07:43:38.525Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 0.8149744999999999,
+   "minutes": 4.399,
+   "at": "2026-12-26T07:48:07.359Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 0.7191700999999999,
+   "minutes": 2.995333333333333,
+   "at": "2026-12-26T07:51:11.045Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 0.9378195,
+   "minutes": 4.496566666666667,
+   "at": "2026-12-26T07:55:45.379Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 68,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/68-codex.md",
+   "costUsd": 0.646471,
+   "minutes": 2.8650333333333333,
+   "at": "2026-12-26T07:58:41.707Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 69,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/69-codex.md",
+   "costUsd": 0.9213655000000001,
+   "minutes": 4.74355,
+   "at": "2026-12-26T08:03:31.707Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 70,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/70-codex.md",
+   "costUsd": 0.8435333,
+   "minutes": 4.292033333333333,
+   "at": "2026-12-26T08:07:59.339Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 12
   }
  ],
  "defects": [
@@ -7089,12 +7202,900 @@
      60
     ]
    }
+  },
+  {
+   "id": "D283",
+   "claim": "An empty frozen reveal slice can block the next reveal handle",
+   "where": "src/react/affordances.tsx:495 (AffordanceLayer)",
+   "severity": "low",
+   "scenario": "A custom strategy draws two x-axis reveals over a frozen column. The first scrolls under the column and is fully covered. The second has its own sticky x inset and stays above it. When their rectangles coincide during scroll, the first is correctly reduced to a keyboard-only button, but the second still uses the first's original rectangle as a cover and loses its pointer hit area.",
+   "size": "function",
+   "cause": "reveal occlusion uses the pre-clip rectangle",
+   "confidence": "likely",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D284",
+   "claim": "An undefined authored margin erases the generated overflow margin",
+   "where": "src/react/container/store.tsx:267 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "A scrolling desktop uses `style={{ marginLeft: compact ? 8 : undefined }}` and a window moves left of the layout origin. With compact mode off, the extent helper treats the undefined margin as unset and generates a positive left margin. The final style spread replaces it with undefined, while the scroll-origin hook still compensates for the generated margin. The negative-coordinate window loses the scroll space intended to make it reachable.",
+   "size": "function",
+   "cause": "undefined style entries overwrite generated styles",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    64
+   ],
+   "sources": {
+    "codex": [
+     62,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D285",
+   "claim": "A held reveal can commit across a strategy replacement",
+   "where": "src/react/RevealHandle.tsx:154 (RevealHandle)",
+   "severity": "medium",
+   "scenario": "Start pulling a hidden pane's reveal, then replace the registered strategy with a different implementation that uses the same reveal ID, axis, and direction for that pane. The replacement host inherits the viewport and can draw the same keyed handle immediately. The built-in press still matches the pane's lifecycle, so release can commit against the replacement strategy using travel from the old one. The custom handle's binding already retires on a changed strategy definition.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "the press records the pane but omits its strategy binding",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    69
+   ],
+   "sources": {
+    "codex": [
+     62,
+     69
+    ]
+   }
+  },
+  {
+   "id": "D286",
+   "claim": "A mounted container can lose its viewport when its optional scroller is detached",
+   "where": "src/react/container/store.tsx:121 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Pass a ref object as `scrollRef` and omit the fixed viewport. Keep the container mounted while the surrounding application detaches the scroll surface, for example when switching to an unscrolled layout while retaining the same scroll ref prop. The ref object still wins over the container's own ref even when its current value is null. The host clears its viewport and stops placing panels although the container's own DOM box is still measurable.",
+   "fix": [
+    "src/react/container-layout/layout.ts",
+    "src/react/container-layout/binding.ts"
+   ],
+   "size": "function",
+   "cause": "viewport fallback tests the ref object instead of the attached element",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    64
+   ],
+   "sources": {
+    "codex": [
+     62,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D287",
+   "claim": "The custom-affordance prop guide omits the resize lifecycle callback",
+   "where": "src/react/container/props.ts:158 (StoreContainerProps)",
+   "severity": "low",
+   "scenario": "A consumer implementing a custom seam follows the prop's directions for avoiding settle animation and sets `settleMs={0}`. This also removes animations between gestures. The actual renderer receives `onActive` and the container already uses its notifications to suppress settling during a gesture, so the prop guide leads consumers away from the supported gesture-scoped behavior.",
+   "size": "line",
+   "cause": "stale prop documentation",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    70
+   ],
+   "sources": {
+    "codex": [
+     62,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D288",
+   "claim": "A fitted container loses its scale when its style supplies a transform",
+   "where": "src/react/container/store.tsx:264 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Fit a 400 px design into a 200 px frame and pass style={{ transform: 'translateY(4px)' }} to position it. The authored transform replaces the derived scale, leaving a 400 px box cropped inside the frame even though the layout reports scale 0.5. The fitted scale and the authored transform need to coexist.",
+   "fix": [
+    "src/react/container-layout/styles.ts"
+   ],
+   "size": "design",
+   "cause": "authored and fitted transforms share the same CSS property",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    70
+   ],
+   "sources": {
+    "codex": [
+     63,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D289",
+   "claim": "A desktop button can act on a replacement pane while the old pane is still displayed",
+   "where": "src/react/affordances.tsx:674 (ClickAffordance)",
+   "severity": "medium",
+   "scenario": "In a throttled store, replace a visible desktop window with a new registration that reuses its ID while publication is delayed. Press and release the old window's Close button during that delay. Pointerdown and click both read the new lifecycle from truth, so the stale button passes the press check and dispatches Close to the replacement if its desktop control has the same ID. A button still displayed for the old registration should refuse the press.",
+   "size": "function",
+   "cause": "press identity comes from truth at input time instead of the rendered control",
+   "confidence": "sure",
+   "recurs": "D229",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    69
+   ],
+   "sources": {
+    "codex": [
+     63,
+     69
+    ]
+   }
+  },
+  {
+   "id": "D290",
+   "claim": "An animated inset clip leaves the workspace seam active in the clipped region",
+   "where": "src/react/Workspace.tsx:377 (Workspace)",
+   "severity": "medium",
+   "scenario": "Give a workspace root clip-path: inset(0) and transition: clip-path 200ms, then switch its clip to inset(0 0 50% 0). The style mutation and React commit measure near the start of the transition. The root's border box never resizes, so nothing measures the final inset and the seam still intercepts input in the clipped lower half. This concerns stale rectangular geometry, even though inset itself is supported exactly.",
+   "size": "function",
+   "cause": "geometry observer misses clip transitions",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    64
+   ],
+   "sources": {
+    "codex": [
+     63,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D291",
+   "claim": "A zoomed workspace can reuse the previous store's intrinsic dimensions",
+   "where": "src/react/Workspace.tsx:300 (Workspace)",
+   "severity": "low",
+   "scenario": "Swap the Provider's store while a workspace with intrinsic height is zoomed. Let both stores have a zoomed root named main, but give the second store a shorter unzoomed arrangement. The footprint record says main was measured in flow, so the new store skips that measurement and keeps the old store's contain-intrinsic-size until unzoomed.",
+   "size": "function",
+   "cause": "zoom footprint is keyed only by root ID",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D292",
+   "claim": "A stable ref can move to another live element while its layout binding stays on the old one",
+   "where": "src/react/container-layout/binding.ts:49 (useElementBinding)",
+   "severity": "low",
+   "scenario": "Pass an object ref for a viewport or scroller and let a child component switch the ref between two permanently mounted divs of the same size using its own state. The component running the binding hook does not commit, and the old div does not resize or detach, so the binding keeps measuring or listening to the old div until an unrelated render.",
+   "fix": [
+    "src/react/container-layout/layout.ts",
+    "src/react/container/props.ts"
+   ],
+   "size": "design",
+   "cause": "element replacement is inferred from owner commits and old-element resize",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    67,
+    70
+   ],
+   "sources": {
+    "codex": [
+     63,
+     67,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D293",
+   "claim": "Keyboard navigation looks up the wrong layout when two views share a scroller",
+   "where": "src/react/container-layout/layout.ts:220 (useDropContainerLayout)",
+   "severity": "medium",
+   "scenario": "Render the same parent in two store-driven Containers with different fixed viewports inside one scroll wrapper, and pass that wrapper as scrollRef to both. Both hosts register under the same element and parent ID. The second overwrites the first, so Arrow navigation from a pane in the first view uses the second view's strategy context. Removing the second view deletes the mapping and leaves the first view unregistered. The pane's own layout box should identify its view.",
+   "fix": [
+    "src/react/container/store.tsx",
+    "src/react/container-layout/binding.ts",
+    "src/react/container-layout/layout.ts"
+   ],
+   "size": "function",
+   "cause": "host lookup uses the viewport element instead of the pane's layout surface",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    65,
+    66,
+    67,
+    70
+   ],
+   "sources": {
+    "codex": [
+     63,
+     65,
+     66,
+     67,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D294",
+   "claim": "A change on one overflow axis can also shift the other scroll axis",
+   "where": "src/react/container-layout/overflow.ts:251 (compensatedScroll)",
+   "severity": "low",
+   "scenario": "In an RTL desktop scroller, widen positive horizontal overflow by 100 px while a render also introduces a top overflow margin. The top-margin change calls compensation for both axes. With zero horizontal margin delta, the reversed horizontal branch still subtracts the new range from the old one and moves scrollLeft by -100 px. No horizontal origin margin moved, so the browser's horizontal scroll position should remain as it was.",
+   "size": "line",
+   "cause": "reversed-axis compensation responds to range changes without a margin change",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D295",
+   "claim": "A null scrollRef can make the container measure its own overflow as viewport space",
+   "where": "src/react/container/store.tsx:254 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Without a fixed viewport, use a state-backed scrollRef that is null while the optional scroll wrapper is absent. Put a desktop window past the right edge. The host measures the container itself via scrollRef ?? ref, but the render treats null as a supplied scroller and increases the measured box by the overflow. The next layout receives the grown width as its viewport. Passing null should give the same viewport geometry as omitting the prop.",
+   "size": "function",
+   "cause": "inconsistent null handling between viewport measurement and overflow sizing",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    69
+   ],
+   "sources": {
+    "codex": [
+     64,
+     69
+    ]
+   }
+  },
+  {
+   "id": "D296",
+   "claim": "Holding Enter repeatedly activates the same click affordance",
+   "where": "src/react/affordances.tsx:677 (ClickAffordance)",
+   "severity": "medium",
+   "scenario": "Focus a desktop window's Zoom affordance and hold Enter long enough for keyboard repeat. Each repeated keydown can synthesize a button click. The repeat branch skips recording a new binding but leaves the held one valid, so the clicks keep toggling zoom instead of dispatching once per press.",
+   "size": "line",
+   "cause": "key repeat is ignored for press tracking but still triggers native activation",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    66
+   ],
+   "sources": {
+    "codex": [
+     64,
+     66
+    ]
+   },
+   "fix": [
+    "src/react/affordances.tsx"
+   ]
+  },
+  {
+   "id": "D297",
+   "claim": "Panes rendered in a chrome-free overlay are omitted from placed drop hit-testing",
+   "where": "src/react/container/store.tsx:191 (readRenderedBaseLayout)",
+   "severity": "medium",
+   "scenario": "Render the panes yourself through a Container overlay using its placements and mark their wrappers with data-node. Enable splitOnDrop and drag across a visible pane edge. The DOM harvest finds the overlay pane, but readRenderedBaseLayout always supplies an empty placements map when chrome is omitted, so the placed hit-test drops the pane and cannot resolve a split on it.",
+   "size": "function",
+   "cause": "base placements are filtered through chrome even when the overlay owns rendering",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    68
+   ],
+   "sources": {
+    "codex": [
+     64,
+     68
+    ]
+   }
+  },
+  {
+   "id": "D298",
+   "claim": "A held screen-space preview stays mapped to an old pointer-surface position",
+   "where": "src/react/container-layout/layout.ts:286 (useDropContainerLayout)",
+   "severity": "medium",
+   "scenario": "During a drag with a stationary pointer, re-render the destination with a CSS translate on the same pointer surface, for example when opening a sidebar shifts the destination. If the drag preview object and layout view are unchanged, useElementBinding keeps the same binding and never reprojects the screen sample. The preview continues feeding the strategy the old layout coordinate until the next drag sample.",
+   "size": "function",
+   "cause": "preview projection is refreshed on binding identity changes but not on committed geometry changes",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D299",
+   "claim": "Reveal travel uses the zoom captured at pointerdown for the entire drag",
+   "where": "src/react/RevealHandle.tsx:110 (step)",
+   "severity": "medium",
+   "scenario": "Start opening a hidden strip pane in a width-fitted container, then resize its enclosing frame while the pointer is held. Once the frame fits at double its initial scale, subsequent screen movement adds twice the actual layout travel and can arm the reveal before the pointer has moved far enough in the current view. The regular resize handle reads its frame on each sample.",
+   "size": "function",
+   "cause": "pointerdown frame is reused for later deltas",
+   "confidence": "sure",
+   "recurs": "D74",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    67,
+    68,
+    70
+   ],
+   "sources": {
+    "codex": [
+     65,
+     67,
+     68,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D300",
+   "claim": "A fitted container resolves class-directed logical margins on the wrong element",
+   "where": "src/react/container/store.tsx:255 (StoreContainer)",
+   "severity": "low",
+   "scenario": "In an LTR parent, render a fitted Container with className for a class that sets direction: rtl and style={{ marginInlineStart: 24 }}. The class stays on the inner box, while splitFrameStyles sends the margin to the outer fitting frame. The frame receives direction only from inline style, so the margin opens 24px on the left instead of the right. A class-defined writing-mode similarly sends the margin to the wrong axis.",
+   "fix": [
+    "src/react/container-layout/styles.ts"
+   ],
+   "size": "design",
+   "cause": "logical margins and their CSS direction are applied to different elements",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D301",
+   "claim": "A workspace seam can keep the previous strategy's size limits",
+   "where": "src/react/Workspace.tsx:267 (Workspace)",
+   "severity": "medium",
+   "scenario": "Mount a root in a fixed CSS slot with its Container and StrategyRegistryProvider in a child component. Change that child's registry to replace the root strategy with one whose limits require a wider minimum. The host changes, but the store and root border box can stay unchanged, so Workspace keeps the previous separator range and drawn size. Resize dispatch queries the live host and clamps to the new floor, which disagrees with the displayed range.",
+   "size": "design",
+   "cause": "arrangement subscribes to store publications but size limits also depend on attached hosts",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    66
+   ],
+   "sources": {
+    "codex": [
+     65,
+     66
+    ]
+   },
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D302",
+   "claim": "Keyboard rearrangement bypasses controlled order when there is no DragProvider",
+   "where": "src/react/container/store.tsx:210 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Render a strip with FocusProvider and onChildOrderChange, without a DragProvider. Focus the first pane and press Shift+Right. FocusProvider can apply the rearrangement without a drag controller, but StoreContainer registered the order owner only through that controller. The keyboard gesture writes childOrder directly and never calls the owner.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "keyboard order control is registered only on the pointer drag controller",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D303",
+   "claim": "A stale keyboard reveal can show a replacement pane",
+   "where": "src/react/RevealHandle.tsx:76 (revealWithKeyboard)",
+   "severity": "low",
+   "scenario": "In a strip with throttled publication, replace a hidden pane with another hidden pane using the same ID and slot before the old reveal button re-renders. Press Enter on the old button. The keyboard path looks up the replacement in truth by ID, and the live layout still offers a reveal for that ID and direction, so the old button shows and can focus the replacement. A pointer drag already in flight checks the lifecycle instance before it can do the same.",
+   "size": "function",
+   "cause": "keyboard activation binds to the current ID instead of the rendered lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D304",
+   "claim": "A fitted Container still takes up space when styled with display none",
+   "where": "src/react/container/store.tsx:278 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Put a fitted Container with a fixed viewport in a flex column and toggle its style.display to 'none'. The pane box disappears, but the fit frame still has its own width and height and occupies the flex slot. The same style removes the Container from layout when fit is off.",
+   "fix": [
+    "src/react/container-layout/styles.ts",
+    "src/react/container/store.tsx"
+   ],
+   "size": "function",
+   "cause": "display is applied inside the box that owns the layout footprint",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66,
+    70
+   ],
+   "sources": {
+    "codex": [
+     66,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D305",
+   "claim": "Element split previews disappear in an overlay-painted placed Container",
+   "where": "src/react/container/store.tsx:483 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Draw the panes from an overlay callback without chrome, supply the pane elements for hit testing, and use splitOnDrop with splitPreview=\"element\". The accepted split has a target placement and a calculated shade style, but ids has no chrome children and element mode adds no preview source. The shade only renders inside ids.map, so the promised split indicator never appears.",
+   "fix": [
+    "src/react/container/store.tsx"
+   ],
+   "size": "function",
+   "cause": "placed shade rendering requires a library-rendered pane wrapper",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66,
+    68
+   ],
+   "sources": {
+    "codex": [
+     66,
+     68
+    ]
+   }
+  },
+  {
+   "id": "D306",
+   "claim": "Workspace handles keep stale clipping after an attribute-driven inset changes",
+   "where": "src/react/Workspace.tsx:392 (Workspace)",
+   "severity": "medium",
+   "scenario": "A WorkspaceRoot uses CSS such as .pane[data-covered] { clip-path: inset(30px 0 0) }. A child or imperative host toggles data-covered on the root while the workspace and root border boxes stay the same. The inset changes immediately, but the attribute is excluded from the workspace observer, leaving the seam active over the newly clipped strip until an unrelated refresh. This uses an inset and needs exact rectangular clipping.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "line",
+   "cause": "geometry observer ignores attributes that drive clipping through selectors",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D307",
+   "claim": "A held custom reveal can switch to a different hidden pane",
+   "where": "src/react/affordances.tsx:317 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "A custom strategy emits one resize-x reveal affordance with a stable slot ID and a reveal descriptor for the first hidden child, leaving the optional childId and affects fields unset. A custom renderer saves the supplied reveal callback at press time. While it is held, the first child is shown externally and the same slot now offers a second hidden child. The custom key stays the same, and the saved callback invokes the latest reveal handler, showing the second child on release. A held press should expire when its reveal target changes.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "line",
+   "cause": "custom binding identity omits the reveal descriptor",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D308",
+   "claim": "Resizing a workspace root horizontally can shrink its height",
+   "where": "src/react/Workspace.tsx:654 (WorkspaceRoot)",
+   "severity": "medium",
+   "scenario": "Give a root in a horizontal workspace seam `style={{ height: 100, padding: 10 }}` with the default content-box sizing. Its outer height is 120px. The first horizontal seam drag adds a saved width and switches the entire root to border-box, shrinking the unchanged 100px height declaration to a 100px outer height. The horizontal drag should preserve the authored height and its box model.",
+   "size": "function",
+   "cause": "axis-specific size override changes both axes' box model",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D309",
+   "claim": "A Space press can perform the opposite desktop action if the window changes while the key is held",
+   "where": "src/react/affordances.tsx:633 (ClickAffordance)",
+   "severity": "low",
+   "scenario": "Hold Space on a desktop window's Minimize button, then have the application minimize that window to a shade before Space is released. The same native button and affordance ID now mean Restore. The binding comparison still matches because the store, parent, strategy and child lifecycle have stayed the same, so the release restores the window. A press that began on Minimize should not activate the replacement Restore action.",
+   "size": "function",
+   "cause": "press identity excludes the control's current action",
+   "confidence": "sure",
+   "recurs": "D274",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D310",
+   "claim": "An undrawn sticky pane clips a visible container's seam",
+   "where": "src/react/container/store.tsx:574 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Render a sticky grid through a chrome map that omits the kind used by the frozen heading, while drawing the other cells and enabling affordances. Scroll a track seam through the heading's nominal position. The full layout placements are passed to the affordance layer, which clips the seam against the omitted heading even though no element covers it.",
+   "size": "line",
+   "cause": "clipping uses placements for omitted chrome",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68,
+    69
+   ],
+   "sources": {
+    "codex": [
+     68,
+     69
+    ]
+   }
+  },
+  {
+   "id": "D311",
+   "claim": "A scroller ref attached after child layout effects can leave the container without a layout",
+   "where": "src/react/container-layout/binding.ts:47 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "Mount a Container with a pre-populated store and an object scrollRef pointing to its enclosing div, as in the Playground story. The Container's layout effects run before the enclosing div's ref attaches. The null path starts no observer, and attaching the ref does not schedule another render. Until an unrelated render occurs, the viewport and scroll observers stay unbound. Without an explicit viewport, there is no placed layout.",
+   "fix": [
+    "src/react/container/props.ts"
+   ],
+   "size": "design",
+   "cause": "object-ref attachment has no notification path from null",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D312",
+   "claim": "A workspace seam can save a size that its root never draws",
+   "where": "src/react/Workspace.tsx:652 (WorkspaceRoot)",
+   "severity": "medium",
+   "scenario": "Give a workspace root `style={{ width: 240, inlineSize: 240 }}` in horizontal writing mode, for example as a component's physical fallback plus logical size. A horizontal seam drag saves a new width, but the inline style still declares `inline-size: 240px` after `width`, overriding the dragged size. The seam should visibly resize the root on the axis it owns.",
+   "size": "function",
+   "cause": "assigned physical size competes with a retained logical size declaration",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D313",
+   "claim": "A fresh ref wrapper can keep tearing down a live layout binding",
+   "where": "src/react/container-layout/binding.ts:44 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "Pass an inline `{ current: element }` to the public `useContainerLayout` hook with an auto-measured viewport and an element supplied by a callback ref. Each ResizeObserver delivery sets the viewport, causing a render with a fresh ref wrapper around the same element. The binding then disconnects, clears the viewport and observes again. The newly registered observer delivers another initial size, repeating the cycle. A ref wrapper around the same element should preserve the live observation.",
+   "fix": [
+    "src/react/container-layout/layout.ts"
+   ],
+   "size": "function",
+   "cause": "ref wrapper identity controls binding lifetime",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D314",
+   "claim": "The tab-stop prop documents a narrower scope than it implements",
+   "where": "src/react/container/props.ts:190 (StoreContainerProps)",
+   "severity": "low",
+   "scenario": "A desktop host sets `affordanceTabStops={false}` to skip the resize handles described by the prop. The shipped minimize button also leaves the tab order, as the desktop affordance tests explicitly expect. A host relying on the prop description can accidentally remove keyboard access to that control. The prop documentation should describe the scope it actually controls.",
+   "fix": [
+    "src/react/presets/props.ts"
+   ],
+   "size": "line",
+   "cause": "resize-only description for a layer-wide setting",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D315",
+   "claim": "The layout hook misdocuments dispatch-only strategies as inert",
+   "where": "src/react/container-layout/layout.ts:64 (ContainerLayout.dispatchAffordance)",
+   "severity": "low",
+   "scenario": "A custom strategy implements `dispatchAffordance` with a placement proposal and omits `reduce`. The public type comment promises a no-op without `reduce`, but the host applies the proposal to the store or placement control. A consumer implementing or invoking this API needs documentation that describes both strategy hooks.",
+   "size": "line",
+   "cause": "public comment describes the older reduce-only dispatch path",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D316",
+   "claim": "A sticky icon can erase a resize handle on a window above it",
+   "where": "src/react/affordances.tsx:423 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "Use a desktop over a grid icon layer with a frozen column and put a resizable window's west or east edge over a frozen icon. The window is painted above the icon by the desktop strategy. The layer still clips the visible resize rect and its padding against the icon's frozen rect, so some or all of the window edge stops accepting a press. A frozen pane should clip a handle only where it actually covers that handle in paint order.",
+   "fix": [
+    "src/react/container/store.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "frozen-pane clipping ignores paint order",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D317",
+   "claim": "Overflow-origin compensation uses the wrong scroll coordinates in a reversed flex scroller",
+   "where": "src/react/container-layout/overflow.ts:165 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "Put an overflow-enabled desktop in a horizontal-writing `display: flex; flex-direction: column-reverse; overflow: auto` wrapper and scroll upward to a negative scrollTop. Drag a window above the origin so the layout adds a top margin. The hook treats the scroller as forward and adds the margin delta to its negative scrollTop. If the margin adds 50 pixels to the range, this changes scrollTop by 50 even though the physical anchor needs the same offset. Other windows visibly jump during the drag.",
+   "size": "function",
+   "cause": "scroll direction ignores flex main-axis reversal",
+   "confidence": "likely",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D318",
+   "claim": "A hidden workspace can cache a zero footprint and collapse when shown in zoom",
+   "where": "src/react/Workspace.tsx:322 (remeasure)",
+   "severity": "medium",
+   "scenario": "Put an auto-height workspace in a CSS tab that uses display:none. While the tab is hidden, the workspace's observer measures zero width and height but saves every otherwise visible root in placed. Show the tab and set zoom to one of those roots in the same React update. The root is treated as already measured, immediately leaves flow, and the size-contained workspace uses the cached zero height. The zoomed branch never refreshes that footprint from the panes in flow.",
+   "size": "function",
+   "cause": "no-box measurements count as valid in-flow footprints",
+   "confidence": "sure",
+   "recurs": "D272",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D319",
+   "claim": "The Space key timer can clear the binding for a new activation",
+   "where": "src/react/affordances.tsx:686 (ClickAffordance)",
+   "severity": "low",
+   "scenario": "Release Space on a focused desktop or page control and press it again before the zero-delay cleanup runs. Input and timer tasks can run in that order. The second keydown records its binding, the first keyup's timer clears it, and a strategy reconfiguration before the second keyup can allow the native click to act on the replacement because a null binding is treated as assistive activation.",
+   "size": "function",
+   "cause": "deferred cleanup is unconditionally applied to the shared key ref",
+   "confidence": "likely",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D320",
+   "claim": "Turning fit on drops float and clear from the container's parent layout",
+   "where": "src/react/container-layout/styles.ts:109 (splitFrameStyles)",
+   "severity": "low",
+   "scenario": "A host uses an inline clear:both on a Container below a preceding float, or floats the Container beside surrounding text. Adding a designed viewport and fit puts those properties on the absolutely positioned inner box, where they have no effect. The outer frame participates in the parent layout without the authored float or clearance.",
+   "size": "line",
+   "cause": "parent-layout CSS properties are missing from the fitted frame's style split",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D321",
+   "claim": "Removing a container can leave its overflow compensation applied to the scroller",
+   "where": "src/react/container-layout/overflow.ts:234 (useOverflowOrigin)",
+   "severity": "low",
+   "scenario": "A scrolling dashboard has a desktop container and a wide sibling that keeps the wrapper horizontally scrollable. A window left of the desktop origin creates 120px of leading margin, so the hook scrolls the wrapper by 120px. Remove the desktop while leaving the wrapper and sibling mounted. The desktop's margin goes away, but its cleanup leaves the wrapper at the shifted offset, moving the remaining content even though there is enough scroll range to hold the old origin.",
+   "size": "function",
+   "cause": "scroll teardown removes observers without undoing the generated margin's scroll adjustment",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D322",
+   "claim": "Overflow compensation overwrites a leading margin declared in a stylesheet",
+   "where": "src/react/container-layout/overflow.ts:40 (scrollExtentStyle)",
+   "severity": "low",
+   "scenario": "A scrolling desktop gets a margin-left from its className. A window moved past the left edge causes the library to set an inline marginLeft and scroll by the full generated value. The authored margin is replaced and the scroll correction exceeds the actual box movement by the authored amount. The same margin passed through the style prop instead takes precedence and is left uncompensated.",
+   "size": "function",
+   "cause": "authored-margin detection examines only the style prop",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D323",
+   "claim": "Workspace clip lengths cannot resolve percentage math containing atan2",
+   "where": "src/react/css-length.ts:37 (evaluate)",
+   "severity": "low",
+   "scenario": "Use a CSS inset clip with a length such as calc(40px * sin(atan2(50%, 100px))) on a workspace pane. Its value depends on the clip reference box, so when the browser retains the math in the computed clip-path, the parser returns NaN for the angular functions. The measurement drops the clip instead of constraining the seam to the browser's inset.",
+   "size": "function",
+   "cause": "the computed CSS math evaluator omits angular functions",
+   "confidence": "likely",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "reviewAt": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
  "fixMoves": [
   {
    "run": 2,
@@ -7241,6 +8242,13 @@
    "after": 53,
    "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
    "to": "7b32dfb99646b2375e581b6a864d341b16c37d39",
+   "changed": true
+  },
+  {
+   "run": 318,
+   "after": 61,
+   "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "to": "d80dd4771531838668fec78191b5af99adad4663",
    "changed": true
   }
  ],
@@ -7406,6 +8414,15 @@
    "from": "7b32dfb99646b2375e581b6a864d341b16c37d39",
    "to": "eae5640f25961ab40d9b842d9f7b8f61e6dd3064",
    "changed": false
+  },
+  {
+   "id": "D263",
+   "run": null,
+   "verdict": "fixed",
+   "after": 61,
+   "from": "d80dd4771531838668fec78191b5af99adad4663",
+   "to": "d80dd4771531838668fec78191b5af99adad4663",
+   "changed": false
   }
  ],
  "drifts": [
@@ -7444,6 +8461,13 @@
    "from": "eae5640f25961ab40d9b842d9f7b8f61e6dd3064",
    "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 0.985
+  },
+  {
+   "after": 61,
+   "from": "d80dd4771531838668fec78191b5af99adad4663",
+   "to": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
+   "kept": 0.459,
+   "gained": 10
   }
  ]
 }

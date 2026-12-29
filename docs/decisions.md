@@ -20,11 +20,20 @@ A decision here changes only by a new ruling; add its date.
   `accepts.kinds`, and count toward `accepts.max` only where they add a child. `lock: true` leaves out
   the `hide` axis, so an app that locks with `true` can still hide from a View menu; kept after weighing
   a breaking change to every axis (2026-11-04).
+- **A drop asks the container its pane settles in** (2026-12-28). A `land` hook may send an arrival on to
+  another container, and that one is asked as if the pane had been dropped there, beside the container
+  the drop named. Refusing every redirect would break routing inboxes; asking only the named container
+  let a drop into one that refuses drops. An `acceptPolicy: true` on the named container does not
+  answer for the settled one.
 - **A `<Zone>` whose config sets `reorder` or `raise` keeps the store's order unless `sort` is passed**,
   implicitly (2026-11-04). Opt-in would only ever be answered with `preserveStoreOrder`, and forgetting
   it reverts every drag.
 - **`strict` never applies to drop-splits**, since `DragProvider` carries no size.
 - **Desktop `overflowMode` defaults to `'scroll'`**; presets opt into `'clip'`.
+
+- **A gesture released inside an open `store.transact` is not refused** (2026-12-28). `release()` answers
+  true provisionally, and `onEnd` fires once, after the outermost call settles, with `'commit'` if the
+  change stands and `'cancel'` if it was rolled back. Refusing would lose a permitted drop.
 
 ## Exotic presets
 

@@ -1,9 +1,11 @@
+import { changeStands } from '../../../errors.js';
 import type { NodeId } from '../../../node.js';
 import { trace } from '../../../trace.js';
 import { acceptChecks } from '../accept/check.js';
+import { plannedDrop } from '../accept/planned.js';
 import type { DropCandidate, DropWorld } from '../types.js';
-import { applyDrop } from './apply.js';
-import { type GroupMakers, planDrop } from './plan.js';
+import { applyDrop, type DropChecks } from './apply.js';
+import type { GroupMakers } from './plan.js';
 
 export { createIdMaker, type GroupMakers } from './plan.js';
 
@@ -19,27 +21,26 @@ export function commitDrop(
 ): boolean {
   try {
     if (!live()) return false;
-    const { cursor } = hover;
-    if (hover.tear) {
-      if (!cursor) return false;
-      if (world.dropTargets.get(hover.targetId)?.getDropIntent?.(cursor)?.kind === 'reject')
-        return false;
-    }
+    if (hover.tear && !hover.cursor) return false;
+    let checks: DropChecks | undefined;
     const prepare = () => {
-      const plan = planDrop(world, draggingId, hover, { makers });
-      return plan && checks.ready() && live() ? plan : undefined;
+      const planned = plannedDrop(world, draggingId, hover, { makers });
+      if (!planned || !live()) return undefined;
+      checks = acceptChecks(world, draggingId, hover, planned.site);
+      return planned.plan;
     };
-    const checks = acceptChecks(world, draggingId, hover);
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
     return applyDrop({ ...world, orderControlFor }, prepare, {
       ready: () => live() && stillUnderPointer(),
-      admits: (kind) => {
-        if (!checks.admits(kind) || !live()) return false;
+      admits: (plan) => {
+        if (!checks?.admits(plan) || !live()) return false;
         admitted();
         return true;
       },
     });
   } catch (err) {
+    // Listeners looped over a drop that had already committed, and the gesture reports it as one.
+    if (changeStands(err)) throw err;
     trace('dnd', `drop failed: ${(err as Error).message}`);
     return false;
   }

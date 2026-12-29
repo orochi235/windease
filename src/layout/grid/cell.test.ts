@@ -173,8 +173,9 @@ describe('grid cell drop policy', () => {
     const point = { x: 150, y: 150 };
     const target = gridStrategy.cellAt?.({ items, container, options, point, sourceId: 'a' });
     expect(target).toEqual({ col: 1, row: 11 });
+    expect.assert(target && target.flowBefore === undefined);
     const result = gridStrategy.layout({
-      items: [{ ...a, placement: { cell: target! } }, b, c],
+      items: [{ ...a, placement: { cell: target } }, b, c],
       container,
       options,
       state: undefined,
@@ -202,8 +203,9 @@ describe('grid cell drop policy', () => {
     ).toBeUndefined();
     const cell = gridStrategy.cellAt?.({ ...input, options: drop });
     expect(cell).toEqual({ col: 1, row: 0, priority: 4 });
+    expect.assert(cell && cell.flowBefore === undefined);
     const committed = gridStrategy.layout({
-      items: [occupant, { ...moved, placement: { ...moved.placement, cell: cell! } }],
+      items: [occupant, { ...moved, placement: { ...moved.placement, cell } }],
       container,
       options: drop,
       state: undefined,
@@ -234,8 +236,9 @@ describe('grid cell drop policy', () => {
       sourceId: source.id,
     });
     expect(cell).toMatchObject({ col: 0, row: 0, before: 'second' });
+    expect.assert(cell && cell.flowBefore === undefined);
     const actual = gridStrategy.layout({
-      items: [...items, { ...source, placement: { cell: cell! } }],
+      items: [...items, { ...source, placement: { cell } }],
       container,
       options,
       state: undefined,

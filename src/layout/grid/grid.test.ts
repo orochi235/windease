@@ -715,3 +715,158 @@ describe('gridStrategy — capacity counts cells, not items, once spans are invo
     }
   });
 });
+
+const gridCell = (id: string, col: number, row = 0, cols = 1, rows = 1) => ({
+  id,
+  placement: { cell: { col, row }, span: { cols, rows } },
+});
+const gridSpan = (id: string, cols: number, rows: number) => ({
+  id,
+  placement: { span: { cols, rows } },
+});
+
+describe('grid admission follows packing', () => {
+  const incoming = { id: 'source' };
+  const wall = gridCell('wall', 1, 1);
+  const tall = gridSpan('tall', 1, 2);
+  const compact = { cols: 2, maxRows: 2, compact: 'up' };
+  const base = { cols: 2, maxRows: 2 };
+  it.each([
+    [
+      'keeps residents below a compact arrival',
+      [gridCell('source', 0), gridCell('a', 0), gridCell('b', 0, 1)],
+      { ...compact, cols: 1 },
+      false,
+      false,
+    ],
+    [
+      'preserves a wide flow resident in column-major flow',
+      [gridCell('a', 0), incoming, gridSpan('wide', 2, 1)],
+      { ...compact, flow: 'column' },
+      false,
+      false,
+    ],
+    [
+      'counts a feasible span after an impossible one',
+      [gridCell('wall', 2, 0, 1, 3), gridSpan('wide', 3, 1), gridSpan('fits', 2, 3), incoming],
+      { ...compact, cols: 3, maxRows: 3 },
+      false,
+      false,
+    ],
+    [
+      'ignores a reservation that did not land',
+      [gridCell('a', 0, 0, 1, 2), gridCell('lost', 0, 1, 2), gridCell('source', 1, 1)],
+      base,
+      false,
+      true,
+    ],
+    [
+      'checks explicit columns with uncapped rows',
+      [gridCell('source', 2)],
+      { cols: 2, compact: 'up' },
+      false,
+      false,
+    ],
+    [
+      'requires the reordered pane to land',
+      [wall, { id: 'unit' }, gridSpan('source', 1, 2)],
+      base,
+      true,
+      false,
+    ],
+    ['preserves a tall resident after a unit arrival', [wall, incoming, tall], base, false, false],
+  ] as const)('%s', (_name, items, options, reorder, expected) => {
+    expect(gridStrategy.canAccept?.([...items], options, { sourceId: 'source', reorder })).toBe(
+      expected,
+    );
+  });
+
+  it('matches packing for small grids with cells, flow, spans and pins', () => {
+    const variants = [
+      { id: 'pane' },
+      gridSpan('pane', 1, 2),
+      gridSpan('pane', 2, 1),
+      gridCell('pane', 0),
+      gridCell('pane', 1, 1),
+      { id: 'pane', placement: { cell: { col: 0, row: 0 }, pinned: true } },
+    ];
+    const container = { w: 200, h: 200 };
+    for (const compact of [undefined, 'up']) {
+      for (const flow of ['row', 'column']) {
+        const options = { ...base, compact, flow };
+        const pack = (items: typeof variants) =>
+          gridStrategy.layout({ items, options, container, state: undefined }).placements;
+        for (const a of variants) {
+          for (const b of variants) {
+            for (const source of variants) {
+              const residents = [
+                { ...a, id: 'a' },
+                { ...b, id: 'b' },
+              ];
+              const items = [residents[0]!, { ...source, id: 'source' }, residents[1]!];
+              const packed = pack(items);
+              const expected =
+                packed.has('source') && [...pack(residents).keys()].every((id) => packed.has(id));
+              expect(gridStrategy.canAccept?.(items, options, { sourceId: 'source' })).toBe(
+                expected,
+              );
+            }
+          }
+        }
+      }
+    }
+  });
+});
+
+it.each([undefined, 'up'])(
+  'fits around successful explicit reservations with compact=%s',
+  (compact) => {
+    const tile = (
+      items: Parameters<typeof gridStrategy.layout>[0]['items'],
+      w: number,
+      h: number,
+      options = {},
+    ) =>
+      gridStrategy.layout({
+        items,
+        container: { w, h },
+        options: { orientation: 'fit', compact, ...options },
+        state: undefined,
+      });
+    const first = gridCell('a', 0);
+    const overlap = tile(
+      [first, gridCell('overlap', 0, 0, 8)],
+      800,
+      200,
+      compact ? { maxRows: 1 } : {},
+    );
+    expect(overlap.placements.get('a')?.w).toBe(800);
+
+    const fixed = [first, gridCell('b', 1)];
+    const capped = tile([gridSpan('first', 4, 1), gridSpan('second', 4, 1), ...fixed], 1000, 200, {
+      maxItems: 2,
+    });
+    expect(capped.placements.get('a')?.w).toBe(500);
+    expect(capped.placements.has('first')).toBe(false);
+
+    const residents = Array.from({ length: 4 }, (_, i) => gridCell(`cell-${i}`, 0));
+    const flowing = Array.from({ length: 4 }, (_, i) => mkItem(`flow-${i}`));
+    const limited = tile([...residents, ...flowing], 300, 300, { maxRows: 2 });
+    expect(limited.placements.get('cell-0')?.w).toBe(100);
+    expect(limited.placements.size).toBe(compact ? 6 : 5);
+  },
+);
+
+it.each([
+  [6, 1000, 200],
+  [2, 1000, 500],
+  [6, 150, 150],
+])('fits %i fixed-height cells in width %i as square as possible', (count, w, width) => {
+  const result = gridStrategy.layout({
+    items: Array.from({ length: count }, (_, i) => mkItem(String(i))),
+    container: { w, h: 200 },
+    options: { orientation: 'fit', cell: { h: 200 } },
+    state: undefined,
+  });
+  expect(result.placements.get('0')).toMatchObject({ w: width, h: 200 });
+});

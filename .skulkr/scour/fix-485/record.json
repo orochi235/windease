@@ -1,0 +1,315 @@
+{
+ "run": 485,
+ "areas": [
+  {
+   "area": "layout.warp_1",
+   "ledgerCommit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ca80c6e1d397c079d5effdf3bde1862276ef491c",
+     "defects": [
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/layout/frame-fields.ts",
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/strategy.ts",
+        "src/layout/forward.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": true,
+       "files": [
+        "src/layout-types.ts",
+        "src/tear/float.ts",
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts",
+        "src/layout/desktop/place.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts",
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/invert.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/invert.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/bow.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/bow.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Page bars lose flat strip geometry (scour) — fixed `b891795c`. Cost question: is one lookup closure per warped result or wrapper carry acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] Paged strips miss resize and bury endpoints (scour) — fixed `d2e705e1`. Cost question: are the existing bounded projection trials acceptable on paged strips?",
+       "sha": null
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Tilted paged grids reject empty cells (scour) — fixed `d2e705e1`. Cost question: is translating one rectangle per row examined during a wrapped drop acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Floating placement ignores the swell pointer (scour) — fixed `1c3c5045`.",
+       "sha": null
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] Shaded desktop moves use expanded height (scour) — fixed `298c39d6`.",
+       "sha": null
+      },
+      {
+       "id": "D121",
+       "verdict": "not a defect",
+       "line": "[D121] Zoomed transfers use the old size (scour) — not a defect (no longer applies). The frozen tree clears zoom before calling the destination float hook, and the transfer regression passed there.",
+       "sha": null
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] Floating snap targets cross layer boundaries (scour) — fixed `d25b1c49`.",
+       "sha": null
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] Paged floats lose their grab point when leaving a fill (scour) — fixed `d25b1c49`.",
+       "sha": null
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] Tilted title drags lose the vertical grab point (scour) — fixed `b393b274`.",
+       "sha": null
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] Grid span drags invert the press through the live swell field (scour) — fixed `97d17419`, `da485f1f`.",
+       "sha": null
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Desktop resize grips use the previous swell field (scour) — fixed `97d17419`, `da485f1f`.",
+       "sha": null
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Bow throws on large headless layouts (scour) — fixed `73c6466c`. A throwaway check passed with 200,000 placements on both axes.",
+       "sha": null
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Bow documentation promises curved placement (scour) — fixed `c4492575`.",
+       "sha": null
+      }
+     ],
+     "commits": 15,
+     "branch": "scour485-layout.warp_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 273,
+       "total": 273
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.4473994,
+     "minutes": 20.188883333333333
+    },
+    {
+     "n": 2,
+     "on": "d2cd6c0acf1f1fe8b37d714d7e88f8cf47599303",
+     "defects": [
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/pass.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] Equal overflow restatements are ignored (scour) | fixed `4e2faaf5`",
+       "sha": null
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] Cleared overflow is restored (scour) | fixed `4e2faaf5`",
+       "sha": null
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] Replay loses inner page options (scour) | fixed `3f0d57e7`. Replay reuses each pass’s original arguments. Is building the replay chain on layouts where all passes return unchanged acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] Visibility receives a screen-space pointer (scour) | fixed `d2e50520`",
+       "sha": null
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] The earlier empty row wins an overlap (scour) | fixed `2952768d`. Is projecting every grid slot in one batch when a probe misses the drawn panes acceptable? The previous fallback projected one rectangle per row.",
+       "sha": null
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Lifted empty cells reject valid drops (scour) | fixed `2952768d`. This uses the same per-cell projection as D108.",
+       "sha": null
+      }
+     ],
+     "commits": 5,
+     "branch": "scour485-layout.warp_1-b2-v",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 273,
+       "total": 273
+      },
+      "once": true
+     },
+     "repairs": 1,
+     "costUsd": 0.9470425,
+     "minutes": 6.764166666666667
+    }
+   ]
+  }
+ ],
+ "commit": "ca80c6e1d397c079d5effdf3bde1862276ef491c",
+ "on": "main",
+ "started": "2026-12-28T07:53:11.476Z"
+}

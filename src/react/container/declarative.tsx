@@ -7,7 +7,7 @@ import { usePublishGeometry } from '../focus/usePublishGeometry.js';
 import { useChildren, useNode } from '../hooks.js';
 import { type LayoutInfo, LayoutScope, useLayoutContext } from '../LayoutContext.js';
 import {
-  ChildRegistryContext,
+  ChildRegistryScope,
   ParentScope,
   useChildRegistryFromContext,
   useParentId,
@@ -106,11 +106,11 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
           ...(flowDepth ? { flowDepth } : {}),
         }}
       >
-        <ChildRegistryContext.Provider value={registry}>
+        <ChildRegistryScope registry={registry}>
           <GeometryOwnership.Provider value={geometryOwner}>
             <ParentScope parentId={parentId}>{props.children}</ParentScope>
           </GeometryOwnership.Provider>
-        </ChildRegistryContext.Provider>
+        </ChildRegistryScope>
       </LayoutScope>
     </div>
   );

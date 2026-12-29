@@ -116,12 +116,13 @@ export function useImperativeChildren(
   ]);
 }
 
-/** Whether this host draws a child: declared in its JSX, or drawn by `renderImperative`. */
+/** Whether this host draws a child: declared in its JSX and not portaled out of it, or drawn
+ *  by `renderImperative`. */
 export function presetRenders(
   registry: ChildRegistryAPI,
   imperative: ReadonlySet<NodeId>,
 ): (id: NodeId) => boolean {
-  return (id) => registry.entry(id) !== undefined || imperative.has(id);
+  return (id) => registry.drawsHere(id) || imperative.has(id);
 }
 
 /** Locally declared children and store-owned panes this host actually draws. */

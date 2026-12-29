@@ -254,7 +254,7 @@ function makeFillStore(): Store {
 export const FillPane: Story = () => {
   const store = useMemo(makeFillStore, []);
   const [width, setWidth] = useState(720);
-  const [saves, setSaves] = useState<string[]>([]);
+  const [saves, setSaves] = useState({ count: 0, last: '' });
   useEffect(
     () =>
       store.events.on('seam.resized', ({ resized }) => {
@@ -262,7 +262,7 @@ export const FillPane: Story = () => {
           const size = store.truth.getPlacement(id).size as { w?: number } | undefined;
           return `${id} ${Math.round(size?.w ?? 0)}`;
         });
-        setSaves((before) => [...before, widths.join(', ')]);
+        setSaves(({ count }) => ({ count: count + 1, last: widths.join(', ') }));
       }),
     [store],
   );
@@ -293,10 +293,10 @@ export const FillPane: Story = () => {
           />
         </div>
         <p className="strip-hint">
-          Saved <span data-testid="fill-saves">{saves.length}</span> times
-          {saves.length > 0 && (
+          Saved <span data-testid="fill-saves">{saves.count}</span> times
+          {saves.count > 0 && (
             <>
-              , last <span data-testid="fill-last">{saves.at(-1)}</span>
+              , last <span data-testid="fill-last">{saves.last}</span>
             </>
           )}
           . Drag a seam, then move the width slider: main takes the difference.
@@ -1026,6 +1026,7 @@ function SeamReachRow({ name }: { name: string }) {
   const store = useMemo(() => makeReachStore(row), [row]);
   const [config, setConfig] = useState<ReachConfig>(row.config);
   const [locked, setLocked] = useState(row.panes[2]?.locked === true);
+  const scrollRef = useRef<HTMLElement | null>(null);
   const update = (patch: Partial<ReachConfig>) => {
     const next = { ...config, ...patch };
     setConfig(next);
@@ -1071,13 +1072,23 @@ function SeamReachRow({ name }: { name: string }) {
             lock docs
           </label>
         </div>
-        <Container
-          parentId={REACH_ZONE}
-          chrome={reachChrome}
-          viewport={{ w: row.width, h: 90 }}
-          className="windease-zone"
-          affordances
-        />
+        <section
+          ref={scrollRef}
+          className="strip-stage strip-reach"
+          style={{ width: row.width }}
+          data-testid="reach-scroller"
+          aria-label="Row of panes"
+          tabIndex={config.overflowMode === 'scroll' ? 0 : undefined}
+        >
+          <Container
+            parentId={REACH_ZONE}
+            chrome={reachChrome}
+            viewport={{ w: row.width, h: 90 }}
+            scrollRef={scrollRef}
+            className="windease-zone"
+            affordances
+          />
+        </section>
       </StrategyRegistryProvider>
     </Provider>
   );
@@ -1087,7 +1098,9 @@ function SeamReachRow({ name }: { name: string }) {
  * Rows of panes with floors, caps, pixel sizes, and shares, under every resize
  * mode, justification, overflow mode, and step. Each seam's limits are where its
  * own drag takes it: Home and End land it on them, and a drag past one stops
- * there. A locked pane keeps its width, and the seam that would resize it goes.
+ * there. A seam in a scrolling row can have no upper limit; it reports no
+ * `aria-valuemax`, and End leaves it in place. A locked pane keeps its width,
+ * and the seam that would resize it goes.
  */
 export const SeamReach: Story = () => {
   const [name, setName] = useState('mixed');
@@ -1108,7 +1121,8 @@ export const SeamReach: Story = () => {
       <SeamReachRow key={name} name={name} />
       <p className="strip-hint">
         Focus a seam and press Home or End: it lands on the limit its <code>aria-valuemin</code> or{' '}
-        <code>aria-valuemax</code> reports. Drag one past its limit and it stops there.
+        <code>aria-valuemax</code> reports. Drag one past its limit and it stops there. A seam with
+        no <code>aria-valuemax</code> can keep growing, so End leaves it in place.
       </p>
     </>
   );

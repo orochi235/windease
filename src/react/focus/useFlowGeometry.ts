@@ -271,15 +271,13 @@ export function useFlowGeometry(
             } else measure();
           })
         : undefined;
-      const visibilityAttributes = {
-        attributes: true,
-      };
       const observeMutations = () => {
         mutations?.disconnect();
-        const options = { ...visibilityAttributes, childList: true, subtree: true };
-        mutations?.observe(el, options);
-        for (const tree of shadows) mutations?.observe(tree, options);
-        for (const ancestor of ancestors) mutations?.observe(ancestor, visibilityAttributes);
+        const around = { attributes: true, childList: true };
+        const contents = { ...around, subtree: true };
+        mutations?.observe(el, contents);
+        for (const tree of shadows) mutations?.observe(tree, contents);
+        for (const ancestor of ancestors) mutations?.observe(ancestor, around);
       };
       const ancestry = watchAncestry(el, () => measureChildren());
       observeMutations();

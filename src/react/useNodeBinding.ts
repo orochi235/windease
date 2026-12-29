@@ -6,9 +6,11 @@ import {
   useReducer,
   useRef,
 } from 'react';
+import { machineIdentity } from '../fsm.js';
 import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
 import type { LifecycleCap } from '../node.js';
 import { observeSnapshotRestore } from '../snapshot/deserialize.js';
+import { coreOf } from '../store/core.js';
 import {
   type BindingRehomeOptions,
   DEFER_PARENT_COALESCENCE,
@@ -16,6 +18,7 @@ import {
   REHOME_NESTED_BINDINGS,
 } from '../store/options.js';
 import { rehomeKeepsTarget } from '../store/reads.js';
+import { mutate } from '../store/transaction.js';
 import { useNodeSelector } from './hooks.js';
 import { useChildRegistryFromContext, useDeferInitialHide, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
@@ -40,6 +43,8 @@ interface BindingScope {
     }
   >;
   pendingRecovery: Set<Register>;
+  /** Teardowns waiting out the other deletions of their commit, by the node leaving. */
+  pendingTeardown: Map<NodeId, Register>;
 }
 
 const bindingsByStore = new WeakMap<Store, BindingScope>();
@@ -54,10 +59,20 @@ function scopeFor(store: Store): BindingScope {
       pendingParents: new Map(),
       mounted: new Map(),
       pendingRecovery: new Set(),
+      pendingTeardown: new Map(),
     };
     bindingsByStore.set(store, scope);
   }
   return scope;
+}
+
+/**
+ * Run a binding's writes so listeners hear of them only once all are made, and
+ * none can replace the node between two of them. Unlike `store.transact` it
+ * announces nothing of its own, since most renders write nothing.
+ */
+function asOneWrite(store: Store, write: () => void): void {
+  mutate(coreOf(store), write);
 }
 
 function waitFor(waiters: BindingScope['parents'], id: NodeId, register: Register): () => void {
@@ -99,6 +114,20 @@ function finishRecoveries(scope: BindingScope): void {
 function deferRecovery(scope: BindingScope, finish: Register): void {
   if (scope.pendingRecovery.size === 0) queueMicrotask(() => finishRecoveries(scope));
   scope.pendingRecovery.add(finish);
+}
+
+/** React has run every deletion of a commit by its layout phase. */
+function finishTeardowns(scope: BindingScope): void {
+  for (const [id, teardown] of scope.pendingTeardown) {
+    scope.pendingTeardown.delete(id);
+    teardown();
+  }
+}
+
+/** The microtask serves a commit that leaves no binding to finish it sooner. */
+function deferTeardown(scope: BindingScope, id: NodeId, teardown: Register): void {
+  if (scope.pendingTeardown.size === 0) queueMicrotask(() => finishTeardowns(scope));
+  scope.pendingTeardown.set(id, teardown);
 }
 
 function belongsToJSXParent(scope: BindingScope, id: NodeId, parent: NodeId): boolean {
@@ -260,7 +289,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const mounted = useRef<Store | null>(null);
   const mountedLifecycle = useRef<LifecycleCap | null>(null);
   const ownsAs = (node: Node | undefined, lifecycle: LifecycleCap | null): node is Node =>
-    node?.lifecycle === lifecycle && node.meta?.[JSX_OWNER_META_KEY] === ownerToken;
+    node !== undefined &&
+    lifecycle !== null &&
+    machineIdentity(node.lifecycle) === machineIdentity(lifecycle) &&
+    node.meta?.[JSX_OWNER_META_KEY] === ownerToken;
   const owns = (node: Node | undefined): node is Node => ownsAs(node, mountedLifecycle.current);
   const attemptedLayout = useRef(false);
   const waiting = useRef<'parent' | 'owner' | null>(null);
@@ -324,7 +356,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           cancelWait = waitFor(scope.owners, id, again);
           return;
         }
-        if (parent !== null && !store.truth.getNode(parent)?.container) {
+        // Rendered inside a preset, this belongs to the one replacing a node on its way out.
+        const parentLeaving =
+          parent !== null &&
+          latest.current.jsxParent === parent &&
+          scope.pendingTeardown.has(parent);
+        if (parent !== null && (parentLeaving || !store.truth.getNode(parent)?.container)) {
           waiting.current = 'parent';
           retryParent.current = () => writeDuringRender(again);
           const pending = { parent };
@@ -360,25 +397,34 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
 
         waiting.current = null;
         const node = current.factory(id, parent);
-        store.registerNode({ ...node, meta: { ...node.meta, [JSX_OWNER_META_KEY]: ownerToken } });
-        mounted.current = store;
-        registered = node.lifecycle;
-        mountedLifecycle.current = registered;
-        if (!owns(store.truth.getNode(id))) return;
-        scope.mounted.set(id, {
-          owner: ownerToken,
-          owns,
-          jsxParent: () => declared().jsxParent,
-          declaredAt: (from) => parent === from || declared().parentId === from,
-          rehome: () => declared().opts.rehome,
-          recover: () => attempt(true),
+        asOneWrite(store, () => {
+          store.registerNode({ ...node, meta: { ...node.meta, [JSX_OWNER_META_KEY]: ownerToken } });
+          // Claimed before any listener hears of the record, and can replace it.
+          mounted.current = store;
+          registered = node.lifecycle;
+          mountedLifecycle.current = registered;
+          scope.mounted.set(id, {
+            owner: ownerToken,
+            owns,
+            jsxParent: () => declared().jsxParent,
+            declaredAt: (from) => parent === from || declared().parentId === from,
+            rehome: () => declared().opts.rehome,
+            recover: () => attempt(true),
+          });
+          // Arrange locks must be in place before any declared child reconciles.
+          current.reconcile?.(store, id);
         });
-        // Arrange locks must be in place before any declared child reconciles.
-        current.reconcile?.(store, id);
       } catch (error) {
+        if (registered && !owns(store.truth.getNode(id))) {
+          if (mounted.current === store) mounted.current = null;
+          if (mountedLifecycle.current === registered) mountedLifecycle.current = null;
+          if (scope.mounted.get(id)?.owner === ownerToken) scope.mounted.delete(id);
+          registered = null;
+        }
         registrationError.current = { error };
         return;
       }
+      if (!owns(store.truth.getNode(id))) return;
       if (store.truth.getNode(id)?.container) ready(scope.parents, id);
       if (recovery) {
         const originallyRecovered = registered;
@@ -410,8 +456,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             if (!live || !owns(node) || node.lifecycle !== originallyRecovered) return;
             retryParent.current = null;
             const { opts, deferInitialHide } = latest.current;
-            if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
-            opts.lifecycle?.(store, id, deferInitialHide);
+            asOneWrite(store, () => {
+              if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
+              opts.lifecycle?.(store, id, deferInitialHide);
+            });
           } catch (error) {
             registrationError.current = { error };
           }
@@ -510,7 +558,8 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         });
       const node = store.truth.getNode(id);
       const to = rehomeTarget(store, id, declared().opts.rehome);
-      if (owns(node) && rehomeWaitsForDeletion(store, scope, node, to)) queueMicrotask(teardown);
+      if (owns(node) && rehomeWaitsForDeletion(store, scope, node, to))
+        deferTeardown(scope, id, teardown);
       else teardown();
     };
   }, [id, store]);
@@ -523,8 +572,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     writeDuringRender(() => {
       if (opts.prepareContainer && !node.container) {
         scope.pendingContainers.add(id);
-        opts.prepareContainer(store, id);
-      }
+        const { prepareContainer } = opts;
+        asOneWrite(store, () => {
+          prepareContainer(store, id);
+          opts.reconcileLock?.(store, id);
+        });
+      } else opts.reconcileLock?.(store, id);
       const live = store.truth.getNode(id);
       if (!owns(live)) {
         scope.pendingContainers.delete(id);
@@ -532,13 +585,13 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       }
       const hasContainer = live.container !== undefined;
       if (hasContainer) ready(scope.parents, id);
-      opts.reconcileLock?.(store, id);
       if (!opts.prepareContainer || hasContainer) scope.pendingContainers.delete(id);
     });
   });
 
   const registry = useChildRegistryFromContext();
   registry.observe(id);
+  useInsertionEffect(() => registry.begin());
   useLayoutEffect(() => {
     registry.report({ id, order: opts.order, element: elementRef.current });
   });
@@ -546,8 +599,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
 
   const didLayout = useRef(false);
   useLayoutEffect(() => {
-    releaseHeld();
     const scope = scopeFor(store);
+    // Its replacement registers here, ahead of its own check for a duplicate.
+    finishTeardowns(scope);
+    releaseHeld();
     finishRecoveries(scope);
     attemptedLayout.current = true;
     if (registrationError.current) throw registrationError.current.error;
@@ -563,10 +618,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     }
     const before = store.truth.getNode(id);
     if (!owns(before)) return;
-    opts.reconcile?.(store, id);
+    asOneWrite(store, () => {
+      opts.reconcile?.(store, id);
+      if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
+      opts.lifecycle?.(store, id, deferInitialHide);
+    });
     if (!owns(store.truth.getNode(id))) return;
-    if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
-    opts.lifecycle?.(store, id, deferInitialHide);
     // The initial render had no store record for this preset even if its
     // lifecycle and options left the factory record untouched.
     if (!didLayout.current || store.truth.getNode(id) !== before) rerender();

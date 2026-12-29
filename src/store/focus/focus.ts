@@ -147,7 +147,8 @@ function raisedRank(
     return placement?.icon === true || (desktop!.icons && isIcon(placement, desktop!.options));
   };
   const sourceIcon = desktop && icon(source);
-  const sourcePage = desktop?.assigned ? assignedPage(asItem(source)) : undefined;
+  const paged = sourceIcon ? desktop?.assignedIcons : desktop?.assigned;
+  const sourcePage = paged ? assignedPage(asItem(source)) : undefined;
   if (
     desktop &&
     (context?.includeChild?.(source) === false ||
@@ -289,13 +290,14 @@ export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['fo
 
 /** Keep the store's focus index synchronized with both its facade and raw machine sends. */
 export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>) {
-  return observeTransitions(focus, (to, from) => {
+  return observeTransitions(focus, (to, from, _event, announce) => {
     const live = c.nodes.get(id);
     if (live?.focus !== focus) return;
     writeNode(c, id, { ...live });
 
     markDirty(c, id, { machine: { name: 'focus', machine: focus, from } });
     c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
+    announce();
     if (to === 'focused') adoptFocus(c, id, focus);
     else if (c.focusedId === id) setFocusedId(c, null);
   });

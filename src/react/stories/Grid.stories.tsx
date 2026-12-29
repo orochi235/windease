@@ -348,6 +348,11 @@ export const PeriodicTable: Story = () => {
         <DragProvider>
           <form
             className="gc-controls"
+            onChange={(e) => {
+              if (!(e.target instanceof HTMLElement) || !e.target.closest('[data-cell-request]'))
+                return;
+              setRefused(null);
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               if (colSelection === '' || rowSelection === '') return;
@@ -372,6 +377,7 @@ export const PeriodicTable: Story = () => {
               Element{' '}
               <select
                 data-testid="cell-target"
+                data-cell-request
                 value={target}
                 onChange={(e) => setTarget(asNodeId(e.target.value))}
               >
@@ -386,6 +392,7 @@ export const PeriodicTable: Story = () => {
               Column{' '}
               <input
                 data-testid="cell-col"
+                data-cell-request
                 type="number"
                 min={0}
                 required
@@ -397,6 +404,7 @@ export const PeriodicTable: Story = () => {
               Row{' '}
               <input
                 data-testid="cell-row"
+                data-cell-request
                 type="number"
                 min={0}
                 required
@@ -815,19 +823,50 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
   height,
 }) => {
   const [orientation, setOrientation] = useState<Orientation>('fit');
-  const store = useMemo(() => {
+  return (
+    <>
+      <FitControls
+        orientation={orientation}
+        onOrientation={setOrientation}
+        count={tileCount}
+        width={width}
+        height={height}
+      />
+      <FitBoard
+        key={tileCount}
+        count={tileCount}
+        orientation={orientation}
+        width={width}
+        height={height}
+      />
+    </>
+  );
+};
+
+function FitBoard({
+  count,
+  orientation,
+  width,
+  height,
+}: {
+  count: number;
+  orientation: Orientation;
+  width: number;
+  height: number;
+}) {
+  const [store] = useState(() => {
     const s = new Store();
     s.registerNode(
       createNode({
         kind: 'zone',
         container: {
           strategyId: 'grid',
-          config: { orientation: 'fit', gap: FIT_GAP, padding: FIT_PADDING },
+          config: { orientation, gap: FIT_GAP, padding: FIT_PADDING },
         },
         id: FIT_ZONE,
       }),
     );
-    for (let i = 0; i < tileCount; i++) {
+    for (let i = 0; i < count; i++) {
       const id = asNodeId(`fit-${i + 1}`);
       s.registerNode(
         createNode({
@@ -841,9 +880,12 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
       s.showNode(id);
     }
     return s;
-  }, [tileCount]);
+  });
+  const appliedOrientation = useRef(orientation);
   useEffect(() => {
+    if (appliedOrientation.current === orientation) return;
     store.updateContainerConfig(FIT_ZONE, { orientation });
+    appliedOrientation.current = orientation;
   }, [store, orientation]);
 
   const chrome: ChromeMap = {
@@ -855,15 +897,8 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
   };
 
   return (
-    <Provider key={tileCount} store={store}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <FitControls
-          orientation={orientation}
-          onOrientation={setOrientation}
-          count={tileCount}
-          width={width}
-          height={height}
-        />
         <div style={{ width, height }}>
           <Container
             parentId={FIT_ZONE}
@@ -875,7 +910,7 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
       </StrategyRegistryProvider>
     </Provider>
   );
-};
+}
 
 FittedGrid.args = { tileCount: 10, width: 300, height: 450 };
 
@@ -944,7 +979,14 @@ export const FrozenHeaders: Story = () => {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div ref={scrollRef} className="gc-sheet-scroller" data-testid="sheet-scroller">
+        <section
+          ref={scrollRef}
+          className="gc-sheet-scroller"
+          data-testid="sheet-scroller"
+          aria-label="Frozen spreadsheet"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: The sheet supports keyboard scrolling.
+          tabIndex={0}
+        >
           <Container
             parentId={FROZEN}
             chrome={frozenChrome}
@@ -952,7 +994,7 @@ export const FrozenHeaders: Story = () => {
             scrollRef={scrollRef}
             className="windease-zone"
           />
-        </div>
+        </section>
         <p className="gc-hint">
           Scroll the sheet either way. The column letters stay along the top, the row numbers down
           the left, and the corner stays put.

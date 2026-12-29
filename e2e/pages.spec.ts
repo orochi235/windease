@@ -21,6 +21,49 @@ function shown(page: Page, containerId: string) {
 }
 
 test.describe('pages — desktops', () => {
+  test('the page switcher refuses incoming windows', async ({ page }) => {
+    await openStory(page, DESKTOPS);
+    const bar = node(page, 'photos').locator('.pages-window__bar');
+    await dragMouse(
+      page,
+      centerOf(await settledBox(bar)),
+      centerOf(await settledBox(pageButton(page, 2, 4))),
+    );
+    await expect.poll(() => shown(page, 'inbox')).toContain('photos');
+    await expect(pageButton(page, 1, 4)).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('the title bar moves a window and its position survives a page switch', async ({ page }) => {
+    await openStory(page, DESKTOPS);
+    const mail = node(page, 'mail');
+    const before = await settledBox(mail);
+    const start = centerOf(await settledBox(mail.locator('.pages-window__bar')));
+    await dragMouse(page, start, { x: start.x + 55, y: start.y + 35 });
+    const after = await settledBox(mail);
+    expect(after.x).toBeGreaterThan(before.x + 40);
+    expect(after.y).toBeGreaterThan(before.y + 20);
+    await pageButton(page, 2, 4).click();
+    await pageButton(page, 1, 4).click();
+    const returned = await settledBox(mail);
+    expect(returned.x).toBeCloseTo(after.x, 0);
+    expect(returned.y).toBeCloseTo(after.y, 0);
+  });
+
+  test('a narrow preview stacks the inbox and desk within reach', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openStory(page, `${DESKTOPS}&mode=preview`);
+    const inbox = await settledBox(page.locator('.pages-inbox'));
+    const desk = await settledBox(page.locator('.pages-desk'));
+    expect(desk.y).toBeGreaterThan(inbox.y + inbox.h);
+    expect(desk.x + desk.w).toBeLessThanOrEqual(360);
+    const bar = node(page, 'photos').locator('.pages-window__bar');
+    await dragMouse(page, centerOf(await settledBox(bar)), {
+      x: desk.x + desk.w / 2,
+      y: desk.y + desk.h - 40,
+    });
+    await expect.poll(() => shown(page, 'desk')).toContain('photos');
+  });
+
   test('shows only the first desktop at first', async ({ page }) => {
     await openStory(page, DESKTOPS);
     await expect.poll(() => shown(page, 'desk')).toEqual(['mail', 'editor']);
@@ -130,6 +173,39 @@ test.describe('pages — desktops', () => {
 });
 
 test.describe('pages — flowed', () => {
+  test('Tab enters the tiles and arrows move between them', async ({ page }) => {
+    await openStory(page, `${FLOWED}&mode=preview`);
+    await page.getByRole('region', { name: 'Paged tiles' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(node(page, 'tile-1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(node(page, 'tile-2')).toBeFocused();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect
+      .poll(async () => (await shown(page, 'tiles')).slice(0, 3))
+      .toEqual(['tile-1', 'tile-3', 'tile-2']);
+  });
+
+  test('a narrow preview fits every visible tile', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openStory(page, `${FLOWED}&mode=preview`);
+    await settledBox(node(page, 'tile-1'));
+    const edges = await page
+      .locator('[data-node-container="tiles"] > [data-node]')
+      .evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect().right));
+    expect(Math.max(...edges)).toBeLessThanOrEqual(360);
+  });
+
+  test('the gap above a row targets the same column as the row', async ({ page }) => {
+    await openStory(page, FLOWED);
+    const from = centerOf(await settledBox(node(page, 'tile-12')));
+    const onto = await settledBox(node(page, 'tile-8'));
+    await dragMouse(page, from, dropAt({ x: onto.x + onto.w / 2, y: onto.y - 1 }));
+    await expect
+      .poll(async () => (await shown(page, 'tiles')).slice(6, 9))
+      .toEqual(['tile-7', 'tile-12', 'tile-8']);
+  });
+
   test('tiles fill a page and spill onto the next', async ({ page }) => {
     await openStory(page, FLOWED);
     const first = await shown(page, 'tiles');

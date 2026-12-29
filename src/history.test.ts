@@ -158,6 +158,35 @@ describe('HistoryController', () => {
     expect(h.undo()).toBe(2);
   });
 
+  it.each<[string, () => unknown, () => unknown]>([
+    ['Date', () => new Date(5), () => new Date(6)],
+    ['RegExp', () => /a/g, () => /a/i],
+    ['Map', () => new Map([['k', { at: new Date(5) }]]), () => new Map([['k', { at: null }]])],
+    ['Set', () => new Set([{ a: 1 }]), () => new Set([{ a: 2 }])],
+    ['typed array', () => new Uint16Array([1, 2]), () => new Uint16Array([1, 3])],
+    ['ArrayBuffer', () => new Uint8Array([1]).buffer, () => new Uint8Array([2]).buffer],
+  ])('compares a %s in serialized metadata by content', (_name, value, changed) => {
+    const store = new Store();
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id, meta: { value: value(), step: 0 } }));
+    const history = new HistoryController<SerializedStore>();
+    history.push(serialize(store));
+    store.setMeta(id, { value: value(), step: 1 });
+    history.push(serialize(store));
+    history.undo((snapshot) => {
+      deserialize(store, snapshot);
+    });
+
+    history.beginTransaction();
+    history.endTransaction(serialize(store));
+    expect(history.canRedo()).toBe(true);
+
+    history.beginTransaction();
+    store.setMeta(id, { value: changed() });
+    history.endTransaction(serialize(store));
+    expect(history.canRedo()).toBe(false);
+  });
+
   it('preserves redo after a no-op transaction that serializes an unchanged store', () => {
     const store = new Store();
     const pane = asNodeId('pane');

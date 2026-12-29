@@ -1,11 +1,52 @@
 import type { CSSProperties } from 'react';
 import { type FitMode, type PlacedRect, type View, viewTransform } from '../../index.js';
+import { components } from '../css-length.js';
+import { physicalEdges, type WritingAxes } from './logical.js';
 
 /** The transform that shows a laid-out box at `view`, or nothing for the
  *  identity so an unviewed container carries no transform at all. */
 export function viewStyle(view: View): CSSProperties | undefined {
   const transform = viewTransform(view);
   return transform ? { transform, transformOrigin: '0 0' } : undefined;
+}
+
+const NO_TRANSFORM = /^(none|inherit|initial|unset|revert|revert-layer)$/;
+const ORIGIN_KEYWORDS: Record<string, string> = {
+  left: '0%',
+  top: '0%',
+  center: '50%',
+  right: '100%',
+  bottom: '100%',
+  '0': '0px',
+};
+
+/** The two lengths of a `transform-origin`, whose keywords can come in either order. */
+function originOffsets(origin: string): [x: string, y: string] {
+  const [a = 'center', b = 'center'] = components(origin);
+  const swapped = /^(top|bottom)$/.test(a) || /^(left|right)$/.test(b);
+  const [x, y] = swapped ? [b, a] : [a, b];
+  return [ORIGIN_KEYWORDS[x] ?? x, ORIGIN_KEYWORDS[y] ?? y];
+}
+
+/**
+ * `style` on a box shown at `view`. An authored transform applies around the view's, about
+ * its own origin, as it would to a box holding the viewed one.
+ */
+export function viewedStyle(view: View, style: CSSProperties | undefined): CSSProperties {
+  const shown = viewStyle(view);
+  if (!shown) return style ?? {};
+  const given = (value: unknown) =>
+    value === undefined || NO_TRANSFORM.test(String(value)) ? undefined : String(value);
+  const transform = given(style?.transform);
+  if (!transform && !given(style?.rotate) && !given(style?.scale)) return { ...style, ...shown };
+  const transformOrigin = given(style?.transformOrigin) ?? '50% 50%';
+  const [x, y] = originOffsets(transformOrigin);
+  return {
+    ...style,
+    // The view is about the top left corner, wherever the shared origin is.
+    transform: `${transform ? `${transform} ` : ''}translate(calc(-1 * ${x}), calc(-1 * ${y})) ${shown.transform} translate(${x}, ${y})`,
+    transformOrigin,
+  };
 }
 
 /**
@@ -75,6 +116,19 @@ export function settleTransition(ms: number, sticky: boolean): string {
   return sticky ? size : `left ${ms}ms ease, top ${ms}ms ease, ${size}`;
 }
 
+/**
+ * `style` without its `undefined` entries, which spread over a generated style would
+ * erase it. The same object comes back when there are none.
+ */
+export function authoredStyle(style: CSSProperties | undefined): CSSProperties | undefined {
+  for (const key in style) {
+    if (style[key as keyof CSSProperties] === undefined) {
+      return Object.fromEntries(Object.entries(style).filter(([, value]) => value !== undefined));
+    }
+  }
+  return style;
+}
+
 const FRAME_ITEM_STYLES = new Set([
   'margin',
   'marginTop',
@@ -103,16 +157,70 @@ const FRAME_ITEM_STYLES = new Set([
   'gridRowStart',
   'gridRowEnd',
   'zIndex',
+  'position',
+  'inset',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'float',
+  'clear',
+  'shapeOutside',
+  'shapeMargin',
+  'shapeImageThreshold',
+  'transform',
+  'transformOrigin',
+  'transformBox',
+  'translate',
+  'rotate',
+  'scale',
+  'backfaceVisibility',
+  'offset',
+  'offsetPath',
+  'offsetDistance',
+  'offsetRotate',
+  'offsetAnchor',
+  'offsetPosition',
+  'scrollMargin',
+  'scrollMarginTop',
+  'scrollMarginRight',
+  'scrollMarginBottom',
+  'scrollMarginLeft',
+  'scrollSnapAlign',
+  'scrollSnapStop',
+  'columnSpan',
+  'breakBefore',
+  'breakAfter',
+  'breakInside',
+  'mixBlendMode',
 ]);
 
-/** Divide authored CSS between the frame in the parent layout and its content box. */
-export function splitFrameStyles(style?: CSSProperties): {
+/** What `position` resolves to when it leaves the box where the flow puts it. */
+const UNPOSITIONED = /^(static|initial|unset|revert|revert-layer)$/;
+
+/**
+ * Divide authored CSS between the frame in the parent layout and its content box. How the
+ * container sits in its parent goes on the frame, and the rest stays on the box.
+ */
+export function splitFrameStyles(
+  style: CSSProperties | undefined,
+  axes: WritingAxes | null,
+): {
   frameItems: CSSProperties;
   boxStyle: CSSProperties;
 } {
-  const authored = Object.entries(style ?? {}).filter(([, value]) => value !== undefined);
-  return {
-    frameItems: Object.fromEntries(authored.filter(([key]) => FRAME_ITEM_STYLES.has(key))),
-    boxStyle: Object.fromEntries(authored.filter(([key]) => !FRAME_ITEM_STYLES.has(key))),
-  };
+  const frame: Record<string, unknown> = {};
+  const box: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(style ? physicalEdges(style, axes) : {})) {
+    // Hiding the box alone would leave its frame's slot in the parent layout.
+    const framed = key === 'display' ? value === 'none' : FRAME_ITEM_STYLES.has(key);
+    // Either element can hold a property that a transition animates.
+    if (framed || key.startsWith('transition')) frame[key] = value;
+    if (!framed) box[key] = value;
+  }
+  if (UNPOSITIONED.test(String(frame.position))) {
+    // The frame holds the box, so it stays positioned, and insets do nothing to a static box.
+    for (const key of ['position', 'inset', 'top', 'right', 'bottom', 'left']) delete frame[key];
+  }
+  return { frameItems: frame, boxStyle: box };
 }

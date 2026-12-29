@@ -1,7 +1,7 @@
 import type { Machine } from '../fsm.js';
 import type { LockAxis, LockSet } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
-import type { StoreCore } from './core.js';
+import { coreOf, type StoreCore } from './core.js';
 import * as reads from './reads.js';
 import type { Store } from './store.js';
 
@@ -179,6 +179,44 @@ export class LastPublished extends View implements PublishedView {
 
   get focusedId(): NodeId | null {
     return this.core.publisher.focusedId;
+  }
+}
+
+/**
+ * @internal `base` with some records replaced: `read` answers for every node, or undefined for one
+ * that is gone. For asking what a tree would answer partway through an operation.
+ */
+export class ProjectedView extends View implements StoreView {
+  readonly view: StoreView['view'];
+  readonly #base: StoreView;
+  protected readonly lookup: reads.NodeLookup;
+
+  constructor(base: StoreView, read: (id: NodeId) => Node | undefined) {
+    super(coreOf(base.store));
+    this.#base = base;
+    this.view = base.view;
+    this.lookup = { get: read };
+  }
+
+  get nodes(): ReadonlyMap<NodeId, Node> {
+    return new Map(
+      [...this.#base.nodes.keys()].flatMap((id) => {
+        const node = this.lookup.get(id);
+        return node ? [[id, node] as const] : [];
+      }),
+    );
+  }
+
+  get rootIds(): readonly NodeId[] {
+    return this.#base.rootIds.filter((id) => this.lookup.get(id));
+  }
+
+  get focusedId(): NodeId | null {
+    return this.#base.focusedId;
+  }
+
+  override stateOf<S extends string>(machine: { readonly state: S }): S {
+    return this.#base.stateOf(machine);
   }
 }
 

@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { CHROME_HEIGHT, CHROME_WIDTH } from '../container-host/dom.js';
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import { useLayoutContext } from './LayoutContext.js';
@@ -62,10 +63,18 @@ export function MeasuredContent({
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const layout = useLayoutContext();
-  const width =
-    observe && heightByContent && !widthByContent && layout.channels?.get(id)?.rotation === 90
-      ? layout.placements.get(id)?.h
-      : undefined;
+  const placed = observe && layout.placements.get(id);
+  const turned = placed && layout.channels?.get(id)?.rotation === 90;
+  // An axis the content does not size takes the pane's upright extent, which a turned
+  // pane holds on its other axis. A withheld pane has no extent to take.
+  const upright = (across: number, chrome: string) =>
+    includeChrome ? `calc(${across}px - var(${chrome}, 0px))` : across;
+  const size: CSSProperties = {
+    ...(turned && !widthByContent ? { width: upright(placed.h, CHROME_WIDTH) } : {}),
+    ...(!heightByContent && (placed || layout.mode !== 'placed')
+      ? { height: turned ? upright(placed.w, CHROME_HEIGHT) : '100%', minHeight: 0 }
+      : {}),
+  };
   const inherits = observe !== undefined && inheritLayout;
   const destroyed = lifecycle?.state === 'destroyed';
   const identity = lifecycle && machineIdentity(lifecycle);
@@ -76,17 +85,11 @@ export function MeasuredContent({
     const chrome = includeChrome ? (el.parentElement ?? undefined) : undefined;
     return observe(id, el, chrome, widthByContent ? { width: 'max-content' } : undefined);
   }, [observe, id, identity, destroyed, includeChrome, widthByContent]);
-  const style = !observe
+  const style: CSSProperties = !observe
     ? { display: 'contents' }
     : inherits
-      ? {
-          ...inheritedLayout,
-          ...(!heightByContent ? { height: '100%', minHeight: 0 } : {}),
-          ...(width !== undefined ? { width } : {}),
-        }
-      : width !== undefined
-        ? { width }
-        : undefined;
+      ? { ...inheritedLayout, ...size }
+      : size;
   return (
     <div
       ref={ref}
@@ -119,7 +122,11 @@ export function unplacedMeasureWidth(
   return Math.max(0, last.width + viewportWidth - last.viewportWidth);
 }
 
-/** Hidden content stays measurable without taking up scrollable space. */
+/**
+ * Hidden content stays measurable without painting or taking up scrollable space.
+ * The transform shrinks the box and everything it holds, fixed descendants
+ * included, to a point at its container's origin; layout sizes ignore it.
+ */
 export function unplacedMeasureStyle(width: number | 'auto' | undefined): CSSProperties {
   return {
     position: 'absolute',
@@ -130,6 +137,8 @@ export function unplacedMeasureStyle(width: number | 'auto' | undefined): CSSPro
     overflow: 'clip',
     visibility: 'hidden',
     pointerEvents: 'none',
+    transform: 'scale(0)',
+    transformOrigin: '0 0',
   };
 }
 

@@ -1,0 +1,209 @@
+{
+ "run": 488,
+ "areas": [
+  {
+   "area": "container-host_2",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7359363b2d43a5838125c7fe1375d454c4a93d41",
+     "defects": [
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/store/patches.ts"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts",
+        "src/container-host/state.ts"
+       ]
+      },
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/container-host/state.ts"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts",
+        "src/layout/page/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] Late placement registration survives host destruction (scour) | fixed 27ba8171",
+       "sha": "27ba8171"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] Locked secondary fill proposal (scour) | fixed 498b1eb8",
+       "sha": "498b1eb8"
+      },
+      {
+       "id": "D139",
+       "verdict": "fixed",
+       "line": "[D139] Span writes missing from gesture tracking (scour) | fixed 498b1eb8",
+       "sha": "498b1eb8"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] Unpublished span in cell hit-testing (scour) | fixed 782f8de8, 6584d6d6",
+       "sha": "782f8de8"
+      },
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] Affordance hook reorder drops its placement proposal (scour) | fixed f2dd07e7",
+       "sha": "f2dd07e7"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] Landing hook config write drops returned state (scour) | fixed f2dd07e7",
+       "sha": "f2dd07e7"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] Listener dispatch skips atomic placement handoff (scour) | fixed bd1535c6",
+       "sha": "bd1535c6"
+      },
+      {
+       "id": "D140",
+       "verdict": "not a defect",
+       "line": "[D140] Stale outer limits after nested host attachment (scour) | not a defect (no longer applies). Attachment already rechecks ancestor limits, including without a collapse policy.",
+       "sha": null
+      },
+      {
+       "id": "D147",
+       "verdict": "fixed",
+       "line": "[D147] Nested filter changes leave outer limits stale (scour) | fixed b3e8a340",
+       "sha": "b3e8a340"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] Departed pane retains its latest measurement (scour) | fixed 634fc973",
+       "sha": "634fc973"
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "[D142] Publication listeners read stale layout (scour) | fixed 78dd24b0",
+       "sha": "78dd24b0"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] Nested hint and lock changes leave limits stale (scour) | fixed 6734b796",
+       "sha": "6734b796"
+      },
+      {
+       "id": "D148",
+       "verdict": "not a defect",
+       "line": "[D148] Flowed page commands lose pointer context (scour) | not a defect (no longer applies). The host, wrappers, and pager already forward the pointer and hidden items into pagination.",
+       "sha": null
+      }
+     ],
+     "commits": 11,
+     "branch": "scour488-container-host_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 262,
+       "total": 262
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.8527691000000001,
+     "minutes": 11.037233333333333
+    }
+   ]
+  }
+ ],
+ "commit": "7359363b2d43a5838125c7fe1375d454c4a93d41",
+ "on": "main",
+ "started": "2026-12-28T08:30:10.194Z"
+}

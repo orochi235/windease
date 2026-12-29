@@ -5,7 +5,7 @@ import { DragController } from '../../dnd/DragController.js';
 import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../index.js';
 import { coreOf } from '../../store/core.js';
 import { Provider } from '../Provider.js';
-import { DragContext } from './DragProvider.js';
+import { DragContext } from './DragContext.js';
 import {
   type DropPreviewState,
   previewInLayout,

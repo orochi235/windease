@@ -10,6 +10,7 @@ import type {
 } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { floatNode } from '../tear.js';
 import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { FORWARDED_HOOKS, type ForwardedHook } from './forward.js';
@@ -200,11 +201,12 @@ describe('floatingStrategy over a grid', () => {
     };
     const cell = strategy.cellAt?.({ items, container, options, point, sourceId: incoming.id });
     expect(cell).toMatchObject({ col: 0, row: 0 });
+    expect.assert(cell && cell.flowBefore === undefined);
     const landed = [
       ...items,
       {
         ...incoming,
-        placement: { ...incoming.placement, cell: { ...cell!, before: incumbent.id } },
+        placement: { ...incoming.placement, cell: { ...cell, before: incumbent.id } },
       },
     ];
     expect(strategy.canAccept?.(landed, options, { sourceId: incoming.id })).toBe(true);
@@ -716,4 +718,217 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
     expect(seen[0]?.affordance).toEqual(handle);
     host.destroy();
   });
+});
+
+it('preserves an omitted drop context through each wrapper', () => {
+  const inner: LayoutStrategy<void, string> = {
+    name: 'acceptance',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    canAccept: (_items, _options, context) =>
+      context === undefined || context.sourceId !== undefined,
+  };
+  expect(floatingStrategy(inner).canAccept?.([], {})).toBe(true);
+  expect(desktopStrategy(inner).canAccept?.([], {})).toBe(true);
+  expect(warp(inner, [shiftX]).canAccept?.([], {})).toBe(true);
+  expect(pageStrategy(inner).canAccept?.([], { mode: 'assigned' })).toBe(true);
+  expect(floatingStrategy(inner).canAccept?.([], {}, {})).toBe(false);
+});
+
+it.each([{ snap: 'fill' }, { snapToPanes: true }])(
+  'uses hidden slots to lay out tiled panes during a floating drag with %j',
+  (options) => {
+    const tile = { id: 'tile' };
+    const items = [tile, { id: 'win', placement: { floating: true }, natural: { w: 40, h: 40 } }];
+    const strategy = floatingStrategy({
+      name: 'reveal-rail',
+      layout: ({ hidden }) => ({
+        placements: new Map([
+          [tile.id, { x: 50, y: hidden?.length ? 24 : 0, w: 100, h: 100, z: 0 }],
+        ]),
+        affordances: [],
+      }),
+    });
+    const input = {
+      items,
+      options: { ...options, inset: 0 },
+      hidden: [{ id: 'hidden', before: 0 }],
+      container: { w: 300, h: 200 },
+    };
+    const start = strategy.initialState(items, input.options);
+    const next = strategy.reduce!(
+      start,
+      {
+        kind: 'drag',
+        affordanceId: 'floating:drag:win',
+        payload: { dx: 51, point: { x: 51, y: 1 }, grabRatio: { x: 0, y: 0 } },
+      },
+      input,
+    );
+    expect(next.at.win?.fill).toBeUndefined();
+    expect(next.at.win?.anchorTo).toBeUndefined();
+  },
+);
+
+it('dispatches and reduces a flowed page using its drawn pointer context', () => {
+  const seen: string[][] = [];
+  const inner: LayoutStrategy<void, string> = {
+    name: 'pointer-page',
+    layout({ items, pointer }) {
+      const allowed = pointer?.y === 50 ? 2 : 1;
+      return {
+        placements: new Map(
+          items.slice(0, allowed).map(({ id }) => [id, { x: 0, y: 0, w: 20, h: 20, z: 0 }]),
+        ),
+        unplaced: items.slice(allowed).map(({ id }) => id),
+        affordances: [{ id: 'control', kind: 'click', rect: { x: 0, y: 0, w: 20, h: 20, z: 0 } }],
+      };
+    },
+    dispatchAffordance({ items }) {
+      seen.push(items.map(({ id }) => id));
+    },
+    reduce(_state, _event, { items }) {
+      seen.push(items.map(({ id }) => id));
+    },
+  };
+  const strategy = pageStrategy(inner);
+  const items = ['a', 'b', 'c'].map((id) => ({ id }));
+  const options = { mode: 'flowed', bar: 40, barSide: 'top' };
+  const state = { ...strategy.initialState(items, options), page: 1 };
+  const input = { items, container: { w: 100, h: 120 }, options, state };
+  const pointer = { x: 40, y: 90 };
+  const drawn = strategy.layout({ ...input, pointer });
+  expect([...drawn.placements.keys()]).toEqual(['c']);
+  const affordance = drawn.affordances.find(({ id }) => id === 'control')!;
+  const event = {
+    kind: 'click',
+    affordanceId: affordance.id,
+    layoutPointer: pointer,
+    payload: {},
+  } as const;
+  strategy.dispatchAffordance!({ ...input, event, affordance, store: new Store(), parentId: Z });
+  strategy.reduce!(state, event, input);
+  expect(seen).toEqual([['c'], ['c']]);
+});
+
+it.each([false, true])('floats from a scoped landing hook with nested wrappers %s', (nested) => {
+  const store = new Store();
+  const pane = asNodeId('inspector');
+  const desktop = asNodeId('destination');
+  const dest = floatingStrategy();
+  const inner: LayoutStrategy<void, string> = {
+    name: 'move-inspector',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    land({ store: scoped }) {
+      floatNode(scoped, dest as never, pane, desktop, { at: { x: 10, y: 20 } });
+    },
+  };
+  const strategy = floatingStrategy<unknown>(
+    (nested ? pageStrategy(inner) : inner) as LayoutStrategy<unknown>,
+  );
+  store.registerNode(
+    createNode({ id: Z, kind: 'zone', container: { strategyId: 'wrapped', config: {} } }),
+  );
+  store.registerNode(
+    createNode({ id: desktop, kind: 'zone', container: { strategyId: 'floating', config: {} } }),
+  );
+  store.registerNode(createNode({ id: pane, parentId: Z }));
+  const items = [{ id: pane }];
+  strategy.land!({
+    store,
+    ids: [pane],
+    items,
+    parentId: Z,
+    container: null,
+    options: {},
+    state: strategy.initialState(items),
+  });
+  expect(store.truth.getParent(pane)?.id).toBe(desktop);
+});
+
+it.each(['move', 'unregister'])(
+  'keeps an anchored float at its reflowed position on tile %s',
+  (action) => {
+    const store = new Store();
+    const target = asNodeId('target');
+    const tile = asNodeId('tile');
+    const floater = asNodeId('floater');
+    const inner: LayoutStrategy<void, string> = {
+      name: 'reflow',
+      layout: ({ items, container }) => ({
+        placements: new Map(
+          items.map(({ id }) => [id, { x: container.w / 2, y: 0, w: 100, h: 100, z: 0 }]),
+        ),
+        affordances: [],
+      }),
+    };
+    const strategy = floatingStrategy(inner);
+    store.registerNode(
+      createNode({ id: target, kind: 'zone', container: { strategyId: 'other', config: {} } }),
+    );
+    store.registerNode(
+      createNode({
+        id: Z,
+        kind: 'zone',
+        container: { strategyId: 'wrapped', config: { snapToPanes: true, inset: 0 } },
+      }),
+    );
+    store.registerNode(createNode({ id: tile, parentId: Z }));
+    store.registerNode(
+      createNode({
+        id: floater,
+        parentId: Z,
+        placement: { floating: true },
+        hints: { preferredSize: { w: 50, h: 50 } },
+      }),
+    );
+    store.showNode(tile);
+    store.showNode(floater);
+    store.setContainerState(Z, {
+      at: {
+        floater: { x: 300, y: 0, anchor: 'top-left', anchorTo: tile, anchoredAt: { x: 300, y: 0 } },
+      },
+      inner: undefined,
+    });
+    const host = new ContainerHost(store, Z, new Map([['wrapped', strategy as never]]));
+    host.setViewport({ w: 600, h: 200 });
+    expect(host.layout().placements.get(floater)?.x).toBe(300);
+    host.setViewport({ w: 900, h: 200 });
+    expect(host.layout().placements.get(floater)?.x).toBe(450);
+    if (action === 'move') store.moveNode(tile, target);
+    else store.unregisterNode(tile);
+    expect(host.layout().placements.get(floater)?.x).toBe(450);
+    host.destroy();
+  },
+);
+
+it('forwards the tiled strip minimum through floating', () => {
+  const strategy = floatingStrategy(stripStrategy);
+  const items = [
+    { id: 'a', hints: { minSize: { w: 120, h: 0 } } },
+    { id: 'b', hints: { minSize: { w: 120, h: 0 } } },
+    { id: 'float', hints: { minSize: { w: 500, h: 0 } }, placement: { floating: true } },
+  ];
+  expect(strategy.limits?.({ items, options: { inner: { axis: 'x' } } })?.min?.w).toBe(240);
+});
+
+it('reports the filled windows affected by a tile resize handle', () => {
+  const strategy = floatingStrategy(gridStrategy);
+  const items = [
+    { id: 'left' },
+    { id: 'right' },
+    {
+      id: 'float',
+      lock: { resize: true },
+      placement: { floating: true },
+      natural: { w: 25, h: 25 },
+    },
+  ];
+  const options = {
+    snap: 'fill',
+    inner: { cols: 2, tracks: { cols: [100, 100] }, resizable: true },
+  };
+  const state = { at: { float: { x: 0, y: 0, anchor: null, fill: 'left' } }, inner: undefined };
+  const { affordances } = strategy.layout({ items, container: { w: 200, h: 100 }, options, state });
+  const resize = affordances.find(({ kind }) => kind === 'resize-x');
+  expect(resize?.affects).toEqual(expect.arrayContaining(['left', 'float']));
 });

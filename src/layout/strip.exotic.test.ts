@@ -619,6 +619,63 @@ describe('seam buries on real-software layouts', () => {
       expect(outliner / properties).toBeCloseTo(200 / (main - 202), 9);
     });
 
+    it('keeps a promoted column zoomed until the user unzooms', () => {
+      const { store, merge } = merging(blender);
+      store.updateContainerConfig(asNodeId('blender'), { zoom: 'bl-main' });
+      merge('bl-viewport');
+      expect(store.truth.getNode(asNodeId('blender'))?.container?.config).toMatchObject({
+        zoom: 'bl-right',
+      });
+      expect(orderOf(store, 'bl-right')).toEqual(['bl-outliner', 'bl-properties']);
+      store.updateContainerConfig(asNodeId('blender'), { zoom: undefined });
+      expect(orderOf(store, 'blender')).toEqual([
+        'bl-topbar',
+        'bl-outliner',
+        'bl-properties',
+        'bl-timeline',
+        'bl-status',
+      ]);
+    });
+
+    it.each([undefined, 120])(
+      'preserves a fixed split extent with child pixels %s',
+      (fixedChild) => {
+        const { store, merge } = merging(blender);
+        store.patchPlacement(asNodeId('bl-main'), { size: { h: 400 } });
+        if (fixedChild !== undefined)
+          store.patchPlacement(asNodeId('bl-outliner'), { size: { h: fixedChild, w: 50 } });
+        merge('bl-viewport');
+        const outliner = store.getPlacement(asNodeId('bl-outliner')).size as
+          | { h?: number }
+          | undefined;
+        const properties = store.getPlacement(asNodeId('bl-properties')).size as
+          | { h?: number }
+          | undefined;
+        expect((outliner?.h ?? 0) + (properties?.h ?? 0) + 2).toBeCloseTo(400);
+        if (fixedChild !== undefined) expect(outliner).toEqual({ h: fixedChild, w: 50 });
+      },
+    );
+
+    it.each([false, true])(
+      'settles empty splits after a transaction, including their parents (%s)',
+      (all) => {
+        const { store, merge } = merging(blender);
+        store.transact(() => {
+          merge('bl-outliner');
+          merge('bl-properties');
+          if (all) merge('bl-viewport');
+        });
+        expect(orderOf(store, 'bl-right')).toBeUndefined();
+        expect(orderOf(store, 'bl-main')).toBeUndefined();
+        expect(orderOf(store, 'blender')).toEqual([
+          'bl-topbar',
+          ...(all ? [] : ['bl-viewport']),
+          'bl-timeline',
+          'bl-status',
+        ]);
+      },
+    );
+
     it('a split reserves only the floors of the areas it still holds', () => {
       const { store, merge } = merging(blender);
       const floor = () =>

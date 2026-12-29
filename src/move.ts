@@ -1,14 +1,18 @@
 import { type ChildOrderCommit, controlsDeparture } from './dnd/controlledOrder.js';
-import { checkReparentPolicy, reparentChecks } from './dnd/DragEngine/accept/check.js';
+import {
+  checkReparentPolicy,
+  type MoveWorld,
+  movePlan,
+  reparentChecks,
+  settledSlot,
+} from './dnd/DragEngine/accept/check.js';
 import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
-import { departureNodes } from './drop-departure.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
-import type { LayoutStrategy } from './layout-types.js';
+import type { StrategyRegistry } from './layout-types.js';
 import type { NodeId } from './node.js';
-import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
 import type { Store } from './store/index.js';
 import { strategyGetter } from './strategy-getter.js';
 import { measuredSize } from './tear.js';
@@ -34,13 +38,13 @@ export type MovePlan =
       parentId: NodeId;
       at: number;
       occupant?: NodeId;
-      /** Slot of the navigation target when insertion or departure changes the landing slot. */
+      /** Slot of the navigation target when the pane settles in another one. */
       anchorAt?: number;
     };
 
 /** Destination policies for a keyboard transfer. */
 export interface MoveAcceptance {
-  strategies?: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
+  strategies?: StrategyRegistry;
   /** Resolve the host's current drop policy, if one is registered. */
   acceptPolicyFor?: (parentId: NodeId) => AcceptPolicy | undefined;
   naturalSizeOf?: DropWorld['naturalSizeOf'];
@@ -48,6 +52,9 @@ export interface MoveAcceptance {
   orderControlFor?: (parentId: NodeId) => ChildOrderCommit | undefined;
   /** Whether a keyboard move may replace the host's declared sibling order. */
   allowsSiblingReorder?: (parentId: NodeId) => boolean;
+  /** The drag in flight, as `GeometrySource.activeDrag` answers it. Without it, the drag each
+   *  container was last laid out for. */
+  activeDrag?: GeometrySource['activeDrag'];
 }
 
 /** Input to `resolveMove`: the node to move, the direction, and the geometry
@@ -87,45 +94,36 @@ function reorderSlot(
   return slot === fromAt ? undefined : slot;
 }
 
-function transferSlots(
-  store: Store,
-  id: NodeId,
-  parentId: NodeId,
-  order: readonly NodeId[],
-  at: number,
-): { insertionAt: number; finalAt: number } {
-  const draft = [...order];
-  draft.splice(at, 0, id);
-  const pinOf = (child: NodeId) => store.truth.getPinnedIndex(child);
-  const inserted = placeRespectingPins(draft, id, at, pinOf);
-  const { removed } = departureNodes(store.truth, id, parentId);
-  const keepsPin = store.truth.getNode(parentId)?.container?.allowsPinning;
-  const remaining = inserted.filter((child) => child === id || !removed.has(child));
-  const landing = inserted.indexOf(id);
-  const arrivalPin = keepsPin && pinOf(id) !== null ? landing : null;
-  const settled =
-    inserted.length === remaining.length
-      ? inserted
-      : preservePinsAfterRemoval(remaining, (child) => (child === id ? arrivalPin : pinOf(child)));
-  return { insertionAt: landing, finalAt: settled.indexOf(id) };
-}
-
 function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
   return !store.truth.isLocked(from, 'dragOut') && !store.truth.isLocked(to, 'accept');
 }
 
-type MoveStrategies = MoveAcceptance['strategies'];
-
-/** Whether the pane still shows, asked of the strategies navigation was resolved with. */
-function moveSourceIsShown(store: Store, id: NodeId, strategies: MoveStrategies): boolean {
-  return isShownInAncestors(store.truth, id, { strategies });
+interface MoveView {
+  strategies: MoveAcceptance['strategies'] | undefined;
+  activeDrag: GeometrySource['activeDrag'] | undefined;
 }
 
-function moveTargetIsShown(store: Store, id: NodeId, strategies: MoveStrategies): boolean {
-  return isFocusable(store.truth, id) && isShownInAncestors(store.truth, id, { strategies });
+/** Whether the pane still shows, asked of the strategies and the drag navigation was resolved with. */
+function moveSourceIsShown(
+  store: Store,
+  id: NodeId,
+  { strategies, activeDrag }: MoveView,
+): boolean {
+  return isShownInAncestors(store.truth, id, {
+    strategies,
+    navigation: { drag: activeDrag?.() },
+  });
 }
 
-function policyWorld(store: Store, { strategies, naturalSizeOf }: MoveAcceptance) {
+function moveTargetIsShown(store: Store, id: NodeId, view: MoveView): boolean {
+  return isFocusable(store.truth, id) && moveSourceIsShown(store, id, view);
+}
+
+/** The one world a move is resolved and committed in. */
+function moveWorld(
+  store: Store,
+  { strategies, naturalSizeOf, orderControlFor }: MoveAcceptance,
+): MoveWorld {
   return {
     store,
     // Only the caller's registry: `containerStrategy` puts each container's host,
@@ -133,22 +131,24 @@ function policyWorld(store: Store, { strategies, naturalSizeOf }: MoveAcceptance
     getStrategy: strategyGetter(strategies),
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
+    orderControlFor: orderControlFor ?? (() => undefined),
   };
 }
 
-function admitsMove(
+/** The slot the move settles in, or undefined where the destination refuses it. */
+function tryMove(
   store: Store,
   id: NodeId,
   parentId: NodeId,
   at: number,
   acceptance: MoveAcceptance,
-): boolean {
+): number | undefined {
   return checkReparentPolicy(
-    policyWorld(store, acceptance),
+    moveWorld(store, acceptance),
     id,
     parentId,
     at,
-    acceptance.acceptPolicyFor?.(parentId),
+    acceptance.acceptPolicyFor,
   );
 }
 
@@ -168,11 +168,13 @@ export function resolveMove({
   naturalSizeOf,
   orderControlFor,
   allowsSiblingReorder,
+  activeDrag = geometry.activeDrag && (() => geometry.activeDrag?.() ?? null),
 }: ResolveMoveInput): MovePlan | null {
+  const view: MoveView = { strategies, activeDrag };
   if (
     store.truth.getNode(from)?.membership === undefined ||
     store.truth.isLocked(from, 'move') ||
-    !moveSourceIsShown(store, from, strategies)
+    !moveSourceIsShown(store, from, view)
   )
     return null;
 
@@ -184,7 +186,7 @@ export function resolveMove({
     sourceHost,
     ...(strategies ? { strategies } : {}),
   });
-  if (target === null || !moveTargetIsShown(store, target, strategies)) return null;
+  if (target === null || !moveTargetIsShown(store, target, view)) return null;
 
   const fromParentId = store.truth.getNode(from)?.membership?.parentId;
   const parentId = store.truth.getNode(target)?.membership?.parentId;
@@ -209,12 +211,14 @@ export function resolveMove({
     ...(strategies ? { strategies } : {}),
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),
+    ...(orderControlFor ? { orderControlFor } : {}),
   };
   if (parentId === fromParentId) {
     if (allowsSiblingReorder?.(parentId) === false) return null;
     const fromAt = order.indexOf(from);
     const slot = reorderSlot(store, order, fromAt, at);
-    if (slot === undefined || !admitsMove(store, from, parentId, slot, acceptance)) return null;
+    if (slot === undefined || tryMove(store, from, parentId, slot, acceptance) === undefined)
+      return null;
     trace('workspace', `move ${direction}: ${from} → ${slot} in ${parentId}`);
     return {
       kind: 'reorder',
@@ -232,8 +236,8 @@ export function resolveMove({
     (orderControlFor && controlsDeparture(store, from, parentId, (id) => !!orderControlFor(id)))
   )
     return null;
-  const { insertionAt, finalAt } = transferSlots(store, from, parentId, order, at);
-  if (!admitsMove(store, from, parentId, insertionAt, acceptance)) return null;
+  const finalAt = tryMove(store, from, parentId, at, acceptance);
+  if (finalAt === undefined) return null;
 
   trace('workspace', `move ${direction}: ${from} → ${parentId}@${finalAt}`);
   return {
@@ -263,33 +267,35 @@ export function applyMove(
     naturalSizeOf,
     orderControlFor,
     allowsSiblingReorder,
+    activeDrag,
   }: MoveAcceptance = {},
 ): void {
+  const view: MoveView = { strategies, activeDrag };
   const sourceIsVisibleIn = (parentId: NodeId): boolean => {
     const node = store.truth.getNode(plan.id);
-    return node?.membership?.parentId === parentId && moveSourceIsShown(store, plan.id, strategies);
+    return node?.membership?.parentId === parentId && moveSourceIsShown(store, plan.id, view);
   };
   const acceptance: MoveAcceptance = {
     ...(strategies ? { strategies } : {}),
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),
+    ...(orderControlFor ? { orderControlFor } : {}),
   };
-  const transfer = (index: number, clearCell: boolean) =>
-    applyDrop(
+  const world = moveWorld(store, acceptance);
+  const transfer = (index: number, settlesAt?: number) => {
+    const from = store.truth.getNode(plan.id)?.membership?.parentId;
+    const checks = reparentChecks(world, plan.id, plan.parentId, acceptPolicyFor);
+    return applyDrop(
+      { ...world, newStackConfig: undefined },
+      movePlan(store, plan.id, plan.parentId, index),
       {
-        store,
-        getStrategy: strategyGetter(strategies),
-        newStackConfig: undefined,
-        orderControlFor: orderControlFor ?? (() => undefined),
+        admits: (drop) =>
+          (settlesAt === undefined ||
+            settledSlot(store.truth, plan.id, from, plan.parentId) === settlesAt) &&
+          checks.admits(drop),
       },
-      { kind: 'insert', draggingId: plan.id, targetId: plan.parentId, index, clearCell },
-      reparentChecks(
-        policyWorld(store, acceptance),
-        plan.id,
-        plan.parentId,
-        acceptPolicyFor?.(plan.parentId),
-      ),
     );
+  };
   if (plan.kind === 'reorder') {
     const movable = () => {
       const order = store.truth.getNode(plan.parentId)?.container?.childOrder;
@@ -299,7 +305,7 @@ export function applyMove(
         order?.[plan.fromAt] === plan.id &&
         (target === undefined ||
           (store.truth.getNode(target)?.membership?.parentId === plan.parentId &&
-            moveTargetIsShown(store, target, strategies) &&
+            moveTargetIsShown(store, target, view) &&
             reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === plan.at)) &&
         (plan.occupant === undefined ||
           (order[plan.at] === plan.occupant &&
@@ -310,18 +316,9 @@ export function applyMove(
       );
     };
     if (!movable()) return;
-    transfer(plan.at, true);
+    transfer(plan.at);
     return;
   }
-  const insertionSlot = () => {
-    if (plan.occupant === undefined) return plan.at;
-    const order = store.truth.getNode(plan.parentId)?.container?.childOrder;
-    const anchor = plan.anchorAt ?? plan.at;
-    if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant, strategies))
-      return undefined;
-    const { insertionAt, finalAt } = transferSlots(store, plan.id, plan.parentId, order, anchor);
-    return finalAt === plan.at ? insertionAt : undefined;
-  };
   const canTransfer = () =>
     sourceIsVisibleIn(plan.fromParentId) &&
     store.truth.getNode(plan.parentId)?.container !== undefined &&
@@ -333,7 +330,13 @@ export function applyMove(
       controlsDeparture(store, plan.id, plan.parentId, (id) => !!orderControlFor(id))
     );
   if (!canTransfer()) return;
-  const at = insertionSlot();
-  if (at === undefined) return;
-  transfer(at, false);
+  if (plan.occupant === undefined) {
+    transfer(plan.at);
+    return;
+  }
+  const anchor = plan.anchorAt ?? plan.at;
+  const order = store.truth.getNode(plan.parentId)?.container?.childOrder;
+  if (order?.[anchor] !== plan.occupant || !moveTargetIsShown(store, plan.occupant, view)) return;
+  // The store routes pins from the slot asked for; the plan holds only if it settles where it said.
+  transfer(anchor, plan.at);
 }

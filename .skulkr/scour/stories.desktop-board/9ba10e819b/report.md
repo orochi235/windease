@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.desktop-board` (4 files, 1521 lines)
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.26. `skulkr scour report stories.desktop-board` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D73 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr ledger report stories.desktop-board` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -39,6 +39,16 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  22 | codex  |        4 |   3 |       68 |  40 |   8 |      163.5 |   95.5 |    32.2% | $0.65 |    $0.15 |     3.5 |
 |  23 | codex  |        3 |   2 |       70 |  42 |   8 |      175.5 |  105.5 |    33.0% | $0.54 |    $0.16 |     3.1 |
 |  24 | codex  |        3 |   0 |       70 |  40 |  10 |      146.7 |   76.7 |    30.6% | $0.64 |    $0.17 |     3.0 |
+|  25 | codex  |        3 |   3 |       73 |  43 |  10 |      161.8 |   88.8 |    32.2% | $0.54 |    $0.17 |     2.8 |
+|  26 | codex  |        3 |   3 |       76 |  46 |  10 |      177.7 |  101.7 |    33.7% | $0.68 |    $0.17 |     3.7 |
+|  27 | codex  |        2 |   1 |       77 |  46 |  11 |      169.6 |   92.6 |    33.2% | $0.59 |    $0.18 |     3.6 |
+|  28 | codex  |        2 |   1 |       78 |  46 |  12 |      163.0 |   85.0 |    32.7% | $0.51 |    $0.18 |     2.9 |
+|  29 | codex  |        3 |   3 |       81 |  49 |  12 |      177.6 |   96.6 |    34.2% | $0.67 |    $0.18 |     3.2 |
+|  30 | codex  |        2 |   0 |       81 |  48 |  12 |      173.8 |   92.8 |    33.0% | $0.57 |    $0.19 |     2.7 |
+|  31 | codex  |        4 |   2 |       83 |  50 |  11 |      193.0 |  110.0 |    33.5% | $0.62 |    $0.19 |     3.2 |
+|  32 | codex  |        2 |   1 |       84 |  51 |  11 |      198.5 |  114.5 |    33.8% | $0.45 |    $0.19 |     2.0 |
+|  33 | codex  |        2 |   2 |       86 |  53 |  11 |      209.8 |  123.8 |    34.6% | $0.46 |    $0.20 |     2.3 |
+|  34 | codex  |        4 |   2 |       88 |  54 |  12 |      205.9 |  117.9 |    34.4% | $0.59 |    $0.20 |     3.2 |
 
 ## Estimates
 
@@ -47,8 +57,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |        6 |        7.5 |    1.5 |    18.0% |       – |
-| all sources | Chao2     |        24 |       70 |       24.0 |   76.7 |    30.6% |       – |
+| all sources | Chao2     |        34 |       88 |       34.0 |  117.9 |    34.4% |       – |
 
 ## Defects
 
@@ -79,7 +88,7 @@ Each source's column counts the occasions that found the defect.
 | D21 | The opponent's hand is fitted from the full-size field viewport                                                 | src/react/stories/ExoticBoard.stories.tsx:803 (Band)                         |     5 |     1 | low      |
 | D22 | A crowded table band keeps accepting dropped cards even though its fitted frame can hide them                   | src/react/stories/ExoticBoard.stories.tsx:804 (Band)                         |     6 |     1 | medium   |
 | D23 | Layout mode and element mode render the same split preview because CSS flow positions it the same way in both   | src/react/stories/DropOnEdge.stories.tsx:183 (SplitOnDrop)                   |     7 |     5 | low      |
-| D24 | When units overlap, an aura dropped on the visible target attaches to the unit behind it                        | src/react/stories/ExoticBoard.stories.tsx:660 (AuraSlot)                     |     7 |     5 | medium   |
+| D24 | When units overlap, an aura dropped on the visible target attaches to the unit behind it                        | src/react/stories/ExoticBoard.stories.tsx:660 (AuraSlot)                     |     7 |     6 | medium   |
 | D25 | Card faces have no standard keyboard action that opens the lightbox                                             | src/react/stories/ExoticBoard.stories.tsx:766 (CardFace)                     |     7 |     1 | low      |
 | D26 | A second close request silently replaces the confirmation still pending from the first                          | src/react/stories/DesktopControls.stories.tsx:137 (ControlsDesktop)          |     7 |     2 | low      |
 | D27 | Existing aura tabs stretch to their host's full height while another aura is being dragged                      | src/react/stories/ExoticBoard.stories.tsx:659 (AuraSlot)                     |     8 |     3 | medium   |
@@ -126,3 +135,21 @@ Each source's column counts the occasions that found the defect.
 | D68 | Starting an aura drag resets the scroll position of other units' aura tabs                                      | src/react/stories/ExoticBoard.stories.tsx:742 (AuraSlot)                     |    22 |     2 | low      |
 | D69 | The minimize control uses the legacy gray button instead of the yellow stoplight                                | src/react/stories/DesktopControls.stories.tsx:16 (story stylesheet imports)  |    23 |     1 | low      |
 | D70 | Moving the pointer onto the exposed top of a magnified hand card collapses the magnification                    | src/react/stories/ExoticBoard.stories.tsx:991 (YourHand)                     |    23 |     1 | medium   |
+| D71 | Closing a window can strand keyboard focus on the page                                                          | src/react/stories/DesktopControls.stories.tsx:233 (ControlsDesktop)          |    25 |     1 | low      |
+| D72 | The empty top of the hand dock covers the bottom of the land row                                                | src/react/stories/ExoticBoard.stories.tsx:986 (YourHand)                     |    25 |     2 | medium   |
+| D73 | Dragging an aura discards the host's visible tab scroll for the duration of the drag                            | src/react/stories/ExoticBoard.stories.tsx:747 (AuraSlot)                     |    25 |     5 | medium   |
+| D74 | Dragging a window past the top or left shifts the entire overlap desktop                                        | src/react/stories/DesktopOverlap.stories.tsx:44 (useOverlapStore)            |    26 |     3 | medium   |
+| D75 | A crowded live aura row spills onto neighboring cards during a drag                                             | src/react/stories/ExoticBoard.stories.tsx:755 (AuraSlot)                     |    26 |     1 | low      |
+| D76 | Reopening a window can send keyboard focus above the visible page                                               | src/react/stories/DesktopControls.stories.tsx:272 (ControlsDesktop)          |    26 |     1 | low      |
+| D77 | Keyboard close and reopen lose their focus handoff when the desktop is rendered in a shadow root                | src/react/stories/DesktopControls.stories.tsx:232 (ControlsDesktop)          |    27 |     1 | low      |
+| D78 | The split-on-drop story cannot scroll to an offscreen pane during a touch drag                                  | src/react/stories/DropOnEdge.stories.tsx:138 (SplitOnDrop)                   |    28 |     1 | low      |
+| D79 | The overlap desktop ignores its declared 440 × 400 size                                                         | src/react/stories/DesktopOverlap.stories.tsx:119 (DropOnTop)                 |    29 |     1 | medium   |
+| D80 | The hand's drop outline tracks the placeholder instead of the live dock                                         | src/react/stories/ExoticBoard.stories.tsx:928 (Band)                         |    29 |     2 | low      |
+| D81 | A crowded aura row can lose its append drop position                                                            | src/react/stories/ExoticBoard.stories.tsx:730 (AuraSlot)                     |    29 |     1 | low      |
+| D82 | Canceling an attached-aura drag drops focus from the original tab                                               | src/react/stories/ExoticBoard.stories.tsx:747 (AuraSlot)                     |    31 |     1 | low      |
+| D83 | A dragged window can cover the Drop on Top instructions                                                         | src/react/stories/DesktopOverlap.stories.tsx:44 (useOverlapStore)            |    31 |     1 | low      |
+| D84 | Title bars covered by another window in the overlap demo still receive keyboard focus                           | src/react/stories/DesktopOverlap.stories.tsx:123 (DropOnTop)                 |    32 |     1 | medium   |
+| D85 | A touch swipe that starts on a land in the land row starts a card drag instead of scrolling the story           | src/react/stories/ExoticBoard.stories.tsx:437 (makeStore)                    |    33 |     1 | medium   |
+| D86 | An aura can be moved from the hand to the field without its mana cost being paid                                | src/react/stories/ExoticBoard.stories.tsx:279 (canPlay)                      |    33 |     1 | medium   |
+| D87 | Stoplights move ahead of their windows when zooming                                                             | src/react/stories/DesktopControls.stories.tsx:314 (ControlsDesktop)          |    34 |     1 | low      |
+| D88 | Table cards still ease toward a new box on every animation frame of a turn                                      | src/react/stories/ExoticBoard.stories.tsx:931 (Band)                         |    34 |     1 | low      |

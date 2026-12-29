@@ -72,7 +72,8 @@ interface GridDims {
   maxItems: number | undefined;
 }
 
-export function readDims(cfg: GridConfig): GridDims {
+/** The dimensions a config states, without the caps an explicit dimension overrides. */
+function statedDims(cfg: GridConfig): GridDims {
   const read = (key: keyof GridDims): number | undefined => {
     const v = cfg[key];
     const n = readCount(v);
@@ -90,6 +91,17 @@ export function readDims(cfg: GridConfig): GridDims {
   };
   if (dims.cols !== undefined) dims.maxCols = undefined;
   if (dims.rows !== undefined) dims.maxRows = undefined;
+  return dims;
+}
+
+/** The caps that limit this grid. `maxItems` cannot join either of the others. */
+export function activeCaps(cfg: GridConfig): ('maxCols' | 'maxRows')[] {
+  const dims = statedDims(cfg);
+  return (['maxCols', 'maxRows'] as const).filter((key) => dims[key] !== undefined);
+}
+
+export function readDims(cfg: GridConfig): GridDims {
+  const dims = statedDims(cfg);
   if (dims.maxItems !== undefined && (dims.maxCols !== undefined || dims.maxRows !== undefined)) {
     throw new WindeaseError(
       'invalid-grid-config',
@@ -163,19 +175,16 @@ export function requestedArea(
   return sum;
 }
 
-/**
- * The column count that makes the biggest square cell for `container`, which
- * is what `orientation: 'fit'` asks for.
- *
- * The score is a cell's shorter side rather than its area: a 10x1 cell has the
- * area of a 3x3 one and holds nothing. Strictly greater, so the fewest columns
- * that reach the best cell win — a tie between 3x4 and 4x3 in a square
- * container takes the narrower grid rather than letting the last pass decide.
- */
 export function drawnRows(used: number, retained: number | undefined): number {
   return Math.max(used, retained ?? 0);
 }
 
+/**
+ * Score the shorter side of each candidate cell. When height is fixed,
+ * prefer the squarest of the candidates with the same score. Otherwise
+ * prefer the first (fewest columns), so a tie between 3x4 and 4x3 cells
+ * in a square container keeps the narrower grid.
+ */
 function fittedCols(
   items: LayoutItem[],
   container: Size,
@@ -187,6 +196,7 @@ function fittedCols(
 ): number {
   const usableW = container.w - 2 * padding;
   const usableH = container.h - 2 * padding;
+  const fixedHeight = fixedCell(cfg).h;
   const explicitWidth = explicitReach(items, undefined);
   const hasSpans = items.some((item) => placementOf(item).span !== undefined);
   const first = Math.max(1, Math.min(explicitWidth, colLimit));
@@ -201,10 +211,24 @@ function fittedCols(
   const last = Math.max(first, Math.min(explicitWidth + flowWidth, colLimit));
   let best = first;
   let bestSide = -Infinity;
+  let bestDifference = Infinity;
   for (let cols = first; cols <= last; cols++) {
     const width = (usableW - gap * (cols - 1)) / cols;
     // When width per column only decreases, no later candidate can improve this score.
-    if (usableW + gap >= 0 && width <= bestSide) break;
+    if (usableW + gap >= 0 && (fixedHeight === undefined ? width <= bestSide : width < bestSide))
+      break;
+    // A fixed row height scores the drawn cell without probing the row count.
+    // On a tie, the narrower cell usually gets closer to square.
+    if (fixedHeight !== undefined) {
+      const side = Math.min(width, fixedHeight);
+      const difference = Math.abs(width - fixedHeight);
+      if (side > bestSide || (side === bestSide && difference < bestDifference)) {
+        best = cols;
+        bestSide = side;
+        bestDifference = difference;
+      }
+      continue;
+    }
     let rows = Math.ceil(items.length / cols);
     if (hasSpans || explicitWidth > 0 || cfg.flow === 'column') {
       const cells = reserveCells(
@@ -255,33 +279,32 @@ export function resolveDims(
     rowCap === undefined || cfg.compact === 'up'
       ? items
       : items.filter((item) => (explicitCell(item)?.row ?? 0) < rowCap);
-  let admitted =
+  const compact = cfg.compact === 'up';
+  const countCapped =
     dims.maxItems !== undefined && eligible.length > dims.maxItems
       ? selectByCapacity(eligible, dims.maxItems).placed
       : eligible;
+  let admitted = countCapped;
   if (
-    orientation === 'fit' &&
-    container &&
-    cfg.compact !== 'up' &&
-    dims.maxItems !== undefined &&
-    eligible.length > dims.maxItems &&
+    ((orientation === 'fit' && container) || rowCap !== undefined) &&
     eligible.some(explicitCell)
   ) {
-    // Probe admission at a width that can fit every flow span beside the
-    // explicit reservations, subject to the configured column limit.
+    // Probe at a width that can fit every flow span beside the explicit
+    // reservations, subject to the configured column limit.
     const flowing = eligible.filter((item) => !explicitCell(item));
     const width = Math.min(
       colLimit,
-      explicitReach(eligible, rowCap) + requestedArea(flowing, undefined, 1),
+      explicitReach(eligible, compact ? undefined : rowCap) + requestedArea(flowing, undefined, 1),
     );
     const placed = reserveCells(
       byCapacityPriority(eligible),
       width,
       rowCap,
-      dims.maxItems,
-      false,
+      dims.maxItems ?? Infinity,
+      compact,
       eligible,
       cfg.flow === 'column',
+      cfg.drop?.cell === 'displace',
     );
     admitted = eligible.filter(({ id }) => placed.has(id));
   }
@@ -306,17 +329,12 @@ export function resolveDims(
         container,
       });
     } else {
-      const root = Math.sqrt(count);
+      const root = Math.sqrt(countCapped.length);
       cols = orientation === 'tall' ? Math.floor(root) || 1 : Math.ceil(root);
     }
   }
   if (rowCap !== undefined) {
-    const area = requestedArea(
-      admitted,
-      dims.maxCols,
-      rowCap,
-      cfg.compact === 'up' ? 'compact' : true,
-    );
+    const area = requestedArea(admitted, dims.maxCols, rowCap, compact ? 'compact' : true);
     cols = Math.max(cols, Math.ceil(area / rowCap));
   }
   return { cols: Math.max(1, Math.min(colLimit, cols)), rowCap, colLimit };

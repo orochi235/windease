@@ -126,6 +126,23 @@ describe('an element moved in the composed tree while it is bound', () => {
     expect(h.naturalSize(A)?.w).toBe(200);
   });
 
+  it('tracks a pointer over chrome that stops motion events from bubbling', () => {
+    const el = element();
+    const chrome = element('', el);
+    el.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    Object.defineProperties(el, { offsetWidth: { value: 100 }, offsetHeight: { value: 100 } });
+    h.setViewport({ w: 100, h: 100 });
+    h.observePointer(el);
+    h.layout();
+    const notified = vi.fn();
+    h.subscribe(notified);
+    chrome.addEventListener('pointermove', (event) => event.stopPropagation());
+    chrome.dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 40 }),
+    );
+    expect(notified).toHaveBeenCalledOnce();
+  });
+
   it('follows a stationary pointer’s element to its new scroll ancestors', async () => {
     vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
     const scrollerIn = () => {

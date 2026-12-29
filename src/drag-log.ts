@@ -3,14 +3,23 @@ import {
   type DeferredPlacementOptions,
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
-import { isRecord, samePlacementValue } from './same-config.js';
+import { isPlainRecord, isRecord, samePlacementValue } from './same-config.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { trace } from './trace.js';
 
-/** One value a drag wrote: what was there first, and what the drag last left. */
+/** A placement one owner was asked for, and what it put in the store in answer. */
+interface Handoff {
+  readonly patch: Readonly<Record<string, unknown>>;
+  /** The first change its owner made to a value it was handed, which can be a clamped one. */
+  answer?: Readonly<Record<string, unknown>>;
+}
+
+/** One value a drag wrote: what to put back, and what the drag last left. */
 interface Written {
   from: unknown;
   to: unknown;
+  /** Its owner puts the value in the store, possibly later, so the store can lag behind `to`. */
+  handoffs?: Handoff[] | undefined;
 }
 
 interface PaneLog {
@@ -18,38 +27,150 @@ interface PaneLog {
   placement: Map<string, Written>;
   /** A workspace root's `hints.size`, which it has in place of a placement. */
   hint?: Written | undefined;
-  /** Its owner puts the placement in the store, possibly later. */
-  handedOff: boolean;
   /** Written only to hold its rendered size, which a resize lock lets through. */
   hold: boolean;
 }
 
+export const dragResized = Symbol('drag resized');
+export const dragPanes = Symbol('drag panes');
+export const dragWrites = Symbol('drag write count');
+const dragConfig = Symbol('drag config');
+const dragState = Symbol('drag state');
+
 /** Everything one drag has written, so canceling it can put each value back. */
 export interface DragLog {
   /** The panes whose extent changed, rather than ones only held in place. */
-  readonly resized: Set<NodeId>;
-  readonly panes: Map<NodeId, PaneLog>;
-  /** Keys of the container's config, as a grid's `tracks`. */
-  readonly config: Map<string, Written>;
+  readonly [dragResized]: Set<NodeId>;
+  readonly [dragPanes]: Map<NodeId, PaneLog>;
+  /** The container's whole config, as a grid's `tracks` or a strategy's own number. */
+  [dragConfig]: Written | undefined;
   /** The container's strategy state. */
-  state: Written | undefined;
+  [dragState]: Written | undefined;
+  /** How many values it has taken, which tells a step that wrote something from one that did not. */
+  [dragWrites]: number;
 }
 
 export function createDragLog(): DragLog {
-  return { resized: new Set(), panes: new Map(), config: new Map(), state: undefined };
+  return {
+    [dragResized]: new Set(),
+    [dragPanes]: new Map(),
+    [dragConfig]: undefined,
+    [dragState]: undefined,
+    [dragWrites]: 0,
+  };
 }
 
-function note(into: Map<string, Written>, key: string, from: unknown, to: unknown): void {
-  const seen = into.get(key);
-  if (seen) seen.to = to;
-  else into.set(key, { from, to });
+type Awaiting = Map<NodeId, Handoff & { lifecycle: Node['lifecycle'] }>;
+/** Each store's panes whose owner has not answered its last handoff. */
+const awaiting = new WeakMap<Store, Awaiting>();
+
+/** Listen for as long as any pane of `store` awaits its owner. */
+function watchAnswers(store: Store): Awaiting {
+  const panes: Awaiting = new Map();
+  awaiting.set(store, panes);
+  const settle = (id: NodeId) => {
+    if (!panes.delete(id) || panes.size > 0) return;
+    awaiting.delete(store);
+    for (const off of offs) off();
+  };
+  const offs = [
+    store.events.on('node.placementChanged', ({ id, changes }) => {
+      const handoff = panes.get(id);
+      if (!handoff) return;
+      const answer = Object.entries(changes).filter(([key]) => Object.hasOwn(handoff.patch, key));
+      if (answer.length === 0) return;
+      if (store.truth.getNode(id)?.lifecycle === handoff.lifecycle)
+        handoff.answer = Object.fromEntries(answer.map(([key, { to }]) => [key, to]));
+      settle(id);
+    }),
+    store.events.on('node.unregistered', ({ id }) => settle(id)),
+  ];
+  return panes;
+}
+
+/** Record `patch` as handed to the pane's owner, and watch for what the owner makes of it. */
+export function handOff(
+  store: Store,
+  { id, lifecycle }: Pick<Node, 'id' | 'lifecycle'>,
+  patch: Readonly<Record<string, unknown>>,
+): Handoff {
+  const panes = awaiting.get(store) ?? watchAnswers(store);
+  const handoff = { patch, lifecycle };
+  panes.set(id, handoff);
+  return handoff;
+}
+
+/**
+ * `ours` with whatever changed between `base` and `theirs` carried over, key by key through plain
+ * records. An array, or anything else, is one value.
+ */
+function rebase(base: unknown, ours: unknown, theirs: unknown): unknown {
+  if (samePlacementValue(theirs, base)) return ours;
+  if (
+    !isPlainRecord(base) ||
+    !isPlainRecord(theirs) ||
+    !(ours === undefined || isPlainRecord(ours))
+  )
+    return theirs;
+  const own = (record: Record<string, unknown> | undefined, key: string) =>
+    record && Object.hasOwn(record, key) ? record[key] : undefined;
+  const keys = new Set([...Object.keys(theirs), ...Object.keys(ours ?? {})]);
+  const merged = [...keys].flatMap((key) => {
+    const value = rebase(own(base, key), own(ours, key), own(theirs, key));
+    return value === undefined ? [] : [[key, value] as const];
+  });
+  return ours === undefined && merged.length === 0 ? undefined : Object.fromEntries(merged);
+}
+
+/** Which of the values handed to an owner `current` is, or -1. */
+function handedAt(handoffs: readonly Handoff[], key: string, current: unknown): number {
+  return handoffs.findIndex(
+    ({ patch, answer }) =>
+      samePlacementValue(patch[key], current) ||
+      (answer !== undefined &&
+        Object.hasOwn(answer, key) &&
+        samePlacementValue(answer[key], current)),
+  );
+}
+
+/**
+ * What to put back over `current`: everything the drag wrote returns to what it was, and
+ * everything else in it stays. The one rule for whose a value is, for a step that starts from
+ * `current` as for a cancel. The drag's own values are the last it wrote or, where an owner
+ * writes them, any it handed over and the owner's answer, or nothing yet.
+ */
+function putBack(written: Written, key: string, current: unknown): unknown {
+  const { from, to, handoffs } = written;
+  if (!handoffs) return rebase(to, from, current);
+  if (samePlacementValue(current, from) || handedAt(handoffs, key, current) >= 0) return from;
+  const answer = handoffs.at(-1)?.answer;
+  return rebase(answer && Object.hasOwn(answer, key) ? answer[key] : to, from, current);
+}
+
+/** Add a write to those before it. One that started from an app's value is put back to that. */
+function chain(seen: Written | undefined, key: string, next: Written): Written {
+  if (!seen) return { ...next, handoffs: next.handoffs && [...next.handoffs] };
+  const from = putBack(seen, key, next.from);
+  let { handoffs } = seen;
+  if (handoffs) {
+    // The store has got as far as this one, so no earlier one can still land.
+    const at = handedAt(handoffs, key, next.from);
+    if (at > 0) handoffs.splice(0, at);
+    else if (at < 0 && !samePlacementValue(seen.from, next.from)) handoffs = undefined;
+  }
+  if (next.handoffs) handoffs = [...(handoffs ?? []), ...next.handoffs];
+  return { from, to: next.to, handoffs };
+}
+
+function note(into: Map<string, Written>, key: string, next: Written): void {
+  into.set(key, chain(into.get(key), key, next));
 }
 
 function paneOf(log: DragLog, id: NodeId, lifecycle: Node['lifecycle']): PaneLog {
-  let pane = log.panes.get(id);
+  let pane = log[dragPanes].get(id);
   if (!pane) {
-    pane = { lifecycle, placement: new Map(), handedOff: false, hold: true };
-    log.panes.set(id, pane);
+    pane = { lifecycle, placement: new Map(), hold: true };
+    log[dragPanes].set(id, pane);
   }
   return pane;
 }
@@ -60,12 +181,14 @@ export function logPlacement(
   lifecycle: Node['lifecycle'],
   before: Readonly<Record<string, unknown>>,
   patch: Readonly<Record<string, unknown>>,
-  how: { handedOff: boolean; hold: boolean },
+  how: { handoff?: Handoff; hold: boolean },
 ): void {
   const pane = paneOf(log, id, lifecycle);
-  pane.handedOff ||= how.handedOff;
   pane.hold &&= how.hold;
-  for (const [key, to] of Object.entries(patch)) note(pane.placement, key, before[key], to);
+  log[dragWrites]++;
+  const handoffs = how.handoff && [how.handoff];
+  for (const [key, to] of Object.entries(patch))
+    note(pane.placement, key, { from: before[key], to, handoffs });
 }
 
 export function logHint(
@@ -75,36 +198,86 @@ export function logHint(
 ): void {
   const pane = paneOf(log, id, lifecycle);
   pane.hold = false;
-  pane.hint = { from: pane.hint ? pane.hint.from : hints?.size, to };
+  log[dragWrites]++;
+  pane.hint = chain(pane.hint, 'size', { from: hints?.size, to });
 }
 
 export function logConfig(log: DragLog, from: unknown, to: unknown): void {
-  if (!isRecord(from) || !isRecord(to)) return;
-  for (const key of new Set([...Object.keys(from), ...Object.keys(to)]))
-    if (!Object.is(from[key], to[key])) note(log.config, key, from[key], to[key]);
+  log[dragWrites]++;
+  log[dragConfig] = chain(log[dragConfig], 'config', { from, to });
 }
 
 export function logState(log: DragLog, from: unknown, to: unknown): void {
-  log.state = { from: log.state ? log.state.from : from, to };
+  log[dragWrites]++;
+  // State is the strategy's own, so it is never taken apart: it is the drag's whole, or an app's.
+  const state = log[dragState];
+  log[dragState] = { from: state && Object.is(state.to, from) ? state.from : from, to };
 }
 
 /** Add a step that landed to the drag it belongs to. */
 export function mergeDragLog(into: DragLog, step: DragLog): void {
-  for (const id of step.resized) into.resized.add(id);
-  for (const [id, pane] of step.panes) {
-    const seen = into.panes.get(id);
+  // A pane replaced since the last step keeps nothing of what was written to the old one.
+  for (const [id, { lifecycle }] of step[dragPanes]) {
+    const seen = into[dragPanes].get(id);
+    if (!seen || seen.lifecycle === lifecycle) continue;
+    into[dragPanes].delete(id);
+    into[dragResized].delete(id);
+  }
+  for (const id of step[dragResized]) into[dragResized].add(id);
+  const writes = into[dragWrites] + step[dragWrites];
+  for (const [id, pane] of step[dragPanes]) {
+    const seen = into[dragPanes].get(id);
     if (!seen) {
-      into.panes.set(id, pane);
+      into[dragPanes].set(id, pane);
       continue;
     }
-    seen.handedOff ||= pane.handedOff;
     seen.hold &&= pane.hold;
-    for (const [key, { from, to }] of pane.placement) note(seen.placement, key, from, to);
-    if (pane.hint)
-      seen.hint = { from: seen.hint ? seen.hint.from : pane.hint.from, to: pane.hint.to };
+    for (const [key, written] of pane.placement) note(seen.placement, key, written);
+    if (pane.hint) seen.hint = chain(seen.hint, 'size', pane.hint);
   }
-  for (const [key, { from, to }] of step.config) note(into.config, key, from, to);
-  if (step.state) logState(into, step.state.from, step.state.to);
+  if (step[dragConfig]) logConfig(into, step[dragConfig].from, step[dragConfig].to);
+  if (step[dragState]) logState(into, step[dragState].from, step[dragState].to);
+  into[dragWrites] = writes;
+}
+
+/** Count what `log` has written so far as already there, for a gesture that starts over from it. */
+export function startOver(log: DragLog): void {
+  for (const pane of log[dragPanes].values()) {
+    pane.placement.clear();
+    pane.hint = undefined;
+  }
+  log[dragConfig] = undefined;
+  log[dragState] = undefined;
+}
+
+/**
+ * `captured`, with what a pane holds now in place of any value `logs` no longer own, so putting
+ * it back leaves that value alone. The latest log comes last. `along` reads the part of a value
+ * the drag writes.
+ */
+export function withNewerValues<T extends Readonly<Record<string, unknown>>>(
+  node: Node,
+  captured: T,
+  logs: readonly DragLog[],
+  keys: readonly (keyof T & string)[],
+  along: (value: unknown) => unknown,
+): T {
+  const panes = logs.flatMap((log) => log[dragPanes].get(node.id) ?? []);
+  if (panes.length === 0) return captured;
+  const next: Record<string, unknown> = { ...captured };
+  for (const key of keys) {
+    let written: Written | undefined;
+    for (const pane of panes) {
+      const step = node.membership ? pane.placement.get(key) : pane.hint;
+      if (step) written = chain(written, key, step);
+    }
+    const current = node.membership ? node.membership.placement[key] : node.hints?.size;
+    if (written) {
+      const back = putBack(written, key, current);
+      if (back !== undefined || key in captured) next[key] = back;
+    } else if (!samePlacementValue(along(current), along(captured[key]))) next[key] = current;
+  }
+  return next as T;
 }
 
 type WritePlacement = (
@@ -133,37 +306,52 @@ export function undoDrag(
       ? node
       : undefined;
   };
-  for (const [id, pane] of log.panes)
+  for (const [id, pane] of log[dragPanes])
     if (!pane.hold && live(id, pane) && truth.isLocked(id, 'resize')) return false;
 
   const owners: (() => void)[] = [];
   store.transact(() => {
-    for (const [id, pane] of log.panes) {
+    for (const [id, pane] of log[dragPanes]) {
       const node = live(id, pane);
       if (!node) continue;
-      if (pane.hint && samePlacementValue(node.hints?.size, pane.hint.to))
-        store.setHints(id, { size: pane.hint.from as NodeHints['size'] });
+      if (pane.hint) {
+        const { size: now } = node.hints ?? {};
+        const size = putBack(pane.hint, 'size', now) as NodeHints['size'];
+        if (!samePlacementValue(size, now)) store.setHints(id, { size });
+      }
       const placement = node.membership?.placement;
       if (!placement) continue;
       const patch: Record<string, unknown> = {};
-      for (const [key, { from, to }] of pane.placement)
-        if (pane.handedOff || samePlacementValue(placement[key], to)) patch[key] = from;
+      for (const [key, written] of pane.placement) {
+        const back = putBack(written, key, placement[key]);
+        // An owner that has yet to answer would still commit what it was handed.
+        const pending = written.handoffs && samePlacementValue(back, written.from);
+        if (pending || !samePlacementValue(back, placement[key])) patch[key] = back;
+      }
       if (Object.keys(patch).length === 0) continue;
       if (write) write(id, patch, { force: true, [DEFER_PLACEMENT_OWNERS]: owners });
       else store.patchPlacement(id, patch, { force: true });
     }
     const container = parentId === undefined ? undefined : truth.getNode(parentId)?.container;
     if (parentId === undefined || !container) return;
-    const config = container.config;
-    const back: Record<string, unknown> = {};
-    if (isRecord(config))
-      for (const [key, { from, to }] of log.config)
-        if (samePlacementValue(config[key], to)) back[key] = from;
-    if (Object.keys(back).length > 0) store.updateContainerConfig(parentId, back, { force: true });
-    if (log.state && Object.is(container.state, log.state.to))
-      store.setContainerState(parentId, log.state.from, { force: true });
+    if (log[dragConfig]) {
+      const now = container.config;
+      const back = putBack(log[dragConfig], 'config', now);
+      const patch =
+        isRecord(now) && isRecord(back)
+          ? Object.fromEntries(
+              [...new Set([...Object.keys(now), ...Object.keys(back)])]
+                .filter((key) => !samePlacementValue(now[key], back[key]))
+                .map((key) => [key, back[key]]),
+            )
+          : back;
+      if (!samePlacementValue(now, back))
+        store.updateContainerConfig(parentId, patch, { force: true });
+    }
+    if (log[dragState] && Object.is(container.state, log[dragState].to))
+      store.setContainerState(parentId, log[dragState].from, { force: true });
   }, 'drag-cancel');
   for (const notify of owners) notify();
-  trace('layout', `drag canceled: put back [${[...log.panes.keys()]}]`);
+  trace('layout', `drag canceled: put back [${[...log[dragPanes].keys()]}]`);
   return true;
 }

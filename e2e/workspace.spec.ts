@@ -54,6 +54,22 @@ test.describe('workspace: roots the host lays out', () => {
     await expect(size(page, 'side')).toHaveText('w 260');
   });
 
+  test('dragging the sidebar seam keeps the height of a padded content-box sidebar', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content:
+        '[data-workspace-root].ws-side { box-sizing: content-box; height: 100px; padding: 10px; }',
+    });
+    await expect.poll(heightOf(page, 'side')).toBe(120);
+    const before = Math.round((await settledBox(root(page, 'side'))).w);
+    await pressAndMove(page, seam(page, 'side', 'main'), 60, 0);
+    await page.mouse.up();
+    await expect.poll(widthOf(page, 'side')).toBe(before + 60);
+    expect(await heightOf(page, 'side')()).toBe(120);
+  });
+
   test('locking the sidebar size takes its seam away, and unlocking brings it back', async ({
     page,
   }) => {
@@ -486,6 +502,24 @@ test.describe('workspace: roots the host lays out', () => {
     await dragMouse(page, from, dropAt(to));
     await expect(root(page, 'dock').locator('[data-node="ws-files"]')).toHaveCount(1);
   });
+});
+
+test('two roots hidden on one edge each keep a handle of their own', async ({ page }) => {
+  await openStory(page, 'workspace--two-hidden-roots-on-one-edge');
+  await page.getByTestId('ws-toggle-ws-side').click();
+  await page.getByTestId('ws-toggle-ws-dock').click();
+  const upper = await settledBox(reveal(page, 'side'));
+  const lower = await settledBox(reveal(page, 'dock'));
+  expect(upper.y + upper.h).toBeLessThanOrEqual(lower.y + 0.5);
+
+  await pressAndMove(page, reveal(page, 'side'), 60, 0);
+  await page.mouse.up();
+  await expect(root(page, 'side')).toBeVisible();
+  await expect(root(page, 'dock')).toBeHidden();
+
+  await pressAndMove(page, reveal(page, 'dock'), 60, 0);
+  await page.mouse.up();
+  await expect(root(page, 'dock')).toBeVisible();
 });
 
 test.describe('workspace: a sized root whose neighbor is hidden', () => {

@@ -1,23 +1,63 @@
+import { MIN_NAVIGABLE_PX } from '../../focus/minimum-extent.js';
 import type {
   LayoutCell,
+  LayoutDropCell,
   LayoutItem,
   LayoutPreview,
   LayoutResult,
   LayoutStrategy,
   Size,
 } from '../../layout-types.js';
+import type { ReservedCell } from '../cell-packer.js';
 import { listOfAny } from '../config-check.js';
-import { withPreviewCell } from '../preview-items.js';
+import { type GeometryHooks, GRID_CELLS } from '../geometry-hooks.js';
+import { CELL_DROP_ORDER, type CellDropOrder, withPreviewCell } from '../preview-items.js';
 import { fitsCapacity, fitsCellDrop } from './admission.js';
-import { gridCellHeld, heldTracks, trackAt } from './axis.js';
+import { gridCellHeld, heldTracks, listedAxis, trackAt } from './axis.js';
 import { cellPriority, clampSpan, explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
-import { gridUsesViewportForColumns } from './dims.js';
+import { fixedCell, gridUsesViewportForColumns } from './dims.js';
 import { projectGridDrop } from './drop.js';
 import { gridGeometry } from './geometry.js';
 import { layoutGrid } from './layout.js';
 import { dispatchGrid } from './resize.js';
 import { resolveTiling } from './tiling.js';
+import { listedTracks, resolveTracks } from './tracks.js';
+
+function declaredSmallAxis(
+  cfg: GridConfig,
+  axis: 'cols' | 'rows',
+  count: number,
+  collapsed: boolean,
+) {
+  const fixed = fixedCell(cfg)[axis === 'cols' ? 'w' : 'h'];
+  const list = listedTracks(cfg, axis);
+  if (!list && fixed === undefined) return undefined;
+  const tracks = resolveTracks(list ?? [], count, fixed, axis);
+  const gap = cfg.gap ?? 0;
+  const alignment = axis === 'cols' ? cfg.justify : cfg.align;
+  const canSpread = alignment === 'between' || alignment === 'evenly';
+  const geometry = listedAxis(
+    tracks.map((track) => ('px' in track ? track.px : 0)),
+    gap,
+    0,
+    0,
+  );
+  return (start: number, span: number) => {
+    if (span > 1 && (canSpread || (gap < 0 && collapsed))) return false;
+    for (let i = start; i < start + span; i++) {
+      const track = tracks[i];
+      if (!track || 'share' in track) return false;
+    }
+    return geometry.length(start, span) < MIN_NAVIGABLE_PX;
+  };
+}
+
+function declaredSmall(cfg: GridConfig, cols: number, rows: number, collapsed: boolean) {
+  const smallX = declaredSmallAxis(cfg, 'cols', cols, collapsed);
+  const smallY = declaredSmallAxis(cfg, 'rows', rows, collapsed);
+  return (cell: ReservedCell) => smallX?.(cell.col, cell.cols) || smallY?.(cell.row, cell.rows);
+}
 
 function previewLayout(
   items: LayoutItem[],
@@ -26,7 +66,7 @@ function previewLayout(
   cfg: GridConfig,
   preview: Pick<
     LayoutPreview,
-    'insertId' | 'insertIndex' | 'insertItem' | 'cell' | 'reorder' | 'split'
+    'insertId' | 'insertIndex' | 'insertOrder' | 'insertItem' | 'cell' | 'reorder' | 'split'
   >,
 ) {
   const projected = projectGridDrop(items, preview);
@@ -35,13 +75,18 @@ function previewLayout(
   if (fits) {
     const geometry = preview.cell ? gridGeometry(projected, container, cfg) : undefined;
     const arrival = geometry && projected.find(({ id }) => id === preview.insertId);
-    const residents =
-      geometry && !reorders ? gridGeometry(fallback, container, cfg).cells : undefined;
+
     const result = layoutGrid(projected, container, cfg, true, geometry);
     if (
       preview.split ||
       (geometry && arrival
-        ? fitsCellDrop(cfg, arrival, geometry, residents)
+        ? fitsCellDrop(
+            cfg,
+            arrival,
+            geometry,
+            gridGeometry(fallback, container, cfg).cells,
+            fallback,
+          )
         : result.placements.has(preview.insertId))
     ) {
       return { ...result, accepted: true };
@@ -62,7 +107,21 @@ function previewLayout(
  * taken, or lies outside a capped grid, goes to `unplaced`.
  * @group Strategies
  */
-export const gridStrategy: LayoutStrategy<void, string> = {
+export const gridStrategy: LayoutStrategy<void, string> & GeometryHooks<void> = {
+  [GRID_CELLS]({ items, container, options }) {
+    const { x, y } = gridGeometry(items, container, options as GridConfig);
+    return {
+      cols: x.count,
+      rows: y.count,
+      at: (col, row) => ({
+        x: x.start(col),
+        y: y.start(row),
+        w: x.size(col),
+        h: y.size(row),
+        z: 0,
+      }),
+    };
+  },
   name: 'grid',
   arranges: 'grid',
   configSpec: {
@@ -107,20 +166,28 @@ export const gridStrategy: LayoutStrategy<void, string> = {
         items.some((item) => explicitCell(item) !== undefined))
     )
       return undefined;
+    if (!container && cfg.overflowMode === 'unplaced') return undefined;
+    if (!container) {
+      const { cells, cols, rows } = resolveTiling(items, cfg);
+      const small = declaredSmall(cfg, cols, rows, collapsed);
+      const heldCols = collapsed
+        ? heldTracks(items, cells, 'cols', cols, cfg.gap ?? 0)?.sizes
+        : undefined;
+      const heldRows = collapsed
+        ? heldTracks(items, cells, 'rows', rows, cfg.gap ?? 0)?.sizes
+        : undefined;
+      const byId = heldCols || heldRows ? new Map(items.map((item) => [item.id, item])) : undefined;
+      return [...cells]
+        .filter(
+          ([id, cell]) =>
+            !small(cell) && (!byId || !gridCellHeld(byId.get(id)!, cell, heldCols, heldRows)),
+        )
+        .map(([id]) => id);
+    }
     if (cfg.overflowMode !== 'unplaced' && !collapsed) {
       return [...resolveTiling(items, cfg, container).cells.keys()];
     }
-    if (!container && cfg.overflowMode === 'unplaced') return undefined;
-    const { cells, heldCols, heldRows } = container
-      ? gridGeometry(items, container, cfg)
-      : (() => {
-          const { cells, cols, rows } = resolveTiling(items, cfg);
-          return {
-            cells,
-            heldCols: heldTracks(items, cells, 'cols', cols, cfg.gap ?? 0)?.sizes,
-            heldRows: heldTracks(items, cells, 'rows', rows, cfg.gap ?? 0)?.sizes,
-          };
-        })();
+    const { cells, heldCols, heldRows } = gridGeometry(items, container, cfg);
     if (!heldCols && !heldRows) return [...cells.keys()];
     const byId = new Map(items.map((item) => [item.id, item]));
     return [...cells]
@@ -130,7 +197,10 @@ export const gridStrategy: LayoutStrategy<void, string> = {
   layout({ items, container, options, preview }): LayoutResult<string> {
     const cfg = options as GridConfig;
     if (!preview) return layoutGrid(items, container, cfg, false);
-    if (preview.landed) return { ...layoutGrid(items, container, cfg, true), isPreview: true };
+    if (preview.landed) {
+      const result = layoutGrid(items, container, cfg, true);
+      return { ...result, isPreview: result.placements.has(preview.insertId) };
+    }
     const { originalCell } = preview;
     const fallback =
       preview.reorder === false
@@ -144,7 +214,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     return { ...result, isPreview: accepted };
   },
 
-  cellAt({ items, container, options, point, sourceId, insertItem }) {
+  cellAt(input) {
+    const { items, container, options, point, sourceId, insertItem } = input;
     // Tracks come from the grid on screen; only occupancy forgets the source,
     // so it can drop onto a cell of its own.
     const cfg = options as GridConfig;
@@ -167,14 +238,18 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       c.col < col + (compact ? 1 : span.cols) &&
       row < c.row + c.rows &&
       c.row < row + (compact ? 1 : span.rows);
-    const trialAt = (candidate: LayoutItem, target = cell) =>
+    const trialAt = (candidate: LayoutItem, target: LayoutDropCell = cell) =>
       gridGeometry(
-        projectGridDrop(items, { insertId: candidate.id, insertItem: candidate, cell: target }),
+        projectGridDrop(
+          items,
+          { insertId: candidate.id, insertItem: candidate, cell: target },
+          (input as CellDropOrder)[CELL_DROP_ORDER],
+        ),
         container,
         cfg,
       );
     const fitsTrial = (candidate: LayoutItem, trial: ReturnType<typeof gridGeometry>) =>
-      fitsCellDrop(cfg, candidate, trial, resident ? undefined : geom.cells);
+      fitsCellDrop(cfg, candidate, trial, geom.cells, items);
     const displace = compact && cfg.drop?.cell === 'displace';
     if (displace) {
       const priority = items.reduce((highest, item) => Math.max(highest, cellPriority(item)), 0);
@@ -192,6 +267,15 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       });
       const placed = occupant && geom.cells.get(occupant.id);
       if (occupant && placed) {
+        const settled = resident
+          ? resolveTiling(
+              items.filter(({ id }) => id !== sourceId),
+              cfg,
+              container,
+              geom.cols,
+            ).cells.get(occupant.id)
+          : placed;
+        if (!settled) return undefined;
         const stated = explicitCell(occupant);
         cell.row = stated?.row ?? placed.row;
         const candidate = source ?? (sourceId === undefined ? undefined : { id: sourceId });
@@ -199,7 +283,12 @@ export const gridStrategy: LayoutStrategy<void, string> = {
           const target = { col, row: placed.row, flowBefore: occupant.id };
           if (!candidate) return target;
           const trial = trialAt(candidate, target);
-          return fitsTrial(candidate, trial) ? target : undefined;
+          const landed = trial.cells.get(candidate.id);
+          return fitsTrial(candidate, trial) &&
+            landed?.row === settled.row &&
+            landed.col === settled.col
+            ? target
+            : undefined;
         }
         if (!candidate) return cell;
         const landsAtTarget = () => {
@@ -207,7 +296,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
           const landed = trial.cells.get(candidate.id);
           if (!fitsTrial(candidate, trial)) return false;
           // Clicking inside a spanning block takes that block's leading row.
-          return landed?.row === placed.row && landed.col === col;
+          return landed?.row === settled.row && landed.col === col;
         };
         if (landsAtTarget()) return cell;
         cell.before = occupant.id;

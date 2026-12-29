@@ -39,6 +39,11 @@ export const KEEP_REPLACED_SLOT_PARENT = Symbol('keepReplacedSlotParent');
 /** Stack operations own activation even when the normal drop policy is unset. */
 export const STACK_ARRIVAL = Symbol('stackArrival');
 
+/** Whether a reconciled declaration itself selects a tab, when its patch may carry the live
+ *  selection along with the bag that holds it. */
+export const DECLARES_SELECTION = Symbol('declaresSelection');
+export type ConfigWriteOptions = MutateOptions & { [DECLARES_SELECTION]?: boolean };
+
 /** Apply a prevalidated dock's metadata before the move announces arrival. */
 export const APPLY_DOCK_METADATA = Symbol('applyDockMetadata');
 

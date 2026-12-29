@@ -246,6 +246,54 @@
    "at": "2026-12-18T18:49:44.488Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.39540879999999995,
+   "minutes": 1.6781166666666667,
+   "at": "2026-12-26T10:04:54.507Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.3829511,
+   "minutes": 1.7731166666666667,
+   "at": "2026-12-26T10:06:45.215Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.39737079999999997,
+   "minutes": 1.8342666666666667,
+   "at": "2026-12-26T10:08:39.423Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.36033590000000004,
+   "minutes": 1.6009666666666666,
+   "at": "2026-12-26T10:10:17.293Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1354,6 +1402,81 @@
      21
     ]
    }
+  },
+  {
+   "id": "D50",
+   "claim": "After a Pixel icon is moved into a vacant cell, the next reorder can send an icon to the opposite end of the page",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:55 (iconsReordered)",
+   "severity": "medium",
+   "scenario": "In the full-by-count preset, move app-1 to the picker, then drop app-20 into app-1's vacant top-left cell. Drag app-3 onto the right half of app-19's bottom-row cell. The vacant-cell drop updates placement without changing child order, so the proposal still puts app-20 immediately after the inserted app-3. The reorder uses app-20 as its next anchor and moves app-3 to the top-left instead of after app-19.",
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts",
+    "src/react/stories/ExoticGrid.stories.tsx",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "reorder anchor comes from child order after a cell-only move",
+   "confidence": "sure",
+   "recurs": "D49",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A Pixel widget resized down to one cell is treated as an app icon and takes part in icon reordering",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:41 (isIcon)",
+   "severity": "medium",
+   "scenario": "In android-fragmented, shrink the Clock widget from 4×2 to 1×1 with its span handles. Drag an app onto the widget's right half. Both the hit-test and reorder treat the widget as an icon because its resolved span is 1×1. The drop can shift the widget from its saved cell. The occupied widget cell should refuse the drop and the widget should keep its position during icon reflow.",
+   "size": "function",
+   "cause": "cell dimensions substituted for the node's kind",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "With a hidden last icon, a Pixel drop after the last visible icon lands one slot early",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:59 (iconsReordered)",
+   "severity": "low",
+   "scenario": "Build Android Full by Count, hide app-20 with Store.hideNode, then drop app-1 on the right half of app-19. The proposed order puts app-1 between app-19 and hidden app-20. The cell list excludes app-20, so the anchor lookup returns -1 and splice inserts app-1 before app-19. App-1 should take the last visible icon slot, after app-19.",
+   "size": "function",
+   "cause": "uses an absent child as the cell anchor and passes -1 to splice",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1398,7 +1521,7 @@
   "lines": 1331
  },
  "lines": 1222,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "05f0d54df74e21cf990e7d21bca5bf4a5d8ef83a",
  "fixMoves": [
   {
    "run": 48,
@@ -1427,6 +1550,13 @@
    "from": "1503169f41061b8c0490fba972eb979404a538d4",
    "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "changed": true
+  },
+  {
+   "run": 329,
+   "after": 21,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1438,6 +1568,24 @@
    "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "to": "1503169f41061b8c0490fba972eb979404a538d4",
    "changed": false
+  },
+  {
+   "id": "D44",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "to": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "changed": false
+  },
+  {
+   "id": "D46",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "to": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1446,6 +1594,12 @@
    "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 0.983
+  },
+  {
+   "after": 21,
+   "from": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "to": "05f0d54df74e21cf990e7d21bca5bf4a5d8ef83a",
+   "kept": 0.961
   }
  ]
 }

@@ -95,7 +95,7 @@ export function coalesceParent(
   if (!container.autoUnsplit || container.childOrder.length !== 1) return;
   const survivor = c.nodes.get(container.childOrder[0]!);
   if (!survivor || survivor.lifecycle.state === 'destroyed') return;
-  // A structural operation can suspend its own locks. That does not grant
+  // A structural operation can bypass its own locks. That does not grant
   // permission to dissolve another group or rearrange its parent as an
   // automatic side effect.
   const grandparent = c.nodes.get(node.membership.parentId);

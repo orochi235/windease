@@ -15,7 +15,12 @@ import { closeTo, type PointerRelease, startPointerSession } from '../../gesture
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
-import { composedParent } from '../../view-dom.js';
+import {
+  composedContains,
+  composedParent,
+  flatTreeContains,
+  isNativeModal,
+} from '../../view-dom.js';
 import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 
 /** The active pointer and its cursor are measured in this document. */
@@ -66,12 +71,19 @@ export function gripEventPath(event: Event, grip: Element): Element[] | null {
     : path.slice(0, at).filter((entry): entry is Element => entry instanceof ElementType);
 }
 
-/** Check that the captured route still belongs to this grip. */
+/**
+ * Check that the captured route still belongs to this grip. An element removed since the press
+ * says nothing about who owns it: a grip may replace the icon that was pressed.
+ */
 export function currentGripPath(path: readonly Element[], grip: Element): boolean {
   if (!grip.isConnected) return false;
   return path.every((element, index) => {
-    if (!element.isConnected) return false;
+    if (!element.isConnected) return true;
     const parent = path[index + 1] ?? grip;
+    if (!parent.isConnected) {
+      const above = path.slice(index + 1).find((entry) => entry.isConnected) ?? grip;
+      return flatTreeContains(above, element);
+    }
     if (parent.localName !== 'slot') return composedParent(element) === parent;
     // A slot renders its own children only while nothing is assigned to it.
     const assigned = (parent as HTMLSlotElement).assignedNodes();
@@ -85,7 +97,55 @@ export function currentGripPath(path: readonly Element[], grip: Element): boolea
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
   const [pressed = grip] = path;
-  return isVisibleFocusTarget(grip, true) || isVisibleFocusTarget(pressed, true);
+  return (
+    isVisibleFocusTarget(grip, true) || (pressed.isConnected && isVisibleFocusTarget(pressed, true))
+  );
+}
+
+/** The modal under a point, in open shadow roots too. The others are inert, so nothing hits them. */
+function modalAt(document: Document, { clientX, clientY }: ClientPoint): Element | undefined {
+  let hit = document.elementFromPoint?.(clientX, clientY) ?? null;
+  for (;;) {
+    const inside: Element | null | undefined = hit?.shadowRoot?.elementFromPoint?.(
+      clientX,
+      clientY,
+    );
+    if (!inside || inside === hit) break;
+    hit = inside;
+  }
+  for (; hit; hit = composedParent(hit)) if (isNativeModal(hit)) return hit;
+  return undefined;
+}
+
+/**
+ * Whether a modal has opened over a pressed grip since the press. It makes the grip inert, and
+ * no attribute says so. The grip was interactive when pressed, so any such modal that does not
+ * hold the grip is over it.
+ */
+function watchModals(grip: Element, at: ClientPoint): () => boolean {
+  const elsewhere = () => {
+    const modals: Element[] = [];
+    let root: Node | null = grip.getRootNode();
+    while (root) {
+      if ('querySelectorAll' in root)
+        for (const dialog of (root as ParentNode).querySelectorAll('dialog[open]'))
+          if (isNativeModal(dialog) && !composedContains(dialog, grip)) modals.push(dialog);
+      root = 'host' in root ? (root as ShadowRoot).host.getRootNode() : null;
+    }
+    return modals;
+  };
+  let around: Element | null = grip;
+  while (around && !isNativeModal(around)) around = composedParent(around);
+  // Only a grip inside a modal can have others open behind it. Beside any other grip, one already
+  // open was opened by a listener that heard this press first.
+  const behind = new Set(around ? elsewhere() : []);
+  return () => {
+    const front = modalAt(grip.ownerDocument, at);
+    return (
+      (front !== undefined && !composedContains(front, grip)) ||
+      elsewhere().some((modal) => !behind.has(modal))
+    );
+  };
 }
 
 /** The composed elements below the grip, or null when the press is elsewhere. */
@@ -107,8 +167,17 @@ interface LaterTap {
   touches: TouchEvent[];
 }
 
-/** Suppress the release click, which can arrive later on touch browsers. */
-function swallowNextClick(targetWindow: Window, start: PressStart, point: ClientPoint): void {
+/**
+ * Stop the click a drag's release makes, which can arrive later on touch browsers. A touch whose
+ * `touchend` is prevented makes none. Watching for the click itself has to guess which pointer
+ * an unlabeled one came from, so that is left to a release with no `touchend` to prevent.
+ */
+function swallowNextClick(
+  targetWindow: Window,
+  start: PressStart,
+  point: ClientPoint,
+  touchId: number | undefined,
+): void {
   const touch = start.pointerType === 'touch';
   const laterPresses = new Map<number, LaterTap>();
   const laterReleases: LaterTap[] = [];
@@ -120,7 +189,16 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
     targetWindow.removeEventListener('pointercancel', onRelease, true);
     targetWindow.removeEventListener('touchstart', onTouch, true);
     targetWindow.removeEventListener('touchend', onTouch, true);
+    targetWindow.removeEventListener('touchend', onOwnTouchEnd, true);
     targetWindow.removeEventListener('blur', dispose);
+  };
+  // `touchend` follows the `pointerup` this runs in.
+  const onOwnTouchEnd = (event: TouchEvent) => {
+    const ours = Array.from(event.changedTouches ?? []).some((t) => t.identifier === touchId);
+    if (!ours || !event.cancelable) return;
+    event.preventDefault();
+    trace('dnd', `touch ${touchId} ended its drag — its click is prevented`);
+    dispose();
   };
   const onPress = (event: PointerEvent) => {
     if (event.pointerId === start.pointerId) dispose();
@@ -191,6 +269,8 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: Client
     targetWindow.addEventListener('touchstart', onTouch, { capture: true, passive: true });
     targetWindow.addEventListener('touchend', onTouch, { capture: true, passive: true });
   }
+  if (touchId !== undefined)
+    targetWindow.addEventListener('touchend', onOwnTouchEnd, { capture: true, passive: false });
   targetWindow.addEventListener('blur', dispose);
 }
 
@@ -243,7 +323,11 @@ export function trackPress(
   if (!targetWindow) return { dispose() {}, blocks: () => false };
   const captureTarget = targetWindow.document.documentElement;
   const grip = start.currentTarget;
-  const pressed = start.target;
+  const target = start.target;
+  // What the press began on, or the grip once that has been replaced.
+  const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
+  const underModal = grip && watchModals(grip, start);
+  const eligible = () => options?.canBegin?.() !== false && !underModal?.();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
   const ElementType = (grip?.ownerDocument ?? targetWindow.document).defaultView?.Element;
@@ -276,7 +360,8 @@ export function trackPress(
         ? (source as Text).parentElement
         : source;
     if (!grip || !ElementType || !(target instanceof ElementType)) return;
-    const origin = pressed instanceof ElementType ? pressed : grip;
+    const from = pressed();
+    const origin = from instanceof ElementType ? from : grip;
     if (
       origin !== target &&
       target !== grip &&
@@ -286,15 +371,15 @@ export function trackPress(
       !insideGrip(target, origin)
     )
       return;
-    if (!begun && options?.canBegin?.() === false) return;
+    if (!begun && !eligible()) return;
     event.preventDefault();
   };
   const suppressHoldMenu = (e: MouseEvent) => {
     if ('pointerId' in e && typeof e.pointerId === 'number' && e.pointerId < 0) return;
-    if (!begun && options?.canBegin?.() === false) return;
+    if (!begun && !eligible()) return;
     const path = e.composedPath();
     const target = path[0] ?? e.target;
-    const owner = pressed ?? grip;
+    const owner = pressed() ?? grip;
     if (
       !target ||
       !('nodeType' in target) ||
@@ -329,7 +414,7 @@ export function trackPress(
 
   const onTouchStart = (event: TouchEvent) => {
     // Pointer IDs and Touch identifiers are separate. The touch at the
-    // initiating press coordinates is the one that may claim its moves.
+    // initiating press coordinates is this press's.
     const touch = Array.from(event.changedTouches ?? []).find(
       (touch) => screenDistance(touch, start) < 1,
     );
@@ -359,7 +444,7 @@ export function trackPress(
     controller.updateHoverByPoint(x, y);
   };
   const begin = (at: ClientPoint): boolean => {
-    if (stopped || controller.state() || options?.canBegin?.() === false) return false;
+    if (stopped || controller.state() || !eligible()) return false;
     const accepted = controller.tryBegin(nodeId, {
       cursor: screenPoint(at),
       targetWindow,
@@ -397,7 +482,9 @@ export function trackPress(
     // A drag that ended early still has its button down, and the click its
     // release makes is not one the user meant.
     session.end(
-      consumeRelease && startSession ? (e) => swallowNextClick(targetWindow, start, e) : undefined,
+      consumeRelease && startSession
+        ? (e) => swallowNextClick(targetWindow, start, e, touchId)
+        : undefined,
     );
     targetWindow.removeEventListener('selectstart', suppress);
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
@@ -441,7 +528,7 @@ export function trackPress(
     if (!begun && !hold && crossedThreshold(e)) begin(e);
     const dragging = ours();
     stop('pointer released');
-    if (!dragging && startSession) swallowNextClick(targetWindow, start, e);
+    if (!dragging && startSession) swallowNextClick(targetWindow, start, e, touchId);
     if (!begun) {
       if (!hold) trace('dnd', `press on ${nodeId} released under the threshold — left as a click`);
       return;
@@ -449,7 +536,7 @@ export function trackPress(
     if (!dragging) return;
     const at = screenPoint(e);
     trace('dnd', `pointerUp at (${at.x},${at.y}) — dispatching drop`);
-    swallowNextClick(targetWindow, start, e);
+    swallowNextClick(targetWindow, start, e, touchId);
     controller.drop(at);
   };
   const cancelPress = (reason: string, consumeRelease = false) => {
@@ -460,6 +547,8 @@ export function trackPress(
   targetWindow.addEventListener('pointerout', onOut, true);
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   shadow?.addEventListener('dragstart', suppressNativeDrag, true);
+  if (start.pointerType === 'touch')
+    targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
   if (options?.touchHold && start.pointerType === 'touch') {
     const { x, y } = screenPoint(start);
     hold = startTouchHold(
@@ -476,7 +565,6 @@ export function trackPress(
       { ...options.touchHold, label: String(nodeId) },
     );
     releaseGuard = retainTouchMoveGuardFor(targetWindow);
-    targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     // A long press is the browser's context menu gesture too.
     targetWindow.addEventListener('contextmenu', suppressHoldMenu, true);
     shadow?.addEventListener('contextmenu', suppressShadowMenu, true);

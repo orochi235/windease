@@ -18,10 +18,8 @@ function ancestryOf(el: Element): Node[] {
 }
 
 /**
- * Watch what is above `el`: the class, style and slot of each ancestor, and the
- * child lists and slot assignments that decide which ancestors those are.
- * `observer` reports the first three to its own callback, which must call
- * `refresh`; `slotsChanged` hears the last, and must too. `follow` runs for each
+ * Watch ancestor attributes, child lists and slot assignments. Call `refresh`
+ * when the mutation observer or `slotsChanged` fires. `follow` runs for each
  * new set of ancestors, after `observer` has let go of everything, so whatever
  * else it watches is observed there.
  */
@@ -30,6 +28,7 @@ export function createAncestryWatch(
   observer: MutationObserver | null | undefined,
   slotsChanged: () => void,
   follow: (ancestors: readonly Node[]) => void,
+  attributes: 'all' | 'position' = 'position',
 ): AncestryWatch {
   let nodes: Node[] | undefined;
   let roots: ShadowRoot[] = [];
@@ -48,7 +47,7 @@ export function createAncestryWatch(
       observer?.observe(node, {
         childList: true,
         attributes: true,
-        attributeFilter: ['class', 'style', 'slot'],
+        ...(attributes === 'position' ? { attributeFilter: ['class', 'style', 'slot'] } : {}),
       });
       // A slot that is no ancestor yet can take the element, by its name or its position.
       const root = (node as Element).shadowRoot;

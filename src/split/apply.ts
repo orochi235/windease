@@ -1,4 +1,3 @@
-import { createNode } from '../constructors.js';
 import { CapabilityMissingError, InvariantViolationError, NodeNotFoundError } from '../errors.js';
 import type { NodeId } from '../node.js';
 import { placeRunRespectingPins } from '../pinning.js';
@@ -11,15 +10,16 @@ import { captureSlot } from '../store/replace-slot.js';
 import { prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
 import { gridConfig, reconfiguredGridPatch, strictHints, stripConfig } from './config.js';
-import { assertSplitFits } from './fit.js';
+import { assertSplitFits, strictBefore } from './fit.js';
 import {
   becomeContainer,
   buildColumns,
   createGroup,
+  createPane,
   moveIntoSplit,
   registerGroup,
 } from './group.js';
-import { applyStrictFloor, strictLimits } from './limits.js';
+import { applyStrictFloor } from './limits.js';
 import { assertSplitUnlocked, assertUnsplitUnlocked } from './locks.js';
 import { validateSplit } from './mode.js';
 
@@ -28,19 +28,17 @@ export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
   const mode = validateSplit(store, id, input);
   assertSplitUnlocked(store, id, mode, input.force === true);
   const { strict } = input;
-  const limits = strict && strictLimits(store, id, input, mode);
+  const before = strict && strictBefore(store, id, input, mode, strict);
   store.transact(() => {
-    store.withLocksSuspended(() => {
-      if (mode === 'flatten') {
-        applyStrictFloor(store, id, strict);
-        applyFlatten(store, id, input);
-      } else if (mode === 'wrap') {
-        applyWrap(c, id, input);
-      } else {
-        applyReconfigure(store, id, input);
-      }
-    });
-    if (strict && limits) assertSplitFits(store, id, input, mode, strict, limits);
+    if (mode === 'flatten') {
+      applyStrictFloor(store, id, strict);
+      applyFlatten(store, id, input);
+    } else if (mode === 'wrap') {
+      applyWrap(c, id, input);
+    } else {
+      applyReconfigure(store, id, input);
+    }
+    if (strict && before) assertSplitFits(store, id, input, mode, strict, before);
   }, 'split');
 }
 
@@ -58,21 +56,13 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
   const at = order.indexOf(id);
   const hints = strictHints(input.strict);
   for (const newId of input.newIds) {
-    store.registerNode(
-      createNode({
-        kind: 'panel',
-        focus: true,
-        id: newId,
-        parentId,
-        hints,
-      }),
-    );
+    store.registerNode(createPane(newId, parentId, hints));
   }
   const withNew = store.truth.getContainerView(parentId)?.childOrder ?? [];
   const placed = placeRunRespectingPins(withNew, input.newIds, at + 1, (id) =>
     store.truth.getPinnedIndex(id),
   );
-  store.setChildOrder(parentId, placed);
+  store.setChildOrder(parentId, placed, { force: true });
   for (const newId of input.newIds) store.showNode(newId);
   trace(
     'store',
@@ -132,15 +122,7 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   } else {
     moveIntoSplit(store, id, groupId, dock.applyMetadata);
     for (const newId of input.newIds) {
-      store.registerNode(
-        createNode({
-          kind: 'panel',
-          focus: true,
-          id: newId,
-          parentId: groupId,
-          hints,
-        }),
-      );
+      store.registerNode(createPane(newId, groupId, hints));
       store.showNode(newId);
     }
   }
@@ -172,15 +154,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
         const newId = input.newIds[cursor];
         cursor += 1;
         if (newId === undefined) break;
-        store.registerNode(
-          createNode({
-            kind: 'panel',
-            focus: true,
-            id: newId,
-            parentId: columnId,
-            hints,
-          }),
-        );
+        store.registerNode(createPane(newId, columnId, hints));
         store.showNode(newId);
       }
     }
@@ -198,15 +172,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
       : stripConfig(input.direction, input.config);
   becomeContainer(store, id, strategyId, config);
   for (const newId of input.newIds) {
-    store.registerNode(
-      createNode({
-        kind: 'panel',
-        focus: true,
-        id: newId,
-        parentId: id,
-        hints,
-      }),
-    );
+    store.registerNode(createPane(newId, id, hints));
     store.showNode(newId);
   }
   trace(
@@ -236,39 +202,38 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
   const store = c.store;
   const { parentId, children, at } = planUnsplit(store, groupId, opts);
   store.transact(() => {
-    store.withLocksSuspended(() => {
-      const survivor = children.length === 1 ? children[0] : undefined;
-      const slot = survivor === undefined ? undefined : captureSlot(c, groupId, survivor);
-      const arrival: GroupReplacementMoveOptions =
-        survivor === undefined || !slot
-          ? { [REPLACE_GROUP_SLOT]: { groupId } }
-          : {
-              arrivalPlacement: {
-                ...Object.fromEntries(
-                  Object.keys(store.truth.getPlacement(survivor))
-                    .filter((key) => key !== 'pinned')
-                    .map((key) => [key, undefined]),
-                ),
-                ...slot.placement,
+    const survivor = children.length === 1 ? children[0] : undefined;
+    const slot = survivor === undefined ? undefined : captureSlot(c, groupId, survivor);
+    const arrival: GroupReplacementMoveOptions =
+      survivor === undefined || !slot
+        ? { force: true, [REPLACE_GROUP_SLOT]: { groupId } }
+        : {
+            force: true,
+            arrivalPlacement: {
+              ...Object.fromEntries(
+                Object.keys(store.truth.getPlacement(survivor))
+                  .filter((key) => key !== 'pinned')
+                  .map((key) => [key, undefined]),
+              ),
+              ...slot.placement,
+            },
+            [REPLACE_GROUP_SLOT]: {
+              groupId,
+              promote: () => {
+                if (slot.hints) store.setHints(survivor, slot.hints);
+                slot.transfer();
               },
-              [REPLACE_GROUP_SLOT]: {
-                groupId,
-                promote: () => {
-                  if (slot.hints) store.setHints(survivor, slot.hints);
-                  slot.transfer();
-                },
-              },
-            };
-      // One batch, so the group settles once, emptied: moved a child at a time,
-      // an autoUnsplit group dissolves itself after the first.
-      store.moveNodes(children, parentId, at, arrival);
-      // An emptied autoPrune group has already been removed by the move.
-      if (store.truth.getNode(groupId)) store.unregisterNode(groupId);
-      else trace('store', `unsplit: ${groupId} pruned when emptied`);
-      // Does nothing when removing an inner group coalesced the parent, whose
-      // outer slot already superseded the vanished inner one.
-      slot?.restore();
-    });
+            },
+          };
+    // One batch, so the group settles once, emptied: moved a child at a time,
+    // an autoUnsplit group dissolves itself after the first.
+    store.moveNodes(children, parentId, at, arrival);
+    // An emptied autoPrune group has already been removed by the move.
+    if (store.truth.getNode(groupId)) store.unregisterNode(groupId, { force: true });
+    else trace('store', `unsplit: ${groupId} pruned when emptied`);
+    // Does nothing when removing an inner group coalesced the parent, whose
+    // outer slot already superseded the vanished inner one.
+    slot?.restore();
     trace('store', `unsplit: ${groupId} → ${parentId}@${at} (${children.length} children)`);
   }, 'unsplit');
 }

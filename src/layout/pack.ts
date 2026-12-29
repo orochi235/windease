@@ -33,11 +33,16 @@ export function packSize(item: LayoutItem): Size | null {
  * What a pager can know about a built-in packer without laying it out.
  * `'own-size'` places every item at its {@link packSize}, so an item refused
  * alone is refused beside any others. A function counts the items of the
- * shortest first row that fits the container, or returns 0 when none does.
+ * shortest first row that fits from `start`, 0 when none does, or undefined when unknown.
  */
 export type PackRule =
   | 'own-size'
-  | ((items: readonly LayoutItem[], container: Size, options: Record<string, unknown>) => number);
+  | ((
+      items: readonly LayoutItem[],
+      start: number,
+      container: Size,
+      options: Record<string, unknown>,
+    ) => number | undefined);
 
 type Packer = Pick<LayoutStrategy<void, string>, 'layout'>;
 

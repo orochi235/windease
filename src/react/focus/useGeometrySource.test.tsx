@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { type ReactNode, useRef, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
@@ -393,6 +393,45 @@ describe('useGeometrySource', () => {
     await act(async () => store.updateContainerConfig(asNodeId('z'), { maxItems: 2 }));
     expect(geometry.isPlaced?.(b)).toBe(true);
   });
+
+  it.each(['placed', 'flow'] as const)(
+    'withdraws a %s pane hidden by an element inserted beside its container’s ancestor',
+    async (mode) => {
+      const store = makeStore();
+      if (mode === 'flow') store.setHints(asNodeId('z'), { render: 'flow' });
+      let geometry!: GeometrySource;
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <style>{'.hide-first + * [data-node="a"] { display: none }'}</style>
+            <section>
+              <GeometryProvider>
+                <Container
+                  parentId={asNodeId('z')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />
+                <Probe
+                  onSource={(source) => {
+                    geometry = source;
+                  }}
+                />
+              </GeometryProvider>
+            </section>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      const a = asNodeId('a');
+      expect(geometry.isPlaced?.(a)).not.toBe(false);
+      const flag = document.createElement('i');
+      flag.className = 'hide-first';
+      await act(async () => container.querySelector('section')!.before(flag));
+      await waitFor(() => expect(geometry.isPlaced?.(a)).toBe(false));
+      expect(geometry.isPlaced?.(asNodeId('b'))).not.toBe(false);
+      await act(async () => flag.remove());
+      await waitFor(() => expect(geometry.isPlaced?.(a)).not.toBe(false));
+    },
+  );
 
   it('publishes collapse changes even when a pane keeps the same bounds', async () => {
     const store = makeStore();

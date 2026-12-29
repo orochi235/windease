@@ -1,16 +1,17 @@
 import type { Node } from '../node.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
+import { copyPlain } from './copy-plain.js';
 
 /** A node with each machine replaced by the state it is in, which a machine keeps private. */
 function plainNode(node: Node): Record<string, unknown> {
   const { lifecycle, focus, membership, ...rest } = node;
-  return {
+  return copyPlain({
     ...rest,
     lifecycle: lifecycle.state,
     focus: focus?.state,
     membership: membership && { ...membership, transit: membership.transit.state },
-  };
+  });
 }
 
 // Weak keys let snapshots retain identity without keeping the original objects alive.
@@ -25,14 +26,23 @@ function identityToken(value: object): number {
   return id;
 }
 
-/** Machine identities for comparing snapshots of the same store across rollback. */
+/**
+ * Machine and attachment identities, for comparing snapshots of the same store across
+ * rollback. Attachments include any left over for a node that is gone.
+ */
 export function captureStoreMachineIdentities(store: Store) {
-  return [...store.truth.nodes.values()].map(({ id, lifecycle, focus, membership }) => ({
-    id,
-    lifecycle: identityToken(lifecycle),
-    focus: focus && identityToken(focus),
-    transit: membership && identityToken(membership.transit),
-  }));
+  const { lifecycleSubscriptions } = coreOf(store);
+  return {
+    machines: [...store.truth.nodes.values()].map(({ id, lifecycle, focus, membership }) => ({
+      id,
+      lifecycle: identityToken(lifecycle),
+      focus: focus && identityToken(focus),
+      transit: membership && identityToken(membership.transit),
+    })),
+    subscriptions: [...lifecycleSubscriptions.keys()]
+      .sort()
+      .map((id) => [id, identityToken(lifecycleSubscriptions.get(id)!)]),
+  };
 }
 
 /**
@@ -51,14 +61,15 @@ export function captureStoreState(store: Store) {
     populating: [...populating.keys()].sort().map((id) => [id, identityToken(populating.get(id)!)]),
     nodes: [...store.truth.nodes.values()].map(plainNode),
     // Copied: a turn with nothing to undo is edited in place.
-    turns: [...turning].map(([id, turn]) => [id, { ...turn }]),
+    turns: copyPlain([...turning]),
     rootIds: [...store.truth.rootIds],
     focusedId: store.truth.focusedId,
     published: {
       nodes: [...store.nodes.values()].map(plainNode),
       rootIds: [...store.rootIds],
       focusedId: store.focusedId,
-      pending: publisher.pendingEntries(),
+      pending: copyPlain(publisher.pendingEntries()),
+      schedule: publisher.pendingSchedule(),
     },
   };
 }

@@ -927,11 +927,11 @@
 
 /* While an aura is in the air, the whole card is the target. */
 .xb-card__auras--live {
+  position: absolute;
   inset: 0;
-  height: auto;
   box-shadow: inset 0 0 0 2px var(--xb-gold);
   border-radius: 6px;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .xb-card__auras > * {
@@ -944,11 +944,8 @@
   height: 100%;
 }
 
-.xb-card__auras--live .xb-aura-drag {
-  width: 100%;
-}
-
 .xb-card__auras--resting {
+  --xb-aura-overlap: clamp(-12px, calc((100% - 20px) / var(--xb-aura-intervals) - 20px), 2px);
   gap: 0;
   overflow-x: auto;
   overflow-y: hidden;
@@ -961,7 +958,7 @@
 }
 
 .xb-card__auras--resting .xb-aura-drag + .xb-aura-drag {
-  margin-inline-start: clamp(-12px, calc((100% - 20px) / var(--xb-aura-intervals) - 20px), 2px);
+  margin-inline-start: var(--xb-aura-overlap);
 }
 
 .xb-card__auras--resting .xb-aura-drag:focus-within {
@@ -1017,9 +1014,16 @@
 }
 
 /* A unit that will take the aura you are dragging says so. */
-.xb-card__auras[data-accepts="true"] {
-  box-shadow: inset 0 0 0 2px var(--xb-gold);
+.xb-card__auras > .xb-aura-preview {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(var(--xb-aura-seam) * (20px + var(--xb-aura-overlap)));
+  width: 20px;
+  height: 26px;
   border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--xb-gold);
+  z-index: 2;
+  pointer-events: none;
 }
 
 /* Your hand draws over the whole board, but only docks at the bottom of it.
@@ -1051,8 +1055,8 @@
   /* Held off the floor by the depth `bow` dips the outer cards to. Sitting on
      it, the ends of the fan hang below the surface and are clipped by the one
      edge a scroller cannot spill past. */
-  inset: auto 0 var(--xb-hand-dip, 22px) 0;
-  height: var(--xb-hand-dock-h, 216px);
+  inset: auto 0 var(--xb-hand-dip) 0;
+  height: var(--xb-hand-dock-h);
   pointer-events: auto;
 }
 

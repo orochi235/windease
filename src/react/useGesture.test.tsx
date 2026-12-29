@@ -3,6 +3,7 @@ import { Suspense, startTransition, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { GestureOptions } from '../index.js';
+import { captureTrace } from '../test-utils/capture-trace.js';
 import { useGesture } from './index.js';
 
 const options = (over: Partial<GestureOptions<string>> = {}): GestureOptions<string> => ({
@@ -12,6 +13,19 @@ const options = (over: Partial<GestureOptions<string>> = {}): GestureOptions<str
 });
 
 describe('useGesture', () => {
+  it('carries out a target it cannot print', () => {
+    captureTrace('dnd');
+    const commit = vi.fn();
+    const target = Object.create(null) as object;
+    const { result } = renderHook(() => useGesture<object>({ name: 'preset', commit }));
+    act(() => {
+      result.current[0].begin();
+      result.current[0].offer(target);
+      result.current[0].release();
+    });
+    expect(commit).toHaveBeenCalledOnce();
+  });
+
   it('rejects an async undo wrapper and cancels the deferred commit', async () => {
     const commit = vi.fn();
     const { result } = renderHook(() =>
@@ -138,7 +152,7 @@ describe('useGesture', () => {
       result.current[0].release();
     });
     expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledWith('a');
+    expect(second).toHaveBeenCalledWith('a', expect.any(Function));
     expect(result.current[1].active).toBe(false);
   });
 
@@ -166,7 +180,7 @@ describe('useGesture', () => {
 
     rerender(<Host release />);
     expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledWith('a');
+    expect(second).toHaveBeenCalledWith('a', expect.any(Function));
   });
 
   it('cancels an unmounted gesture before its parent layout effect releases it', () => {
@@ -230,7 +244,7 @@ describe('useGesture', () => {
     });
     expect(suspended).toHaveBeenCalled();
     act(() => gesture.release());
-    expect(committed).toHaveBeenCalledWith('a');
+    expect(committed).toHaveBeenCalledWith('a', expect.any(Function));
     expect(pending).not.toHaveBeenCalled();
   });
 
@@ -249,7 +263,7 @@ describe('useGesture', () => {
       result.current[0].release();
     });
     expect(transact).toHaveBeenCalledWith(expect.any(Function), 'close a');
-    expect(commit).toHaveBeenCalledWith('a');
+    expect(commit).toHaveBeenCalledWith('a', expect.any(Function));
   });
 
   it('uses the undo transaction that selected the release label across a synchronous render', () => {
@@ -257,7 +271,7 @@ describe('useGesture', () => {
     const transact = vi.fn((apply: () => void): undefined => {
       expect(commit).not.toHaveBeenCalled();
       apply();
-      expect(commit).toHaveBeenCalledWith('a');
+      expect(commit).toHaveBeenCalledWith('a', expect.any(Function));
     });
     const initial = options({
       commit,

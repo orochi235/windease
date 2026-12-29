@@ -99,7 +99,7 @@
 
 .desktop-scroller[data-minimize-mode]
   button[data-affordance^="desktop:minimize:"][aria-label^="minimize "]::before,
-.desktop-scroller[data-minimize-mode="shade"]
+.desktop-scroller[data-minimize-mode]
   button[data-affordance^="desktop:minimize:"][aria-label^="restore "]::before {
   content: "–";
   position: absolute;
@@ -116,9 +116,16 @@
   color: #1e293b;
 }
 
-.desktop-scroller[data-minimize-mode="shade"]
+.desktop-scroller[data-minimize-mode]
   button[data-affordance^="desktop:minimize:"][aria-label^="restore "]::before {
   content: "▢";
+}
+
+.desktop-scroller[data-minimize-mode="icon"]
+  button[data-affordance^="desktop:minimize:"][aria-label^="restore "]::before {
+  inset: 2px 2px auto auto;
+  width: 14px;
+  height: 14px;
 }
 
 .desktop-scroller [data-affordance-kind="click"]:focus-visible {
@@ -168,9 +175,4 @@
   border-right: 1px solid #cbd5e1;
   cursor: grab;
   user-select: none;
-}
-
-.desktop-demo.overlap-demo {
-  width: 440px;
-  height: 400px;
 }

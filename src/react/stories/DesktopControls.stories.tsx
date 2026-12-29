@@ -10,36 +10,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  asNodeId,
-  createNode,
-  type DesktopControl,
-  desktopStrategy,
-  type NodeId,
-  type Rect,
-  Store,
-} from '../../index.js';
+import { asNodeId, createNode, type DesktopControl, type NodeId, Store } from '../../index.js';
 import { DEFAULT_EDGE_SIZE } from '../../layout/desktop/config.js';
+import { activeElementFor, closestInComposedTree } from '../focus/domFocusAdapter.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
+import { type Box, raiseOnMoveKey, uncoveredDesktopStrategy } from './uncovered-desktop.js';
 import './desktop.css';
 import './desktop-controls.css';
 import './windease.css';
-
-type Box = Pick<Rect, 'x' | 'y' | 'w' | 'h'>;
-
-function subtractWindow(rect: Box, window: Box): Box[] {
-  const left = Math.max(rect.x, window.x);
-  const top = Math.max(rect.y, window.y);
-  const right = Math.min(rect.x + rect.w, window.x + window.w);
-  const bottom = Math.min(rect.y + rect.h, window.y + window.h);
-  if (left >= right || top >= bottom) return [rect];
-  return [
-    { ...rect, h: top - rect.y },
-    { ...rect, y: bottom, h: rect.y + rect.h - bottom },
-    { x: rect.x, y: top, w: left - rect.x, h: bottom - top },
-    { x: right, y: top, w: rect.x + rect.w - right, h: bottom - top },
-  ].filter(({ w, h }) => w > 0 && h > 0);
-}
 
 /** A control is painted as a centered round light, smaller than the square that takes the press. */
 const LIGHT_SIZE = 12;
@@ -61,40 +39,7 @@ function showsLight(parts: Box[], button: Box): boolean {
   });
 }
 
-const desktop = desktopStrategy();
-const STRATEGIES = {
-  desktop: {
-    ...desktop,
-    layout(input: Parameters<typeof desktop.layout>[0]) {
-      const result = desktop.layout(input);
-      const { w, h } = input.container;
-      return {
-        ...result,
-        affordances: result.affordances.filter(({ childId, kind, rect }) => {
-          const x = Math.max(0, rect.x);
-          const y = Math.max(0, rect.y);
-          const visible = {
-            x,
-            y,
-            w: Math.min(w, rect.x + rect.w) - x,
-            h: Math.min(h, rect.y + rect.h) - y,
-          };
-          if (visible.w <= 0 || visible.h <= 0) return false;
-          let uncovered: Box[] = [visible];
-          const shows = () => kind !== 'click' || showsLight(uncovered, rect);
-          const owner = childId === undefined ? undefined : result.placements.get(childId);
-          if (!owner) return shows();
-          for (const window of result.placements.values()) {
-            if (window.z <= owner.z) continue;
-            uncovered = uncovered.flatMap((part) => subtractWindow(part, window));
-            if (uncovered.length === 0) return false;
-          }
-          return shows();
-        }),
-      };
-    },
-  } as never,
-};
+const STRATEGIES = { desktop: uncoveredDesktopStrategy(showsLight) as never };
 const ZONE = asNodeId('controls-desktop');
 const BAR = 26;
 
@@ -202,6 +147,15 @@ function chrome(controls: DesktopControl[], side: Args['side']): ChromeMap {
   };
 }
 
+function windowHasFocus(root: HTMLElement, id: NodeId): boolean {
+  const active = activeElementFor(root);
+  const pane = closestInComposedTree(active, `[data-node="${id}"]`);
+  if (root.contains(pane)) return true;
+  const control = closestInComposedTree(active, '[data-affordance-hit]');
+  const hit = control?.getAttribute('data-affordance-hit');
+  return Boolean(root.contains(control) && hit?.startsWith('desktop:') && hit.endsWith(`:${id}`));
+}
+
 function ControlsDesktop(args: Args) {
   const store = useControlsStore(args);
   const [hidden, setHidden] = useState<NodeId[]>([]);
@@ -229,8 +183,7 @@ function ControlsDesktop(args: Args) {
         setConfirming(id);
       } else {
         const root = desktop.current;
-        const active = root?.ownerDocument.activeElement;
-        if (active?.getAttribute('data-affordance-hit') === `desktop:close:${id}`) {
+        if (root && windowHasFocus(root, id)) {
           moveFocus.current = { id, target: 'reopen' };
         }
         if (action === 'hide') {
@@ -269,7 +222,7 @@ function ControlsDesktop(args: Args) {
           ? root?.querySelector<HTMLElement>(`[data-affordance-hit="desktop:drag:${handoff.id}"]`)
           : undefined);
       if (!control) return false;
-      control.focus({ preventScroll: true });
+      control.focus({ preventScroll: handoff?.target !== 'close' });
       return true;
     }
     if (focusTarget()) return;
@@ -309,12 +262,13 @@ function ControlsDesktop(args: Args) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div ref={desktop} tabIndex={-1}>
+        <div ref={desktop} tabIndex={-1} onKeyDownCapture={raiseOnMoveKey(store)}>
           <div className="desktop-scroller stoplights-viewport" style={LIGHT_STYLE}>
             <Container
               parentId={ZONE}
               chrome={map}
               viewport={{ w: 480, h: 360 }}
+              settleMs={0}
               className="desktop-surface"
               affordances
             />
@@ -354,10 +308,7 @@ function ControlsDesktop(args: Args) {
                 type="button"
                 data-testid={`reopen-${id}`}
                 onClick={(event) =>
-                  reopen(
-                    id,
-                    event.currentTarget.ownerDocument.activeElement === event.currentTarget,
-                  )
+                  reopen(id, activeElementFor(event.currentTarget) === event.currentTarget)
                 }
               >
                 Reopen {id}

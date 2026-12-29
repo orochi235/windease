@@ -2,6 +2,7 @@ import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import type { TrialTruth } from '../../store/view.js';
 import { trace } from '../../trace.js';
+import { isStoreOrderCommit } from '../controlledOrder.js';
 import { orderIndexOfSeam } from '../seamIndex.js';
 import { acceptTrialOf } from './accept/trial.js';
 import type { DropCandidate, DropWorld } from './types.js';
@@ -31,8 +32,17 @@ export function landingPreviewFor(
     container?.allowsPinning && store.truth.getPinnedIndex(id) !== null;
   const published = store.published.getNode(targetId)?.container?.childOrder;
   const synchronized = published === order;
-  // Same-parent reorders do not run arrival hooks.
-  if (local && synchronized && !pinned(dragging) && !order.some(pinned)) return drop;
+  // Same-parent reorders run no arrival hooks, so without a pin, or a host commit
+  // that writes an order of its own, the drop lands where it was asked to.
+  const commit = world.orderControls.get(targetId);
+  if (
+    local &&
+    synchronized &&
+    !(commit && isStoreOrderCommit(commit)) &&
+    !pinned(dragging) &&
+    !order.some(pinned)
+  )
+    return drop;
   const outcome = landingOutcome(world, dragging, drop);
   if (!outcome) return drop;
   const { reader: landing, touched } = outcome;

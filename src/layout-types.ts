@@ -75,9 +75,20 @@ export interface LayoutCell {
   priority?: number;
   /** In a compact grid, place this drop immediately before the named child in the same row. */
   before?: string;
-  /** Insert into child order immediately before this flowed pane, without reserving a cell. */
-  flowBefore?: string;
+  flowBefore?: never;
 }
+
+/** A grid drop either reserves a cell or inserts before a flowed child. */
+export type LayoutDropCell =
+  | LayoutCell
+  | {
+      col: number;
+      row: number;
+      /** Insert before this flowed pane without reserving a cell. */
+      flowBefore: ItemId;
+      priority?: never;
+      before?: never;
+    };
 
 /** A child's placement in one parent, as {@link LayoutItem.placement} carries it. */
 export interface LayoutPlacement {
@@ -90,6 +101,8 @@ export interface LayoutPlacement {
 }
 
 export interface LayoutItem {
+  /** The source node’s kind, when projected from a store. */
+  kind?: string;
   id: ItemId;
   hints?: {
     minSize?: Size;
@@ -172,9 +185,17 @@ export interface LayoutNode {
   activity: Record<string, unknown>;
 }
 
-/** Strategies by `container.strategyId`. Lives here rather than in the React
- *  layer because `ContainerHost` resolves strategies with no binding present. */
-export type StrategyRegistry = ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
+/** A registered strategy must seed its state or accept an unseeded layout. */
+export type StrategyRegistryEntry =
+  | (LayoutStrategy<unknown> & {
+      initialState: NonNullable<LayoutStrategy<unknown>['initialState']>;
+    })
+  | (LayoutStrategy<unknown> & {
+      layout: (input: Parameters<LayoutStrategy<undefined>['layout']>[0]) => LayoutResult;
+    });
+
+/** Strategies by `container.strategyId`, available to headless and React hosts. */
+export type StrategyRegistry = ReadonlyMap<string, StrategyRegistryEntry>;
 
 /**
  * The affordance kinds the shipped React layer knows how to render and drive.
@@ -288,9 +309,9 @@ export interface Affordance<TMeta = unknown> {
   current?: 'page';
   meta?: TMeta;
   /**
-   * The single child whose stored `placement.size` this affordance mutates
-   * via `dispatchAffordance`. Present only on single-child resize
-   * affordances (strip/stack); gutters have no one child to name.
+   * The child associated with this affordance, when it has one. For a paired
+   * strip seam this identifies the leading child. Desktop controls identify
+   * their target pane. Use `affects` to identify the panes affected by a drag.
    */
   childId?: NodeId | string;
   /**
@@ -339,7 +360,7 @@ export interface Affordance<TMeta = unknown> {
      * one press is one meaningful increment rather than 8 of something.
      */
     step?: number;
-    /** Layout pixels per increment for a pointer drag measured from its press. */
+    /** Layout pixels per increment when snapping a pointer drag relative to its press. */
     pointerStep?: number;
   };
   /**
@@ -367,16 +388,15 @@ export interface Affordance<TMeta = unknown> {
 }
 
 /**
- * Optional "preview" hint passed into `LayoutStrategy.layout()` when the host
- * (e.g. `<Container>`) is showing a live drop preview. The strategy should lay
- * out as if `insertId` were inserted at `insertIndex`, or appended when the
- * index is omitted. Cursor is in container-relative coordinates and passed
- * to the strategy. To insert at a seam under the cursor, use
- * `insertionIndexByMidpoint` or `resolveDropIntent` to choose the index first.
+ * A live drop preview passed to `LayoutStrategy.layout()`. For an insert or
+ * reorder, the host supplies the prospective row, with `insertId` already in
+ * its destination slot. Lay out `items` as given and use `insertId` to recognize
+ * the dragged pane and mark `result.isPreview`. Direct callers must first
+ * splice the incoming or reordered pane into `items`.
  *
- * For a reorder preview, the host passes `layout()` the children already in
- * the prospective order. Direct callers of `layout()` must also splice the
- * reorder into `items` before passing the preview.
+ * The cursor is container-relative. Callers can choose an insertion seam with
+ * `insertionIndexByMidpoint` or `resolveDropIntent`. Split previews use `split`
+ * to describe what replaces the target slot.
  */
 export interface LayoutPreview {
   insertId: string;
@@ -384,7 +404,11 @@ export interface LayoutPreview {
   insertIndex?: number;
   /** Full child order, when preserving pinned slots rearranges other children. */
   insertOrder?: readonly string[];
-  /** Layout data for an incoming child, without its old parent's grid cell. */
+  /**
+   * Fallback data for a direct call that left the incoming pane out of `items`.
+   * Grid, page, floating, and desktop can use it. Custom strategies can rely
+   * on the prospective row instead.
+   */
   insertItem?: LayoutItem;
   /** Whether the child already belonged to this container before splicing. */
   reorder?: boolean;
@@ -394,7 +418,7 @@ export interface LayoutPreview {
    * A pane arriving from another parent joins the end of `childOrder` whatever
    * `insertIndex` says, unless the cell carries `flowBefore`, which sets its position.
    */
-  cell?: LayoutCell;
+  cell?: LayoutDropCell;
   /** @internal The source's previous cell for a rejected local cell preview. */
   originalCell?: LayoutCell | null;
   /** @internal The row already holds an admitted drop and needs no further admission. */
@@ -551,6 +575,8 @@ export interface LayoutEvent {
     edgeGrabOffset?: LayoutPoint;
     /** Pointer position as a fraction of the dragged child's initial rect. */
     grabRatio?: { x: number; y: number };
+    /** Vertical fraction of the handle at press time, for a handle that moves its pane. */
+    handleGrabRatioY?: number;
   };
   /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
   layoutPointer?: LayoutPoint;
@@ -618,6 +644,15 @@ export interface LayoutLimits {
   max?: Partial<Size>;
 }
 
+/** The row as laid out before a child leaves its slot. */
+export interface DepartureLayout {
+  items: LayoutItem[];
+  container: Size;
+  options: Record<string, unknown>;
+  pointer?: LayoutPoint;
+  hidden?: HiddenItem[];
+}
+
 /** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
 export interface LayoutStrategyHooks<TState = void, TId extends string = string, TMeta = unknown> {
   name: string;
@@ -653,6 +688,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     container?: Size;
     /** The pointer used by the matching full layout, if any. */
     pointer?: LayoutPoint;
+    /** The hidden children the matching full layout is given, if any. */
+    hidden?: HiddenItem[];
   }): readonly TId[] | undefined;
   /**
    * The least and most this container can measure with its children inside their
@@ -674,11 +711,11 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     state: TState;
     options: Record<string, unknown>;
     /**
-     * When set, the strategy should lay out as if `preview.insertId` were
-     * inserted at `preview.insertIndex`, or appended when the index is
-     * omitted. The strategy MAY ignore this and return the regular
-     * layout — the host falls back gracefully. When honored, set
-     * `result.isPreview = true`.
+     * For inserts and reorders, `items` already contains `preview.insertId`
+     * in its prospective slot. Lay out the supplied row and use the ID to
+     * recognize the preview pane. Direct callers must prepare the row first.
+     * For splits, see `preview.split`. Set `result.isPreview = true` when the
+     * preview is honored. Strategies may return the regular layout instead.
      */
     preview?: LayoutPreview;
     /**
@@ -706,6 +743,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
       container: Size;
       options: Record<string, unknown>;
       items: LayoutItem[];
+      hidden?: HiddenItem[];
       /** The currently rendered affordance, when dispatched through a host. */
       affordance?: Affordance<TMeta>;
     },
@@ -736,7 +774,13 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   command?(
     state: TState,
     cmd: StrategyCommand,
-    context: { container: Size; options: Record<string, unknown>; items: LayoutItem[] },
+    context: {
+      container: Size;
+      options: Record<string, unknown>;
+      items: LayoutItem[];
+      pointer?: LayoutPoint | undefined;
+      hidden?: HiddenItem[];
+    },
   ): TState;
   /**
    * Called by `ContainerHost` with the children that just arrived from another
@@ -755,10 +799,12 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     container: Size | null;
     options: Record<string, unknown>;
     items: LayoutItem[];
+    pointer?: LayoutPoint | undefined;
+    hidden?: HiddenItem[];
   }): TState;
   /** Drop state belonging to a child that left the container structurally.
    * Visibility changes keep its state. Runs synchronously while a host is attached. */
-  depart?(id: TId, state: TState): TState;
+  depart?(id: ItemId, state: TState, context?: DepartureLayout): TState;
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every
@@ -768,10 +814,10 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * ids in its state or config needs this; without it they go stale.
    */
   renameChild?(input: {
-    from: TId;
-    to: TId;
+    from: ItemId;
+    to: ItemId;
     /** Whether a saved ID still belongs to this container, including hidden children. */
-    hasChild?: (id: TId) => boolean;
+    hasChild?: (id: ItemId) => boolean;
     items: LayoutItem[];
     state: TState;
     options: Record<string, unknown>;
@@ -786,7 +832,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   canAccept?(
     items: LayoutItem[],
     options: Record<string, unknown>,
-    context?: { state?: TState | undefined; sourceId?: TId; reorder?: boolean },
+    context?: { state?: TState | undefined; sourceId?: ItemId; reorder?: boolean },
   ): boolean;
   /**
    * Optional override for directional keyboard navigation within this
@@ -798,9 +844,15 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    */
   navigate?(input: {
     items: LayoutItem[];
-    from: TId;
+    from: ItemId;
     direction: 'left' | 'right' | 'up' | 'down';
     options: Record<string, unknown>;
+    /** The viewport, when the navigating host has measured it. */
+    container?: Size;
+    /** The container's stored layout state, when available. */
+    state?: TState | undefined;
+    /** The layout pointer in the container's frame, when tracked. */
+    pointer?: LayoutPoint;
   }): TId | null | undefined;
   /**
    * The grid cell under `point`, in the container's layout pixels, for a
@@ -820,7 +872,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     insertItem?: LayoutItem;
     /** The container's persisted state, or its strategy's initial state. */
     state?: TState | undefined;
-  }): LayoutCell | null | undefined;
+  }): LayoutDropCell | null | undefined;
   /**
    * Present on a strategy that places children free of any tiling — floating,
    * desktop. A stack's `tear: 'float'` looks for it on an ancestor, and
@@ -847,7 +899,9 @@ export interface FloatHook<TState = unknown> {
    *  strategy that keeps positions there. Pure. */
   place(input: {
     id: string;
-    at: { x: number; y: number };
+    at: LayoutPoint;
+    /** Destination layout pointer in the same frame as `at`. */
+    pointer?: LayoutPoint;
     /** Preferred extent supplied by a sized tear, available to deformation wrappers. */
     size?: Size;
     state: TState;
