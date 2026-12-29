@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { DragEngine } from './dnd/DragEngine/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
 import { bindAnnouncer } from './focus/announcer.js';
 import { HistoryController } from './history.js';
@@ -1777,6 +1778,38 @@ describe('v4 → v5 split migration', () => {
     expect(stripStrategy.canAccept?.([{ id: 'a' }, { id: 'b' }, { id: 'new' }], options)).toBe(
       false,
     );
+  });
+
+  it('refuses an incoming pane while a strict split retains room for a hidden pane', () => {
+    const snap = v4WithSplit();
+    const container = snap.nodes[0]!.container!;
+    Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+    Object.assign(container.config, { recursive: false, accepts: { kinds: ['panel'] } });
+    snap.nodes[3]!.lifecycle = 'hidden';
+    const store = deserialize(snap);
+    const root = asNodeId('z');
+    const outside = asNodeId('outside');
+    const incoming = asNodeId('incoming');
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: incoming, parentId: outside, kind: 'panel' }));
+    store.showNode(incoming);
+
+    const hover = (source: typeof incoming) => {
+      const engine = new DragEngine(store, { getStrategy: () => stripStrategy });
+      engine.addDropTarget(root, { bounds: () => ({ x: 0, y: 0, z: 0, w: 600, h: 200 }) });
+      expect(engine.tryBegin(source)).toBe(true);
+      engine.updateHoverByPoint(300, 100);
+      return engine.state()?.hover?.accepted;
+    };
+    expect(hover(incoming)).toBe(false);
+    expect(hover(asNodeId('b'))).toBe(true);
+    expect(store.getContainerView(root)?.config).toMatchObject({ accepts: { kinds: ['panel'], max: 2 } });
+
+    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 600, h: 200 });
+    store.showNode(asNodeId('c'));
+    expect([...host.layout().placements.keys()]).toEqual(['a', 'b', 'c']);
+    host.destroy();
   });
 
   it('retains capacity for every saved pane when flattening a strict legacy split', () => {

@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Migrated strict splits reserve room for saved hidden panes while refusing incoming drops into a full pair.
+
 - Migrating legacy splits keeps omitted siblings in saved order where the split branches allow it, preserving direct pins.
 
 - A lone pane in a migrated legacy split fills the split axis as it did before migration.

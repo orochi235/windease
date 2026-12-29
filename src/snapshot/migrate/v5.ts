@@ -69,12 +69,20 @@ function stripConfigFor(
   gap: number,
   strict: boolean,
   savedCount = 2,
+  shared: Record<string, unknown> = {},
 ): Record<string, unknown> {
+  const { accepts } = shared;
+  const admission = isRecord(accepts) ? accepts : {};
+  const capAdmission = strict && savedCount > 2 && accepts !== false && accepts !== 'tear';
   return {
+    ...shared,
     axis: direction === 'horizontal' ? 'x' : 'y',
     fill: true,
     gap,
     ...(strict ? { maxItems: Math.max(2, savedCount) } : {}),
+    ...(capAdmission
+      ? { accepts: { ...admission, max: typeof admission.max === 'number' && admission.max < 2 ? admission.max : 2 } }
+      : {}),
   };
 }
 
@@ -237,10 +245,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         savedChildren,
         visible.length === 2 ? [visible[0], visible[1]] : undefined,
       );
-      container.config = {
-        ...shared,
-        ...stripConfigFor(defaultDirection, gap, strict, savedChildren.length),
-      };
+      container.config = stripConfigFor(defaultDirection, gap, strict, savedChildren.length, shared);
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
     };
 
@@ -254,10 +259,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       continue;
     }
     const { state, omitted } = resolved;
-    container.config = {
-      ...shared,
-      ...stripConfigFor(state.direction, gap, strict, 2 + omitted.length),
-    };
+    container.config = stripConfigFor(state.direction, gap, strict, 2 + omitted.length, shared);
 
     const mintId = (path: number[]): string => {
       let candidate = `${sn.id}:s${path.join('')}`;

@@ -3756,8 +3756,8 @@ not today's `stackStrategy`.
   its `SplitNode` tree becomes real nested strip groups. Pane *ratios* do not
   survive — strip derives extents from `placement.size` and hints, and a ratio
   has no equivalent — so a migrated layout comes back evenly divided.
-  A strict split becomes a strip capped at two panes with no minimum, with a
-  higher cap when needed to preserve already-saved panes in a flat layout.
+  A strict split becomes a strip with no minimum and room to render every
+  saved pane. Drops that add a pane to a full pair are refused.
 - **Migrating `stackStrategy` requires the `fill: true`.** Strip's default is
   off, which sizes a child with no `preferredSize` to zero. That difference
   between the two strategies is why they were folded together.
