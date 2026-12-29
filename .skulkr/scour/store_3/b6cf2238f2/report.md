@@ -1,11 +1,11 @@
 # store_3: saturation
 
-Repeated blind reviews of the area `store_3` (5 files, 1085 lines) at the frozen commit
+Repeated blind reviews of the area `store_3` (8 files, 1085 lines) at the frozen commit
 `b6cf2238f2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D157 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.74. `skulkr scour report store_3` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D174 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report store_3` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -57,6 +57,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  40 | codex  |        2 |   0 |      106 |  62 |  22 |      191.2 |   85.2 |    29.1% | $0.47 |    $0.19 |     2.1 |
 |  41 | codex  |        4 |   0 |      106 |  60 |  23 |      182.4 |   76.4 |    27.6% | $0.49 |    $0.19 |     2.7 |
 |  42 | codex  |        3 |   0 |      106 |  59 |  23 |      179.9 |   73.9 |    26.8% | $0.54 |    $0.20 |     3.3 |
+|  43 | codex  |        5 |   5 |      111 |  64 |  23 |      198.0 |   87.0 |    28.5% | $0.56 |    $0.19 |     2.8 |
+|  44 | codex  |        5 |   4 |      115 |  67 |  24 |      206.4 |   91.4 |    29.2% | $0.87 |    $0.19 |     5.3 |
+|  45 | codex  |        3 |   2 |      117 |  69 |  23 |      218.2 |  101.2 |    29.7% | $0.60 |    $0.19 |     3.6 |
+|  46 | codex  |        4 |   1 |      118 |  68 |  25 |      208.5 |   90.5 |    28.7% | $0.59 |    $0.20 |     3.0 |
+|  47 | codex  |        3 |   2 |      120 |  70 |  25 |      215.9 |   95.9 |    29.2% | $0.71 |    $0.20 |     3.4 |
 
 ## Estimates
 
@@ -65,8 +70,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         8 |        9 |        9.4 |    0.4 |     6.1% |       – |
-| all sources | Chao2     |        46 |      117 |       42.0 |   69.3 |    25.6% |       – |
+| codex       | Chao2     |         5 |       14 |       38.2 |   24.2 |    50.4% |       – |
+| all sources | Chao2     |        54 |      150 |       47.0 |   97.1 |    26.8% |       – |
 
 ## Defects
 
@@ -236,3 +241,28 @@ Each source's column counts the occasions that found the defect.
 | D160 | A headless floating replacement inherits the default position instead of the rendered one                                                               | src/store/replace-slot.ts:155 (captureRow)                                              |    38 |     1 | medium   |
 | D161 | A cached replacement trial misses new headless content measurements                                                                                     | src/store/replace-slot.ts:147 (captureRow)                                              |    38 |     2 | medium   |
 | D162 | A replacement node's pending status can report the removed node's lifecycle transition                                                                  | src/store/transaction.ts:216 (tell)                                                     |    39 |     1 | low      |
+| D163 | Moving a pane can leave stale focus memory or erase another pane's memory                                                                               | src/store.ts:863 (settle)                                                               |     – |     0 | medium   |
+| D164 | A refused move can leave its source transit stuck in the claiming state                                                                                 | src/store/move/transit.ts:25 (releaseForMove)                                           |     – |     0 | low      |
+| D165 | Stack fallback can select a tab that its host excludes                                                                                                  | src/store/move/settle.ts:217 (fallback)                                                 |     – |     0 | medium   |
+| D166 | Automatic unsplit can throw after the triggering move has committed                                                                                     | src/store/move/settle.ts:116 (coalesceParent)                                           |     – |     0 | medium   |
+| D167 | A stack wrapped by floating loses its configured departure fallback                                                                                     | src/store/move/settle.ts:214 (fallback)                                                 |     – |     0 | medium   |
+| D168 | A pane destroyed during release still moves and claims its destination                                                                                  | src/store/move/transit.ts:23 (releaseForMove)                                           |     – |     0 | medium   |
+| D169 | A release listener can enter claiming before the move updates parent links                                                                              | src/store/move/transit.ts:19 (releaseForMove)                                           |     – |     0 | medium   |
+| D170 | A destination lock applied during release is ignored by the move                                                                                        | src/store/move/transit.ts:23 (releaseForMove)                                           |     – |     0 | medium   |
+| D171 | The arrival placement type admits a reserved pin that every move rejects                                                                                | src/store/options.ts:24 (MoveOptions.arrivalPlacement)                                  |     – |     0 | low      |
+| D172 | Deferred auto-unsplit can promote a newly mounted pane after removal left the split with no survivor                                                    | src/store/move/settle.ts:99 (coalesceParent)                                            |     – |     0 | medium   |
+| D173 | Cancelling a turn with another hint edit suppresses the turn's frame event                                                                              | src/store/patches.ts:125 (setHints)                                                     |     – |     0 | low      |
+| D174 | Stack fallback can mistake a tab on the new page for the tab that departed                                                                              | src/store/move/settle.ts:219 (departureSelection)                                       |    43 |     5 | medium   |
+| D175 | Auto-unsplit can suppress an ancestor's own auto-unsplit after a landing hook removes a sibling                                                         | src/store/move/settle.ts:110 (coalesceParent)                                           |    43 |     2 | medium   |
+| D176 | A tab returned by its departure hook still loses selection                                                                                              | src/store/move/settle.ts:190 (fallback)                                                 |    43 |     1 | low      |
+| D177 | Slot restoration can pin a freshly registered node that reused the survivor's ID                                                                        | src/store/replace-slot.ts:116 (captureSlot.restore)                                     |    43 |     2 | medium   |
+| D178 | A landing trial stays cached when another view changes which residents it shows                                                                         | src/store/participants.ts:121 (landOn)                                                  |    43 |     1 | medium   |
+| D179 | Moving a child out of a CSS flow container still runs the old strategy                                                                                  | src/store/participants.ts:104 (departFrom)                                              |    44 |     1 | medium   |
+| D180 | An auto-prune cascade can strand a container emptied after a departure hook reparents its child                                                         | src/store/move/settle.ts:35 (settle)                                                    |    44 |     1 | medium   |
+| D181 | Replacement trials can reuse a floating slot captured at an old pointer position                                                                        | src/store/replace-slot.ts:210 (captureRow)                                              |    44 |     1 | low      |
+| D182 | A slot replacement omits the hidden outgoing child from renameChild                                                                                     | src/store/replace-slot.ts:277 (captureRow)                                              |    44 |     1 | low      |
+| D183 | Suspending every lock still leaves automatic coalescing blocked by locks                                                                                | src/store/move/settle.ts:95 (coalesceParent)                                            |    45 |     1 | medium   |
+| D184 | An unmeasured second host can turn an inherited desktop cascade position into an overlap                                                                | src/store/replace-slot.ts:214 (captureRow)                                              |    45 |     1 | medium   |
+| D185 | Settling an old source can dissolve a newly registered group that reuses the same ID                                                                    | src/store/move/settle.ts:39 (settle)                                                    |    46 |     1 | medium   |
+| D186 | Replacing a child ignores a strategy's explicit state reset                                                                                             | src/store/replace-slot.ts:193 (renamedChild)                                            |    47 |     1 | low      |
+| D187 | A filtered second host can move a split desktop window to the wrong cascade slot                                                                        | src/store/replace-slot.ts:210 (captureRow)                                              |    47 |     1 | medium   |

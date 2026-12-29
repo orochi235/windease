@@ -8,16 +8,16 @@ import {
 } from '../focus/strategy-visibility.js';
 import { claimStrategySize, rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
-import type { FloatHook, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import type { FloatHook, HiddenItem, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
-import { strategyOptions } from '../same-config.js';
+import { sameConfig, strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
-import { floatLayoutContext } from '../tear/hosts.js';
+import { floatLayoutContext, floatViewport } from '../tear/hosts.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureContainerStrategy } from './container.js';
-import { replaceContainer, requireNode, type StoreCore } from './core.js';
+import { isSameRecord, isStillIn, replaceContainer, requireNode, type StoreCore } from './core.js';
 import { arrange } from './move/order.js';
 import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
@@ -75,7 +75,7 @@ export function captureSlot(
     : replacementSizingHints(store, node, opts.strict, {
         natural: (row?.items.find(({ id }) => id === outgoing) ?? row?.itemOf(node))?.natural,
         size: () => {
-          const viewport = readTrialSize(store, () => focusLayoutInputs(store, parent).viewport);
+          const viewport = row?.viewport();
           if (!row || !viewport) return undefined;
           return row.strategy.layout(row.inputAt(viewport, row.state())).placements.get(outgoing);
         },
@@ -88,6 +88,9 @@ export function captureSlot(
     store.patchPlacement(incoming, patch, { force: true });
   };
 
+  // The slot is this record's: a hook can remove it and register another under its ID, or replace
+  // the parent. A new wrapper is registered by the time the slot is transferred to it.
+  let heir = survivor;
   let renamedState = false;
   let unstored: ReturnType<NonNullable<typeof float>['place']>;
 
@@ -97,32 +100,36 @@ export function captureSlot(
     placement,
     hints: size ? { ...hints, preferredSize: size } : hints,
     transfer() {
+      heir ??= c.nodes.get(incoming);
       const recent = c.nodes.get(parentId)?.container?.recentIds;
       if (recent?.includes(outgoing)) {
         const recentIds = recent.map((id) => (id === outgoing ? incoming : id));
         replaceContainer(c, parentId, (cap) => ({ ...cap, recentIds }));
       }
       if (!row?.isCurrent()) return;
-      const { state, options } = row.rename();
-      renamedState = state !== undefined;
-      const placed = state === undefined ? float?.place() : undefined;
+      const renamed = row.rename();
+      const { options } = renamed;
+      renamedState = 'state' in renamed;
+      const placed = renamedState ? undefined : float?.place();
       if (placed?.implicitAt) unstored = placed;
       else if (placed && Object.keys(placed.placement).length > 0) {
         writePlaced(placed.placement);
       }
-      const next = state === undefined ? placed?.state : state;
-      if (next !== undefined && next !== store.truth.getContainerState(parentId)) {
+      const next = renamedState ? renamed.state : placed?.state;
+      const writesState = renamedState || next !== undefined;
+      if (writesState && next !== store.truth.getContainerState(parentId)) {
         store.setContainerState(parentId, next, { force: true });
       }
       if (options) store.updateContainerConfig(parentId, options, { force: true });
       trace('store', `replace slot: ${outgoing} → ${incoming} in ${parentId}@${at}`, {
-        state: next !== undefined,
+        state: writesState,
         config: options ? Object.keys(options) : [],
       });
     },
     restore(promoted) {
       const live = c.nodes.get(parentId)?.container;
-      if (!live || c.nodes.get(incoming)?.membership?.parentId !== parentId) return;
+      if (!live || !isSameRecord(c, parentId, parent.lifecycle)) return;
+      if (!heir || !isStillIn(c, heir, parentId)) return;
       const slot = live.allowsPinning ? pinned : null;
       const predecessors = order
         .slice(0, at)
@@ -151,6 +158,8 @@ export interface CapturedRow {
   strategy: AnyStrategy;
   /** Set when the parent floats children. */
   float: { hook: FloatHook; viewport: Size | undefined } | undefined;
+  /** The extent its layout is handed, unknown until something measures it. */
+  viewport(): Size | null | undefined;
   items: LayoutItem[];
   /** A child the row leaves out, such as a hidden one, as its layout would read it. */
   itemOf(child: Node): LayoutItem;
@@ -173,12 +182,14 @@ export interface CapturedRow {
 /**
  * What `strategy` keeps about a container's children once `to` has taken
  * `from`'s slot. Each part is absent when renaming left it alone, so a caller
- * writes, or projects, only what changed.
+ * writes, or projects, only what changed: a `state` there but undefined resets it.
  */
 function renamedChild(
   strategy: AnyStrategy,
   {
     childOrder,
+    row,
+    outgoing,
     state: before,
     ...input
   }: {
@@ -186,20 +197,53 @@ function renamedChild(
     to: NodeId;
     /** The container's children before the replacement, hidden ones included. */
     childOrder: readonly NodeId[];
-    items: LayoutItem[];
+    /** What its layout is handed of them. */
+    row: { items: LayoutItem[]; hidden: HiddenItem[] };
+    /** `from` as its layout would read it, for a row that leaves it out. */
+    outgoing(): LayoutItem;
     /** Persisted state, or what the strategy seeds without it. */
     state: unknown;
     options: Record<string, unknown>;
   },
 ): { state?: unknown; options?: Record<string, unknown> } {
-  const renamed = strategy.renameChild?.({
+  if (!strategy.renameChild) return {};
+  const { items, hidden } = withOutgoing(row, input.from, childOrder, outgoing);
+  const renamed = strategy.renameChild({
     ...input,
+    items,
+    ...(hidden.length > 0 ? { hidden } : {}),
     hasChild: (id) => childOrder.includes(id as NodeId),
     state: before,
   });
   return {
-    ...(renamed?.state !== undefined && renamed.state !== before ? { state: renamed.state } : {}),
+    ...(renamed && 'state' in renamed && renamed.state !== before ? { state: renamed.state } : {}),
     ...(renamed?.options ? { options: renamed.options } : {}),
+  };
+}
+
+/** `row` with `from` in its slot, though it is hidden or its host leaves it out. */
+function withOutgoing(
+  row: { items: LayoutItem[]; hidden: HiddenItem[] },
+  from: NodeId,
+  childOrder: readonly NodeId[],
+  outgoing: () => LayoutItem,
+): { items: LayoutItem[]; hidden: HiddenItem[] } {
+  if (row.items.some(({ id }) => id === from)) return row;
+  const following = new Set<string>(childOrder.slice(childOrder.indexOf(from) + 1));
+  const next = row.items.findIndex(({ id }) => following.has(id));
+  const at = next < 0 ? row.items.length : next;
+  const item = outgoing();
+  const { placement } = item;
+  const own: HiddenItem = { id: from, before: at, ...(placement ? { placement } : {}) };
+  const later = (id: string) => following.has(id);
+  const others = row.hidden.filter(({ id }) => id !== from);
+  return {
+    items: [...row.items.slice(0, at), item, ...row.items.slice(at)],
+    hidden: [
+      ...others.filter(({ id }) => !later(id)),
+      own,
+      ...others.filter(({ id }) => later(id)).map((h) => ({ ...h, before: h.before + 1 })),
+    ],
   };
 }
 
@@ -215,12 +259,25 @@ export function captureRow(
   lookup?: Pick<StrategyLookup, 'supplied'>,
 ): CapturedRow | undefined {
   const { store } = view;
+  const outgoing = view.getNode(from);
+  if (!outgoing) return undefined;
   // Promotion of an existing pane inherits rendered sizing only from a known float layout.
   const includeBuiltIn = view.getNode(to) === undefined;
   const float = floatContext(view, from, includeBuiltIn);
   const strategy = float?.strategy ?? containerStrategy(store, parent, lookup);
   if (!strategy) return undefined;
+  // One view answers for all of it: two can filter, measure and hover the container differently.
   const ctx = floatLayoutContext(store, parent, strategy);
+  // Noted only where a layout is run, so a drag over a strategy never asked keeps its trial.
+  const input = (
+    row: Parameters<typeof layoutInput>[0],
+    rest: Parameters<typeof layoutInput<unknown>>[2],
+  ) => {
+    recordTrialInput(store, () =>
+      sameConfig(floatLayoutContext(store, parent, strategy).pointer, ctx.pointer),
+    );
+    return layoutInput(row, ctx, rest);
+  };
   const stored = view.getContainerState(parent.id);
   const readDrawn = () => {
     const inputs = focusLayoutInputs(store, parent);
@@ -247,12 +304,13 @@ export function captureRow(
   return {
     strategy,
     float: float?.strategy.float && { hook: float.strategy.float, viewport },
+    viewport: () => readTrialSize(store, () => floatViewport(store, parent, strategy)),
     items,
     itemOf: (child) => layoutItem(view, child, ctx, { readNatural }),
     inputAt(container, state, incumbent) {
       const hiddenIndex = incumbent ? row.hidden.findIndex(({ id }) => id === incumbent.id) : -1;
       if (!incumbent || hiddenIndex < 0) {
-        return layoutInput(row, ctx, { container, state, options: options() });
+        return input(row, { container, state, options: options() });
       }
       const { before } = row.hidden[hiddenIndex]!;
       const projected = [...items];
@@ -262,11 +320,14 @@ export function captureRow(
           ? []
           : [index > hiddenIndex ? { ...item, before: item.before + 1 } : item],
       );
-      return layoutInput({ items: projected, hidden }, ctx, {
-        container,
-        state,
-        options: options(),
-      });
+      return input(
+        { items: projected, hidden },
+        {
+          container,
+          state,
+          options: options(),
+        },
+      );
     },
     settledInput(container) {
       const settled = layoutRow(view, parent.id, ctx, { readNatural });
@@ -275,7 +336,7 @@ export function captureRow(
         items: settled.items,
         options: config,
       });
-      return layoutInput(settled, ctx, { container, state, options: config });
+      return input(settled, { container, state, options: config });
     },
     isCurrent: captureContainerStrategy(store, parent.id),
     state,
@@ -285,7 +346,8 @@ export function captureRow(
         from,
         to,
         childOrder: parent.container?.childOrder ?? [],
-        items,
+        row,
+        outgoing: () => layoutItem(view, outgoing, ctx, { readNatural }),
         state: state(),
         options: options(),
       });

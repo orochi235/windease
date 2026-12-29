@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { wraps } from './dnd/DragEngine/tree.js';
 import { dropStack } from './dnd/structuralDrop.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { readFloatSizeRecord } from './layout/float-size-record.js';
 import { FLOATING_DRAG_PREFIX, floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
@@ -485,6 +486,29 @@ describe('custom floating wrapper planning', () => {
       expect(trialInputsCurrent(store, trial.inputs)).toBe(false);
     },
   );
+
+  it('invalidates a captured layout, and nothing less, when the pointer moves', () => {
+    const store = setup();
+    const strategy = desktopStrategy() as LayoutStrategy<unknown>;
+    const strategyId = store.truth.getNode(root)!.container!.strategyId;
+    const host = new ContainerHost(store, root, new Map([[strategyId, strategy]]));
+    host.setViewport({ w: 400, h: 300 });
+    host.setPointer({ x: 10, y: 20 });
+    const parent = store.truth.getNode(root)!;
+    const capture = (lays: boolean) =>
+      captureTrialInputs(store, () => {
+        const row = captureRow(store.truth, parent, target, wrapper);
+        return lays ? row?.inputAt({ w: 400, h: 300 }, row.state()) : undefined;
+      }).inputs;
+    const [laid, unlaid] = [capture(true), capture(false)];
+
+    host.setPointer({ x: 10, y: 20 });
+    expect(trialInputsCurrent(store, laid)).toBe(true);
+    host.setPointer({ x: 11, y: 20 });
+    expect(trialInputsCurrent(store, laid)).toBe(false);
+    expect(trialInputsCurrent(store, unlaid)).toBe(true);
+    host.destroy();
+  });
 
   it('seeds the settled replacement row with its own child IDs', () => {
     const store = setup();

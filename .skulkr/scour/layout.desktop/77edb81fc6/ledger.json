@@ -320,6 +320,66 @@
    "at": "2026-12-18T22:41:42.049Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5857645,
+   "minutes": 3.3061833333333333,
+   "at": "2026-12-26T09:02:38.948Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.5051988000000001,
+   "minutes": 2.6614,
+   "at": "2026-12-26T09:05:23.405Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.7705266000000001,
+   "minutes": 4.208983333333333,
+   "at": "2026-12-26T09:09:41.203Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.45997090000000007,
+   "minutes": 2.623,
+   "at": "2026-12-26T09:12:20.464Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.6481745999999999,
+   "minutes": 3.7314,
+   "at": "2026-12-26T09:16:08.164Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2917,6 +2977,269 @@
      28
     ]
    }
+  },
+  {
+   "id": "D111",
+   "claim": "Iconifying a former strip fill pane makes it consume the icon strip's spare space",
+   "where": "src/layout/desktop/place.ts:76 (layers)",
+   "severity": "medium",
+   "scenario": "Move a pane with the documented placement.fill flag from a strip to a desktop using a strip as its icon layer. Minimize it with minimize: 'icon'. The projected icon retains fill, so the inner strip allocates its spare extent to the icon instead of sizing it from iconWidth or iconHeight like other minimized windows.",
+   "size": "line",
+   "cause": "projected icons retain the fill size override",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     31,
+     32,
+     33
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/place.ts"
+   ]
+  },
+  {
+   "id": "D112",
+   "claim": "A directly supplied incoming window is omitted from the desktop preview",
+   "where": "src/layout/desktop/layout.ts:71 (desktopGeometry)",
+   "severity": "medium",
+   "scenario": "Call the public layout hook with an empty desktop and a preview whose insertItem is a normal window with a 100 by 80 preferred size. The desktop lays out an empty window list and does not mark the result as a preview. The same arrival works when the caller splices it into items first, although insertItem is also part of the public preview input.",
+   "size": "function",
+   "cause": "direct arrivals are handled only for the icon layer",
+   "confidence": "sure",
+   "recurs": "D95",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     31,
+     32,
+     33
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ]
+  },
+  {
+   "id": "D113",
+   "claim": "The documented headless resize grip drifts when its handle changes thickness",
+   "where": "src/layout/desktop/dispatch.ts:202 (resizeWindow)",
+   "severity": "low",
+   "scenario": "Use the README's point and grabOffset protocol to drag the east edge of a 24 px wide window with title dragging and the default edge size. Starting at the handle center x=21, move to x=13, then to x=12. The first dispatch correctly leaves width 16, but that narrows the handle from 6 to 4 px and leaves its center at x=14. The second dispatch shrinks by 2 px instead of 1 px, losing the original edge grip. The React path supplies a separate edge offset.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "function",
+   "cause": "center-based resize fallback uses geometry that changes relative to the edge",
+   "confidence": "sure",
+   "recurs": "D109",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Resize can pull an edge out through the opposite side of the desktop",
+   "where": "src/layout/desktop/resize.ts:77 (edgeRange)",
+   "severity": "medium",
+   "scenario": "An unclamped 100px-wide window at x=-60 has its east edge at x=40. Drag the east handle left by 70px. The range lets the edge reach x=-30 and the entire window disappears to the left. The dragged edge should stop at x=0 under the documented border rule. The same missing opposite-side limit applies to the other three handles.",
+   "size": "function",
+   "cause": "resize ranges bound each edge against only one viewport border",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Minimizing and restoring can discard a window's saved clamped position",
+   "where": "src/layout/desktop/dispatch.ts:127 (holdMinimizedWindows)",
+   "severity": "medium",
+   "scenario": "A 100px-high window saved at y=270 opens in a 300px-high desktop with clamp 'all', so it draws at y=200. Minimize and restore it, then enlarge the viewport to 400px. It stays at y=200 because the shade's temporary position overwrote the saved coordinate. It should recover y=270 when that position fits, as it would without the minimize and restore.",
+   "size": "design",
+   "cause": "shade position hold overwrites the saved open-window coordinate",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "A single-window minimize can skip its placement callback",
+   "where": "src/layout/desktop/dispatch.ts:131 (holdMinimizedWindows)",
+   "severity": "medium",
+   "scenario": "Give the clamped window in a 300px-high desktop a saved y=270, a height of 100px, and an onPlacementChange handler. Click Minimize under clamp 'all'. Keeping the shade at the displayed y=200 adds a coordinate to the same window's patch, but the desktop marks that single patch atomic. The host refuses atomic proposals for controlled children, so the click neither changes the window nor calls its handler. The handler should receive the combined minimize and position proposal.",
+   "size": "line",
+   "cause": "an individual placement proposal is marked as a multi-write batch",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Nested desktop depth dispatch can lose a displayed icon",
+   "where": "src/layout/desktop/strategy.ts:145 (desktopStrategy dispatchAffordance)",
+   "severity": "low",
+   "scenario": "Use an inner desktop with Depth controls as the icon layer. A minimized pane with stored size.w=0, which a strip seam can write before the pane moves to the desktop, displays as a normal icon because the outer desktop strips its window size. Clicking its Depth control restores the raw zero width while computing the inner desktop's dispatch geometry. The pane disappears from that computation, and the click returns without changing rank even with another icon present. The click should use the icon geometry that produced the control.",
+   "size": "function",
+   "cause": "dispatch replaces projected placement with the original store placement",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A desktop accepts an ordinary grid pane that it cannot display",
+   "where": "src/layout/desktop/strategy.ts:208 (desktopStrategy)",
+   "severity": "medium",
+   "scenario": "Drag a visible grid pane with no placement.size, content measurement, or preferredSize into a desktop with a grid icon layer. The non-icon fast path accepts it, and the ordinary insert commit moves the pane without adding size. placeWindows then returns it as unplaced, so the pane vanishes after an accepted drop. The desktop should refuse a window it cannot show or supply a usable size during the drop.",
+   "size": "function",
+   "cause": "Window admission ignores the size required for placement",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A shaded fallback honors the proposed reorder but reports that it did not",
+   "where": "src/layout/desktop/layout.ts:111 (desktopGeometry)",
+   "severity": "low",
+   "scenario": "Use desktopStrategy(gridStrategy) with minimize 'icon' and inner maxItems 1. Put an explicit icon first so it takes the grid slot, then an open window and a minimized window that falls back to a shade. Call layout with a reorder preview and the shade spliced before the open window. The shade and window take their new cascade positions, but grid returns isPreview false because it could not place the minimized item. Desktop propagates false even though it drew the dragged item at its prospective position. A host using isPreview to decide whether to show the ghost treats that honored reorder as rejected.",
+   "size": "line",
+   "cause": "Window preview detection excludes all projected icons, including those placed as shades",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A nested icon desktop can zoom and rewrite the minimized window",
+   "where": "src/layout/desktop/layout.ts:142 (composeDesktop)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(desktopStrategy()) with minimize 'icon' and minimizable true. Give a window placement.controls ['minimize', 'zoom'], then minimize it. Its projected icon still has a scoped inner zoom button even though the icon layer's drag and resize handles are suppressed. Pressing it routes to the inner desktop, which writes viewport-sized placement.size, clears minimized, and moves the real window to (0, 0). The icon layer should leave the original window geometry to the outer desktop's controls.",
+   "size": "function",
+   "cause": "The projected-icon affordance filter misses click controls that resize",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Switching icon pages draws the previous page's minimized windows as shades",
+   "where": "src/layout/desktop/layout.ts:98 (desktopGeometry)",
+   "severity": "medium",
+   "scenario": "Wrap a paged icon strategy in a desktop with `minimize: 'icon'`. Put two sized minimized windows on different pages. The pager assigns each an icon slot and withholds the off-page one. Desktop treats the missing current-page rectangle as a capacity rejection, draws that window as a shade in the main desktop, and switches which shade is visible when the page changes. The pager's assigned but inactive icons should stay withheld.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "design",
+   "cause": "missing placement conflates capacity rejection with intentional withholding",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "A direct iconification preview omits the Restore control",
+   "where": "src/layout/desktop/layout.ts:95 (desktopGeometry)",
+   "severity": "low",
+   "scenario": "With a grid icon layer, `minimize: 'icon'`, and `minimizable: true`, preview an incoming minimized window supplied only as `preview.insertItem` over a free grid cell. The grid returns its icon rectangle, but the desktop's projected-icon set and Restore-control loop are built only from items already in the row. The preview icon lacks the Restore control that appears over the same cell after insertion.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "projected arrival is forwarded to layout only",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2972,7 +3295,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "e5a876531db35556af00c8e7e3496b7cd89c7450",
+ "reviewAt": "096210c7d9d2a5f6a74ef343fdb5c07350230ecc",
  "fixMoves": [
   {
    "run": 47,
@@ -3097,6 +3420,24 @@
    "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "changed": false
+  },
+  {
+   "id": "D107",
+   "run": null,
+   "verdict": "fixed",
+   "after": 28,
+   "from": "e5a876531db35556af00c8e7e3496b7cd89c7450",
+   "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "changed": true
+  },
+  {
+   "id": "D108",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 28,
+   "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3118,6 +3459,12 @@
    "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "to": "e5a876531db35556af00c8e7e3496b7cd89c7450",
    "kept": 0.985
+  },
+  {
+   "after": 28,
+   "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "to": "096210c7d9d2a5f6a74ef343fdb5c07350230ecc",
+   "kept": 1
   }
  ]
 }

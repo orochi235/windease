@@ -1,6 +1,6 @@
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { trace } from '../trace.js';
-import { oneOrList } from './config-check.js';
+import { oneOrList, requiredField } from './config-check.js';
 import { largestEmptyRect } from './empty-rect.js';
 
 /**
@@ -272,6 +272,9 @@ export function packResult(
   if (w > 0 || h > 0) result.overflow = { w, h };
   return result;
 }
+
+/** The `configSpec` entry for `pocket`. */
+export const pocketSpec = { w: requiredField('number > 0'), h: requiredField('number > 0') };
 
 /**
  * A strategy's `pocket` config: the size under which an item is diverted, or

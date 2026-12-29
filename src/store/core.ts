@@ -51,7 +51,8 @@ export interface StoreCore {
   readonly machineOwner: MachineOwner;
   /** Subtrees currently being removed, which cannot regain focus. */
   readonly focusDepartures: FocusDeparture[];
-  readonly coalescing: Set<NodeId>;
+  /** Groups being pruned or unsplit now, each with the parent whose slot it gives up. */
+  readonly coalescing: Map<NodeId, 'dissolving' | 'slot'>;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;
   locksSuspended: number;
@@ -106,6 +107,18 @@ export function isSameRecord(
   lifecycle: LifecycleCap | undefined,
 ): boolean {
   return lifecycle !== undefined && c.nodes.get(id)?.lifecycle === lifecycle;
+}
+
+/** A record as it stood before hooks ran. The node itself is one. */
+export type RecordRef = Pick<Node, 'id' | 'lifecycle'>;
+
+/** Whether `record` is still a child of `parentId`, which it was, or had just become, before hooks ran. */
+export function isStillIn(
+  c: StoreCore,
+  { id, lifecycle }: RecordRef,
+  parentId: NodeId | undefined,
+): boolean {
+  return isSameRecord(c, id, lifecycle) && c.nodes.get(id)?.membership?.parentId === parentId;
 }
 
 /** Replace the node entry with a fresh object so referential subscribers

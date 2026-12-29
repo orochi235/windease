@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, Store } from '../../index.js';
-import { describesChild, drawnFrame } from './drawn-frame.js';
+import { asNodeId, collapse, createNode, Store } from '../../index.js';
+import { describesChild, drawnFrame, sameChildFrame } from './drawn-frame.js';
 
 const id = asNodeId;
 const ROOT = id('root');
@@ -14,7 +14,11 @@ function tree() {
     store.showNode(id(name));
   }
   const frame = drawnFrame(store.truth, ROOT, [id('late')])!;
-  return { store, describes: (name: string) => describesChild(frame, store.truth, id(name)) };
+  return {
+    store,
+    frame,
+    describes: (name: string) => describesChild(frame, store.truth, id(name)),
+  };
 }
 
 describe('whether a drawn frame still answers for a pane', () => {
@@ -38,13 +42,55 @@ describe('whether a drawn frame still answers for a pane', () => {
     const { store, describes } = tree();
     store.hideNode(id('a'));
     store.patchPlacement(id('b'), { page: 1 });
-    expect(['a', 'b', 'late'].map(describes)).toEqual([false, false, true]);
+    expect(['a', 'b', 'late'].map(describes)).toEqual([false, false, false]);
 
     const filled = tree();
     filled.store.ensureContainer(id('a'), 'strip', {});
     filled.store.registerNode(createNode({ id: id('inner'), parentId: id('a') }));
     expect(filled.describes('a')).toBe(false);
     expect(filled.describes('b')).toBe(true);
+  });
+
+  it.each<[string, (store: Store) => void]>([
+    ['hidden', (s) => s.hideNode(id('a'))],
+    ['placed elsewhere', (s) => s.patchPlacement(id('a'), { size: 40 })],
+    ['resized by its hints', (s) => s.setHints(id('a'), { preferredSize: { w: 10, h: 10 } })],
+    ['locked', (s) => s.setLock(id('a'), { resize: true })],
+    ['given another kind', (s) => s.setKind(id('a'), 'chart')],
+    ['given new meta', (s) => s.setMeta(id('a'), { title: 'Renamed' })],
+  ])('doubts that pane and the ones it left out once a pane is %s', (_name, change) => {
+    const { store, frame, describes } = tree();
+    change(store);
+    expect(['a', 'b', 'late'].map(describes)).toEqual([false, true, false]);
+    expect(describesChild(frame, store.truth, id('b'), true)).toBe(false);
+    const next = drawnFrame(store.truth, ROOT, [id('late')])!;
+    expect(['a', 'b', 'late'].map((n) => sameChildFrame(frame, next, id(n)))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(sameChildFrame(frame, next, id('b'), true)).toBe(false);
+  });
+
+  it('doubts a pane it left out once its own size hints change', () => {
+    const { store, describes } = tree();
+    store.setHints(id('late'), { preferredSize: { w: 10, h: 10 } });
+    expect(['a', 'b', 'late'].map(describes)).toEqual([true, true, false]);
+  });
+
+  it('does not for a group held collapsed until its only child is shown', () => {
+    const store = new Store({ collapsePolicy: collapse() });
+    const [group, inner] = [id('group'), id('inner')];
+    const container = { strategyId: 'strip', config: {} };
+    store.registerNode(createNode({ id: ROOT, container }));
+    store.registerNode(createNode({ id: group, parentId: ROOT, container }));
+    store.registerNode(createNode({ id: inner, parentId: group }));
+    for (const node of [ROOT, group, inner]) store.showNode(node);
+    store.hideNode(inner);
+    const frame = drawnFrame(store.truth, ROOT)!;
+    expect(describesChild(frame, store.truth, group)).toBe(true);
+    store.showNode(inner);
+    expect(describesChild(frame, store.truth, group)).toBe(false);
   });
 
   it('doubts only the panes it left out when a sibling goes or arrives', () => {

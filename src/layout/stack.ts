@@ -161,14 +161,19 @@ export const stackStrategy: LayoutStrategy<void, string> = {
     }
     return [active.id];
   },
-  renameChild({ from, to, items, options, hasChild }) {
+  renameChild({ from, to, items, hidden, options, hasChild }) {
     const cfg = options as StackConfig;
     const patch: Record<string, unknown> = renamedZoom(items, options, from, to);
     // A default tab is named too, so no step of the replacement picks another.
     const hasSavedTab = typeof cfg.activeId === 'string' && hasChild?.(cfg.activeId);
-    if (cfg.activeId === from || (!hasSavedTab && activeItem(items, cfg)?.id === from)) {
-      patch.activeId = to;
-    }
+    const hiddenIds = new Set(hidden?.map(({ id }) => id));
+    const shown = activeItem(
+      hiddenIds.size ? items.filter((i) => !hiddenIds.has(i.id)) : items,
+      cfg,
+    );
+    if (cfg.activeId === from || (!hasSavedTab && shown?.id === from)) patch.activeId = to;
+    // The replacement is shown, and would be the first tab where a hidden one was passed over.
+    else if (!hasSavedTab && shown && items[0]?.id === from) patch.activeId = shown.id;
     return Object.keys(patch).length > 0 ? { options: patch } : {};
   },
   // Every tab counts, so that switching tabs never moves a seam outside.
@@ -207,7 +212,10 @@ export const stackStrategy: LayoutStrategy<void, string> = {
 
     const unplaced = items.filter((i) => i.id !== active.id).map((i) => i.id);
     const result: LayoutResult<string> = { placements, affordances: [] };
-    if (unplaced.length > 0) result.unplaced = unplaced;
+    if (unplaced.length > 0) {
+      result.unplaced = unplaced;
+      result.withheld = new Set(unplaced);
+    }
     if (band.w > 0 && band.h > 0) {
       result.channelRects = bars ? [BAND_CHANNEL, TAB_CHANNEL] : [BAND_CHANNEL];
       const shared = { bandX: band.x, bandY: band.y, bandW: band.w, bandH: band.h };

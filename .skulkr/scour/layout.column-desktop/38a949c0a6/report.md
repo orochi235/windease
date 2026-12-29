@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.column-desktop` (6 files, 1642 lines)
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D96 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.40. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D107 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report layout.column-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -52,12 +52,18 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  35 | codex  |        6 |   3 |       91 |  49 |  22 |      144.0 |   53.0 |    27.6% | $0.44 |    $0.17 |     2.1 |
 |  36 | codex  |        5 |   1 |       92 |  50 |  21 |      149.9 |   57.9 |    27.6% | $0.46 |    $0.17 |     2.3 |
 |  37 | codex  |        6 |   2 |       94 |  49 |  24 |      142.7 |   48.7 |    26.1% | $0.51 |    $0.17 |     2.8 |
-|  38 | codex  |        3 |   3 |       97 |  52 |  24 |      151.9 |   54.9 |    27.3% | $0.33 |    $0.17 |     2.2 |
-|  39 | codex  |        4 |   3 |      100 |  54 |  25 |      156.8 |   56.8 |    27.7% | $0.33 |    $0.17 |     1.7 |
-|  40 | codex  |        3 |   1 |      101 |  53 |  27 |      151.7 |   50.7 |    26.8% | $0.45 |    $0.17 |     2.1 |
-|  41 | codex  |        4 |   0 |      101 |  51 |  27 |      148.0 |   47.0 |    25.2% | $0.36 |    $0.18 |     2.2 |
-|  42 | codex  |        3 |   0 |      101 |  50 |  28 |      144.6 |   43.6 |    24.3% | $0.39 |    $0.18 |     2.2 |
-|  43 | codex  |        3 |   1 |      102 |  51 |  27 |      149.0 |   47.0 |    24.5% | $0.36 |    $0.18 |     1.4 |
+|  38 | codex  |        3 |   3 |       96 |  51 |  24 |      148.8 |   52.8 |    26.9% | $0.33 |    $0.17 |     2.2 |
+|  39 | codex  |        4 |   3 |       99 |  53 |  25 |      153.7 |   54.7 |    27.4% | $0.33 |    $0.17 |     1.7 |
+|  40 | codex  |        3 |   1 |      100 |  53 |  26 |      152.7 |   52.7 |    27.1% | $0.45 |    $0.17 |     2.1 |
+|  41 | codex  |        4 |   0 |      100 |  51 |  26 |      148.8 |   48.8 |    25.5% | $0.36 |    $0.18 |     2.2 |
+|  42 | codex  |        3 |   0 |      100 |  50 |  27 |      145.2 |   45.2 |    24.6% | $0.39 |    $0.18 |     2.2 |
+|  43 | codex  |        3 |   1 |      101 |  51 |  27 |      148.0 |   47.0 |    24.9% | $0.36 |    $0.18 |     1.4 |
+|  44 | codex  |        3 |   3 |      104 |  54 |  27 |      156.8 |   52.8 |    26.0% | $0.54 |    $0.18 |     3.1 |
+|  45 | codex  |        3 |   1 |      105 |  54 |  28 |      155.9 |   50.9 |    25.7% | $0.46 |    $0.19 |     2.2 |
+|  46 | codex  |        3 |   1 |      106 |  54 |  28 |      156.9 |   50.9 |    25.4% | $0.52 |    $0.19 |     2.8 |
+|  47 | codex  |        4 |   3 |      109 |  57 |  27 |      167.9 |   58.9 |    26.3% | $0.55 |    $0.19 |     3.0 |
+|  48 | codex  |        3 |   0 |      109 |  55 |  29 |      160.1 |   51.1 |    25.0% | $0.54 |    $0.19 |     2.7 |
+|  49 | codex  |        4 |   1 |      110 |  55 |  30 |      159.4 |   49.4 |    24.6% | $0.56 |    $0.20 |     2.8 |
 
 ## Estimates
 
@@ -66,8 +72,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        8 |        8.6 |    0.6 |     6.3% |       – |
-| all sources | Chao2     |        43 |      102 |       43.0 |   47.0 |    24.5% |       – |
+| codex       | Chao2     |         6 |        9 |       11.2 |    2.2 |    16.2% |       – |
+| all sources | Chao2     |        49 |      110 |       49.0 |   49.4 |    24.6% |       – |
 
 ## Defects
 
@@ -172,9 +178,18 @@ Each source's column counts the occasions that found the defect.
 | D95  | Nonpositive column pocket dimensions are accepted and silently disable pocket packing                                                                  | src/layout/column.ts:79 (columnStrategy.configSpec)                                        |    37 |     1 | low      |
 | D96  | Dragging a zoomed window that is under a resize lock unzooms it and so changes its displayed size despite the lock                                     | src/layout/desktop-controls.ts:367 (unzoomForDrag)                                         |    38 |     5 | medium   |
 | D97  | A nested inner config still triggers missing-required diagnostics for the flat option scope it makes unused                                            | src/layout/config-check.ts:390 (checkKeys)                                                 |    38 |     4 | medium   |
-| D98  | Title controls cover the north resize strip even when there is free space just below it                                                                | src/layout/desktop-controls.ts:244 (controlAffordances)                                    |    38 |     3 | medium   |
+| D98  | Title controls cover the north resize strip even when there is free space just below it                                                                | src/layout/desktop-controls.ts:244 (controlAffordances)                                    |    38 |     4 | medium   |
 | D99  | Nested rectangle channels can detach from the frame they name under Warp                                                                               | src/layout/channel-rects.ts:42 (mapChannelRects)                                           |    39 |     2 | medium   |
 | D100 | A flat wrapper that declares the same key as a required inner option hides that the inner option is required, so its absence is not diagnosed          | src/layout/config-check.ts:378 (checkKeys)                                                 |    39 |     2 | medium   |
 | D101 | Zoom can write a restore record that it cannot read back on the next click, so the window cannot be restored                                           | src/layout/desktop-controls.ts:320 (dispatchControl)                                       |    39 |     1 | low      |
 | D102 | Malformed grid track lists trigger false ignored-option warnings                                                                                       | src/layout/config-check.ts:238 (hasValidValue)                                             |    40 |     2 | low      |
 | D103 | A malformed track list hides the grid config conflict, so the checker does not report a config that will throw at runtime                              | src/layout/config-check.ts:238 (hasValidValue)                                             |    43 |     1 | low      |
+| D104 | Adding a narrow item can make a rejected column prefix fit on a flowed page                                                                            | src/layout/column.ts:107 (columnStrategy.layout)                                           |    44 |     4 | medium   |
+| D105 | The config checker requires fields inside a flat bag the wrapper ignores                                                                               | src/layout/config-check.ts:483 (checkKeys)                                                 |    44 |     1 | low      |
+| D106 | Pinned desktop windows expose a Depth button that cannot change depth                                                                                  | src/layout/desktop-controls.ts:101 (windowControls)                                        |    44 |     2 | low      |
+| D107 | Grid diagnostics say a string cell width overrides orientation, although the orientation still works                                                   | src/layout/config-check.ts:247 (hasValidValue)                                             |    45 |     5 | low      |
+| D108 | Dragging a window out of zoom uses the zoomed content height to compute the restored grip                                                              | src/layout/desktop-controls.ts:404 (unzoomForDrag)                                         |    46 |     1 | low      |
+| D109 | Column's config checker flags a pocket option that the layout actually uses                                                                            | src/layout/config-check.ts:477 (checkKeys)                                                 |    47 |     2 | low      |
+| D110 | A continuing title drag loses its vertical grip after a short window is restored from zoom                                                             | src/layout/desktop-controls.ts:411 (unzoomForDrag)                                         |    47 |     2 | medium   |
+| D111 | Locked windows still offer an enabled Close control                                                                                                    | src/layout/desktop-controls.ts:101 (windowControls)                                        |    47 |     1 | low      |
+| D112 | Title controls can move into the window body when a resize strip fills the title band                                                                  | src/layout/desktop-controls.ts:276 (controlAffordances)                                    |    49 |     1 | medium   |

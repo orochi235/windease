@@ -2,11 +2,14 @@
  "area": "store_3",
  "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
  "files": [
+  "src/store/move/settle.ts",
+  "src/store/move/transit.ts",
+  "src/store/options.ts",
+  "src/store/participants.ts",
+  "src/store/patches.ts",
   "src/store/pins.ts",
   "src/store/reads.ts",
-  "src/store/replace-slot.ts",
-  "src/store/store.ts",
-  "src/store/transaction.ts"
+  "src/store/replace-slot.ts"
  ],
  "occasions": [
   {
@@ -469,6 +472,66 @@
    "minutes": 3.2529500000000002,
    "at": "2026-12-18T22:33:28.106Z",
    "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.5564178000000001,
+   "minutes": 2.7563666666666666,
+   "at": "2026-12-26T08:00:42.986Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.8663356,
+   "minutes": 5.329283333333333,
+   "at": "2026-12-26T08:06:10.336Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.6033257000000001,
+   "minutes": 3.5914333333333337,
+   "at": "2026-12-26T08:09:55.481Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.5910322,
+   "minutes": 3.0056833333333333,
+   "at": "2026-12-26T08:12:58.646Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.7126281000000001,
+   "minutes": 3.4158333333333335,
+   "at": "2026-12-26T08:16:27.715Z",
+   "matcher": "claude-opus-5-6",
    "findings": 3
   }
  ],
@@ -3980,6 +4043,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D134"
    }
   },
   {
@@ -4021,6 +4088,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D135"
    }
   },
   {
@@ -4054,6 +4125,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D136"
    }
   },
   {
@@ -4087,6 +4162,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D137"
    }
   },
   {
@@ -4119,6 +4198,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D138"
    }
   },
   {
@@ -4154,6 +4237,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D139"
    }
   },
   {
@@ -4203,6 +4290,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D140"
    }
   },
   {
@@ -4234,6 +4325,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D141"
    }
   },
   {
@@ -4261,6 +4356,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D142"
    }
   },
   {
@@ -4291,6 +4390,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D143"
    }
   },
   {
@@ -4320,6 +4423,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D144"
    }
   },
   {
@@ -4349,6 +4456,10 @@
       7
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D145"
    }
   },
   {
@@ -4383,6 +4494,10 @@
       9
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D146"
    }
   },
   {
@@ -4412,6 +4527,10 @@
       11
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D147"
    }
   },
   {
@@ -4441,6 +4560,10 @@
       11
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D148"
    }
   },
   {
@@ -4471,6 +4594,10 @@
       13
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D149"
    }
   },
   {
@@ -4497,6 +4624,10 @@
       16
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D150"
    }
   },
   {
@@ -4517,6 +4648,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D151"
    }
   },
   {
@@ -4538,6 +4673,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D152"
    }
   },
   {
@@ -4563,6 +4702,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D153"
    }
   },
   {
@@ -5093,6 +5236,648 @@
      39
     ]
    }
+  },
+  {
+   "id": "D163",
+   "claim": "Moving a pane can leave stale focus memory or erase another pane's memory",
+   "where": "src/store.ts:863 (settle)",
+   "severity": "medium",
+   "scenario": "Focus a tab in root A, then focus another root and move the now-blurred tab from A to root B. A still remembers the departed tab, and focus succession can later choose that tab in B through A's remembered-child fallback. Conversely, when focus stays in A, moving an unrelated child out of one of A's nested groups clears A's memory of the still-present focused tab. Cleanup must check which remembered descendants actually departed each ancestor.",
+   "size": "function",
+   "cause": "clears the globally focused id instead of validating each ancestor's remembered descendant",
+   "confidence": "sure",
+   "fix": [
+    "src/focus/memory.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D149",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D87",
+     "sightings": [],
+     "from": {
+      "area": "store_2",
+      "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+      "id": "D7",
+      "sightings": [],
+      "from": {
+       "area": "core.store",
+       "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+       "id": "D7",
+       "sightings": [
+        1,
+        2,
+        3
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "A refused move can leave its source transit stuck in the claiming state",
+   "where": "src/store/move/transit.ts:25 (releaseForMove)",
+   "severity": "low",
+   "scenario": "In a source's releasing subscriber, send its exposed transit machine beginClaim and destroy the destination through its lifecycle machine. The existing destination validation correctly refuses the move, but cleanup skips the now-claiming source. The source remains under its original parent and reports a claim in progress even though the move has ended. Raw transit sends and destruction of a target in a release listener are both exercised separately in the store tests.",
+   "size": "line",
+   "cause": "cleanup recognizes only the releasing state",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D164",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D102",
+     "sightings": [
+      24,
+      27,
+      28
+     ]
+    }
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "Stack fallback can select a tab that its host excludes",
+   "where": "src/store/move/settle.ts:217 (fallback)",
+   "severity": "medium",
+   "scenario": "A ContainerHost with includeChild excludes C from a stack ordered A, B, C, D. All four nodes are lifecycle-visible, D is active, and fallback is prev. Removing D sets activeId to C because the store only checks lifecycle visibility. The stack receives A and B, so it displays A instead of the nearest eligible previous tab B. The focus projection already filters the host's child set when working out fallback.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "fallback and layout use different child eligibility checks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D166",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D106",
+     "sightings": [
+      24,
+      29
+     ]
+    }
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "Automatic unsplit can throw after the triggering move has committed",
+   "where": "src/store/move/settle.ts:116 (coalesceParent)",
+   "severity": "medium",
+   "scenario": "Move A out of an autoUnsplit group containing A and B. When the automatic unsplit starts releasing survivor B, B's transit subscriber destroys the grandparent through its lifecycle machine. The inner move rejects the destroyed destination, and coalesceParent lets that error escape after A has already moved. The original move should complete, leaving the now-impossible promotion undone.",
+   "size": "function",
+   "cause": "a refused automatic promotion propagates as a failure of the completed removal",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D168",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D109",
+     "sightings": [
+      25
+     ]
+    }
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "A stack wrapped by floating loses its configured departure fallback",
+   "where": "src/store/move/settle.ts:214 (fallback)",
+   "severity": "medium",
+   "scenario": "Use floatingStrategy(stackStrategy) with three tiled tabs A, B, C and config.inner set to { activeId: B, fallback: 'next' }. Hide or remove B. The wrapper passes the nested config to stack layout, but settlement reads only the outer bag. A is displayed as the default tab instead of C, the requested next neighbor.",
+   "fix": [
+    "src/store/fallback.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "fallback uses the container's outer config instead of the effective stack options and item set",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D169",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D110",
+     "sightings": [
+      25
+     ]
+    }
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A pane destroyed during release still moves and claims its destination",
+   "where": "src/store/move/transit.ts:23 (releaseForMove)",
+   "severity": "medium",
+   "scenario": "A pane observes its own releasing transition and calls its lifecycle machine's send('destroy'). The pane record remains registered. releaseForMove only revalidates the destination, so moveNode and moveNodes still attach the destroyed pane to the new parent and report a successful move. A destroyed pane should stay out of the destination order.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "release validation omits the source lifecycle",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D170",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D111",
+     "sightings": [
+      25
+     ]
+    }
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "A release listener can enter claiming before the move updates parent links",
+   "where": "src/store/move/transit.ts:19 (releaseForMove)",
+   "severity": "medium",
+   "scenario": "Subscribe to the pane's transit machine, as in the raw transit cases in src/store.structural-observers.test.ts. On releasing, send beginClaim. The machine and store report claiming while the pane still belongs to the old parent. After the links change, the move's own beginClaim is refused because the machine is already claiming. If a release listener instead also destroys the empty destination through its lifecycle machine, destination validation throws and the pane remains claiming in its original parent because cleanup only settles releasing machines.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "release phase is unchecked after synchronous transit callbacks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D172",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D113",
+     "sightings": [
+      26
+     ]
+    }
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "A destination lock applied during release is ignored by the move",
+   "where": "src/store/move/transit.ts:23 (releaseForMove)",
+   "severity": "medium",
+   "scenario": "In a node.transitioned listener for the moving pane entering releasing, set lock.accept on the destination. Both moveNode and moveNodes then validate only whether the destination still has a live container and attach the pane under the newly locked destination. A lock set even slightly earlier, in transaction.begin, is consulted. Release is still before either parent link changes, so the move can refuse here and return the transit machine to idle.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "revalidation checks target structure without checking permissions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D173",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D114",
+     "sightings": [
+      26,
+      27,
+      28,
+      29
+     ]
+    }
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "The arrival placement type admits a reserved pin that every move rejects",
+   "where": "src/store/options.ts:24 (MoveOptions.arrivalPlacement)",
+   "severity": "low",
+   "scenario": "A host builds a grid-drop patch with { cell: { col: 1, row: 0 }, pinned: 0 } to place and pin a pane on arrival. The patch type accepts both keys, but moveNode, moveNodes and reorderInParent all reject it as pinned-reserved. The option should reject a known pinned key at compile time and direct hosts to setPinned, like the constructor's placement option.",
+   "size": "design",
+   "cause": "arrival patch type omits the reserved-key restriction",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D175",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D117",
+     "sightings": [
+      27
+     ]
+    }
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "Deferred auto-unsplit can promote a newly mounted pane after removal left the split with no survivor",
+   "where": "src/store/move/settle.ts:99 (coalesceParent)",
+   "severity": "medium",
+   "scenario": "A mounted Zone has rehome and autoUnsplit enabled, and its sole child was moved there from another JSX parent. Unmount that child while mounting a new child under the Zone in the same commit. Binding cleanup defers coalescence to a microtask and the removal leaves the Zone empty. The microtask sees the newly mounted child as the sole child and dissolves the Zone, even though the removal never left one survivor. Bind the deferred check to the removal and its candidate survivor.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "function",
+   "cause": "deferred coalescence checks the latest count without the removal's survivor",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D178",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D120",
+     "sightings": [
+      29
+     ]
+    }
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "Cancelling a turn with another hint edit suppresses the turn's frame event",
+   "where": "src/store/patches.ts:125 (setHints)",
+   "severity": "low",
+   "scenario": "Start a turn from 10 to 90 and tick until the rendered angle is 50. Reset it with setHints(id, { turn: 10, zoom: true }). As with resetting turn alone, the rendered angle changes without committing a different turn for history. With the additional hint, the store only emits node.hintsChanged for zoom and a turn.frame listener misses the reset to 10.",
+   "size": "function",
+   "cause": "a hint event and an uncommitted turn frame are treated as mutually exclusive",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D192",
+    "sightings": [],
+    "from": {
+     "area": "store_3",
+     "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "id": "D107",
+     "sightings": [
+      24
+     ]
+    }
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "Stack fallback can mistake a tab on the new page for the tab that departed",
+   "where": "src/store/move/settle.ts:219 (departureSelection)",
+   "severity": "medium",
+   "scenario": "An assigned page strategy wraps a stack with fallback 'prev' and no activeId. Its child order is B, C, A, with B and C on page 0 and A alone on page 1, which is selected. Hide A. Before the hide A is the active tab. The remaining pages clamp to page 0, but the fallback uses page 0's membership to reconstruct the old selection, identifies B as the previous active tab, and skips fallback. The stack defaults to B instead of selecting C, A's nearest remaining predecessor.",
+   "fix": [
+    "src/focus/arrangement.ts",
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts",
+    "src/store/move/settle.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "function",
+   "cause": "post-departure page membership used for pre-departure selection",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    44,
+    45,
+    46,
+    47
+   ],
+   "sources": {
+    "codex": [
+     43,
+     44,
+     45,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "Auto-unsplit can suppress an ancestor's own auto-unsplit after a landing hook removes a sibling",
+   "where": "src/store/move/settle.ts:110 (coalesceParent)",
+   "severity": "medium",
+   "scenario": "A non-root autoUnsplit container P holds an autoUnsplit group G and a pane Y. Remove one of G's two panes. G promotes the survivor into P, whose strategy land hook unregisters Y. The coalescing guard suppresses P's check during both Y's removal and G's removal. After G is gone, P holds only the survivor but is never checked again, so P stays wrapped despite the independent removal of Y.",
+   "size": "design",
+   "cause": "suppressing reentrant coalescence without recording independent removals",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    46
+   ],
+   "sources": {
+    "codex": [
+     43,
+     46
+    ]
+   },
+   "fix": [
+    "src/store/move/settle.ts"
+   ]
+  },
+  {
+   "id": "D176",
+   "claim": "A tab returned by its departure hook still loses selection",
+   "where": "src/store/move/settle.ts:190 (fallback)",
+   "severity": "low",
+   "scenario": "A stack shows A with activeId set to A and fallback set to 'next', with B beside it. Move A to another container. The stack's strategy depart hook immediately moves A back to the stack. The stack has no show-on-drop policy, so the return leaves activeId at A. The outer move still treats A as departed, excludes it from the surviving tabs, and writes activeId B even though A is back in its original stack.",
+   "size": "function",
+   "cause": "stale departure set after a nested move",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "Slot restoration can pin a freshly registered node that reused the survivor's ID",
+   "where": "src/store/replace-slot.ts:116 (captureSlot.restore)",
+   "severity": "medium",
+   "scenario": "Unsplit a pinned group with one child A. The outer container's land hook unregisters the promoted A and registers a fresh, unpinned child with the same ID in that container. When the group is gone, slot restoration matches only the ID and parent, then moves and pins the new child in the old group's slot. The slot belonged to the removed survivor and the new registration should keep its own position and pin state.",
+   "fix": [
+    "src/split/apply.ts"
+   ],
+   "size": "function",
+   "cause": "slot restoration checks membership without checking node identity",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    46
+   ],
+   "sources": {
+    "codex": [
+     43,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "A landing trial stays cached when another view changes which residents it shows",
+   "where": "src/store/participants.ts:121 (landOn)",
+   "severity": "medium",
+   "scenario": "Two ContainerHosts show the same assigned pager. The drag target's view filters out the only page-1 resident. A second view's includeChild callback admits that resident according to a host-side toggle. With stored page 1, preview a cross-parent move while the toggle is off. The landing hook sees only page-0 residents and assigns the arrival to page 0. Turn the toggle on without changing the store, viewport, or host registrations, then repeat the same hover. The cached trial still assigns page 0 even though a fresh landing sees the page-1 resident through the second host and assigns page 1.",
+   "size": "function",
+   "cause": "trial checks track host registration changes but omit their filter answers",
+   "confidence": "likely",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "Moving a child out of a CSS flow container still runs the old strategy",
+   "where": "src/store/participants.ts:104 (departFrom)",
+   "severity": "medium",
+   "scenario": "Mount a ContainerHost for a custom strategy whose depart hook returns new state, set its container state, then switch the container to hints.render 'flow' and move a child out. The registered participant still answers depart and the hook replaces the stored state. A flow container is documented to run no strategy, and an arrival in that same mode already skips the strategy hook.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "line",
+   "cause": "departure dispatch omits the render-mode gate",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "An auto-prune cascade can strand a container emptied after a departure hook reparents its child",
+   "where": "src/store/move/settle.ts:35 (settle)",
+   "severity": "medium",
+   "scenario": "Put empty autoPrune group Q and autoPrune group G under a root. G contains only autoPrune group P, which contains one pane. Give G stored strategy state and an attached depart hook that moves G into Q when P leaves. Moving the pane away prunes P, the hook moves G into Q, and the outer settle then prunes empty G. That leaves Q empty, but settle only visits the ancestry captured before the hook, so Q survives.",
+   "size": "function",
+   "cause": "fixed pre-coalescence traversal omits a new ancestor",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "Replacement trials can reuse a floating slot captured at an old pointer position",
+   "where": "src/store/replace-slot.ts:210 (captureRow)",
+   "severity": "low",
+   "scenario": "Attach a ContainerHost to a strategy that draws an implicit floating pane at a position derived from layout's pointer and writes coordinates when its slot is transferred. Preview a structural drop onto that pane, then update the host pointer while keeping the same drop plan, viewport, state and measurements. The captured row forwards the pointer to layout but records no dependency on it. The trial cache can reuse the former replacement position while the committed operation captures the new one.",
+   "size": "function",
+   "cause": "untracked pointer input in captured layout context",
+   "confidence": "likely",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "A slot replacement omits the hidden outgoing child from renameChild",
+   "where": "src/store/replace-slot.ts:277 (captureRow)",
+   "severity": "low",
+   "scenario": "Hide a pane and split it in place under a custom strategy. The strategy's renameChild hook looks up the outgoing pane in items to transfer state keyed by that pane's placement. The hook contract says items contains the outgoing child in its slot, but captureRow forwards only the visible layout items. The lookup succeeds for the visible version of the same split and fails for the hidden version, leaving the wrapper without the transferred state.",
+   "size": "function",
+   "cause": "visible layout row reused as replacement hook input",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "Suspending every lock still leaves automatic coalescing blocked by locks",
+   "where": "src/store/move/settle.ts:95 (coalesceParent)",
+   "severity": "medium",
+   "scenario": "Put one pane in an autoPrune group with lock.destroy and move it elsewhere inside store.withLocksSuspended. The move succeeds, but the empty group remains because coalesceParent reads the raw lock. The same raw checks leave an autoUnsplit group behind under destroy, dragOut, or grandparent arrange locks. withLocksSuspended promises to bypass every lock guard for the callback, so this should match the unlocked operation.",
+   "fix": [
+    "src/drop-departure.ts"
+   ],
+   "size": "function",
+   "cause": "raw lock checks ignore store-wide suspension",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "An unmeasured second host can turn an inherited desktop cascade position into an overlap",
+   "where": "src/store/replace-slot.ts:214 (captureRow)",
+   "severity": "medium",
+   "scenario": "Mount a measured desktop ContainerHost displaying three implicitly positioned windows A, B, C in that order, and then mount a second unmeasured host for the same desktop and registry that filters out the group ID G. Split B into G. The slot capture takes the viewport from the measured host but the child filter from the newer unmeasured host. A, B and C are all admitted before the split, but G disappears from the settled layout used to verify the inherited slot. restore writes B's former x/y explicitly to G. The measured host then skips G when counting cascade slots, so C moves onto G's coordinates instead of staying in its own slot.",
+   "size": "function",
+   "cause": "viewport and child filter come from different hosts",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "Settling an old source can dissolve a newly registered group that reuses the same ID",
+   "where": "src/store/move/settle.ts:39 (settle)",
+   "severity": "medium",
+   "scenario": "Move a pane out of a nested container with a mounted depart hook. The hook unregisters the old source, creates a new autoUnsplit container under the same ID, and populates it with one child. The outer move then settles that ID and promotes the new group's child. The new group's first child was just registered and it has never lost a child, so it should remain intact.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "post-hook source settlement carries bare IDs across container replacement",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "Replacing a child ignores a strategy's explicit state reset",
+   "where": "src/store/replace-slot.ts:193 (renamedChild)",
+   "severity": "low",
+   "scenario": "A custom strategy stores a selected child ID as string | undefined and returns { state: undefined } from renameChild when the selected child is replaced, so the new row can use its default selection. Split the selected child into a wrapper. The replacement treats the explicit reset as an omitted field and leaves the old child ID stored. The strategy still tries to select a child that has left the row.",
+   "fix": [
+    "src/tear/wrap.ts",
+    "src/showing.ts"
+   ],
+   "size": "function",
+   "cause": "undefined used for both an explicit state reset and an absent result",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "A filtered second host can move a split desktop window to the wrong cascade slot",
+   "where": "src/store/replace-slot.ts:210 (captureRow)",
+   "severity": "medium",
+   "scenario": "Attach a measured desktop host showing two unpositioned windows a and b with preferred sizes, then attach a second host using the same strategy but with no viewport and a filter that only includes b. Split b in place. Slot capture uses the first host's viewport and the second host's filtered row, so it reads b's position as the first cascade slot. The second host's filter also excludes the new wrapper. Restore sees no wrapper placement and persists the incorrect first position, overlapping a in the measured view instead of keeping b's original position.",
+   "fix": [
+    "src/tear/hosts.ts"
+   ],
+   "size": "function",
+   "cause": "viewport and row filter read from different hosts",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5147,10 +5932,52 @@
    }
   ],
   "after": 4,
-  "lines": 1509
+  "lines": 1509,
+  "earlier": [
+   {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "occasions": [
+     {
+      "n": 1,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/01-codex.md",
+      "costUsd": 0.4768624,
+      "minutes": 3.1765333333333334,
+      "at": "2026-12-14T01:48:39.640Z",
+      "findings": 19
+     },
+     {
+      "n": 2,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/02-codex.md",
+      "costUsd": 0.49853919999999996,
+      "minutes": 2.5071166666666667,
+      "at": "2026-12-14T01:51:10.208Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 15
+     },
+     {
+      "n": 3,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/03-codex.md",
+      "costUsd": 0.535026,
+      "minutes": 2.5717166666666667,
+      "at": "2026-12-14T01:53:44.606Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 16
+     }
+    ],
+    "after": 3,
+    "lines": 2244
+   }
+  ]
  },
  "lines": 1085,
- "reviewAt": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+ "reviewAt": "09e45541200447f94f8e83978d6f16f17e5eb0d3",
  "fixMoves": [
   {
    "run": 71,
@@ -5234,6 +6061,13 @@
    "after": 34,
    "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
+  },
+  {
+   "run": 358,
+   "after": 42,
+   "from": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+   "to": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
    "changed": true
   }
  ],
@@ -5336,6 +6170,15 @@
    "from": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
    "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "changed": false
+  },
+  {
+   "id": "D157",
+   "run": null,
+   "verdict": "fixed",
+   "after": 42,
+   "from": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+   "to": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5366,6 +6209,12 @@
    "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "to": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
    "kept": 0.981
+  },
+  {
+   "after": 42,
+   "from": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+   "to": "09e45541200447f94f8e83978d6f16f17e5eb0d3",
+   "kept": 0.973
   }
  ]
 }

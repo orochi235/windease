@@ -294,6 +294,7 @@ export function pageStrategy<TInner>(
     );
 
     const unplaced = new Set(result.unplaced ?? []);
+    let withheld: Set<string> | undefined;
     const channels = new Map<string, Record<string, number>>();
     let widths: Map<string, number> | undefined;
     pages.forEach((page, k) => {
@@ -301,6 +302,8 @@ export function pageStrategy<TInner>(
       for (const item of page) {
         if (k !== shown) {
           unplaced.add(item.id);
+          withheld ??= new Set(result.withheld);
+          withheld.add(item.id);
           // Its height is measured now, so at the width its own page gives it.
           if (wrapsContent(item) && !item.collapse) {
             if (!trials && !trial) {
@@ -334,6 +337,7 @@ export function pageStrategy<TInner>(
         `${placements.size} placed, ${unplaced.size} withheld`,
     );
     const out: LayoutResult<string> = { ...result, affordances, channels };
+    if (withheld) out.withheld = withheld;
     delete out.unplaced;
     if (unplaced.size > 0) out.unplaced = [...unplaced];
     if (widths) out.unplacedMeasureWidths = widths;

@@ -10,6 +10,7 @@ import {
   type FloatingSnap,
   floatingStrategy,
   gridStrategy,
+  type Node,
   Store,
   serialize,
   stripStrategy,
@@ -27,15 +28,22 @@ const ZONE_ID = asNodeId('floating-zone');
 const LEGEND_ID = asNodeId('legend');
 const REFERENCE_ID = asNodeId('legend-reference');
 
+function isZoneFloater(node: Node): boolean {
+  return node.membership?.parentId === ZONE_ID && node.membership.placement.floating === true;
+}
+
+type LayerComparison = 'none' | 'legend-above' | 'reference-above';
+
 interface Args {
   handleSize: number;
-  snapToPanes: boolean;
+  snapToPanes?: boolean;
   topLeft: boolean;
   topRight: boolean;
   bottomLeft: boolean;
   bottomRight: boolean;
   /** Add a reference floater and put the legend on the top layer when true. */
   layer?: boolean;
+  layerComparison?: LayerComparison;
   snap?: FloatingSnap;
   /** Give the tiled panes span seams, which drag through to the grid. */
   resizable?: boolean;
@@ -57,7 +65,7 @@ function useZoneStore(
   handleSize: number,
   snapToPanes: boolean,
   corners: string,
-  layer: boolean | undefined,
+  layerComparison: LayerComparison,
   snap: FloatingSnap | undefined,
   resizable: boolean | undefined,
 ): Store {
@@ -100,14 +108,14 @@ function useZoneStore(
           placement: {
             floating: true,
             snapCorners: enabled.length > 0 ? enabled : undefined,
-            layer: layer ? 'top' : undefined,
+            layer: layerComparison === 'legend-above' ? 'top' : undefined,
           },
           hints: { preferredSize: { w: 180, h: 110 } },
         }),
       );
       s.showNode(LEGEND_ID);
     };
-    const compareLayers = layer !== undefined && (snap !== 'fill' || layer);
+    const compareLayers = layerComparison !== 'none';
     if (compareLayers) registerLegend();
     for (let i = 0; i < 4; i++) {
       const id = asNodeId(`panel-${i + 1}`);
@@ -136,7 +144,7 @@ function useZoneStore(
       s.showNode(REFERENCE_ID);
     }
     return s;
-  }, [handleSize, snapToPanes, corners, layer, snap, resizable]);
+  }, [handleSize, snapToPanes, corners, layerComparison, snap, resizable]);
 }
 
 function addPane(store: Store) {
@@ -160,9 +168,11 @@ function toggleSplit(store: Store) {
     store.unregisterNode(half);
     return;
   }
-  store.split(asNodeId('panel-2'), { direction: 'y', groupId: SPLIT_ID, newIds: [half] });
-  store.setAutoUnsplit(SPLIT_ID, true);
-  store.setMeta(half, { title: 'Pane 2b' });
+  store.transact(() => {
+    store.split(asNodeId('panel-2'), { direction: 'y', groupId: SPLIT_ID, newIds: [half] });
+    store.setAutoUnsplit(SPLIT_ID, true);
+    store.setMeta(half, { title: 'Pane 2b' });
+  });
 }
 
 const LEGEND_SPLIT_ID = asNodeId('legend-split');
@@ -182,11 +192,14 @@ function restoreAndSplitLegend(store: Store): Store {
 
 function FloatingZone(args: Args) {
   const corners = cornersFrom(args);
+  const layerComparison =
+    args.layerComparison ??
+    (args.layer === undefined ? 'none' : args.layer ? 'legend-above' : 'reference-above');
   const built = useZoneStore(
     args.handleSize,
-    args.snapToPanes,
+    args.snapToPanes ?? false,
     corners.join(','),
-    args.layer,
+    layerComparison,
     args.snap,
     args.resizable,
   );
@@ -198,136 +211,150 @@ function FloatingZone(args: Args) {
     handleSize,
     snapToPanes,
     corners.join(','),
-    args.layer,
+    layerComparison,
     args.snap,
     args.resizable,
     store === built ? 'built' : 'restored',
   ].join('|');
 
-  const chrome: ChromeMap = useMemo(
-    () => ({
+  const chrome = useMemo<ChromeMap>(() => {
+    const dragBandStyle = { '--legend-handle': `${handleSize}px` } as CSSProperties;
+    const handleLabel = handleSize === 0 ? 'whole panel' : `${handleSize}px band`;
+    const groupSize = { width: '100%', height: '100%' };
+    const floatingGroupStyle: CSSProperties = {
+      ...groupSize,
+      boxSizing: 'border-box',
+      paddingTop: handleSize,
+    };
+    return {
       panel: ({ node }) => <div className="story-panel">{String(node.meta?.title ?? node.id)}</div>,
-      group: ({ node }) => (
-        <Container
-          parentId={node.id}
-          chrome={chrome}
-          affordances
-          style={{ width: '100%', height: '100%' }}
-        />
-      ),
+      group: ({ node }) => {
+        const content = (
+          <Container parentId={node.id} chrome={chrome} affordances style={groupSize} />
+        );
+        // The wrapper owns the drag band after the legend docks inside it.
+        return node.membership?.parentId === ZONE_ID &&
+          node.membership.placement.floating === true ? (
+          <div style={floatingGroupStyle}>{content}</div>
+        ) : (
+          content
+        );
+      },
       reference: () => <div className="floating-legend floating-legend--reference">Reference</div>,
-      legend: () => (
-        <div
-          className={
-            args.snap === 'fill' ? 'floating-legend floating-legend--fill' : 'floating-legend'
-          }
-        >
-          <div
-            className="floating-legend__body"
-            style={
-              args.snap === 'fill'
-                ? ({ '--legend-handle': `${handleSize}px` } as CSSProperties)
-                : undefined
-            }
-          >
-            <span>
-              handle <strong>{handleSize === 0 ? 'whole panel' : `${handleSize}px band`}</strong>
-            </span>
-            <span>
-              {args.snap === 'fill' ? (
+      legend: ({ node }) => {
+        const floating = isZoneFloater(node);
+        return (
+          <div className="floating-legend">
+            <div className="floating-legend__body" style={floating ? dragBandStyle : undefined}>
+              <button
+                type="button"
+                className="floating-legend__button"
+                data-testid="legend-button"
+                onClick={() => setClicks((c) => c + 1)}
+              >
+                clicked <span data-testid="legend-clicks">{clicks}</span>
+              </button>
+              {floating ? (
                 <>
-                  fills <strong>the pane under the pointer</strong>
+                  <span>
+                    handle <strong>{handleLabel}</strong>
+                  </span>
+                  <span>
+                    {args.snap === 'fill' ? (
+                      <>
+                        fills <strong>the pane under the pointer</strong>
+                      </>
+                    ) : (
+                      <>
+                        snaps to <strong>{snapToPanes ? 'panes + zone' : 'zone'}</strong>
+                      </>
+                    )}
+                  </span>
                 </>
               ) : (
-                <>
-                  snaps to <strong>{snapToPanes ? 'panes + zone' : 'zone'}</strong>
-                </>
+                <span>Docked in split</span>
               )}
-            </span>
-            <button
-              type="button"
-              className="floating-legend__button"
-              data-testid="legend-button"
-              onClick={() => setClicks((c) => c + 1)}
-            >
-              clicked <span data-testid="legend-clicks">{clicks}</span>
-            </button>
+            </div>
           </div>
-        </div>
-      ),
-    }),
-    [handleSize, snapToPanes, clicks, args.snap],
-  );
+        );
+      },
+    };
+  }, [handleSize, snapToPanes, clicks, args.snap]);
 
   return (
-    <Provider key={storeKey} store={store}>
-      <StrategyRegistryProvider strategies={STRATEGIES}>
-        {/* The drag zone is painted by CSS off `data-affordance-kind`, so the
+    <>
+      <Provider key={storeKey} store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          {/* The drag zone is painted by CSS off `data-affordance-kind`, so the
             hit area the strategy emitted is what you see, not a guess at it. */}
-        <div className="floating-stage">
-          {/* No `viewport`: the zone measures its own content box, so the
+          <div className="floating-stage">
+            {/* No `viewport`: the zone measures its own content box, so the
               container the strategy places against is exactly what renders. */}
-          <Container
-            parentId={ZONE_ID}
-            chrome={chrome}
-            affordances={true}
-            className="windease-zone"
-          />
-        </div>
-        {args.restore ? (
+            <Container
+              parentId={ZONE_ID}
+              chrome={chrome}
+              affordances={true}
+              className="windease-zone"
+            />
+          </div>
+        </StrategyRegistryProvider>
+      </Provider>
+      {args.restore ? (
+        <p className="floating-hint">
+          <button
+            type="button"
+            data-testid="restore-split"
+            aria-disabled={store !== built}
+            onClick={() => {
+              if (store === built)
+                setRestored({ from: built, store: restoreAndSplitLegend(store) });
+            }}
+          >
+            Restore from a snapshot and split the legend
+          </button>{' '}
+          Drag the legend somewhere, then restore: the split takes the legend’s place before the
+          zone mounts again.
+        </p>
+      ) : null}
+      {args.snap === 'fill' ? (
+        <>
           <p className="floating-hint">
-            <button
-              type="button"
-              data-testid="restore-split"
-              disabled={store !== built}
-              onClick={() => setRestored({ from: built, store: restoreAndSplitLegend(store) })}
-            >
-              Restore from a snapshot and split the legend
+            <button type="button" data-testid="add-pane" onClick={() => addPane(store)}>
+              Add a pane
             </button>{' '}
-            Drag the legend somewhere, then restore: the split takes the legend’s place before the
-            zone mounts again.
+            <button type="button" data-testid="toggle-split" onClick={() => toggleSplit(store)}>
+              Split pane 2, or undo it
+            </button>
           </p>
-        ) : null}
-        {args.snap === 'fill' ? (
-          <>
-            <p className="floating-hint">
-              <button type="button" data-testid="add-pane" onClick={() => addPane(store)}>
-                Add a pane
-              </button>{' '}
-              <button type="button" data-testid="toggle-split" onClick={() => toggleSplit(store)}>
-                Split pane 2, or undo it
-              </button>
-            </p>
-            <p className="floating-hint">
-              The blue wash is the drag handle. Drop the legend on a pane and it fills that pane,
-              and keeps filling it when adding a pane reflows the grid, or when splitting pane 2
-              puts a group in its place. Drag it off the pane and it goes back to its own size.
-            </p>
-          </>
-        ) : (
           <p className="floating-hint">
-            The blue wash is the drag handle. Snapping corners:{' '}
-            <strong>
-              {corners.length === 4 || corners.length === 0 ? 'all four' : corners.join(', ')}
-            </strong>
-            , capturing within 12px of {args.snapToPanes ? 'a pane or the zone' : 'the zone'}.
+            The blue wash is the drag handle. Drop the legend on a pane and it fills that pane, and
+            keeps filling it when adding a pane reflows the grid, or when splitting pane 2 puts a
+            group in its place. Drag it off the pane and it goes back to its own size.
           </p>
-        )}
-      </StrategyRegistryProvider>
-    </Provider>
+        </>
+      ) : store === built ? (
+        <p className="floating-hint">
+          The blue wash is the drag handle. Snapping corners:{' '}
+          <strong>
+            {corners.length === 4 || corners.length === 0 ? 'all four' : corners.join(', ')}
+          </strong>
+          , capturing within 12px of {args.snapToPanes ? 'a pane or the zone' : 'the zone'}.
+        </p>
+      ) : null}
+    </>
   );
 }
 
 /** A title-bar band drags, and the panel's own button stays clickable. */
 export const HandleBand: Story<Args> = (args) => <FloatingZone {...args} />;
-HandleBand.args = {
+const bandArgs = {
   handleSize: 24,
-  snapToPanes: false,
   topLeft: false,
   topRight: true,
   bottomLeft: true,
   bottomRight: true,
 };
+HandleBand.args = { ...bandArgs, snapToPanes: false };
 
 /** The default `handleSize` of 0: the handle covers the panel and eats its clicks. */
 export const WholePanelHandle: Story<Args> = (args) => <FloatingZone {...args} />;
@@ -350,7 +377,13 @@ TopLayer.args = { ...HandleBand.args, layer: true };
 
 /** `snap: 'fill'`, as FancyZones does it: a dropped legend fills the pane under the pointer. */
 export const SnapFill: Story<Args> = (args) => <FloatingZone {...args} />;
-SnapFill.args = { ...HandleBand.args, snap: 'fill', layer: false };
+SnapFill.args = { ...bandArgs, snap: 'fill', layerComparison: 'none' };
+SnapFill.argTypes = {
+  layerComparison: {
+    options: ['none', 'legend-above', 'reference-above'],
+    control: { type: 'select' },
+  },
+};
 
 /** The panes' span seams belong to the grid under the legend, and drag through to it. */
 export const ResizableTiles: Story<Args> = (args) => <FloatingZone {...args} />;

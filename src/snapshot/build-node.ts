@@ -3,8 +3,12 @@ import { resolveLock } from '../lock.js';
 import { createFocusMachine } from '../machines/focus.js';
 import { createLifecycleMachine } from '../machines/lifecycle.js';
 import { createTransitMachine } from '../machines/transit.js';
-import { asNodeId, type Node } from '../node.js';
+import { asNodeId, type Node, type NodeId } from '../node.js';
+import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
+import { arrange } from '../store/move/order.js';
+import { mutate } from '../store/transaction.js';
+import { writeRoots } from '../store/write.js';
 import type { SerializedNode } from './types.js';
 
 export function buildNodeFromSerialized(
@@ -67,14 +71,28 @@ export function registerSnapshotTree(
   byId: ReadonlyMap<string, SerializedNode>,
   roots: readonly string[],
 ): void {
-  const pending = [...roots].reverse();
-  while (pending.length > 0) {
-    const id = pending.pop()!;
-    const saved = byId.get(id);
-    if (!saved) continue;
-    const node = buildNodeFromSerialized(saved, { emptyChildOrder: true });
-    store[REGISTER_SNAPSHOT_NODE](node, false);
-    const children = saved.container?.childOrder ?? [];
-    for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]!);
-  }
+  const core = coreOf(store);
+  mutate(core, () => {
+    const pending = [...roots].reverse();
+    const rootOrder: NodeId[] = [];
+    const orders: { parentId: NodeId; children: readonly string[] }[] = [];
+    while (pending.length > 0) {
+      const id = pending.pop()!;
+      const saved = byId.get(id);
+      if (!saved) continue;
+      const node = buildNodeFromSerialized(saved, { emptyChildOrder: true });
+      // A graft root joins an existing container outside the saved tree.
+      const deferOrder = !saved.membership || byId.has(saved.membership.parentId);
+      store[REGISTER_SNAPSHOT_NODE](node, false, deferOrder);
+      if (!saved.membership) rootOrder.push(node.id);
+      const children = saved.container?.childOrder;
+      if (!children?.length) continue;
+      orders.push({ parentId: node.id, children });
+      for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]!);
+    }
+    for (const { parentId, children } of orders) {
+      arrange(core, parentId, { append: children.map(asNodeId) });
+    }
+    if (rootOrder.length > 0) writeRoots(core, [...core.rootIds, ...rootOrder]);
+  });
 }

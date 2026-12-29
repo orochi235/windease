@@ -2012,11 +2012,15 @@ set there are no boxes, and `minimizable: true` is the older spelling of
 
 - **Minimize** flips the window's `placement.minimized`. A window iconified under
   `minimize: 'icon'` gets one over its icon, so pressing the icon restores it.
+  A clamped window can store a temporary shade position in
+  `placement.shadePosition`. Restoring an unmoved shade recovers the window's
+  saved position and clears the record.
 - **Close** does not remove anything: what closing means belongs to the app.
   It emits `node.closeRequested` with the window's `id` and `parentId`, and the
   host answers by hiding it, unregistering it, or asking first. The request
   requires the window to allow hiding and its entire subtree to allow
-  destruction. `requestClose(store, id)` sends the same request from a menu
+  destruction. The window's own hide or destroy lock hides its Close control.
+  A descendant's destroy lock is checked when Close is pressed. `requestClose(store, id)` sends the same request from a menu
   or a shortcut.
 - **Zoom** fills the desktop, up to the window's `hints.maxSize`, and keeps the
   rect it replaced in `placement.zoomRecord`. Pressing it again puts the window
@@ -2367,7 +2371,7 @@ where they were drawn. Read from `store.truth`: under a `throttle`, `getNode` ca
 before. A drag canceled by Escape or a lost pointer puts everything it wrote back, and isn't reported.
 Neither is one that ends by hiding a pane, which puts the sizes back too. Hiding a pane from the keyboard is
 reported when keys before it were: Enter puts back sizes you may already have saved. A drag cut short because its panes
-changed or its seam went away keeps the sizes it reached, and is reported. A grid's tracks live in the
+changed, its seam went away, or a lock taken mid-drag forbids putting them back keeps the sizes it reached, and is reported. A grid's tracks live in the
 container's config, so for those both lists are empty and `parentId` names the grid.
 
 ### Sizing panes in steps
@@ -2406,8 +2410,14 @@ target as `payload.point` less `payload.grabOffset`, the pointer's distance from
 the seam's center when it was pressed. Leave `grabOffset` out and the seam centers
 on `point`. An event with only `dx` / `dy` moves the seam by that much.
 
-`desktopStrategy` windows drag and resize the same way, but need both `point`
-and `grabOffset`: with either missing, a window moves by `dx` / `dy`.
+For a desktop title drag, send `point` and the center-relative `grabOffset`.
+Send how far down the title handle the press fell, as a fraction, in `handleGrabRatioY`
+to keep the vertical grip when a zoomed window restores to a shorter title band.
+For a desktop resize, get the edge from `desktopResizeEdge(affordance.id)` and
+its anchor from `desktopResizeAnchor(edge, affordance.rect, paneRect)`. Send
+`edgeGrabOffset` as the press point minus that anchor, alongside the current
+`point`. This keeps the pointer attached to the pane edge as the handle changes
+thickness. A delta-only event moves the window or edge by `dx` / `dy`.
 
 ### Zooming one pane
 
@@ -3118,6 +3128,18 @@ until the inner tree has its own:
   </Provider>
 ```
 
+### 3.1.0 — a desktop refuses a window with no usable size
+
+A pane dropped into a `desktop` from another container needs a size to be drawn at. One whose
+width or height is missing, zero or not finite used to be accepted and then not drawn; the drop is
+now refused. Give the pane a `hints.preferredSize` or a `placement.size`. Reordering a window
+already in the desktop, and dropping an icon, are not affected.
+### 3.1.0 — `focus.successor` can follow earlier removals
+
+When one operation removes several panes, `focus.successor` can now arrive after the
+`node.unregistered` of panes removed ahead of the focused one. A listener that expects it before
+every removal event should read the store instead, which already holds the final state.
+
 ### 3.1.0 — a grid's `dropIntent` gets the grid's own axis
 
 `axis` and `descending` now follow the way the grid fills, as the built-in resolver does: `'x'`
@@ -3226,8 +3248,8 @@ keyed by a subset of the container's children.
 Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used
 to carry over the ids it knew a strategy kept, and missed some: a floating pane anchored to, or
 filling, the pane you split fell back to the container's corner. Now it asks the strategy, through
-`renameChild({ from, to, items, state, options })`, which returns the next state, a config patch, or
-neither.
+`renameChild({ from, to, items, hidden, state, options })`, which returns the next state, a config patch, or
+neither. Returning `state: undefined` resets the state; leave the key out to keep it.
 
 The built-in strategies implement it, and the wrappers pass it on. Two kinds of custom strategy need
 a change:
@@ -3739,8 +3761,8 @@ not today's `stackStrategy`.
   its `SplitNode` tree becomes real nested strip groups. Pane *ratios* do not
   survive — strip derives extents from `placement.size` and hints, and a ratio
   has no equivalent — so a migrated layout comes back evenly divided.
-  A strict split becomes a strip capped at two panes with no minimum, with a
-  higher cap when needed to preserve already-saved panes in a flat layout.
+  A strict split becomes a strip with no minimum and room to render every
+  saved pane. Drops that add a pane to a full pair are refused.
 - **Migrating `stackStrategy` requires the `fill: true`.** Strip's default is
   off, which sizes a child with no `preferredSize` to zero. That difference
   between the two strategies is why they were folded together.

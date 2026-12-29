@@ -53,7 +53,7 @@ export const PHOTOSHOP_PANELS: Preset = {
         id: 'ps-dock',
         kind: 'dock',
         strategy: 'strip',
-        config: { axis: 'y', fill: true, gap: 2 },
+        config: { axis: 'y', fill: true, gap: 2, accepts: false },
         placement: { size: { w: 280 } },
         children: [
           {

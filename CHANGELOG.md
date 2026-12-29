@@ -44,6 +44,111 @@ section below.
 - Dragging a window, seam or hidden pane's handle no longer freezes partway in Safari when the text under it is
   selected. Safari dragged the selection instead and stopped reporting the pointer. A held handle no longer
   selects the page's text either, which is how that selection usually came about.
+- React presets unmounted by a transaction-begin listener clean up their restored nodes.
+
+- In-place snapshot restore handles roots added or removed by departure hooks during teardown.
+
+- Snapshot restore and graft install saved child orders in bulk, avoiding repeated copies for wide containers.
+
+- Migrated strict splits reserve room for saved hidden panes while refusing incoming drops into a full pair.
+
+- Migrating legacy splits keeps omitted siblings in saved order where the split branches allow it, preserving direct pins.
+
+- A lone pane in a migrated legacy split fills the split axis as it did before migration.
+
+- Legacy split snapshots keep their nested layout when state was reset, panes are
+  waiting to be shown, or children have joined or left the saved tree.
+- Keyboard focus stays on the restore button after the Floating demo swaps in the restored layout.
+- Floating demos keep the legend button reachable below tall drag bands and after docking.
+  A docked legend describes its split placement.
+- Snap Fill omits the pane-corner snapping control.
+- Snap Fill starts without a reference window and can show the legend above or below it.
+- Snap Fill publishes pane 2’s split with its title and undo setting already configured.
+- In the Photoshop panel dock preset, tabs can dock into groups without becoming stranded between them.
+- Chrome's tab strip pans from a touch swipe, and closing a background tab keeps the local view and
+  moves focus to its neighbor.
+- Firefox reveals the selected tab when its strip opens, resizes, or returns from zoom. The Trees
+  stories keep overflow tabs reachable by scrolling.
+- Tab lists in the Desktop and Trees stories have accessible group names.
+- Moving a focused tab to another group or tearing it into a floating Photoshop panel carries focus
+  to its new tab or drag handle.
+- The Photoshop and FancyZones top-window readouts count floating windows and clear when none remain.
+- Dropping a Start screen tile beyond the last column appends it to the order.
+- Pack usage reflects the displayed reorder preview. Fixed atlases report fill against the whole bin.
+
+- Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
+
+- Restoring a clamped desktop shade recovers its original saved position if the shade has stayed put.
+
+- Headless hosts can use exported desktop resize helpers to keep a stable edge grip.
+
+- Minimized desktop icons on another page or behind an active tab or zoom stay hidden until their view returns.
+
+- Desktop drops refuse incoming windows that have no usable size.
+
+- Iconified windows use icon sizing in both layout and nested desktop controls, even when their open placement fills a strip or has zero width.
+
+- Nested icon layers omit Zoom controls that would overwrite a minimized window’s geometry.
+
+- Desktop previews include incoming windows and their icon Restore controls, and recognize resident shade reorders.
+
+- Desktop resize edges stop at either viewport border, including when the opposite edge starts offscreen.
+
+- A controlled desktop window receives its minimize proposal when its shade needs a position hold.
+
+- Grid diagnostics validate cell dimensions, and shelf and skyline diagnostics validate pocket dimensions.
+
+- Config diagnostics suppress missing required fields throughout flat options superseded by an inner config.
+
+- Config diagnostics accept class-backed sizes that expose the declared fields.
+
+- Desktop title controls stay in the title band when they can share it with a north resize grip.
+
+- Desktop title bars hide Depth on pinned windows and Close on windows locked against hiding or destruction.
+- Strict splits check placement in the renderer's layout when the viewport is known. Wraps preserve
+  drawn slots, flattened splits can reuse capacity from withheld panes but never push out a drawn
+  sibling, and reconfigured containers honor their registered layout strategies.
+- Full-row strict splits retain drawn tiled siblings even when the host filters them out after the
+  split. Floating panes no longer count toward the tiled row's bounds.
+- Reconfiguring a grid keeps the existing item cap when clearing a dimension activates a conflicting
+  track cap.
+
+- Placed focus rectangles account for transformed slot wrappers and correct sticky movement along the containing axes, including skewed and rotated layouts.
+
+- When several eligible views draw one container, the preferred view supplies the panes it draws and another view can supply panes it omits, including nested geometry.
+
+- Zoom footprints observe actual flex and grid siblings through boxless wrappers.
+
+- Focus geometry tracks the arrangement that produced each rectangle and exclusion, including across pane moves and shared renderers. Subscribers hear when that arrangement changes with unchanged bounds.
+
+- Geometry can navigate visible children of boxless groups and of shells with overridden CSS visibility.
+
+- Releasing a zoom footprint preserves newly authored longhands when restoring a variable shorthand.
+
+- Zoom footprints keep consumer transitions active for unrelated properties and release superseded transition overrides during zoom.
+
+- Zoom footprints preserve a flex item’s main-axis size when a change on either axis requires neutralizing its flex basis.
+
+- Flow panes registered after their DOM markers mount are measured again when they resize.
+
+- Geometry subscribers are notified when a flow renderer withdraws its last pane exclusion, even with no rectangles to withdraw.
+
+- Placed geometry tracks the visibility of pane shells rendered inside an open shadow tree.
+
+- Workspace seams use the bounds of the transformed CSS clip shape, including rotated circles, polygons and paths.
+
+- Workspace seams respect an overflow frame whose scrollbar leaves zero visible content.
+
+- Flow geometry includes panes with an empty ID and withdraws panes whose shadow slot stops projecting them.
+
+- An unbound workspace reveal restores the caret after a provisional root loses focus while hidden.
+
+- Unbound workspace reveals wait for panes rendered by their own store when an embedded store uses the same ID.
+
+- Workspace seams use the correct clip edge and resize scale when a workspace shares a rotation with its roots or frames.
+
+- Pending keyboard reveals and zoom footprints respond to selector changes across their observed trees,
+  including slot reassignment and stylesheet titles. Reveal also retries when a CSS effect ends.
 
 - `destroyBlockedBy` requires a truth view, so its subtree walk and lock
   checks use the same live tree while publication is throttled.
@@ -583,6 +688,36 @@ section below.
   one does. It used to leave its full size in the scroll range.
 - A JSX pane portaled out of its `<Zone>` or `<Panel>` no longer has a rect there. Arrow keys do not aim at the slot its
   strategy keeps for it, no control or shade is drawn for it, and a drop cannot split or stack onto it there.
+- `reorderInParent`, `setChildOrder` and `setPinned` refuse a container that has been destroyed, as a move into it does.
+- A container that follows a change to `hints.render: 'flow'` no longer has its strategy's `depart` run when a child leaves,
+  which could rewrite the state it keeps for when it is placed again.
+- A strategy's `depart` hook can move, remove or replace panes during a move or a removal, and the operation goes by where
+  they are afterwards. A rehome leaves alone a pane the hook moved away, and no longer fails on one it removed. A
+  container the hook moved is settled in the parent it was in when it went. A tab the hook put back stays selected, a
+  container registered in place of the source is neither pruned nor unsplit, and `floatNode` does not position a pane
+  the hook sent on to another container.
+- A container that loses a child to a strategy hook while a group in it is unsplitting, or that a hook moves a group into
+  before the group is pruned, is now pruned or unsplit in its turn. It used to be left empty, or holding one pane.
+- Removing a container keeps focus on a pane its strategy's `depart` hook moves out, and refuses, changing nothing, when
+  the hook puts a `destroy` lock on a pane still to go. Focus now leaves just before the focused pane is removed, so
+  `focus.successor` can follow the `node.unregistered` of panes removed ahead of it.
+- When the active tab of a paged stack leaves and its page goes with it, the stack's `fallback` picks that tab's nearest
+  neighbor. It used to take a tab on the page shown next for the active one, and select nothing.
+- A strategy whose `depart` hook puts back a later pane of a batch move is told that pane left before it is told it
+  arrived, so state that `land` appends to no longer holds the pane twice.
+- A stack's `fallback: 'recent'` goes back to a tab that was showing by zoom, and to the tab left behind by a switch to
+  another page of a pager. It used to forget the first, and to count a tab on the opened page for the second.
+- `store.raise`, and a desktop's `raise` setting, raise a window minimized to an icon that the full icon layer turned into
+  a shade: above the other shades of its layer, and still beneath the open windows. It used to do nothing.
+- Splitting or stacking onto a floating window shown by two views reads its slot from the measured one alone, so a second
+  view with a filter no longer moves the window or its neighbors. A drop preview over a strategy that reads the pointer
+  follows the pointer.
+- A custom strategy whose `renameChild` returns `{ state: undefined }` resets its state, in a wrapper and in a drop preview
+  too. It used to read as no change. Leave `state` out when nothing changes.
+- An unsplit gives the group's place and pin to the pane it held, not to one a strategy's `land` hook registered under
+  that pane's id. A group the hook registered under the dissolved one's id is no longer removed.
+- `renameChild` is handed the child being replaced in its slot even while it is hidden, with a `hidden` list naming the
+  children that are. Splitting a hidden first tab no longer brings the split to the front of a stack with no `activeId`.
 - A workspace root clipped by a `path()` whose arc flags run into the next number, as in `A50 50 0 0150 50`,
   keeps its seams inside the clip.
 - A `path()` clip on a workspace root is bounded by the subpaths that fill an area. A line, or an arc SVG
@@ -696,6 +831,17 @@ section below.
 - Registering a record read from a throttled store uses the pane’s live state. One since destroyed is
   refused with `register-destroyed`; it used to register as visible for good, refusing every `showNode` and
   `hideNode`.
+- With a focus dwell configured, the caret no longer jumps back to the pane whose focus is still published after the
+  user has moved to another.
+- A group whose only child was just shown, or a pane that a hidden or shrunk sibling makes room for, is no longer
+  judged by its last drawing, which could drop the announcement of a pane moved into it.
+- F6 pressed inside a pane's content leaves that pane, as it does from the pane itself, even while a newer selection
+  is still waiting to be published.
+- Focus entering a widget that stops its own focus events from bubbling still selects the pane around it.
+- The Tab stop leaves a portaled pane whose mount is moved out of the slot that was showing it.
+- The Tab stop no longer sits on a pane hidden by something the DOM does not report: a CSS effect partway through, a
+  `:checked` rule driven from outside the layout, a shadow root attached around a mounted pane, or a layout moved
+  between shadow trees. Pressing Tab checks again before the browser moves the caret; the key itself is left alone.
 
 ### Changed
 

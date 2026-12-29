@@ -38,3 +38,21 @@ describe('story tile insertion', () => {
     expect(nearestInsertIntent(trailing, 'x').index).toBe(3);
   });
 });
+
+it('appends after the last column even above its midpoint', () => {
+  const input: DropIntentContext = {
+    axis: 'y',
+    descending: false,
+    rects: [
+      { id: 'a', rect: onScreen({ x: 0, y: 0, z: 0, w: 20, h: 40 }) },
+      { id: 'b', rect: onScreen({ x: 20, y: 0, z: 0, w: 10, h: 20 }) },
+      { id: 'c', rect: onScreen({ x: 20, y: 20, z: 0, w: 10, h: 20 }) },
+    ],
+    point: onScreen({ x: 31, y: 2 }),
+    sourceId: asNodeId('dragged'),
+    visibleIndex: (seam) => seam + 2,
+    resolve: () => ({ kind: 'insert', index: 0 }),
+    cell: null,
+  };
+  expect(nearestInsertIntent(input, 'y', true).index).toBe(5);
+});

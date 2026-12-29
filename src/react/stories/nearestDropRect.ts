@@ -31,13 +31,16 @@ export function nearestInsertIntent(
   let index = -1;
   let distance = Infinity;
   let across = Infinity;
+  let afterColumns = preferColumn;
   let direction = inferred === axis ? (descending ? -1 : 1) : 0;
   let fallback = 0;
   let previous: Rect | undefined;
   const cross = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
   for (const [i, { rect }] of rects.entries()) {
-    const x = Math.max(rect.x - point.x, point.x - rect.x - rect.w, 0);
+    const pastRight = point.x - rect.x - rect.w;
+    afterColumns &&= pastRight > 0;
+    const x = Math.max(rect.x - point.x, pastRight, 0);
     const y = Math.max(rect.y - point.y, point.y - rect.y - rect.h, 0);
     const nextAcross = preferColumn ? x : 0;
     const next = preferColumn ? y : x * x + y * y;
@@ -58,6 +61,7 @@ export function nearestInsertIntent(
     }
     previous = rect;
   }
+  if (afterColumns) return { kind: 'insert' as const, index: visibleIndex(rects.length) };
   const target = rects[index]?.rect;
   const seam = target
     ? index + Number((point[axis] - middle(target, axis)) * (direction || fallback || 1) >= 0)

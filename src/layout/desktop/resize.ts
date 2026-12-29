@@ -74,12 +74,12 @@ export function edgeRange(
     const anchored = requested !== undefined && requested > start ? limit - start : 0;
     return {
       now: end,
-      min: Math.min(start + Math.max(lo, anchored), end),
+      min: Math.min(Math.max(0, start + Math.max(lo, anchored)), end),
       max: Math.max(max, end),
     };
   }
   const min = Math.max(end - hi, Math.min(0, start));
-  let max = end - lo;
+  let max = Math.min(limit, end - lo);
   // A leading edge can only move while placement can still leave the far
   // edge anchored. A bar-clamped window only needs its title band to fit.
   if (cfg.clamp && end > limit) {

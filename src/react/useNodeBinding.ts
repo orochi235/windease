@@ -6,10 +6,9 @@ import {
   useReducer,
   useRef,
 } from 'react';
-import { machineIdentity } from '../fsm.js';
 import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
 import type { LifecycleCap } from '../node.js';
-import { observeSnapshotRestore } from '../snapshot/deserialize.js';
+import { followsSnapshotRestore } from '../snapshot/deserialize.js';
 import { coreOf } from '../store/core.js';
 import {
   type BindingRehomeOptions,
@@ -291,8 +290,8 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const ownsAs = (node: Node | undefined, lifecycle: LifecycleCap | null): node is Node =>
     node !== undefined &&
     lifecycle !== null &&
-    machineIdentity(node.lifecycle) === machineIdentity(lifecycle) &&
-    node.meta?.[JSX_OWNER_META_KEY] === ownerToken;
+    node.meta?.[JSX_OWNER_META_KEY] === ownerToken &&
+    followsSnapshotRestore(lifecycle, node.lifecycle);
   const owns = (node: Node | undefined): node is Node => ownsAs(node, mountedLifecycle.current);
   const attemptedLayout = useRef(false);
   const waiting = useRef<'parent' | 'owner' | null>(null);
@@ -326,19 +325,6 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     let departed: typeof latest.current | undefined;
     const declared = () => departed ?? latest.current;
     const owns = (node: Node | undefined): node is Node => ownsAs(node, registered);
-    const offRestore = observeSnapshotRestore(store, (restored) => {
-      const replacement = restored.get(id);
-      if (
-        live &&
-        scope.mounted.get(id)?.owner === ownerToken &&
-        replacement &&
-        replacement.meta?.[JSX_OWNER_META_KEY] === ownerToken &&
-        store.truth.getNode(id)?.lifecycle === replacement.lifecycle
-      ) {
-        registered = replacement.lifecycle;
-        mountedLifecycle.current = registered;
-      }
-    });
     const attempt = (recovery: boolean): void => {
       cancelWait?.();
       cancelWait = undefined;
@@ -471,7 +457,6 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     return () => {
       live = false;
       departed = latest.current;
-      offRestore();
       cancelWait?.();
       if (mounted.current === store) mounted.current = null;
       registrationError.current = null;

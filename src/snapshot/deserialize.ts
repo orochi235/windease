@@ -1,21 +1,21 @@
-import { asNodeId, type Node, type NodeId } from '../node.js';
+import { machineIdentity } from '../fsm.js';
+import { asNodeId, type LifecycleCap, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
-import { afterCommit, MACHINE } from '../store/transaction.js';
+import { writeIdentity } from '../store/write.js';
 import { registerSnapshotTree } from './build-node.js';
 import { parseSnapshot } from './parse.js';
 import type { SerializedNode, SerializedStore } from './types.js';
 import { validateSnapshot } from './validate.js';
 
-type RestoreListener = (nodes: ReadonlyMap<NodeId, Node>) => void;
-const restoreListeners = new WeakMap<Store, Set<RestoreListener>>();
+const replacements = new WeakMap<object, object>();
 
-/** @internal Observe the identities installed by a committed in-place restore. */
-export function observeSnapshotRestore(store: Store, listener: RestoreListener): () => void {
-  const listeners = restoreListeners.get(store) ?? new Set<RestoreListener>();
-  restoreListeners.set(store, listeners);
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+/** @internal Whether both lifecycles belong to the same chain of snapshot restores. */
+export function followsSnapshotRestore(previous: LifecycleCap, current: LifecycleCap): boolean {
+  const expected = machineIdentity(current);
+  let identity: object | undefined = machineIdentity(previous);
+  while (identity !== undefined && identity !== expected) identity = replacements.get(identity);
+  return identity === expected;
 }
 
 /**
@@ -55,13 +55,11 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
   const store = target ?? new Store();
 
   const restore = () => {
-    const listeners = target && restoreListeners.get(target);
-    let restored: ReadonlyMap<NodeId, Node> | undefined;
+    const previous = new Map<NodeId, LifecycleCap>();
     if (target) {
-      if (listeners?.size) {
-        afterCommit(coreOf(target), MACHINE, () => {
-          if (restored) for (const listener of listeners) listener(restored);
-        });
+      for (const { id } of nodes) {
+        const node = target.truth.getNode(asNodeId(id));
+        if (node) previous.set(node.id, node.lifecycle);
       }
       // Wholesale replacement: drop every existing node (cascading from each
       // root) before repopulating from the snapshot. Truth reads only — the
@@ -69,14 +67,25 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       // Suspend locks so a destroy-locked root doesn't abort the restore.
       target.withLocksSuspended(() => {
         target.blurAll();
-        for (const rootId of [...target.truth.rootIds]) {
+        while (target.truth.rootIds.length > 0) {
+          const rootId = target.truth.rootIds[0]!;
           target.unregisterNode(rootId);
         }
       });
     }
 
     registerSnapshotTree(store, byId, roots);
-    if (listeners?.size) restored = new Map(store.truth.nodes);
+    for (const [id, lifecycle] of previous) {
+      const replacement = store.truth.getNode(id);
+      if (replacement) {
+        writeIdentity(
+          coreOf(store),
+          replacements,
+          machineIdentity(lifecycle),
+          machineIdentity(replacement.lifecycle),
+        );
+      }
+    }
 
     if (snap.focusedId !== null) {
       const id = asNodeId(snap.focusedId);

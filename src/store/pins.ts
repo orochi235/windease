@@ -4,7 +4,7 @@ import { trace } from '../trace.js';
 import { assertUnlocked, requireNode, type StoreCore } from './core.js';
 import type { StoreEvents } from './events.js';
 import { reorderInParent } from './move/reorder.js';
-import { assertMoveSource } from './move/transit.js';
+import { assertMoveSource, assertParentLives } from './move/transit.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex, isPinned } from './reads.js';
 import { linkChanges, markDirty } from './transaction.js';
@@ -27,6 +27,7 @@ export function setPinned(c: StoreCore, id: NodeId, at?: number, opts?: PinOptio
       parentId,
     });
   }
+  assertParentLives(parent, id);
   assertUnlocked(c, parentId, 'arrange', 'setPinned', opts);
   if (!parent.container.allowsPinning) {
     throw new InvariantViolationError(

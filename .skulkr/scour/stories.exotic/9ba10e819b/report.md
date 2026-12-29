@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.exotic` (7 files, 1320 lines) at the
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D53 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report stories.exotic` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: the next defect would cost about $0.55, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.55. `skulkr ledger report stories.exotic` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -33,6 +33,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  16 | codex  |        4 |   1 |       61 |  37 |   8 |      141.2 |   80.2 |    34.3% | $0.49 |    $0.13 |     2.2 |
 |  17 | codex  |        3 |   0 |       61 |  37 |   7 |      153.0 |   92.0 |    33.5% | $0.50 |    $0.14 |     2.4 |
 |  18 | codex  |        4 |   0 |       61 |  36 |   8 |      137.5 |   76.5 |    31.3% | $0.50 |    $0.15 |     2.3 |
+|  19 | codex  |        6 |   6 |       67 |  42 |   8 |      171.4 |  104.4 |    34.9% | $0.70 |    $0.15 |     3.5 |
+|  20 | codex  |        5 |   5 |       72 |  47 |   8 |      203.2 |  131.2 |    37.5% | $0.61 |    $0.15 |     2.9 |
+|  21 | codex  |        5 |   4 |       76 |  50 |   9 |      208.3 |  132.3 |    38.4% | $0.82 |    $0.15 |     3.9 |
+|  22 | codex  |        5 |   2 |       78 |  49 |  12 |      173.5 |   95.5 |    36.0% | $0.71 |    $0.15 |     3.2 |
+|  23 | codex  |        4 |   3 |       81 |  51 |  13 |      176.7 |   95.7 |    36.4% | $0.69 |    $0.16 |     3.8 |
+|  24 | codex  |        3 |   2 |       83 |  52 |  14 |      175.5 |   92.5 |    36.3% | $0.75 |    $0.16 |     3.8 |
+|  25 | codex  |        4 |   1 |       84 |  52 |  13 |      183.8 |   99.8 |    35.4% | $0.78 |    $0.17 |     4.2 |
+|  26 | codex  |        3 |   0 |       84 |  50 |  14 |      169.9 |   85.9 |    33.3% | $0.72 |    $0.18 |     3.7 |
 
 ## Estimates
 
@@ -41,8 +49,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        9 |       13.0 |    4.0 |    21.6% |       – |
-| all sources | Chao2     |        18 |       61 |       18.0 |   76.5 |    31.3% |       – |
+| codex       | Chao2     |         8 |       23 |       37.3 |   14.3 |    35.6% |       – |
+| all sources | Chao2     |        26 |       84 |       26.0 |   85.9 |    33.3% |       – |
 
 ## Defects
 
@@ -111,3 +119,26 @@ Each source's column counts the occasions that found the defect.
 | D59 | The Google Keep shelf override reads horizontal drops as vertical ones                              | src/react/stories/ExoticPack.stories.tsx:147 (Scenarios)          |    15 |     4 | low      |
 | D60 | Tab from the initially active Dockview tab stops on its layout wrapper                              | src/react/stories/ExoticTrees.stories.tsx:132 (useTabPanel)       |    15 |     1 | low      |
 | D61 | Chrome's selected tab opens outside the visible frame on narrow screens                             | src/react/stories/ExoticDesktop.stories.tsx:115 (TabStrip)        |    16 |     2 | medium   |
+| D62 | Desktop presets clip scrollable overflow when they omit the default mode                            | src/react/stories/ExoticDesktop.stories.tsx:387 (PresetView)      |    19 |     1 | medium   |
+| D63 | The grid story directs users to drag the body of handle-only tiles                                  | src/react/stories/ExoticGrid.stories.tsx:257 (Presets)            |    19 |     2 | low      |
+| D64 | The Windows 8 grid can insert before a tile when dropped beyond the last column                     | src/react/stories/ExoticGrid.stories.tsx:57 (columnDropIntent)    |    19 |     1 | low      |
+| D65 | Pack statistics stay on the old layout during a reorder preview                                     | src/react/stories/ExoticPack.stories.tsx:90 (Scenarios)           |    19 |     3 | low      |
+| D66 | Splitting pane 2 publishes the split before configuring it                                          | src/react/stories/Floating.stories.tsx:156 (toggleSplit)          |    19 |     2 | low      |
+| D67 | Restoring and splitting the legend clips its button                                                 | src/react/stories/Floating.stories.tsx:229 (FloatingZone)         |    19 |     1 | low      |
+| D68 | Chrome can start a tab drag when the user tries to swipe the tab strip                              | src/react/stories/ExoticDesktop.stories.tsx:85 (Tab)              |    20 |     1 | medium   |
+| D69 | Photoshop's two tab groups have no accessible names                                                 | src/react/stories/ExoticDesktop.stories.tsx:173 (TabStrip)        |    20 |     1 | low      |
+| D70 | Golden Layout's tab groups have no accessible names                                                 | src/react/stories/ExoticTrees.stories.tsx:112 (TabStrip)          |    20 |     1 | low      |
+| D71 | The restored legend still advertises a drag handle it no longer has                                 | src/react/stories/Floating.stories.tsx:219 (FloatingZone)         |    20 |     3 | low      |
+| D72 | Unzooming the Firefox strip can leave its selected tab offscreen                                    | src/react/stories/ExoticStrip.stories.tsx:147 (PresetView)        |    20 |     2 | low      |
+| D73 | Closing a background Chrome tab scrolls the strip away to the active tab at the far end             | src/react/stories/ExoticDesktop.stories.tsx:124 (TabStrip)        |    21 |     1 | low      |
+| D74 | Pack fill statistic counts only the occupied prefix as if it were the entire fixed atlas            | src/react/stories/ExoticPack.stories.tsx:108 (Scenarios)          |    21 |     2 | medium   |
+| D75 | Dragging a focused tab into another stack loses keyboard focus                                      | src/react/stories/ExoticTrees.stories.tsx:73 (TabStrip)           |    21 |     3 | medium   |
+| D76 | A taller title band covers the Floating story's own button                                          | src/react/stories/Floating.stories.tsx:226 (FloatingZone)         |    21 |     1 | low      |
+| D77 | Dropping a Photoshop tab between dock groups strands it outside any tab strip                       | src/react/stories/ExoticDesktop.stories.tsx:282 (chrome.dock)     |    22 |     1 | medium   |
+| D78 | Keyboard activation of Restore Then Split loses focus                                               | src/react/stories/Floating.stories.tsx:283 (FloatingZone)         |    22 |     2 | low      |
+| D79 | The Photoshop readout reports tiled chrome as its top window                                        | src/react/stories/ExoticDesktop.stories.tsx:342 (ReportTopWindow) |    23 |     2 | low      |
+| D80 | The initial Firefox selection can open outside the visible tab strip                                | src/react/stories/ExoticStrip.stories.tsx:141 (PresetView)        |    23 |     1 | low      |
+| D81 | Snap Fill's layer switch removes the window it is meant to compare against                          | src/react/stories/Floating.stories.tsx:110 (useZoneStore)         |    23 |     1 | low      |
+| D82 | Fixed-width Tree tab padding can push tabs outside the clickable strip                              | src/react/stories/ExoticTrees.stories.tsx:113 (TabStrip)          |    24 |     1 | medium   |
+| D83 | Snap Fill exposes a Snap to Panes control that cannot change snapping                               | src/react/stories/Floating.stories.tsx:353 (SnapFill)             |    24 |     1 | low      |
+| D84 | Tearing a focused Photoshop tab loses keyboard focus                                                | src/react/stories/ExoticDesktop.stories.tsx:243 (FloatingTab)     |    25 |     1 | medium   |

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { DragEngine } from './dnd/DragEngine/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
 import { bindAnnouncer } from './focus/announcer.js';
 import { HistoryController } from './history.js';
@@ -8,7 +9,7 @@ import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
-import { asNodeId, type NodeHints } from './node.js';
+import { asNodeId, type Node, type NodeHints, type NodeId } from './node.js';
 import {
   deserialize,
   graft,
@@ -16,6 +17,7 @@ import {
   type SerializedStore,
   serialize,
 } from './snapshot/index.js';
+import { coreOf } from './store/core.js';
 import { Store } from './store/index.js';
 
 function buildSampleStore(): Store {
@@ -1296,9 +1298,9 @@ describe('in-place restoration of focus', () => {
     const original = store[REGISTER_SNAPSHOT_NODE].bind(store);
     const register = vi
       .spyOn(store, REGISTER_SNAPSHOT_NODE)
-      .mockImplementation((node, allowStalePin) => {
+      .mockImplementation((node, activate, deferOrder) => {
         if (node.id === active) throw new Error('restore failed');
-        return original(node, allowStalePin);
+        return original(node, activate, deferOrder);
       });
     try {
       expect(() => deserialize(store, snapshot)).toThrow('restore failed');
@@ -1310,6 +1312,74 @@ describe('in-place restoration of focus', () => {
       register.mockRestore();
     }
   });
+});
+
+describe('deserialize — in-place teardown', () => {
+  it.each(['removes a root', 'adds a root'])(
+    'finishes replacing the tree when a departure hook %s',
+    (action) => {
+      const store = buildSampleStore();
+      const root = asNodeId('z');
+      const other = asNodeId('other');
+      store.registerNode(createNode({ id: other }));
+      store.setContainerState(root, {});
+      const depart = vi.fn((_id, state: unknown) => {
+        if (action === 'removes a root') {
+          if (store.truth.getNode(other)) store.unregisterNode(other);
+        } else if (store.truth.getNode(other) && !store.truth.getNode(asNodeId('added'))) {
+          store.registerNode(createNode({ id: asNodeId('added') }));
+        }
+        return state;
+      });
+      const host = new ContainerHost(
+        store,
+        root,
+        new Map([['stack', { ...stackStrategy, depart } as never]]),
+      );
+      const replacement = asNodeId('replacement');
+      deserialize(store, {
+        version: 6,
+        rootIds: [replacement],
+        focusedId: null,
+        nodes: [{ id: replacement, lifecycle: 'visible' }],
+      });
+      expect(depart).toHaveBeenCalled();
+      expect([...store.truth.nodes.keys()]).toEqual([replacement]);
+      host.destroy();
+    },
+  );
+});
+
+it('installs a wide restored child order with one append write', () => {
+  const store = new Store();
+  const parent = asNodeId('wide');
+  const childOrder = Array.from({ length: 100 }, (_, i) => asNodeId(`child-${i}`));
+  const nodes = coreOf(store).nodes as Map<NodeId, Node>;
+  const writes = vi.spyOn(nodes, 'set');
+  try {
+    deserialize(store, {
+      version: 6,
+      rootIds: [parent],
+      focusedId: null,
+      nodes: [
+        {
+          id: parent,
+          lifecycle: 'visible',
+          container: { strategyId: 'strip', config: {}, childOrder, allowsPinning: true },
+        },
+        ...childOrder.map((id) => ({
+          id,
+          lifecycle: 'visible',
+          membership: { parentId: parent, placement: {} },
+        })),
+      ],
+    });
+    const orderWrites = writes.mock.calls.filter(([id]) => id === parent);
+    expect(orderWrites.map(([, node]) => node.container?.childOrder.length)).toEqual([0, 100]);
+    expect(store.truth.getNode(parent)?.container?.childOrder).toEqual(childOrder);
+  } finally {
+    writes.mockRestore();
+  }
 });
 
 describe('deserialize — in-place restore with a destroy-locked root', () => {
@@ -1521,6 +1591,99 @@ describe('v4 → v5 split migration', () => {
     };
   }
 
+  it('keeps a direct split leaf pinned behind an omitted sibling', () => {
+    const snap = v4WithSplit();
+    const container = snap.nodes[0]!.container!;
+    container.childOrder = ['hidden', 'a', 'b'];
+    Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+    Object.assign(snap.nodes[1]!.membership!.placement, { pinned: 1 });
+    Object.assign(snap.nodes[3]!, { id: 'hidden', lifecycle: 'hidden' });
+    const store = deserialize(snap);
+    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['hidden', 'a', 'b']);
+    expect(store.getPinnedIndex(asNodeId('a'))).toBe(1);
+  });
+
+  it.each(['saved horizontal', 'absent horizontal', 'saved vertical'])(
+    'fills the split axis for a single pane with %s state',
+    (scenario) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      const vertical = scenario === 'saved vertical';
+      container.childOrder = ['a'];
+      snap.nodes.length = 2;
+      Object.assign(container.config, { direction: vertical ? 'vertical' : 'horizontal' });
+      Object.assign(container, {
+        state: scenario === 'absent horizontal' ? undefined : { kind: 'leaf', id: 'a' },
+      });
+      Object.assign(snap.nodes[1]!.membership!.placement, { size: { w: 180, h: 180 } });
+      const store = deserialize(snap);
+      const pane = asNodeId('a');
+      const host = new ContainerHost(
+        store,
+        asNodeId('z'),
+        new Map([['strip', stripStrategy as never]]),
+      );
+      host.setViewport({ w: 600, h: 600 });
+      expect(host.layout().placements.get(pane)?.[vertical ? 'h' : 'w']).toBe(600);
+      expect(store.getPlacement(pane).size).toEqual(vertical ? { w: 180 } : { h: 180 });
+      host.destroy();
+    },
+  );
+
+  it.each(['mounted', 'null', 'shown', 'destroyed', 'moved'])(
+    'keeps the recursive split when a legacy snapshot is %s',
+    (scenario) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      if (scenario === 'mounted' || scenario === 'null') {
+        Object.assign(container, { state: scenario === 'mounted' ? undefined : null });
+        if (scenario === 'mounted') {
+          for (const pane of snap.nodes.slice(1)) pane.lifecycle = 'mounted';
+        }
+      } else if (scenario === 'shown') {
+        container.childOrder.push('d');
+        snap.nodes.push({ ...snap.nodes[3]!, id: 'd' });
+      } else {
+        const branch = container.state.b;
+        Object.assign(container.state, {
+          b: {
+            kind: 'split',
+            direction: 'vertical',
+            ratio: 0.5,
+            a: branch,
+            b: { kind: 'leaf', id: 'd' },
+          },
+        });
+        if (scenario === 'destroyed') container.childOrder.push('d');
+        else {
+          snap.rootIds.push('other');
+          snap.nodes.push(
+            {
+              id: 'other',
+              kind: 'zone',
+              lifecycle: 'visible',
+              container: { ...container, strategyId: 'strip', childOrder: ['d'] },
+            },
+            {
+              id: 'd',
+              kind: 'panel',
+              lifecycle: 'visible',
+              focus: 'blurred',
+              membership: { parentId: 'other', placement: {} },
+            },
+          );
+        }
+      }
+
+      const store = deserialize(snap);
+      expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(
+        scenario === 'shown' ? ['a', 'z:s1', 'd'] : ['a', 'z:s1'],
+      );
+      expect(store.getContainerView(asNodeId('z:s1'))?.childOrder).toEqual(['b', 'c']);
+      if (scenario === 'moved') expect(store.getParent(asNodeId('d'))?.id).toBe('other');
+    },
+  );
+
   it('turns the split root into a strip and drops the state', () => {
     const store = deserialize(v4WithSplit() as never);
 
@@ -1707,6 +1870,40 @@ describe('v4 → v5 split migration', () => {
     );
   });
 
+  it('refuses an incoming pane while a strict split retains room for a hidden pane', () => {
+    const snap = v4WithSplit();
+    const container = snap.nodes[0]!.container!;
+    Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+    Object.assign(container.config, { recursive: false, accepts: { kinds: ['panel'] } });
+    snap.nodes[3]!.lifecycle = 'hidden';
+    const store = deserialize(snap);
+    const root = asNodeId('z');
+    const outside = asNodeId('outside');
+    const incoming = asNodeId('incoming');
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: incoming, parentId: outside, kind: 'panel' }));
+    store.showNode(incoming);
+
+    const hover = (source: typeof incoming) => {
+      const engine = new DragEngine(store, { getStrategy: () => stripStrategy });
+      engine.addDropTarget(root, { bounds: () => ({ x: 0, y: 0, z: 0, w: 600, h: 200 }) });
+      expect(engine.tryBegin(source)).toBe(true);
+      engine.updateHoverByPoint(300, 100);
+      return engine.state()?.hover?.accepted;
+    };
+    expect(hover(incoming)).toBe(false);
+    expect(hover(asNodeId('b'))).toBe(true);
+    expect(store.getContainerView(root)?.config).toMatchObject({
+      accepts: { kinds: ['panel'], max: 2 },
+    });
+
+    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 600, h: 200 });
+    store.showNode(asNodeId('c'));
+    expect([...host.layout().placements.keys()]).toEqual(['a', 'b', 'c']);
+    host.destroy();
+  });
+
   it('retains capacity for every saved pane when flattening a strict legacy split', () => {
     const snapshot = v4WithSplit();
     const root = asNodeId('z');
@@ -1769,7 +1966,7 @@ describe('v4 → v5 split migration', () => {
       const snap = v4WithSplit();
       const container = snap.nodes[0]!.container!;
       Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
-      if (kind === 'flat') Object.assign(container, { state: null });
+      if (kind === 'flat') Object.assign(container, { state: { kind: 'invalid' } });
       snap.nodes[3]!.lifecycle = kind === 'hide after migration' ? 'visible' : 'hidden';
       Object.assign(snap.nodes[3]!.membership!.placement, { size: { w: 240 } });
       Object.assign(snap.nodes[1]!, { hints: { preferredSize: { w: 100, h: 100 } } });
@@ -1809,7 +2006,7 @@ describe('v4 → v5 split migration', () => {
       const root = asNodeId('z');
       const nested = asNodeId('z:s1');
       const horizontal = direction === 'horizontal';
-      expect(store.getContainerView(root)?.childOrder).toEqual(['a', nested, 'hidden']);
+      expect(store.getContainerView(root)?.childOrder).toEqual(['a', 'hidden', nested]);
       expect(store.getContainerView(nested)?.childOrder).toEqual(['b', 'c']);
       const strategies = new Map([['strip', stripStrategy as never]]);
       const rootHost = new ContainerHost(store, root, strategies);

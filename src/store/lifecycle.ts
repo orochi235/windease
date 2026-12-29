@@ -12,6 +12,7 @@ import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import {
   captureArrivalSelection,
+  dropPendingArrival,
   markPopulating,
   selectArrival,
   selectPendingArrival,
@@ -21,6 +22,8 @@ import {
   assertUnlocked,
   isDescendantOf,
   isSameRecord,
+  isStillIn,
+  type RecordRef,
   requireNode,
   type StoreCore,
 } from './core.js';
@@ -28,7 +31,7 @@ import { emitAround, emitUnregistered } from './events.js';
 import { adoptFocus, observeFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { arrange } from './move/order.js';
-import { coalesceParent, fallback, standingIn } from './move/settle.js';
+import { captureStandings, coalesceParent, fallback } from './move/settle.js';
 import { observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
@@ -39,7 +42,7 @@ import {
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
 } from './options.js';
-import { captureDeparture, departFrom } from './participants.js';
+import { captureDeparture, departFrom, departOwed } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
 import { linkChanges, markDirty, markGlobalsDirty, markRegistered } from './transaction.js';
 import {
@@ -80,8 +83,14 @@ function withLiveMachines(node: Node): Node {
 }
 
 /** `registerNode` for a snapshot's hydrate, which may carry `pinned`: kept when the parent allows pinning. */
-export function registerSnapshotNode(c: StoreCore, input: Node, activate = true): void {
+export function registerSnapshotNode(
+  c: StoreCore,
+  input: Node,
+  activate = true,
+  deferOrder = false,
+): void {
   let node = withLiveMachines(input);
+  if (node.membership) departOwed(c, node.membership.parentId, node.id);
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
   }
@@ -124,10 +133,10 @@ export function registerSnapshotNode(c: StoreCore, input: Node, activate = true)
       node = { ...node, membership: { ...node.membership, placement } };
     }
     writeNode(c, node.id, node);
-    arrange(c, parent.id, { append: node.id });
+    if (!deferOrder) arrange(c, parent.id, { append: node.id });
   } else {
     writeNode(c, node.id, node);
-    writeRoots(c, [...c.rootIds, node.id]);
+    if (!deferOrder) writeRoots(c, [...c.rootIds, node.id]);
   }
   if (node.container) markPopulating(c, node.id);
   writeSubscription(c, id, () => {
@@ -165,7 +174,10 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     if (live?.lifecycle !== lifecycle) return;
     writeNode(c, id, { ...live });
     markDirty(c, id, { machine: { name: 'lifecycle', machine: lifecycle, from } });
-    if (to === 'destroyed') writeTurn(c, id, undefined);
+    if (to === 'destroyed') {
+      writeTurn(c, id, undefined);
+      dropPendingArrival(c, lifecycle);
+    }
     const parentId = live.membership?.parentId;
     const siblings =
       parentId === undefined ? undefined : c.nodes.get(parentId)?.container?.childOrder;
@@ -174,8 +186,8 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
       // Its own removal chooses what is shown and focused next.
       !c.focusDepartures.some(({ departing }) => departing === id);
     const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
-    const standing =
-      leaves && parent && standingIn(c.store.truth, parent, live, from === 'visible');
+    const departure =
+      leaves && parent && captureStandings(c.store.truth, parent, [live], () => from === 'visible');
     const depart = () => {
       announce();
       if (to === 'destroyed') departFrom(c, parentId, id, unregisteringRows.get(lifecycle));
@@ -185,9 +197,9 @@ function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): ()
     if (!leaves) return;
     // What the depart hook registered under this ID has not left.
     if (c.nodes.has(id) && !isSameRecord(c, id, lifecycle)) return;
-    if (parentId !== undefined && siblings && standing) {
+    if (parent && siblings && departure) {
       const reason = to === 'hidden' ? 'hidden' : 'unregistered';
-      fallback(c, parentId, new Map([[id, standing]]), siblings, reason);
+      fallback(c, parent, departure, siblings, reason);
     }
     succeedFocusLeaving(c, id, to);
   });
@@ -219,8 +231,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       ? [id]
       : (node.container?.childOrder ?? []).filter((child) => !leaving.has(child));
   remaining.forEach(assertDestroyable);
-  const wasIn = node.membership?.parentId;
-  const parentLifecycle = wasIn === undefined ? undefined : c.nodes.get(wasIn)?.lifecycle;
+  const kidRecords = kids.map((kid) => requireNode(c, kid));
   const doomed = (remove ?? []).flatMap((child) => c.nodes.get(child) ?? []);
   c.store.transact(() => {
     const nested = opts?.[REHOME_NESTED_BINDINGS];
@@ -256,49 +267,54 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     for (const { id: child, lifecycle } of doomed) {
       if (!isSameRecord(c, child, lifecycle) || !isDescendantOf(c, child, id)) continue;
       assertDestroyable(child);
-      unregisterNodeInner(c, child, requireNode(c, child));
+      unregisterNodeInner(c, child, requireNode(c, child), opts);
     }
-    if (rehome !== undefined && kids.length > 0) {
+    // A hook that has run since can have moved a pane elsewhere, or removed it.
+    const staying = kidRecords
+      .filter((kid) => isStillIn(c, kid, id) && kid.lifecycle.state !== 'destroyed')
+      .map((kid) => kid.id);
+    if (rehome !== undefined && staying.length > 0) {
       // The node is this operation's to remove, so its parent settles once, after it has gone.
       const keepSource: GroupReplacementMoveOptions = {
         ...opts,
         [KEEP_REPLACED_SLOT_PARENT]: new Set([id]),
       };
-      c.store.moveNodes(kids, rehome, undefined, keepSource);
-      trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
+      c.store.moveNodes(staying, rehome, undefined, keepSource);
+      trace('store', `rehome: ${staying.length} children of ${id} → ${rehome}`);
     }
     // A strategy hook the rehome ran can have removed it, or registered another under its ID.
     const live = c.nodes.get(id);
-    if (live && isSameRecord(c, id, node.lifecycle)) {
-      // A hook can also have moved a pane in, whose lock nothing has checked.
-      if (rehome !== undefined) assertDestroyable(id);
-      unregisterNodeInner(c, id, live);
-    } else trace('store', `unregister: ${id} already removed during the rehome`);
-    if (wasIn !== undefined && isSameRecord(c, wasIn, parentLifecycle)) {
-      const defer = opts?.[DEFER_PARENT_COALESCENCE];
-      if (defer) {
-        const parent = c.nodes.get(wasIn);
-        const order = parent?.container?.childOrder;
-        if (!order || order.length > 1) return;
-        const survivor = order[0];
-        const survivorLifecycle =
-          survivor === undefined ? undefined : c.nodes.get(survivor)?.lifecycle;
-        defer(() =>
-          c.store.transact(() => {
-            const live = c.nodes.get(wasIn);
-            const current = live?.container?.childOrder;
-            if (
-              live?.lifecycle === parent?.lifecycle &&
-              current?.length === order.length &&
-              current[0] === survivor &&
-              (survivor === undefined || c.nodes.get(survivor)?.lifecycle === survivorLifecycle)
-            ) {
-              coalesceParent(c, wasIn);
-            }
-          }, 'coalesceParent'),
-        );
-      } else coalesceParent(c, wasIn);
+    if (!live || !isSameRecord(c, id, node.lifecycle)) {
+      trace('store', `unregister: ${id} already removed during the rehome`);
+      return;
     }
+    // A hook can also have moved a pane in, whose lock nothing has checked.
+    if (rehome !== undefined) assertDestroyable(id);
+    // Where it was when it went: a hook can have moved it since the call began.
+    const wasIn = unregisterNodeInner(c, id, live, opts)?.parent;
+    if (!wasIn || !isSameRecord(c, wasIn.id, wasIn.lifecycle)) return;
+    const defer = opts?.[DEFER_PARENT_COALESCENCE];
+    if (!defer) {
+      coalesceParent(c, wasIn.id, { departed: id });
+      return;
+    }
+    const order = c.nodes.get(wasIn.id)?.container?.childOrder;
+    if (!order || order.length > 1) return;
+    const survivor = order[0];
+    const survivorLifecycle = survivor === undefined ? undefined : c.nodes.get(survivor)?.lifecycle;
+    defer(() =>
+      c.store.transact(() => {
+        const current = c.nodes.get(wasIn.id)?.container?.childOrder;
+        if (
+          isSameRecord(c, wasIn.id, wasIn.lifecycle) &&
+          current?.length === order.length &&
+          current[0] === survivor &&
+          (survivor === undefined || c.nodes.get(survivor)?.lifecycle === survivorLifecycle)
+        ) {
+          coalesceParent(c, wasIn.id);
+        }
+      }, 'coalesceParent'),
+    );
   }, 'unregisterNode');
 }
 
@@ -370,45 +386,79 @@ function assertRehome(
   for (const kid of kids) assertUnlocked(c, kid, 'move', 'unregisterNode', opts);
 }
 
-function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
+/** A record's removal, and the parent it was in when it went. */
+interface Removal {
+  parent: RecordRef | undefined;
+}
+
+function unregisterNodeInner(
+  c: StoreCore,
+  id: NodeId,
+  node: Node,
+  opts?: MutateOptions,
+): Removal | undefined {
   c.focusDepartures.push({ departing: id, removeSlot: true });
   try {
-    unregisterSubtree(c, id, node);
+    return unregisterSubtree(c, id, node, opts);
   } finally {
     c.focusDepartures.pop();
   }
 }
 
-function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
-  const parentId = node.membership?.parentId;
-  if (parentId !== undefined) {
-    const parent = requireNode(c, parentId);
-    const departed = new Map([[id, standingIn(c.store.truth, parent, node)]]);
-    fallback(c, parentId, departed, parent.container?.childOrder ?? [], 'unregistered');
-  }
-  // Empty ancestors can still occupy visible slots until the removal coalesces.
-  const coalescing = c.coalescing.has(id) || (parentId !== undefined && c.coalescing.has(parentId));
-  const scope = coalescing ? id : focusDepartureScope(c.store.truth, id);
-  succeedFocusLeaving(c, scope, 'destroyed', true);
-  const live = c.nodes.get(id);
-  if (!live || !isSameRecord(c, id, node.lifecycle)) return;
-  const descendants = collectDescendants(c, live.container?.childOrder ?? []);
+function unregisterSubtree(
+  c: StoreCore,
+  id: NodeId,
+  node: Node,
+  opts?: MutateOptions,
+): Removal | undefined {
+  let left: NodeId | undefined;
+  /** Take the branch's tab and focus out of it. A hook may have moved the root since the last call. */
+  const handOff = () => {
+    const live = c.nodes.get(id);
+    if (!live || !isSameRecord(c, id, node.lifecycle)) return;
+    const parentId = live.membership?.parentId;
+    if (parentId !== left) leaveStack(c, live);
+    left = parentId;
+    // Empty ancestors can still occupy visible slots until the removal coalesces.
+    const coalescing =
+      c.coalescing.has(id) || (parentId !== undefined && c.coalescing.has(parentId));
+    const scope = coalescing ? id : focusDepartureScope(c.store.truth, id);
+    succeedFocusLeaving(c, scope, 'destroyed', true);
+  };
+  const descendants = collectDescendants(c, node.container?.childOrder ?? []);
   const descendantIds: NodeId[] = [];
   for (const child of descendants) {
-    const formerParent = c.nodes.get(child.id)?.membership?.parentId;
-    if (!isDescendantOf(c, child.id, id) || !detachAndRemove(c, child)) continue;
+    // The departure hook of one already gone can have moved this one out, or locked it.
+    if (!isSameRecord(c, child.id, child.lifecycle) || !isDescendantOf(c, child.id, id)) continue;
+    assertUnlocked(c, child.id, 'destroy', 'unregisterNode', opts);
+    if (c.focusedId === child.id) handOff();
+    const removal = detachAndRemove(c, child);
+    if (!removal) continue;
     descendantIds.push(child.id);
-    emitUnregistered(c.store.events, child.id, formerParent);
+    emitUnregistered(c.store.events, child.id, removal.parent?.id);
   }
   if (descendantIds.length > 0) {
     c.store.events.emit('node.cascadeDestroyed', { parentId: id, descendantIds });
     trace('store', `destroy cascade: ${id} → ${descendantIds.length} descendants`);
   }
 
-  if (detachAndRemove(c, node)) {
-    emitUnregistered(c.store.events, id, parentId);
+  if (!isSameRecord(c, id, node.lifecycle)) return undefined;
+  assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
+  handOff();
+  const removal = detachAndRemove(c, node);
+  if (removal) {
+    emitUnregistered(c.store.events, id, removal.parent?.id);
     trace('store', `unregister: ${id}`);
   }
+  return removal;
+}
+
+/** Have the stack `node` is in show another tab, ahead of its removal. */
+function leaveStack(c: StoreCore, node: Node): void {
+  if (!node.membership) return;
+  const parent = requireNode(c, node.membership.parentId);
+  const departed = captureStandings(c.store.truth, parent, [node]);
+  fallback(c, parent, departed, parent.container?.childOrder ?? [], 'unregistered');
 }
 
 function collectDescendants(c: StoreCore, children: readonly NodeId[]): Node[] {
@@ -425,12 +475,13 @@ function collectDescendants(c: StoreCore, children: readonly NodeId[]): Node[] {
   return descendants.reverse();
 }
 
-/** End a node's lifecycle and remove just that record. */
-function detachAndRemove(c: StoreCore, expected: Node): boolean {
+/** End a node's lifecycle and remove just that record. Answers with nothing when it has gone already. */
+function detachAndRemove(c: StoreCore, expected: Node): Removal | undefined {
   const { id } = expected;
   const node = c.nodes.get(id);
-  if (!node || !isSameRecord(c, id, expected.lifecycle)) return false;
+  if (!node || !isSameRecord(c, id, expected.lifecycle)) return undefined;
   const { membership } = node;
+  const parent = membership && c.nodes.get(membership.parentId);
   const before = membership && captureDeparture(c, membership.parentId);
   if (membership) {
     arrange(c, membership.parentId, { remove: new Set([id]) });
@@ -450,7 +501,7 @@ function detachAndRemove(c: StoreCore, expected: Node): boolean {
     if (before) unregisteringRows.delete(node.lifecycle);
   }
   // A departure hook may unregister this record and register another with its ID.
-  if (!isSameRecord(c, id, node.lifecycle)) return false;
+  if (!isSameRecord(c, id, node.lifecycle)) return undefined;
   removeNode(c, id);
   markDirty(c, id, { bypass: true });
   if (membership) linkChanges(c, [id, membership.parentId]);
@@ -469,5 +520,5 @@ function detachAndRemove(c: StoreCore, expected: Node): boolean {
   }
   // Last, so the blur above still belongs to the operation.
   writeSubscription(c, id, undefined);
-  return true;
+  return { parent };
 }

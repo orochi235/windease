@@ -1,14 +1,22 @@
-import { resolveCollapse } from '../../collapse.js';
+import { zoomIsOpenIn } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/arrangement.js';
 import { viewOf } from '../../fsm.js';
-import type { Node, NodeId } from '../../node.js';
+import type { LifecycleCap, Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectStackFallback } from '../container.js';
-import { configKey, isBeingRemoved, isDescendantOf, type StoreCore } from '../core.js';
+import {
+  configKey,
+  isBeingRemoved,
+  isDescendantOf,
+  isSameRecord,
+  type RecordRef,
+  type StoreCore,
+} from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
 import type { StoreView } from '../view.js';
+import { writeIdentity } from '../write.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -22,24 +30,35 @@ import type { StoreView } from '../view.js';
 export function settle(
   c: StoreCore,
   scope: {
-    removedFrom: readonly NodeId[];
+    /** Read before any hook ran, which can have put another record under the ID. */
+    removedFrom: readonly RecordRef[];
     moved: readonly NodeId[];
     keepSource?: ReadonlySet<NodeId> | undefined;
   },
 ): void {
-  const sources = [...new Set(scope.removedFrom)];
-  for (const p of sources) clearDepartedFocus(c, p);
-  // Pruning can empty another ancestor. Visit descendants first and wait
-  // for every affected branch before giving an ancestor its turn.
-  const needsCoalescing = new Set(sources);
-  const ancestorsFirst = new Set<NodeId>();
-  for (const p of sources) {
-    for (const node of c.store.truth.getAncestors(p)) ancestorsFirst.add(node.id);
+  // Containers that have lost a child. Pruning one can take a child from another, which a hook
+  // may have put anywhere.
+  const pending = new Map<LifecycleCap, NodeId>();
+  const lost = ({ id, lifecycle }: RecordRef) => pending.set(lifecycle, id);
+  for (const source of scope.removedFrom) {
+    if (!isSameRecord(c, source.id, source.lifecycle)) continue;
+    clearDepartedFocus(c, source.id);
+    lost(source);
   }
-  for (const p of [...ancestorsFirst].reverse()) {
-    if (!scope.keepSource?.has(p) && needsCoalescing.has(p)) {
-      coalesceParent(c, p, (parent) => needsCoalescing.add(parent));
+  while (pending.size > 0) {
+    // Descendants first, so every affected branch is done before an ancestor's turn.
+    let next: { id: NodeId; lifecycle: LifecycleCap; depth: number } | undefined;
+    for (const [lifecycle, id] of pending) {
+      if (!isSameRecord(c, id, lifecycle) || scope.keepSource?.has(id)) {
+        pending.delete(lifecycle);
+        continue;
+      }
+      const depth = pending.size === 1 ? 0 : c.store.truth.getAncestors(id).length;
+      if (!next || depth >= next.depth) next = { id, lifecycle, depth };
     }
+    if (!next) break;
+    pending.delete(next.lifecycle);
+    coalesceParent(c, next.id, { afterLoss: lost });
   }
 
   const focused = c.focusedId;
@@ -66,8 +85,9 @@ export function settle(
  *
  * Fires only on that transition, not on any container that happens to hold
  * one child — otherwise a group could never be built up a child at a time.
- * It cannot cascade: `unsplit` replaces the group with its survivor, so the
- * grandparent's child count is unchanged.
+ * It does not cascade: `unsplit` replaces the group with its survivor, so the
+ * grandparent's child count is unchanged. Only a hook that takes another child
+ * from the grandparent meanwhile has it settled too, once the group is gone.
  *
  * An `autoPrune` container left with none is removed instead, and that can
  * cascade: its parent has lost a child.
@@ -78,18 +98,35 @@ export function settle(
 export function coalesceParent(
   c: StoreCore,
   parentId: NodeId,
-  afterPrune?: (parent: NodeId) => void,
+  {
+    departed,
+    afterLoss = (parent) => coalesceParent(c, parent.id),
+  }: {
+    /** The child whose removal this answers. */
+    departed?: NodeId;
+    /** Settles a container this takes a child from, in place of doing it at once. */
+    afterLoss?: (parent: RecordRef) => void;
+  } = {},
 ): void {
-  // `unsplit` unregisters the group, which re-enters here for its parent.
-  if (c.coalescing.has(parentId)) return;
   const node = c.nodes.get(parentId);
+  const role = c.coalescing.get(parentId);
+  if (role) {
+    // `unsplit` unregisters the group, which re-enters here for its parent. That group gave its
+    // slot to its survivor; any other child a hook removes meanwhile is a loss of its own.
+    const dissolved = departed !== undefined && c.coalescing.get(departed) === 'dissolving';
+    if (role === 'slot' && !dissolved && node) {
+      writeIdentity(c, owedCoalescence, node.lifecycle, {});
+    }
+    return;
+  }
   const container = node?.container;
   // A root has no grandparent to lift into, nor a parent to be removed from.
   if (!node?.membership || !container) return;
   // What is left in a branch being removed goes with it.
   if (isBeingRemoved(c, parentId)) return;
+  const grandparent = c.nodes.get(node.membership.parentId);
   if (container.childOrder.length === 0 && container.autoPrune) {
-    if (!node.lock?.destroy) prune(c, parentId, node.membership.parentId, afterPrune);
+    if (!node.lock?.destroy && grandparent) prune(c, parentId, grandparent, afterLoss);
     return;
   }
   if (!container.autoUnsplit || container.childOrder.length !== 1) return;
@@ -98,7 +135,6 @@ export function coalesceParent(
   // A structural operation can bypass its own locks. That does not grant
   // permission to dissolve another group or rearrange its parent as an
   // automatic side effect.
-  const grandparent = c.nodes.get(node.membership.parentId);
   if (
     node.lock?.destroy ||
     node.lock?.dragOut ||
@@ -107,7 +143,19 @@ export function coalesceParent(
     grandparent.lock?.arrange
   )
     return;
-  duringCoalescence(c, parentId, grandparent.id, () => c.store.unsplit(parentId), 'autoUnsplit');
+  const unsplit = () => c.store.unsplit(parentId);
+  if (!duringCoalescence(c, parentId, grandparent.id, unsplit, 'autoUnsplit')) return;
+  if (takeOwed(c, grandparent)) afterLoss(grandparent);
+}
+
+/** Containers that lost a child while a group in them gave up its slot, and settle after it. */
+const owedCoalescence = new WeakMap<LifecycleCap, object>();
+
+/** Whether `parent` lost a child of its own while its group dissolved, once no such group is left. */
+function takeOwed(c: StoreCore, { id, lifecycle }: RecordRef): boolean {
+  if (c.coalescing.has(id) || !owedCoalescence.has(lifecycle)) return false;
+  writeIdentity(c, owedCoalescence, lifecycle, undefined);
+  return isSameRecord(c, id, lifecycle);
 }
 
 /** Remove an emptied `autoPrune` container, then settle the parent it left,
@@ -115,14 +163,14 @@ export function coalesceParent(
 function prune(
   c: StoreCore,
   id: NodeId,
-  parentId: NodeId,
-  afterPrune?: (parent: NodeId) => void,
+  parent: RecordRef,
+  afterLoss: (parent: RecordRef) => void,
 ): void {
   c.store.transact(() => {
-    if (!duringCoalescence(c, id, parentId, () => c.store.unregisterNode(id), 'autoPrune')) return;
-    trace('store', `autoPrune: removed emptied ${id} from ${parentId}`);
-    if (afterPrune) afterPrune(parentId);
-    else coalesceParent(c, parentId);
+    if (!duringCoalescence(c, id, parent.id, () => c.store.unregisterNode(id), 'autoPrune')) return;
+    trace('store', `autoPrune: removed emptied ${id} from ${parent.id}`);
+    takeOwed(c, parent);
+    if (isSameRecord(c, parent.id, parent.lifecycle)) afterLoss(parent);
   }, 'autoPrune');
 }
 
@@ -134,8 +182,14 @@ function duringCoalescence(
   apply: () => void,
   operation: 'autoPrune' | 'autoUnsplit',
 ): boolean {
-  const added = [id, parentId].filter((key) => !c.coalescing.has(key));
-  for (const key of added) c.coalescing.add(key);
+  const added: NodeId[] = [];
+  const suppress = (key: NodeId, role: 'dissolving' | 'slot') => {
+    if (c.coalescing.has(key)) return;
+    c.coalescing.set(key, role);
+    added.push(key);
+  };
+  suppress(id, 'dissolving');
+  suppress(parentId, 'slot');
   try {
     apply();
     return true;
@@ -150,23 +204,45 @@ function duringCoalescence(
 
 /** How a child stood in its container before it left. A stack would draw an `unshown` one once
  *  shown, and its config may name it already; an `excluded` one is not a tab. */
-export type Standing = 'shown' | 'unshown' | 'excluded';
+type Standing = 'shown' | 'unshown' | 'excluded';
 
-/** `child`'s standing in `parent`, read before the pane loses its placement. A host can filter
- *  its children by whether they are visible, so it is asked about the child as shown. */
-export function standingIn(
+/** Children about to leave a container, with what it showed until then. */
+export interface Departure {
+  readonly standings: ReadonlyMap<NodeId, Standing>;
+  /** The tabs on the page showing, for a stack that chooses another when its active one goes. A
+   *  pager may show another page afterwards. */
+  readonly tabs: ReadonlySet<string> | undefined;
+}
+
+/** What `leaving` stood for in `parent`, read before a pane loses its placement. A host can filter
+ *  its children by whether they are visible, so it is asked about each as shown. */
+export function captureStandings(
   view: StoreView,
   parent: Node,
-  child: Node,
-  wasVisible = view.stateOf(child.lifecycle) === 'visible',
-): Standing {
+  leaving: readonly Node[],
+  wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
+): Departure {
   const stack = effectiveStack(view, parent);
-  const shown =
-    view.stateOf(child.lifecycle) === 'visible'
-      ? child
-      : { ...child, lifecycle: viewOf(child.lifecycle, 'visible') };
-  if (stack && !stack.includes(shown)) return 'excluded';
-  return wasVisible ? 'shown' : 'unshown';
+  const standings = new Map<NodeId, Standing>();
+  const shown = new Map<NodeId, Node>();
+  for (const child of leaving) {
+    const visible = wasVisible(child);
+    const asShown =
+      view.stateOf(child.lifecycle) === 'visible'
+        ? child
+        : { ...child, lifecycle: viewOf(child.lifecycle, 'visible') };
+    if (visible) shown.set(child.id, asShown);
+    const standing = visible ? 'shown' : 'unshown';
+    standings.set(child.id, stack && !stack.includes(asShown) ? 'excluded' : standing);
+  }
+  if (!stack || configKey(stack.options, 'fallback') === undefined)
+    return { standings, tabs: undefined };
+  const children = (parent.container?.childOrder ?? []).flatMap((id) => {
+    if (standings.has(id)) return shown.get(id) ?? [];
+    const child = view.getNode(id);
+    return child && view.stateOf(child.lifecycle) === 'visible' ? child : [];
+  });
+  return { standings, tabs: stack.members(children) };
 }
 
 /**
@@ -176,16 +252,27 @@ export function standingIn(
  * `'prev'`, falling to the other side at an end. `'first'` clears `activeId`,
  * which a stack reads as its first child. `'recent'` goes back to the child shown
  * before it. Without the key, or with nothing shown before, the stale id stays.
+ *
+ * `source` is the parent as read before any hook ran: one a hook registered in its place lost
+ * nothing. A pane a hook moved back has not left either.
  */
 export function fallback(
   c: StoreCore,
-  parentId: NodeId,
-  departed: ReadonlyMap<NodeId, Standing>,
+  source: RecordRef,
+  left: Departure,
   siblings: readonly NodeId[],
   reason: 'unregistered' | 'hidden' | 'moved',
 ): void {
+  const parentId = source.id;
   const parent = c.nodes.get(parentId);
-  if (!parent) return;
+  if (!parent || !isSameRecord(c, parentId, source.lifecycle)) return;
+  const returned = (id: NodeId) => c.nodes.get(id)?.membership?.parentId === parentId;
+  // A hidden pane, or one being unregistered, is still a child here.
+  const departed =
+    reason === 'moved' && [...left.standings.keys()].some(returned)
+      ? { ...left, standings: new Map([...left.standings].filter(([id]) => !returned(id))) }
+      : left;
+  if (departed.standings.size === 0) return;
   const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
   const selection = departureSelection(c.store.truth, parent, departed, siblings, departing);
   if (!selection) return;
@@ -196,13 +283,13 @@ export function fallback(
   );
 }
 
-/** The same stack fallback calculation for settled and prospective departures: which of
- *  `departed` was selected, and what takes its place. `departing` are nodes
+/** The same stack fallback calculation for settled and prospective departures: which of the
+ *  departed was selected, and what takes its place. `departing` are nodes
  *  a removal still under way will take, which cannot. */
 export function departureSelection(
   view: StoreView,
   parent: Node,
-  departed: ReadonlyMap<NodeId, Standing>,
+  { standings, tabs }: Departure,
   siblings: readonly NodeId[],
   departing: ReadonlySet<NodeId>,
 ) {
@@ -213,27 +300,22 @@ export function departureSelection(
   const named = configKey(config, 'activeId') as NodeId | undefined;
   // A pager clamps to the pages left, so the tabs to choose from are those without the departing.
   const children = container.childOrder.flatMap((child) => {
-    const node = departing.has(child) || departed.has(child) ? undefined : view.getNode(child);
+    const node = departing.has(child) || standings.has(child) ? undefined : view.getNode(child);
     return node && view.stateOf(node.lifecycle) === 'visible' ? [node] : [];
   });
   const members = stack?.members(children);
   const visible = new Set(children.flatMap(({ id }) => (!members || members.has(id) ? [id] : [])));
   // An arrival can be selected before it is shown, so a tab never drawn can still be the one named.
   const wasTab = (id: NodeId) => {
-    const standing = departed.get(id);
+    const standing = standings.get(id);
     return standing
       ? standing === 'shown' || (id === named && standing === 'unshown')
-      : visible.has(id);
+      : (tabs ?? visible).has(id);
   };
   const from = stack
-    ? effectiveStackActive(
-        config,
-        siblings,
-        wasTab,
-        (zoom) => resolveCollapse(view, { id: zoom, parentId: parent.id }) === null,
-      )
+    ? effectiveStackActive(config, siblings, wasTab, zoomIsOpenIn(view, parent.id))
     : named;
-  if (from === undefined || !departed.has(from)) return undefined;
+  if (from === undefined || !standings.has(from)) return undefined;
   const active = stack && from;
   const selection = stackFallback(config, from, siblings, visible, active, container.recentIds);
   if (!selection) return undefined;

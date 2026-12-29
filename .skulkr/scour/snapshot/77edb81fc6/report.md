@@ -4,8 +4,8 @@ Repeated blind reviews of the area `snapshot` (12 files, 876 lines) at the froze
 `77edb81fc6`, with no fixes between them, from `codex`, `claude`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.19. `skulkr scour report snapshot` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: the next defect would cost about $0.51, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.51. `skulkr ledger report snapshot` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -34,17 +34,29 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  17 | codex  |        3 |   0 |       55 |  23 |  13 |       74.1 |   19.1 |    16.5% | $0.39 |    $0.14 |     2.3 |
 |  18 | codex  |        7 |   3 |       58 |  24 |  14 |       77.4 |   19.4 |    16.5% | $0.61 |    $0.15 |     3.8 |
 |  19 | codex  |        6 |   1 |       58 |  22 |  15 |       73.3 |   15.3 |    14.6% | $0.51 |    $0.16 |     2.8 |
-|  20 | codex  |        5 |   4 |       62 |  26 |  15 |       83.4 |   21.4 |    17.0% | $0.62 |    $0.16 |     4.2 |
-|  21 | codex  |        6 |   2 |       64 |  26 |  16 |       84.1 |   20.1 |    16.4% | $0.55 |    $0.16 |     2.9 |
-|  22 | codex  |        4 |   1 |       65 |  27 |  15 |       88.2 |   23.2 |    16.9% | $0.58 |    $0.17 |     2.4 |
-|  23 | codex  |        5 |   1 |       66 |  27 |  16 |       87.8 |   21.8 |    16.4% | $0.69 |    $0.17 |     3.5 |
-|  24 | claude |        2 |   1 |       67 |  28 |  16 |       90.5 |   23.5 |    16.9% | $2.85 |    $0.21 |     3.0 |
-|  25 | codex  |        6 |   1 |       68 |  28 |  16 |       91.5 |   23.5 |    16.4% | $0.57 |    $0.22 |     2.6 |
-|  26 | claude |        3 |   0 |       68 |  27 |  16 |       89.9 |   21.9 |    15.5% | $2.96 |    $0.26 |     2.9 |
-|  27 | codex  |        3 |   0 |       68 |  27 |  16 |       89.9 |   21.9 |    15.4% | $0.70 |    $0.27 |     3.5 |
-|  28 | codex  |        3 |   3 |       71 |  30 |  16 |       98.1 |   27.1 |    16.9% | $0.39 |    $0.27 |     2.6 |
-|  29 | codex  |        4 |   3 |       74 |  32 |  17 |      103.1 |   29.1 |    17.6% | $0.47 |    $0.26 |     2.3 |
-|  30 | codex  |        3 |   1 |       75 |  32 |  17 |      104.1 |   29.1 |    17.3% | $0.49 |    $0.27 |     2.6 |
+|  20 | codex  |        5 |   4 |       61 |  25 |  15 |       80.8 |   19.8 |    16.4% | $0.62 |    $0.16 |     4.2 |
+|  21 | codex  |        6 |   2 |       63 |  26 |  15 |       84.5 |   21.5 |    16.7% | $0.55 |    $0.16 |     2.9 |
+|  22 | codex  |        4 |   1 |       64 |  27 |  14 |       88.9 |   24.9 |    17.2% | $0.58 |    $0.17 |     2.4 |
+|  23 | codex  |        5 |   1 |       65 |  27 |  15 |       88.2 |   23.2 |    16.7% | $0.69 |    $0.18 |     3.5 |
+|  24 | claude |        2 |   1 |       66 |  28 |  15 |       91.0 |   25.0 |    17.1% | $2.85 |    $0.22 |     3.0 |
+|  25 | codex  |        6 |   1 |       67 |  28 |  15 |       92.1 |   25.1 |    16.6% | $0.57 |    $0.22 |     2.6 |
+|  26 | claude |        3 |   0 |       67 |  27 |  15 |       90.4 |   23.4 |    15.8% | $2.96 |    $0.27 |     2.9 |
+|  27 | codex  |        3 |   0 |       67 |  27 |  15 |       90.4 |   23.4 |    15.6% | $0.70 |    $0.28 |     3.5 |
+|  28 | codex  |        3 |   3 |       70 |  30 |  15 |       98.9 |   28.9 |    17.1% | $0.39 |    $0.27 |     2.6 |
+|  29 | codex  |        4 |   3 |       71 |  30 |  16 |       98.2 |   27.2 |    16.9% | $0.47 |    $0.27 |     2.3 |
+|  30 | codex  |        3 |   1 |       71 |  29 |  16 |       96.4 |   25.4 |    16.1% | $0.49 |    $0.28 |     2.6 |
+|  31 | codex  |        4 |   2 |       73 |  31 |  16 |      102.1 |   29.1 |    17.1% | $0.44 |    $0.28 |     2.0 |
+|  32 | codex  |        2 |   1 |       74 |  32 |  16 |      105.0 |   31.0 |    17.6% | $0.52 |    $0.28 |     2.6 |
+|  33 | codex  |        2 |   2 |       76 |  34 |  16 |      111.0 |   35.0 |    18.6% | $0.65 |    $0.28 |     3.5 |
+|  34 | codex  |        3 |   1 |       77 |  35 |  16 |      114.2 |   37.2 |    19.0% | $0.43 |    $0.28 |     2.2 |
+|  35 | codex  |        4 |   2 |       79 |  37 |  16 |      120.6 |   41.6 |    19.9% | $0.58 |    $0.28 |     3.4 |
+|  36 | codex  |        3 |   1 |       80 |  38 |  16 |      123.9 |   43.9 |    20.4% | $0.50 |    $0.29 |     2.9 |
+|  37 | codex  |        4 |   1 |       81 |  38 |  17 |      122.3 |   41.3 |    20.2% | $0.49 |    $0.29 |     2.7 |
+|  38 | codex  |        4 |   2 |       83 |  40 |  17 |      128.8 |   45.8 |    21.0% | $0.58 |    $0.29 |     3.3 |
+|  39 | codex  |        4 |   3 |       86 |  43 |  17 |      139.0 |   53.0 |    22.3% | $0.52 |    $0.29 |     2.9 |
+|  40 | codex  |        3 |   1 |       87 |  43 |  18 |      137.1 |   50.1 |    22.0% | $0.57 |    $0.29 |     3.3 |
+|  41 | codex  |        3 |   0 |       87 |  42 |  19 |      132.3 |   45.3 |    21.4% | $0.59 |    $0.30 |     3.2 |
+|  42 | codex  |        4 |   1 |       88 |  41 |  21 |      127.1 |   39.1 |    20.5% | $0.57 |    $0.30 |     3.3 |
 
 ## Estimates
 
@@ -53,9 +65,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex          | Chao2     |         3 |        7 |       10.3 |    3.3 |    41.7% |       – |
-| all sources    | Chao2     |        33 |       76 |       30.0 |   25.9 |    15.5% |       – |
-| codex × claude | Chapman   |         – |       75 |       75.0 |    0.0 |        – |       3 |
+| codex          | Chao2     |        12 |       17 |       30.2 |   13.2 |    50.7% |       – |
+| all sources    | Chao2     |        45 |       89 |       42.0 |   35.6 |    18.6% |       – |
+| codex × claude | Chapman   |         – |       88 |       88.0 |    0.0 |        – |       3 |
 
 ## Defects
 
@@ -84,7 +96,7 @@ Each source's column counts the occasions that found the defect.
 | D19 | A snapshot taken during a claiming transition can export a membership whose parent is missing                                                      | src/snapshot/serialize.ts:69 (serialize)                                     |     3 |     1 |      0 | medium   |
 | D20 | Old vertical stacks migrate to tab stacks, so after hydration only one pane is shown                                                               | src/snapshot/migrate/v5.ts:104 (migrateToV5)                                 |     3 |     2 |      0 | high     |
 | D21 | A synthetic group ID created by migration can collide with existing IDs and block grafting a legacy snapshot whose own IDs are all unique          | src/snapshot/migrate/v5.ts:128 (migrateToV5)                                 |     3 |     3 |      0 | medium   |
-| D22 | In-place hydrate can keep an extra root that an unregister listener adds during the hydrate                                                        | src/snapshot/deserialize.ts:47 (hydrate)                                     |     3 |     4 |      0 | medium   |
+| D22 | In-place hydrate can keep an extra root that an unregister listener adds during the hydrate                                                        | src/snapshot/deserialize.ts:47 (hydrate)                                     |     3 |    14 |      0 | medium   |
 | D23 | A pinned graft reorders the children of a parent whose arrangement is locked, without needing force                                                | src/snapshot/graft.ts:97 (graft)                                             |     4 |     1 |      0 | medium   |
 | D24 | The serialized config and state objects are shared with the live store, so changing one changes the other                                          | src/snapshot/serialize.ts:24 (serializeNode)                                 |     4 |     2 |      0 | medium   |
 | D25 | A standalone restore applies the legacy root placement locks that it promises to ignore                                                            | src/snapshot/parse.ts:36 (parseSnapshot)                                     |     4 |     1 |      0 | low      |
@@ -127,7 +139,7 @@ Each source's column counts the occasions that found the defect.
 | D62 | Unlocking a migrated split does not unlock the nested seam groups that migration generated, because they keep a copied lock                        | src/snapshot/migrate/v5.ts:240 (migrateToV5)                                 |    19 |     2 |      0 | medium   |
 | D63 | Legacy split migration reverses the order of pinned hidden siblings when their pinned slots converge                                               | src/snapshot/migrate/v5.ts:303 (migrateToV5)                                 |    20 |     6 |      0 | medium   |
 | D64 | A v5 snapshot resaved through 1.0 can turn a legacy vertical stack into tabs on parse                                                              | src/snapshot/parse.ts:87 (parseSnapshot)                                     |    20 |     1 |      0 | medium   |
-| D65 | Migrated split panes can leave a blank region when the flexible pane reaches its size cap                                                          | src/snapshot/migrate/v5.ts:224 (migrateToV5)                                 |    20 |     2 |      0 | medium   |
+| D65 | Migrated split panes can leave a blank region when the flexible pane reaches its size cap                                                          | src/snapshot/migrate/v5.ts:224 (migrateToV5)                                 |    20 |     3 |      0 | medium   |
 | D66 | Legacy split migration loses explicit size precedence before the first drag                                                                        | src/snapshot/migrate/v5.ts:205 (migrateToV5)                                 |    20 |     1 |      1 | medium   |
 | D67 | Hydration drops focus from a round-tripped pane that was moved under a hidden container                                                            | src/snapshot/deserialize.ts:60 (hydrate)                                     |    21 |     4 |      0 | medium   |
 | D68 | Legacy split migration's capacity cap can permanently hide panes that the snapshot retained                                                        | src/snapshot/migrate/v5.ts:201 (migrateToV5)                                 |    21 |     1 |      0 | medium   |
@@ -138,7 +150,24 @@ Each source's column counts the occasions that found the defect.
 | D73 | A grafted mounted tab never becomes the active tab when first shown                                                                                | src/snapshot/graft.ts:106 (graft)                                            |    28 |     3 |      0 | medium   |
 | D74 | Legacy split migration lets preferred sizes override the flexible pane's extent                                                                    | src/snapshot/migrate/v5.ts:169 (restoreSplitSizing)                          |    28 |     2 |      0 | medium   |
 | D75 | Saving a recursive split before its first layout loses its nested seams on migration                                                               | src/snapshot/migrate/v5.ts:245 (migrateToV5)                                 |    28 |     1 |      0 | medium   |
-| D76 | Split migration permanently erases the second pane's fixed extent                                                                                  | src/snapshot/migrate/v5.ts:155 (preserveFirstExplicitSize)                   |    29 |     1 |      0 | medium   |
+| D76 | Split migration permanently erases the second pane's fixed extent                                                                                  | src/snapshot/migrate/v5.ts:155 (preserveFirstExplicitSize)                   |    29 |     3 |      0 | medium   |
 | D77 | A hidden fixed-size pane makes migrated visible panes use unequal preferred widths instead of equal division                                       | src/snapshot/migrate/v5.ts:170 (restoreSplitSizing)                          |    29 |     1 |      0 | medium   |
-| D78 | Nested split migration loses the drag admission filter on generated drop targets                                                                   | src/snapshot/migrate/v5.ts:317 (migrateToV5)                                 |    29 |     1 |      0 | medium   |
-| D79 | Legacy stack migration shrinks the flexible pane beside a pixel-sized pane                                                                         | src/snapshot/migrate/v5.ts:199 (migrateToV5)                                 |    30 |     1 |      0 | medium   |
+| D78 | Nested split migration loses the drag admission filter on generated drop targets                                                                   | src/snapshot/migrate/v5.ts:317 (migrateToV5)                                 |    29 |     2 |      0 | medium   |
+| D79 | Legacy stack migration shrinks the flexible pane beside a pixel-sized pane                                                                         | src/snapshot/migrate/v5.ts:199 (migrateToV5)                                 |    30 |     6 |      0 | medium   |
+| D80 | Leaves reparented into generated groups by split migration lose the drag handles configured on the original split container                        | src/snapshot/migrate/v5.ts:309 (migrateToV5)                                 |    31 |     1 |      0 | medium   |
+| D81 | Grafting a visible tab into a just-loaded stack ignores the stack's arrival selection policy                                                       | src/snapshot/graft.ts:106 (graft)                                            |    31 |     1 |      0 | medium   |
+| D82 | V4 split migration preserves the gutter spacing but shrinks the draggable gutter                                                                   | src/snapshot/migrate/v5.ts:67 (stripConfigFor)                               |    32 |     1 |      0 | low      |
+| D83 | Migrating an uninitialized recursive split flattens panes that have yet to be shown                                                                | src/snapshot/migrate/v5.ts:231 (migrateToV5)                                 |    33 |     1 |      0 | medium   |
+| D84 | Snapshot cloning breaks URL-valued container config                                                                                                | src/snapshot/serialize.ts:49 (serializeNode)                                 |    33 |     1 |      0 | medium   |
+| D85 | Hiding every pane in a migrated lazy split branch leaves a blank tile where the generated group still takes up space                               | src/snapshot/migrate/v5.ts:301 (migrateToV5)                                 |    34 |     1 |      0 | medium   |
+| D86 | Migrating a v4 split saved after a null state reset loses its recursive layout                                                                     | src/snapshot/migrate/v5.ts:231 (migrateToV5)                                 |    35 |     1 |      0 | medium   |
+| D87 | Revealing the hidden first pane of a migrated split can leave both panes with fixed widths                                                         | src/snapshot/migrate/v5.ts:127 (preserveFirstExplicitSize)                   |    35 |     2 |      0 | medium   |
+| D88 | Migration squeezes a legacy stack's preferred heights when they exceed the viewport                                                                | src/snapshot/migrate/v5.ts:186 (migrateToV5)                                 |    36 |     2 |      0 | medium   |
+| D89 | A migrated split with one fixed-size child no longer fills its container                                                                           | src/snapshot/migrate/v5.ts:247 (migrateToV5)                                 |    37 |     1 |      0 | medium   |
+| D90 | Split migration moves a pinned pane that remains under its original parent                                                                         | src/snapshot/migrate/v5.ts:326 (migrateToV5)                                 |    38 |     2 |      0 | medium   |
+| D91 | A destroyed pane flattens surviving perpendicular splits during migration                                                                          | src/snapshot/migrate/v5.ts:250 (migrateToV5)                                 |    38 |     2 |      0 | medium   |
+| D92 | A departure hook that removes another root during in-place teardown can abort an otherwise valid restore                                           | src/snapshot/deserialize.ts:73 (hydrate)                                     |    39 |     1 |      0 | medium   |
+| D93 | Unmounting a React preset at transaction.begin can strand its restored node                                                                        | src/snapshot/deserialize.ts:62 (hydrate)                                     |    39 |     1 |      0 | medium   |
+| D94 | Restoring a wide container repeatedly copies its entire child order                                                                                | src/snapshot/build-node.ts:76 (registerSnapshotTree)                         |    39 |     2 |      0 | medium   |
+| D95 | Showing a pane before saving a legacy split can erase its existing nested layout on migration                                                      | src/snapshot/migrate/v5.ts:115 (childrenOutsideTree)                         |    40 |     1 |      0 | medium   |
+| D96 | A hidden pane expands a migrated strict split's drop capacity, so it accepts extra panes                                                           | src/snapshot/migrate/v5.ts:257 (migrateToV5)                                 |    42 |     1 |      0 | medium   |

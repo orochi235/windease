@@ -1,11 +1,11 @@
 # store_2: saturation
 
-Repeated blind reviews of the area `store_2` (11 files, 1509 lines) at the frozen commit
+Repeated blind reviews of the area `store_2` (8 files, 1509 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D195 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report store_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D210 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.61. `skulkr ledger report store_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -49,6 +49,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  32 | codex  |        5 |   4 |      116 |  68 |  24 |      209.3 |   93.3 |    31.7% | $0.47 |    $0.15 |     2.0 |
 |  33 | codex  |        3 |   1 |      117 |  69 |  23 |      217.4 |  100.4 |    31.7% | $0.52 |    $0.16 |     4.1 |
 |  34 | codex  |        4 |   2 |      119 |  70 |  24 |      218.1 |   99.1 |    31.6% | $0.52 |    $0.16 |     3.8 |
+|  35 | codex  |        4 |   4 |      123 |  74 |  24 |      233.8 |  110.8 |    32.9% | $0.53 |    $0.16 |     2.7 |
+|  36 | codex  |        5 |   3 |      126 |  75 |  26 |      231.2 |  105.2 |    32.5% | $0.54 |    $0.16 |     2.8 |
+|  37 | codex  |        2 |   0 |      126 |  74 |  26 |      228.5 |  102.5 |    31.8% | $0.54 |    $0.16 |     2.7 |
+|  38 | codex  |        4 |   2 |      128 |  75 |  26 |      233.3 |  105.3 |    31.7% | $0.40 |    $0.16 |     1.9 |
+|  39 | codex  |        5 |   1 |      129 |  74 |  26 |      231.6 |  102.6 |    30.7% | $0.54 |    $0.16 |     3.0 |
+|  40 | codex  |        3 |   0 |      129 |  74 |  26 |      231.7 |  102.7 |    30.3% | $0.49 |    $0.17 |     2.6 |
+|  41 | codex  |        4 |   0 |      129 |  73 |  27 |      225.3 |   96.3 |    29.4% | $0.57 |    $0.17 |     2.8 |
 
 ## Estimates
 
@@ -57,8 +64,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       13 |       31.0 |   18.0 |    47.6% |       – |
-| all sources | Chao2     |        37 |      145 |       34.0 |   89.3 |    28.7% |       – |
+| codex       | Chao2     |         7 |       10 |       11.3 |    1.3 |     8.3% |       – |
+| all sources | Chao2     |        44 |      156 |       41.0 |   91.0 |    27.4% |       – |
 
 ## Defects
 
@@ -271,3 +278,17 @@ Each source's column counts the occasions that found the defect.
 | D203 | A destroy transition can run focus succession for a replacement node registered under the same ID                                            | src/store/lifecycle.ts:181 (observeLifecycle)                                                     |    33 |     1 | medium   |
 | D204 | A mounted child moved into a stack whose host filters its children is not activated on drop                                                  | src/store/move/settle.ts:234 (showArrival)                                                        |    34 |     1 | medium   |
 | D205 | Auto-unsplit rolls back a departure hook's transfer of a pane out of a cascade                                                               | src/store/move/settle.ts:107 (coalesceParent)                                                     |    34 |     1 | medium   |
+| D206 | Reopening the departing pane during blur can suppress an actual focus handoff event                                                          | src/store/focus/succession.ts:98 (succeedFocus)                                                   |     – |     0 | low      |
+| D207 | A successor's raise can steal focus from the pane that just reopened                                                                         | src/store/focus/succession.ts:116 (succeedFocus)                                                  |     – |     0 | low      |
+| D208 | A successor policy can leave focus on a pane it moves into a hidden container                                                                | src/store/focus/succession.ts:81 (succeedFocus)                                                   |     – |     0 | medium   |
+| D209 | Removing a sibling shifts a pin even when its held slot still exists                                                                         | src/store.ts:1042 (clampPins)                                                                     |     – |     0 | medium   |
+| D210 | Unregister skips coalescence in the parent that actually loses a rehomed group                                                               | src/store/lifecycle.ts:252 (unregisterNode)                                                       |    35 |     5 | medium   |
+| D211 | A move can auto-prune a new source container registered by its departure hook                                                                | src/store/move/move-node.ts:125 (moveOne), src/store/move/move-nodes.ts:195 (moveNodes)           |    35 |     3 | medium   |
+| D212 | A pane returned by an earlier batch hook can retain duplicate source state                                                                   | src/store/move/move-nodes.ts:183 (moveNodes)                                                      |    35 |     1 | medium   |
+| D213 | Floating arrival placement can be applied after a departure hook redirects the pane                                                          | src/store/move/move-node.ts:132 (moveOne)                                                         |    35 |     5 | medium   |
+| D214 | Rehome can take back a pane that an earlier departure hook moved elsewhere                                                                   | src/store/lifecycle.ts:242 (unregisterNode)                                                       |    36 |     5 | medium   |
+| D215 | A cascade hands off focus from a pane that a departure hook rescues                                                                          | src/store/lifecycle.ts:367 (unregisterSubtree)                                                    |    36 |     1 | medium   |
+| D216 | Move fallback switches away from a tab that its departure hook returned to the source                                                        | src/store/move/move-node.ts:124 (moveOne)                                                         |    36 |     2 | medium   |
+| D217 | Cascade teardown can destroy a child that an earlier departure hook locked against destruction                                               | src/store/lifecycle.ts:374 (unregisterSubtree)                                                    |    38 |     2 | medium   |
+| D218 | Moving the cascade root from a departure hook makes teardown report and settle the wrong parent                                              | src/store/lifecycle.ts:383 (unregisterSubtree)                                                    |    38 |     2 | medium   |
+| D219 | Reorder accepts a child under a destroyed parent that move refuses                                                                           | src/store/move/reorder.ts:45 (reorderInParent)                                                    |    39 |     1 | low      |

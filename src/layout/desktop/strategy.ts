@@ -1,6 +1,7 @@
 import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { RAISE_MODES } from '../../policies.js';
+import { trace } from '../../trace.js';
 import { booleanOrList, listOf } from '../config-check.js';
 import {
   DESKTOP_CONTROLS,
@@ -29,9 +30,9 @@ import {
   isOwnAffordance,
 } from './config.js';
 import { type DesktopGeometry, dispatchDesktop, holdMinimizedWindows } from './dispatch.js';
-import { composeDesktop, desktopGeometry } from './layout.js';
+import { composeDesktop, desktopGeometry, shadesDrawn } from './layout.js';
 import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
-import { isIcon, layers, windowHeight } from './place.js';
+import { isIcon, layers, projectedIcons, projectIcon, windowHeight, windowSize } from './place.js';
 import { EDGES } from './resize.js';
 
 const DESKTOP_LAYOUT = Symbol('desktopLayout');
@@ -39,6 +40,12 @@ const DESKTOP_LAYOUT = Symbol('desktopLayout');
 /** Recognize a desktop under any name, including a copy made by spreading one. */
 export function hasDesktopLayout(strategy: object): boolean {
   return DESKTOP_LAYOUT in strategy;
+}
+
+/** The windows a desktop's icon layer turns away, shaded, in the layout `layOut` runs around it. */
+export function desktopShades(strategy: object, layOut: () => unknown): ReadonlySet<string> {
+  const mark = (strategy as { [DESKTOP_LAYOUT]?: object })[DESKTOP_LAYOUT];
+  return mark ? shadesDrawn(mark, layOut) : new Set();
 }
 
 /**
@@ -88,11 +95,13 @@ export function desktopStrategy<TInner>(
     return { inner: inner?.initialState?.(icons, desktopInnerOptions(options)) };
   };
 
+  // A copy made by spreading carries it too, and lays out the same way.
+  const mark = {};
   const strategy: LayoutStrategy<DesktopState<TInner | undefined>, string> & {
-    [DESKTOP_LAYOUT]: true;
+    [DESKTOP_LAYOUT]: object;
     float: SizedFloatHook<DesktopState<TInner | undefined>>;
   } = {
-    [DESKTOP_LAYOUT]: true,
+    [DESKTOP_LAYOUT]: mark,
     name: inner ? `desktop(${inner.name})` : 'desktop',
 
     ...withControlConflicts(
@@ -122,7 +131,7 @@ export function desktopStrategy<TInner>(
 
     initialState,
 
-    layout: (input) => composeDesktop(inner, input),
+    layout: (input) => composeDesktop(inner, input, mark),
 
     ...fwd,
 
@@ -154,9 +163,11 @@ export function desktopStrategy<TInner>(
               const current = { ...item, placement };
               const patch = patches.get(id);
               const position = held?.get(id);
-              return patch || position
-                ? withPlacement(current, { ...patch, ...position })
-                : current;
+              const updated =
+                patch || position ? withPlacement(current, { ...patch, ...position }) : current;
+              return projectedIcons.has(item) && item.natural
+                ? projectIcon(item, item.natural, updated.placement)
+                : updated;
             })
           : ordered;
         const state = ctx.state ?? initialState(items, options);
@@ -220,13 +231,15 @@ export function desktopStrategy<TInner>(
       return ids.length > 0 ? land({ ...ctx, ids }) : ctx.state;
     };
   }
-  if (canAccept) {
-    strategy.canAccept = (items, options, context) => {
-      const source = items.find((item) => item.id === context?.sourceId);
-      if (source && !isIcon(source.placement, options, hasInner)) return true;
-      return canAccept(items, options, context);
-    };
-  }
+  strategy.canAccept = (items, options, context) => {
+    const source = items.find((item) => item.id === context?.sourceId);
+    if (source && !isIcon(source.placement, options, hasInner)) {
+      if (context?.reorder || windowSize(source, { w: 1, h: 1 })) return true;
+      trace('layout', `desktop: ${source.id} refused without a usable window size`);
+      return false;
+    }
+    return canAccept?.(items, options, context) ?? true;
+  };
   if (cellAt) {
     strategy.cellAt = (input) => {
       const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);

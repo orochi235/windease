@@ -12,7 +12,7 @@ import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
 import { activeElementFor, markRenderer, visibleFocusWrapper } from './domFocusAdapter.js';
-import { FocusProvider, useFocusBinding } from './FocusProvider.js';
+import { FocusProvider, useFocusBinding, usePaneFocusScope } from './FocusProvider.js';
 import { createPaneScopes } from './pane-scopes.js';
 import { placementScroll } from './placement-scroll.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
@@ -1865,6 +1865,182 @@ it('ignores a foreign renderer with the same pane ID in a shared focus scope', a
   expect(store.truth.focusedId).toBeNull();
   await act(async () => store.focusNode(asNodeId('a')));
   expect(document.activeElement).toBe(getByTestId('owned'));
+});
+
+function BarePane({ id, children }: { id: string; children?: ReactNode }) {
+  const wrapper = useRef<HTMLDivElement | null>(null);
+  usePaneFocusScope(wrapper, useFocusBinding());
+  return (
+    <div ref={wrapper} data-node={id} data-testid={id} tabIndex={-1}>
+      {children}
+    </div>
+  );
+}
+
+function barePanes(store: Store, children: ReactNode) {
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{}}>
+        <FocusProvider>{children}</FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+}
+
+it('selects the pane of a widget that keeps its focus events to itself', async () => {
+  const store = makeStore();
+  const { getByRole, getByTestId } = render(
+    barePanes(store, [
+      <BarePane id="a" key="a" />,
+      <BarePane id="b" key="b">
+        <input />
+      </BarePane>,
+    ]),
+  );
+  const input = getByRole('textbox');
+  for (const type of ['focusin', 'focusout'])
+    input.addEventListener(type, (event) => event.stopPropagation());
+  await act(async () => getByTestId('a').focus());
+  await act(async () => input.focus());
+  expect(store.truth.focusedId).toBe('b');
+  await act(async () => input.blur());
+  await act(async () => store.setMeta(asNodeId('a'), { title: 'Renamed' }));
+  expect(document.activeElement).toBe(document.body);
+});
+
+it('moves the tab stop when a portaled pane’s mount leaves its slotted parent', async () => {
+  const store = makeStore();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: 'open' });
+  const provider = document.createElement('div');
+  shadow.append(provider);
+  const [slotted, unprojected] = [document.createElement('div'), document.createElement('div')];
+  slotted.slot = 'panes';
+  host.append(slotted, unprojected);
+  const mount = document.createElement('div');
+  slotted.append(mount);
+  try {
+    const { container } = render(
+      barePanes(store, [
+        <slot name="panes" key="slot" />,
+        createPortal(<BarePane id="a" />, mount, 'a'),
+        <BarePane id="b" key="b" />,
+        <TabStop key="stop" />,
+      ]),
+      { container: provider },
+    );
+    const stop = () => container.querySelector('output')!.textContent;
+    await act(async () => store.focusNode(asNodeId('a')));
+    expect(stop()).toBe('own');
+    await act(async () => unprojected.append(mount));
+    expect(stop()).not.toBe('own');
+  } finally {
+    host.remove();
+  }
+});
+
+it('moves the tab stop when the new parent of a portaled pane’s mount is hidden', async () => {
+  const store = makeStore();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const provider = document.createElement('div');
+  host.attachShadow({ mode: 'open' }).append(provider);
+  const [first, second] = [document.createElement('div'), document.createElement('div')];
+  for (const parent of [first, second]) parent.slot = 'panes';
+  host.append(first, second);
+  const mount = document.createElement('div');
+  first.append(mount);
+  try {
+    const { container } = render(
+      barePanes(store, [
+        <slot name="panes" key="slot" />,
+        createPortal(<BarePane id="a" />, mount, 'a'),
+        <BarePane id="b" key="b" />,
+        <TabStop key="stop" />,
+      ]),
+      { container: provider },
+    );
+    const stop = () => container.querySelector('output')!.textContent;
+    await act(async () => store.focusNode(asNodeId('a')));
+    await act(async () => second.append(mount));
+    expect(stop()).toBe('own');
+    await act(async () => second.setAttribute('inert', ''));
+    expect(stop()).not.toBe('own');
+  } finally {
+    host.remove();
+  }
+});
+
+it('re-reads the tab stop on Tab after the hidden layout moved between shadow trees', async () => {
+  const store = makeStore();
+  store.focusNode(asNodeId('a'));
+  const hosts = [document.createElement('div'), document.createElement('div')];
+  document.body.append(...hosts);
+  const [before, after] = hosts.map((host) => host.attachShadow({ mode: 'open' }));
+  try {
+    const { container } = render(
+      barePanes(store, [
+        <BarePane id="a" key="a" />,
+        <BarePane id="b" key="b" />,
+        <TabStop key="stop" />,
+      ]),
+      { container: before!.appendChild(document.createElement('div')) },
+    );
+    const root = container.querySelector<HTMLElement>('.windease-focus-root')!;
+    const stop = () => root.querySelector('output')!.textContent;
+    expect(stop()).toBe('own');
+    const home = root.parentElement!;
+    await act(async () => root.remove());
+    await act(async () => after!.append(root));
+    await act(async () => hosts[1]!.setAttribute('inert', ''));
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    expect(stop()).not.toBe('own');
+    home.append(root);
+  } finally {
+    for (const host of hosts) host.remove();
+  }
+});
+
+/** Prints which pane holds the tab stop: the focused one, or a fallback entry. */
+function TabStop() {
+  const entry = useFocusBinding()?.entryId;
+  return <output>{entry === undefined ? 'own' : String(entry)}</output>;
+}
+
+describe('a selection replaced during a focus dwell', () => {
+  function dwelling() {
+    const clock = new FakeClock();
+    const store = makeStore(
+      new Store({ clock, throttle: { notifyMs: 10, dwell: { focus: 150 } } }),
+    );
+    store.focusNode(asNodeId('a'));
+    store.flushNow();
+    return { clock, store };
+  }
+
+  it('does not take the caret back when its pane mounts late', async () => {
+    const { store } = dwelling();
+    const b = <BarePane id="b" key="b" />;
+    const { getByTestId, rerender } = render(barePanes(store, [b]));
+    await act(async () => getByTestId('b').focus());
+    expect([store.focusedId, store.truth.focusedId]).toEqual(['a', 'b']);
+    await act(async () => rerender(barePanes(store, [<BarePane id="a" key="a" />, b])));
+    expect(document.activeElement).toBe(getByTestId('b'));
+  });
+
+  it('does not take the caret back on an unrelated publication', async () => {
+    const { clock, store } = dwelling();
+    const { getByTestId } = render(
+      barePanes(store, [<BarePane id="a" key="a" />, <BarePane id="b" key="b" />]),
+    );
+    await act(async () => getByTestId('b').focus());
+    await act(async () => store.setMeta(asNodeId('z'), { title: 'Renamed' }));
+    await act(async () => clock.advance(20));
+    expect(store.getNode(asNodeId('z'))?.meta?.title).toBe('Renamed');
+    expect(store.focusedId).toBe('a');
+    expect(document.activeElement).toBe(getByTestId('b'));
+  });
 });
 
 it('finds the view a pane is drawn in when two views of one parent share a scroller', () => {

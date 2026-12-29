@@ -31,8 +31,9 @@ export function gridConfig(
   return { cols, ...extra };
 }
 
-/** A cap this split gives a grid supersedes a carried cap that the merged grid would read against it.
- *  One an explicit dimension overrides conflicts with nothing, so it stays. */
+/** A cap supplied by the split wins over a conflicting carried cap. When a dimension
+ *  change alone activates a carried track cap, keep the previously effective maxItems.
+ *  Track caps that the merged dimensions still override stay in the config. */
 export function reconfiguredGridPatch(
   config: Record<string, unknown>,
   before: unknown,
@@ -41,13 +42,12 @@ export function reconfiguredGridPatch(
   const merged = { ...before, ...config };
   const active = activeCaps(merged);
   if (readCount(merged.maxItems) === undefined) return config;
-  if (readCount(config.maxItems) !== undefined) {
-    const superseded = active.filter((key) => !Object.hasOwn(config, key));
-    return { ...Object.fromEntries(superseded.map((key) => [key, undefined])), ...config };
+  const suppliedTracks = active.filter((key) => Object.hasOwn(config, key));
+  if (readCount(config.maxItems) === undefined && suppliedTracks.length > 0) {
+    return { maxItems: undefined, ...config };
   }
-  return active.some((key) => Object.hasOwn(config, key))
-    ? { maxItems: undefined, ...config }
-    : config;
+  const superseded = active.filter((key) => !Object.hasOwn(config, key));
+  return { ...Object.fromEntries(superseded.map((key) => [key, undefined])), ...config };
 }
 
 export function spacingOf(config: { gap?: unknown; padding?: unknown } | undefined): SplitSpacing {

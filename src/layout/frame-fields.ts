@@ -94,6 +94,7 @@ export const RESULT_FIELDS = {
   placements: 'rects',
   affordances: 'affordances',
   unplaced: 'free',
+  withheld: 'free',
   unplacedMeasureWidths: 'free',
   overflow: 'overflow',
   channels: 'channels',

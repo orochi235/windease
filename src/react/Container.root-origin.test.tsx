@@ -203,6 +203,7 @@ async function inFrame(fire: () => void) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('root container origins', () => {
@@ -651,6 +652,108 @@ function PublishFixture({
     </div>
   );
 }
+
+it('notifies when published frame inputs change with unchanged pane bounds', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  const place = { x: 10, y: 10, z: 0, w: 20, h: 20 };
+  let source!: GeometrySource;
+  let registry!: GeometryRegistry;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    source = useGeometrySource();
+    return null;
+  }
+  const tree = () => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={place} />
+        <Capture />
+      </GeometryProvider>
+    </Provider>
+  );
+  const view = render(tree());
+  await act(async () => {});
+  const notify = vi.fn(() => source.isCurrent?.(pane, store.published));
+  const unsubscribe = registry.subscribe(notify);
+  try {
+    view.rerender(tree());
+    expect(notify).not.toHaveBeenCalled();
+    act(() => {
+      store.updateContainerConfig(root, { raise: true });
+      store.flushNow();
+    });
+    expect(notify.mock.results.map(({ value }) => value)).toEqual([true]);
+    const bounds = source.rectOf(pane);
+    for (const state of [{}, {}]) {
+      act(() => {
+        store.setContainerState(root, state);
+        store.flushNow();
+      });
+    }
+    expect(notify.mock.results.map(({ value }) => value)).toEqual([true, true, true]);
+    expect(source.rectOf(pane)).toEqual(bounds);
+  } finally {
+    unsubscribe();
+  }
+});
+
+it('knows a moved pane’s still-published rect came from its former parent', async () => {
+  const root = asNodeId('root');
+  const destination = asNodeId('destination');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root, destination]);
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 10, y: 0, z: 0, w: 20, h: 20 }} />
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  await act(async () => {});
+  expect(source.isCurrent?.(pane, store.truth)).toBe(true);
+  act(() => {
+    store.moveNode(pane, destination);
+    expect(source.rectOf(pane)).not.toBeNull();
+    expect(source.isCurrent?.(pane, store.truth)).toBe(false);
+  });
+});
+
+it('uses the frame of the renderer that excluded a shared pane', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const sibling = asNodeId('root-b');
+  const store = makeStore([root]);
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane}>
+          <PublishFixture id={root} child={pane} unplaced={[pane]} />
+        </PublishFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  await act(async () => {});
+  expect(source.isPlaced?.(pane)).toBe(false);
+  expect(source.isCurrent?.(pane, store.truth)).toBe(true);
+  act(() => {
+    store.unregisterNode(sibling);
+    expect(source.isCurrent?.(pane, store.truth)).toBe(false);
+  });
+});
 
 it('keeps duplicate children with the root that owns the live origin', () => {
   const root = asNodeId('root');
@@ -1702,6 +1805,36 @@ it.each(['placed', 'flow'] as const)(
   },
 );
 
+it('projects a placement through a translated, scaled wrapper without sampling the settling slot', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 300, h: 300 } });
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 10, y: 15, z: 0, w: 20, h: 25 }}>
+          <div
+            style={{ translate: '100px', scale: '2', width: 100, height: 100 }}
+            ref={(element) => {
+              if (element) element.getBoundingClientRect = () => new DOMRect(100, 20, 200, 200);
+            }}
+          >
+            <div data-placement-box={pane} style={{ position: 'absolute' }} />
+          </div>
+        </PublishFixture>
+        <Probe
+          onSource={(source) => {
+            geometry = source;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry.rectOf(pane)).toMatchObject({ x: 120, y: 50, w: 40, h: 50 });
+});
+
 it('composes a sticky pane against its moving container’s destination', () => {
   const root = asNodeId('root');
   const member = asNodeId('root-a');
@@ -1791,6 +1924,288 @@ it('withdraws a pane whose shadow slot is renamed away, and restores it', async 
     slot.name = 'pane';
   });
   expect(source.rectOf(pane)?.y).toBe(40);
+});
+
+it('withdraws and restores a pane hidden inside its placement box’s shadow tree', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+  const box = document.createElement('div');
+  box.dataset.placementBox = pane;
+  const shadow = box.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  const shell = shadow.appendChild(document.createElement('div'));
+  shell.dataset.nodeContainerRoot = '';
+  shell.dataset.node = pane;
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+          <div ref={(el) => el?.append(box)} />
+        </PublishFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(40);
+  await inFrame(() => {
+    shell.style.visibility = 'hidden';
+  });
+  expect(source.rectOf(pane)).toBeNull();
+  expect(source.isPlaced?.(pane)).toBe(false);
+  await inFrame(() => {
+    shell.style.visibility = 'visible';
+  });
+  expect(source.rectOf(pane)?.y).toBe(40);
+});
+
+it('publishes a placed pane whose hidden shell has a visible child', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture
+          id={root}
+          child={pane}
+          place={{ x: 5, y: 40, z: 0, w: 20, h: 20 }}
+          style={{ visibility: 'hidden' }}
+        >
+          <div data-placement-box={pane} data-node={pane} style={{ visibility: 'visible' }} />
+        </PublishFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(root)).toBeNull();
+  expect(source.rectOf(pane)).toMatchObject({ x: 5, y: 40 });
+});
+
+it('keeps a boxless flow group unmeasured while its visible child publishes a rect', () => {
+  const root = asNodeId('root');
+  const group = asNodeId('root-a');
+  const leaf = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(group, 'flow', {});
+  store.registerNode(createNode({ id: leaf, parentId: group }));
+  store.showNode(leaf);
+  function Flow({ id, children }: { id: NodeId; children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const owner = usePublishGeometry(id, ref, {
+      placements: new Map(),
+      visible: { x: 0, y: 0, w: 100, h: 100 },
+      mode: 'flow',
+    });
+    useFlowGeometry(id, ref, true, undefined, false, owner);
+    return (
+      <div ref={ref} data-node={id} style={{ display: id === group ? 'contents' : 'block' }}>
+        <GeometryOwnership.Provider value={owner}>{children}</GeometryOwnership.Provider>
+      </div>
+    );
+  }
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Flow id={root}>
+          <Flow id={group}>
+            <div
+              data-node={leaf}
+              ref={(el) => {
+                if (el) el.getBoundingClientRect = () => new DOMRect(10, 20, 30, 40);
+              }}
+            />
+          </Flow>
+        </Flow>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.isPlaced?.(group)).toBeUndefined();
+  expect(source.rectOf(leaf)).toMatchObject({ x: 10, y: 20 });
+});
+
+function FlowFixture({ root, children }: { root: NodeId; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const owner = usePublishGeometry(root, ref, {
+    placements: new Map(),
+    visible: { x: 0, y: 0, w: 100, h: 100 },
+    mode: 'flow',
+  });
+  useFlowGeometry(root, ref, true, undefined, false, owner);
+  return (
+    <div ref={ref} data-testid="flow-fixture">
+      {children}
+    </div>
+  );
+}
+
+it('notifies when detaching a flow renderer withdraws its only exclusion', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  let source!: GeometrySource;
+  let registry!: GeometryRegistry;
+  function Capture() {
+    registry = useGeometryRegistry()!;
+    source = useGeometrySource();
+    return null;
+  }
+  const view = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <FlowFixture root={root}>
+          <div data-node={pane} style={{ display: 'none' }} />
+        </FlowFixture>
+        <Capture />
+      </GeometryProvider>
+    </Provider>,
+  );
+  await act(async () => {});
+  expect(source.isPlaced?.(pane)).toBe(false);
+  expect(source.rectOf(pane)).toBeNull();
+  const notify = vi.fn(() => source.isPlaced?.(pane));
+  const unsubscribe = registry.subscribe(notify);
+  const shell = view.getByTestId('flow-fixture');
+  const parent = shell.parentNode!;
+  try {
+    act(() => {
+      shell.remove();
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(source.isPlaced?.(pane)).toBeUndefined();
+    expect(notify.mock.results.map(({ value }) => value)).toContain(undefined);
+  } finally {
+    unsubscribe();
+    parent.appendChild(shell);
+  }
+});
+
+it('observes a flow marker before its store node registers', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('later');
+  const store = makeStore([root]);
+  const observers = new Set<{ elements: Set<Element>; run: () => void }>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      elements = new Set<Element>();
+      constructor(read: () => void) {
+        observers.add({ elements: this.elements, run: read });
+      }
+      observe(element: Element) {
+        this.elements.add(element);
+      }
+      unobserve(element: Element) {
+        this.elements.delete(element);
+      }
+      disconnect() {
+        this.elements.clear();
+      }
+    },
+  );
+  let height = 30;
+  let source!: GeometrySource;
+  const view = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <FlowFixture root={root}>
+          <div
+            data-node={pane}
+            data-testid="later"
+            ref={(element) => {
+              if (element) element.getBoundingClientRect = () => new DOMRect(0, 5, 10, height);
+            }}
+          />
+        </FlowFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)).toBeNull();
+  act(() => {
+    store.registerNode(createNode({ id: pane, parentId: root }));
+    store.showNode(pane);
+    store.flushNow();
+  });
+  expect(source.rectOf(pane)?.h).toBe(30);
+  act(() => {
+    height = 60;
+    const element = view.getByTestId('later');
+    for (const observer of observers) if (observer.elements.has(element)) observer.run();
+  });
+  expect(source.rectOf(pane)?.h).toBe(60);
+});
+
+it('reports an empty flow pane ID and excludes it when its slot is renamed', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('');
+  const store = makeStore([root]);
+  store.registerNode(createNode({ id: pane, kind: 'panel', parentId: root, focus: true }));
+  store.showNode(pane);
+  const host = document.createElement('div');
+  const slot = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('slot'));
+  slot.name = 'pane';
+  const box = host.appendChild(document.createElement('div'));
+  box.dataset.node = pane;
+  box.slot = 'pane';
+  vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 10, 30, 30));
+  function Flow() {
+    const ref = useRef<HTMLDivElement>(null);
+    const owner = usePublishGeometry(root, ref, {
+      placements: new Map(),
+      visible: { x: 0, y: 0, w: 100, h: 100 },
+      mode: 'flow',
+    });
+    useFlowGeometry(root, ref, true, undefined, false, owner);
+    return (
+      <div ref={ref}>
+        <div ref={(el) => el?.append(host)} />
+      </div>
+    );
+  }
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Flow />
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(10);
+  await inFrame(() => {
+    slot.name = 'other';
+  });
+  expect(source.isPlaced?.(pane)).toBe(false);
+  await inFrame(() => {
+    slot.name = 'pane';
+  });
+  expect(source.rectOf(pane)?.y).toBe(10);
 });
 
 it.each(['transitionend', 'animationend'])(
@@ -1957,8 +2372,9 @@ describe('which of several renderers speaks for a container', () => {
   const pane = asNodeId('root-a');
   const place = { x: 5, y: 0, z: 0, w: 20, h: 20 };
 
-  function show(content: ReactNode) {
+  function show(content: ReactNode, setup?: (store: Store) => void) {
     const store = makeStore([root]);
+    setup?.(store);
     const seen = {} as { source: GeometrySource; registry: GeometryRegistry };
     function Capture() {
       seen.source = useGeometrySource();
@@ -2056,6 +2472,36 @@ describe('which of several renderers speaks for a container', () => {
     await act(async () => update([excluding, drawing]));
     expect(seen.source.isPlaced?.(pane)).toBe(true);
   });
+
+  it.each([true, false])(
+    'publishes each pane that an equal-rank view draws (wide first: %s)',
+    async (wideFirst) => {
+      const other = asNodeId('root-b');
+      const leaf = asNodeId('leaf');
+      const wide = (
+        <PublishFixture key="wide" id={root} child={pane} place={place}>
+          <PublishFixture id={pane} child={leaf} place={place} />
+        </PublishFixture>
+      );
+      const narrow = (
+        <PublishFixture key="narrow" id={root} child={other} place={place} unplaced={[pane]} />
+      );
+      const { seen, update } = show(wideFirst ? [wide, narrow] : [narrow, wide], (store) => {
+        store.ensureContainer(pane, 'strip', {});
+        store.registerNode(createNode({ id: leaf, parentId: pane }));
+        store.showNode(leaf);
+      });
+      await act(async () => {});
+      expect(seen.source.rectOf(pane)).not.toBeNull();
+      expect(seen.source.rectOf(other)).not.toBeNull();
+      expect(seen.source.isPlaced?.(pane)).toBe(true);
+      expect(seen.source.rectOf(leaf)).not.toBeNull();
+      await act(async () => update([narrow]));
+      expect(seen.source.rectOf(pane)).toBeNull();
+      expect(seen.source.rectOf(leaf)).toBeNull();
+      expect(seen.source.isPlaced?.(pane)).toBe(false);
+    },
+  );
 
   it('counts a pane drawn by a nested renderer as placed, whichever mounts last', async () => {
     const nested = (

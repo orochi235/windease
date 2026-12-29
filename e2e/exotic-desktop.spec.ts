@@ -477,3 +477,81 @@ test.describe('FancyZones', () => {
     await expectBoxSoon(node(page, 'fz-edge'), { x: zone.x, y: zone.y, w: zone.w, h: zone.h });
   });
 });
+
+test('closing a background Chrome tab keeps the view and focuses its neighbor', async ({
+  page,
+}) => {
+  await pick(page, 'chrome-150-tabs', 'chrome-window');
+  const close = page.getByTestId('close-chrome-tab-1');
+  await expect(page.getByTestId('tab-chrome-tab-1')).toHaveAttribute(
+    'data-windease-touch-scroll',
+    'hold',
+  );
+  await close.scrollIntoViewIfNeeded();
+  await close.focus();
+  await close.click();
+  await expect(page.getByTestId('tab-chrome-tab-2')).toBeFocused();
+  await expect(page.getByTestId('tab-chrome-tab-2')).toBeInViewport();
+  await expect(page.getByTestId('tab-chrome-tab-150')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Photoshop focuses the floating drag grip after tearing a focused tab', async ({ page }) => {
+  await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  const layers = page.getByTestId('tab-ps-layers');
+  await layers.focus();
+  const from = centerOf(await settledBox(layers));
+  const canvas = await settledBox(node(page, 'ps-canvas'));
+  const to = { x: canvas.x + canvas.w * 0.2, y: canvas.y + canvas.h * 0.2 };
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(layers).toBeFocused();
+
+  await dragMouse(page, from, to, 16);
+  await expect(handle(page, 'ps-layers')).toBeFocused();
+});
+
+test('Photoshop leaves focus in place when a drag moves an unfocused tab', async ({ page }) => {
+  await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  const layers = page.getByTestId('tab-ps-layers');
+  const channels = page.getByTestId('tab-ps-channels');
+  await channels.focus();
+  await layers.evaluate((el) =>
+    el.addEventListener('mousedown', (event) => event.preventDefault(), { once: true }),
+  );
+  const canvas = await settledBox(node(page, 'ps-canvas'));
+  await dragMouse(page, centerOf(await settledBox(layers)), {
+    x: canvas.x + canvas.w * 0.2,
+    y: canvas.y + canvas.h * 0.2,
+  });
+  await expect(page.getByTestId('chip-ps-layers')).toBeVisible();
+  await expect(channels).toBeFocused();
+});
+
+test('Photoshop dock gaps cannot acquire a tab as a direct child', async ({ page }) => {
+  await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  const layers = await settledBox(node(page, 'ps-group-layers'));
+  const properties = await settledBox(node(page, 'ps-group-props'));
+  const gap = { x: layers.x + layers.w / 2, y: (layers.y + layers.h + properties.y) / 2 };
+  const dock = root(page, 'ps-dock');
+  for (const source of [page.getByTestId('tab-ps-layers'), page.getByTestId('chip-ps-color')]) {
+    await dragMouse(page, centerOf(await settledBox(source)), gap, 16);
+    await expect(dock.locator(':scope > [data-node]')).toHaveCount(2);
+  }
+});
+
+test('Photoshop clears the top window after docking its last floating panel', async ({ page }) => {
+  await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  await expect(page.getByRole('tablist', { name: 'Layers, Channels, Paths' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Properties, Adjustments' })).toBeVisible();
+  const top = page.getByTestId('xd-top');
+  await expect(top).toHaveText('ps-color');
+  const from = centerOf(await settledBox(page.getByTestId('chip-ps-color')));
+  const to = centerOf(await settledBox(page.getByTestId('tab-ps-properties')));
+  await dragMouse(page, from, to, 16);
+  await expect(page.getByTestId('tab-ps-color')).toHaveAttribute('aria-selected', 'true');
+  await expect(top).toBeEmpty();
+});

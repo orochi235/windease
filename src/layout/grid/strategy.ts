@@ -137,7 +137,7 @@ export const gridStrategy: LayoutStrategy<void, string> & GeometryHooks<void> = 
     padding: 'number',
     resizable: 'boolean',
     overflowMode: ['squeeze', 'scroll', 'unplaced'],
-    cell: 'object',
+    cell: { w: 'number > 0', h: 'number > 0' },
     justify: ['start', 'center', 'end', 'between', 'evenly'],
     align: ['start', 'center', 'end', 'between', 'evenly'],
     tracks: { cols: listOfAny(), rows: listOfAny() },

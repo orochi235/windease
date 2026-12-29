@@ -235,8 +235,9 @@ function PresetView({ preset }: { preset: Preset }) {
 
 /**
  * Every grid preset from `nuts/grid-scenarios/`, rendered through the real React
- * layer. Drag a tile by its body into another group; drag a tile's right or
- * bottom edge where the group is resizable. A frame turns green or red with
+ * layer. Drag from a tile's title in handle-only groups, or from its body
+ * where the whole tile is draggable. Resize from the right or bottom edge
+ * where the group supports it. A frame turns green or red with
  * the drop verdict before you release.
  */
 export const Presets: Story = () => {

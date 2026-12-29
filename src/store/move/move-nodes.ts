@@ -1,5 +1,5 @@
 import { CycleError, InvariantViolationError } from '../../errors.js';
-import type { NodeId } from '../../node.js';
+import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
@@ -7,7 +7,7 @@ import {
   clampIndex,
   focusedChildOf,
   isDescendantOf,
-  isSameRecord,
+  isStillIn,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -18,13 +18,13 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
 } from '../options.js';
-import { captureDeparture, departFrom, landOn } from '../participants.js';
+import { captureDeparture, departBatch, landOn } from '../participants.js';
 import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
 import { arrange } from './order.js';
-import { fallback, type Standing, settle, showArrival, standingIn } from './settle.js';
+import { captureStandings, type Departure, fallback, settle, showArrival } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 /** See `Store.moveNodes`. */
@@ -90,13 +90,23 @@ export function moveNodes(
     for (const node of departed.values()) release(node.membership!.transit);
     const keepsSelection = captureArrivalSelection(c, toParentId);
 
+    const sourceRecords = new Map<NodeId, Node>();
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
-    for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
-    const standings = new Map<NodeId, Map<NodeId, Standing>>();
+    for (const p of sources) {
+      const source = requireNode(c, p);
+      sourceRecords.set(p, source);
+      sourceOrders.set(p, source.container?.childOrder ?? []);
+    }
+    const leavingFrom = new Map<NodeId, Node[]>();
     for (const [id, node] of departed) {
       const p = sourceOf.get(id) as NodeId;
-      const leaving = standings.get(p) ?? new Map<NodeId, Standing>();
-      standings.set(p, leaving.set(id, standingIn(c.store.truth, requireNode(c, p), node)));
+      const leaving = leavingFrom.get(p);
+      if (leaving) leaving.push(node);
+      else leavingFrom.set(p, [node]);
+    }
+    const departures = new Map<NodeId, Departure>();
+    for (const [p, leaving] of leavingFrom) {
+      departures.set(p, captureStandings(c.store.truth, sourceRecords.get(p)!, leaving));
     }
     const fromIndexOf = new Map<NodeId, number>();
     for (const id of run) {
@@ -179,11 +189,11 @@ export function moveNodes(
         });
       }
     }
-    for (const id of crossing) {
-      const from = sourceOf.get(id) as NodeId;
-      if (c.nodes.get(id)?.membership?.parentId !== from)
-        departFrom(c, from, id, beforeDeparture.get(from));
-    }
+    departBatch(
+      c,
+      crossing.map((id) => ({ source: sourceRecords.get(sourceOf.get(id)!)!, id })),
+      beforeDeparture,
+    );
 
     for (const node of departed.values()) node.membership!.transit.send('settle');
 
@@ -191,15 +201,15 @@ export function moveNodes(
       'store',
       `moveNodes: ${ordered.length} → ${toParentId}@${insertAt} (from ${from.join(', ') || 'itself'})`,
     );
-    for (const [p, leaving] of standings) {
-      fallback(c, p, leaving, sourceOrders.get(p) ?? [], 'moved');
+    for (const [p, departure] of departures) {
+      fallback(c, sourceRecords.get(p)!, departure, sourceOrders.get(p) ?? [], 'moved');
     }
     settle(c, {
-      removedFrom: from,
+      removedFrom: from.map((p) => sourceRecords.get(p)!),
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
-    const arrived = (id: NodeId) => isSameRecord(c, id, departed.get(id)?.lifecycle);
+    const arrived = (id: NodeId) => isStillIn(c, departed.get(id)!, toParentId);
     landOn(c, toParentId, crossing.filter(arrived), promote ? first : undefined);
     if (!promote && keepsSelection())
       crossing.some((id) => arrived(id) && showArrival(c, toParentId, id));

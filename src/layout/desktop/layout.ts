@@ -15,6 +15,7 @@ import {
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
 import { layerBaseline } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
+import { withPreviewItem } from '../preview-items.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DESKTOP_DRAG_PREFIX,
@@ -42,17 +43,26 @@ export function dragAxes(item: LayoutItem, cfg: DesktopConfig): keyof typeof DRA
 export function desktopGeometry<TInner>(
   inner: LayoutStrategy<TInner, string, unknown> | undefined,
   {
-    items,
+    items: resident,
     container,
     state,
     options,
     preview,
-    hidden,
+    hidden: originalHidden,
     pointer,
   }: LayoutInput<DesktopState<TInner | undefined>>,
 ) {
   const hasInner = inner !== undefined;
   const cfg = options as DesktopConfig;
+  const arrival =
+    preview?.insertItem && !preview.split && !resident.some(({ id }) => id === preview.insertId);
+  const items = arrival ? withPreviewItem(resident, preview) : resident;
+  const at = arrival ? items.findIndex(({ id }) => id === preview.insertId) : -1;
+  const hidden = arrival
+    ? originalHidden?.map((entry) =>
+        entry.before > at ? { ...entry, before: entry.before + 1 } : entry,
+      )
+    : originalHidden;
   const { icons, windows } = layers(items, options, hasInner);
 
   const frame = mirrorFrame(cfg, container);
@@ -68,20 +78,12 @@ export function desktopGeometry<TInner>(
     ...(pointer ? { pointer: carryPoint(pointer, into) } : {}),
   };
   const insertIndex = preview ? icons.findIndex((icon) => icon.id === preview.insertId) : -1;
-  const arriving = preview?.insertItem;
-  const insertItem =
-    arriving && icon(arriving) && !items.some(({ id }) => id === preview.insertId)
-      ? layers([arriving], options, hasInner).icons[0]
-      : undefined;
   const innerPreview =
-    preview && (insertIndex !== -1 || insertItem)
+    preview && insertIndex !== -1
       ? {
           ...preview,
-          insertIndex:
-            insertIndex >= 0
-              ? insertIndex
-              : items.slice(0, preview.insertIndex ?? items.length).filter(icon).length,
-          ...(insertItem ? { insertItem } : {}),
+          insertIndex,
+          ...(arrival ? { reorder: preview.reorder ?? false } : {}),
           cursor: carryPoint(preview.cursor, into),
         }
       : undefined;
@@ -95,7 +97,9 @@ export function desktopGeometry<TInner>(
   const projected = new Set(
     icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
   );
-  const shaded = new Set([...projected].filter((id) => !result.placements.has(id)));
+  const shaded = new Set(
+    [...projected].filter((id) => !result.placements.has(id) && !result.withheld?.has(id)),
+  );
   let windowItems = windows;
   if (shaded.size > 0) {
     const open = new Set(windows);
@@ -112,9 +116,30 @@ export function desktopGeometry<TInner>(
     preview !== undefined &&
     !preview.split &&
     !preview.cell &&
-    !projected.has(preview.insertId) &&
+    (!projected.has(preview.insertId) ||
+      (!arrival && preview.reorder === true && shaded.has(preview.insertId))) &&
     placed.windows.some(({ item }) => item.id === preview.insertId);
   return { icons, result, projected, shaded, placed, windowPreview };
+}
+
+/** Shades drawn since `shadesDrawn` began asking, by the desktop asked about. */
+let asked: { desktop: object; ids: Set<string> } | undefined;
+
+/**
+ * The windows `desktop` draws as shades while `layOut` runs, which its own layout alone can say:
+ * the icon layer turns them away. `layOut` lays out the strategy around it, so every wrapper hands
+ * the desktop what it would on screen. `desktop` is the mark `desktopStrategy` puts on itself.
+ */
+export function shadesDrawn(desktop: object, layOut: () => unknown): ReadonlySet<string> {
+  const outer = asked;
+  const ids = new Set<string>();
+  asked = { desktop, ids };
+  try {
+    layOut();
+  } finally {
+    asked = outer;
+  }
+  return ids;
 }
 
 /** `desktopStrategy`'s layout: the icon layer from `inner`, mirrored into its
@@ -122,11 +147,13 @@ export function desktopGeometry<TInner>(
 export function composeDesktop<TInner>(
   inner: LayoutStrategy<TInner, string, unknown> | undefined,
   input: LayoutInput<DesktopState<TInner | undefined>>,
+  desktop: object,
 ): LayoutResult<string> {
   const { container, options } = input;
   const cfg = options as DesktopConfig;
   const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
   const { icons, result, projected, shaded, placed, windowPreview } = desktopGeometry(inner, input);
+  if (asked?.desktop === desktop) for (const id of shaded) asked.ids.add(id);
   const placements = new Map(result.placements);
   const restorations = new Map<string, LayoutResult<string>['affordances'][number]>();
   for (const icon of icons) {
@@ -146,6 +173,7 @@ export function composeDesktop<TInner>(
         );
       }
       const control = parseControl(unscopedAffordanceId(a.id));
+      if (control?.control === 'zoom' && projected.has(control.id)) return false;
       return control?.control !== 'minimize' || !restorations.has(control.id);
     })
     .map((a) => scopedAffordance(a, isOwnAffordance));

@@ -7,7 +7,7 @@ import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
-import { departureSelection, standingIn } from './store/move/settle.js';
+import { captureStandings, departureSelection } from './store/move/settle.js';
 import { type CapturedRow, captureRow } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
 import { ProjectedView, type StoreView } from './store/view.js';
@@ -126,6 +126,11 @@ export function resolveCollapse(
   );
 }
 
+/** @internal Whether a zoom of `parentId` onto `id` is drawn: one held collapsed is not. */
+export function zoomIsOpenIn(view: StoreView, parentId: NodeId): (id: NodeId) => boolean {
+  return (id) => resolveCollapse(view, { id, parentId }) === null;
+}
+
 /** @internal Consult the collapse policy against a caller's records laid over `view`. */
 export function collapseProjection(
   view: StoreView,
@@ -194,12 +199,8 @@ function projectCollapseNodes(
     }
     let config = container.config;
     if (removed && departing) {
-      const departed = new Map(
-        container.childOrder.filter(leaves).flatMap((child) => {
-          const leaving = read(child);
-          return leaving ? [[child, standingIn(view, node, leaving)] as const] : [];
-        }),
-      );
+      const leaving = container.childOrder.filter(leaves).flatMap((child) => read(child) ?? []);
+      const departed = captureStandings(view, node, leaving);
       const selected = departureSelection(view, node, departed, container.childOrder, departing);
       if (selected) config = mergeConfigRecord(strategyOptions(config), selected.patch);
     }

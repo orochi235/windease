@@ -1,6 +1,8 @@
 import { composedParent } from '../view-dom.js';
 
-const SHEET_ATTRIBUTES = ['media', 'href', 'rel', 'disabled', 'type'];
+import { CSS_VISIBILITY_EVENTS } from './focus/css-visibility-events.js';
+
+const SHEET_ATTRIBUTES = ['media', 'href', 'rel', 'disabled', 'type', 'title'];
 
 function isStylesheet(node: Node | null): boolean {
   const name = (node as Element | null)?.localName;
@@ -102,52 +104,142 @@ function changesAttribute(records: readonly MutationRecord[]): boolean {
   });
 }
 
+/** Watch style inputs in the document and in the shadow trees reached by the reader. */
+export function watchStyleInputs(
+  doc: Document,
+  report: (topologyChanged: boolean) => void,
+  accepts: (record: MutationRecord) => boolean = () => true,
+): StylesheetWatch & { settled(): void } {
+  const view = doc.defaultView;
+  const options = {
+    attributes: true,
+    attributeOldValue: true,
+    childList: true,
+    characterData: true,
+    subtree: true,
+  };
+  const read = (topologyChanged = false) => {
+    changes?.takeRecords();
+    report(topologyChanged);
+  };
+  const hear = (records: MutationRecord[]) => {
+    let topologyChanged = false;
+    let stylesheetChanged = false;
+    let attributes: MutationRecord[] | undefined;
+    for (const record of records) {
+      if (
+        (record.type !== 'attributes' ||
+          (record.attributeName && SHEET_ATTRIBUTES.includes(record.attributeName))) &&
+        changesStylesheet(record)
+      )
+        stylesheetChanged = true;
+      if (!accepts(record)) continue;
+      if (record.type === 'childList') topologyChanged = true;
+      if (record.type === 'attributes') {
+        attributes ??= [];
+        attributes.push(record);
+        if (record.attributeName === 'slot' || record.attributeName === 'name')
+          topologyChanged = true;
+      }
+    }
+    if (topologyChanged || stylesheetChanged || (attributes && changesAttribute(attributes)))
+      read(topologyChanged);
+  };
+  const changes = view?.MutationObserver && new view.MutationObserver(hear);
+  const onEffect = () => hearPending(false);
+  const onSlot = () => hearPending(true);
+  const onLoad = (event: Event) => {
+    if (isStylesheet(event.target as Node | null)) hearPending(false);
+  };
+  const hearPending = (topologyChanged: boolean) => {
+    const pending = changes?.takeRecords();
+    const mayChangeTopology = pending?.some(
+      (record) =>
+        record.type === 'childList' ||
+        record.attributeName === 'slot' ||
+        record.attributeName === 'name',
+    );
+    read(topologyChanged || mayChangeTopology === true);
+  };
+  const watched = new Set<Document | ShadowRoot>();
+  const listen = (tree: Document | ShadowRoot) => {
+    watched.add(tree);
+    changes?.observe(tree, options);
+    tree.addEventListener('load', onLoad, true);
+    tree.addEventListener('slotchange', onSlot, true);
+    for (const type of CSS_VISIBILITY_EVENTS) tree.addEventListener(type, onEffect, true);
+  };
+  const unlisten = (tree: Document | ShadowRoot) => {
+    tree.removeEventListener('load', onLoad, true);
+    tree.removeEventListener('slotchange', onSlot, true);
+    for (const type of CSS_VISIBILITY_EVENTS) tree.removeEventListener(type, onEffect, true);
+    watched.delete(tree);
+  };
+  listen(doc);
+  view?.addEventListener('resize', onEffect);
+  return {
+    follow(trees) {
+      const next = new Set(trees);
+      let dropped = false;
+      for (const tree of watched) {
+        if (tree === doc || next.has(tree as ShadowRoot)) continue;
+        unlisten(tree);
+        dropped = true;
+      }
+      if (dropped) {
+        // The reader follows trees as part of its read, so any pending changes
+        // are already reflected in what it sees.
+        changes?.disconnect();
+        for (const tree of watched) changes?.observe(tree, options);
+      }
+      for (const tree of next) if (!watched.has(tree)) listen(tree);
+    },
+    settled() {
+      changes?.takeRecords();
+    },
+    stop() {
+      changes?.disconnect();
+      view?.removeEventListener('resize', onEffect);
+      for (const tree of watched) unlisten(tree);
+    },
+  };
+}
+
 /**
- * Report whatever can change the computed style of `el`: an attribute of it or of
- * an ancestor, a stylesheet that reaches one of them, or the window's size.
- * `ownStyle: false` leaves out the inline style of `el`, for a caller that writes it.
- *
- * An attribute put back as it was is no change. A reader that lifts an inline
- * declaration to see beneath it does that, and two on one box would otherwise
- * report each other for ever. `report` has to read what it needs before it returns.
+ * Report stylesheet, viewport, and DOM changes that can affect the computed style
+ * of `el`. Like watchStylesheets, this cannot observe CSSOM changes. For
+ * elements off the ancestor line, ignore inline styles and changes inside
+ * `el`: the reader's ResizeObserver handles their effects on box sizes.
+ * `ownStyle: false` also leaves out the inline style of `el` itself.
  */
 export function watchComputedStyle(
   el: Element,
   report: () => void,
   { ownStyle = true }: { ownStyle?: boolean } = {},
 ): { settled(): void; stop(): void } {
-  const doc = el.ownerDocument;
-  const view = doc.defaultView;
-  const reread = () => {
-    // The report reads what these would announce, so the next ones start from there.
-    attributes?.takeRecords();
-    report();
+  const ancestors = new Set<Element>();
+  const sync = () => {
+    ancestors.clear();
+    const trees = new Set<ShadowRoot>();
+    for (let node: Element | null = el; node; node = composedParent(node)) {
+      ancestors.add(node);
+      const root = node.getRootNode();
+      if ('host' in root) trees.add(root as ShadowRoot);
+    }
+    watch.follow(trees);
   };
-  const hear = (records: MutationRecord[]) => {
-    const heard = ownStyle
-      ? records
-      : records.filter((r) => r.target !== el || r.attributeName !== 'style');
-    if (changesAttribute(heard)) reread();
-  };
-  const attributes = view?.MutationObserver && new view.MutationObserver(hear);
-  const trees = new Set<ShadowRoot>();
-  for (let node: Element | null = el; node; node = composedParent(node)) {
-    attributes?.observe(node, { attributes: true, attributeOldValue: true });
-    const root = node.getRootNode();
-    if ('host' in root) trees.add(root as ShadowRoot);
-  }
-  const sheets = watchStylesheets(doc, reread);
-  sheets.follow(trees);
-  view?.addEventListener('resize', reread);
-  return {
-    /** Forget the attribute changes made so far, which the caller has just read. */
-    settled() {
-      attributes?.takeRecords();
+  const watch = watchStyleInputs(
+    el.ownerDocument,
+    (topologyChanged) => {
+      if (topologyChanged) sync();
+      report();
     },
-    stop() {
-      attributes?.disconnect();
-      sheets.stop();
-      view?.removeEventListener('resize', reread);
+    ({ target, attributeName }) => {
+      if (target === el) return ownStyle || attributeName !== 'style';
+      if (ancestors.has(target as Element)) return true;
+      return attributeName !== 'style' && !el.contains(target);
     },
-  };
+  );
+  sync();
+  return watch;
 }

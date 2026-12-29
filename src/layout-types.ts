@@ -491,6 +491,8 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
    * is capped). Consumers may render these in an overflow tray or hide them.
    */
   unplaced?: TId[];
+  /** @internal Children deliberately withheld by the active view. */
+  withheld?: ReadonlySet<TId>;
   /** Wrapping widths for offscreen measurement of withheld children, in layout pixels. */
   unplacedMeasureWidths?: ReadonlyMap<TId, number>;
   /**
@@ -565,7 +567,7 @@ export interface LayoutEvent {
     rawPoint?: LayoutPoint;
     /** Offset from the affordance's center at the initial grab. */
     grabOffset?: LayoutPoint;
-    /** Pointer offset from the desktop resize edges at press. */
+    /** Press point minus the pane-edge anchor for desktop resize handles. */
     edgeGrabOffset?: LayoutPoint;
     /** Pointer position as a fraction of the dragged child's initial rect. */
     grabRatio?: { x: number; y: number };
@@ -803,8 +805,9 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every
    * mention of `from` renamed: its next state, and a patch for its config.
-   * Omit either when nothing there changes. `items` is the row before the
-   * replacement, with `from` in its slot. Pure. A strategy that keeps child
+   * Omit either when nothing there changes: a `state` present but undefined
+   * resets it, and `initialState` seeds the next layout. `items` is the row before the
+   * replacement, with `from` in its slot even while it is hidden. Pure. A strategy that keeps child
    * ids in its state or config needs this; without it they go stale.
    */
   renameChild?(input: {
@@ -813,6 +816,9 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     /** Whether a saved ID still belongs to this container, including hidden children. */
     hasChild?: (id: ItemId) => boolean;
     items: LayoutItem[];
+    /** Which of the children are hidden, as `layout` receives them. `from` is still among `items`
+     *  when it is one of them, and each `before` counts it there. */
+    hidden?: HiddenItem[];
     state: TState;
     options: Record<string, unknown>;
   }): { state?: TState; options?: Record<string, unknown> };

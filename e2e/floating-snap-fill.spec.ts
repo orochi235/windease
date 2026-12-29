@@ -57,6 +57,19 @@ test.describe("floating snap: 'fill'", () => {
     await expect.poll(async () => sameBox(await boxOf(page.locator(LEGEND)), slot)).toBe(true);
   });
 
+  test('the reference can overlap the legend from above', async ({ page }) => {
+    await openStory(page, `${STORY}&arg-layerComparison=reference-above`);
+    await expect(page.locator('[data-node="legend-reference"]')).toBeVisible();
+    const point = centerOf(await settledBox(page.locator(LEGEND)));
+    expect(
+      await page.evaluate(
+        ({ x, y }) =>
+          document.elementFromPoint(x, y)?.closest('[data-node]')?.getAttribute('data-node'),
+        point,
+      ),
+    ).toBe('legend-reference');
+  });
+
   test('a pane can be added while pane 2 is split', async ({ page }) => {
     await openStory(page, STORY);
     await page.getByTestId('toggle-split').click();
@@ -68,7 +81,7 @@ test.describe("floating snap: 'fill'", () => {
   test('the snapped legend button stays usable when a reference and more panes are present', async ({
     page,
   }) => {
-    await openStory(page, `${STORY}&arg-layer=true`);
+    await openStory(page, `${STORY}&arg-layerComparison=legend-above`);
     await expect(page.locator('[data-node="legend-reference"]')).toBeVisible();
     await dropOnPane(page, 1);
     const add = page.getByTestId('add-pane');

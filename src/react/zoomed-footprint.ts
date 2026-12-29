@@ -1,6 +1,7 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import { trace, type View } from '../index.js';
-import { borderBoxSize, composedParent } from '../view-dom.js';
+import { borderBoxSize, composedParent, renderedChildren } from '../view-dom.js';
+import { listItems } from './css-length.js';
 import { watchComputedStyle } from './stylesheet-watch.js';
 import { useElementBinding } from './useContainerLayout.js';
 
@@ -12,7 +13,20 @@ export function pulledMargin(margin: number, size: number, offset: number, scale
   return margin + Math.max(0, offset + size * scale) - size;
 }
 
-const SIZE_PROPERTY = /^(all|margin.*|(min-|max-)?(width|height|inline-size|block-size)|flex.*)$/;
+const FOOTPRINT_PROPERTIES = [
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  'width',
+  'height',
+  'flex-grow',
+  'flex-shrink',
+  'flex-basis',
+];
+const FOOTPRINT_TRANSITION =
+  /^(?:all|margin(?:-.+)?|flex(?:-(?:grow|shrink|basis))?|width|height|inline-size|block-size)$/;
+const HELD_PROPERTIES = FOOTPRINT_PROPERTIES.join(', ');
 
 /**
  * Inline declarations laid over the ones React writes. Each is `!important`,
@@ -45,6 +59,14 @@ class StyleOverlay {
     this.written.push({ property, value: style.getPropertyValue(property), under: prior });
   }
 
+  intact(): boolean {
+    return this.written.every(
+      ({ property, value }) =>
+        this.style.getPropertyPriority(property) === 'important' &&
+        this.style.getPropertyValue(property) === value,
+    );
+  }
+
   strip(): void {
     const { style } = this;
     for (let entry = this.written.pop(); entry; entry = this.written.pop()) {
@@ -52,7 +74,30 @@ class StyleOverlay {
       if (style.getPropertyPriority(property) !== 'important') continue;
       if (style.getPropertyValue(property) !== value) continue;
       style.removeProperty(property);
-      if (under.value) style.setProperty(under.property, under.value, under.priority);
+      if (!under.value) continue;
+      if (under.property === property) {
+        style.setProperty(property, under.value, under.priority);
+      } else {
+        // A saved variable shorthand expands over its longhands. Keep the
+        // authored declarations around that expansion, while the other held
+        // longhands keep their overlays until their own entries are stripped.
+        const prefix = `${under.property}-`;
+        const preserved: { property: string; value: string; priority: string }[] = [];
+        for (let index = 0; index < style.length; index++) {
+          const name = style.item(index);
+          if (!name.startsWith(prefix)) continue;
+          const value = style.getPropertyValue(name);
+          if (!value) continue;
+          preserved.push({
+            property: name,
+            value,
+            priority: style.getPropertyPriority(name),
+          });
+        }
+        style.setProperty(under.property, under.value, under.priority);
+        for (const entry of preserved)
+          style.setProperty(entry.property, entry.value, entry.priority);
+      }
     }
   }
 }
@@ -77,7 +122,13 @@ class Footprint {
   private readonly styles: ReturnType<typeof watchComputedStyle>;
   private readonly children: MutationObserver | undefined;
   private parent: Element | null = null;
+  private item = false;
+  private topologyDirty = true;
+  private readonly observedBoxes = new Set<Element>();
+  private readonly observedSlots = new Set<Element>();
   private settled = '';
+  private transitionsDirty = true;
+  private heldTransitions = false;
 
   constructor(
     private readonly el: HTMLElement,
@@ -90,13 +141,12 @@ class Footprint {
     this.frameOverlay = new StyleOverlay(this.frame.style);
     this.transitions = new StyleOverlay(el.style);
     this.sizes = win.ResizeObserver && new win.ResizeObserver(this.remeasure);
-    this.children =
-      win.MutationObserver &&
-      new win.MutationObserver(() => {
-        this.parent = null;
-        this.remeasure();
-      });
-    this.styles = watchComputedStyle(el, this.remeasure);
+    this.children = win.MutationObserver && new win.MutationObserver(this.layoutChanged);
+    this.styles = watchComputedStyle(el, () => {
+      this.transitionsDirty = true;
+      this.topologyDirty = true;
+      this.remeasure();
+    });
     el.addEventListener('transitionend', this.transitioned);
     this.settle();
   }
@@ -104,6 +154,11 @@ class Footprint {
   private readonly remeasure = () => {
     this.settled = '';
     this.settle();
+  };
+
+  private readonly layoutChanged = () => {
+    this.topologyDirty = true;
+    this.remeasure();
   };
 
   /**
@@ -123,7 +178,7 @@ class Footprint {
     if (this.key() === this.settled) return;
     const { el, overlay, frame } = this;
     const { x, y, scale } = this.view.current;
-    this.holdTransitions(this.css(el));
+    this.holdTransitions();
     overlay.strip();
     this.frameOverlay.strip();
     const own = this.css(el);
@@ -192,9 +247,11 @@ class Footprint {
       const now = borderBoxSize(el);
       const movedX = Math.abs(now.w - natural.w) > 0.01;
       const movedY = Math.abs(now.h - natural.h) > 0.01;
-      if (movedX) overlay.put('width', css.w);
-      if (movedY) overlay.put('height', css.h);
-      if ((movedX || movedY) && outer.display.includes('flex')) {
+      const freezeFlex = (movedX || movedY) && outer.display.includes('flex');
+      const mainIsX = (outer.flexDirection || 'row').startsWith('row') !== vertical;
+      if (movedX || (freezeFlex && mainIsX)) overlay.put('width', css.w);
+      if (movedY || (freezeFlex && !mainIsX)) overlay.put('height', css.h);
+      if (freezeFlex) {
         overlay.put('flex-grow', '0');
         overlay.put('flex-shrink', '0');
         overlay.put('flex-basis', 'auto');
@@ -210,33 +267,96 @@ class Footprint {
   }
 
   /** A transition on what is written here would be read half way through. */
-  private holdTransitions(own: CSSStyleDeclaration): void {
-    const running = (own.transitionDuration ?? '').split(',').some((time) => px(time) > 0);
-    const properties = (own.transitionProperty ?? '').split(',').map((name) => name.trim());
-    if (!running || !properties.some((name) => SIZE_PROPERTY.test(name))) return;
-    const held = properties.map((name) =>
-      name === 'all' ? 'transform' : SIZE_PROPERTY.test(name) ? '-windease-held' : name,
-    );
-    this.transitions.put('transition-property', held.join(', '));
+  private holdTransitions(): void {
+    if (!this.transitionsDirty && this.transitions.intact() && this.heldTransitions) return;
+    this.transitionsDirty = false;
+    this.transitions.strip();
+    this.heldTransitions = false;
+    const own = this.css(this.el);
+    const duration = listItems(own.transitionDuration ?? '');
+    if (!duration.some((time) => px(time) > 0)) return;
+    const properties = listItems(own.transitionProperty || 'all');
+    if (!properties.some((name) => FOOTPRINT_TRANSITION.test(name))) return;
+    const append = (values: string[], fallback: string, held: string) =>
+      [
+        ...properties.map((_, index) => values[index % values.length] ?? fallback),
+        ...FOOTPRINT_PROPERTIES.map(() => held),
+      ].join(', ');
+    const delays = listItems(own.transitionDelay ?? '');
+    const holdStart = properties.length - FOOTPRINT_PROPERTIES.length;
+    if (
+      holdStart >= 0 &&
+      FOOTPRINT_PROPERTIES.every((property, offset) => {
+        const index = holdStart + offset;
+        return (
+          properties[index] === property &&
+          px(duration[index % duration.length] ?? '0s') === 0 &&
+          px(delays[index % delays.length] ?? '0s') === 0
+        );
+      })
+    )
+      return;
+    const delay = append(delays, '0s', '0s');
+    const timing = append(listItems(own.transitionTimingFunction ?? ''), 'ease', 'ease');
+    this.transitions.put('transition-property', `${properties.join(', ')}, ${HELD_PROPERTIES}`);
+    this.transitions.put('transition-duration', append(duration, '0s', '0s'));
+    this.transitions.put('transition-delay', delay);
+    this.transitions.put('transition-timing-function', timing);
+    this.heldTransitions = true;
   }
 
   private watch(parent: Element | null, item: boolean): void {
-    if (parent === this.parent) return;
+    if (parent === this.parent && item === this.item && !this.topologyDirty) return;
     this.parent = parent;
-    this.sizes?.disconnect();
+    this.item = item;
+    this.topologyDirty = false;
     this.children?.disconnect();
-    this.sizes?.observe(this.el, { box: 'border-box' });
-    if (!parent) return;
-    this.sizes?.observe(parent);
-    this.children?.observe(parent, { childList: true });
-    // An item's share of the line depends on its siblings.
-    if (item) for (const child of parent.children) this.sizes?.observe(child);
+    const boxes = new Set<Element>().add(this.el);
+    const slots = new Set<Element>();
+    const childrenOf = (element: Element) => {
+      this.children?.observe(element.shadowRoot ?? element, { childList: true });
+      if (element.localName === 'slot') slots.add(element);
+      return renderedChildren(element);
+    };
+    const add = (element: Element) => {
+      if (element === this.el) return;
+      if (this.css(element).display === 'contents') {
+        for (const child of childrenOf(element)) if (child.nodeType === 1) add(child as Element);
+      } else boxes.add(element);
+    };
+    if (parent) {
+      boxes.add(parent);
+      if (item)
+        for (const child of childrenOf(parent)) if (child.nodeType === 1) add(child as Element);
+    }
+    for (const slot of this.observedSlots) {
+      if (slots.has(slot)) continue;
+      slot.removeEventListener('slotchange', this.layoutChanged);
+      this.observedSlots.delete(slot);
+    }
+    for (const slot of slots) {
+      if (this.observedSlots.has(slot)) continue;
+      slot.addEventListener('slotchange', this.layoutChanged);
+      this.observedSlots.add(slot);
+    }
+    for (const box of this.observedBoxes) {
+      if (boxes.has(box)) continue;
+      this.sizes?.unobserve(box);
+      this.observedBoxes.delete(box);
+    }
+    for (const box of boxes) {
+      if (this.observedBoxes.has(box)) continue;
+      this.sizes?.observe(box, { box: 'border-box' });
+      this.observedBoxes.add(box);
+    }
   }
 
   release(): void {
     this.sizes?.disconnect();
     this.styles.stop();
     this.children?.disconnect();
+    for (const slot of this.observedSlots)
+      slot.removeEventListener('slotchange', this.layoutChanged);
     this.el.removeEventListener('transitionend', this.transitioned);
     this.overlay.strip();
     this.frameOverlay.strip();

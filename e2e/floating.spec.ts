@@ -106,6 +106,12 @@ test.describe('floating panel', () => {
     await expect(page.locator('[data-testid="legend-clicks"]')).toHaveText('1');
   });
 
+  test('a tall handle band leaves the legend button clickable', async ({ page }) => {
+    await openStory(page, `${BAND_STORY}&arg-handleSize=80`);
+    await page.getByTestId('legend-button').click();
+    await expect(page.getByTestId('legend-clicks')).toHaveText('1');
+  });
+
   test('a whole-panel handle swallows the click', async ({ page }) => {
     await openStory(page, WHOLE_STORY);
     const button = await settledBox(page.locator('[data-testid="legend-button"]'));
@@ -225,12 +231,23 @@ test.describe('floating panel after a snapshot restore', () => {
     await dragMouse(page, from, { x: from.x + 120, y: from.y - 90 });
     const dragged = await settledBox(page.locator(LEGEND));
 
-    await page.locator('[data-testid="restore-split"]').click();
+    const restore = page.getByTestId('restore-split');
+    await restore.focus();
+    await restore.press('Enter');
+    await expect(restore).toBeFocused();
+    await expect(restore).toHaveAttribute('aria-disabled', 'true');
 
     const group = page.locator('[data-node="legend-split"]');
     await expect(group.locator(LEGEND)).toHaveCount(1);
     const split = await settledBox(group);
     expect(Math.abs(split.x - dragged.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(split.y - dragged.y)).toBeLessThanOrEqual(1);
+    await expect(group.locator(LEGEND)).toContainText('Docked in split');
+    await expect(group.locator(LEGEND)).not.toContainText('handle');
+    await expect(group.locator(LEGEND)).not.toContainText('snaps to');
+    const button = group.getByTestId('legend-button');
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await button.click();
+    await expect(group.getByTestId('legend-clicks')).toHaveText('1');
   });
 });

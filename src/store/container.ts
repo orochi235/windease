@@ -1,3 +1,4 @@
+import { zoomIsOpenIn } from '../collapse.js';
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack } from '../focus/arrangement.js';
 import type { AttachedHost } from '../focus/strategy-visibility.js';
@@ -84,32 +85,49 @@ export function selectStackFallback(
   patch: unknown,
   departing: NodeId,
 ): void {
-  writeContainerConfig(c, id, patch, { force: true }, departing);
+  writeContainerConfig(c, id, patch, { force: true }, { departing });
 }
 
-/** The tabs `node` showed before the one `to` selects, under `fallback: 'recent'`. */
+/** The tab `node`'s stack shows under `config`: its open zoom, else its active tab, else its first.
+ *  `selecting` is for a config being written, whose tab may be named before it is shown. */
+function shownTab(
+  c: StoreCore,
+  node: Node,
+  config: unknown,
+  host: AttachedHost | undefined,
+  selecting = false,
+): NodeId | undefined {
+  const view = c.store.truth;
+  const stack = effectiveStack(view, node, config, undefined, host);
+  if (!stack) return undefined;
+  const named = selecting ? configKey(stack.options, 'activeId') : undefined;
+  const isShown = (id: NodeId) => {
+    const child = c.nodes.get(id);
+    return id === named || (child?.lifecycle.state === 'visible' && stack.includes(child));
+  };
+  const order = node.container?.childOrder ?? [];
+  return effectiveStackActive(stack.options, order, isShown, zoomIsOpenIn(view, node.id));
+}
+
+/** The tabs `node` showed before the one `next` shows, under `fallback: 'recent'`. `showed` is
+ *  what it showed until now, where the caller read that before turning the page. */
 function recentTabs(
   c: StoreCore,
   node: Node,
-  to: ReturnType<typeof effectiveStack>,
-  departing: NodeId | undefined,
+  next: unknown,
+  showed: { tab: NodeId | undefined } | undefined,
   host: AttachedHost | undefined,
 ): readonly NodeId[] | undefined {
-  const { recentIds, childOrder = [] } = node.container ?? {};
-  if (configKey(to?.options, 'fallback') !== 'recent') return recentIds;
-  const from = effectiveStack(c.store.truth, node, node.container?.config, undefined, host);
-  const isShown = (id: NodeId) => {
-    const child = c.nodes.get(id);
-    return child?.lifecycle.state === 'visible' && from?.includes(child) === true;
-  };
-  const active = departing ?? effectiveStackActive(from?.options, childOrder, isShown);
-  const next = configKey(to?.options, 'activeId') as NodeId | undefined;
-  return recentAfter(
-    recentIds,
-    // One that has left is not a tab to go back to.
-    active !== undefined && childOrder.includes(active) ? active : undefined,
-    next ?? childOrder.find(isShown),
-  );
+  const { recentIds, childOrder = [], config } = node.container ?? {};
+  const from = showed ? showed.tab : shownTab(c, node, config, host);
+  const to = shownTab(c, node, next, host, true);
+  if (from === to) return recentIds;
+  // One that has left is not a tab to go back to.
+  return recentAfter(recentIds, from && childOrder.includes(from) ? from : undefined, to);
+}
+
+function keepsRecentTabs(stack: ReturnType<typeof effectiveStack>): boolean {
+  return configKey(stack?.options, 'fallback') === 'recent';
 }
 
 function writeContainerConfig(
@@ -117,8 +135,17 @@ function writeContainerConfig(
   id: NodeId,
   patch: unknown,
   opts?: ConfigWriteOptions,
-  departing?: NodeId,
-  host?: AttachedHost,
+  {
+    departing,
+    showed = departing === undefined ? undefined : { tab: departing },
+    host,
+  }: {
+    /** The tab an automatic fallback replaces, which is no selection of the user's. */
+    departing?: NodeId;
+    /** The tab shown until now, if any was, where the page has turned since. */
+    showed?: { tab: NodeId | undefined } | undefined;
+    host?: AttachedHost | undefined;
+  } = {},
 ): void {
   assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
   const node = requireNode(c, id);
@@ -158,10 +185,16 @@ function writeContainerConfig(
     writePopulating(c, id, false);
     if (departing === undefined) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
   }
+  const recentIds = keepsRecentTabs(nextStack)
+    ? recentTabs(c, node, next, showed, host)
+    : node.container.recentIds;
+  const recorded = recentIds && recentIds !== node.container.recentIds ? { recentIds } : undefined;
   // Hosts may recompute config without changing its value.
-  if (sameConfig(next, from)) return;
-  const recentIds = activeChanged ? recentTabs(c, node, nextStack, departing, host) : undefined;
-  replaceContainer(c, id, (cap) => ({ ...cap, config: next, ...(recentIds ? { recentIds } : {}) }));
+  if (sameConfig(next, from)) {
+    if (recorded) replaceContainer(c, id, (cap) => ({ ...cap, ...recorded }));
+    return;
+  }
+  replaceContainer(c, id, (cap) => ({ ...cap, config: next, ...recorded }));
   c.store.events.emit('container.configChanged', { id, from, to: next });
 }
 
@@ -207,7 +240,8 @@ interface PendingArrival {
   keepsSelection: () => boolean;
 }
 
-const pendingArrivals = new WeakMap<LifecycleCap, PendingArrival>();
+/** @internal Exported for tests: an entry holds its store for as long as its pane's record is held. */
+export const pendingArrivals = new WeakMap<LifecycleCap, PendingArrival>();
 
 /** Select a child shown for the first time, if it arrived in this stack and nothing was selected since. */
 export function selectPendingArrival(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): void {
@@ -217,6 +251,11 @@ export function selectPendingArrival(c: StoreCore, id: NodeId, lifecycle: Lifecy
   if (pending.keepsSelection()) {
     selectArrival(c, pending.parentId, id, pending.how, pending.stacked);
   }
+}
+
+/** Forget the arrival of a child destroyed before it was ever shown. */
+export function dropPendingArrival(c: StoreCore, lifecycle: LifecycleCap): void {
+  writeIdentity(c, pendingArrivals, lifecycle, undefined);
 }
 
 /** Select the arriving child, if its stack shows arrivals: now, or once it is first shown when
@@ -281,10 +320,14 @@ export function setActiveChild(
   const selection = { activeId: childId };
   const patch = stack?.patch(selection) ?? selection;
   const state = child && stack ? stack.pageStateFor(child) : node.container.state;
+  // Read ahead of the page turn, which hides the tab on the page it leaves.
+  const showed = keepsRecentTabs(stack)
+    ? { tab: shownTab(c, node, node.container.config, host) }
+    : undefined;
   if (state !== node.container.state) {
     c.store.setContainerState(id, state, { force: true });
   }
-  writeContainerConfig(c, id, patch, { force: true }, undefined, host);
+  writeContainerConfig(c, id, patch, { force: true }, { showed, host });
 }
 
 export function setContainerState(

@@ -1,4 +1,12 @@
-import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { elementFrame, screenBox } from '../../element-frame.js';
 import type { NodeId, Store, View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
@@ -8,7 +16,9 @@ import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
+import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
 import { placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
@@ -24,34 +34,24 @@ function flowPaneElements(
   store: Store,
   nodeId: NodeId,
   container: Element,
-  boundaries?: Set<Node>,
+  observation?: { boundaries: Set<Node>; candidates: Set<Element> },
 ) {
   const panes: { id: NodeId; element: Element }[] = [];
-  const walk = (element: Element) => {
-    if (element !== container) {
+  walkPaneTree(
+    container,
+    (element) => {
       const id = element.getAttribute('data-node') as NodeId | null;
-      if (id) {
-        if (
-          store.published.getNode(id)?.membership?.parentId === nodeId &&
-          isRenderedFor(store, element)
-        ) {
-          panes.push({ id, element });
-        }
-        return;
-      }
-      if (element.hasAttribute('data-node-container-root')) return;
-    }
-    const shadow = element.shadowRoot;
-    if (shadow) boundaries?.add(shadow);
-    const assigned =
-      element.localName === 'slot'
-        ? (element as HTMLSlotElement).assignedElements({ flatten: true })
-        : [];
-    for (const child of assigned) boundaries?.add(child);
-    const children = assigned.length > 0 ? assigned : (shadow?.children ?? element.children);
-    for (const child of children) walk(child);
-  };
-  walk(container);
+      if (id === null) return element.hasAttribute('data-node-container-root');
+      if (observation) observation.candidates.add(element);
+      else if (
+        store.published.getNode(id)?.membership?.parentId === nodeId &&
+        isRenderedFor(store, element)
+      )
+        panes.push({ id, element });
+      return true;
+    },
+    observation?.boundaries,
+  );
   return panes;
 }
 
@@ -87,6 +87,11 @@ export function useFlowGeometry(
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
   const parentId = node?.membership?.parentId;
+  const committedFrame = useRef<ReturnType<typeof drawnFrame>>(undefined);
+  useLayoutEffect(() => {
+    committedFrame.current =
+      publishes && registry ? drawnFrame(store.published, nodeId) : undefined;
+  });
   const published = useRef(new Map<string, PageRect>());
   const composedAgainst = useRef<PageRect | null>(null);
   const viewX = view?.x ?? 0;
@@ -94,7 +99,7 @@ export function useFlowGeometry(
   const viewScale = view?.scale ?? 1;
 
   const clear = useCallback(
-    (restoreNow = false) => {
+    (restoreNow = false, exclusionsChanged = false) => {
       if (!registry) return;
       let removed = false;
       for (const [id, rect] of published.current) {
@@ -105,9 +110,9 @@ export function useFlowGeometry(
       published.current.clear();
       if (removed) {
         if (restoreNow) registry.refreshFlowGeometry();
-        registry.commit();
         if (!restoreNow) queueMicrotask(() => registry.refreshFlowGeometry());
       }
+      if (removed || exclusionsChanged) registry.commit();
     },
     [registry],
   );
@@ -117,31 +122,38 @@ export function useFlowGeometry(
     if (!publishes || !el || !registry) return;
     if (!el.isConnected) {
       shared?.share(published, null);
-      shared?.publishExclusions();
-      clear();
+      clear(false, shared?.publishExclusions());
       return;
     }
     const panes: { id: string; box: ScreenRect }[] = [];
     const hidden = new Set<NodeId>();
     const visible = new Set<NodeId>();
+    const drawn = new Set<string>();
     for (const { id, element } of flowPaneElements(store, nodeId, el)) {
       if (!isVisibleFocusTarget(element)) {
-        hidden.add(id);
+        if (drawsPaneDescendant(element, store, id)) {
+          visible.add(id);
+          drawn.add(id);
+        } else hidden.add(id);
         continue;
       }
       visible.add(id);
       // An empty box is unmeasured, not left out: only CSS hiding excludes a pane.
       const box = screenBox(element);
-      if (box.w > 0 && box.h > 0) panes.push({ id, box });
+      if (box.w > 0 && box.h > 0) {
+        panes.push({ id, box });
+        drawn.add(id);
+      }
     }
     const unplaced = [...hidden].filter((id) => !visible.has(id));
     // Reported before asking who owns the geometry, since what each view
     // shows is what decides it.
-    const drawn = new Set(panes.map(({ id }) => id));
-    if (shared?.share(published, { drawn, unplaced, flow: 'measured' })) {
+    if (
+      shared?.share(published, { drawn, unplaced, flow: 'measured', frame: committedFrame.current })
+    ) {
       queueMicrotask(() => registry.refreshFlowGeometry());
     }
-    if (owner?.owns() === false) {
+    if (shared ? !shared.available() : owner?.supplies(nodeId) === false) {
       clear();
       return;
     }
@@ -164,7 +176,9 @@ export function useFlowGeometry(
           };
     const current = new Map<string, PageRect>();
     for (const { id, box } of panes) {
+      if (shared && !shared.supplies(id)) continue;
       const rect = markFlowRect(toPage(box, page));
+      registry.frameRect(id as NodeId, rect, committedFrame.current);
       current.set(id, rect);
       registry.rects.set(id, rect);
     }
@@ -176,7 +190,7 @@ export function useFlowGeometry(
       }
     }
     published.current = current;
-    shared?.publishExclusions();
+    registry.owners.get(nodeId)?.publishExclusions();
     registry.commit();
     if (removed) queueMicrotask(() => registry.refreshFlowGeometry());
   }, [
@@ -231,9 +245,8 @@ export function useFlowGeometry(
           ancestors.clear();
           for (const ancestor of nextAncestors) ancestors.add(ancestor);
         }
-        const children = new Set(
-          flowPaneElements(store, nodeId, el, nextShadows).map(({ element }) => element),
-        );
+        const children = new Set<Element>();
+        flowPaneElements(store, nodeId, el, { boundaries: nextShadows, candidates: children });
         if (ro) {
           for (const child of observed) if (!children.has(child)) ro.unobserve(child);
           for (const child of children) if (!observed.has(child)) ro.observe(child);
@@ -282,7 +295,10 @@ export function useFlowGeometry(
       const ancestry = watchAncestry(el, () => measureChildren());
       observeMutations();
       measureChildren();
-      const unregister = registerElementMeasurement(registry, el, measure);
+      const unregister = registerElementMeasurement(registry, el, () => {
+        if (ancestry.sync()) measureChildren();
+        else measure();
+      });
       return () => {
         unregister();
         ancestry.stop();
@@ -297,8 +313,7 @@ export function useFlowGeometry(
           tree.removeEventListener('slotchange', measureChildren);
         }
         shared?.share(published, null);
-        shared?.publishExclusions();
-        clear(true);
+        clear(true, shared?.publishExclusions());
       };
     };
   }, [publishes, registry, store, nodeId, measure, shared, clear]);

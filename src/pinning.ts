@@ -18,8 +18,8 @@ export function heldSlots(
 export type Arrangement =
   /** These leave. */
   | { readonly remove: ReadonlySet<NodeId> }
-  /** This one joins at the end. */
-  | { readonly append: NodeId }
+  /** One or more children join at the end. */
+  | { readonly append: NodeId | readonly NodeId[] }
   /** These land together at `at`, whether or not they were children already. `vacating` is about
    *  to leave: it goes last, where it takes neither an insertion slot nor a held one. */
   | { readonly run: readonly NodeId[]; readonly at: number; readonly vacating?: NodeId | undefined }
@@ -39,7 +39,10 @@ export function arrangeOrder(
   change: Arrangement,
   isPinned: (id: NodeId) => boolean,
 ): NodeId[] {
-  if ('append' in change) return [...before, change.append];
+  if ('append' in change) {
+    const { append } = change;
+    return typeof append === 'string' ? [...before, append] : [...before, ...append];
+  }
   if ('exact' in change) return [...change.exact];
   const slotOf = heldSlots(before, isPinned);
   if ('remove' in change) {

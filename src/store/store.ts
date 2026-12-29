@@ -134,7 +134,7 @@ export class Store {
         defer: (deliver) => afterCommit(c, MACHINE, () => deliver()),
       },
       focusDepartures: [],
-      coalescing: new Set(),
+      coalescing: new Map(),
       subscribers,
       publisher: new Publisher({
         truth: nodes,
@@ -273,8 +273,8 @@ export class Store {
     mutate(this.#c, () => lifecycle.registerNode(this.#c, node));
   }
 
-  [REGISTER_SNAPSHOT_NODE](node: Node, activate: boolean): void {
-    mutate(this.#c, () => lifecycle.registerSnapshotNode(this.#c, node, activate));
+  [REGISTER_SNAPSHOT_NODE](node: Node, activate: boolean, deferOrder = false): void {
+    mutate(this.#c, () => lifecycle.registerSnapshotNode(this.#c, node, activate, deferOrder));
   }
 
   unregisterNode(id: NodeId, opts?: UnregisterOptions): void {

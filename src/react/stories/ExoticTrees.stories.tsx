@@ -29,10 +29,13 @@ import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
 import { shareLabel } from './share-label.js';
-import { tabStopOf, usePanelTabIndex } from './tab-stops.js';
+import { TabMoveFocusScope, useMovedTabRef } from './tab-move-focus.js';
+import { useRevealSelectedTab } from './tab-reveal.js';
+import { tabListName, tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
 function TreeTab({
   id,
+  parentId,
   title,
   active,
   tabStop,
@@ -41,6 +44,7 @@ function TreeTab({
   onNavigate,
 }: {
   id: NodeId;
+  parentId: NodeId;
   title: string;
   active: boolean;
   tabStop: boolean;
@@ -48,14 +52,17 @@ function TreeTab({
   onPick: () => void;
   onNavigate: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
-  const drag = useDragHandle(id);
+  const { ref: gripRef, ...drag } = useDragHandle(id, { touchScroll: 'hold' });
+  const ref = useMovedTabRef(id, parentId, gripRef);
   return (
     <button
       {...drag}
       type="button"
       role="tab"
+      ref={ref}
+      data-story-tab={id}
       className="xt-tab"
-      style={{ height, touchAction: 'none' }}
+      style={{ height }}
       data-testid={`xt-tab-${id}`}
       id={`xt-tab-${id}`}
       aria-controls={active ? `xt-panel-${id}` : undefined}
@@ -71,19 +78,21 @@ function TreeTab({
 }
 
 function TabStrip({
-  id,
+  node,
   stacked,
   headerSize,
   tabSize,
 }: {
-  id: NodeId;
+  node: Node;
   stacked: boolean;
   headerSize: number;
   tabSize: number;
 }) {
-  const stack = useStack(id);
+  const stack = useStack(node.id);
   const { tabs, activeId, activate, band } = stack;
   const tabStop = tabStopOf(stack);
+  const stripRef = useRef<HTMLDivElement>(null);
+  useRevealSelectedTab(stripRef, activeId, { axis: stacked ? 'y' : 'x' });
   const height = stacked ? tabSize : headerSize;
   const navigate = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -103,23 +112,26 @@ function TabStrip({
     event.currentTarget
       .closest('[role="tablist"]')
       ?.querySelector<HTMLButtonElement>(`[data-testid="xt-tab-${CSS.escape(tab.id)}"]`)
-      ?.focus();
+      ?.focus({ preventScroll: true });
   };
   return (
     <div
+      ref={stripRef}
       className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
       style={{ height: band?.h ?? (stacked ? undefined : height) }}
       role="tablist"
+      aria-label={tabListName(node.meta?.title, tabs)}
       aria-orientation={stacked ? 'vertical' : 'horizontal'}
     >
       {tabs.map((tab, index) => (
         <TreeTab
           key={tab.id}
           id={tab.id}
+          parentId={node.id}
           title={tab.title}
           active={tab.id === activeId}
           tabStop={tab.id === tabStop}
-          height={tab.bar?.h ?? (stacked ? height : (band?.h ?? height))}
+          height={stacked ? height : (band?.h ?? height)}
           onPick={() => activate(tab.id)}
           onNavigate={(event) => navigate(index, event)}
         />
@@ -194,7 +206,7 @@ function TreeGroup({ node }: { node: Node }) {
           tabHost
             ? createPortal(
                 <TabStrip
-                  id={node.id}
+                  node={node}
                   stacked={cfg?.tabs === 'stacked'}
                   headerSize={cfg?.headerSize ?? 20}
                   tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
@@ -250,13 +262,15 @@ function Tree({ preset }: { preset: Preset }) {
               ref={frameRef}
               className={`xt-frame ${presetClass(preset)}${savedWorkspace ? ' xt-frame--saved' : ''}`}
             >
-              <Container
-                parentId={asNodeId(preset.mechanics.id)}
-                chrome={chrome}
-                affordances
-                className="windease-zone xt-zone"
-                {...(savedWorkspace ? { viewport: preset.viewport, scrollRef: frameRef } : {})}
-              />
+              <TabMoveFocusScope.Provider value={frameRef}>
+                <Container
+                  parentId={asNodeId(preset.mechanics.id)}
+                  chrome={chrome}
+                  affordances
+                  className="windease-zone xt-zone"
+                  {...(savedWorkspace ? { viewport: preset.viewport, scrollRef: frameRef } : {})}
+                />
+              </TabMoveFocusScope.Provider>
             </div>
             <TreeProperties preset={preset} frameRef={frameRef} savedWorkspace={savedWorkspace} />
             <div className="xt-prose">

@@ -80,3 +80,41 @@ it('reports a computed style watch only for an attribute that ends up different'
     stop();
   }
 });
+
+it('reports a stylesheet title change', async () => {
+  const link = document.head.appendChild(document.createElement('link'));
+  const report = vi.fn();
+  watch = watchStylesheets(document, report);
+  link.title = 'alternative';
+  await deliver();
+  expect(report).toHaveBeenCalledTimes(1);
+});
+
+it('follows sibling selectors and the composed ancestry after a slot changes', async () => {
+  const shadow = shadowTree();
+  shadow.innerHTML = '<div><slot name="first"></slot></div><div><slot name="second"></slot></div>';
+  const el = shadow.host.appendChild(document.createElement('div'));
+  el.slot = 'first';
+  const marker = document.body.insertBefore(document.createElement('div'), shadow.host);
+  await deliver();
+  const report = vi.fn();
+  const { stop } = watchComputedStyle(el, report);
+  try {
+    marker.className = 'loading';
+    await deliver();
+    expect(report).toHaveBeenCalled();
+    report.mockClear();
+    marker.style.width = '20px';
+    await deliver();
+    expect(report).not.toHaveBeenCalled();
+    el.slot = 'second';
+    await deliver();
+    expect(report).toHaveBeenCalled();
+    report.mockClear();
+    shadow.lastElementChild!.setAttribute('style', 'margin: 2px');
+    await deliver();
+    expect(report).toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});

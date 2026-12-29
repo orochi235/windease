@@ -1,9 +1,8 @@
 export default { title: 'Exotic / Pack' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useSyncExternalStore } from 'react';
-import { asNodeId, nodeToLayoutItem } from '../../index.js';
-import { runScenario } from '../../nuts/invariants.js';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { asNodeId, type NodeId } from '../../index.js';
 import { STORY_PRESETS } from '../../nuts/pack-scenarios/catalog.js';
 import {
   ownStrategy,
@@ -21,6 +20,7 @@ import {
   type OverlayContext,
   Provider,
   StrategyRegistryProvider,
+  useNode,
 } from '../index.js';
 import './exotic-pack.css';
 import './windease.css';
@@ -69,6 +69,52 @@ function TurnedOverlay({ placements, channels }: OverlayContext) {
   });
 }
 
+const EMPTY_STATS = { placed: 0, unplaced: 0, turned: 0, fill: 0 };
+
+function ReportPackStats({
+  layout: { placements, channels, unplaced },
+  rootId,
+  vw,
+  vh,
+  report,
+}: {
+  layout: OverlayContext;
+  rootId: NodeId;
+  vw: number;
+  vh: number;
+  report: (stats: typeof EMPTY_STATS) => void;
+}) {
+  const root = useNode(rootId);
+  const config = root?.container?.config as { overflowMode?: string } | undefined;
+  const fixed = config?.overflowMode === 'unplaced';
+  const { area, right, bottom, turned } = useMemo(() => {
+    let area = 0;
+    let right = 0;
+    let bottom = 0;
+    let turned = 0;
+    for (const rect of placements.values()) {
+      area += rect.w * rect.h;
+      right = Math.max(right, rect.x + rect.w);
+      bottom = Math.max(bottom, rect.y + rect.h);
+    }
+    if (channels) {
+      for (const channel of channels.values()) {
+        if (channel.rotation === 90) turned++;
+      }
+    }
+    return { area, right, bottom, turned };
+  }, [placements, channels]);
+  const capacity = fixed ? vw * vh : right * bottom;
+  const fill = capacity > 0 ? (area / capacity) * 100 : 0;
+  const count = placements.size;
+  const withheld = unplaced?.length ?? 0;
+  useLayoutEffect(
+    () => report({ placed: count, unplaced: withheld, turned, fill }),
+    [report, count, withheld, turned, fill],
+  );
+  return null;
+}
+
 /** Columns read down; every other packer lays boxes along rows. */
 const columnDropIntent = (context: DropIntentContext) => nearestInsertIntent(context, 'y');
 const rowDropIntent = (context: DropIntentContext) => nearestInsertIntent(context, 'x');
@@ -84,30 +130,7 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: Reset rebuilds the preset store.
   const store = useMemo(() => presetToStore(activePreset), [activePreset, runKey]);
   const rootId = asNodeId(preset.mechanics.id);
-  const getRoot = () => store.getNode(rootId);
-  const root = useSyncExternalStore((notify) => store.subscribe(notify), getRoot, getRoot);
-
-  const stats = useMemo(() => {
-    const result = runScenario(PACK_STRATEGIES[strategy], {
-      items: store.getChildren(rootId).map(nodeToLayoutItem),
-      container: { w: vw, h: vh },
-      options: (root?.container?.config ?? {}) as Record<string, unknown>,
-    });
-    let area = 0;
-    let right = 0;
-    let bottom = 0;
-    for (const r of result.placements.values()) {
-      area += r.w * r.h;
-      right = Math.max(right, r.x + r.w);
-      bottom = Math.max(bottom, r.y + r.h);
-    }
-    return {
-      placed: result.placements.size,
-      unplaced: result.unplaced?.length ?? 0,
-      turned: [...(result.channels?.values() ?? [])].filter((c) => c.rotation === 90).length,
-      fill: right > 0 && bottom > 0 ? (area / (right * bottom)) * 100 : 0,
-    };
-  }, [store, rootId, root, strategy, vw, vh]);
+  const [stats, setStats] = useState(EMPTY_STATS);
 
   return (
     <section className="exotic-pack" aria-label="Exotic pack scenario">
@@ -140,7 +163,18 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
                 scrollRef={scrollRef}
                 settleMs={0}
                 className="windease-zone windease-zone--unclipped"
-                overlay={TurnedOverlay}
+                overlay={(layout) => (
+                  <>
+                    <TurnedOverlay {...layout} />
+                    <ReportPackStats
+                      layout={layout}
+                      rootId={rootId}
+                      vw={vw}
+                      vh={vh}
+                      report={setStats}
+                    />
+                  </>
+                )}
                 dropIntent={strategy === 'column' ? columnDropIntent : rowDropIntent}
               />
             </DragProvider>

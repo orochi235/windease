@@ -1,0 +1,494 @@
+{
+ "run": 494,
+ "areas": [
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ab26165d878c31ce15897955a43dffe961758ea0",
+     "defects": [
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D157",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-clip-path.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Async reveal eligibility | scour | fixed 28f038b4",
+       "sha": "28f038b4"
+      },
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "[D169] Reveal search across the binding’s shadow trees | scour | fixed 28f038b4",
+       "sha": "28f038b4"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] Reveal after CSS visibility transitions | scour | fixed 28f038b4",
+       "sha": "28f038b4"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] Reveal after neighboring selector changes | scour | fixed 28f038b4",
+       "sha": "28f038b4"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] Stylesheet title invalidation | scour | fixed 28f038b4",
+       "sha": "28f038b4"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Sibling-driven footprint changes | scour | fixed 28f038b4",
+       "sha": "28f038b4"
+      },
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "[D158] Composed ancestry after slot reassignment | scour | fixed 28f038b4",
+       "sha": "28f038b4"
+      },
+      {
+       "id": "D157",
+       "verdict": "fixed",
+       "line": "[D157] Reveal accepts another store’s pane | scour | fixed fb09fb69",
+       "sha": "fb09fb69"
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "[D159] Provisional root loses the caret | scour | fixed c2a825f4",
+       "sha": "c2a825f4"
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] Shorthand restoration overwrites a live margin | scour | fixed 99f43dcc. Is scanning inline declarations when restoring a saved shorthand acceptable?",
+       "sha": "99f43dcc"
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] Cross-axis correction changes flex main size | scour | fixed aada3693",
+       "sha": "aada3693"
+      },
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] Zoom suppresses unrelated transitions | scour | fixed 13070694",
+       "sha": "13070694"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] Superseded transition overrides accumulate | scour | fixed 13070694",
+       "sha": "13070694"
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] Resize observation misses siblings behind boxless wrappers | scour | fixed 81df2646",
+       "sha": "81df2646"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Rotated clip bounds extend too far | scour | fixed 2e52ac02",
+       "sha": "2e52ac02"
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] Shared rotation clips the wrong reflected edge | scour | fixed 20c0840b",
+       "sha": "20c0840b"
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] Shared rotation changes the resize multiplier | scour | fixed 20c0840b",
+       "sha": "20c0840b"
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "[D160] Zero-sized scrollport leaves an active seam | scour | fixed 293e161b",
+       "sha": "293e161b"
+      }
+     ],
+     "commits": 31,
+     "branch": "scour494-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 85,
+       "total": 85
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.8511503187499998,
+     "minutes": 21.199453124999998
+    }
+   ]
+  },
+  {
+   "area": "react.focus_2",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ab26165d878c31ce15897955a43dffe961758ea0",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-owner.ts",
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-owner.ts",
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] Sticky element rotation changes its correction axis | scour | fixed 7f22ab02",
+       "sha": "7f22ab02"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Placement projection misses a transformed wrapper | scour | fixed 7f22ab02. Is an extra frame read for a transformed containing block acceptable?",
+       "sha": "7f22ab02"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Skew mixes constrained and unconstrained sticky motion | scour | fixed 7f22ab02. Is a basis inversion per sticky correction acceptable?",
+       "sha": "7f22ab02"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] Empty pane ID disappears from flow geometry | scour | fixed daa9a1f2",
+       "sha": "daa9a1f2"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] Flow placement stays unknown after slot removal | scour | fixed daa9a1f2",
+       "sha": "daa9a1f2"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] Flow exclusion withdrawal goes unannounced | scour | fixed c1aa1c11",
+       "sha": "c1aa1c11"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] Boxless flow group blocks its visible children | scour | fixed 6ca49232",
+       "sha": "6ca49232"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] Hidden shell blocks a visible child’s geometry | scour | fixed 6ca49232",
+       "sha": "6ca49232"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Late-registered flow pane misses resize observation | scour | fixed dec9bb57",
+       "sha": "dec9bb57"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Frame-only changes go unannounced | scour | fixed 4dad2e90",
+       "sha": "4dad2e90"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] Moved pane keeps a current-looking old rectangle | scour | fixed 4dad2e90",
+       "sha": "4dad2e90"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] Shared renderer overwrites exclusion provenance | scour | fixed 4dad2e90",
+       "sha": "4dad2e90"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] Placed geometry misses a hidden shadow shell | scour | fixed 7e585f00",
+       "sha": "7e585f00"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Preferred view omits a pane another view draws | scour | fixed 1eec59fd. Is checking alternate owners when the preferred view omits a pane acceptable?",
+       "sha": "1eec59fd"
+      }
+     ],
+     "commits": 31,
+     "branch": "scour494-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 85,
+       "total": 85
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.43978358125,
+     "minutes": 16.488463541666665
+    }
+   ]
+  }
+ ],
+ "commit": "ab26165d878c31ce15897955a43dffe961758ea0",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T03:25:33.585Z"
+}

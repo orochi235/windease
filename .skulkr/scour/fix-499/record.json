@@ -1,0 +1,172 @@
+{
+ "run": 499,
+ "areas": [
+  {
+   "area": "snapshot",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4b2644350ae5a3859400438006d72ca0b81e8561",
+     "defects": [
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/parse.ts"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts",
+        "src/store/store.ts",
+        "src/store/move/order.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts",
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/deserialize.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/strategy.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] Newly shown panes erased saved split branches (scour) | fixed 8510069b",
+       "sha": "8510069b"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] Uninitialized splits flattened mounted panes (scour) | fixed 8510069b",
+       "sha": "8510069b"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] Null state flattened recursive splits (scour) | fixed 8510069b",
+       "sha": "8510069b"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] Destroyed panes flattened surviving branches (scour) | fixed 8510069b",
+       "sha": "8510069b"
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] Lone fixed-size panes failed to fill their container (scour) | fixed ec6383c5",
+       "sha": "ec6383c5"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] Direct pinned panes lost their slots (scour) | fixed ae2fbc7e",
+       "sha": "ae2fbc7e"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] Restoring wide containers repeatedly copied child order (scour) | fixed b3781a4c",
+       "sha": "b3781a4c"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] Unmounting at transaction begin stranded restored JSX panes (scour) | fixed 96e7efe7",
+       "sha": "96e7efe7"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] Departure hooks could derail in-place restore (scour) | fixed 54d4083c",
+       "sha": "54d4083c"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] Hidden panes expanded strict split drop capacity (scour) | fixed 6ba53108",
+       "sha": "6ba53108"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour499-snapshot-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 259,
+       "total": 259
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.874303,
+     "minutes": 32.9752
+    }
+   ]
+  }
+ ],
+ "commit": "4b2644350ae5a3859400438006d72ca0b81e8561",
+ "on": "main",
+ "started": "2026-12-29T04:06:39.109Z"
+}

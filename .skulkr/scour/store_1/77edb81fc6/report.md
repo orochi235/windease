@@ -1,11 +1,11 @@
 # store_1: saturation
 
-Repeated blind reviews of the area `store_1` (8 files, 1383 lines) at the frozen commit
+Repeated blind reviews of the area `store_1` (6 files, 1383 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D217 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.42. `skulkr scour report store_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: the next defect would cost about $0.78, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.78. `skulkr ledger report store_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -77,6 +77,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  60 | codex  |        5 |   1 |      211 | 114 |  41 |      366.8 |  155.8 |    26.2% | $0.59 |    $0.15 |     3.3 |
 |  61 | codex  |        3 |   1 |      212 | 114 |  42 |      364.2 |  152.2 |    26.0% | $0.44 |    $0.15 |     2.8 |
 |  62 | codex  |        3 |   0 |      212 | 114 |  41 |      367.9 |  155.9 |    25.9% | $0.44 |    $0.16 |     2.0 |
+|  63 | codex  |        5 |   5 |      217 | 119 |  41 |      387.0 |  170.0 |    26.7% | $0.48 |    $0.15 |     1.9 |
+|  64 | codex  |        4 |   0 |      217 | 115 |  45 |      361.6 |  144.6 |    25.6% | $0.46 |    $0.16 |     1.8 |
+|  65 | codex  |        3 |   0 |      217 | 115 |  42 |      372.0 |  155.0 |    25.4% | $0.50 |    $0.16 |     2.3 |
+|  66 | codex  |        4 |   0 |      217 | 115 |  41 |      375.8 |  158.8 |    25.2% | $0.49 |    $0.16 |     1.9 |
 
 ## Estimates
 
@@ -85,8 +89,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        8 |       13.0 |    5.0 |    19.6% |       – |
-| all sources | Chao2     |        65 |      220 |       62.0 |  142.2 |    24.7% |       – |
+| codex       | Chao2     |         4 |        5 |        5.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        69 |      225 |       66.0 |  144.8 |    24.1% |       – |
 
 ## Defects
 
@@ -318,3 +322,8 @@ Each source's column counts the occasions that found the defect.
 | D222 | An outer floating pane can absorb a desktop raise                                                                                                        | src/store/focus/focus.ts:146 (raisedRank)                                                        |    59 |     3 | medium   |
 | D223 | Focus succession emits a raise for a slot that disappears before commit                                                                                  | src/store/focus/focus.ts:179 (raisedOrder)                                                       |    60 |     1 | low      |
 | D224 | Focusing a child that is already on top leaves a blur listener's reorder outside the raise transaction                                                   | src/store/focus/focus.ts:36 (focusNode)                                                          |    61 |     1 | medium   |
+| D225 | Selecting a tab on another page loses the tab that was showing                                                                                           | src/store/container.ts:274 (setActiveChild)                                                      |    63 |     4 | medium   |
+| D226 | A zoomed tab is left out of recent-tab history                                                                                                           | src/store/container.ts:103 (recentTabs)                                                          |    63 |     4 | medium   |
+| D227 | The resize event contract gives callers the wrong cancellation behavior                                                                                  | src/store/events.ts:90 (StoreEvents)                                                             |    63 |     4 | low      |
+| D228 | Raising a desktop window that fell back to a shade can leave it behind another shade                                                                     | src/store/focus/focus.ts:151 (raisedRank)                                                        |    63 |     3 | medium   |
+| D229 | A pending arrival retains its store after the pane is unregistered                                                                                       | src/store/container.ts:242 (selectArrival)                                                       |    63 |     1 | low      |
