@@ -4,6 +4,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
@@ -2301,6 +2302,65 @@ describe('strict admission against renderer placements', () => {
       strict: { size, rowSize: size, minSize },
     });
     expect(order(s, id('z'))).toEqual(['a', 'n', 'b']);
+  });
+});
+
+describe('strict row retention', () => {
+  const rowSize = { w: 400, h: 200 };
+
+  it('retains drawn siblings that a host filter would remove', () => {
+    const s = seeded({ fill: true });
+    const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]), {
+      includeChild: (node) => node.id !== 'a' || order(s, id('z')).length === 2,
+    });
+    host.setViewport(rowSize);
+    expect(host.layout().placements.has(id('a'))).toBe(true);
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size: rowSize, rowSize },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', unit: 'panes' });
+    host.destroy();
+  });
+
+  it.each(['inset', 'right', 'left'] as const)('ignores a floating palette at %s', (edge) => {
+    const floating = floatingStrategy(stripStrategy);
+    const strategy = {
+      ...floating,
+      layout: (input: Parameters<typeof floating.layout>[0]) => {
+        const result = floating.layout(input);
+        const palette = result.placements.get('a');
+        if (edge !== 'left' || !palette) return result;
+        // A renderer may let its floating layer extend to the left of the viewport.
+        const placements = new Map(result.placements);
+        placements.set('a', { ...palette, x: -15 });
+        return { ...result, placements, overflow: { w: 0, h: 0, ...result.overflow, left: 15 } };
+      },
+    };
+    const build = () => {
+      const s = seeded(
+        { axis: 'x', fill: true, padding: 20, gap: 0 },
+        new Store({ strategies: new Map([['strip', strategy as never]]) }),
+      );
+      s.patchPlacement(id('a'), {
+        floating: true,
+        size: { w: edge === 'right' ? 410 : 100, h: 50 },
+      });
+      s.setContainerState(id('z'), { at: { a: { x: 0, y: 0, anchor: 'top-right' } } });
+      return s;
+    };
+    const split = (s: Store, w: number) =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('n')],
+        strict: { size: rowSize, rowSize, minSize: { w, h: 0 } },
+      });
+    expect(() => split(build(), 100)).not.toThrow();
+    expect(() => split(build(), 190)).toThrow(NoSpaceError);
   });
 });
 

@@ -259,6 +259,7 @@ export interface StrictBefore {
   targetDrawn: boolean | undefined;
   /** The row a flatten joins, when the caller gave its size. */
   row: LaidRow | undefined;
+  tiledBefore: ReadonlySet<string> | undefined;
 }
 
 export function strictBefore(
@@ -270,13 +271,22 @@ export function strictBefore(
 ): StrictBefore {
   const limits = strictLimits(store, id, input, mode);
   const parent = mode === 'flatten' ? store.truth.getParent(id) : undefined;
+  const row =
+    parent && strict.rowSize
+      ? layOutRow(store, parent, strict.rowSize, strict, new Map())
+      : undefined;
+  const arrangement = row && parent && arrangementOf(store.truth, parent);
   return {
     limits,
     targetDrawn: mode === 'wrap' ? targetWasDrawn(store, id, strict) : undefined,
-    row:
-      parent && strict.rowSize
-        ? layOutRow(store, parent, strict.rowSize, strict, new Map())
-        : undefined,
+    row,
+    tiledBefore:
+      row &&
+      new Set(
+        row.items
+          .filter(({ id }) => !arrangement || arrangement.tiles(store.truth.getNode(id as NodeId)!))
+          .map(({ id }) => id),
+      ),
   };
 }
 
@@ -348,7 +358,7 @@ function flattenShortfall(
   axis: 'x' | 'y',
   newIds: readonly NodeId[],
   strict: SplitStrict,
-  { limits, row: before }: StrictBefore,
+  { limits, row: before, tiledBefore }: StrictBefore,
 ): SplitShortfall | null {
   const parent = store.truth.getParent(id)!;
   const row = arrangementOf(store.truth, parent);
@@ -372,10 +382,20 @@ function flattenShortfall(
   if (items.length < own.length) {
     refuse(id, 'split', { axis, needed: own.length, available: items.length, unit: 'panes' });
   }
-  if (strict.rowSize && after && before) {
+  if (strict.rowSize && after && before && tiledBefore) {
     const area = row?.area(strict.rowSize) ?? { size: strict.rowSize, dy: 0 };
     const scrolls = parentConfig.overflowMode === 'scroll';
-    return rowFlattenShortfall(own, after, before, area, axis, spacingOf(parentConfig), scrolls);
+    return rowFlattenShortfall(
+      own,
+      after,
+      before,
+      new Set(parentItems.map(({ id }) => id)),
+      tiledBefore,
+      area,
+      axis,
+      spacingOf(parentConfig),
+      scrolls,
+    );
   }
   const key = axis === 'x' ? 'w' : 'h';
   const original = items.find((item) => item.id === id);

@@ -79,6 +79,8 @@ export function rowFlattenShortfall(
   own: readonly NodeId[],
   after: LaidRow,
   before: LaidRow,
+  tiled: ReadonlySet<string>,
+  tiledBefore: ReadonlySet<string>,
   area: { size: Size; dy: number },
   axis: 'x' | 'y',
   spacing: SplitSpacing,
@@ -86,25 +88,30 @@ export function rowFlattenShortfall(
 ): SplitShortfall | null {
   const padding = rowShortfall(area.size, axis, [], spacing);
   if (padding) return padding;
-  const { placements, overflow } = after.layout;
+  const { placements } = after.layout;
   const isOwn = new Set<string>(own);
   const was = before.layout.placements;
-  const siblings = after.items.filter(({ id }) => !isOwn.has(id) && was.has(id));
-  const withheld =
-    withheldShortfall(after, own, axis) ??
-    withheldShortfall(
-      after,
-      siblings.map(({ id }) => id),
-      axis,
-    );
+  const siblings = before.items.filter(
+    ({ id }) => !isOwn.has(id) && tiledBefore.has(id) && was.has(id),
+  );
+  const retained = siblings.filter(({ id }) => tiled.has(id) && placements.has(id)).length;
+  const withheld = withheldShortfall(after, own, axis);
   if (withheld) return withheld;
+  if (retained < siblings.length) {
+    return { axis, needed: siblings.length, available: retained, unit: 'panes' };
+  }
 
   const [main, cross] = axis === 'x' ? (['w', 'h'] as const) : (['h', 'w'] as const);
   const room = area.size[main];
   let start = 0;
   let end = 0;
   const drawn = new Map<string, PlacedRect>();
+  let allTiled = true;
   for (const [id, placed] of placements) {
+    if (!tiled.has(id)) {
+      allTiled = false;
+      continue;
+    }
     const rect = { ...placed, y: placed.y - area.dy };
     start = Math.min(start, rect[axis]);
     end = Math.max(end, rect[axis] + rect[main]);
@@ -113,6 +120,8 @@ export function rowFlattenShortfall(
   }
   // Only a scrolling row may run past its edges. A wrapper's margin can take up the overflow its
   // inner row reports, so the rects count too, with the padding due after the last one.
+  // A layer outside the row can contribute to the strategy's reported overflow.
+  const overflow = allTiled ? after.layout.overflow : undefined;
   const lead = (axis === 'x' ? overflow?.left : overflow?.top) ?? 0;
   const past = Math.max(0, overflow?.[main] ?? 0, end + spacing.padding - room);
   const excess = scrolls ? 0 : past + Math.max(0, lead, -start);
@@ -127,10 +136,10 @@ export function rowFlattenShortfall(
   if (short) return short;
 
   const floor = stripFloor(axis);
-  const earlier = new Map(before.items.map((item) => [item.id, item]));
-  for (const item of siblings) {
-    const rect = placements.get(item.id)!;
-    const old = earlier.get(item.id)!;
+  const current = new Map(after.items.map((item) => [item.id, item]));
+  for (const old of siblings) {
+    const item = current.get(old.id)!;
+    const rect = placements.get(old.id)!;
     for (const key of [main, cross]) {
       const needed = floor(item, key);
       if (meets(needed, rect, key) || !meets(floor(old, key), was.get(item.id)!, key)) continue;
