@@ -37,3 +37,19 @@ it.each(['dialog:modal', ':popover-open', ':fullscreen'])('stops holding above %
   expect(ancestors[1]).toMatchObject({ element: wrapper, holds: false });
   expect([...holdingAncestors(layer)][0]).toMatchObject({ element: wrapper, holds: false });
 });
+
+it('measures the border of an SVG viewport independently of viewBox alignment', () => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '200');
+  svg.setAttribute('height', '100');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+  Object.defineProperty(svg, 'getScreenCTM', {
+    value: () => ({ a: 1, b: 0, c: 0, d: 1, e: 50, f: 0 }),
+  });
+  const frame = elementFrame(svg);
+  const left = onScreen({ x: 0, y: 0 });
+  expect(frame.origin).toEqual(left);
+  expect(frame.within(left)).toEqual({ x: 0, y: 0 });
+  expect(frame.toLayout(left)).toEqual({ x: -50, y: 0 });
+});

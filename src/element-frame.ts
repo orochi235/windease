@@ -74,6 +74,12 @@ export function screenBox(el: Element): ScreenRect {
   return boxOf(el.getBoundingClientRect());
 }
 
+/** Border geometry in the coordinates that lay out the element. */
+export function elementBorder(el: Element) {
+  const rect = el.getBoundingClientRect();
+  return { box: boxOf(rect), ...ownBox(el, rect) };
+}
+
 /** The box on screen of an element, or of the text in a text node. */
 export function nodeBox(node: Node): ScreenRect {
   if (node.nodeType === 1) return screenBox(node as Element);
@@ -115,7 +121,9 @@ export function elementFrame(el: Element): ElementFrame {
   const matrix = linearTransform(el);
   const svg = svgTransform(el);
   const frame = svg ?? cssBoxTransform(el, outer, matrix);
+  const border = svg && el.localName === 'svg' ? ownBox(el, outer, matrix).frame : frame;
   const inverse = inverseFrame(frame);
+  const borderInverse = border === frame ? inverse : inverseFrame(border);
   const scale = svg ? svgScale(svg) : measuredScale(el, matrix, outer);
   const area = clientArea(el);
   const inset = svg ? { x: 0, y: 0 } : area;
@@ -129,26 +137,37 @@ export function elementFrame(el: Element): ElementFrame {
   const origin = layoutOrigin(outer, scale);
   const box = boxOf(outer);
 
-  const within = (point: ScreenPoint): LayoutPoint => {
+  const contentPoint = (point: ScreenPoint): LayoutPoint => {
     if (!inverse) return toLocalPoint(point, origin, scale);
     const dx = point.x - frame.x;
     const dy = point.y - frame.y;
     return { x: inverse.a * dx + inverse.c * dy, y: inverse.b * dx + inverse.d * dy };
   };
   const toLayout = (point: ScreenPoint): LayoutPoint => {
-    const { x, y } = within(point);
+    const { x, y } = contentPoint(point);
     return { x: x + offset.x, y: y + offset.y };
   };
 
   return {
     box,
-    client: clientBox(area, svg ? cssBoxTransform(el, outer, matrix) : frame),
+    client: clientBox(area, border === frame && svg ? cssBoxTransform(el, outer, matrix) : border),
     scale,
-    origin: onScreen({ x: frame.x, y: frame.y }),
+    origin: onScreen({ x: border.x, y: border.y }),
     scroll,
     matrix: { a: frame.a, b: frame.b, c: frame.c, d: frame.d },
     toLayout,
-    within,
+    within:
+      border === frame
+        ? contentPoint
+        : (point) => {
+            const dx = point.x - border.x;
+            const dy = point.y - border.y;
+            if (!borderInverse) return { x: dx / (border.a || 1), y: dy / (border.d || 1) };
+            return {
+              x: borderInverse.a * dx + borderInverse.c * dy,
+              y: borderInverse.b * dx + borderInverse.d * dy,
+            };
+          },
     toLayoutDelta({ dx, dy }) {
       if (!inverse) return toLayoutDelta(dx, dy, scale);
       return { dx: inverse.a * dx + inverse.c * dy, dy: inverse.b * dx + inverse.d * dy };

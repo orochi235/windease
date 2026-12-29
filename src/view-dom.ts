@@ -626,6 +626,7 @@ function viewportParent(el: Element): SVGGraphicsElement | undefined {
 export function ownBox(
   el: Element,
   rect: DOMRectReadOnly,
+  cssMatrix?: LinearTransform,
 ): { frame: ElementTransform; size: () => { w: number; h: number } } {
   const parent = viewportParent(el);
   const outer = parent?.getScreenCTM?.();
@@ -651,7 +652,7 @@ export function ownBox(
   const bounds = native && svgBounds(el);
   if (native && bounds)
     return { frame: native, size: () => ({ w: bounds.width, h: bounds.height }) };
-  return { frame: native ?? cssBoxTransform(el, rect), size: () => borderBoxSize(el) };
+  return { frame: native ?? cssBoxTransform(el, rect, cssMatrix), size: () => borderBoxSize(el) };
 }
 
 /** A box's transform from its layout coordinates into viewport space. */

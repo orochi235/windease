@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- SVG viewport edge detection and clipping use the viewport border while content conversions retain viewBox alignment.
+
 - Native modal, popover, and fullscreen targets escape overflow and shape clips from ancestors outside their top layer.
 
 - Element frame conversions account for page scrolling once when measuring the document scroller.
