@@ -104,8 +104,11 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
 }
 
 /** The modal under a point, in open shadow roots too. The others are inert, so nothing hits them. */
-function modalAt(document: Document, { clientX, clientY }: ClientPoint): Element | undefined {
-  let hit = document.elementFromPoint?.(clientX, clientY) ?? null;
+function modalAt(
+  root: Document | ShadowRoot,
+  { clientX, clientY }: ClientPoint,
+): Element | undefined {
+  let hit = root.elementFromPoint?.(clientX, clientY) ?? null;
   for (;;) {
     const inside: Element | null | undefined = hit?.shadowRoot?.elementFromPoint?.(
       clientX,
@@ -123,29 +126,45 @@ function modalAt(document: Document, { clientX, clientY }: ClientPoint): Element
  * no attribute says so. The grip was interactive when pressed, so any such modal that does not
  * hold the grip is over it.
  */
-function watchModals(grip: Element, at: ClientPoint): () => boolean {
-  const elsewhere = () => {
-    const modals: Element[] = [];
-    let root: Node | null = grip.getRootNode();
-    while (root) {
-      if ('querySelectorAll' in root)
-        for (const dialog of (root as ParentNode).querySelectorAll('dialog[open]'))
-          if (isNativeModal(dialog) && !composedContains(dialog, grip)) modals.push(dialog);
-      root = 'host' in root ? (root as ShadowRoot).host.getRootNode() : null;
+function watchModals(grip: Element, at: ClientPoint) {
+  const rootsAroundGrip = () => {
+    const roots = new Set<Document | ShadowRoot>([grip.ownerDocument]);
+    for (let element: Element | null = grip; element; element = composedParent(element)) {
+      const root = element.getRootNode();
+      if ('host' in root) roots.add(root as ShadowRoot);
     }
-    return modals;
+    return roots;
+  };
+  const elsewhere = function* (roots: Iterable<Document | ShadowRoot>) {
+    for (const root of roots) {
+      for (const dialog of root.querySelectorAll('dialog[open]'))
+        if (isNativeModal(dialog) && !composedContains(dialog, grip)) yield dialog;
+    }
   };
   let around: Element | null = grip;
   while (around && !isNativeModal(around)) around = composedParent(around);
-  // Only a grip inside a modal can have others open behind it. Beside any other grip, one already
-  // open was opened by a listener that heard this press first.
-  const behind = new Set(around ? elsewhere() : []);
-  return () => {
-    const front = modalAt(grip.ownerDocument, at);
-    return (
-      (front !== undefined && !composedContains(front, grip)) ||
-      elsewhere().some((modal) => !behind.has(modal))
-    );
+  // Only a grip inside a modal can have other modals open behind it.
+  const behind = new Set(around ? elsewhere(rootsAroundGrip()) : []);
+  const Observer = grip.ownerDocument.defaultView?.MutationObserver;
+  const forgetReopened = (changes: MutationRecord[]) => {
+    for (const change of changes)
+      if (change.oldValue === null) behind.delete(change.target as Element);
+  };
+  const observer = behind.size && Observer ? new Observer(forgetReopened) : undefined;
+  for (const modal of behind)
+    observer?.observe(modal, { attributeFilter: ['open'], attributeOldValue: true });
+  return {
+    blocks() {
+      if (observer) forgetReopened(observer.takeRecords());
+      const roots = rootsAroundGrip();
+      for (const root of roots) {
+        const front = modalAt(root, at);
+        if (front && !composedContains(front, grip)) return true;
+      }
+      for (const modal of elsewhere(roots)) if (!behind.has(modal)) return true;
+      return false;
+    },
+    dispose: () => observer?.disconnect(),
   };
 }
 
@@ -304,6 +323,7 @@ export function replaceTrackedPress(
     ...options,
     onStop: () => {
       stopped = true;
+      underModal?.dispose();
       if (owner.current === next) owner.current = null;
     },
   });
@@ -333,7 +353,7 @@ export function trackPress(
   // What the press began on, or the grip once that has been replaced.
   const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
   const underModal = grip && watchModals(grip, start);
-  const eligible = () => options?.canBegin?.() !== false && !underModal?.();
+  const eligible = () => options?.canBegin?.() !== false && !underModal?.blocks();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
   const ElementType = (grip?.ownerDocument ?? targetWindow.document).defaultView?.Element;
@@ -472,6 +492,7 @@ export function trackPress(
     });
     if (stopped || !accepted || controller.collapseDrag() !== startSession) return false;
     begun = true;
+    underModal?.dispose();
     pending.delete(tracked);
     unbindState = controller.subscribe(() => {
       if (controller.collapseDrag() !== startSession) stop('drag ended', true);

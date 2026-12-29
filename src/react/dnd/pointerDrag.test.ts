@@ -767,6 +767,44 @@ describe('a modal opened over a pending press', () => {
     expect(drag.state()).toBeNull();
   });
 
+  it('refuses a slotted grip when a modal opens in the slot’s root', () => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const host = document.body.appendChild(document.createElement('div'));
+    dialogs.push(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.appendChild(document.createElement('slot'));
+    const pressed = grip(host);
+    const dialog = modal(shadow);
+    const press = { ...start, pointerType: 'touch', currentTarget: pressed, target: pressed };
+    trackPress(drag, A, press, 4, { touchHold: { delay: 100 } });
+    dialog.open = true;
+    vi.advanceTimersByTime(100);
+    expect(drag.state()).toBeNull();
+  });
+
+  it.each(['hit', 'no hit'])('refuses a reopened closed-root modal with %s', (hit) => {
+    vi.useFakeTimers();
+    const drag = controller();
+    const host = document.body.appendChild(document.createElement('div'));
+    dialogs.push(host);
+    const shadow = host.attachShadow({ mode: 'closed' });
+    const rear = modal(shadow);
+    const front = modal(shadow);
+    rear.open = front.open = true;
+    const pressed = grip(front);
+    const press = { ...start, pointerType: 'touch', currentTarget: pressed, target: pressed };
+    trackPress(drag, A, press, 4, { touchHold: { delay: 100 } });
+    if (hit === 'hit') {
+      Object.defineProperty(shadow, 'elementFromPoint', { value: () => rear });
+    } else {
+      rear.open = false;
+      rear.open = true;
+    }
+    vi.advanceTimersByTime(100);
+    expect(drag.state()).toBeNull();
+  });
+
   it('drags a grip inside the front dialog, with another open behind it', () => {
     const drag = controller();
     modal().open = true;

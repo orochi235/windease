@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Pending drags respect modals opened over slotted grips and inside closed shadow roots.
+
 - Fallback drag ghosts follow the frontmost modal as shadow targets, fullscreen content, and pointer hits change.
 
 - Drag ghosts fall back to a visible mount when an application cancels their popover opening.
