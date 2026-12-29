@@ -2,12 +2,10 @@
  "area": "store_4",
  "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
  "files": [
+  "src/store/store.ts",
+  "src/store/transaction.ts",
   "src/store/trial.bench.ts",
-  "src/store/trial.ts",
-  "src/store/turn.ts",
-  "src/store/view.ts",
-  "src/store/wrap.ts",
-  "src/store/write.ts"
+  "src/store/trial.ts"
  ],
  "occasions": [
   {
@@ -240,6 +238,90 @@
    "at": "2026-12-18T21:50:24.957Z",
    "matcher": "claude-opus-5-5",
    "findings": 2
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5288518,
+   "minutes": 2.7498333333333336,
+   "at": "2026-12-26T07:41:36.166Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.4989711,
+   "minutes": 2.5869166666666668,
+   "at": "2026-12-26T07:44:14.537Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4103056,
+   "minutes": 1.9192833333333335,
+   "at": "2026-12-26T07:46:13.639Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.48529199999999995,
+   "minutes": 2.40095,
+   "at": "2026-12-26T07:48:40.696Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.388881,
+   "minutes": 1.6705666666666668,
+   "at": "2026-12-26T07:50:24.932Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6070764,
+   "minutes": 3.0433499999999998,
+   "at": "2026-12-26T07:53:30.532Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.7088566999999999,
+   "minutes": 4.02385,
+   "at": "2026-12-26T07:57:38.040Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -278,6 +360,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D1"
    }
   },
   {
@@ -314,6 +400,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D2"
    }
   },
   {
@@ -346,6 +436,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D3"
    }
   },
   {
@@ -382,6 +476,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D4"
    }
   },
   {
@@ -434,6 +532,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D5"
    }
   },
   {
@@ -471,6 +573,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D6"
    }
   },
   {
@@ -507,6 +613,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D7"
    }
   },
   {
@@ -579,6 +689,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D8"
    }
   },
   {
@@ -655,6 +769,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D9"
    }
   },
   {
@@ -687,6 +805,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D10"
    }
   },
   {
@@ -719,6 +841,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D11"
    }
   },
   {
@@ -748,6 +874,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D12"
    }
   },
   {
@@ -848,6 +978,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D13"
    }
   },
   {
@@ -881,6 +1015,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D14"
    }
   },
   {
@@ -942,6 +1080,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D15"
    }
   },
   {
@@ -968,6 +1110,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D16"
    }
   },
   {
@@ -1068,6 +1214,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D17"
    }
   },
   {
@@ -1090,6 +1240,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D18"
    }
   },
   {
@@ -1126,6 +1280,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D19"
    }
   },
   {
@@ -1149,6 +1307,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D20"
    }
   },
   {
@@ -1223,6 +1385,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D21"
    }
   },
   {
@@ -1246,6 +1412,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D22"
    }
   },
   {
@@ -1269,6 +1439,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D23"
    }
   },
   {
@@ -1292,6 +1466,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D24"
    }
   },
   {
@@ -1344,6 +1522,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D25"
    }
   },
   {
@@ -1368,6 +1550,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D26"
    }
   },
   {
@@ -1415,6 +1601,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D27"
    }
   },
   {
@@ -1435,6 +1625,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D28"
    }
   },
   {
@@ -1455,6 +1649,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D29"
    }
   },
   {
@@ -1475,6 +1673,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D30"
    }
   },
   {
@@ -1495,6 +1697,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D31"
    }
   },
   {
@@ -1515,6 +1721,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D32"
    }
   },
   {
@@ -1543,6 +1753,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D33"
    }
   },
   {
@@ -1569,6 +1783,10 @@
      13,
      17
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D34"
    }
   },
   {
@@ -1595,6 +1813,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D35"
    }
   },
   {
@@ -1616,6 +1838,10 @@
      7,
      9
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D36"
    }
   },
   {
@@ -1704,6 +1930,10 @@
      10,
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D37"
    }
   },
   {
@@ -1724,6 +1954,10 @@
     "sightings": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D38"
    }
   },
   {
@@ -1748,6 +1982,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D39"
    }
   },
   {
@@ -1768,6 +2006,10 @@
     "sightings": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D40"
    }
   },
   {
@@ -1788,6 +2030,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D41"
    }
   },
   {
@@ -1812,6 +2058,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D42"
    }
   },
   {
@@ -1914,6 +2164,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D43"
    }
   },
   {
@@ -1934,6 +2188,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D44"
    }
   },
   {
@@ -1954,6 +2212,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D45"
    }
   },
   {
@@ -1977,6 +2239,10 @@
     "sightings": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D46"
    }
   },
   {
@@ -2001,6 +2267,10 @@
      17,
      18
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D47"
    }
   },
   {
@@ -2022,6 +2292,10 @@
      14,
      15
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D48"
    }
   },
   {
@@ -2047,6 +2321,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D49"
    }
   },
   {
@@ -2071,6 +2349,10 @@
      14,
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D50"
    }
   },
   {
@@ -2095,6 +2377,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D51"
    }
   },
   {
@@ -2115,6 +2401,10 @@
     "sightings": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D52"
    }
   },
   {
@@ -2139,6 +2429,10 @@
     "sightings": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D53"
    }
   },
   {
@@ -2159,6 +2453,10 @@
     "sightings": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D54"
    }
   },
   {
@@ -2183,6 +2481,10 @@
     "sightings": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D55"
    }
   },
   {
@@ -2205,6 +2507,10 @@
      17,
      18
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D56"
    }
   },
   {
@@ -2256,6 +2562,10 @@
      21,
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D57"
    }
   },
   {
@@ -2283,6 +2593,10 @@
      22,
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D58"
    }
   },
   {
@@ -2311,6 +2625,10 @@
      22,
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D59"
    }
   },
   {
@@ -2334,6 +2652,10 @@
     "sightings": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D60"
    }
   },
   {
@@ -2357,6 +2679,10 @@
     "sightings": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D61"
    }
   },
   {
@@ -2380,6 +2706,10 @@
     "sightings": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D62"
    }
   },
   {
@@ -2404,6 +2734,10 @@
      20,
      22
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D63"
    }
   },
   {
@@ -2428,6 +2762,10 @@
      21,
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D64"
    }
   },
   {
@@ -2452,6 +2790,10 @@
     "sightings": [
      21
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D65"
    }
   },
   {
@@ -2476,6 +2818,10 @@
      21,
      22
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D66"
    }
   },
   {
@@ -2496,6 +2842,10 @@
     "sightings": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D67"
    }
   },
   {
@@ -2516,6 +2866,10 @@
     "sightings": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D68"
    }
   },
   {
@@ -3200,6 +3554,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D209"
    }
   },
   {
@@ -3421,12 +3779,18 @@
    "confidence": "sure",
    "firstOccasion": 14,
    "sightings": [
-    14
+    14,
+    22
    ],
    "sources": {
     "codex": [
-     14
+     14,
+     22
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D77"
    }
   },
   {
@@ -3450,6 +3814,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D78"
    }
   },
   {
@@ -3719,6 +4087,1027 @@
    "sources": {
     "codex": [
      21
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "The unsplit API comment denies the automatic collapse the store performs",
+   "where": "src/store.ts:1923 (unsplit)",
+   "severity": "low",
+   "scenario": "A host follows the API comment and calls unsplit explicitly after moving a child out of a two-child group created by splitInto. The move has already invoked unsplit through coalesceParent, so the documented follow-up call fails with NodeNotFoundError. The comment needs to describe the autoUnsplit flag and its trigger.",
+   "size": "line",
+   "cause": "API documentation predates automatic coalescing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D121",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D8",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D8",
+      "sightings": [],
+      "from": {
+       "area": "store_2",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D9",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D18",
+        "sightings": [
+         1,
+         3
+        ]
+       }
+      }
+     }
+    }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D189"
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "One subscriber that throws can leave throttled changes unpublished",
+   "where": "src/store.ts:204 (Store constructor)",
+   "severity": "medium",
+   "scenario": "In a throttled store, hide a node with lifecycle dwell while another node has an eligible change. A subscriber throws during the mixed flush. Later subscribers miss the eligible change, and Publisher.flush exits before scheduling the withheld node's next wave. The hidden node can remain published as visible indefinitely if there are no more mutations.",
+   "fix": [
+    "src/throttle.ts"
+   ],
+   "size": "function",
+   "cause": "subscriber exceptions escape the publish callback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D122",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D10",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D10",
+      "sightings": [],
+      "from": {
+       "area": "store_2",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D12",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D21",
+        "sightings": [
+         2
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Disposing one store subscription removes another registration of the same callback",
+   "where": "src/store/store.ts:483 (subscribe)",
+   "severity": "low",
+   "scenario": "Two independently mounted consumers register the same shared refresh function and keep their respective cleanup callbacks. One consumer unmounts and calls its cleanup. The subscriber set removes the shared function, so the second consumer stops receiving changes despite still being subscribed.",
+   "size": "function",
+   "cause": "subscriptions keyed by callback rather than registration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D123",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D15",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D15",
+      "sightings": [],
+      "from": {
+       "area": "store_2",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D20",
+       "sightings": [
+        1,
+        4
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Transactions accept async callbacks but end before the awaited mutations run",
+   "where": "src/store/store.ts:508 (transact)",
+   "severity": "medium",
+   "scenario": "A host calls store.transact(async () => { store.hideNode(a); await savePreferences(); store.hideNode(b); }) to record one undo step. TypeScript accepts the callback. transaction.end fires when the callback returns its promise, so hiding b is a separate undo step. A rejection after the await also bypasses the transaction's threw flag. The synchronous API should reject promise-returning callbacks in its type.",
+   "size": "design",
+   "cause": "void callback type accepts promises",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D124",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D16",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D16",
+      "sightings": [],
+      "from": {
+       "area": "store_2",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D22",
+       "sightings": [
+        1,
+        2
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "withLocksSuspended accepts an async callback and restores locks at the first await",
+   "where": "src/store/store.ts:396 (withLocksSuspended)",
+   "severity": "medium",
+   "scenario": "An async editor command mutates one pane, awaits a host confirmation or load, and mutates a second pane inside store.transact(async () => …). The signature accepts it, but transaction.end fires before the second mutation and the caller receives no promise to await. Likewise, an async withLocksSuspended callback attempting a forced move after awaiting has already lost the override. The synchronous callback types should reject promise-returning callbacks.",
+   "size": "design",
+   "cause": "callback return types allow promises in synchronous scopes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D125",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D19",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D19",
+      "sightings": [],
+      "from": {
+       "area": "store_2",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D26",
+       "sightings": [
+        2
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A batch reorder can split a run of nodes even when consecutive slots are free",
+   "where": "src/store/store.ts:227 (moveNodes)",
+   "severity": "medium",
+   "scenario": "In one container, use order `[A, B, pin1, C, pin2, D]` with pins at 2 and 4. Call `moveNodes([A, B], parent, 3)`. The result puts A and B at 3 and 5 on opposite sides of pin2, even though slots 0 and 1 can hold them together. The advertised consecutive run can be preserved here without moving either pin.",
+   "fix": [
+    "src/pinning.ts"
+   ],
+   "size": "function",
+   "cause": "placement falls back to separated slots before searching earlier consecutive slots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D126",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D22",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D22",
+      "sightings": [],
+      "from": {
+       "area": "store_2",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D32",
+       "sightings": [
+        3
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "StoreEvents describes synchronous truth transitions as published events",
+   "where": "src/store.ts:44 (StoreEvents)",
+   "severity": "low",
+   "scenario": "With lifecycle dwell configured, subscribe to node.transitioned to read the newly published node on a visibility change as the interface documentation suggests. The event fires during showNode or hideNode and getNode can still return the old lifecycle. The throttling design and story rely on the events being synchronous truth notifications.",
+   "size": "line",
+   "cause": "the event interface documents the wrong timeline",
+   "confidence": "sure",
+   "fix": [
+    "src/guide/09-03-hydrating-in-place.stories.mdx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D127",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D23",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D23",
+      "sightings": [],
+      "from": {
+       "area": "store_2",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D34",
+       "sightings": [],
+       "from": {
+        "area": "store_1",
+        "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+        "id": "D9",
+        "sightings": [],
+        "from": {
+         "area": "core.store",
+         "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+         "id": "D17",
+         "sightings": [
+          1,
+          2,
+          3
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "reorderInParent accepts a placement option but never applies it",
+   "where": "src/store/store.ts:253 (reorderInParent)",
+   "severity": "low",
+   "scenario": "A grid caller wants an indexed reorder with a new cell and passes { arrivalPlacement: { cell: { col: 2, row: 0 } } }. The call typechecks, but reorderInParent ignores the patch and can clear the old cell, while moveNode to the same parent applies the patch. The reorder options should reject arrivalPlacement unless reorder implements it.",
+   "fix": [
+    "src/store/options.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "size": "design",
+   "cause": "move and reorder share an options type",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D128",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D28",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D28",
+      "sightings": [
+       2,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "A callback that resubscribes while being notified can hang publication",
+   "where": "src/store/store.ts:85 (Store constructor)",
+   "severity": "medium",
+   "scenario": "A subscriber listens once for a store change, unsubscribes in its callback and immediately re-arms for the next change. Each subscription creates a new Set entry, and the live Set iterator visits that entry during the same notification. The callback runs indefinitely for one change. A replacement subscription should first see the next notification.",
+   "size": "line",
+   "cause": "live subscriber iteration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D129",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D29",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D29",
+      "sightings": [
+       2,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "Batch moves accept arrivalPlacement and silently discard it",
+   "where": "src/store/store.ts:250 (Store.moveNodes)",
+   "severity": "medium",
+   "scenario": "Move one card into a grid using moveNodes([card], grid, undefined, { arrivalPlacement: { cell: { col: 2, row: 0 } } }). This typechecks against the same MoveOptions accepted by moveNode, but the batch clears the card's cell on the cross-parent move and never applies the requested destination cell. With the same option, moveNode applies the cell before arrival hooks.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/options.ts"
+   ],
+   "size": "design",
+   "cause": "batch API exposes a placement option its implementation never consumes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D130",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D34",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D34",
+      "sightings": [
+       4
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "A subscriber that calls flushNow re-enters its own notification even though there are no changes to publish",
+   "where": "src/store/store.ts:549 (flushNow), src/store/store.ts:84 (Store constructor)",
+   "severity": "medium",
+   "scenario": "A subscriber in an imperative binding calls `flushNow()` before reading the published view so it can process every pending update together. The nested flush calls the same subscriber even when the dirty queue is empty. This recurses to a stack overflow and repeats delivery to other subscribers as the calls unwind.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "synchronous flush redelivers subscribers without a re-entry guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D131",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D37",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D37",
+      "sightings": [
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "A wrap exposes its intermediate topology to synchronous publication",
+   "where": "src/store/store.ts:631 (stackNodes), src/store/store.ts:656 (splitInto)",
+   "severity": "medium",
+   "scenario": "A host calls flushNow from node.registered to update layout as soon as a node appears. When a wrap registers its replacement, subscribers see it alongside the old target, with no children. The same flush request during a move is deferred until the operation finishes. A registration listener can also unregister the target at this point, causing the later move to throw and leaving the new wrapper behind.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "structural guard covers individual moves but not the enclosing wrap",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D132",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D48",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D48",
+      "sightings": [
+       7
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "The documented focused-root lookup mixes published focus with truth topology",
+   "where": "src/store/store.ts:187 (getRoot)",
+   "severity": "medium",
+   "scenario": "Use the README's `store.focusedId ? store.getRoot(store.focusedId) : undefined` to place a dock beside the focused root. On a throttled store, publish focus on a child in root A, then move it to root B before the next publish. The published child and rendered tree still place it under A, but the example returns B immediately. If the focused child is removed during that interval, the example returns undefined while the focused child is still published.",
+   "fix": [
+    "README.md",
+    "src/store/store.ts",
+    "src/store/reads.ts",
+    "src/react/stories/Workspace.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "root selector walks truth while the example reads published focus",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D133",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D49",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D49",
+      "sightings": [
+       7,
+       8,
+       9
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "Unsplit can move a pane back into the split after a begin listener has docked it elsewhere",
+   "where": "src/store/store.ts:611 (Store.unsplit)",
+   "severity": "medium",
+   "scenario": "Call unsplit on a group with two panes. During transaction.begin a listener moves one of those panes to a different surviving container. Unsplit then takes both IDs from its saved child list and moves both to the original group's parent, undoing the listener's move. The other structural entry points guard topology during the operation or revalidate after the begin event.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "unsplit uses a pre-event child list without a structural guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D134",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D56",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D56",
+      "sightings": [
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "reorderInParent can apply a grid cell placement after the pane has moved to a different parent",
+   "where": "src/store/store.ts:259 (Store.reorderInParent)",
+   "severity": "medium",
+   "scenario": "On a throttled store with no pending changes, reorder a grid pane with an arrivalPlacement cell. A throttle.pending listener for the parent synchronously moves that pane to a different grid. The standalone reorder has no structural guard, so it resumes and applies its original cell to the pane in the new grid. The cell patch should apply only to the reorder's original membership.",
+   "fix": [
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "synchronous observers can change topology before a reorder finishes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D135",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D57",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D57",
+      "sightings": [
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "Unsplit can publish the survivor before its slot is restored, so subscribers briefly see it in the wrong slot",
+   "where": "src/store/store.ts:633 (unsplit)",
+   "severity": "medium",
+   "scenario": "Explicitly unsplit a group that has one child and occupies a fixed grid cell. A node.moved observer calls flushNow to synchronize another view. The inner moveNodes guard defers the flush only until moveNodes returns. The subscriber sees the child lifted into the parent without the group's cell, while the empty group still occupies that cell. The rest of unsplit then removes the group and gives the child the cell, after the requested synchronous publication already ran.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "unsplit has no structural guard spanning the move and replacement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D136",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D58",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D58",
+      "sightings": [
+       12,
+       13
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "Async store subscribers that reject produce unhandled promise rejections",
+   "where": "src/store/store.ts:90 (constructor)",
+   "severity": "medium",
+   "scenario": "Register an async subscribe callback that awaits saving the published state and rejects when the save fails. It typechecks against the void callback signature. notify catches synchronous exceptions but drops the returned promise, producing an unhandled rejection. A failed async subscriber should be reported with the same isolation as a synchronous subscriber or an async store event listener.",
+   "size": "function",
+   "cause": "subscription dispatch ignores the callback's return value",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D137",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D73",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D73",
+      "sightings": [
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "The moveNodes API documentation promises consecutive slots even when the destination has no consecutive slots free",
+   "where": "src/store/store.ts:281 (Store.moveNodes)",
+   "severity": "low",
+   "scenario": "In a container ordered A, P, B, Q, pin P at 1 and Q at 3, then call `moveNodes([A, B], parentId, 0)`. A and B are already under the destination, a supported use. The only free slots are 0 and 2, so the batch remains on opposite sides of P. The API should document that contiguity and the requested index yield to destination pins.",
+   "size": "line",
+   "cause": "the API comment omits the pin-routing fallback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D138",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D94",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "Writing to a placement object returned by the store bypasses locks, pin routing and notifications",
+   "where": "src/store/store.ts:340 (Store.getPlacement)",
+   "severity": "medium",
+   "scenario": "Code assigns `store.getPlacement(id).size = { w: 240 }` on a resize-locked pane, using the mutable record the method returns. The next layout read sees the new size even though the store emitted no placement change and retained the same Node reference. Assigning `pinned` through the same record also changes the reported pin without reordering siblings. The getter should expose placement as read-only or detached data, leaving those writes to the store mutations.",
+   "size": "design",
+   "cause": "mutable placement alias",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D139",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D95",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "getContainerView returns the new child order together with stale published placements, so the view is internally inconsistent",
+   "where": "src/store/store.ts:244 (getContainerView)",
+   "severity": "medium",
+   "scenario": "With `notifyMs` throttling, show two grid children, give the first a fixed cell, and flush. Reorder that child to the second slot. Before the notification, `getContainerView(parent).childOrder` already shows the new order, while `getNode(first)` still has its old cell. The store's order-and-cell publication contract pairs those changes, and the throttle regression test itself combines these two selectors. This read should expose a consistent version, with an explicit truth read available to imperative callers such as unsplit planning.",
+   "fix": [
+    "src/store/reads.ts",
+    "src/split.ts",
+    "src/react/dnd/useStack.ts"
+   ],
+   "size": "design",
+   "cause": "container view implicitly reads truth while neighboring presentation selectors read publication",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_3",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D140",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D97",
+     "sightings": [
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "A branching listener loop exhausts memory before the response guard fires",
+   "where": "src/store/transaction.ts:296 (deliver)",
+   "severity": "medium",
+   "scenario": "Two node.metaChanged listeners each increment a different metadata counter on the event's node on every notification. One initial setMeta produces two new events per delivered event. The breadth-first queue grows exponentially and retains deliveries it has already run, while the limit only checks each event's ancestry depth. The store hangs or exhausts memory long before it can report event-loop.",
+   "size": "design",
+   "cause": "depth-only limit on a branching delivery queue",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     25,
+     26
+    ]
+   },
+   "fix": [
+    "src/store/transaction.ts"
+   ]
+  },
+  {
+   "id": "D155",
+   "claim": "Stopping a listener loop can strand an announced throttle episode",
+   "where": "src/store/transaction.ts:320 (abandon)",
+   "severity": "low",
+   "scenario": "On a throttled store, a pending tracker observes throttle.pending for a pane. A metadata listener then answers its own event by incrementing a counter, and at response depth 1,000 it calls flushNow. The flush publishes the pane and removes its pending entry immediately, but its throttle.published delivery is queued at depth 1,001 and discarded by abandon. The tracker never gets the matching edge, despite the documented one-to-one pairing.",
+   "size": "design",
+   "cause": "loop cleanup drops episode edges after publication finalized",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    28
+   ],
+   "sources": {
+    "codex": [
+     22,
+     28
+    ]
+   },
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ]
+  },
+  {
+   "id": "D156",
+   "claim": "A policy can install a persistent store subscriber",
+   "where": "src/store/store.ts:592 (subscribe)",
+   "severity": "low",
+   "scenario": "A collapsePolicy that registers a subscriber on its captured store while evaluating an empty tray can return its chosen collapse answer normally. subscribe adds a fresh wrapper on each policy evaluation and never calls the policy mutation guard. Repeated layout evaluations accumulate subscribers and later publications call them, whereas the policy contract requires the store to refuse the mutation and use the built-in answer.",
+   "size": "function",
+   "cause": "subscriber registration bypasses the policy guard",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "Transactions started by separate listeners can share one begin/end pair before either one begins",
+   "where": "src/store/transaction.ts:206 (commit)",
+   "severity": "medium",
+   "scenario": "Two listeners for an unbracketed node.metaChanged each run a labelled transact, one to update a title and one to update a related node. The first listener reserves a pair whose begin is still queued. The second listener commits before that begin can run, sees the reservation, and loses its own begin, end, and label. The two changes become one history step even though neither listener responded inside an open pair. This differs from a turn committed while the first turn's begin has already been delivered.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "design",
+   "cause": "a reserved pair is treated as an open pair",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "The event-loop cutoff can deliver a published event without its matching pending event",
+   "where": "src/store/transaction.ts:320 (abandon)",
+   "severity": "low",
+   "scenario": "On a throttled store, a node.metaChanged listener that feeds back into itself also changes a previously clean pane on its last delivered response. That pane's change commits and the publisher marks its pending edge announced when it queues the event. The cutoff discards the event before delivery. After the loop is caught and disconnected, flushNow emits throttle.published for the pane without the matching throttle.pending, because the publisher still thinks pending was delivered.",
+   "fix": [
+    "src/store/transaction.ts",
+    "src/throttle/publisher/gate.ts"
+   ],
+   "size": "design",
+   "cause": "abandoned deliveries retain publisher announcement flags",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "A circular drag verdict can cache a successful currency check before the cycle's stale input is reached",
+   "where": "src/store/trial.ts:47 (trialInputCurrent)",
+   "severity": "medium",
+   "scenario": "Two target containers have collapse policies that ask drag.accepts about each other while their landing layouts run. Both targets have kept verdicts. Target A's input checks first reach B's verdict and later check A's viewport. After A resizes, validating A walks through B back to A. AcceptVerdicts.current provisionally returns true at the back edge, so B is cached as current. The outer check of A then fails on its resized viewport. A second read of B in the same admission can still reuse the cached true for B and skip refreshing a verdict that depends on stale A.",
+   "fix": [
+    "src/store/trial.ts",
+    "src/dnd/DragEngine/accept/verdicts.ts"
+   ],
+   "size": "design",
+   "cause": "memoization treats a provisional cycle result as final",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     27
+    ]
+   },
+   "movedTo": {
+    "area": "store_5",
+    "id": "D79"
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "Stopping a listener loop can drop the notification of a wave that has already been published",
+   "where": "src/store/transaction.ts:284 (holdDelivery)",
+   "severity": "medium",
+   "scenario": "On a throttled store, make a pending update and call flushNow(). A throttle.published listener starts two node.metaChanged listeners bouncing updates between two nodes. The forced drain installs its records and queues subscriber notification before event delivery. Abandoning delivery leaves the last event at response depth 1,000, then notifyAfterDelivery silently discards the queued notification when it charges response 1,001. flushNow() throws event-loop, but subscribers miss the wave already installed in the published view.",
+   "size": "function",
+   "cause": "publication notification inherits the exhausted event response budget",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "Subscriber feedback can starve the event loop across publication microtasks",
+   "where": "src/store/transaction.ts:341 (notifyAfterDelivery)",
+   "severity": "medium",
+   "scenario": "On the default store, two publication subscribers mirror a pane's metadata in conflicting ways, one changing a published value of 1 to 2 and the other changing 2 to 1. Neither calls flushNow. Each write arms another publication microtask. The notification response count is deleted when the outer notification returns, so each microtask starts a new count and the loop never reaches event-loop. The browser cannot reach its next task or paint, whereas synchronous publication feedback from the same subscribers is stopped.",
+   "fix": [
+    "src/store/store.ts",
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "notification ancestry is discarded before scheduled publication",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D162",
+   "claim": "Subscription changes made inside a transaction survive its rollback",
+   "where": "src/store/store.ts:592 (Store.subscribe)",
+   "severity": "medium",
+   "scenario": "A composite host setup subscribes a pane to publication inside store.transact and then hits a duplicate ID while registering the pane. The registration is rolled back, but a later flush still invokes the failed setup's subscriber. The inverse also occurs when a teardown calls an existing unsubscribe before a later operation throws. The pane comes back on rollback and its subscriber stays detached. Both changes to the store's subscriber set bypass the journal.",
+   "fix": [
+    "src/store/write.ts"
+   ],
+   "size": "function",
+   "cause": "subscriber set is mutated outside the write journal",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "A due publication can replace the error that caused a rollback",
+   "where": "src/store/transaction.ts:110 (mutate)",
+   "severity": "low",
+   "scenario": "With the repository's FakeClock and notifyMs, stage a publication before entering store.transact, advance the clock to its deadline inside the callback, then throw a validation error. The catch rolls back and runs the deferred publication. If publication hits the synchronous subscriber feedback limit, it throws event-loop before mutate can rethrow the validation error. The caller loses the original error even though it caused the rollback.",
+   "size": "function",
+   "cause": "rollback runs a fallible publication before propagating the original exception",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "A listener on another store runs with the first store's locks still suspended",
+   "where": "src/store/transaction.ts:273 (holdDelivery)",
+   "severity": "low",
+   "scenario": "An app has two window stores with a listener that mirrors a change from B to A. In a synchronous withLocksSuspended callback on A, update B's metadata. B delivers the event and its listener calls A.hideNode on an A pane with lock.hide. Delivery clears B's lock suspension only, so A hides the locked pane. The listener should run with locks enforced, just as it would if the triggering event were emitted on A.",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/view.ts"
+   ],
+   "size": "design",
+   "cause": "delivery masks lock suspension only on the emitting store",
+   "confidence": "sure",
+   "recurs": "D103",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "The synchronous flush recursion guard can leave subscribers one publication behind",
+   "where": "src/store/transaction.ts:346 (notifyAfterDelivery)",
+   "severity": "low",
+   "scenario": "Register a view subscriber first and a work-queue subscriber second, then call flushNow. On each notification the queue subscriber applies one pending metadata update and calls flushNow until its 33 updates are exhausted. At the depth cap, a flush has already published its update and canceled the pending notification, but notifyAfterDelivery drops the entire subscriber sweep. The view subscriber last ran before that update and sees no further notification unless unrelated work changes the store. Stopping a recursive chain should still leave observers notified of the committed state.",
+   "size": "function",
+   "cause": "recursion guard drops the only notification for an installed publication",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
     ]
    }
   }
@@ -4035,7 +5424,7 @@
    "changed": false
   }
  ],
- "reviewAt": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+ "reviewAt": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
  "fixMoves": [
   {
    "run": 255,
@@ -4056,6 +5445,13 @@
    "after": 16,
    "from": "169dc8d5c0c22725fdf785a451df84478ebd888c",
    "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
+   "changed": true
+  },
+  {
+   "run": 358,
+   "after": 21,
+   "from": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
+   "to": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
    "changed": true
   }
  ],
@@ -4081,6 +5477,12 @@
    "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "to": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
    "kept": 0.929
+  },
+  {
+   "after": 21,
+   "from": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+   "to": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
+   "kept": 0.973
   }
  ]
 }

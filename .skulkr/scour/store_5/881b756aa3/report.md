@@ -4,8 +4,8 @@ Repeated blind reviews of the area `store_5` (4 files, 1251 lines) at the frozen
 `881b756aa3`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: fewer than 1 defect per thousand lines estimated unseen (0.77). The next defect should cost about $0.31. `skulkr scour report store_5` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.38. `skulkr ledger report store_5` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -15,9 +15,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
-|   1 | codex  |        1 |   1 |        1 |   1 |   0 |          – |      – |        – | $0.44 |    $0.44 |     2.4 |
-|   2 | codex  |        2 |   1 |        2 |   1 |   1 |        2.0 |    0.0 |    11.1% | $0.43 |    $0.43 |     2.3 |
-|   3 | codex  |        2 |   1 |        3 |   2 |   0 |        3.7 |    0.7 |    20.0% | $0.45 |    $0.44 |     2.2 |
+|   1 | codex  |        1 |   1 |        0 |   0 |   0 |          – |      – |        – | $0.44 |        – |     2.4 |
+|   2 | codex  |        2 |   1 |        1 |   1 |   0 |        1.0 |    0.0 |     0.0% | $0.43 |    $0.87 |     2.3 |
+|   3 | codex  |        2 |   1 |        2 |   2 |   0 |        2.7 |    0.7 |    50.0% | $0.45 |    $0.66 |     2.2 |
+|   4 | codex  |        3 |   2 |        4 |   4 |   0 |        8.5 |    4.5 |    81.8% | $0.45 |    $0.44 |     2.1 |
+|   5 | codex  |        1 |   0 |        4 |   3 |   1 |        5.2 |    1.2 |    51.4% | $0.48 |    $0.56 |     2.4 |
+|   6 | codex  |        2 |   1 |        5 |   4 |   0 |       10.0 |    5.0 |    50.4% | $0.57 |    $0.56 |     3.0 |
+|   7 | codex  |        3 |   2 |        7 |   6 |   0 |       19.9 |   12.9 |    56.3% | $0.49 |    $0.47 |     2.8 |
+|   8 | codex  |        1 |   0 |        7 |   6 |   0 |       20.1 |   13.1 |    51.6% | $0.49 |    $0.54 |     2.3 |
 
 ## Estimates
 
@@ -26,8 +31,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        24 |        3 |        4.0 |    1.0 |    36.8% |       – |
-| all sources | Chao2     |        24 |        3 |        3.0 |    1.0 |    36.8% |       – |
+| codex       | Chao2     |         5 |        6 |       14.0 |    8.0 |    44.4% |       – |
+| all sources | Chao2     |        29 |       10 |        8.0 |   13.5 |    52.9% |       – |
 
 ## Defects
 
@@ -103,6 +108,14 @@ Each source's column counts the occasions that found the defect.
 | D66 | A strict split loses the measured width of the slot it replaces                                                                                         | src/store/wrap.ts:386 (splitInto)                                                      |     – |     0 | medium   |
 | D67 | A clock tick fired during transaction begin can lose an immediate retarget of a turn                                                                    | src/store/turn.ts:27 (turnTo)                                                          |     – |     0 | low      |
 | D68 | Restoring an unpinned wrapper's slot can move it past a trailing sibling                                                                                | src/store/wrap.ts:627 (restoreWrappedSlot)                                             |     – |     0 | medium   |
-| D69 | Iterating the live node map skips newly registered nodes and can visit replacements out of order                                                        | src/store/write.ts:202 (TruthNodeMap.#iterate)                                         |     1 |     3 | low      |
+| D69 | Iterating the live node map skips newly registered nodes and can visit replacements out of order                                                        | src/store/write.ts:202 (TruthNodeMap.#iterate)                                         |     1 |     4 | low      |
 | D70 | Wrap eligibility can lay out the source's entire floating ancestor on every hover                                                                       | src/store/wrap.ts:450 (wrapKeepsTarget)                                                |     2 |     1 | medium   |
 | D71 | Strict split counts a pane twice when extracting it from the target group                                                                               | src/store/wrap.ts:301 (splitInto)                                                      |     3 |     1 | medium   |
+| D72 | Splitting clears a resize-locked pane's fill setting                                                                                                    | src/store/wrap.ts:271 (assertSplitAllowed)                                             |     4 |     5 | medium   |
+| D73 | A forced end-edge split can dissolve the target container                                                                                               | src/store/wrap.ts:301 (splitInto)                                                      |     4 |     1 | medium   |
+| D74 | Stacking tabs from different pages of one pager leaves them on separate pages                                                                           | src/store/wrap.ts:148 (stackNodes)                                                     |     6 |     1 | medium   |
+| D75 | A source departure hook can make a wrap take the target from a different parent                                                                         | src/store/wrap.ts:432 (moveIntoWrapper)                                                |     7 |     1 | medium   |
+| D76 | A departure hook can leave a successful split with only one of its two panes                                                                            | src/store/wrap.ts:379 (splitInto)                                                      |     7 |     1 | medium   |
+| D77 | A promise-returning trial reports success before its operation finishes                                                                                 | src/store/trial.ts:72 (runTrial)                                                       |     – |     0 | low      |
+| D78 | Nested previews can reuse versions from discarded trial trees                                                                                           | src/store/trial.ts:107 (runTrial)                                                      |     – |     0 | low      |
+| D79 | A circular drag verdict can cache a successful currency check before the cycle's stale input is reached                                                 | src/store/trial.ts:47 (trialInputCurrent)                                              |     – |     0 | medium   |

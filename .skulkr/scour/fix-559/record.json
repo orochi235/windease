@@ -1,0 +1,259 @@
+{
+ "run": 559,
+ "areas": [
+  {
+   "area": "store_4",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "26713c63a66e3ec7880999578a63edd12a42e3b6",
+     "defects": [
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts",
+        "src/throttle/publisher/gate.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts",
+        "src/store/view.ts"
+       ]
+      },
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts",
+        "src/throttle/publisher/flush.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] Rollback error masked by a due publication (scour) | fixed `67ad8193`",
+       "sha": null
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "[D160] Forced publication loses its subscriber notification at the cutoff (scour) | fixed `ed5793e5`",
+       "sha": null
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] Nested flush leaves subscribers one publication behind (scour) | fixed `ed5793e5`",
+       "sha": null
+      },
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "[D158] The cutoff discards a pending event before publication (scour) | fixed `99e3fdea`",
+       "sha": null
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] Cross-store listeners inherit suspended locks (scour) | fixed `e65ff6b7`",
+       "sha": null
+      },
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "[D161] Subscriber feedback starves timers across microtasks (scour) | fixed `9cd49554`",
+       "sha": null
+      }
+     ],
+     "commits": 14,
+     "branch": "scour559-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 276,
+       "total": 276
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.2330256363636367,
+     "minutes": 8.038036363636364
+    }
+   ]
+  },
+  {
+   "area": "store_3",
+   "ledgerCommit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "26713c63a66e3ec7880999578a63edd12a42e3b6",
+     "defects": [
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D183",
+       "verdict": "not fixed",
+       "line": "[D183] Automatic coalescence ignores lock suspension (scour) | not fixed (a repair reverted its fix to pass verify)",
+       "sha": null
+      }
+     ],
+     "commits": 14,
+     "branch": "scour559-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 276,
+       "total": 276
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0,
+     "minutes": 0
+    }
+   ]
+  },
+  {
+   "area": "store_5",
+   "ledgerCommit": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "26713c63a66e3ec7880999578a63edd12a42e3b6",
+     "defects": [
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/store/trial.ts",
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": true,
+       "files": [
+        "src/dnd/DragEngine/accept/intent.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] Stacking across pages leaves tabs separated (scour) | fixed `30b33453`",
+       "sha": null
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] A departure hook can leave a split missing a pane (scour) | fixed `35f77214`",
+       "sha": null
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] A departure hook can move the target after validation (scour) | fixed `35f77214`",
+       "sha": null
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] Circular drag admission caches a stale check as current (scour) | fixed `af196815`",
+       "sha": null
+      },
+      {
+       "id": "D72",
+       "verdict": "not a defect",
+       "line": "[D72] Splitting clears resize-locked fill (scour) | not a defect (no longer applies). Split admission and commit already share the sizing keys, including `fill`.",
+       "sha": null
+      }
+     ],
+     "commits": 14,
+     "branch": "scour559-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 276,
+       "total": 276
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.027521363636364,
+     "minutes": 6.698363636363637
+    }
+   ]
+  }
+ ],
+ "commit": "26713c63a66e3ec7880999578a63edd12a42e3b6",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T22:33:17.089Z"
+}

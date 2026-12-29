@@ -4,8 +4,8 @@ Repeated blind reviews of the area `store_3` (8 files, 1085 lines) at the frozen
 `b6cf2238f2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D174 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report store_3` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.34. `skulkr ledger report store_3` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -70,8 +70,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       14 |       38.2 |   24.2 |    50.4% |       – |
-| all sources | Chao2     |        54 |      150 |       47.0 |   97.1 |    26.8% |       – |
+| all sources | Chao2     |        54 |      152 |       47.0 |   96.6 |    26.9% |       – |
 
 ## Defects
 
@@ -266,3 +265,5 @@ Each source's column counts the occasions that found the defect.
 | D185 | Settling an old source can dissolve a newly registered group that reuses the same ID                                                                    | src/store/move/settle.ts:39 (settle)                                                    |    46 |     1 | medium   |
 | D186 | Replacing a child ignores a strategy's explicit state reset                                                                                             | src/store/replace-slot.ts:193 (renamedChild)                                            |    47 |     1 | low      |
 | D187 | A filtered second host can move a split desktop window to the wrong cascade slot                                                                        | src/store/replace-slot.ts:210 (captureRow)                                              |    47 |     1 | medium   |
+| D188 | Removing a sibling shifts a pin even when its held slot still exists                                                                                    | src/store.ts:1042 (clampPins)                                                           |     – |     0 | medium   |
+| D189 | The unsplit API comment denies the automatic collapse the store performs                                                                                | src/store.ts:1923 (unsplit)                                                             |     – |     0 | low      |

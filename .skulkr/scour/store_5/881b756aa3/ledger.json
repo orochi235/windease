@@ -40,6 +40,66 @@
    "at": "2026-12-22T17:19:52.559Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.446397,
+   "minutes": 2.1319333333333335,
+   "at": "2026-12-26T07:20:54.987Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.47900370000000003,
+   "minutes": 2.4356,
+   "at": "2026-12-26T07:23:25.221Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5693611,
+   "minutes": 2.9551833333333333,
+   "at": "2026-12-26T07:26:26.379Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4852917,
+   "minutes": 2.80505,
+   "at": "2026-12-26T07:29:18.902Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4910593000000001,
+   "minutes": 2.305616666666667,
+   "at": "2026-12-26T07:31:40.756Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -2217,13 +2277,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
    },
    "fix": [
@@ -2271,6 +2333,184 @@
    "sources": {
     "codex": [
      3
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Splitting clears a resize-locked pane's fill setting",
+   "where": "src/store/wrap.ts:271 (assertSplitAllowed)",
+   "severity": "medium",
+   "scenario": "Put a pane with placement `{ fill: true }` and `lock.resize: true` in a strip, then call `splitInto` on it with an unlocked second pane. With no explicit size or share, the resize guard passes and the forced arrival patch clears fill. The split should refuse to change the locked sizing setting.",
+   "size": "line",
+   "cause": "resize guard omits fill",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/accept/intent.ts"
+   ]
+  },
+  {
+   "id": "D73",
+   "claim": "A forced end-edge split can dissolve the target container",
+   "where": "src/store/wrap.ts:301 (splitInto)",
+   "severity": "medium",
+   "scenario": "Put an auto-unsplitting group G with children A and B under an arrange-locked zone. Call `splitInto(A, G, { id: W, axis: 'x', edge: 'end', force: true })` without strict sizing. The departure check permits the operation because the zone's arrange lock protects G. The move then puts G under the unlocked W before taking A out, so auto-unsplit lifts B and destroys G. The new strip should contain G and A, and G should retain B, as asserted by the end-edge case in src/store.split-into.test.ts.",
+   "size": "line",
+   "cause": "descendant move ordering depends on strict sizing",
+   "confidence": "sure",
+   "recurs": "D2",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Stacking tabs from different pages of one pager leaves them on separate pages",
+   "where": "src/store/wrap.ts:148 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Mount an assigned `pageStrategy(stackStrategy)` container showing page 0, with the onto tab on page 0 and the source tab on page 1 in the same container. Call `stackNodes(source, onto, { id })`. The existing-stack branch uses a same-parent move, which only reorders and skips the pager's `land` hook. The source keeps page 1, so it never joins the onto tab on page 0.",
+   "size": "function",
+   "cause": "same-parent shortcut skips page assignment",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "A source departure hook can make a wrap take the target from a different parent",
+   "where": "src/store/wrap.ts:432 (moveIntoWrapper)",
+   "severity": "medium",
+   "scenario": "Split a pane from a hosted container onto a pane in another row, using `edge: 'start'`. Have the source container's strategy `depart` hook move the onto-pane to a third row and then set `lock.dragOut` there. The split has already captured the onto-pane's old slot and checked permission against the old row. It then looks up the onto-pane again by ID and forcibly moves it out of the third row. The split should reject the changed target and roll back, preserving the target and the original slot.",
+   "size": "function",
+   "cause": "forced target move uses pre-hook permission and slot data",
+   "confidence": "sure",
+   "recurs": "D40",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "A departure hook can leave a successful split with only one of its two panes",
+   "where": "src/store/wrap.ts:379 (splitInto)",
+   "severity": "medium",
+   "scenario": "For an end-edge split across two rows, let the source row's hosted `depart` hook move the onto-pane, which is already inside the new strip, to a third row. The strip already has `autoUnsplit`, so that move can dissolve it and promote the source into the original target row. The outer split still returns success without a strip containing the two panes. A split that lost one of its panes during the operation should roll back.",
+   "size": "function",
+   "cause": "no final check that both pane registrations still occupy the split",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A promise-returning trial reports success before its operation finishes",
+   "where": "src/store/trial.ts:72 (runTrial)",
+   "severity": "low",
+   "scenario": "An internal caller passes an async callback that sets a title, awaits a promise, then sets another title or throws. The generic callback signature accepts it. The trial rolls back the first write and returns `ok: true` with the pending promise as its result. The continuation runs after trial mode has ended, so its second write reaches the real store and its rejection is never represented as a trial refusal. The store already has a synchronous callback contract for ordinary transactions.",
+   "size": "design",
+   "cause": "trial callbacks can return promises",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_4",
+    "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+    "id": "D120",
+    "sightings": [
+     14,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Nested previews can reuse versions from discarded trial trees",
+   "where": "src/store/trial.ts:107 (runTrial)",
+   "severity": "low",
+   "scenario": "A host with two drag engines reads the second engine's accepted preview from a policy run during the first engine's drop trial. The inner preview is cached against the speculative version reached after the outer trial's writes. The outer trial restores the old version. Another outer candidate can reach the same speculative version after the same number of writes to different records. If the second drag's plan and measurement inputs still match and the host has made no interim query, it can reuse the earlier decision and written-record overlay over the new outer candidate's tree.",
+   "fix": [
+    "src/dnd/DragEngine/accept/outcomes.ts",
+    "src/store/view.ts"
+   ],
+   "size": "design",
+   "cause": "equal version numbers for different speculative trees",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_4",
+    "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+    "id": "D121",
+    "sightings": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "A circular drag verdict can cache a successful currency check before the cycle's stale input is reached",
+   "where": "src/store/trial.ts:47 (trialInputCurrent)",
+   "severity": "medium",
+   "scenario": "Two target containers have collapse policies that ask drag.accepts about each other while their landing layouts run. Both targets have kept verdicts. Target A's input checks first reach B's verdict and later check A's viewport. After A resizes, validating A walks through B back to A. AcceptVerdicts.current provisionally returns true at the back edge, so B is cached as current. The outer check of A then fails on its resized viewport. A second read of B in the same admission can still reuse the cached true for B and skip refreshing a verdict that depends on stale A.",
+   "fix": [
+    "src/store/trial.ts",
+    "src/dnd/DragEngine/accept/verdicts.ts"
+   ],
+   "size": "design",
+   "cause": "memoization treats a provisional cycle result as final",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_4",
+    "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+    "id": "D159",
+    "sightings": [
+     23,
+     27
     ]
    }
   }
@@ -2517,5 +2757,34 @@
   "after": 21,
   "lines": 1543
  },
- "lines": 1251
+ "lines": 1251,
+ "reviewAt": "75defcc792e22b349d35d20e6bb8dd2b110f7837",
+ "fixMoves": [
+  {
+   "run": 388,
+   "after": 3,
+   "from": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "to": "28e7cc7b81b9b3f57e7a162947157cbc5ec6b109",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 3,
+   "from": "28e7cc7b81b9b3f57e7a162947157cbc5ec6b109",
+   "to": "75defcc792e22b349d35d20e6bb8dd2b110f7837",
+   "kept": 0.999
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D72",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 8,
+   "from": "75defcc792e22b349d35d20e6bb8dd2b110f7837",
+   "to": "75defcc792e22b349d35d20e6bb8dd2b110f7837",
+   "changed": false
+  }
+ ]
 }
