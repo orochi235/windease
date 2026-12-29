@@ -1,7 +1,7 @@
 import type { LayoutItem, PlacedRect, Rect, Size } from '../../layout-types.js';
 import { turnedExtent } from '../turn.js';
 import type { StripConfig } from './config.js';
-import { collapseOf, drawnBox, sane, turnOf } from './extent.js';
+import { collapseOf, drawnBox, effectiveMaxAxis, sane, turnOf } from './extent.js';
 
 /** A declared upright turn retains its intrinsic shape without drawing metadata. */
 function shapeTurn(item: LayoutItem): number | undefined {
@@ -56,27 +56,42 @@ export function crossOf(
   const fill = { extent: fullCross, offset: 0 };
   if (align === 'stretch') return fill;
 
-  let wanted: number | undefined;
+  const wanted = shapedCross(item, cfg, axis, mainExtent);
+  if (wanted === undefined) return fill;
+
+  const cap = crossCap(item, axis);
+  const extent = Math.min(wanted, fullCross, cap ?? Infinity);
+  const slack = fullCross - extent;
+  const offset = align === 'center' ? slack / 2 : align === 'end' ? slack : 0;
+  return { extent, offset };
+}
+
+/** A zero cross hint leaves this axis uncapped. */
+export function crossCap(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
+  const cap = effectiveMaxAxis(item, axis === 'x' ? 'y' : 'x');
+  return cap && cap < Number.MAX_VALUE ? cap : undefined;
+}
+
+/** The cross extent a pane asks for independently of the row's cross size. */
+export function shapedCross(
+  item: LayoutItem,
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  mainExtent: number,
+): number | undefined {
+  if ((cfg.crossAlign ?? 'stretch') === 'stretch') return undefined;
   const deg = shapeTurn(item);
   const box = deg === undefined ? undefined : drawnBox(item);
   if (box !== undefined && deg !== undefined) {
     const turned = turnedExtent(box.w, box.h, deg);
     const main = axis === 'x' ? turned.w : turned.h;
     const cross = axis === 'x' ? turned.h : turned.w;
-    wanted = cross * Math.min(1, mainExtent / main);
-  } else {
-    const shape = aspectBox(item, cfg);
-    if (shape !== undefined) {
-      const turned = turnedExtent(shape.w, shape.h, deg ?? 0);
-      wanted = mainExtent * (axis === 'x' ? turned.h / turned.w : turned.w / turned.h);
-    }
+    return cross * Math.min(1, mainExtent / main);
   }
-  if (wanted === undefined) return fill;
-
-  const extent = Math.min(wanted, fullCross);
-  const slack = fullCross - extent;
-  const offset = align === 'center' ? slack / 2 : align === 'end' ? slack : 0;
-  return { extent, offset };
+  const shape = aspectBox(item, cfg);
+  if (shape === undefined) return undefined;
+  const turned = turnedExtent(shape.w, shape.h, deg ?? 0);
+  return mainExtent * (axis === 'x' ? turned.h / turned.w : turned.w / turned.h);
 }
 
 /** The rect a child is placed at, carrying the box it is drawn at when the row

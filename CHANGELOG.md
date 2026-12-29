@@ -38,6 +38,10 @@ section below.
 
 ### Fixed
 
+- Nested strip limits exclude zero-width collapsed panes, honor pane ceilings below floors, and allow cross-axis alignment space around capped shaped panes.
+
+- Justified strip seams report their position along the row in accessibility values, so the announced bounds match where Home and End land.
+
 - Stepped strips preserve the resolved size of resize-locked panes, including when deciding what fits.
 
 - Collapsed strip headers no longer hide unsized siblings from headless focus queries.

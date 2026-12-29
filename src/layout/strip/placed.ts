@@ -19,6 +19,10 @@ export function seamed(item: LayoutItem, next: LayoutItem | undefined): boolean 
   return next !== undefined && collapseOf(item) === undefined && collapseOf(next) === undefined;
 }
 
+export function participatesInRow(item: LayoutItem): boolean {
+  return collapseOf(item) !== 0;
+}
+
 /** Capacity-selected subset both `layout` and `dispatchAffordance` must agree
  *  on — the two drifting apart is the whole class of bug this closes. So the
  *  size budget under `overflowMode: 'unplaced'` is resolved here too, not at
@@ -34,8 +38,8 @@ export function placedOf(
   const shut: Shut[] = [];
   const open: LayoutItem[] = [];
   for (const item of counted.placed) {
-    if (collapseOf(item) === 0) shut.push({ item, before: open.length });
-    else open.push(item);
+    if (participatesInRow(item)) open.push(item);
+    else shut.push({ item, before: open.length });
   }
   const byCount = { placed: open, unplaced: counted.unplaced };
   if (cfg.overflowMode !== 'unplaced') return { ...byCount, shut };
