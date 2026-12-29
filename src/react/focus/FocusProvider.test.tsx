@@ -1328,10 +1328,12 @@ describe('FocusProvider', () => {
   it('presents the replacement store selection while the caret is inside the layout', async () => {
     const store = twoZoneStore();
     store.focusNode(asNodeId('a'));
-    const { rerender, container } = render(twoZoneTree(store));
+    const caret = <div data-node="a" data-testid="retained-caret" tabIndex={-1} />;
+    const { rerender, container, getByTestId } = render(twoZoneTree(store, caret));
+    await act(async () => getByTestId('retained-caret').focus());
     const replacement = twoZoneStore();
     replacement.focusNode(asNodeId('b'));
-    rerender(twoZoneTree(replacement));
+    rerender(twoZoneTree(replacement, caret));
     await waitFor(() => {
       expect(document.activeElement).toBe(container.querySelector('[data-node="b"]'));
     });

@@ -543,10 +543,6 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         settling = false;
       }
     };
-    const responsive = () => {
-      registry?.refreshFlowGeometry();
-      onMount();
-    };
     return () => {
       recomputeEntry.current = null;
       settle.current = null;
