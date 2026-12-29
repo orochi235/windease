@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.presets_1` (9 files, 1009 lines) at th
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: the next defect would cost about $0.43, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.43. `skulkr ledger report react.presets_1` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.44. `skulkr ledger report react.presets_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -37,7 +37,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |        5 |        5.8 |    0.8 |     9.2% |       – |
 | all sources | Chao2     |        42 |       71 |       14.0 |   43.4 |    21.5% |       – |
 
 ## Defects

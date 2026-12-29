@@ -608,6 +608,66 @@
    "at": "2026-12-26T07:13:09.536Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 55,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/55-codex.md",
+   "costUsd": 0.6305772000000001,
+   "minutes": 3.6203833333333333,
+   "at": "2026-12-29T03:24:52.230Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.6706662,
+   "minutes": 3.711516666666667,
+   "at": "2026-12-29T03:28:47.897Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.7316051,
+   "minutes": 4.188833333333333,
+   "at": "2026-12-29T03:33:13.923Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.5786129,
+   "minutes": 3.048366666666667,
+   "at": "2026-12-29T03:36:32.112Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 0.7192449,
+   "minutes": 5.407116666666667,
+   "at": "2026-12-29T03:42:29.834Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -2392,7 +2452,10 @@
     30,
     33,
     34,
-    42
+    42,
+    55,
+    56,
+    57
    ],
    "sources": {
     "codex": [
@@ -2401,7 +2464,10 @@
      30,
      33,
      34,
-     42
+     42,
+     55,
+     56,
+     57
     ]
    }
   },
@@ -4424,12 +4490,284 @@
      53
     ]
    }
+  },
+  {
+   "id": "D166",
+   "claim": "Preset panes that are not slotted into the shadow tree still count as drawn by their host",
+   "where": "src/react/ParentContext.tsx:339 (useChildRegistry)",
+   "severity": "medium",
+   "scenario": "Place a Zone's JSX Panel inside a web component with named slots and change its enclosing light-DOM element from a matched slot to an unmatched slot. The shell stops drawing, but composedContains still reaches the Zone through light-DOM ancestry, so drawsHere stays true. The preset keeps the pane in rendered layout and can give its invisible pane a focus or drop geometry entry. The registry already uses flatTreeContains for ordering and should exclude the same undrawn panes from the host's rendered layout.",
+   "size": "function",
+   "cause": "drawn status uses composed ancestry instead of flat-tree membership",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55,
+    56,
+    57,
+    58,
+    59
+   ],
+   "sources": {
+    "codex": [
+     55,
+     56,
+     57,
+     58,
+     59
+    ]
+   },
+   "fix": [
+    "src/react/ParentContext.tsx"
+   ]
+  },
+  {
+   "id": "D167",
+   "claim": "Keyboard hide drops held panes from earlier resize reports",
+   "where": "src/react/AffordanceHandle.tsx:329 (AffordanceHandle.reportResize)",
+   "severity": "low",
+   "scenario": "In a Workspace with two sized roots sharing a flexible root, start with their saved widths larger than the available space. On the first arrow press, the seam saves the other sized root at its constrained width and reports it in held. The next arrow press can resize only the seam's own root because the other root's saved width now matches its drawn width. Continue to the hide clamp and press Enter. The hide restores the other root's original saved width, but the restoration report omits it because the cumulative report kept only the latest key's wrote set.",
+   "size": "line",
+   "cause": "resize logs are merged but the held-pane inputs are replaced",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55,
+    56
+   ],
+   "sources": {
+    "codex": [
+     55,
+     56
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A failed hide on pointer release discards the report for resize steps that were already committed",
+   "where": "src/react/AffordanceHandle.tsx:603 (AffordanceHandle.finish)",
+   "severity": "medium",
+   "scenario": "Drag a strip seam with overshoot set to hide and a Panel onPlacementChange callback that accepts drag sizes but throws on the restoration requested by hide. Use an uncontrolled neighbor that the same drag also resizes. On release the hide transaction rolls back, so the pane stays visible and the neighbor keeps its committed drag width. The catch clears the resize report, so a seam.resized listener never hears about the width that stayed.",
+   "size": "function",
+   "cause": "release error clears the report regardless of the hide outcome",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "A controlled desktop move can land without a keyboard announcement",
+   "where": "src/react/AffordanceHandle.tsx:150 (writeStands)",
+   "severity": "low",
+   "scenario": "Start a controlled desktop window at x=100 and press Right on its move handle. The placement owner snaps the requested x=108 to x=110 and renders the new placement. The pane visibly moves, but the live region stays silent because writeStands requires the original proposal to match truth exactly. The move should announce x=110, the position the owner accepted.",
+   "size": "function",
+   "cause": "announcement compares the proposal rather than the owner's answer",
+   "confidence": "sure",
+   "firstOccasion": 56,
+   "sightings": [
+    56,
+    58
+   ],
+   "sources": {
+    "codex": [
+     56,
+     58
+    ]
+   },
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/drag-log.ts"
+   ]
+  },
+  {
+   "id": "D170",
+   "claim": "Reordering separately portaled panes can leave the store in the old order even when a pane reports",
+   "where": "src/react/ParentContext.tsx:225 (useChildRegistry.recordReport)",
+   "severity": "medium",
+   "scenario": "A stateful component inside a flow Zone renders two keyed panes into separate popout elements. Swap their JSX order and change only one pane's title in the same render, with the other pane memoized. The changed pane reports the same shell and order value, the other skips its report, and neither portal moves any DOM. The microtask discards the incomplete pass without requesting a complete one, so childOrder stays in the old order. The documented limitation for a reorder in which no pane renders does not cover this case.",
+   "size": "function",
+   "cause": "incomplete portal reports outside a host commit do not request a full pass",
+   "confidence": "sure",
+   "recurs": "D153",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "Keyboard steps retain an unbounded history of declined controlled placements",
+   "where": "src/react/AffordanceHandle.tsx:326 (AffordanceHandle.reportResize)",
+   "severity": "low",
+   "scenario": "A focused seam controls a Panel through onPlacementChange, and its owner declines proposed changes by retaining its placement. Repeatedly pressing and releasing the resize arrow still hands off a size on each press. The handle merges each report into reportedKeys until focus leaves, even on a seam with no bury action. Since truth stays at the original size, drag-log chaining never prunes the older pending handoffs, so memory and the work to merge later steps grow with every press.",
+   "fix": [
+    "src/drag-log.ts"
+   ],
+   "size": "design",
+   "cause": "keyboard reports accumulate undo handoffs without a bound",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    58
+   ],
+   "sources": {
+    "codex": [
+     57,
+     58
+    ]
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "A resize key released in another window can block later resize reports",
+   "where": "src/react/AffordanceHandle.tsx:944 (AffordanceHandle.onKeyUp)",
+   "severity": "low",
+   "scenario": "Hold Right on a focused separator to resize it, switch to another application while holding it, and release it there. On a browser that keeps the separator as the document's focused element across window deactivation, its React blur and keyup handlers do not run. Return to the window and press and release Left. The stale Right entry keeps the pressed-key set nonempty, so neither resize is reported to a seam.resized listener saving sizes until element focus finally moves or Right is pressed and released again.",
+   "size": "function",
+   "cause": "key bookkeeping has no window deactivation cleanup",
+   "confidence": "likely",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "Moving a floating pane emits a resize completion event",
+   "where": "src/react/AffordanceHandle.tsx:390 (AffordanceHandle.dispatch)",
+   "severity": "medium",
+   "scenario": "Drag a floatingStrategy pane by its move handle or nudge it with an arrow key, then release. The strategy changes its saved position in container state and leaves the pane's extent alone. The handle treats any strategy state change as a resize, so subscribers receive seam.resized with two empty lists for a move.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "line",
+   "cause": "any strategy state change counted as a resize",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58,
+    59
+   ],
+   "sources": {
+    "codex": [
+     58,
+     59
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "A pointer bury can report a resize that it just restored",
+   "where": "src/react/AffordanceHandle.tsx:601 (AffordanceHandle.finish)",
+   "severity": "medium",
+   "scenario": "Drag a strip seam with `resizeMode: 'neighbor'` and `overshoot: 'hide'` far enough to resize and arm a pane. A `node.transitioned` listener handles the hide by synchronously turning off the affordance layer with `flushSync`. The handle cleanup runs inside `endGesture`, after `pointer.current` was cleared and before `finish` clears the pending report, so it emits `seam.resized` even though the hide already restored the sizes and this gesture is documented to be silent.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "detach can drain a pending report during bury commit",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "A suspended preset can leave its seam visible and operable",
+   "where": "src/react/ParentContext.tsx:294 (useChildRegistry.forget)",
+   "severity": "medium",
+   "scenario": "Render a desktop Zone with `affordances` and `resizable: true`, and put a Panel inside a Suspense boundary within that Zone. A descendant update suspends the already visible panel and shows the fallback. React disconnects the panel's layout effects, so the binding calls `forget`, but its store registration survives and the Zone is outside the boundary. For an ordinary in-host shell `forget` does not notify the Zone, and the DOM observer only notifies for an order or portal-membership change. The Zone can keep the hidden panel's resize edges visible and operable. It should recompute its drawn layout when the registry loses the panel.",
+   "fix": [
+    "src/react/ParentContext.tsx"
+   ],
+   "size": "line",
+   "cause": "removing a registry entry does not invalidate the rendered layout",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "Releasing Meta prematurely ends a held arrow key's resize report",
+   "where": "src/react/AffordanceHandle.tsx:943 (AffordanceHandle.onKeyUp)",
+   "severity": "low",
+   "scenario": "Hold a seam's ArrowRight key to resize, then tap and release Meta while continuing to hold the arrow, for example on Windows where releasing Meta does not stand in for releasing ArrowRight. The Meta keyup clears all tracked keys and emits `seam.resized` while ArrowRight is still down. Any subsequent repeats produce another report on ArrowRight keyup. The held arrow's resize should report once when the arrow comes up.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "unconditional Meta keyup clears unrelated resize keys",
+   "confidence": "sure",
+   "recurs": "D155",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A clamped floating move key can announce a later move by the application",
+   "where": "src/react/AffordanceHandle.tsx:150 (writeStands)",
+   "severity": "low",
+   "scenario": "Focus the drag handle of a floating pane at the left clamp and press ArrowLeft. The floating reducer writes a new container state even though the visible position stays put. The key leaves a pending announcement whose predicate checks only pane placement writes. A later application call to `setContainerState` moves that pane right while the handle stays focused. The empty placement check passes, and the live region announces the application's move as the result of ArrowLeft. The key that could not move the pane should stay silent.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "move ownership ignores strategy state writes",
+   "confidence": "sure",
+   "recurs": "D158",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "1851167e41fda960521d7c3b61e82985a7db2778",
+ "reviewAt": "ab26165d878c31ce15897955a43dffe961758ea0",
  "fixMoves": [
   {
    "run": 11,
@@ -4541,6 +4879,13 @@
    "after": 48,
    "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
    "to": "714d23025972181040a254efe0ee8735e5513036",
+   "changed": true
+  },
+  {
+   "run": 416,
+   "after": 54,
+   "from": "1851167e41fda960521d7c3b61e82985a7db2778",
+   "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
    "changed": true
   }
  ],
@@ -4697,6 +5042,33 @@
    "from": "bc562120f390103779aa54a8e7784f4d142b888c",
    "to": "210b03d4bcbfdf5b3cd6ce35873791e2c7313aff",
    "changed": false
+  },
+  {
+   "id": "D153",
+   "run": null,
+   "verdict": "fixed",
+   "after": 54,
+   "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "changed": false
+  },
+  {
+   "id": "D154",
+   "run": null,
+   "verdict": "fixed",
+   "after": 54,
+   "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "changed": false
+  },
+  {
+   "id": "D155",
+   "run": null,
+   "verdict": "fixed",
+   "after": 54,
+   "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "changed": false
   }
  ],
  "drifts": [
@@ -4723,6 +5095,12 @@
    "from": "714d23025972181040a254efe0ee8735e5513036",
    "to": "1851167e41fda960521d7c3b61e82985a7db2778",
    "kept": 0.925
+  },
+  {
+   "after": 54,
+   "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "to": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "kept": 0.963
   }
  ]
 }

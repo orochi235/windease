@@ -1,0 +1,378 @@
+{
+ "run": 506,
+ "areas": [
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
+     "defects": [
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "[D169] Controlled desktop move announcement · scour · fixed 10a11bc6",
+       "sha": "10a11bc6"
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Clamped key announces a later app move · scour · fixed 10a11bc6",
+       "sha": "10a11bc6"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] Declined resize history grows without bound · scour · fixed 6d3fb127. Is one equivalence scan over distinct pending proposals per controlled write acceptable?",
+       "sha": "6d3fb127"
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] Keyboard hide omits earlier held panes · scour · fixed f2164796",
+       "sha": "f2164796"
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] Floating move emits a resize event · scour · fixed 4e5df242",
+       "sha": "4e5df242"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] Pointer hide reports restored sizes as a resize · scour · fixed 2b5153af",
+       "sha": "2b5153af"
+      },
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "[D168] Failed pointer hide drops the resize report · scour · fixed 2b5153af",
+       "sha": "2b5153af"
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Meta release ends a held resize early · scour · fixed 9004a0a3",
+       "sha": "9004a0a3"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] Partial portal reports leave sibling order stale · scour · fixed b583e989",
+       "sha": "b583e989"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Suspended pane leaves its handle operable · scour · fixed ec18292d",
+       "sha": "ec18292d"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Unslotted pane counts as drawn · scour · fixed ec18292d",
+       "sha": "ec18292d"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour506-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 265,
+       "total": 265
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6823647238095238,
+     "minutes": 17.466655555555555
+    }
+   ]
+  },
+  {
+   "area": "react.focus_1",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
+     "defects": [
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] F6 selects behind a closed-shadow modal · scour · fixed c804f080",
+       "sha": "c804f080"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Clearing model focus leaves the closed-shadow caret · scour · fixed f3f4a30d",
+       "sha": "f3f4a30d"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Delegated focus overwrites the model selection · scour · fixed 46512631",
+       "sha": "46512631"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] Blurring a modal editor loses the modal’s tab stop · scour · fixed c95d1a83. Is one fallback DOM search per recompute or navigation key acceptable when no modal is focused or remembered?",
+       "sha": "c95d1a83"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Reattaching the focus root loses its caret · scour · fixed 1950e4dd, with same-turn coverage in 36590891",
+       "sha": "1950e4dd"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] Caret ownership survives store replacement · scour · fixed f354e0b6. The retained-caret test now uses a wrapper that stays mounted during replacement.",
+       "sha": "f354e0b6"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour506-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 265,
+       "total": 265
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9176534857142858,
+     "minutes": 9.527266666666668
+    }
+   ]
+  },
+  {
+   "area": "react.presets_1",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
+     "defects": [
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx",
+        "src/react/presets/zone/ZoneShell.tsx",
+        "src/react/container-layout/layout.ts",
+        "src/react/container-layout/binding.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx",
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/react/placement-hosts.ts",
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D116",
+       "verdict": "not a defect",
+       "line": "[D116] Unattached scroll ref disables viewport measurement · scour · not a defect (no longer applies). Panel, Zone, and StoreContainer already fall back to measuring the shell when the ref has no attached element.",
+       "sha": null
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Undrawn moved pane overrides authored CSS order · scour · fixed 2539be4e",
+       "sha": "2539be4e"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Batched move bypasses placement control · scour · fixed 04cfffb0",
+       "sha": "04cfffb0"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] Panel cannot relinquish an adopted empty container · scour · fixed 52347717",
+       "sha": "52347717"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour506-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 265,
+       "total": 265
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6117689904761905,
+     "minutes": 6.351511111111111
+    }
+   ]
+  }
+ ],
+ "commit": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T04:45:08.449Z"
+}

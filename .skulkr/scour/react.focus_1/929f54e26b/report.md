@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.focus_1` (9 files, 1144 lines) at the 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D18 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr ledger report react.focus_1` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.24. `skulkr ledger report react.focus_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -34,7 +34,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       18 |       28.4 |   10.4 |    23.9% |       – |
 | all sources | Chao2     |        11 |       32 |       11.0 |   40.1 |    35.2% |       – |
 
 ## Defects
