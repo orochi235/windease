@@ -3118,6 +3118,12 @@ until the inner tree has its own:
   </Provider>
 ```
 
+### 3.1.0 — `focus.successor` can follow earlier removals
+
+When one operation removes several panes, `focus.successor` can now arrive after the
+`node.unregistered` of panes removed ahead of the focused one. A listener that expects it before
+every removal event should read the store instead, which already holds the final state.
+
 ### 3.1.0 — a grid's `dropIntent` gets the grid's own axis
 
 `axis` and `descending` now follow the way the grid fills, as the built-in resolver does: `'x'`
