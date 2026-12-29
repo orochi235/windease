@@ -2414,6 +2414,8 @@ the seam's center when it was pressed. Leave `grabOffset` out and the seam cente
 on `point`. An event with only `dx` / `dy` moves the seam by that much.
 
 For a desktop title drag, send `point` and the center-relative `grabOffset`.
+Also send `grabRatio` with the press's fractions across the original title
+rect. Its `x` keeps the horizontal grip on subsequent moves after unzooming.
 Send how far down the title handle the press fell, as a fraction, in `handleGrabRatioY`
 to keep the vertical grip when a zoomed window restores to a shorter title band.
 For a desktop resize, get the edge from `desktopResizeEdge(affordance.id)` and

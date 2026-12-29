@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The headless desktop drag guide shows how to retain the horizontal grip through unzoom.
+
 - Controlled windows receive resize proposals that also hold their own wrapped position.
 
 - Restoring a desktop shade recovers the saved coordinates or cascade slot, and Zoom remembers the original size through a shade hold.
