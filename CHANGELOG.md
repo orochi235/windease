@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Headless focus queries retain the natural sizes from the last draw and honor drag adapters with instance methods.
+
 - Enclosing layouts update their occupancy and limits when a drawn child loses its last host or completes a headless draw. Failed draws leave enclosing layouts in place.
 
 - A throwing enclosing layout subscriber no longer interrupts nested host registration or other host notifications.

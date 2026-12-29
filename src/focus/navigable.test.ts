@@ -12,7 +12,11 @@ import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { hasReachableRect, navigableLeaves } from './navigable.js';
 import { resolveNavigation } from './resolve.js';
-import { hasCurrentFocusLayout, noteHeadlessStrategy } from './strategy-visibility.js';
+import {
+  hasCurrentFocusLayout,
+  notedNaturalSizes,
+  noteHeadlessStrategy,
+} from './strategy-visibility.js';
 import { chooseSuccessor } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -737,7 +741,16 @@ it('enters a pane a headless layout opened for its drag, until it lays out witho
     return { rectOf: (pane: NodeId) => placements.get(pane) ?? null };
   };
   const ids = [id('search')];
-  const opened = draw({ ids, accepts: (target) => target === tray });
+  class Drag implements CollapseDrag {
+    constructor(
+      readonly ids: NodeId[],
+      readonly target: NodeId,
+    ) {}
+    accepts(target: NodeId) {
+      return this.target === target;
+    }
+  }
+  const opened = draw(new Drag(ids, tray));
   // The note keeps the drag it was drawn with, not the caller's live list.
   ids.length = 0;
   expect(opened.rectOf(tray)?.w).toBe(80);
@@ -854,4 +867,26 @@ it('can navigate to an open pane whose old rectangle is zero-width', () => {
     isCurrent: (child: NodeId) => child !== id('b'),
   };
   expect(resolveNavigation({ store, geometry, from: id('a'), intent: 'next' })).toBe(id('b'));
+});
+
+function drawMeasuredContent() {
+  const store = row(['search']);
+  store.setHints(id('search'), { sizing: { w: 'content' } });
+  const size = { w: 40, h: 40 };
+  runStrategyForContainer(
+    store,
+    id('z'),
+    { w: 100, h: 100 },
+    stripStrategy,
+    undefined,
+    undefined,
+    new Map([[id('search'), size]]),
+  );
+  return { store, size };
+}
+
+it('keeps the natural size used by the last draw when a caller updates its measurements', () => {
+  const { store, size } = drawMeasuredContent();
+  size.w = 120;
+  expect(notedNaturalSizes(store, id('z'))?.get(id('search'))).toEqual({ w: 40, h: 40 });
 });

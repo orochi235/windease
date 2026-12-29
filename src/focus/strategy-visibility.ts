@@ -207,6 +207,20 @@ export interface HeadlessInputs {
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
 }
+/** Snapshot mutable measurements and keep adapter methods on their original receiver. */
+function rememberInputs(inputs: HeadlessInputs): HeadlessInputs {
+  const { drag, natural, pointer, viewport } = inputs;
+  const measured = natural && new Map<string, Size>();
+  if (measured && natural) for (const [key, size] of natural) measured.set(key, { ...size });
+  return {
+    ...inputs,
+    viewport: { ...viewport },
+    natural: measured,
+    pointer: pointer && { ...pointer },
+    drag: drag && { ids: [...drag.ids], accepts: (id) => drag.accepts(id) },
+  };
+}
+
 export interface HeadlessLayout {
   strategyId: string;
   strategy: AnyStrategy;
@@ -255,17 +269,7 @@ export function noteHeadlessStrategy(
     strategyId,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
-    ...(inputs
-      ? {
-          inputs: {
-            ...inputs,
-            viewport: { ...inputs.viewport },
-            natural: inputs.natural && new Map(inputs.natural),
-            pointer: inputs.pointer && { ...inputs.pointer },
-            drag: inputs.drag && { ids: [...inputs.drag.ids], accepts: inputs.drag.accepts },
-          },
-        }
-      : {}),
+    ...(inputs ? { inputs: rememberInputs(inputs) } : {}),
   };
   entries.set(lifecycle, noted);
   if (notify === 'immediate') publish();
