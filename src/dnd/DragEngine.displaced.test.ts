@@ -219,6 +219,7 @@ it('commits a tear its own resolver accepts only where the target belongs', () =
   expect(engine.state()?.hover).toMatchObject({ targetId: MIDDLE, tear: true, accepted: true });
   engine.drop();
   expect(store.truth.getParent(MOVING)?.id).toBe(MIDDLE);
+  expect(store.getPlacement(MOVING)).toMatchObject({ x: 50, y: 110 });
 });
 
 it('leaves a target drawn at another point out of the paint order there', () => {
