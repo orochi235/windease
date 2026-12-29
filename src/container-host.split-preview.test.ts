@@ -91,7 +91,7 @@ describe('ContainerHost split preview', () => {
     expect(placements.get(B)?.z).toBe(13);
   });
 
-  it('reserves inner split depths below later tied slots and higher siblings', () => {
+  it.each([true, false])('reserves split depths below overlapping tied slots (spread %s)', (spread) => {
     const store = build('raised');
     const C = asNodeId('c');
     const D = asNodeId('d');
@@ -103,19 +103,22 @@ describe('ContainerHost split preview', () => {
       ...stripStrategy,
       layout(input) {
         const result = stripStrategy.layout(input);
-        for (const [id, rect] of result.placements) rect.z = depth(id);
+        for (const [id, rect] of result.placements) {
+          rect.z = depth(id);
+          if (id === C) rect.x = 0;
+        }
         return result;
       },
     });
     const registry: StrategyRegistry = new Map([
       ['raised', layerStrategy((id) => (id === D ? 14 : 13)) as never],
-      ['strip', layerStrategy((id) => (id === A ? 99 : -4)) as never],
+      ['strip', layerStrategy((id) => (spread && id === A ? 99 : -4)) as never],
     ]);
     const h = host(store, registry);
     previewOn(h, store, splitOntoB, registry);
     const { isPreview, placements } = h.layout();
     expect(isPreview).toBe(true);
-    expect([B, A, C, D].map((id) => placements.get(id)?.z)).toEqual([13, 14, 14, 15]);
+    expect([B, A, C, D].map((id) => placements.get(id)?.z)).toEqual(spread ? [13, 14, 15, 16] : [13, 13, 14, 15]);
     h.destroy();
   });
 

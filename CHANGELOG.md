@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
+
 - Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.
 
 - Split previews fall back when a strategy omits a required pane or split slot from its placements.

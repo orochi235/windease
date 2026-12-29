@@ -434,7 +434,7 @@ export function previewLayout(
     }
   }
   if (dropsChild || (showsSplit && !placements.has(sourceId))) return undefined;
-  if (spreads && wrapperPaint) {
+  if (wrapperPaint && (spreads || hasOverlappingSlot(result.placements, wrapperPaint))) {
     for (const [id, { z }] of result.placements) {
       if (wrapperPaint.has(id)) continue;
       const drawn = drawnAs(id);
@@ -495,6 +495,23 @@ interface PreviewPaint {
   children?: Map<NodeId, PreviewPaint>;
 }
 
+/** Flattened children can be drawn out of DOM order, so overlapping tied slots need depths. */
+function hasOverlappingSlot(
+  placements: ReadonlyMap<NodeId, PlacedRect>,
+  wrappers: ReadonlyMap<NodeId, PreviewPaint>,
+): boolean {
+  for (const [id, { rect }] of wrappers) {
+    for (const [other, r] of placements) {
+      if (
+        id !== other && rect.z === r.z &&
+        rect.x < r.x + r.w && r.x < rect.x + rect.w &&
+        rect.y < r.y + r.h && r.y < rect.y + rect.h
+      ) return true;
+    }
+  }
+  return false;
+}
+
 /** Each wrapper occupies a range inside its outer stacking order. Inner depth gaps
  * do not consume outer z values, and equal depths keep the tree's child order. */
 function reservePreviewDepths(
@@ -512,10 +529,13 @@ function reservePreviewDepths(
     .sort((a, b) => a.slot.z - b.slot.z);
   let offset = 0;
   let level = 0;
-  let previous = ordered[0]?.slot.z;
+  let previous: PreviewPaint | undefined;
   for (const { id, slot } of ordered) {
-    if (slot.z !== previous) level++;
-    previous = slot.z;
+    if (previous) {
+      if (slot.z !== previous.z) level++;
+      else if (previous.children) offset++;
+    }
+    previous = slot;
     const z = (base === undefined ? slot.z : base + level) + offset;
     if (slot.children) offset += reservePreviewDepths(tree, id, slot.children, z);
     else slot.rect.z = z;
