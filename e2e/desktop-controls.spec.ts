@@ -35,6 +35,13 @@ test.describe('desktop window controls', () => {
     await expect(node(page, 'mail')).toBeHidden();
   });
 
+  test('a window locked against hiding offers no close light', async ({ page }) => {
+    await openStory(page, `${STORY}&arg-lockMail=true`);
+    await expect(page.getByRole('button', { name: 'zoom mail' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'close notes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'close mail' })).toHaveCount(0);
+  });
+
   test('a shaded window can be closed without restoring its body', async ({ page }) => {
     await openStory(page, `${STORY}&arg-onClose=confirm`);
     await page.getByRole('button', { name: 'minimize mail' }).click();
