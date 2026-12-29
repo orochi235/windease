@@ -19,7 +19,7 @@ import { dockingInto, holdsFloat } from '../tear/metadata.js';
 import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
 import { captureArrivalSelection } from './container.js';
-import { assertUnlocked, coreOf, isDescendantOf, requireNode, type StoreCore } from './core.js';
+import { assertUnlocked, coreOf, isDescendantOf, isSameRecord, isStillIn, type RecordRef, requireNode, type StoreCore } from './core.js';
 import { registerVisibleWrapper } from './lifecycle.js';
 import { assertMoveUnlocked } from './move/move-node.js';
 import { reorderInParent } from './move/reorder.js';
@@ -197,7 +197,7 @@ export function stackNodes(
     const keepsSelection = captureArrivalSelection(c, opts.id);
     if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);
     slot.transfer();
-    const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', {
+    const promoted = moveIntoWrapper(c, t, wrapper, 'end', {
       ...fill,
       [APPLY_DOCK_METADATA]: (id) => {
         opts[APPLY_DOCK_METADATA]?.(id);
@@ -327,22 +327,20 @@ export function splitInto(
       opts.id,
       true,
     );
-    const activateWrapper = registerVisibleWrapper(
-      c,
-      createNode({
-        id: opts.id,
-        kind: 'group',
-        parentId,
-        placement: slot.placement,
-        hints: slot.hints,
-        container: {
-          strategyId: SPLIT_STRATEGY_ID,
-          autoUnsplit: true,
-          allowsPinning: opts[SPLIT_ALLOWS_PINNING],
-          config: { fill: true, ...opts.config, axis: opts.axis },
-        },
-      }),
-    );
+    const wrapper = createNode({
+      id: opts.id,
+      kind: 'group',
+      parentId,
+      placement: slot.placement,
+      hints: slot.hints,
+      container: {
+        strategyId: SPLIT_STRATEGY_ID,
+        autoUnsplit: true,
+        allowsPinning: opts[SPLIT_ALLOWS_PINNING],
+        config: { fill: true, ...opts.config, axis: opts.axis },
+      },
+    });
+    const activateWrapper = registerVisibleWrapper(c, wrapper);
     const sourceGroup =
       sourceWrapper &&
       createNode({
@@ -374,7 +372,7 @@ export function splitInto(
     applyStrictFloor(store, sourceId, opts.strict);
     applyStrictFloor(store, ontoId, strict);
     slot.transfer();
-    const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, {
+    const promoted = moveIntoWrapper(c, t, wrapper, opts.edge, {
       ...fill,
       [APPLY_DOCK_METADATA]: dock.applyMetadata,
     });
@@ -386,6 +384,7 @@ export function splitInto(
         [APPLY_DOCK_METADATA]: sourceWrapper.applyMetadata,
       };
       store.moveNode(sourceId, sourceWrapper.id, undefined, sourceFill);
+      assertWrapIntact(c, t, wrapper, sourceGroup);
     }
     dock.release();
     slot.restore(promoted);
@@ -413,12 +412,15 @@ export function splitInto(
 
 function moveIntoWrapper(
   c: StoreCore,
-  sourceId: NodeId,
-  ontoId: NodeId,
-  wrapperId: NodeId,
+  targets: WrapTargets,
+  wrapper: Node,
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
 ): ReturnType<typeof projectDeparture>['replacement'] {
+  const { source, onto, sourceParentId, parentId } = targets;
+  const { id: sourceId } = source;
+  const { id: ontoId } = onto;
+  const { id: wrapperId } = wrapper;
   const sourceInsideTarget = isDescendantOf(c, sourceId, ontoId);
   const { replacement } = projectDeparture(c.store.truth, sourceId, ontoId);
   const parent = c.store.truth.getParent(ontoId);
@@ -441,16 +443,46 @@ function moveIntoWrapper(
     // The original pin must not route the other pane away from its edge.
     store.unpin(id, { force: true });
   };
-  // Keep the target's original parent and its automatic unsplit guards in
-  // effect while taking a pane out of the target subtree.
-  if (edge === 'start' || sourceInsideTarget) {
-    move(sourceId);
-    move(ontoId, edge === 'end' ? 0 : undefined);
-  } else {
-    move(ontoId);
-    move(sourceId);
+  const sourceFirst = edge === 'start' || sourceInsideTarget;
+  const first = sourceFirst ? source : onto;
+  const second = sourceFirst ? onto : source;
+  const firstParent = sourceFirst ? sourceParentId : parentId;
+  const secondParent = sourceFirst ? parentId : sourceParentId;
+  if (!isStillIn(c, first, firstParent) || !isStillIn(c, second, secondParent) ||
+      !isSameRecord(c, wrapperId, wrapper.lifecycle)) {
+    throw wrapTargetMoved(targets, wrapperId);
   }
+  // Auto-unsplit can lift the second pane as the first departs. Hooks may
+  // leave it in its validated parent or let that projected promotion happen.
+  const { replacement: promotion } = departureNodes(store.truth, first.id, wrapperId);
+  const promotedParent = promotion?.survivor.lifecycle === second.lifecycle &&
+    !keepSource.has(promotion.group.id) ? promotion.grandparent.id : secondParent;
+  move(first.id);
+  if (!isStillIn(c, first, wrapperId) ||
+      (!isStillIn(c, second, secondParent) && !isStillIn(c, second, promotedParent)) ||
+      !isSameRecord(c, wrapperId, wrapper.lifecycle)) {
+    throw wrapTargetMoved(targets, wrapperId);
+  }
+  move(second.id, sourceFirst && edge === 'end' ? 0 : undefined);
+  assertWrapIntact(c, targets, wrapper);
   return replacement;
+}
+
+function assertWrapIntact(c: StoreCore, targets: WrapTargets, wrapper: RecordRef, sourceGroup?: RecordRef): void {
+  if (!isSameRecord(c, wrapper.id, wrapper.lifecycle) ||
+      !isStillIn(c, targets.onto, wrapper.id) ||
+      !isStillIn(c, targets.source, sourceGroup?.id ?? wrapper.id) ||
+      (sourceGroup && !isStillIn(c, sourceGroup, wrapper.id))) {
+    throw wrapTargetMoved(targets, wrapper.id);
+  }
+}
+
+function wrapTargetMoved({ source, onto }: WrapTargets, wrapperId: NodeId): InvariantViolationError {
+  return new InvariantViolationError(
+    'wrap-target-moved',
+    `a wrap hook moved or replaced a pane while filling ${wrapperId}`,
+    { sourceId: source.id, ontoId: onto.id, wrapperId },
+  );
 }
 
 /** Pulling a pane out of the target subtree must leave its containers

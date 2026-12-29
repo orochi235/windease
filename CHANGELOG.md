@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Roll back a split or new stack when a layout hook moves or replaces a pane before the wrap completes.
+
 - Refresh drag admission when a circular dependency leads to a stale input.
 
 - Bound subscriber feedback across publication microtasks and yield to a clock timer for writes from the final sweep.

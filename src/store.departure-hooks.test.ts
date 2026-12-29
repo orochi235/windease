@@ -7,6 +7,7 @@ import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type ContainerCap, type NodeId } from './node.js';
+import { serialize } from './snapshot/index.js';
 import { parentBeforeRemoval } from './store/events.js';
 import { Store } from './store/index.js';
 import {
@@ -428,6 +429,36 @@ describe('a batch whose departure hook puts a later pane back', () => {
     expect(departed).toEqual(['a', 'b', 'b']);
     expect(held).toEqual(['a']);
     expect(childrenOf(store, 'to')).toEqual(['a', 'b']);
+  });
+});
+
+describe('a wrap invalidated by a departure hook', () => {
+  it.each([
+    ['start', 'move-target'],
+    ['end', 'move-target'],
+    ['end', 'replace-target'],
+    ['stack', 'move-target'],
+    ['end', 'move-source'],
+  ] as const)('rolls back %s when a hook can %s', (kind, change) => {
+    const store = new Store();
+    for (const row of ['from', 'onto', 'elsewhere']) box(store, row);
+    pane(store, 'source', 'from');
+    pane(store, 'target', 'onto');
+    onDepart(store, 'from', 'source', () => {
+      if (change === 'replace-target') {
+        store.unregisterNode(id('target'));
+        pane(store, 'target', 'elsewhere');
+      } else {
+        store.moveNode(id(change === 'move-source' ? 'source' : 'target'), id('elsewhere'));
+        store.setLock(id('elsewhere'), { dragOut: true });
+      }
+    });
+    const before = serialize(store);
+    const wrap = () => kind === 'stack'
+      ? store.stackNodes(id('source'), id('target'), { id: id('wrapper') })
+      : store.splitInto(id('source'), id('target'), { id: id('wrapper'), axis: 'x', edge: kind });
+    expect(wrap).toThrow(expect.objectContaining({ code: 'wrap-target-moved' }));
+    expect(serialize(store)).toEqual(before);
   });
 });
 
