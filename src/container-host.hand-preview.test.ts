@@ -43,6 +43,7 @@ function scene(
       container: { strategyId: 'strip', config: { axis: 'x', overflowMode: 'unplaced' } },
     }));
     store.showNode(shelf);
+    pane(store, asNodeId('shelf-lead'), shelf, 80);
   }
   store.registerNode(createNode({ id: Z, ...(shelf ? { parentId: shelf } : {}), container: { strategyId, config } }));
   if (shelf) store.showNode(Z);
