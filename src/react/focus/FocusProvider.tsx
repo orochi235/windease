@@ -23,7 +23,6 @@ import {
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
-import { measuredCollapsed } from '../../showing.js';
 import { containerControl } from '../container-controls.js';
 import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
@@ -488,14 +487,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const current = store.published.focusedId;
       const selected =
         current !== null ? visibleFocusWrapper(root, current, undefined, modal) : null;
-      const selectedRect = current === null ? null : geometry.rectOf(current);
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
       const entry =
         current !== null &&
         selected &&
-        measuredCollapsed(geometry, current) !== true &&
-        (selectedRect === null || hasReachableRect(store, geometry, current))
+        hasReachableRect(store, geometry, current, undefined, 'mounted-wrapper')
           ? undefined
           : (visible[0] ?? null);
       setEntryId(entry);

@@ -857,6 +857,8 @@ it('rejects a measured leaf inside a subpixel ancestor', () => {
   store.showNode(id('leaf'));
   const geometry = rects({ group: [0, 0, 0.5, 100], leaf: [0, 0, 100, 100] });
   expect(hasReachableRect(store, geometry, id('leaf'))).toBe(false);
+  const preview = rects({ group: [0, 0, 0.5, 100] });
+  expect(hasReachableRect(store, preview, id('leaf'), undefined, 'mounted-wrapper')).toBe(false);
 });
 
 it('can navigate to an open pane whose old rectangle is zero-width', () => {

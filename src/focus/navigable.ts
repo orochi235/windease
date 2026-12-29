@@ -4,6 +4,7 @@ import type { StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import {
   ENTERABLE,
+  measuredCollapsed,
   measuredUnplaced,
   type Showing,
   treeShowing,
@@ -36,21 +37,32 @@ export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean 
   return usableRect(geometry.rectOf(id));
 }
 
-/** Whether a measured pane has a usable rect and is open in its layout. */
+/** Whether the pane and every enclosing slot are reachable for this target. */
 export function hasReachableRect(
   store: Store,
   geometry: GeometrySource,
   id: NodeId,
   check = navigationCheck(geometry),
-  target: 'measured' | 'strategy' = 'measured',
+  target: 'measured' | 'strategy' | 'mounted-wrapper' = 'measured',
 ): boolean {
   const view = check.view ?? store.published;
-  if (!geometry.rectOf(id)) {
-    if (target === 'measured' || measuredUnplaced(geometry, id)) return false;
-    const parent = view.getParent(id);
-    if (!parent || navigationShowing(view, parent, id, check) !== 'open') return false;
+  const measured = geometry.rectOf(id) !== null;
+  if (!measured) {
+    if (target === 'measured') return false;
+    if (target === 'strategy') {
+      if (measuredUnplaced(geometry, id)) return false;
+      const parent = view.getParent(id);
+      if (!parent || navigationShowing(view, parent, id, check) !== 'open') return false;
+    } else if (measuredCollapsed(geometry, id) === true) return false;
   }
-  return view.getAncestors(id).every((node) => canNavigateWithin(store, geometry, node.id, check));
+  // A preview can omit a mounted wrapper's own measurement while its ancestors still draw it.
+  return view
+    .getAncestors(id)
+    .every(
+      (node) =>
+        (!measured && target === 'mounted-wrapper' && node.id === id) ||
+        canNavigateWithin(store, geometry, node.id, check),
+    );
 }
 
 function navigationShowing(
