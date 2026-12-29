@@ -42,14 +42,14 @@ export function usePresetFlowLayout(
   children: readonly Node[],
   registry: ChildRegistryAPI,
   declaresSort = false,
-  rendersImperative = false,
+  imperative?: ReadonlySet<NodeId>,
 ): Pick<LayoutInfo, 'flowOrder' | 'flowDepth'> {
   const config = useNodeSelector(id, (node) => node.container?.config);
   const raises = readRaiseConfig(config) !== undefined;
   const ranked = isFlow && (raises || children.some((child) => paintRankOf(child) !== 0));
-  const firstImperative = rendersImperative
+  const firstImperative = imperative?.size
     ? children.findIndex(
-        (child) => !registry.entry(child.id) && child.lifecycle.state === 'visible',
+        (child) => imperative.has(child.id) && child.lifecycle.state === 'visible',
       )
     : -1;
   const mixedOrder =

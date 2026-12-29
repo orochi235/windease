@@ -125,7 +125,7 @@ export function PanelShell(props: PanelShellProps) {
       children,
       childrenRegistry,
       false,
-      renderImperative !== undefined,
+      imperative,
     ),
   );
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;

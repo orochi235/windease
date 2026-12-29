@@ -273,6 +273,30 @@ describe('declarative presets', () => {
     expect(slots()).toEqual(['1', '0']);
   });
 
+  it('keeps authored order when an undrawn JSX pane moves into a flow zone', async () => {
+    const store = new Store();
+    const destination = asNodeId('destination');
+    const foreign = asNodeId('foreign');
+    const local = asNodeId('local');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone strategyId="flow">
+          <Panel id={foreign} />
+        </Zone>
+        <Zone id={destination} hints={{ render: 'flow' }} style={{ display: 'flex' }} renderImperative={(node) => node.id}>
+          <Panel id={local} data-testid="local" style={{ order: 5 }} />
+        </Zone>
+      </Provider>,
+    );
+    await act(async () => {
+      store.moveNode(foreign, destination);
+      store.setLock(destination, { arrange: true });
+      store.setChildOrder(destination, [foreign, local], { force: true });
+      store.flushNow();
+    });
+    expect(getByTestId('local').style.order).toBe('5');
+  });
+
   it.each(['commit', 'rollback', 'savepoint'])(
     'keeps placement controlled during a batched move and %s',
     async (outcome) => {
