@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Dragging a floating pane out of a fill zone preserves the grab point through nested warps.
+
 - Warped grid divider bands follow their own pane edges and stay aligned with frozen headings.
 
 - Swell keeps the same grid divider segment IDs as a pointer arrives or leaves.

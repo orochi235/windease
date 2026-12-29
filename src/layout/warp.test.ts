@@ -2460,11 +2460,14 @@ describe('warp inverts the motion of an affordance', () => {
     expect(next?.inner?.at.float?.fill).toBe('tile');
   });
 
-  it.each([false, true])(
-    'keeps the grab point when leaving a larger tilt fill (paged: %s)',
-    (paged) => {
+  it.each(['plain', 'paged', 'nested'] as const)(
+    'keeps the grab point when leaving a larger tilt fill (%s)',
+    (variant) => {
+      const paged = variant !== 'plain';
       const floating = floatingStrategy(gridStrategy);
-      const page = pageStrategy(floating);
+      const page = pageStrategy(
+        variant === 'nested' ? warp(floating, [tilt({ tilt: 1 })]) : floating,
+      );
       const base = (paged ? page : floating) as LayoutStrategy<unknown, string>;
       const strategy = warp(base, [tilt({ tilt: 1 })]);
       const items: LayoutItem[] = [

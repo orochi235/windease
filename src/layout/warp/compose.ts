@@ -651,12 +651,12 @@ export function warp<TState, TMeta = unknown>(
           };
           const flat = invertEvent(passes, event, input, mapped, affordance);
           const point = e.payload.rawPoint ?? e.payload.point;
-          if (mapped?.shown && point && !(FLOAT_FILL_TARGET in flat.payload)) {
+          if (mapped?.shown && point) {
             const fillPanes = (mapped.original as FloatDragAffordance)[FLOAT_FILL_PANES];
             const payload: typeof flat.payload & { [FLOAT_FILL_TARGET]?: string | null } = {
               ...flat.payload,
             };
-            if (fillPanes) {
+            if (fillPanes && !(FLOAT_FILL_TARGET in flat.payload)) {
               let target: { id: string; rank: number } | undefined;
               const viewport = e.layoutViewport;
               for (const id of fillPanes.keys()) {
