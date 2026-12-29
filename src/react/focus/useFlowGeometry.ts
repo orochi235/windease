@@ -122,7 +122,7 @@ export function useFlowGeometry(
     if (!publishes || !el || !registry) return;
     if (!el.isConnected) {
       shared?.share(published, null);
-      clear(false, shared?.publishExclusions());
+      clear(false, registry.owners.get(nodeId)?.publishExclusions());
       return;
     }
     const panes: { id: string; box: ScreenRect }[] = [];
@@ -151,7 +151,13 @@ export function useFlowGeometry(
     // Reported before asking who owns the geometry, since what each view
     // shows is what decides it.
     if (
-      shared?.share(published, { drawn, unplaced, flow: 'measured', frame: committedFrame.current })
+      shared?.share(published, {
+        drawn,
+        shown: visible,
+        unplaced,
+        flow: 'measured',
+        frame: committedFrame.current,
+      })
     ) {
       queueMicrotask(() => registry.refreshFlowGeometry());
     }
@@ -315,7 +321,7 @@ export function useFlowGeometry(
           tree.removeEventListener('slotchange', measureChildren);
         }
         shared?.share(published, null);
-        clear(true, shared?.publishExclusions());
+        clear(true, registry.owners.get(nodeId)?.publishExclusions());
       };
     };
   }, [publishes, registry, store, nodeId, measure, shared, clear]);

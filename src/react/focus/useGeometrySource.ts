@@ -35,8 +35,10 @@ export const GeometryConcealed = createContext(false);
 
 /** What one renderer reports about its container's children. */
 export interface GeometryShare {
-  /** Children it shows, leaving out any its CSS hides. */
+  /** Children that participate in ranking or supply geometry. */
   readonly drawn: ReadonlySet<string>;
+  /** Children shown by the renderer, including visible boxes awaiting measurement. */
+  readonly shown: ReadonlySet<string>;
   readonly unplaced?: readonly NodeId[] | undefined;
   /** CSS arranges the children, so only a DOM measurement knows which show. */
   readonly flow?: 'expected' | 'measured' | undefined;
@@ -53,6 +55,7 @@ export interface GeometryOwner {
   owns(): boolean;
   available(): boolean;
   draws(id: string): boolean;
+  shows(id: string): boolean;
   supplies(id: string): boolean;
   rank(): GeometryRank;
   /** Replace or drop one renderer's share. True when the rank changed. */

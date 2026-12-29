@@ -407,6 +407,7 @@ export function usePublishGeometry(
       }
       const reranked = owner.share(publish, {
         drawn: drawnIds,
+        shown: drawnIds,
         unplaced: hidden
           ? [...(layout.unplaced ?? []), ...hidden]
           : rendered

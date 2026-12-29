@@ -2533,6 +2533,45 @@ describe('which of several renderers speaks for a container', () => {
     expect(seen.source.rectOf(pane)?.x).toBe(10);
   });
 
+  it.each([
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true],
+  ])(
+    'cancels an exclusion with a visible empty flow copy (nested=%s, empty first=%s)',
+    async (nested, emptyFirst) => {
+      function FlowView({ children }: { children: ReactNode }) {
+        const element = useRef<HTMLDivElement>(null);
+        const owner = usePublishGeometry(root, element, {
+          placements: new Map(),
+          visible: { x: 0, y: 0, w: 100, h: 100 },
+          mode: 'flow',
+        });
+        useFlowGeometry(root, element, true, undefined, false, owner);
+        return (
+          <div ref={element} data-node-container-root="">
+            <GeometryOwnership.Provider value={owner}>{children}</GeometryOwnership.Provider>
+          </div>
+        );
+      }
+      const copies = [
+        <div key="empty" data-node={pane} data-testid="empty" />,
+        <div key="hidden" data-node={pane} style={{ display: 'none' }} />,
+      ];
+      if (!emptyFirst) copies.reverse();
+      const views = copies.map((copy) => <FlowView key={copy.key}>{copy}</FlowView>);
+      const { seen, getByTestId } = show(nested ? <FlowView>{views}</FlowView> : views);
+      await act(async () => {});
+      expect(seen.source.rectOf(pane)).toBeNull();
+      expect(seen.source.isPlaced?.(pane)).toBeUndefined();
+      await inFrame(() => {
+        getByTestId('empty').style.display = 'none';
+      });
+      expect(seen.source.isPlaced?.(pane)).toBe(false);
+    },
+  );
+
   it('keeps a view that only leaves panes out from displacing one that shows them', async () => {
     const drawing = <PublishFixture key="drawing" id={root} child={pane} place={place} />;
     const excluding = <PublishFixture key="excluding" id={root} child={pane} unplaced={[pane]} />;
