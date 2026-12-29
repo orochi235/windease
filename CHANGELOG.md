@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A touch drag preserves a mouse click from a press that overlapped the drag release.
+
 - Children can start drags from layout effects when Suspense reveals their drag provider.
 
 - Focus geometry reports placement and currency consistently while a pane moves between containers.

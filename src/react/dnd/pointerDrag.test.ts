@@ -624,16 +624,20 @@ describe("a touch drag's own touchend", () => {
     },
   );
 
-  it('lets a mouse press that overlapped the release click', () => {
-    trackPress(controller(), A, touch, 0);
-    fireEvent.touchStart(control, own);
-    const mouse = { ...start, pointerId: 2 };
-    fireEvent.pointerDown(control, mouse);
-    fireEvent.pointerUp(control, touch);
-    fireEvent.touchEnd(control, own);
-    fireEvent.pointerUp(control, mouse);
-    expect(legacyClick(control)).toBe(true);
-  });
+  it.each([true, false])(
+    'lets an overlapping mouse press click when touchend cancelable=%s',
+    (cancelable) => {
+      trackPress(controller(), A, touch, 0);
+      fireEvent.touchStart(control, own);
+      const mouse = { ...start, pointerId: 2 };
+      fireEvent.pointerDown(control, mouse);
+      fireEvent.pointerUp(control, touch);
+      fireEvent.touchEnd(control, { ...own, cancelable });
+      fireEvent.pointerUp(control, mouse);
+      expect(legacyClick(control)).toBe(true);
+      if (!cancelable) expect(legacyClick(control)).toBe(false);
+    },
+  );
 
   it('is left alone by a press that never became a drag', () => {
     trackPress(controller(), A, touch, 4);

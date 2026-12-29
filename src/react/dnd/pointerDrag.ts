@@ -213,9 +213,14 @@ function swallowNextClick(
   const onRelease = (event: PointerEvent) => {
     const tap = laterPresses.get(event.pointerId);
     laterPresses.delete(event.pointerId);
-    if (!tap || event.type !== 'pointerup' || !closeTo(event, point)) return;
-    tap.at = event;
-    laterReleases.push(tap);
+    if (event.pointerId === start.pointerId || event.type !== 'pointerup' || !closeTo(event, point))
+      return;
+    laterReleases.push({
+      id: event.pointerId,
+      touch: event.pointerType === 'touch',
+      at: event,
+      touches: tap?.touches ?? [],
+    });
   };
   // Each touch event follows its pointer event, at the same position.
   const onTouch = (event: TouchEvent) => {
