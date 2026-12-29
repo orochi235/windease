@@ -130,6 +130,78 @@
    "at": "2026-12-28T00:46:41.863Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5764788,
+   "minutes": 4.3932,
+   "at": "2026-12-29T05:29:33.431Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5126603,
+   "minutes": 4.300416666666667,
+   "at": "2026-12-29T05:34:27.067Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5439504000000001,
+   "minutes": 4.19465,
+   "at": "2026-12-29T05:38:56.874Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.575115,
+   "minutes": 5.256833333333334,
+   "at": "2026-12-29T05:44:40.209Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.48674680000000003,
+   "minutes": 3.50365,
+   "at": "2026-12-29T05:48:34.239Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4637733,
+   "minutes": 2.59935,
+   "at": "2026-12-29T05:51:26.291Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -617,18 +689,29 @@
    "severity": "medium",
    "scenario": "In a 300px-wide horizontal strip, use a collapse policy that holds nested groups at 24px until opened, while leaving ordinary panels open. Split an ordinary panel vertically with a 100px width floor and pass its current roomy slot as strict.size. The new group matches the collapse policy, so the parent draws it 24px wide. The strict check only verifies that the parent's host includes the group, then sizes its contents using the old panel's width and commits. The panes actually receive a 24px cross extent and the split should reject.",
    "fix": [
-    "src/split/limits.ts"
+    "src/split/limits.ts",
+    "src/split/fit.ts"
    ],
    "size": "function",
    "cause": "wrapper visibility checked without its drawn geometry",
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    12,
+    13,
+    14,
+    15,
+    16
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     12,
+     13,
+     14,
+     15,
+     16
     ]
    }
   },
@@ -658,17 +741,221 @@
      10
     ]
    }
+  },
+  {
+   "id": "D24",
+   "claim": "A strict wrap can reject a replacement that fits beside measured content",
+   "where": "src/split/fit.ts:235 (holderLayout)",
+   "severity": "medium",
+   "scenario": "In a mounted 100px horizontal strip with `overflowMode: 'unplaced'` and no gap, give the first content-sized pane a preferred width of 80px and a measured width of 20px. Give the second content-sized pane no preferred width and a measured width of 80px. Both are drawn. Strictly split the second pane vertically, passing its slot size and omitting the optional `naturalSizes` map. The before check simulates widths of 80px and 0px and sees the target. Slot capture preserves the target's 80px measurement as the wrapper's preferred width, so the after check simulates two 80px panes and falsely reports that the wrapper is withheld. The renderer still measures the first pane at 20px and has room for the wrapper.",
+   "fix": [
+    "src/split/row.ts"
+   ],
+   "size": "function",
+   "cause": "the holder placement check discards renderer measurements that slot capture uses",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A strict split rejects a collapsed pane when the registered strip delegates to the built-in strip",
+   "where": "src/split/fit.ts:114 (customShortfall)",
+   "severity": "medium",
+   "scenario": "Mount a root with an empty child container whose minimum width is 100px and a collapse policy that holds it at 24px. Reconfigure the root with a strict horizontal split in a roomy viewport and omit `strict.minSize`. The built-in strip admits the split because the collapse policy controls the held width. Registering a strip strategy that spreads the built-in and delegates its layout to the same built-in function makes the same 24px result fail admission against the child's 100px open minimum.",
+   "size": "function",
+   "cause": "custom layout validation uses raw minimums for collapsed placements",
+   "confidence": "sure",
+   "recurs": "D3",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13,
+     14,
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "src/split/fit.ts"
+   ]
+  },
+  {
+   "id": "D26",
+   "claim": "A strict flatten can accept undersized panes from a registered row",
+   "where": "src/split/fit.ts:415 (flattenShortfall)",
+   "severity": "medium",
+   "scenario": "Mount a horizontal strip override that delegates to strip with each pane's width capped at 40px, such as a row that limits icon tile widths. Split a 40px pane with `strict.size.w: 40` and a requested minimum of 20px. If the override lays both resulting panes at 15px when the row gains a pane, the split still commits as long as both IDs remain placed. Without `rowSize`, the check runs a built-in strip in the old slot and consults the real row only for missing IDs, so neither 15px result is checked against the 20px floor.",
+   "fix": [
+    "src/split/row.ts"
+   ],
+   "size": "function",
+   "cause": "the original-slot path checks only placement presence in the actual row",
+   "confidence": "sure",
+   "recurs": "D13",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Strict root reconfiguration succeeds when the mounted host cannot lay out the new strategy",
+   "where": "src/split/fit.ts:104 (customLayout)",
+   "severity": "medium",
+   "scenario": "A root is mounted in a ContainerHost whose registry contains its current grid strategy. Call store.split on the root with direction 'x' and strict dimensions that fit. The strict check falls back to the built-in strip when the host has no strip registration. The split commits, and the mounted host returns no placements for any of the root's children. Strict admission should reject a result the mounted host cannot draw.",
+   "fix": [
+    "src/split/fit.ts"
+   ],
+   "size": "function",
+   "cause": "absent renderer strategy treated as a built-in match",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A strict split can reject against a nested cap calculated from stale host measurements",
+   "where": "src/split/limits.ts:63 (assertCapsAllow)",
+   "severity": "medium",
+   "scenario": "A pane contains a content-sized child and has a custom strategy whose limits hook caps the pane at the child's measured width. The nested host still reports 80px, and the caller supplies a fresh 180px measurement in strict.naturalSizes. An x split wrapping the pane with a 120px floor and ample room throws no-space against the 80px cap. The cap check should use the 180px measurement that the strict placement check uses for the same child.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "cap projection bypasses the strict natural-size reader",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Strict wrapping can succeed after a departure hook moves the original pane elsewhere",
+   "where": "src/split/fit.ts:334 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "A mounted source container has stored strategy state and a depart hook that routes the departing pane to a third container. Wrap the pane with direction y and strict sizing large enough for the requested split. moveIntoSplit initially inserts the target into the wrapper and the departure hook moves it away. The wrapper stays in the old slot and gets the new visible pane. The strict check lays out just that pane and accepts even though the original pane has no place in the split. Validate the intended pane membership after the hooks settle.",
+   "fix": [
+    "src/split/group.ts"
+   ],
+   "size": "function",
+   "cause": "Admission checks remaining children without checking that the target remained",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Strict two-axis splits reuse the first column's capacity for later columns",
+   "where": "src/split/fit.ts:151 (columnsPlacementShortfall)",
+   "severity": "low",
+   "scenario": "Strictly wrap a hidden target into two columns of two slots each. The mounted source has stored strategy state, and its depart hook sets maxItems to 1 on the first column, which has one visible pane beside the hidden target. The second column keeps the normal unlimited config and has two visible panes. With ample geometry both columns fit, but the capacity check reuses the first column's limit and refuses the second.",
+   "size": "function",
+   "cause": "Per-column layout options are read once from the first column",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A carried zoom key vetoes a strict flatten even when the registered row draws every pane",
+   "where": "src/split/fit.ts:381 (flattenShortfall)",
+   "severity": "low",
+   "scenario": "Zoom a pane in a strip, then switch the parent to a registered custom row that allocates equal cells and has no zoom option. Store.setStrategy keeps the config, so the old zoom ID still names a visible child. Split with rowSize and a floor that fits in all three cells. Admission rejects it as a one-pane row before calling the custom strategy, although its renderer has no such restriction.",
+   "size": "function",
+   "cause": "built-in zoom interpreted before consulting the registered strategy",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 1166,
- "reviewAt": "d3c4ed58f4afee540c17d857068b301ff2ca3ae7",
+ "reviewAt": "62b4c3ea1e046d5c17fe65a579de4a0732d40a24",
  "fixMoves": [
   {
    "run": 411,
    "after": 5,
    "from": "1584cc1b3475ebc7ca50d635b27325cd99db6b9b",
    "to": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
+   "changed": true
+  },
+  {
+   "run": 495,
+   "after": 10,
+   "from": "d3c4ed58f4afee540c17d857068b301ff2ca3ae7",
+   "to": "8d21aad43e34d4dca08ca3329f990b3a4fd7c4ed",
    "changed": true
   }
  ],
@@ -689,6 +976,12 @@
    "from": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
    "to": "d3c4ed58f4afee540c17d857068b301ff2ca3ae7",
    "kept": 1
+  },
+  {
+   "after": 10,
+   "from": "8d21aad43e34d4dca08ca3329f990b3a4fd7c4ed",
+   "to": "62b4c3ea1e046d5c17fe65a579de4a0732d40a24",
+   "kept": 0.997
   }
  ]
 }

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `split` (8 files, 1166 lines) at the frozen c
 `1584cc1b34`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: the next defect would cost about $0.54, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.54. `skulkr ledger report split` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D25 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.59. `skulkr ledger report split` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,10 +21,16 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |        5 |   2 |       13 |   9 |   3 |       23.1 |   10.1 |    38.8% | $0.58 |    $0.16 |     3.1 |
 |   5 | codex  |        7 |   2 |       15 |  10 |   1 |       33.0 |   18.0 |    36.6% | $0.56 |    $0.17 |     2.6 |
 |   6 | codex  |        4 |   4 |       19 |  14 |   1 |       56.9 |   37.9 |    45.4% | $0.44 |    $0.16 |     2.7 |
-|   7 | codex  |        3 |   3 |       22 |  17 |   1 |       80.3 |   58.3 |    50.5% | $0.39 |    $0.16 |     2.7 |
-|   8 | codex  |        5 |   1 |       23 |  14 |   5 |       40.1 |   17.1 |    33.4% | $0.48 |    $0.17 |     2.9 |
-|   9 | codex  |        3 |   0 |       23 |  13 |   4 |       41.8 |   18.8 |    29.4% | $0.49 |    $0.19 |     3.3 |
-|  10 | codex  |        4 |   0 |       23 |  12 |   3 |       44.6 |   21.6 |    25.3% | $0.43 |    $0.21 |     2.8 |
+|   7 | codex  |        3 |   3 |       21 |  16 |   1 |       72.4 |   51.4 |    49.0% | $0.39 |    $0.16 |     2.7 |
+|   8 | codex  |        5 |   1 |       22 |  13 |   5 |       36.8 |   14.8 |    31.7% | $0.48 |    $0.18 |     2.9 |
+|   9 | codex  |        3 |   0 |       22 |  12 |   4 |       38.0 |   16.0 |    27.7% | $0.49 |    $0.20 |     3.3 |
+|  10 | codex  |        4 |   0 |       22 |  11 |   3 |       40.2 |   18.2 |    23.6% | $0.43 |    $0.22 |     2.8 |
+|  11 | codex  |        3 |   3 |       25 |  14 |   3 |       54.7 |   29.7 |    28.6% | $0.58 |    $0.22 |     4.4 |
+|  12 | codex  |        4 |   2 |       27 |  15 |   4 |       52.8 |   25.8 |    28.6% | $0.51 |    $0.22 |     4.3 |
+|  13 | codex  |        6 |   2 |       29 |  15 |   5 |       49.8 |   20.8 |    25.8% | $0.54 |    $0.22 |     4.2 |
+|  14 | codex  |        5 |   1 |       30 |  16 |   3 |       69.6 |   39.6 |    26.4% | $0.58 |    $0.24 |     5.3 |
+|  15 | codex  |        3 |   0 |       30 |  16 |   3 |       69.8 |   39.8 |    25.5% | $0.49 |    $0.25 |     3.5 |
+|  16 | codex  |        4 |   0 |       30 |  16 |   3 |       70.0 |   40.0 |    24.4% | $0.46 |    $0.27 |     2.6 |
 
 ## Estimates
 
@@ -33,8 +39,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        8 |        8.8 |    0.8 |     7.0% |       – |
-| all sources | Chao2     |        10 |       23 |       10.0 |   21.6 |    25.3% |       – |
+| codex       | Chao2     |         6 |        8 |       16.3 |    8.3 |    22.7% |       – |
+| all sources | Chao2     |        16 |       30 |       16.0 |   40.0 |    24.4% |       – |
 
 ## Defects
 
@@ -63,5 +69,13 @@ Each source's column counts the occasions that found the defect.
 | D19 | Strict flatten overlooks a previously drawn sibling removed by the host filter                               | src/split/row.ts:85 (rowFlattenShortfall)                                   |     6 |     3 | medium   |
 | D20 | An unchanged floating pane can block a strict split of the tiled row                                         | src/split/row.ts:100 (rowFlattenShortfall)                                  |     7 |     4 | medium   |
 | D21 | A strict full-row split rejects a capacity slot it can reuse from an already withheld sibling                | src/split/fit.ts:289 (flattenShortfall)                                     |     7 |     2 | medium   |
-| D22 | A strict wrap can commit even when its parent collapses the new wrapper below the requested floor            | src/split/fit.ts:240 (assertSplitFits)                                      |     7 |     1 | medium   |
+| D22 | A strict wrap can commit even when its parent collapses the new wrapper below the requested floor            | src/split/fit.ts:240 (assertSplitFits)                                      |     7 |     6 | medium   |
 | D23 | Strict root reconfiguration can validate against a different strategy than the one the host renders          | src/split/fit.ts:253 (assertSplitFits)                                      |     8 |     3 | medium   |
+| D24 | A strict wrap can reject a replacement that fits beside measured content                                     | src/split/fit.ts:235 (holderLayout)                                         |    11 |     1 | medium   |
+| D25 | A strict split rejects a collapsed pane when the registered strip delegates to the built-in strip            | src/split/fit.ts:114 (customShortfall)                                      |    11 |     5 | medium   |
+| D26 | A strict flatten can accept undersized panes from a registered row                                           | src/split/fit.ts:415 (flattenShortfall)                                     |    11 |     5 | medium   |
+| D27 | Strict root reconfiguration succeeds when the mounted host cannot lay out the new strategy                   | src/split/fit.ts:104 (customLayout)                                         |    12 |     5 | medium   |
+| D28 | A strict split can reject against a nested cap calculated from stale host measurements                       | src/split/limits.ts:63 (assertCapsAllow)                                    |    12 |     1 | medium   |
+| D29 | Strict wrapping can succeed after a departure hook moves the original pane elsewhere                         | src/split/fit.ts:334 (assertSplitFits)                                      |    13 |     1 | medium   |
+| D30 | Strict two-axis splits reuse the first column's capacity for later columns                                   | src/split/fit.ts:151 (columnsPlacementShortfall)                            |    13 |     1 | low      |
+| D31 | A carried zoom key vetoes a strict flatten even when the registered row draws every pane                     | src/split/fit.ts:381 (flattenShortfall)                                     |    14 |     1 | low      |

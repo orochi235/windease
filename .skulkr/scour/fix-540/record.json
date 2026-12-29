@@ -1,0 +1,142 @@
+{
+ "run": 540,
+ "areas": [
+  {
+   "area": "split",
+   "ledgerCommit": "1584cc1b3475ebc7ca50d635b27325cd99db6b9b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+     "defects": [
+      {
+       "id": "D27",
+       "recurrent": true,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": true,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": true,
+       "files": [
+        "src/split/row.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/split/row.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/split/group.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Missing renderer strategy (scour) | fixed cac2144b",
+       "sha": "cac2144b"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Collapsed pane floors under registered strategies (scour) | fixed cac2144b",
+       "sha": "cac2144b"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] Stale zoom vetoes custom-row flattening (scour) | fixed cac2144b",
+       "sha": "cac2144b"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Slot-budget flatten accepts undersized placements (scour) | fixed cac2144b",
+       "sha": "cac2144b"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] Columns reuse the first column’s capacity (scour) | fixed f60aa14a",
+       "sha": "f60aa14a"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Strict wrap ignores mounted content measurements (scour) | fixed b82998d6",
+       "sha": "b82998d6"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] Strict wrap accepts a pane moved by a departure hook (scour) | fixed 4015f08b",
+       "sha": "4015f08b"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] Nested cap checks use stale measurements (scour) | fixed c686f4f7",
+       "sha": "c686f4f7"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour540-split-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 253,
+       "total": 253
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9311592000000001,
+     "minutes": 14.04265
+    }
+   ]
+  }
+ ],
+ "commit": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+ "on": "main",
+ "started": "2026-12-29T17:20:48.953Z"
+}
