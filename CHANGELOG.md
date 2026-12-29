@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The warp and stack documentation identifies where hosts get projected band and tab rectangles.
+
 - Unclamped desktop windows can shrink past the viewport boundary while keeping their opposite edge anchored.
 
 - Inner icon strategies receive the original node kind when a desktop window is minimized to an icon.

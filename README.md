@@ -1283,7 +1283,8 @@ leaves the rect alone.
 
 The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 `swell`, and `angle` (in degrees) from `bow`. Map those values to styles in the
-host. A strategy can also declare groups of four rectangle keys in
+host. These channels are optional decoration. A strategy can also declare geometry
+as groups of four rectangle keys in
 `LayoutResult.channelRects`. Each entry needs four distinct keys that no
 other entry reuses. Desktop mirroring and warp transform those
 coordinates into the same space as the placements. For a rectangle that
@@ -1649,8 +1650,9 @@ stack's coordinates, and under `'stacked'` each child's own bar as `tabX`,
 `tabY`, `tabW`, `tabH`. Called inside the stack's layout — its
 `<Container overlay>`, an affordance renderer, or a child — `useStack` reads
 them for you: `band` is the band's rect, and each tab carries its own `bar`
-under `'stacked'`. Outside it both are undefined; compute the same rects there
-with `stackBands(config, size, childCount)`.
+under `'stacked'`. Outside it both are undefined. Use
+`stackBands(config, size, childCount)` for flat rectangles. For a warped stack,
+read the projected `band*` and `tab*` channels from the layout result.
 
 See the **Tab stack / Tabs and side** story.
 

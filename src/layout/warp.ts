@@ -8,7 +8,9 @@
  *
  * The rule for where a pass writes: to the rect when it changes where a child
  * is or how big it is, to a channel when it only changes how the child looks.
- * A consumer that ignores every channel still gets a correct, operable layout.
+ * Channels added by a pass are optional decoration. Rectangles declared by
+ * the inner strategy in `channelRects` are geometry: warp maps them with the
+ * placements, and a host drawing them reads their coordinates from the result.
  *
  * The code lives in `./warp/`; this module re-exports its public surface.
  */

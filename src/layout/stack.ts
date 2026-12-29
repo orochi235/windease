@@ -75,8 +75,8 @@ function bandOf(cfg: StackConfig, count: number) {
 
 /**
  * The band a stack reserves for its tabs and the body it leaves, for `count`
- * children. Pure; `stackStrategy` lays out with it and emits the band as
- * channels.
+ * children in the flat layout. A host drawing a warped stack reads the
+ * projected band and tab rectangles from the result's `band*` and `tab*` channels.
  *
  * @group Layout
  */
