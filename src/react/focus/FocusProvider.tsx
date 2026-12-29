@@ -198,6 +198,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
+    caretOurs.current = false;
+    caretOwner.current = null;
+    presentation.current = null;
     const aimedOutside = { current: false };
     const boundTrees = new Set<Node>();
     const provisional = new WeakMap<Event, () => void>();

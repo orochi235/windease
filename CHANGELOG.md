@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- Replacing the store and remounting its panes keeps focus outside when the previous pane loses its caret.
+
 - Pointer resize reports follow the hide outcome, including when a hide removes the handle or rolls back.
 
 - Reordering panes in separate portals updates their layout order when any pane reports the change.

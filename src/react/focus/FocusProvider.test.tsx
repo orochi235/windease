@@ -47,7 +47,7 @@ function twoZoneStore(): Store {
   return s;
 }
 
-function twoZoneTree(store: Store, extra?: ReactNode) {
+function twoZoneTree(store: Store, extra?: ReactNode, paneKey?: string) {
   return (
     <Context.Provider value={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
@@ -55,6 +55,7 @@ function twoZoneTree(store: Store, extra?: ReactNode) {
           <FocusProvider>
             {extra}
             <Container
+              key={paneKey}
               parentId={asNodeId('z1')}
               chrome={() => null}
               viewport={{ w: 200, h: 100 }}
@@ -1283,6 +1284,20 @@ describe('FocusProvider', () => {
     replacement.focusNode(id);
     rerender(twoZoneTree(replacement));
     expect(document.activeElement).toBe(outside);
+  });
+
+  it('drops caret ownership when a store replacement remounts the selected pane', async () => {
+    const store = twoZoneStore();
+    const pane = asNodeId('a');
+    store.focusNode(pane);
+    const { container, rerender } = render(twoZoneTree(store, undefined, 'old'));
+    expect(document.activeElement).toBe(container.querySelector('[data-node="a"]'));
+    const replacement = twoZoneStore();
+    replacement.focusNode(pane);
+    rerender(twoZoneTree(replacement, undefined, 'new'));
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => replacement.setMeta(pane, { title: 'Renamed' }));
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('presents the replacement store selection while the caret is inside the layout', async () => {
