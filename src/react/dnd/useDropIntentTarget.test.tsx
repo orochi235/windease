@@ -9,6 +9,7 @@ import {
   type DragController,
   type DropIntent,
   floatingStrategy,
+  gridStrategy,
   IDENTITY_VIEW,
   pageStrategy,
   resolveDropIntent,
@@ -103,7 +104,7 @@ function Fixture({
   strategyId?: string;
   measureThird?: boolean;
   measureFourth?: boolean;
-  stickyAxis?: 'x' | 'y';
+  stickyAxis?: 'x' | 'y' | false;
   measureSource?: boolean;
   previewCursor?: (point: { x: number; y: number }) => void;
   useBuiltin?: boolean;
@@ -121,7 +122,7 @@ function Fixture({
   useDropIntentTarget(Z, target, {
     scrollRef,
     edgeScroll: edgeScroll ?? { maxRate: 0 },
-    sticky: new Map([[HEADER, { [stickyAxis]: 0 }]]),
+    sticky: stickyAxis ? new Map([[HEADER, { [stickyAxis]: 0 }]]) : undefined,
     readBaseLayout,
     strategyId,
     flowOrder,
@@ -2828,3 +2829,106 @@ it('keeps the registered strip axis while the store switches strategy', async ()
   await sample(controller, 51, 50);
   expect(seen.mock.lastCall?.[0].axis).toBe('x');
 });
+
+it.each(
+  [
+    {
+      name: 'overlapping tiled rows',
+      gap: -60,
+      boxes: [
+        [0, 0, 100, 100],
+        [124, 0, 100, 100],
+        [0, 40, 100, 100],
+        [124, 40, 100, 100],
+      ],
+      at: [25, 70],
+      index: 2,
+    },
+    {
+      name: 'a float by a tile',
+      boxes: [
+        [0, 0, 100, 100],
+        [124, 0, 100, 100],
+        [105, 0, 40, 85],
+      ],
+      at: [130, 90],
+      index: 1,
+    },
+    {
+      name: 'a float over a sticky tile',
+      sticky: true,
+      boxes: [
+        [80, 0, 100, 100],
+        [180, 0, 100, 100],
+        [100, 0, 100, 100],
+      ],
+      at: [110, 50],
+      index: 1,
+    },
+    {
+      name: 'a sticky tile at equal depth',
+      sticky: true,
+      stack: true,
+      boxes: [
+        [0, 0, 100, 100],
+        [0, 0, 100, 100],
+      ],
+      at: [50, 50],
+    },
+  ].flatMap((scene) => [false, true].map((turned) => ({ ...scene, turned }))),
+)(
+  'resolves the painted pane and tiled seams for $name (turned=$turned)',
+  async ({ gap, boxes, at, index, sticky, stack, turned }) => {
+    const store = storeWithNodes();
+    const floating = gap === undefined && !stack;
+    const strategyId = floating ? 'floating-grid' : 'grid';
+    store.setStrategy(Z, strategyId);
+    store.updateContainerConfig(Z, { gap: gap ?? 24 });
+    for (const [i, id] of [THIRD, FOURTH].entries()) {
+      if (boxes.length <= i + 2) break;
+      store.registerNode(createNode({ id, kind: 'panel', parentId: Z }));
+      store.showNode(id);
+    }
+    if (floating) store.patchPlacement(THIRD, { floating: true });
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <StrategyRegistryProvider
+            strategies={{ 'floating-grid': floatingStrategy(gridStrategy) as never }}
+          >
+            <Fixture
+              capture={(value) => {
+                controller = value;
+              }}
+              observe={() => {}}
+              preview={false}
+              retarget={false}
+              strategyId={strategyId}
+              stickyAxis={sticky ? 'x' : false}
+              stackOnDrop={stack === true}
+              measureThird={boxes.length >= 3}
+              measureFourth={boxes.length >= 4}
+              useBuiltin
+            />
+          </StrategyRegistryProvider>
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    target.style.rotate = turned ? '90deg' : '';
+    bounds(target, 0, turned ? 200 : 300, turned ? 300 : 200);
+    bounds(getByTestId('inner'), 0, turned ? 200 : 300, turned ? 300 : 200);
+    for (const [i, [x, y, w, h]] of boxes.entries()) {
+      const pane = getByTestId(['header', 'body', 'third', 'fourth'][i]!);
+      pane.getBoundingClientRect = () =>
+        turned ? new DOMRect(200 - y! - h!, x, h, w) : new DOMRect(x, y, w, h);
+      if (sticky && floating && i === 2) pane.style.zIndex = '10';
+    }
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, turned ? 200 - at[1]! : at[0]!, turned ? at[0]! : at[1]!);
+    expect(controller.state()?.hover?.intent).toEqual(
+      stack ? { kind: 'stack', ontoId: HEADER } : { kind: 'insert', index },
+    );
+  },
+);

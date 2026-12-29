@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Drops follow the painted pane in overlapping rows and sticky layers, and floating panes leave tiled insertion seams clear.
+
 - Custom nested splits preview in the hovered container’s mode along the entire route.
 
 - Drops in gaps between the boxes of a flow pane resolve as insertions.

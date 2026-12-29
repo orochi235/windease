@@ -6,13 +6,14 @@ import {
   DEFAULT_BAND,
   type DropIntent,
   type DropIntentOptions,
+  intentInPane,
   resolveDropIntent,
   SPLIT_PREVIEW,
 } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
-import { paneLayerAt } from '../../dnd/paneLayer.js';
+import { paneLayerAt, stickyGutterAt } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import {
   type ElementFrame,
@@ -501,6 +502,7 @@ function frontmostChild(
   point: ScreenPoint,
   elements?: ReadonlyMap<string, Element>,
   originalPoint = point,
+  sticky?: ReadonlyMap<string, StickyInset>,
 ): DropChild | undefined {
   const hits = children.filter(
     ({ rect, pieces }) =>
@@ -517,7 +519,12 @@ function frontmostChild(
     if (top !== undefined) return hits.find(({ id }) => id === top);
   }
   return hits.reduce<DropChild | undefined>(
-    (front, hit) => (!front || hit.rect.z >= front.rect.z ? hit : front),
+    (front, hit) =>
+      !front ||
+      hit.rect.z > front.rect.z ||
+      (hit.rect.z === front.rect.z && (sticky?.has(hit.id) || !sticky?.has(front.id)))
+        ? hit
+        : front,
     undefined,
   );
 }
@@ -537,7 +544,7 @@ function drawnGridTracks(
   const tracks: DropTrack[] = [];
   const cells = [...entries].sort((a, b) => a.child.rect[axis] - b.child.rect[axis]);
   const starts = cells.map(({ child }) => child.rect[axis]);
-  if (gutter !== undefined) {
+  if (gutter !== undefined && gutter >= 0) {
     const ends = cells.map(({ child: { rect } }) => rect[axis] + rect[extent]);
     ends.sort((a, b) => a - b);
     let after = 0;
@@ -560,7 +567,11 @@ function drawnGridTracks(
     while (tracks[first + 1] && tracks[first + 1]!.start <= start) first++;
     let last = first;
     tracks[first]!.entries.push(entry);
-    for (let next = tracks[last + 1]; next && end > next.start + 0.5; next = tracks[last + 1]) {
+    for (
+      let next = tracks[last + 1];
+      next && end > next.start - Math.min(gutter ?? 0, 0) + 0.5;
+      next = tracks[last + 1]
+    ) {
       next.entries.push(entry);
       last++;
     }
@@ -876,9 +887,8 @@ function flowDropResolver(
   /** The panes of a frozen row, and whether the pointer is in a gutter of one. */
   frozen: ((id: string) => boolean) | undefined,
   inFrozenGutter: boolean,
-  elements?: ReadonlyMap<string, Element>,
-  originalPoint = point,
-): { resolve: (options: DropBands) => DropIntent; descending: boolean } {
+  front: DropChild | undefined,
+): { resolve: () => DropIntent; descending: boolean } {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
   const mainExtent = axis === 'x' ? 'w' : 'h';
@@ -973,17 +983,25 @@ function flowDropResolver(
       : crossReverse !== (flex && css.flexWrap === 'wrap-reverse');
   if (flex && !singleTrack && tracks.length)
     stretchedFlexTracks(tracks, el, frame, css, across, backwards, turned);
-  const inTrack = (track: DropTrack) => point[across] >= track.start && point[across] <= track.end;
-  let active = singleTrack ? 0 : tracks.findIndex(inTrack);
-  if (frozen && active >= 0) {
-    active = tracks.findIndex(
-      (track) => (track.frozen ?? false) === inFrozenGutter && inTrack(track),
-    );
-  }
-  // Between tracks, a pane that spans the gutter or hangs out of its line still has its own seams.
-  if ((grid || flex) && active < 0) {
-    const under = ordered.find(({ child }) => containsPoint(child.rect, point));
-    if (under) active = tracks.findIndex(({ entries }) => entries.includes(under));
+  let active = singleTrack ? 0 : -1;
+  let firstHit = -1;
+  let frontTrack = -1;
+  if (!singleTrack) {
+    for (const [i, track] of tracks.entries()) {
+      if (!front && frozen && (track.frozen ?? false) !== inFrozenGutter) continue;
+      const under = point[across] >= track.start && point[across] <= track.end;
+      if (under && firstHit < 0) firstHit = i;
+      if (front && track.entries.some(({ child }) => child === front)) {
+        if (under) {
+          active = i;
+          break;
+        }
+        if (frontTrack < 0) frontTrack = i;
+      }
+    }
+    if (active < 0) active = firstHit;
+    // A pane can span a gutter or hang out of its track.
+    if ((grid || flex) && active < 0) active = frontTrack;
   }
   const row = (tracks[active]?.entries ?? []).flatMap(({ child }) => {
     const index = indices.get(child.id);
@@ -998,14 +1016,7 @@ function flowDropResolver(
     grid || flex || start === finish
       ? directedBackwards
       : start !== undefined && finish !== undefined && start > finish;
-  const resolve = (options: DropBands): DropIntent => {
-    if (options.stack || options.split) {
-      const front = frontmostChild(children, point, elements, originalPoint);
-      if (front) {
-        const hit = resolveDirectedIntent([front], point, axis, options, descending);
-        if (hit.kind === 'stack' || hit.kind === 'split') return hit;
-      }
-    }
+  const resolve = (): DropIntent => {
     const index = trackSeam(row, point, axis, descending);
     if (index === undefined) {
       const next =
@@ -1175,10 +1186,10 @@ export function useDropIntentTarget(
         const { scale } = frame;
         const scroller = scrollElement() ?? el;
         const anchor = frame.toScreen({ x: 0, y: 0, z: 0, w: 0, h: 0 });
-        const members = store.published
+        const visible = store.published
           .getChildren(parentId)
-          .filter((child) => child.lifecycle.state === 'visible')
-          .map(({ id }) => id);
+          .filter((child) => child.lifecycle.state === 'visible');
+        const members = visible.map(({ id }) => id);
         const liveIds = new Set<string>(members);
         const displaced =
           el.getAttribute('data-preview') === 'true' ||
@@ -1232,9 +1243,8 @@ export function useDropIntentTarget(
                 )
               : elements.flatMap(({ id, element }, at) => {
                   const nodes = drawnBy.get(id);
-                  const readDepth = stackOnDrop === true || splits || !!sticky?.size;
                   const pieces = nodes && nodes.length > 1 ? [] : undefined;
-                  const rect = nodes && drawnBox(element, nodes, readDepth, pieces);
+                  const rect = nodes && drawnBox(element, nodes, true, pieces);
                   if (!rect) return [];
                   return [
                     {
@@ -1355,19 +1365,34 @@ export function useDropIntentTarget(
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
-        const layer = heldPanes && paneLayerAt(rects, heldPanes, point, sourceId, quarter);
-        const front = layer && 'pane' in layer ? (layer.pane as NodeId) : undefined;
-        const onSticky = front !== undefined && heldPanes?.has(front) === true;
-        // A sticky pane is out of line with the content it is drawn over, so the pointer reads
-        // seams from that pane alone, or from none of them where another covers it.
-        const targetRects = onSticky
-          ? mapped.filter(({ id }) => id === front)
-          : front !== undefined &&
-              mapped.some(
-                ({ id, rect }) => heldPanes?.has(id as NodeId) && containsPoint(rect, point),
-              )
-            ? mapped.filter(({ id }) => !heldPanes?.has(id as NodeId))
-            : mapped;
+        const originalPoint = transformed
+          ? onScreen({
+              x: baseline.x + (point.x - anchor.x) / scaleX,
+              y: baseline.y + (point.y - anchor.y) / scaleY,
+            })
+          : point;
+        const front = frontmostChild(
+          filtered,
+          point,
+          !freshBase && !displaced ? painted : undefined,
+          originalPoint,
+          heldPanes,
+        );
+        const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
+        const gutter = !front && heldPanes && stickyGutterAt(rects, heldPanes, point, quarter);
+        const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
+        const atSeam = ({ id, rect }: DropChild) =>
+          (!tiled || tiled.has(id)) &&
+          (onSticky
+            ? id === front?.id
+            : !front || !heldPanes?.has(id as NodeId) || !containsPoint(rect, point));
+        const scoped = tiled || (heldPanes && front);
+        const targetRects = scoped ? mapped.filter(atSeam) : mapped;
+        const trackRects = scoped
+          ? rects === filtered
+            ? targetRects
+            : rects.filter(atSeam)
+          : rects;
         const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid
@@ -1375,40 +1400,46 @@ export function useDropIntentTarget(
                 el,
                 frame,
                 css,
-                mapped,
-                rects,
+                targetRects,
+                trackRects,
                 point,
                 axis,
                 reflected,
                 quarter,
-                isPlacedGrid ? Math.max(0, Number(arranged.options.gap) || 0) : undefined,
+                isPlacedGrid ? Number(arranged.options.gap) || 0 : undefined,
                 isPlacedGrid && sticky?.size
                   ? (id) => sticky.get(id as NodeId)?.[heldAcross] !== undefined
                   : undefined,
-                layer !== undefined && 'held' in layer && layer.held === heldAcross,
-                isFlow && !displaced ? painted : undefined,
-                transformed
-                  ? onScreen({
-                      x: baseline.x + (point.x - anchor.x) / scaleX,
-                      y: baseline.y + (point.y - anchor.y) / scaleY,
-                    })
-                  : point,
+                !!gutter && gutter.held === heldAcross,
+                front,
               )
             : undefined;
         const resolve = (bands?: DropBands): DropIntent => {
           const tuning = { ...options, ...bands };
-          const structural =
-            onSticky && (tuning.stack || tuning.split)
-              ? resolveDirectedIntent(mapped, point, axis, tuning, reflected)
+          const band =
+            front && (tuning.stack || tuning.split)
+              ? intentInPane(
+                  front,
+                  point,
+                  axis,
+                  { ...tuning, descending: flow?.descending ?? reflected },
+                  0,
+                )
               : undefined;
-          if (structural?.kind === 'split' || structural?.kind === 'stack') return structural;
-          const flowed = onSticky ? undefined : flow?.resolve(tuning);
+          if (band?.kind === 'split' || band?.kind === 'stack') return band;
+          const frontIndex =
+            front && band?.kind === 'insert' && !flow && !onSticky
+              ? targetRects.indexOf(front)
+              : -1;
           const intent =
-            flowed ??
-            resolveDirectedIntent(targetRects, point, axis, onSticky ? {} : tuning, reflected);
+            (frontIndex >= 0 && band?.kind === 'insert'
+              ? { kind: 'insert' as const, index: frontIndex + band.index }
+              : undefined) ??
+            (!onSticky ? flow?.resolve() : undefined) ??
+            resolveDirectedIntent(targetRects, point, axis, {}, reflected);
           if (intent.kind !== 'insert') return intent;
           let seam = intent.index;
-          if (!flowed && targetRects !== mapped) {
+          if (targetRects !== mapped) {
             const next = targetRects[seam];
             seam = next ? mapped.indexOf(next) : mapped.indexOf(targetRects[seam - 1]!) + 1;
           }
