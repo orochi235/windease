@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Aligned spanning grid panes contribute insertion seams on all the tracks they occupy.
+
 - Drops follow the painted pane in overlapping rows and sticky layers, and floating panes leave tiled insertion seams clear.
 
 - Custom nested splits preview in the hovered container’s mode along the entire route.

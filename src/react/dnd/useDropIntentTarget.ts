@@ -262,11 +262,15 @@ function arrangedElement(element: Element): Element {
   return frame?.getAttribute('data-view-frame') === id ? (frame ?? element) : element;
 }
 
-function measuredChild(element: Element, readDepth: boolean): ScreenRect {
+function measuredChild(
+  element: Element,
+  readDepth: boolean,
+  style?: CSSStyleDeclaration,
+): ScreenRect {
   const box = screenBox(element);
   if (!readDepth) return box;
   const view = element.ownerDocument.defaultView;
-  const z = Number(view?.getComputedStyle(arrangedElement(element)).zIndex);
+  const z = Number((style ?? view?.getComputedStyle(arrangedElement(element)))?.zIndex);
   return { ...box, z: Number.isFinite(z) ? z : 0 };
 }
 
@@ -351,6 +355,7 @@ type DropChild = {
   /** Both margins on each axis, and the one at its low end. */
   margin?: { x: number; y: number; low: { x: number; y: number } };
   alignSelf?: string | undefined;
+  gridStyle?: CSSStyleDeclaration;
   /** Its CSS `order`, and its place among its siblings in the document. */
   order?: { css: number; document: number };
 };
@@ -362,17 +367,24 @@ function gapPixels(value: string, extent: number): number | undefined {
   return value.endsWith('px') && Number.isFinite(gap) ? gap : undefined;
 }
 
-/** What CSS reads off a flex item. A boxless pane has its content for items. */
+/** A boxless pane contributes its rendered content as layout items. */
+function layoutItemStyle(
+  element: Element,
+  nodes: readonly Node[],
+): CSSStyleDeclaration | undefined {
+  const item =
+    nodes[0] === element
+      ? arrangedElement(element)
+      : (nodes.find((node) => node.nodeType === 1) as Element | undefined);
+  return item && element.ownerDocument.defaultView?.getComputedStyle(item);
+}
+
 function flexItemStyle(
   element: Element,
   nodes: readonly Node[],
   document: number,
 ): Pick<DropChild, 'margin' | 'alignSelf' | 'order'> {
-  const item =
-    nodes[0] === element
-      ? arrangedElement(element)
-      : (nodes.find((node) => node.nodeType === 1) as Element | undefined);
-  const css = item && element.ownerDocument.defaultView?.getComputedStyle(item);
+  const css = layoutItemStyle(element, nodes);
   const order = { css: Number.parseInt(css?.order ?? '', 10) || 0, document };
   // Several items have margins between them, which no one box shows.
   if (nodes.length > 1) return { order };
@@ -479,10 +491,11 @@ function drawnBox(
   nodes: readonly Node[],
   readDepth: boolean,
   pieces?: ScreenRect[],
+  itemStyle?: CSSStyleDeclaration,
 ): ScreenRect | undefined {
   let bounds: ScreenRect | undefined;
   for (const node of nodes) {
-    const box = node === pane ? measuredChild(pane, readDepth) : nodeBox(node);
+    const box = node === pane ? measuredChild(pane, readDepth, itemStyle) : nodeBox(node);
     if (!box.w && !box.h && (node !== pane || pane.getClientRects().length === 0)) continue;
     pieces?.push(box);
     if (!bounds) bounds = box;
@@ -627,19 +640,121 @@ function tracksCrossed(tracks: DropTrack[], rect: ScreenRect, axis: 'x' | 'y'): 
   return tracks.filter((track) => start < track.end - 0.01 && end > track.start + 0.01);
 }
 
-/** How far panes sit from the nearest edge or center of the grid area they cross. */
-function gridMisfit(tracks: DropTrack[], entries: DropTrackEntry[], axis: 'x' | 'y'): number {
-  let sum = 0;
-  for (const { child } of entries) {
-    const crossed = tracksCrossed(tracks, child.rect, axis);
-    if (crossed.length === 0) return Infinity;
-    const before = child.rect[axis] - Math.min(...crossed.map(({ start }) => start));
-    const after =
-      Math.max(...crossed.map(({ end }) => end)) -
-      (child.rect[axis] + child.rect[axis === 'x' ? 'w' : 'h']);
-    sum += Math.min(Math.abs(before), Math.abs(after), Math.abs(before - after) / 2);
+/** An explicit line index, or an area length when only a span is given. */
+function gridLine(value: string): number | undefined {
+  return /^-?[1-9]\d*$/.test(value) ? Number(value) : undefined;
+}
+
+function gridSpan(value: string): number | undefined {
+  const match = /^span ([1-9]\d*)$/.exec(value);
+  return match ? Number(match[1]) : value === 'span' ? 1 : undefined;
+}
+
+type GridArea = { from?: number; length: number; fraction: number };
+
+/** Resolve the authored area before consulting the painted rectangle. */
+function gridArea(
+  style: CSSStyleDeclaration | undefined,
+  rows: boolean,
+  explicit: number,
+  containerAlign: string,
+): GridArea | undefined {
+  if (!style) return undefined;
+  const start = (rows ? style.gridRowStart : style.gridColumnStart)?.trim() ?? '';
+  const end = (rows ? style.gridRowEnd : style.gridColumnEnd)?.trim() ?? '';
+  const lineIndex = (value: string) => {
+    const line = gridLine(value);
+    return line === undefined ? undefined : line < 0 ? explicit + 1 + line : line - 1;
+  };
+  const a = lineIndex(start);
+  const b = lineIndex(end);
+  const spanA = gridSpan(start);
+  const spanB = gridSpan(end);
+  const unresolved = (value: string) =>
+    value !== '' &&
+    value !== 'auto' &&
+    gridLine(value) === undefined &&
+    gridSpan(value) === undefined;
+  if (unresolved(start) || unresolved(end)) return undefined;
+  const self = rows ? style.alignSelf : style.justifySelf;
+  const fraction = lineFraction(self && self !== 'auto' ? self : containerAlign || '', false) ?? 0;
+  if (a !== undefined && b !== undefined)
+    return { from: Math.min(a, b), length: Math.max(1, Math.abs(a - b)), fraction };
+  const length = (a !== undefined ? spanB : (spanA ?? spanB)) ?? 1;
+  if (a !== undefined) return { from: a, length, fraction };
+  if (b !== undefined) return { from: b - length, length, fraction };
+  return spanA || spanB ? { length, fraction } : undefined;
+}
+
+function gridAreaFit(
+  first: DropTrack,
+  last: DropTrack,
+  rect: ScreenRect,
+  axis: 'x' | 'y',
+  fraction?: number,
+): number {
+  const before = rect[axis] - Math.min(first.start, last.start);
+  const after = Math.max(first.end, last.end) - (rect[axis] + rect[axis === 'x' ? 'w' : 'h']);
+  return fraction === undefined
+    ? Math.min(Math.abs(before), Math.abs(after), Math.abs(before - after) / 2)
+    : Math.abs(before * (1 - fraction) - after * fraction);
+}
+
+function gridAreasOnTracks(
+  tracks: DropTrack[],
+  entries: DropTrackEntry[],
+  areas: readonly (GridArea | undefined)[],
+  axis: 'x' | 'y',
+  backwards: boolean,
+  explicit: number,
+): { occupied: DropTrack[][]; misfit: number } {
+  const areaError = (first: number, length: number, rect: ScreenRect, fraction: number) => {
+    const a = tracks[first];
+    const b = tracks[first + length - 1];
+    if (!a || !b) return Infinity;
+    return gridAreaFit(a, b, rect, axis, backwards ? 1 - fraction : fraction);
+  };
+  // The used template can begin with implicit tracks. Align the declared lines
+  // with their measured items as one grid, rather than shifting each area alone.
+  let implicitBefore = 0;
+  let best = Infinity;
+  const implicit = tracks.length - explicit;
+  for (let offset = 0; implicit > 0 && offset <= implicit; offset++) {
+    let error = 0;
+    for (const [i, area] of areas.entries()) {
+      if (area?.from === undefined) continue;
+      error += areaError(area.from + offset, area.length, entries[i]!.child.rect, area.fraction);
+    }
+    if (error < best) {
+      implicitBefore = offset;
+      best = error;
+    }
   }
-  return sum;
+  let misfit = 0;
+  const occupied = entries.map(({ child: { rect } }, i) => {
+    const area = areas[i];
+    if (area) {
+      let from = area.from === undefined ? -1 : area.from + implicitBefore;
+      let error =
+        area.from === undefined ? Infinity : areaError(from, area.length, rect, area.fraction);
+      if (area.from === undefined) {
+        for (let at = 0; at + area.length <= tracks.length; at++) {
+          const next = areaError(at, area.length, rect, area.fraction);
+          if (next >= error) continue;
+          error = next;
+          from = at;
+        }
+      }
+      if (Number.isFinite(error)) {
+        misfit += error;
+        return tracks.slice(from, from + area.length);
+      }
+    }
+    const crossed = tracksCrossed(tracks, rect, axis);
+    misfit += crossed.length ? gridAreaFit(crossed[0]!, crossed.at(-1)!, rect, axis) : Infinity;
+    return crossed;
+  });
+  return { occupied, misfit };
 }
 
 /** Computed grid tracks include their empty area, which an aligned item may
@@ -669,8 +784,21 @@ function cssGridTracks(
   const padding = Number.parseFloat(local === 'x' ? css.paddingLeft : css.paddingTop) || 0;
   const origin = screenLine(frame, axis, local, padding + (reverse ? total : 0));
   const direction = (reverse ? -1 : 1) * frameAxis(frame, axis, turned);
-  const project = (tracks: string[]): DropTrack[] => {
-    const pixels = tracks.map(Number.parseFloat);
+  const property = rows ? 'grid-template-rows' : 'grid-template-columns';
+  const authoredTemplate =
+    el.computedStyleMap?.().get(property)?.toString() ||
+    (el as HTMLElement).style?.getPropertyValue(property);
+  const declared =
+    authoredTemplate && !authoredTemplate.includes('repeat(auto-')
+      ? trackSizes(authoredTemplate).length
+      : 0;
+  const explicit = declared > 0 && declared <= sizes.length ? declared : sizes.length;
+  const itemAlignment = rows ? css.alignItems : css.justifyItems;
+  const areas = entries.map(({ child }) =>
+    gridArea(child.gridStyle, rows, explicit, itemAlignment),
+  );
+  const project = (collapse: boolean): DropTrack[] => {
+    const pixels = (collapse ? open : sizes).map(Number.parseFloat);
     const remaining =
       total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1);
     const distributable = Math.max(0, remaining);
@@ -694,31 +822,45 @@ function cssGridTracks(
       extra = leading;
     }
     let at = leading;
-    return pixels.map((size) => {
+    return sizes.map((track) => {
+      const collapsed = collapse && isCollapsedTrack(track);
+      const size = collapsed ? 0 : Number.parseFloat(track);
       const a = origin + at * direction;
       const b = a + size * direction;
-      at += size + gap + extra;
+      if (!collapsed) at += size + gap + extra;
       return { start: Math.min(a, b), end: Math.max(a, b), entries: [] };
     });
   };
-  let measured = project(open);
-  if (open.length < sizes.length) {
-    // An auto-fit track with nothing in it loses its gutter, and an authored
-    // zero-sized one keeps it, but both compute to `0px`. The panes tell which.
-    const authored = project(sizes);
-    const shown = authored.filter((_, i) => !isCollapsedTrack(sizes[i]!));
-    if (
-      shown.some(({ start }, i) => Math.abs(start - measured[i]!.start) > 0.01) &&
-      gridMisfit(authored, entries, axis) < gridMisfit(measured, entries, axis) - 0.01
-    )
-      measured = authored;
+  const hasZero = open.length < sizes.length;
+  let measured = project(hasZero);
+  let chosen = gridAreasOnTracks(measured, entries, areas, axis, direction < 0, explicit);
+  let collapsed = hasZero;
+  if (hasZero) {
+    // Both auto-fit collapse and an authored zero compute to `0px`. Compare
+    // the panes against the same authored areas in the two possible grids.
+    const authored = project(false);
+    if (authored.some(({ start }, i) => Math.abs(start - measured[i]!.start) > 0.01)) {
+      const withGutters = gridAreasOnTracks(
+        authored,
+        entries,
+        areas,
+        axis,
+        direction < 0,
+        explicit,
+      );
+      if (withGutters.misfit < chosen.misfit - 0.01) {
+        chosen = withGutters;
+        measured = authored;
+        collapsed = false;
+      }
+    }
   }
-  for (const entry of entries) {
-    const occupied = tracksCrossed(measured, entry.child.rect, axis);
+  for (const [i, entry] of entries.entries()) {
+    const occupied = chosen.occupied[i]!;
     if (occupied.length === 0) return undefined;
     for (const track of occupied) track.entries.push(entry);
   }
-  return measured;
+  return collapsed ? measured.filter((_, i) => !isCollapsedTrack(sizes[i]!)) : measured;
 }
 
 /**
@@ -1244,13 +1386,18 @@ export function useDropIntentTarget(
               : elements.flatMap(({ id, element }, at) => {
                   const nodes = drawnBy.get(id);
                   const pieces = nodes && nodes.length > 1 ? [] : undefined;
-                  const rect = nodes && drawnBox(element, nodes, true, pieces);
+                  const gridStyle =
+                    isGrid(css) && nodes?.length === 1
+                      ? layoutItemStyle(element, nodes)
+                      : undefined;
+                  const rect = nodes && drawnBox(element, nodes, true, pieces, gridStyle);
                   if (!rect) return [];
                   return [
                     {
                       id,
                       rect,
                       ...(pieces ? { pieces } : {}),
+                      ...(gridStyle ? { gridStyle } : {}),
                       ...(isFlex(css) ? flexItemStyle(element, nodes, at) : {}),
                     },
                   ];

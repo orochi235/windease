@@ -2932,3 +2932,88 @@ it.each(
     );
   },
 );
+
+it.each(
+  [
+    { align: 'start', placement: ['1', '3'], paintAt: 0, aim: 150 },
+    { align: 'center', placement: ['auto', 'span 2'], paintAt: 85, aim: 150 },
+    { align: 'end', placement: ['span 2', 'auto'], paintAt: 170, aim: 50 },
+    { align: 'start', placement: ['-3', '-1'], paintAt: 0, aim: 150, implicit: true },
+  ].flatMap((scene) => [false, true].map((columns) => ({ ...scene, columns }))),
+)(
+  'keeps seams on the whole grid area for $align $placement (columns=$columns)',
+  async ({ align, placement, paintAt, aim, columns, implicit }) => {
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={storeWithNodes()}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+            flow="inferred"
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      display: 'grid',
+      gridTemplateRows: columns ? '100px 100px' : '120px 80px',
+      gridTemplateColumns: columns ? '120px 80px' : '100px 100px',
+      gridAutoFlow: columns ? 'column' : 'row',
+      direction: columns ? 'rtl' : 'ltr',
+      rotate: columns ? '90deg' : '',
+    });
+    const cross = implicit ? 230 : 200;
+    const offset = implicit ? 20 : 0;
+    bounds(target, 0, 200, cross);
+    bounds(getByTestId('inner'), 0, 200, cross);
+    const pane = getByTestId('header');
+    const [start, end] = placement;
+    if (columns) {
+      Object.assign(pane.style, { justifySelf: align, gridColumnStart: start, gridColumnEnd: end });
+    } else {
+      Object.assign(pane.style, { alignSelf: align, gridRowStart: start, gridRowEnd: end });
+    }
+    pane.getBoundingClientRect = () =>
+      new DOMRect(
+        columns ? 100 : 0,
+        columns ? cross - offset - 30 - paintAt : offset + paintAt,
+        100,
+        30,
+      );
+    const other = aim > 120 ? 120 : 0;
+    getByTestId('body').getBoundingClientRect = () =>
+      columns
+        ? new DOMRect(0, cross - offset - other - (other ? 80 : 120), 100, other ? 80 : 120)
+        : new DOMRect(100, offset + other, 100, other ? 80 : 120);
+    const readStyle = window.getComputedStyle.bind(window);
+    // jsdom omits implicit tracks from the used template and rejects negative line assignments.
+    const computed = implicit
+      ? vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+          const style = readStyle(el, pseudo);
+          if (el === target)
+            Object.defineProperty(style, columns ? 'gridTemplateColumns' : 'gridTemplateRows', {
+              value: '20px 120px 80px 10px',
+            });
+          if (el === pane)
+            Object.defineProperties(style, {
+              [columns ? 'gridColumnStart' : 'gridRowStart']: { value: start },
+              [columns ? 'gridColumnEnd' : 'gridRowEnd']: { value: end },
+            });
+          return style;
+        })
+      : undefined;
+    try {
+      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+      await sample(controller, columns ? 175 : 25, columns ? cross - offset - aim : offset + aim);
+      expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+    } finally {
+      computed?.mockRestore();
+    }
+  },
+);
