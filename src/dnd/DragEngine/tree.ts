@@ -125,8 +125,9 @@ export function dockingFromFor(
   const target = store.truth.getNode(targetId);
   if (!target) return undefined;
   if (mode === 'newStack') {
-    if (world.newStackConfig?.tear !== 'float') return undefined;
     const stack = prospectiveStack(world, target, STACK_STRATEGY_ID, world.newStackConfig);
+    const options = stack ? stack.options : world.newStackConfig;
+    if (options?.tear !== 'float') return undefined;
     const from = sourceFloatStrategy(world, draggingId);
     return stack ? dockingInto(store, draggingId, from, stack) : from;
   }

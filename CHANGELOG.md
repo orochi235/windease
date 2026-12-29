@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Stack drops dock floating panes when the wrapped stack enables tearing in its inner options.
+
 - Controlled source callbacks receive the destination order and cell written by a store-owned destination.
 
 - Torn tabs land at the pointer’s local position when a preview moves the receiving container.

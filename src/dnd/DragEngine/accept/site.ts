@@ -160,7 +160,7 @@ export function siteFor(
     if (!hovered || !targetOpen(world, hoveredId)) return undefined;
     originalHover = { container: hovered, policy: world.dropTargets.get(hoveredId)?.acceptPolicy };
   }
-  if (!tear && intent?.kind !== 'cell') {
+  if (orderControls.size > 0 && !tear && intent?.kind !== 'cell') {
     const newStack = intent?.kind === 'stack' && wraps(world, intent);
     const from =
       intent?.kind === 'split'
