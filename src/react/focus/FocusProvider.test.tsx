@@ -1300,9 +1300,13 @@ describe('FocusProvider', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it.each([false, true])(
-    'restores focus after the mounted root moves (focusout: %s)',
-    async (out) => {
+  it.each([
+    [false, false],
+    [true, false],
+    [true, true],
+  ])(
+    'restores focus after the mounted root moves (focusout: %s, same turn: %s)',
+    async (out, sameTurn) => {
       const store = twoZoneStore();
       store.focusNode(asNodeId('a'));
       const host = document.body.appendChild(document.createElement('div'));
@@ -1314,8 +1318,9 @@ describe('FocusProvider', () => {
         await act(async () => {
           if (out) fireEvent.focusOut(pane, { relatedTarget: null });
           host.remove();
+          if (sameTurn) next.append(host);
         });
-        await act(async () => next.append(host));
+        if (!sameTurn) await act(async () => next.append(host));
         expect(document.activeElement).toBe(pane);
       } finally {
         unmount();

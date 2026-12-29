@@ -29,7 +29,7 @@ import { DragContext } from '../dnd/DragContext.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
-import { watchAncestry } from './ancestry-watch.js';
+import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
   bindFocusRoot,
@@ -151,6 +151,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const recomputeEntry = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const rebindHome = useRef<(() => void) | null>(null);
+  const rootAncestry = useRef<{ watch: AncestryWatch; refresh: () => void } | null>(null);
   // The DOM reports neither a rule such as `:checked` hiding a pane, nor a
   // pane's host gaining a shadow root, nor a boxless root landing in a shadow
   // tree. So the scopes and geometry are re-read when the tab stop is used.
@@ -301,11 +302,18 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         return;
       }
       pendingBlur.current = blurred;
+      const ancestry = rootAncestry.current;
+      const removals = ancestry?.watch.removals();
       // A removing element may still be connected when focusout fires.
       // If it remains after the event, this was an explicit blur.
       queueMicrotask(() => {
         if (!blurred || pendingBlur.current !== blurred) return;
+        const rootMoved = ancestry && ancestry.watch.removals() !== removals;
         pendingBlur.current = null;
+        if (rootMoved) {
+          ancestry.refresh();
+          return;
+        }
         if (
           blurred.isConnected &&
           inFocusScope(el, blurred) &&
@@ -527,6 +535,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       registry?.refreshFlowGeometry();
       refreshVisible();
     });
+    rootAncestry.current = { watch: ancestry, refresh: refreshVisible };
     const followDom = () => {
       if (ancestry.sync()) {
         rebindHome.current?.();
@@ -558,6 +567,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       settle.current = null;
       onWrapperMount.current = null;
       unwatch();
+      rootAncestry.current = null;
       ancestry.stop();
       visibility.stop();
       offStore();

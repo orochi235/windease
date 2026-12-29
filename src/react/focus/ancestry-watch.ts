@@ -3,6 +3,7 @@ import { composedParent } from '../../view-dom.js';
 export interface AncestryWatch {
   /** Re-read the composed ancestry, reporting whether it changed. */
   sync(): boolean;
+  removals(): number;
   stop(): void;
 }
 
@@ -18,14 +19,20 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
   const settle = () => {
     if (sync()) moved();
   };
-  const changes =
-    win?.MutationObserver &&
-    new win.MutationObserver((records) => {
-      const left = (record: MutationRecord) =>
-        Array.from(record.removedNodes).some((node) => members.has(node));
-      if (detached ? element.isConnected : records.some(left)) settle();
-      else if (detached && records.some(({ target }) => element.contains(target))) watchArrival();
-    });
+  let removals = 0;
+  const changed = (records: MutationRecord[]) => {
+    const left = records.some((record) =>
+      Array.from(record.removedNodes).some((node) => members.has(node)),
+    );
+    if (left) {
+      removals++;
+      // A remove/insert can leave exactly the same ancestor path.
+      sync();
+      moved();
+    } else if (detached && element.isConnected) settle();
+    else if (detached && records.some(({ target }) => element.contains(target))) watchArrival();
+  };
+  const changes = win?.MutationObserver && new win.MutationObserver(changed);
   let arrival: ResizeObserver | undefined;
   const watchArrival = () => {
     arrival?.disconnect();
@@ -74,6 +81,11 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
   sync();
   return {
     sync,
+    removals() {
+      const pending = changes?.takeRecords();
+      if (pending?.length) changed(pending);
+      return removals;
+    },
     stop() {
       changes?.disconnect();
       arrival?.disconnect();
