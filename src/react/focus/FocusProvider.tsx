@@ -300,6 +300,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         if (!blurred || pendingBlur.current !== blurred) return;
         pendingBlur.current = null;
         if (
+          blurred.isConnected &&
           inFocusScope(el, blurred) &&
           isVisibleFocusTarget(blurred) &&
           !closestInComposedTree(blurred, '[data-preview-source]')
@@ -483,6 +484,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     onWrapperMount.current = onMount;
     const offGeometry = registry?.subscribe(onMount);
     const refreshVisible = () => {
+      if (!root.isConnected) return;
       onMount();
       const id = store.published.focusedId;
       const active = activeElementFor(root);
@@ -512,7 +514,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       rebindHome.current?.();
       observeVisibility();
       paneScopes.follow();
-      responsive();
+      registry?.refreshFlowGeometry();
+      refreshVisible();
     });
     const followDom = () => {
       if (ancestry.sync()) {

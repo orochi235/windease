@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- A mounted focus root restores its caret when reattached if focus stayed with the layout.
+
 - Replacing the store and remounting its panes keeps focus outside when the previous pane loses its caret.
 
 - Pointer resize reports follow the hide outcome, including when a hide removes the handle or rolls back.

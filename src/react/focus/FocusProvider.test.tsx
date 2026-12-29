@@ -1300,6 +1300,31 @@ describe('FocusProvider', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it.each([false, true])(
+    'restores focus after the mounted root moves (focusout: %s)',
+    async (out) => {
+      const store = twoZoneStore();
+      store.focusNode(asNodeId('a'));
+      const host = document.body.appendChild(document.createElement('div'));
+      const next = document.body.appendChild(document.createElement('div'));
+      const { container, unmount } = render(twoZoneTree(store), { container: host });
+      try {
+        const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+        expect(document.activeElement).toBe(pane);
+        await act(async () => {
+          if (out) fireEvent.focusOut(pane, { relatedTarget: null });
+          host.remove();
+        });
+        await act(async () => next.append(host));
+        expect(document.activeElement).toBe(pane);
+      } finally {
+        unmount();
+        host.remove();
+        next.remove();
+      }
+    },
+  );
+
   it('presents the replacement store selection while the caret is inside the layout', async () => {
     const store = twoZoneStore();
     store.focusNode(asNodeId('a'));
