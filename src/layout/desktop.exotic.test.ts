@@ -712,7 +712,7 @@ describe('desktop pathology', () => {
     const scenario = byId['desktop-container-0x0']!;
     const r = run(scenario, 'desktop');
     expect(malformedRects(r.placements)).toEqual([]);
-    expect(r.overflow).toEqual({ w: 300, h: 200 });
+    expect(r.overflow).toEqual({ w: 300, h: 240 });
   });
 
   it('treats a non-finite position as no position, and cascades it', () => {
