@@ -323,7 +323,6 @@ export function replaceTrackedPress(
     ...options,
     onStop: () => {
       stopped = true;
-      underModal?.dispose();
       if (owner.current === next) owner.current = null;
     },
   });
@@ -507,6 +506,7 @@ export function trackPress(
   const stop = (reason: string, consumeRelease = false) => {
     if (stopped) return;
     stopped = true;
+    underModal?.dispose();
     pending.delete(tracked);
     options?.onStop?.();
     hold?.cancel(reason);
