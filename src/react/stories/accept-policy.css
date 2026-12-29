@@ -32,6 +32,7 @@
 }
 
 .ap-frame {
+  position: relative;
   padding: 4px;
   border: 2px dashed #cbd5e1;
   border-radius: 10px;
@@ -170,4 +171,16 @@
     13px / 1.6 system-ui,
     sans-serif;
   color: #475569;
+}
+
+.ap-verdict {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fff;
+  color: #0f172a;
+  pointer-events: none;
 }

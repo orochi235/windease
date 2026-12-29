@@ -361,6 +361,16 @@ describe('twm icon manager', () => {
     expect(new Set(icons.map((rect) => rect.y)).size).toBe(icons.length);
   });
 
+  it('opens and restores every xterm clear of the icon manager', () => {
+    const right = Math.max(
+      ...[...r.placements.values()].filter(({ z }) => z === 0).map(({ x, w }) => x + w),
+    );
+    const store = presetToStore(TWM_ICON_MANAGER);
+    for (const { id } of scenarioOf(TWM_ICON_MANAGER).items) {
+      if (id.startsWith('twm-xterm-')) expect(savedAt(store, id).x).toBeGreaterThanOrEqual(right);
+    }
+  });
+
   it('keeps the unminimized xterms stacked by child order after xclock and xload', () => {
     // Above the icon manager's restore controls at depth 1 (layout.desktop D88).
     expect(
@@ -538,13 +548,33 @@ describe('Figma canvas: negative and far-off coordinates', () => {
   });
 });
 
+it.each([
+  [MACOS9_WINDOWSHADE, 'mac-calculator'],
+  [GIMP_MULTIWINDOW, 'gimp-img-1'],
+  [TWM_ICON_MANAGER, 'twm-xterm-1'],
+  [WIN31_ICONS, 'win31-progman'],
+  [CASCADE_200, 'cascade-200'],
+  [UNPLUGGED_MONITOR, 'mon-xcode'],
+] as const)('keeps a title band inside the fitted desktop for %s', (preset, id) => {
+  const store = presetToStore(preset);
+  dragBy(store, preset, id, preset.viewport.w * 3, preset.viewport.h * 3);
+  const band = layoutStore(store, preset.mechanics.id, preset).affordances.find(
+    (affordance) => affordance.id === `desktop:drag:${id}`,
+  )!.rect;
+  expect(outOfBounds(new Map([[id, band]]), preset.viewport)).toEqual(
+    id === 'mon-xcode' ? [id] : [],
+  );
+  expect(band.x).toBeLessThan(preset.viewport.w);
+  expect(band.y + band.h).toBeLessThanOrEqual(preset.viewport.h);
+});
+
 describe('unplugged second monitor', () => {
   const r = runPreset(UNPLUGGED_MONITOR);
 
   it('keeps the positions the apps saved on the lost displays', () => {
     const store = presetToStore(UNPLUGGED_MONITOR);
     expect(savedAt(store, 'mon-slack')).toEqual({ x: 1920, y: 60 });
-    expect(savedAt(store, 'mon-xcode')).toEqual({ x: -1800, y: 40 });
+    expect(savedAt(store, 'mon-xcode')).toEqual({ x: -1800, y: 0 });
   });
 
   it('pulls every window onto the laptop screen, wholly where it fits', () => {
@@ -587,6 +617,17 @@ describe('unplugged second monitor', () => {
     expect(savedAt(store, 'mon-slack')).toEqual({ x: 280, y: 70 });
   });
 
+  it('can move raised Xcode below the other recovered title bars', () => {
+    const store = presetToStore(UNPLUGGED_MONITOR);
+    store.focusNode(asNodeId('mon-xcode'));
+    dragBy(store, UNPLUGGED_MONITOR, 'mon-xcode', 0, 900);
+    const result = layoutStore(store, 'laptop-display', UNPLUGGED_MONITOR);
+    for (const id of ['mon-mail', 'mon-slack', 'mon-terminal']) {
+      const rect = result.placements.get(id)!;
+      expect(topmostAt(result, { x: rect.x + 20, y: rect.y + 10 })).toBe(id);
+    }
+  });
+
   it('brings a clicked window to the front', () => {
     const store = presetToStore(UNPLUGGED_MONITOR);
     const zOf = (id: string) =>
@@ -609,7 +650,7 @@ describe('unplugged second monitor', () => {
     const { serialize, deserialize } = await import('../snapshot/index.js');
     const store = presetToStore(UNPLUGGED_MONITOR);
     const back = deserialize(JSON.parse(JSON.stringify(serialize(store))));
-    expect(savedAt(back, 'mon-xcode')).toEqual({ x: -1800, y: 40 });
+    expect(savedAt(back, 'mon-xcode')).toEqual({ x: -1800, y: 0 });
     const after = layoutStore(back, 'laptop-display', UNPLUGGED_MONITOR);
     expect(after.placements.get('mon-xcode')).toEqual(r.placements.get('mon-xcode'));
   });
@@ -628,6 +669,28 @@ describe('cascade after 200 new windows', () => {
   it('keeps all 200 windows on the screen, so nothing overflows', () => {
     expect(outOfBounds(r.placements, CASCADE_200.viewport)).toEqual([]);
     expect(r.overflow).toBeUndefined();
+  });
+
+  it('seeds the same positions as the wrapping cascade', () => {
+    const scenario = scenarioOf(CASCADE_200);
+    const unpositioned = scenario.items.map((item) => ({
+      ...item,
+      placement: { ...item.placement, x: undefined, y: undefined },
+    }));
+    expect(run({ ...scenario, items: unpositioned }, 'desktop').placements).toEqual(r.placements);
+  });
+
+  it('keeps every other Explorer window in place after a drag', () => {
+    const store = presetToStore(CASCADE_200);
+    dragBy(store, CASCADE_200, 'cascade-199', 10, 10);
+    for (const [id, { x, y }] of layoutStore(store, CASCADE_200.mechanics.id, CASCADE_200)
+      .placements) {
+      if (id !== 'cascade-199')
+        expect({ x, y }, id).toMatchObject({
+          x: r.placements.get(id)!.x,
+          y: r.placements.get(id)!.y,
+        });
+    }
   });
 
   it('stacks the 200 windows 1..200 in order', () => {

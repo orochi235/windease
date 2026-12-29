@@ -115,7 +115,7 @@ test.describe('paged grid — drops', () => {
   test('a narrow Ladle pane stacks the zones even on a wide browser', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await openStory(page, STORY);
-    const host = page.locator('.pages-cell-drop');
+    const host = page.locator('.pages-frame');
     await host.evaluate((el) => {
       el.style.maxWidth = '540px';
     });
@@ -237,5 +237,7 @@ test.describe('paged — a strategy under a top bar', () => {
     expect(added.x).toBeGreaterThan(left.x + left.w);
     expect(right.x).toBeGreaterThan(added.x + added.w);
     expect(added.y).toBeCloseTo(left.y, 0);
+    await page.getByRole('button', { name: 'Split new-1' }).click();
+    await expect.poll(() => shown(page, 'board')).toEqual(['left', 'new-1', 'new-2', 'right']);
   });
 });

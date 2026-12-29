@@ -31,21 +31,33 @@ interface PaneLog {
   hold: boolean;
 }
 
+export const dragResized = Symbol('drag resized');
+export const dragPanes = Symbol('drag panes');
+export const dragWrites = Symbol('drag write count');
+const dragConfig = Symbol('drag config');
+const dragState = Symbol('drag state');
+
 /** Everything one drag has written, so canceling it can put each value back. */
 export interface DragLog {
   /** The panes whose extent changed, rather than ones only held in place. */
-  readonly resized: Set<NodeId>;
-  readonly panes: Map<NodeId, PaneLog>;
+  readonly [dragResized]: Set<NodeId>;
+  readonly [dragPanes]: Map<NodeId, PaneLog>;
   /** The container's whole config, as a grid's `tracks` or a strategy's own number. */
-  config: Written | undefined;
+  [dragConfig]: Written | undefined;
   /** The container's strategy state. */
-  state: Written | undefined;
+  [dragState]: Written | undefined;
   /** How many values it has taken, which tells a step that wrote something from one that did not. */
-  writes: number;
+  [dragWrites]: number;
 }
 
 export function createDragLog(): DragLog {
-  return { resized: new Set(), panes: new Map(), config: undefined, state: undefined, writes: 0 };
+  return {
+    [dragResized]: new Set(),
+    [dragPanes]: new Map(),
+    [dragConfig]: undefined,
+    [dragState]: undefined,
+    [dragWrites]: 0,
+  };
 }
 
 type Awaiting = Map<NodeId, Handoff & { lifecycle: Node['lifecycle'] }>;
@@ -155,10 +167,10 @@ function note(into: Map<string, Written>, key: string, next: Written): void {
 }
 
 function paneOf(log: DragLog, id: NodeId, lifecycle: Node['lifecycle']): PaneLog {
-  let pane = log.panes.get(id);
+  let pane = log[dragPanes].get(id);
   if (!pane) {
     pane = { lifecycle, placement: new Map(), hold: true };
-    log.panes.set(id, pane);
+    log[dragPanes].set(id, pane);
   }
   return pane;
 }
@@ -173,7 +185,7 @@ export function logPlacement(
 ): void {
   const pane = paneOf(log, id, lifecycle);
   pane.hold &&= how.hold;
-  log.writes++;
+  log[dragWrites]++;
   const handoffs = how.handoff && [how.handoff];
   for (const [key, to] of Object.entries(patch))
     note(pane.placement, key, { from: before[key], to, handoffs });
@@ -186,56 +198,56 @@ export function logHint(
 ): void {
   const pane = paneOf(log, id, lifecycle);
   pane.hold = false;
-  log.writes++;
+  log[dragWrites]++;
   pane.hint = chain(pane.hint, 'size', { from: hints?.size, to });
 }
 
 export function logConfig(log: DragLog, from: unknown, to: unknown): void {
-  log.writes++;
-  log.config = chain(log.config, 'config', { from, to });
+  log[dragWrites]++;
+  log[dragConfig] = chain(log[dragConfig], 'config', { from, to });
 }
 
 export function logState(log: DragLog, from: unknown, to: unknown): void {
-  log.writes++;
+  log[dragWrites]++;
   // State is the strategy's own, so it is never taken apart: it is the drag's whole, or an app's.
-  const { state } = log;
-  log.state = { from: state && Object.is(state.to, from) ? state.from : from, to };
+  const state = log[dragState];
+  log[dragState] = { from: state && Object.is(state.to, from) ? state.from : from, to };
 }
 
 /** Add a step that landed to the drag it belongs to. */
 export function mergeDragLog(into: DragLog, step: DragLog): void {
   // A pane replaced since the last step keeps nothing of what was written to the old one.
-  for (const [id, { lifecycle }] of step.panes) {
-    const seen = into.panes.get(id);
+  for (const [id, { lifecycle }] of step[dragPanes]) {
+    const seen = into[dragPanes].get(id);
     if (!seen || seen.lifecycle === lifecycle) continue;
-    into.panes.delete(id);
-    into.resized.delete(id);
+    into[dragPanes].delete(id);
+    into[dragResized].delete(id);
   }
-  for (const id of step.resized) into.resized.add(id);
-  const writes = into.writes + step.writes;
-  for (const [id, pane] of step.panes) {
-    const seen = into.panes.get(id);
+  for (const id of step[dragResized]) into[dragResized].add(id);
+  const writes = into[dragWrites] + step[dragWrites];
+  for (const [id, pane] of step[dragPanes]) {
+    const seen = into[dragPanes].get(id);
     if (!seen) {
-      into.panes.set(id, pane);
+      into[dragPanes].set(id, pane);
       continue;
     }
     seen.hold &&= pane.hold;
     for (const [key, written] of pane.placement) note(seen.placement, key, written);
     if (pane.hint) seen.hint = chain(seen.hint, 'size', pane.hint);
   }
-  if (step.config) logConfig(into, step.config.from, step.config.to);
-  if (step.state) logState(into, step.state.from, step.state.to);
-  into.writes = writes;
+  if (step[dragConfig]) logConfig(into, step[dragConfig].from, step[dragConfig].to);
+  if (step[dragState]) logState(into, step[dragState].from, step[dragState].to);
+  into[dragWrites] = writes;
 }
 
 /** Count what `log` has written so far as already there, for a gesture that starts over from it. */
 export function startOver(log: DragLog): void {
-  for (const pane of log.panes.values()) {
+  for (const pane of log[dragPanes].values()) {
     pane.placement.clear();
     pane.hint = undefined;
   }
-  log.config = undefined;
-  log.state = undefined;
+  log[dragConfig] = undefined;
+  log[dragState] = undefined;
 }
 
 /**
@@ -250,7 +262,7 @@ export function withNewerValues<T extends Readonly<Record<string, unknown>>>(
   keys: readonly (keyof T & string)[],
   along: (value: unknown) => unknown,
 ): T {
-  const panes = logs.flatMap((log) => log.panes.get(node.id) ?? []);
+  const panes = logs.flatMap((log) => log[dragPanes].get(node.id) ?? []);
   if (panes.length === 0) return captured;
   const next: Record<string, unknown> = { ...captured };
   for (const key of keys) {
@@ -294,12 +306,12 @@ export function undoDrag(
       ? node
       : undefined;
   };
-  for (const [id, pane] of log.panes)
+  for (const [id, pane] of log[dragPanes])
     if (!pane.hold && live(id, pane) && truth.isLocked(id, 'resize')) return false;
 
   const owners: (() => void)[] = [];
   store.transact(() => {
-    for (const [id, pane] of log.panes) {
+    for (const [id, pane] of log[dragPanes]) {
       const node = live(id, pane);
       if (!node) continue;
       if (pane.hint) {
@@ -322,9 +334,9 @@ export function undoDrag(
     }
     const container = parentId === undefined ? undefined : truth.getNode(parentId)?.container;
     if (parentId === undefined || !container) return;
-    if (log.config) {
+    if (log[dragConfig]) {
       const now = container.config;
-      const back = putBack(log.config, 'config', now);
+      const back = putBack(log[dragConfig], 'config', now);
       const patch =
         isRecord(now) && isRecord(back)
           ? Object.fromEntries(
@@ -336,10 +348,10 @@ export function undoDrag(
       if (!samePlacementValue(now, back))
         store.updateContainerConfig(parentId, patch, { force: true });
     }
-    if (log.state && Object.is(container.state, log.state.to))
-      store.setContainerState(parentId, log.state.from, { force: true });
+    if (log[dragState] && Object.is(container.state, log[dragState].to))
+      store.setContainerState(parentId, log[dragState].from, { force: true });
   }, 'drag-cancel');
   for (const notify of owners) notify();
-  trace('layout', `drag canceled: put back [${[...log.panes.keys()]}]`);
+  trace('layout', `drag canceled: put back [${[...log[dragPanes].keys()]}]`);
   return true;
 }

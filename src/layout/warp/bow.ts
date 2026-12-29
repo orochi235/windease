@@ -1,4 +1,4 @@
-/** `bow`: a run bent onto a circle, as an `angle` channel. */
+/** `bow`: tangential angles along a circle, with positions held fixed. */
 
 import { trace } from '../../trace.js';
 import { mergeChannels } from './map-result.js';
@@ -9,8 +9,9 @@ import type { Pass } from './pass.js';
 const FULL_SWEEP = Math.PI / 2;
 
 /**
- * Bends a run onto a circle centered on the cross axis beyond the container,
- * and emits each child's tangential `angle`, in degrees.
+ * Emits each child's tangential angle in degrees as if it lay on a circle
+ * centered on the cross axis beyond the container. A host can offset the
+ * children to arrange them along an arc.
  *
  * It touches no rect: a rotated child covers the same area centered on the
  * same point, so the rect stays truthful and the angle is decoration. That is
@@ -33,12 +34,13 @@ export function bow(amount = 0, axis: 'x' | 'y' = 'x'): Pass {
         trace('layout', `bow: identity (${bend === 0 ? 'no bend' : 'run of under two'})`);
         return result;
       }
-      const centers: number[] = [];
+      let low = Infinity;
+      let high = -Infinity;
       for (const rect of result.placements.values()) {
-        centers.push(main === 'x' ? rect.x + rect.w / 2 : rect.y + rect.h / 2);
+        const center = main === 'x' ? rect.x + rect.w / 2 : rect.y + rect.h / 2;
+        low = Math.min(low, center);
+        high = Math.max(high, center);
       }
-      const low = Math.min(...centers);
-      const high = Math.max(...centers);
       const extent = high - low;
       if (extent <= 0) return result;
       const sweep = bend * FULL_SWEEP;

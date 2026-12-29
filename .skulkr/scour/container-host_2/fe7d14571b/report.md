@@ -4,8 +4,8 @@ Repeated blind reviews of the area `container-host_2` (6 files, 1113 lines) at t
 `fe7d14571b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D128 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr scour report container-host_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D137 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.40. `skulkr ledger report container-host_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,6 +32,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  15 | codex  |        4 |   3 |       53 |  32 |  10 |      100.8 |   47.8 |    32.2% | $0.41 |    $0.16 |     7.6 |
 |  16 | codex  |        4 |   0 |       53 |  29 |  13 |       83.3 |   30.3 |    27.6% | $0.39 |    $0.17 |     3.5 |
 |  17 | codex  |        4 |   0 |       53 |  28 |  13 |       81.4 |   28.4 |    25.7% | $0.51 |    $0.18 |     5.0 |
+|  18 | codex  |        5 |   5 |       58 |  33 |  13 |       97.6 |   39.6 |    29.2% | $0.60 |    $0.17 |     3.6 |
+|  19 | codex  |        3 |   2 |       60 |  35 |  13 |      104.6 |   44.6 |    30.6% | $0.49 |    $0.18 |     2.6 |
+|  20 | codex  |        6 |   2 |       62 |  33 |  17 |       92.4 |   30.4 |    27.0% | $0.52 |    $0.18 |     2.6 |
+|  21 | codex  |        6 |   2 |       64 |  33 |  17 |       94.5 |   30.5 |    25.7% | $0.76 |    $0.18 |     4.3 |
+|  22 | codex  |        5 |   1 |       65 |  34 |  15 |      101.8 |   36.8 |    25.7% | $0.68 |    $0.19 |     3.4 |
+|  23 | codex  |        6 |   1 |       66 |  33 |  17 |       96.6 |   30.6 |    23.7% | $0.52 |    $0.20 |     3.0 |
 
 ## Estimates
 
@@ -40,7 +46,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        39 |      124 |       17.0 |   60.4 |    24.7% |       – |
+| codex       | Chao2     |         6 |       13 |       15.6 |    2.6 |    12.6% |       – |
+| all sources | Chao2     |        45 |      136 |       23.0 |   60.8 |    23.5% |       – |
 
 ## Defects
 
@@ -110,7 +117,7 @@ Each source's column counts the occasions that found the defect.
 | D60  | A landing hook can install its state on the strategy that replaced it                                                      | src/container-host/strategy-calls.ts:325 (land)                                 |     – |     0 | medium   |
 | D61  | A config change made at transaction begin lets a seam resize computed on the old axis commit                               | src/container-host/strategy-calls.ts:248 (dispatchAffordance)                   |     – |     0 | medium   |
 | D62  | A resize proposal can write placement to a replacement pane that reuses the same ID                                        | src/container-host/placement.ts:159 (applyPlacements)                           |     – |     0 | medium   |
-| D63  | A seam resize still commits after a placement observer installs a lock during the apply                                    | src/container-host/placement.ts:165 (applyPlacements)                           |     – |     0 | medium   |
+| D63  | A seam resize still commits after a placement observer installs a lock during the apply                                    | src/container-host/placement.ts:165 (applyPlacements)                           |    19 |     1 | medium   |
 | D64  | Under throttling, live affordance checks read the published collapse state instead of the live one                         | src/container-host/strategy-calls.ts:126 (liveAffordance)                       |     – |     0 | medium   |
 | D65  | Affordance dispatch can deliver a click event to a live drag affordance that shares the same ID                            | src/container-host/strategy-calls.ts:231 (dispatchAffordance)                   |     – |     0 | medium   |
 | D66  | Controlled placement handles an ordinary JSON placement key wrongly, though uncontrolled placement keeps it                | src/container-host/placement.ts:45 (patchedPlacement)                           |     – |     0 | low      |
@@ -184,3 +191,16 @@ Each source's column counts the occasions that found the defect.
 | D134 | Placement equality treats reordered object keys as a gesture change                                                        | src/container-host/placement.ts:37 (placementEqual)                             |    15 |     2 | low      |
 | D135 | A focus-dependent host filter stays cached when focus changes outside the host                                             | src/container-host/wire.ts:221 (changed)                                        |    15 |     1 | medium   |
 | D136 | Cell probing drops the incoming span while an arrival is unpublished                                                       | src/container-host/state.ts:208 (incomingLayoutItem)                            |    15 |     1 | medium   |
+| D137 | A fill proposal for an indirectly affected resize-locked pane throws                                                       | src/container-host/placement.ts:175 (applyPlacements)                           |    18 |     5 | medium   |
+| D138 | A cell query mixes the published destination with an unpublished incoming pane                                             | src/container-host/state.ts:221 (incomingLayoutItem)                            |    18 |     2 | medium   |
+| D139 | Grid span drags write placement without reporting a resize to the gesture                                                  | src/container-host/placement.ts:239 (applyPlacements)                           |    18 |     4 | medium   |
+| D140 | Mounting a nested host can leave the outer row using pre-mount size limits                                                 | src/container-host/wire.ts:38 (wire)                                            |    18 |     1 | medium   |
+| D141 | Nested strategies can read hints the outer cache never invalidates for, leaving the outer layout stale                     | src/container-host/wire.ts:208 (wire)                                           |    18 |     5 | medium   |
+| D142 | A throttle publication listener can read the layout from before the publication                                            | src/container-host/wire.ts:172 (wire)                                           |    19 |     2 | medium   |
+| D143 | An affordance hook can commit its reorder while silently losing its placement proposal                                     | src/container-host/strategy-calls.ts:296 (dispatchAffordance)                   |    19 |     2 | medium   |
+| D144 | Placement controls can retain callbacks after their host is destroyed                                                      | src/container-host/placement.ts:59 (registerPlacementControl)                   |    20 |     1 | low      |
+| D145 | The source host can retain a departed pane's final content measurement                                                     | src/container-host/wire.ts:102 (removeBinding)                                  |    20 |     3 | medium   |
+| D146 | A dispatch from a store listener can skip the atomic placement handoff                                                     | src/container-host/strategy-calls.ts:406 (dispatchAffordance)                   |    21 |     2 | medium   |
+| D147 | A nested filter can change the group's size floor without invalidating the outer layout                                    | src/container-host/wire.ts:127 (wire)                                           |    21 |     1 | medium   |
+| D148 | Flowed page navigation drops the pointer used to lay out the pages                                                         | src/container-host/strategy-calls.ts:429 (command)                              |    22 |     1 | low      |
+| D149 | A landing hook that updates config loses its returned strategy state                                                       | src/container-host/strategy-calls.ts:490 (land)                                 |    23 |     1 | medium   |

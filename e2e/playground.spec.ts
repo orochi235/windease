@@ -8,7 +8,7 @@ test('Playground controls stay available when the sidebar reaches its capacity',
   page,
 }) => {
   await openStory(page, STORY);
-  const controls = page.locator('.pg-zone-controls').filter({ hasText: 'Sidebar' });
+  const controls = page.getByRole('group', { name: 'Sidebar', exact: true });
   const capacity = controls.getByLabel('maxItems');
   await capacity.fill('1');
   await expect(page.locator('[data-node="widget-2"]')).toHaveCount(0);
@@ -27,7 +27,9 @@ test('Playground switches grid capacity and exports a restorable snapshot', asyn
   await controls.getByLabel('allowsPinning').uncheck();
   await expect(page.locator('[data-node="panel-1"]').getByTitle('Pin')).toBeDisabled();
   await page.getByRole('button', { name: 'Snapshot' }).click();
-  const restored = deserialize(JSON.parse(await page.locator('.pg-snap').inputValue()));
+  const restored = deserialize(
+    JSON.parse(await page.getByRole('textbox', { name: 'Serialized store snapshot' }).inputValue()),
+  );
   expect(restored.getNode(asNodeId('main'))?.container?.config).toMatchObject({ maxItems: 4 });
   expect(restored.getNode(asNodeId('sidebar'))?.container?.strategyId).toBe('strip');
   const root = asNodeId('root');
@@ -75,6 +77,10 @@ test('a full Playground sidebar disables adding a widget until space opens', asy
   const add = page.getByRole('button', { name: '+ Widget → Sidebar' });
   await capacity.fill('2');
   await expect(add).toBeDisabled();
+  for (const invalid of ['2.5', '0']) {
+    await capacity.fill(invalid);
+    await expect(add).toBeDisabled();
+  }
   await capacity.fill('3');
   await expect(add).toBeEnabled();
   await add.click();
@@ -158,6 +164,7 @@ test('the keyboard cannot move an emptied Playground zone out of its place', asy
 test('Playground panes keep their buttons in reach in a crowded or finely divided zone', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
   await openStory(page, STORY);
   await page.locator('[data-affordance-hit="resize-x-main-dock"]').press('Home');
   const buttonsFit = (id: string) =>
@@ -184,7 +191,11 @@ test('Playground panes keep their buttons in reach in a crowded or finely divide
   const add = page.getByRole('button', { name: '+ Tool → Dock' });
   for (let n = 3; n <= 8; n++) await add.click();
   const last = page.locator('[data-node="tool-8"]');
+  await expect(last.locator('.pg-drag')).toHaveCSS('touch-action', 'auto');
   await settledBox(last);
+  const sidebar = await settledBox(page.locator('[data-node="sidebar"]'));
+  const canvas = await settledBox(page.locator('[data-node-container="root"]'));
+  expect(sidebar.x + sidebar.w).toBeLessThanOrEqual(canvas.x + canvas.w + 1);
   await expect.poll(() => buttonsFit('tool-8')).toBe(true);
   await last.getByRole('button', { name: 'Close' }).click();
   await expect(last).toHaveCount(0);

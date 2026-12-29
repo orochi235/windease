@@ -177,12 +177,14 @@ function withCascadeHolds(
  *  the pointer, which then holds its fraction of it. */
 function gripDelta(label: string, { event, affordance }: DispatchContext, band?: Rect) {
   const delta = dragDelta(label, event.payload);
-  const { point, grabOffset, grabRatio, handleGrabRatio } = event.payload;
+  const { point, grabOffset, grabRatio, handleGrabRatioY } = event.payload;
   if (!point || !grabOffset) return delta;
   const at = affordance.rect;
   const x = band && grabRatio ? band.x + grabRatio.x * band.w : at.x + at.w / 2 + grabOffset.x;
   const y =
-    band && handleGrabRatio ? at.y + at.h * handleGrabRatio.y : at.y + at.h / 2 + grabOffset.y;
+    band && handleGrabRatioY !== undefined
+      ? at.y + at.h * handleGrabRatioY
+      : at.y + at.h / 2 + grabOffset.y;
   // A handle that kept up with the pointer moves by exactly the delta.
   const settle = (want: number, by: number) =>
     Number.isFinite(want) && Math.abs(want - by) > 1e-6 ? want : by;
@@ -372,7 +374,7 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     handleSize,
     shadeHeight,
     pointer,
-    event.payload.handleGrabRatio?.y,
+    event.payload.handleGrabRatioY,
   );
   if (unzoom) next = unzoom.at;
   const size = unzoom ? unzoom.size : rect;

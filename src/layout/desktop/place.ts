@@ -101,13 +101,16 @@ export interface PlacedWindow {
 /** Where each window shows, and the ones with no size to show at. Shared by
  *  `layout` and the resize dispatch, which works from where a window shows.
  *  `shaded` stand in for icons, so they draw beneath the open windows of their layer. */
+export function windowHeight(height: number, shaded: boolean, cfg: DesktopConfig): number {
+  return shaded ? (cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT) : height;
+}
+
 export function placeWindows(
   windows: readonly LayoutItem[],
   cfg: DesktopConfig,
   container: Size,
   shaded?: ReadonlySet<string>,
 ): { windows: PlacedWindow[]; unplaced: string[] } {
-  const shadeHeight = cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT;
   const cascade = cfg.cascade ?? DEFAULT_CASCADE;
   const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
   const out: PlacedWindow[] = [];
@@ -122,7 +125,7 @@ export function placeWindows(
       continue;
     }
     const minimized = placement.minimized === true;
-    const h = minimized && !projectedIcons.has(item) ? shadeHeight : size.h;
+    const h = windowHeight(size.h, minimized && !projectedIcons.has(item), cfg);
     const wanted = itemWant(item);
     let at: LayoutPoint;
     if (wanted) at = wanted;

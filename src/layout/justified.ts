@@ -6,6 +6,7 @@ import {
   packBounded,
   packGap,
   packPocketPass,
+  packPocketSize,
   packResult,
   packSize,
   setPackRule,
@@ -56,19 +57,22 @@ function rowSizing(options: Record<string, unknown>, width: number) {
  *  breaks into rows is shorter, since its first row alone would fit too. */
 function shortestFirstRow(
   items: readonly LayoutItem[],
+  start: number,
   container: Size,
   options: Record<string, unknown>,
-): number {
+): number | undefined {
+  if (packPocketSize(options)) return undefined;
   if (!positive(container.w)) return 0;
   const { height } = rowSizing(options, container.w);
   let aspect = 0;
-  for (const [i, item] of items.entries()) {
-    const own = aspectOf(item);
+  for (let i = start; i < items.length; i++) {
+    const own = aspectOf(items[i]!);
     if (own === null) return 0;
     aspect += own;
-    const h = height(i + 1, aspect, true);
+    const count = i - start + 1;
+    const h = height(count, aspect, true);
     if (!(h > 0)) return 0;
-    if (fitsWithin(h, container.h)) return i + 1;
+    if (fitsWithin(h, container.h)) return count;
   }
   return 0;
 }

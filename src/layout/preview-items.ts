@@ -1,4 +1,5 @@
 import type { LayoutCell, LayoutItem, LayoutPreview } from '../layout-types.js';
+import type { NodeId } from '../node.js';
 import { placementOf } from './placement-of.js';
 
 export function withPreviewCell(item: LayoutItem, cell: LayoutCell | null): LayoutItem {
@@ -23,23 +24,33 @@ export function withPreviewItem(
 ): LayoutItem[] {
   const out = [...items];
   const from = out.findIndex((it) => it.id === preview.insertId);
-  const flowBefore = preview.cell?.flowBefore;
-  if (flowBefore !== undefined) {
+  const cell = preview.cell;
+  if (cell?.flowBefore !== undefined) {
+    const { flowBefore } = cell;
     const [picked] = from === -1 ? [] : out.splice(from, 1);
     const anchor = out.findIndex((item) => item.id === flowBefore);
     const item = picked ?? { ...preview.insertItem, id: preview.insertId };
     out.splice(anchor === -1 ? out.length : anchor, 0, withPreviewCell(item, null));
     return out;
   }
-  if (preview.cell && from !== -1) {
-    out[from] = withPreviewCell(out[from]!, preview.cell);
+  if (cell && from !== -1) {
+    out[from] = withPreviewCell(out[from]!, cell);
     return out;
   }
   const [picked] = from === -1 ? [] : out.splice(from, 1);
-  const index = preview.cell
+  const index = cell
     ? out.length
     : Math.max(0, Math.min(out.length, preview.insertIndex ?? out.length));
   const item = picked ?? { ...preview.insertItem, id: preview.insertId };
-  out.splice(index, 0, withPreviewCell(item, preview.cell ?? null));
+  out.splice(index, 0, withPreviewCell(item, cell ?? null));
   return out;
+}
+
+/** The store's full insertion slots, including children omitted from layout. */
+export const CELL_DROP_ORDER = Symbol('cellDropOrder');
+export interface CellDropOrder {
+  [CELL_DROP_ORDER]?: {
+    order: readonly NodeId[];
+    pinned(id: NodeId): boolean;
+  };
 }

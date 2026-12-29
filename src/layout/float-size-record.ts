@@ -135,7 +135,8 @@ export function rebaseFloatSizeRecord(
     if (record) placement[held.key] = record;
     else delete placement[held.key];
   } else if (size) {
-    const own = survivor.membership?.placement.size;
+    const slot = survivor.membership?.placement ?? {};
+    const own = paneFixedSize(slot, readFloatSizeRecord(slot)?.record);
     placement[held.key] = {
       ...floatSizeRecordFor(size, survivor, own),
       ...(held.record.strategyPlacementSize !== undefined

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MOTIFS, motifFor } from './board-art.js';
+import { pathBounds } from '../path-bounds.js';
+import { MOTIFS, motifFor, motifGroundOffset } from './board-art.js';
 import { rulesFor, unitRule } from './board-cards/card.js';
 import { UNMARKED_EXPANSION } from './board-cards/expansions.js';
 import * as generators from './board-cards/generators.js';
@@ -233,6 +234,18 @@ describe('the duel board card pool', () => {
 });
 
 describe('board artwork', () => {
+  it('grounds every silhouette at the bottom of its art box', () => {
+    for (const [name, motif] of Object.entries(MOTIFS)) {
+      const bottom = Math.max(
+        ...motif.ink.map((path) => {
+          const bounds = pathBounds(path);
+          return bounds ? bounds.y + bounds.h : -Infinity;
+        }),
+      );
+      expect(bottom + motifGroundOffset(motif), name).toBeCloseTo(100);
+    }
+  });
+
   it('matches the first noun and prefers a longer noun at the same position', () => {
     expect(motifFor('Egg Cup of Revenants', '', false)).toBe(MOTIFS.eggcup);
     expect(motifFor('Egg Cup of Reliquaries', '', false)).toBe(MOTIFS.eggcup);

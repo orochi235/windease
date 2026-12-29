@@ -1,10 +1,15 @@
 import type { CollapseDrag } from '../collapse.js';
-import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
+import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { tryHandPreview } from '../dnd/hand-preview.js';
 import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { PACK_EPSILON } from '../layout/pack.js';
-import { layoutRow, runStrategyWithOptions } from '../layout-node-adapter.js';
+import {
+  layoutInput,
+  layoutRow,
+  measuredPreviewSize,
+  runStrategyWithOptions,
+} from '../layout-node-adapter.js';
 import type {
   Affordance,
   HostPreview,
@@ -22,8 +27,10 @@ import { strategyOptions } from '../same-config.js';
 import { wrapperSlotNaturalSize } from '../split-fit.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
+import { captureTrialInputs, readTrialSize, trialInputsCurrent } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 import { strategyStateFor } from '../strategy-state.js';
+import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
 
 /** What a container is laid out with, besides the tree. */
@@ -131,6 +138,8 @@ export function runPreview(
   preview: HostPreview,
   inputs: OutcomeLayoutInputs,
   trials: () => DropTrials,
+  liveInputsKey?: object,
+  onHandTrial?: (trial: DropTrial) => void,
 ): PreviewRun | undefined {
   const { registry } = inputs;
   const supplied = preview.outcome;
@@ -138,7 +147,7 @@ export function runPreview(
     ? supplied.refresh
       ? supplied.refresh()
       : supplied
-    : tryHandPreview(store, parentId, preview, registry, trials());
+    : tryHandPreview(store, parentId, preview, registry, trials(), onHandTrial);
   const outcome = trial && usableOutcomeFor(store, parentId, registry, trial);
   if (!outcome) return undefined;
   trace(
@@ -147,6 +156,7 @@ export function runPreview(
   );
   const result = previewLayout(store, outcome, {
     ...inputs,
+    ...(liveInputsKey ? { liveInputsKey } : {}),
     sourceId: preview.insertId as NodeId,
     parentId,
     preview: { insertId: preview.insertId, cursor: preview.cursor },
@@ -157,6 +167,7 @@ export function runPreview(
 /** What {@link previewLayout} lays out: `parentId` as the drop of `sourceId` leaves it. */
 export interface PreviewPlacementInputs extends OutcomeLayoutInputs {
   readonly sourceId: NodeId;
+  readonly liveInputsKey?: object;
   readonly parentId: NodeId;
 }
 
@@ -228,28 +239,41 @@ export function previewLayout(
   const { sourceId, parentId, registry, natural } = inputs;
   const tree = trial.reader;
   const { created, drawnAs, includeChild } = createPreviewProjection(store, trial, inputs);
-  /**
-   * A content-sized wrapper the drop creates has no element to measure yet,
-   * so it borrows the measurement of the pane it takes the slot of.
-   */
-  const withWrapperSizes = () => {
-    if (!natural) return natural;
-    let out: Map<string, Size> | undefined;
-    for (const child of tree.getChildren(parentId)) {
-      if (!created(child.id) || !child.hints?.sizing || natural.has(child.id)) continue;
-      const held = tree.getChildren(child.id).find(({ id }) => id !== sourceId && natural.has(id));
-      if (!held) continue;
-      const mounted = store.truth.getNode(held.id) ?? held;
-      const size = wrapperSlotNaturalSize(store, child, mounted, natural.get(held.id));
+  // Each new wrapper borrows its incumbent's measurement, or the arriving pane's if alone.
+  let seeded: Map<string, Size> | undefined;
+  const borrow = (wrapper: Node): Size | undefined => {
+    const known = (seeded ?? natural)?.get(wrapper.id);
+    if (known || !wrapper.hints?.sizing) return known;
+    let source: { child: Node; size: Size } | undefined;
+    for (const child of tree.getChildren(wrapper.id)) {
+      const size = created(child.id)
+        ? borrow(child)
+        : measuredPreviewSize(tree, child, undefined, natural);
       if (!size) continue;
-      trace('layout', `preview: new wrapper ${child.id} measured as ${held.id}`);
-      out ??= new Map(natural);
-      out.set(child.id, size);
+      if (child.id === sourceId) source = { child, size };
+      else return seed(wrapper, child, size);
     }
-    return out ?? natural;
+    return source && seed(wrapper, source.child, source.size);
   };
-  const { drag, preview } = inputs;
-  const measured = withWrapperSizes();
+  const seed = (wrapper: Node, child: Node, measurement: Size) => {
+    const size = wrapperSlotNaturalSize(
+      store,
+      wrapper,
+      store.truth.getNode(child.id) ?? child,
+      measurement,
+    );
+    if (!size) return undefined;
+    trace('layout', `preview: new wrapper ${wrapper.id} measured as ${child.id}`);
+    seeded ??= new Map(natural);
+    seeded.set(wrapper.id, size);
+    return size;
+  };
+  for (const id of trial.touched) {
+    if (!created(id)) continue;
+    const wrapper = tree.getNode(id);
+    if (wrapper) borrow(wrapper);
+  }
+  const measured = seeded ?? natural;
   const result = layoutOutcome(tree, parentId, {
     ...inputs,
     ...(measured ? { natural: measured } : {}),
@@ -272,6 +296,13 @@ export function previewLayout(
   const placements = new Map<NodeId, PlacedRect>();
   const channels = new Map<NodeId, Record<string, number>>();
   const channelRects = new Map<string, RectChannelKeys>();
+  const declareChannelRects = (layout: LayoutResult<NodeId, unknown>) => {
+    if (!layout.channels?.size) return;
+    for (const def of layout.channelRects ?? []) {
+      channelRects.set(JSON.stringify([def.x, def.y, def.w, def.h]), def);
+    }
+  };
+  declareChannelRects(result);
   const sticky = new Map<NodeId, StickyInset>();
   const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
   // Only the layout of the container the source lands in has a verdict, placed or not.
@@ -294,32 +325,13 @@ export function previewLayout(
     rect: PlacedRect;
     offset: { x: number; y: number };
   }
-  const place = (frame: Frame, ancestors: readonly Frame[] = []) => {
+  let wrapperPaint: Map<NodeId, PreviewPaint> | undefined;
+  const place = (frame: Frame, ancestors: readonly Frame[] = []): PreviewPaint | undefined => {
     const { id, offset } = frame;
     const rect = { ...frame.rect, x: frame.rect.x + offset.x, y: frame.rect.y + offset.y };
     if (created(id)) {
-      const inner = layoutOutcome(tree, id, {
-        viewport: { w: rect.w, h: rect.h },
-        registry,
-        ...(natural ? { natural } : {}),
-        ...(drag ? { drag } : {}),
-        ...(inputs.pointer
-          ? {
-              pointer: {
-                x: inputs.pointer.x - rect.x,
-                y: inputs.pointer.y - rect.y,
-              },
-            }
-          : {}),
-        ...(preview
-          ? {
-              preview: {
-                insertId: preview.insertId,
-                cursor: { x: preview.cursor.x - rect.x, y: preview.cursor.y - rect.y },
-              },
-            }
-          : {}),
-      });
+      const inner = layoutOutcome(tree, id, createdContainerInputs(inputs, rect, measured));
+      declareChannelRects(inner);
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       isPreview = inner.isPreview ?? isPreview;
       if (isRowWrapper(id)) {
@@ -337,24 +349,27 @@ export function previewLayout(
           bottom: h > 0 ? rect.y + rect.h + h : 0,
         });
       }
+      const children = new Map<NodeId, PreviewPaint>();
+      let firstDepth: number | undefined;
+      let spreads = false;
       for (const [child, r] of inner.placements) {
-        place({ layout: inner, id: child, rect: { ...r, z: rect.z }, offset: rect }, [
+        const paint = place({ layout: inner, id: child, rect: r, offset: rect }, [
           ...ancestors,
           frame,
-        ]);
+        ])!;
+        firstDepth ??= paint.z;
+        spreads ||= paint.z !== firstDepth || paint.spreads;
+        children.set(child, paint);
       }
-      return;
+      return { z: frame.rect.z, rect, children, spreads };
     }
     const drawn = drawnAs(id)!;
     if (drawn !== id) trace('layout', `preview: survivor ${id} drawn as ${drawn}`);
+    rect.z = ancestors[0]?.rect.z ?? rect.z;
     placements.set(drawn, rect);
     for (const owner of [...ancestors, frame]) {
       const values = owner.layout.channels?.get(owner.id);
       if (!values) continue;
-      const defs = owner.layout.channelRects;
-      for (const def of defs ?? []) {
-        channelRects.set(JSON.stringify([def.x, def.y, def.w, def.h]), def);
-      }
       const projected = mapChannelRects(
         { ...owner.layout, channels: new Map([[owner.id, values]]) },
         (r) => projectSlotChannel(r, owner.rect, owner.offset, rect),
@@ -366,11 +381,28 @@ export function previewLayout(
     if (inset) sticky.set(drawn, insetWithinSlot(inset, slot.rect, rect));
     if (ancestors.length) {
       reach({ left: rect.x, top: rect.y, right: rect.x + rect.w, bottom: rect.y + rect.h });
+      return { z: frame.rect.z, rect, spreads: false };
     }
   };
-  for (const [id, rect] of result.placements)
-    place({ layout: result, id, rect, offset: { x: 0, y: 0 } });
+  let spreads = false;
+  for (const [id, rect] of result.placements) {
+    const paint = place({ layout: result, id, rect, offset: { x: 0, y: 0 } });
+    if (paint) {
+      spreads ||= paint.spreads;
+      wrapperPaint ??= new Map();
+      wrapperPaint.set(id, paint);
+    }
+  }
   if (dropsChild || (showsSplit && !placements.has(sourceId))) return undefined;
+  if (spreads && wrapperPaint) {
+    for (const [id, { z }] of result.placements) {
+      if (wrapperPaint.has(id)) continue;
+      const drawn = drawnAs(id);
+      const rect = drawn && placements.get(drawn);
+      if (rect) wrapperPaint.set(id, { z, rect, spreads: false });
+    }
+    reservePreviewDepths(tree, parentId, wrapperPaint);
+  }
   const keyed = <V>(map: ReadonlyMap<NodeId, V> | undefined) => {
     if (!map) return undefined;
     const out = new Map<NodeId, V>();
@@ -380,20 +412,21 @@ export function previewLayout(
     }
     return out;
   };
-  const out: LayoutResult<NodeId, unknown> = {
-    ...result,
-    placements,
-    affordances: result.affordances.flatMap((a) => {
-      const handle = handleAsDrawn(a, (id) =>
-        result.placements.has(id as NodeId)
-          ? drawnAs(id as NodeId)
-          : created(id as NodeId)
-            ? undefined
-            : id,
-      );
-      return handle ? [handle] : [];
-    }),
-  };
+  let live: Map<string, Affordance> | undefined;
+  const affordances: Affordance[] = [];
+  const drawHandleTarget = (id: string) =>
+    result.placements.has(id as NodeId)
+      ? drawnAs(id as NodeId)
+      : created(id as NodeId)
+        ? undefined
+        : id;
+  for (const candidate of result.affordances) {
+    const handle = handleAsDrawn(candidate, drawHandleTarget);
+    if (!handle) continue;
+    live ??= livePreviewHandles(store, inputs);
+    if (sameHandleTargets(handle, live.get(handle.id))) affordances.push(handle);
+  }
+  const out: LayoutResult<NodeId, unknown> = { ...result, placements, affordances };
   if (result.unplaced) {
     out.unplaced = result.unplaced.flatMap((id) => {
       const drawn = drawnAs(id);
@@ -418,6 +451,171 @@ export function previewLayout(
   return out;
 }
 
+interface PreviewPaint {
+  z: number;
+  rect: PlacedRect;
+  spreads: boolean;
+  children?: Map<NodeId, PreviewPaint>;
+}
+
+/** Each wrapper occupies a range inside its outer stacking order. Inner depth gaps
+ * do not consume outer z values, and equal depths keep the tree's child order. */
+function reservePreviewDepths(
+  tree: StoreView,
+  parentId: NodeId,
+  paint: ReadonlyMap<NodeId, PreviewPaint>,
+  base?: number,
+): number {
+  const ordered = tree
+    .getChildren(parentId)
+    .flatMap(({ id }) => {
+      const slot = paint.get(id);
+      return slot ? [{ id, slot }] : [];
+    })
+    .sort((a, b) => a.slot.z - b.slot.z);
+  let offset = 0;
+  let level = 0;
+  let previous = ordered[0]?.slot.z;
+  for (const { id, slot } of ordered) {
+    if (slot.z !== previous) level++;
+    previous = slot.z;
+    const z = (base === undefined ? slot.z : base + level) + offset;
+    if (slot.children) offset += reservePreviewDepths(tree, id, slot.children, z);
+    else slot.rect.z = z;
+  }
+  return level + offset;
+}
+
+type LiveHandles = ReturnType<typeof readLiveHandles>;
+const liveHandlesCache = new WeakMap<
+  object,
+  {
+    store: Store;
+    parentId: NodeId;
+    version: number;
+    locksSuspended: number;
+    options: OutcomeLayoutInputs;
+    handles: LiveHandles;
+  }
+>();
+
+function readLiveHandles(store: Store, inputs: PreviewPlacementInputs) {
+  return captureTrialInputs(store, () => {
+    const { parentId, viewport, registry, natural, includeChild, drag, pointer } = inputs;
+    const byId = new Map<string, Affordance>();
+    const tree = store.truth;
+    const parent = tree.getNode(parentId);
+    const container = parent?.container;
+    const strategy = container && registry.get(container.strategyId);
+    if (
+      !container ||
+      !strategy ||
+      parent.hints?.render === 'flow' ||
+      tree.isLocked(parentId, 'arrange')
+    )
+      return byId;
+    const options = strategyOptions(container.config);
+    const ctx = { natural, includeChild, drag, pointer, registry };
+    const row = layoutRow(tree, parentId, ctx, {
+      readNatural: (read) => readTrialSize(store, read),
+    });
+    const state = containerStateFor(tree, parentId, strategy, { items: row.items, options });
+    for (const handle of strategy.layout(
+      layoutInput(row, ctx, { container: viewport, options, state }),
+    ).affordances) {
+      // Dispatch takes the first affordance with this ID.
+      if (!byId.has(handle.id)) byId.set(handle.id, handle);
+    }
+    return byId;
+  });
+}
+
+function livePreviewHandles(store: Store, inputs: PreviewPlacementInputs): Map<string, Affordance> {
+  const { parentId, viewport, registry, natural, drag, pointer, includeChild, liveInputsKey } =
+    inputs;
+  // A callback filter or a caller-owned measurement map may change without a store write.
+  const key = includeChild ? undefined : (liveInputsKey ?? (natural ? undefined : inputs));
+  const { version, locksSuspended } = coreOf(store);
+  const cached = key && liveHandlesCache.get(key);
+  if (
+    cached?.store === store &&
+    cached.parentId === parentId &&
+    cached.version === version &&
+    cached.locksSuspended === locksSuspended &&
+    cached.options.registry === registry &&
+    cached.options.viewport.w === viewport.w &&
+    cached.options.viewport.h === viewport.h &&
+    cached.options.drag === drag &&
+    cached.options.pointer?.x === pointer?.x &&
+    cached.options.pointer?.y === pointer?.y &&
+    trialInputsCurrent(store, cached.handles.inputs)
+  )
+    return cached.handles.outcome;
+  const handles = readLiveHandles(store, inputs);
+  if (key)
+    liveHandlesCache.set(key, {
+      store,
+      parentId,
+      version,
+      locksSuspended,
+      options: {
+        registry,
+        viewport: { ...viewport },
+        ...(drag ? { drag } : {}),
+        ...(pointer ? { pointer: { ...pointer } } : {}),
+      },
+      handles,
+    });
+  return handles.outcome;
+}
+
+function sameHandleTargets(a: Affordance, b: Affordance | undefined): boolean {
+  const sameIds = (left: readonly string[] | undefined, right: readonly string[] | undefined) =>
+    left === right || (left?.length === right?.length && left?.every((id, i) => id === right?.[i]));
+  return (
+    b !== undefined &&
+    a.kind === b.kind &&
+    a.childId === b.childId &&
+    sameIds(a.affects, b.affects) === true &&
+    sameIds(a.resizeParticipants, b.resizeParticipants) === true &&
+    a.bury?.atMin === b.bury?.atMin &&
+    a.bury?.atMax === b.bury?.atMax &&
+    a.reveal?.id === b.reveal?.id
+  );
+}
+
+/** The same inputs a new wrapper's host receives in its own layout box. */
+function createdContainerInputs(
+  { registry, drag, pointer, preview }: OutcomeLayoutInputs,
+  { x, y, w, h }: PlacedRect,
+  natural: OutcomeLayoutInputs['natural'],
+): OutcomeLayoutInputs {
+  const localX = pointer && pointer.x - x;
+  const localY = pointer && pointer.y - y;
+  const inside =
+    localX !== undefined &&
+    localY !== undefined &&
+    localX >= 0 &&
+    localX < w &&
+    localY >= 0 &&
+    localY < h;
+  return {
+    viewport: { w, h },
+    registry,
+    ...(natural ? { natural } : {}),
+    ...(drag ? { drag } : {}),
+    ...(inside ? { pointer: { x: localX, y: localY } } : {}),
+    ...(preview
+      ? {
+          preview: {
+            insertId: preview.insertId,
+            cursor: { x: preview.cursor.x - x, y: preview.cursor.y - y },
+          },
+        }
+      : {}),
+  };
+}
+
 function projectSlotChannel(
   channel: PlacedRect,
   slot: PlacedRect,
@@ -427,6 +625,13 @@ function projectSlotChannel(
   const projected = { ...channel, x: channel.x + offset.x, y: channel.y + offset.y };
   // A channel spanning the body follows its edges. Independent geometry,
   // including the tab band outside the body, keeps its local extent.
+  if (
+    channel.x + channel.w <= slot.x ||
+    slot.x + slot.w <= channel.x ||
+    channel.y + channel.h <= slot.y ||
+    slot.y + slot.h <= channel.y
+  )
+    return projected;
   for (const [axis, extent] of [
     ['x', 'w'],
     ['y', 'h'],
@@ -459,35 +664,60 @@ function handleAsDrawn(
   drawn: (id: string) => string | undefined,
 ): Affordance | undefined {
   const ids = (list: readonly string[] | undefined) => {
-    const out = list?.map(drawn);
-    return out?.some((id) => id === undefined) ? null : (out as string[] | undefined);
+    if (!list) return undefined;
+    let out: string[] | undefined;
+    for (let i = 0; i < list.length; i++) {
+      const id = list[i]!;
+      const projected = drawn(id);
+      if (projected === undefined) return null;
+      if (projected !== id) out ??= list.slice(0, i);
+      out?.push(projected);
+    }
+    return out ?? list;
   };
   const childId = a.childId === undefined ? undefined : drawn(a.childId);
   const affects = ids(a.affects);
   const participants = ids(a.resizeParticipants);
+  const reveal = a.reveal && drawn(a.reveal.id);
   const atMin = a.bury?.atMin === undefined ? undefined : drawn(a.bury.atMin);
   const atMax = a.bury?.atMax === undefined ? undefined : drawn(a.bury.atMax);
   if (
     childId !== a.childId ||
     affects === null ||
+    (a.reveal !== undefined && reveal === undefined) ||
     participants === null ||
     (a.bury?.atMin !== undefined && atMin === undefined) ||
     (a.bury?.atMax !== undefined && atMax === undefined)
   )
     return undefined;
-  return {
-    ...a,
-    ...(childId !== undefined ? { childId } : {}),
-    ...(affects ? { affects } : {}),
-    ...(participants ? { resizeParticipants: participants } : {}),
-    ...(a.bury
-      ? {
-          bury: {
-            ...a.bury,
-            ...(atMin !== undefined ? { atMin } : {}),
-            ...(atMax !== undefined ? { atMax } : {}),
-          },
-        }
-      : {}),
-  };
+  if (
+    a.affects === affects &&
+    a.resizeParticipants === participants &&
+    reveal === a.reveal?.id &&
+    atMin === a.bury?.atMin &&
+    atMax === a.bury?.atMax
+  )
+    return a;
+  // Copy descriptors so a seam's reach is still computed only when read.
+  return Object.defineProperties(
+    {},
+    {
+      ...Object.getOwnPropertyDescriptors(a),
+      ...Object.getOwnPropertyDescriptors({
+        ...(childId !== undefined ? { childId } : {}),
+        ...(a.reveal && reveal !== undefined ? { reveal: { ...a.reveal, id: reveal } } : {}),
+        ...(affects ? { affects } : {}),
+        ...(participants ? { resizeParticipants: participants } : {}),
+        ...(a.bury
+          ? {
+              bury: {
+                ...a.bury,
+                ...(atMin !== undefined ? { atMin } : {}),
+                ...(atMax !== undefined ? { atMax } : {}),
+              },
+            }
+          : {}),
+      }),
+    },
+  ) as Affordance;
 }

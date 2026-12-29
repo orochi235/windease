@@ -159,3 +159,35 @@ test('an authored margin that changes while zoomed is the one kept', async ({ pa
   await zoomTo(page, 1);
   await expect(box).toHaveCSS('margin', '20px');
 });
+
+test('switches zoom rendering modes without losing tiles or the scale', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  await zoomTo(page, 0.75);
+  await page.getByTestId('addon-control').click();
+  const preset = page.locator('input#preset');
+  const fixed = page.locator('[data-zoom-case="fixed"]');
+  const tiles = ['a', 'b'].map((id) => fixed.locator(`[data-node="zoom-fixed-${id}"]`).first());
+  for (const tile of tiles) await expect(tile).toBeVisible();
+  await preset.check();
+  await expect(fixed.locator('.windease-zone')).toHaveCount(1);
+  for (const tile of tiles) await expect(tile).toBeVisible();
+  await preset.uncheck();
+  await expect(fixed.locator('.windease-zone')).toHaveCount(0);
+  for (const tile of tiles) await expect(tile).toBeVisible();
+  await expect(page.locator('input[type="range"]')).toHaveValue('0.75');
+});
+
+test('preset chrome matches across the zoom shadow boundary', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers&arg-preset=true');
+  const chrome = (id: string) =>
+    page.locator(`[data-zoom-case="${id}"] .windease-zone`).evaluate((zone) => ({
+      overflow: getComputedStyle(zone).overflow,
+      panels: Array.from(zone.querySelectorAll<HTMLElement>('.windease-panel'), (pane) => ({
+        width: pane.offsetWidth,
+        height: pane.offsetHeight,
+      })),
+    }));
+  const ordinary = await chrome('wide-percent');
+  expect(ordinary.panels).toHaveLength(2);
+  await expect.poll(() => chrome('shadow')).toEqual(ordinary);
+});

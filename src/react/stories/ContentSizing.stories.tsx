@@ -4,6 +4,7 @@ import type { Story } from '@ladle/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   type Node,
   type NodeId,
@@ -40,6 +41,7 @@ function makeDock(): Store {
       id: DOCK,
     }),
   );
+  s.showNode(DOCK);
   for (const [id, _] of Object.entries(ROWS)) {
     const nid = asNodeId(id);
     s.registerNode(
@@ -238,6 +240,7 @@ function makeNoteRow(): Store {
       id: NOTE_ROW,
     }),
   );
+  s.showNode(NOTE_ROW);
   s.registerNode(
     createNode({
       kind: 'note',
@@ -351,6 +354,7 @@ export const WithheldCard: Story = () => {
         container: { strategyId: 'shelf', config: { overflowMode: 'unplaced' } },
       }),
     );
+    s.showNode(HAND);
     for (const [name, w] of [
       ['small', 80],
       ['large', 400],
@@ -435,5 +439,71 @@ export const TurnedPanel: Story = () => {
         </Zone>
       </StrategyRegistryProvider>
     </Provider>
+  );
+};
+
+const intrinsicChanges = ['attribute', 'detached', 'query', 'shadow'] as const;
+type IntrinsicChange = (typeof intrinsicChanges)[number];
+
+function IntrinsicWidthCase({ change }: { change: IntrinsicChange }) {
+  const parent = useRef<HTMLDivElement>(null);
+  const sibling = useRef<HTMLDivElement>(null);
+  const text = useRef<Text | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const slot = parent.current!;
+    const host = new ContainerHost(new Store(), asNodeId('parent'), new Map());
+    const id = asNodeId('measured');
+    const measure = document.createElement('div');
+    measure.className = 'intrinsic-test-measure';
+    const line = document.createTextNode('short');
+    text.current = line;
+    if (change === 'shadow') measure.attachShadow({ mode: 'open' }).append(line);
+    else measure.append(line);
+    if (change !== 'detached') slot.append(measure);
+    host.layout();
+    host.subscribe(() => {
+      host.layout();
+      setWidth(host.naturalSize(id)?.w ?? 0);
+    });
+    host.observeNatural(id, measure, undefined, { width: 'max-content' });
+    if (change === 'detached') slot.append(measure);
+    return () => {
+      host.destroy();
+      measure.remove();
+    };
+  }, [change]);
+  const widen = () => {
+    if (change === 'query') sibling.current!.style.width = '0px';
+    else if (change === 'shadow') text.current!.data = 'much longer text';
+    else if (change === 'detached') parent.current!.classList.add('intrinsic-test-wide');
+    else parent.current!.setAttribute('data-wide', '');
+  };
+  return (
+    <section data-intrinsic={change}>
+      <div style={{ display: 'flex', width: 300 }}>
+        <div ref={parent} style={{ containerType: 'inline-size', flex: 1 }} />
+        <div ref={sibling} style={{ flex: 'none', width: 100 }} />
+      </div>
+      <output>{width}</output>
+      <button type="button" onClick={widen}>
+        Widen text
+      </button>
+    </section>
+  );
+}
+
+export const IntrinsicWidthObservation: Story = () => {
+  const selected = new URLSearchParams(window.location.search).get('change');
+  const change = intrinsicChanges.find((value) => value === selected) ?? 'attribute';
+  return (
+    <>
+      <style>{`
+      .intrinsic-test-measure { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }
+      [data-wide] .intrinsic-test-measure, .intrinsic-test-wide .intrinsic-test-measure { letter-spacing: 8px }
+      @container (min-width: 250px) { .intrinsic-test-measure { letter-spacing: 8px } }
+    `}</style>
+      <IntrinsicWidthCase change={change} />
+    </>
   );
 };

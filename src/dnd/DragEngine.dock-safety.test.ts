@@ -14,6 +14,7 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { effectiveStackActive } from '../store/fallback.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { DragEngine } from './DragEngine/index.js';
+import type { DropIntent } from './dropIntent.js';
 
 const desktopId = asNodeId('desktop');
 const stackId = asNodeId('stack');
@@ -92,6 +93,114 @@ describe('DragEngine — dock and controlled release', () => {
       expect(store.getContainerView(stackId)?.childOrder).toEqual([first, pane]);
     },
   );
+
+  /** `pane` floats in `desktop` with a position; `stack` is drawn by `strategy` and tears. */
+  function layered(
+    strategy: ReturnType<typeof floatingStrategy> | ReturnType<typeof desktopStrategy>,
+    wrap?: object,
+  ) {
+    const store = new Store();
+    const desktop = desktopStrategy();
+    const strategies: Record<string, unknown> = {
+      desktop,
+      strip: stripStrategy,
+      layered: strategy,
+    };
+    const drop = wrap ? { drop: { split: true, wrap } } : {};
+    const add = (id: NodeId, extra: object) => {
+      store.registerNode(createNode({ id, ...extra }));
+      store.showNode(id);
+    };
+    add(desktopId, { container: { strategyId: 'desktop', config: {} } });
+    add(stackId, {
+      container: wrap
+        ? { strategyId: 'strip', config: drop }
+        : { strategyId: 'layered', config: { tear: 'float' } },
+    });
+    add(pane, { parentId: desktopId, placement: { x: 12, y: 34 } });
+    add(first, { parentId: stackId, placement: { icon: true } });
+    add(second, { parentId: stackId, placement: { icon: true } });
+    const engine = new DragEngine(store, { getStrategy: (id) => strategies[id] as never });
+    const dropOn = (intent: DropIntent) => {
+      engine.addDropTarget(stackId, { bounds: () => bounds, getDropIntent: () => intent });
+      startDock(engine);
+      engine.drop();
+    };
+    return { store, drop: dropOn };
+  }
+
+  const drops: Record<string, DropIntent> = {
+    insert: { kind: 'insert', index: 1 },
+    stack: { kind: 'stack', ontoId: first },
+    split: { kind: 'split', ontoId: first, axis: 'x', edge: 'end' },
+  };
+  const wrapIn = { strategyId: 'layered', config: { tear: 'float' } };
+
+  it.each(['insert', 'stack', 'split'])(
+    'keeps the place of a window %s drops into a desktop',
+    (kind) => {
+      // The desktop hands its inner stack icons alone, so the window never becomes a tab.
+      const strategy = desktopStrategy(stackStrategy);
+      const { store, drop } = layered(strategy, kind === 'split' ? wrapIn : undefined);
+      drop(drops[kind]!);
+      expect(store.truth.getParent(pane)?.container?.strategyId).toBe('layered');
+      expect(store.getPlacement(pane)).toMatchObject({ x: 12, y: 34 });
+    },
+  );
+
+  it.each(['insert', 'stack', 'split'])(
+    'docks a window %s drops among tabs that take it',
+    (kind) => {
+      const strategy = floatingStrategy(stackStrategy);
+      const { store, drop } = layered(strategy, kind === 'split' ? wrapIn : undefined);
+      drop(drops[kind]!);
+      expect(store.truth.getParent(pane)?.container?.strategyId).toBe('layered');
+      expect(store.getPlacement(pane)).not.toHaveProperty('x');
+    },
+  );
+
+  it.each([true, false])(
+    'drops a pane on a seam of its own tab strip (floating: %s)',
+    (floating) => {
+      const { store, drop } = layered(floatingStrategy(stackStrategy));
+      store.moveNode(pane, stackId);
+      store.patchPlacement(pane, { floating: floating || undefined });
+      store.updateContainerConfig(stackId, { activeId: first });
+      drop(drops.insert!);
+      expect(store.getContainerView(stackId)?.childOrder).toEqual([first, pane, second]);
+      expect(store.getPlacement(pane).floating).toBeUndefined();
+      // A tab that only moved keeps what its placement held, and the strip its selection.
+      expect(store.getPlacement(pane).x).toBe(12);
+      expect(store.getContainerView(stackId)?.config).toMatchObject({
+        activeId: floating ? pane : first,
+      });
+    },
+  );
+
+  it.each([true, false])('makes a new stack that takes the window as a tab (%s)', (takes) => {
+    const strategy = takes ? floatingStrategy(stackStrategy) : desktopStrategy(stackStrategy);
+    const store = new Store({ strategies: new Map([['stack', strategy as never]]) });
+    for (const [id, placement] of [
+      [first, {}],
+      [pane, { x: 12, y: 34 }],
+    ] as const) {
+      const root = asNodeId(`${id}-root`);
+      const strategyId = id === pane ? 'desktop' : 'strip';
+      store.registerNode(createNode({ id: root, container: { strategyId, config: {} } }));
+      store.registerNode(createNode({ id, parentId: root, placement }));
+      store.showNode(id);
+    }
+    const engine = new DragEngine(store, { stackConfig: { tear: 'float' } });
+    engine.addDropTarget(asNodeId('first-root'), {
+      bounds: () => bounds,
+      getDropIntent: () => ({ kind: 'stack', ontoId: first }),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 100);
+    engine.drop();
+    expect(store.truth.getParent(pane)?.id).toBe(store.truth.getParent(first)?.id);
+    expect(store.getPlacement(pane)).toEqual(takes ? {} : { x: 12, y: 34 });
+  });
 
   it('refreshes a wrap trial when its floating incumbent is measured at a new size', () => {
     const store = new Store();

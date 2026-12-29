@@ -21,7 +21,7 @@ import {
   type ContainerLayout as HostLayout,
   type HostPreview,
   IDENTITY_VIEW,
-  type LayoutCell,
+  type LayoutDropCell,
   type LayoutEvent,
   type MutateOptions,
   type NaturalOptions,
@@ -99,7 +99,7 @@ export interface ContainerLayout extends HostLayout {
   ) => void;
   /** The empty cell under a layout-pixel point, for a drop to a cell. See
    *  `ContainerHost.cellAt`. */
-  cellAt: (point: { x: number; y: number }, sourceId?: NodeId) => LayoutCell | null | undefined;
+  cellAt: (point: { x: number; y: number }, sourceId?: NodeId) => LayoutDropCell | null | undefined;
   /**
    * Track `el`'s scroll offset for this container. Returns a teardown. See
    * `ContainerHost.observeScroll` — `el` is the element that actually scrolls,

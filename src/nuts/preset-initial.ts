@@ -13,6 +13,7 @@ import { placeRespectingPins } from '../pinning.js';
 import { reconcileContainerState, reconcilePinned } from '../reconcile.js';
 import { strategyOptions } from '../same-config.js';
 import { chosenChild, ENTERABLE, firstRefused } from '../showing.js';
+import { strategyInstallation } from '../store/container.js';
 import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { runTrial } from '../store/trial.js';
@@ -185,19 +186,30 @@ export function loadPresetNodes(
     return createPresetNode(node, parentId, placement);
   });
   const lifecycles = new Map(built.map(({ id, lifecycle }) => [id, lifecycle]));
+  const installations = new Map<NodeId, ReturnType<typeof strategyInstallation>>();
   const live = (id: NodeId) => {
     const node = store.truth.getNode(id);
-    return node && node.lifecycle === lifecycles.get(id) ? node : undefined;
+    return node?.lifecycle === lifecycles.get(id) && node?.lifecycle.state !== 'destroyed'
+      ? node
+      : undefined;
   };
-  const setState = ({ id, strategy, state }: PresetNode) => {
+  const setState = ({ id, state }: PresetNode) => {
+    if (state === undefined) return;
     const nodeId = asNodeId(id);
-    if (state === undefined || live(nodeId)?.container?.strategyId !== strategy) return;
+    const node = live(nodeId);
+    const original = installations.get(nodeId);
+    if (!node?.container || !original) return;
+    const [, containerToken, strategyToken] = strategyInstallation(node.lifecycle);
+    if (original[1] !== containerToken || original[2] !== strategyToken) return;
     if (load === 'declared') reconcileContainerState(store, nodeId, state);
     else store.setContainerState(nodeId, state, { force: true });
   };
   for (const [at, node] of built.entries()) {
     const parentId = node.membership?.parentId;
     if (parentId !== undefined && !live(parentId)?.container) continue;
+    if (entries[at]!.node.state !== undefined) {
+      installations.set(node.id, strategyInstallation(node.lifecycle));
+    }
     store.registerNode(node);
     const registered = strategies && live(node.id);
     const strategy = registered && containerStrategy(store, registered, { supplied: strategies });

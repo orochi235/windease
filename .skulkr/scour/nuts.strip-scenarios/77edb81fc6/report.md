@@ -1,11 +1,11 @@
 # nuts.strip-scenarios: saturation
 
-Repeated blind reviews of the area `nuts.strip-scenarios` (15 files, 990 lines) at the frozen commit
+Repeated blind reviews of the area `nuts.strip-scenarios` (16 files, 990 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D26 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr scour report nuts.strip-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D35 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr ledger report nuts.strip-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -33,6 +33,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  16 | codex  |        3 |   2 |       28 |  13 |   5 |       43.8 |   15.8 |    22.1% | $0.39 |    $0.21 |     2.1 |
 |  17 | codex  |        3 |   2 |       30 |  15 |   5 |       51.2 |   21.2 |    24.4% | $0.34 |    $0.21 |     1.6 |
 |  18 | codex  |        3 |   1 |       31 |  16 |   5 |       55.2 |   24.2 |    24.9% | $0.31 |    $0.21 |     1.2 |
+|  19 | codex  |        2 |   2 |       33 |  18 |   5 |       63.7 |   30.7 |    27.3% | $0.29 |    $0.21 |     1.2 |
+|  20 | codex  |        2 |   0 |       33 |  16 |   7 |       50.4 |   17.4 |    23.2% | $0.36 |    $0.22 |     1.7 |
+|  21 | codex  |        3 |   2 |       35 |  18 |   6 |       60.7 |   25.7 |    25.2% | $0.38 |    $0.22 |     1.7 |
+|  22 | codex  |        3 |   1 |       36 |  19 |   5 |       70.5 |   34.5 |    25.7% | $0.35 |    $0.22 |     1.4 |
+|  23 | codex  |        2 |   0 |       36 |  19 |   5 |       70.5 |   34.5 |    25.1% | $0.32 |    $0.23 |     1.2 |
+|  24 | codex  |        4 |   1 |       37 |  19 |   6 |       65.8 |   28.8 |    23.7% | $0.34 |    $0.23 |     2.1 |
 
 ## Estimates
 
@@ -41,8 +47,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        9 |       26.5 |   17.5 |    38.6% |       – |
-| all sources | Chao2     |        21 |       34 |       18.0 |   30.9 |    26.1% |       – |
+| codex       | Chao2     |         6 |        6 |        7.3 |    1.3 |    16.5% |       – |
+| all sources | Chao2     |        27 |       40 |       24.0 |   35.4 |    24.8% |       – |
 
 ## Defects
 
@@ -84,3 +90,9 @@ Each source's column counts the occasions that found the defect.
 | D32 | The acme layout box is visually clipped out of the collapsed windows                                                      | src/nuts/strip-scenarios/presets/acme.ts:26 (ACME_CSS)                                                               |    17 |     1 | low      |
 | D33 | The Obsidian note loses its entire content width at the allowed resize floor                                              | src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)                                                        |    17 |     1 | low      |
 | D34 | Obsidian's 700px readable-line cap includes the note's padding, leaving only 636px for the note's content                 | src/nuts/strip-scenarios/presets/obsidian.ts:9 (OBSIDIAN_CSS)                                                        |    18 |     1 | low      |
+| D35 | Acme dividers lose their keyboard focus indicator                                                                         | src/nuts/strip-scenarios/presets/acme.ts:18 (ACME_CSS)                                                               |    19 |     6 | medium   |
+| D36 | Merging a zoomed Blender split silently exits zoom                                                                        | src/nuts/strip-scenarios/presets/blender-merge.ts:37 (settleSplit)                                                   |    19 |     5 | medium   |
+| D37 | Flattening a Blender split drops its fixed extent                                                                         | src/nuts/strip-scenarios/presets/blender-merge.ts:48 (flatten)                                                       |    21 |     1 | medium   |
+| D38 | Acme's clipped resize targets still overlap beside one-pixel windows                                                      | src/nuts/strip-scenarios/presets/acme.ts:18 (ACME_CSS)                                                               |    21 |     2 | low      |
+| D39 | The 40-pane tmux demo never marks a zoomed window in its status line                                                      | src/nuts/strip-scenarios/presets/tmux.ts:10 (TMUX_CSS)                                                               |    22 |     1 | low      |
+| D40 | A Blender split with no surviving editors is left in the layout instead of being removed                                  | src/nuts/strip-scenarios/presets/blender-merge.ts:30 (settleSplit)                                                   |    24 |     1 | low      |

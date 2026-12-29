@@ -731,6 +731,35 @@ describe('desktop gesture placement', () => {
     },
   );
 
+  it('hands off an atomic title drag after placement observers install its owner', () => {
+    const { strategy } = harness();
+    const store = desktop({ drag: true }, [{ id: 'a' }, { id: 'b' }]);
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    store.setLock(b, { move: true });
+    const host = new ContainerHost(store, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    host.layout();
+    const commit = vi.fn();
+    store.events.on('node.placementChanged', ({ id }) => {
+      if (id === a) host.registerPlacementControl(a, commit);
+    });
+    store.events.on('node.metaChanged', () => {
+      host.dispatchAffordance({
+        affordanceId: 'desktop:drag:a',
+        kind: 'drag',
+        payload: { dx: 10 },
+      });
+    });
+    store.setMeta(a, { title: 'drag' });
+    expect(store.getPlacement(b)).toMatchObject({ x: 24, y: 24 });
+    expect(commit).toHaveBeenCalledWith(expect.objectContaining({ x: 10, y: 0 }), {
+      affordanceId: 'desktop:drag:a',
+      parentId: Z,
+    });
+    host.destroy();
+  });
+
   it('accumulates incremental title drags and edge resizes before publication', () => {
     const { strategy } = harness();
     const s = desktop(
@@ -2370,7 +2399,7 @@ it('preserves the pressed title fraction on successive moves after unzooming', (
           point: { x: 100, y },
           grabOffset: { x: -100, y: 7 },
           grabRatio: { x: 0.25, y: 0.06 },
-          handleGrabRatio: { x: 0.25, y: 18 / 22 },
+          handleGrabRatioY: 18 / 22,
         },
       },
       affordance: affordance(s, id),

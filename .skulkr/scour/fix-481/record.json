@@ -1,0 +1,410 @@
+{
+ "run": 481,
+ "areas": [
+  {
+   "area": "nuts.overlap-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5955b1dc00860e78b25f3805a937fac6733184e0",
+     "defects": [
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/macos-unplugged.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/gimp.ts",
+        "src/nuts/overlap-scenarios/presets/twm.ts",
+        "src/nuts/overlap-scenarios/presets/win31.ts",
+        "src/nuts/overlap-scenarios/presets/xp-cascade.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/xp-cascade.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.exotic.test.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx",
+        "src/layout/desktop.exotic.test.ts",
+        "src/layout/desktop/layout.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] Raised Xcode blocks recovered title bars (scour) | fixed d5d347a9",
+       "sha": "d5d347a9"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] Fitted desktops let windows be dragged out of reach (scour) | fixed d5d347a9",
+       "sha": "d5d347a9"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Dragging one XP window shifts the cascade (scour) | fixed 41180731",
+       "sha": "41180731"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Zero-size floating fixture exercises one corner (scour) | fixed f3f5d35f",
+       "sha": "f3f5d35f"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] twm terminals open over the icon manager (scour) | fixed 8597223c",
+       "sha": "8597223c"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour481-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 35,
+      "testFiles": {
+       "failed": 0,
+       "passed": 248,
+       "total": 248
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.7303723095238096,
+     "minutes": 6.656880952380953
+    }
+   ]
+  },
+  {
+   "area": "nuts.grid-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5955b1dc00860e78b25f3805a937fac6733184e0",
+     "defects": [
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts",
+        "src/react/stories/ExoticGrid.stories.tsx",
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] A one-cell widget joins icon reordering (scour) | fixed ecda4d8f",
+       "sha": "ecda4d8f"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Pixel reorder follows stale child order after a cell move (scour) | fixed 0f3415ff",
+       "sha": "0f3415ff"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] A hidden icon shifts the Pixel drop seam (scour) | fixed 0f3415ff",
+       "sha": "0f3415ff"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour481-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 35,
+      "testFiles": {
+       "failed": 0,
+       "passed": 248,
+       "total": 248
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.43822338571428565,
+     "minutes": 3.994128571428571
+    }
+   ]
+  },
+  {
+   "area": "nuts.pack-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5955b1dc00860e78b25f3805a937fac6733184e0",
+     "defects": [
+      {
+       "id": "D20",
+       "recurrent": true,
+       "files": [
+        "src/nuts/pack-scenarios/strategies.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/strategies.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/heavy.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": true,
+       "files": [
+        "src/layout/pack.exotic.test.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": true,
+       "files": [
+        "src/nuts/pack-scenarios/presets/cargo.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/feeds.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Strategy switches retain outgoing saved state (scour) | fixed 1cf7abf7",
+       "sha": "1cf7abf7"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Strategy switches retain invalid destination config values (scour) | fixed 1cf7abf7",
+       "sha": "1cf7abf7"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Pack item count includes hidden children (scour) | fixed 2cbc4fee",
+       "sha": "2cbc4fee"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] Thumbnail fixture overstates its timing check (scour) | fixed 654a461b",
+       "sha": "654a461b"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] Atlas density omits the placed-bounds denominator (scour) | fixed 31770264",
+       "sha": "31770264"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] Van description misstates the seven-box result (scour) | fixed 42194d54",
+       "sha": "42194d54"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Pinterest description overlooks spotlight overflow (scour) | fixed 64c366e2",
+       "sha": "64c366e2"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour481-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 35,
+      "testFiles": {
+       "failed": 0,
+       "passed": 248,
+       "total": 248
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.0225212333333333,
+     "minutes": 9.319633333333332
+    }
+   ]
+  },
+  {
+   "area": "nuts.preset-strip",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5955b1dc00860e78b25f3805a937fac6733184e0",
+     "defects": [
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset-initial.ts",
+        "src/react/stories/presetCode.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] Preset root type accepts parent-relative placement (scour) | fixed 7232e4f6",
+       "sha": "7232e4f6"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] Destroyed registrations pass the loader’s live check (scour) | fixed bbde82c2",
+       "sha": "bbde82c2"
+      },
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "[D59] Replacement containers inherit outgoing saved state (scour) | fixed bbde82c2",
+       "sha": "bbde82c2"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "[D55] Stack Properties reports the displayed tab as the saved selection (scour) | fixed d2367a30",
+       "sha": "d2367a30"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Properties merges distinct fractional values (scour) | fixed 83bd5b6d",
+       "sha": "83bd5b6d"
+      },
+      {
+       "id": "D53",
+       "verdict": "not a defect",
+       "line": "[D53] Initial focus can target a grid pane withheld by layout (scour) | not a defect (no longer applies). `cols` takes precedence over `rows`, so the reported configuration draws the second pane. A throwaway test confirmed that `maxRows: 1` withholds it and the current loader rejects initial focus before registering any nodes.",
+       "sha": null
+      }
+     ],
+     "commits": 22,
+     "branch": "scour481-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 35,
+      "testFiles": {
+       "failed": 0,
+       "passed": 248,
+       "total": 248
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.8764467714285713,
+     "minutes": 7.988257142857142
+    }
+   ]
+  }
+ ],
+ "commit": "5955b1dc00860e78b25f3805a937fac6733184e0",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T06:51:27.028Z"
+}

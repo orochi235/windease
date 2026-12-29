@@ -10,16 +10,16 @@ export function pinterestFeed(): Preset {
     rand(150, 700) + 50,
     `pin ${i + 1}`,
   ]);
-  boxes.splice(9, 0, [1200, 320, 'shopping spotlight (full bleed)']);
+  boxes.splice(9, 0, [1200, 320, 'shopping spotlight']);
   return packPreset({
     id: 'pinterest-home-feed',
     css: PINTEREST_CSS,
     source:
-      'Pinterest home feed at 1020px: 236px pins, 16px gutter, with a full-bleed shopping module',
+      'Pinterest home feed at 1020px: 236px pins, 16px gutter, with an oversized shopping module',
     stress:
-      'one module wider than the whole feed: masonry must clamp its span to the column count and start it at x 0',
+      'one module wider than the whole feed: masonry must clamp its span to the column count and start it at x 0, leaving 180px of horizontal overflow',
     description:
-      "Pinterest's home feed is a masonry layout: fixed-width columns of pins (images with a short caption below), each pin as tall as its image needs, with each new pin going into whichever column is currently shortest. The columns sit centered in the page, and more pins load as the user scrolls. Partway down, a shopping module runs across the whole feed.",
+      "Pinterest's home feed is a masonry layout: fixed-width columns of pins (images with a short caption below), each pin as tall as its image needs, with each new pin going into whichever column is currently shortest. The columns sit centered in the page, and more pins load as the user scrolls. Partway down, a shopping module spans all four columns and extends beyond the feed edge.",
     viewport: { w: 1020, h: 900 },
     strategy: 'column',
     config: { columnWidth: 236, gap: 16, justify: 'center' },

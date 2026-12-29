@@ -44,6 +44,14 @@ async function dropOn(
 }
 
 test.describe('drop on edge', () => {
+  test('split targets fit in a 320px viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openStory(page, `${STORY}&mode=preview`);
+    await expect(pane(page, 'c')).toBeInViewport({ ratio: 1 });
+    await dropOn(page, 'a', 'c', 0.5, 0.08);
+    await expect(readout(page)).toHaveText(/workbench:b,.*:a,c/);
+  });
+
   test('only the header starts a pane drag', async ({ page }) => {
     await openStory(page, STORY);
     const body = pane(page, 'a').getByText('Drop on the top or bottom edge to split.');

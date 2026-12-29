@@ -131,7 +131,10 @@ function Board({
   onMoved: () => void;
 }) {
   const store = useStore();
-  const [error, setError] = useState('');
+  const [failure, setFailure] = useState<{ picked: ReadonlySet<string>; message: string } | null>(
+    null,
+  );
+  const error = failure?.picked === picked ? failure.message : null;
   const chrome: ChromeMap = useMemo(() => {
     const map: ChromeMap = {
       zone: ({ node }) => (
@@ -153,13 +156,15 @@ function Board({
     return map;
   }, [picked, selectionFixed, onToggle]);
 
+  const canMove = store.getChildren(SRC).some(({ id }) => picked.has(id));
+
   const run = () => {
     const ids = store
       .getChildren(ROOT)
       .flatMap((node) => (node.container ? store.getChildren(node.id) : [node]))
       .map((node) => node.id)
       .filter((id) => picked.has(id));
-    setError('');
+    setFailure(null);
     try {
       if (batch) {
         store.moveNodes(ids, DST, 0);
@@ -170,7 +175,7 @@ function Board({
       }
       onMoved();
     } catch (e) {
-      setError(e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+      setFailure({ picked, message: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
     }
   };
 
@@ -187,7 +192,7 @@ function Board({
         <button
           type="button"
           data-testid={`move-${batch ? 'batch' : 'loop'}`}
-          disabled={moved || picked.size === 0}
+          disabled={moved || !canMove}
           onClick={run}
         >
           Move selection to the top of Dock
@@ -195,7 +200,7 @@ function Board({
       </div>
       <Order parentId={SRC} label="src" />
       <Order parentId={DST} label="dock" />
-      {error === '' ? null : (
+      {error === null ? null : (
         <p className="pol-readout" data-testid={`error-${batch ? 'batch' : 'loop'}`}>
           <code>{error}</code>
         </p>

@@ -19,6 +19,8 @@ export interface DropSite {
   readonly outerId: NodeId | undefined;
   /** The source's parent before the drop, where its natural size is measured. */
   readonly sourceParentId: NodeId;
+  /** The source's kind before a landing hook can change it. */
+  readonly sourceKind: string | undefined;
   /** The source already sits in the target. */
   readonly withinParent: boolean;
   /** The drop wraps the onto-child in a new group. */
@@ -163,12 +165,7 @@ export function siteFor(
     const from =
       intent?.kind === 'split'
         ? splitDockingFrom(world, draggingId, targetId)
-        : dockingFromFor(
-            world,
-            draggingId,
-            targetId,
-            newStack ? 'newStack' : intent?.kind === 'stack' ? 'stack' : 'insert',
-          );
+        : dockingFromFor(world, draggingId, targetId, newStack ? 'newStack' : undefined);
     if (from && orderControls.has(parentId)) {
       traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
       return undefined;
@@ -189,6 +186,7 @@ export function siteFor(
     hoveredId,
     outerId: target.membership?.parentId,
     sourceParentId: parentId,
+    sourceKind: source?.kind,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
     originalStrategy: dropStrategyAt(world, target),

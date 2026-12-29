@@ -78,14 +78,14 @@ export const RecedingRow: Story = () => {
         </button>
         <button
           type="button"
-          disabled={count >= MAX_CARDS}
+          aria-disabled={count >= MAX_CARDS}
           onClick={() => setCount((c) => Math.min(MAX_CARDS, c + 1))}
         >
           add card
         </button>
         <button
           type="button"
-          disabled={count <= MIN_CARDS}
+          aria-disabled={count <= MIN_CARDS}
           onClick={() => setCount((c) => Math.max(MIN_CARDS, c - 1))}
         >
           remove card

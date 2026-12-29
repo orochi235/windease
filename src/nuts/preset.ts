@@ -66,6 +66,8 @@ export interface PanePresetNode extends PresetFields {
 }
 
 export type PresetNode = ContainerPresetNode | PanePresetNode;
+/** A preset root has no parent to supply placement. */
+export type RootPresetNode = PresetNode & { placement?: never };
 export type PresetItemTemplate = Omit<PresetFields, 'id'> &
   PresetContainerFields & { strategy?: string };
 export type PresetDataChild =
@@ -125,7 +127,7 @@ export interface Preset {
   description: string;
   viewport: Size;
   /** What the product's layout engine decides, whatever the content: strategies, config, floors, pins, spans, locks, state. */
-  mechanics: PresetNode;
+  mechanics: RootPresetNode;
   /** What the content decides: titles, content-driven sizes, and the children a content container holds. */
   data?: PresetData;
 }
@@ -429,16 +431,14 @@ export function presetProperties(preset: Preset): PresetProperty[] {
   return rows;
 }
 
-/** `node`'s config with the active tab loading leaves it, whether declared or chosen by a fallback. */
+/** The config a loaded container stores, including any stack fallback. */
 function loadedConfig(node: PresetNode): Record<string, unknown> {
-  if (node.strategy !== 'stack') return node.config ?? {};
-  const { config, ...selection } = initialPresetStack(node, 'forced');
-  const selects = node.config?.activeId !== undefined || config.activeId !== undefined;
-  return 'active' in selection && selects ? { ...config, activeId: selection.active } : config;
+  return node.strategy === 'stack'
+    ? initialPresetStack(node, 'forced').config
+    : (node.config ?? {});
 }
 
 function formatValue(v: unknown): string {
-  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
-  if (typeof v === 'string' || typeof v === 'boolean') return String(v);
+  if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return String(v);
   return JSON.stringify(v);
 }

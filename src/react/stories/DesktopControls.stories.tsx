@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { asNodeId, createNode, type DesktopControl, type NodeId, Store } from '../../index.js';
 import { DEFAULT_EDGE_SIZE } from '../../layout/desktop/config.js';
+import { activeElementFor, closestInComposedTree } from '../focus/domFocusAdapter.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
 import { type Box, raiseOnMoveKey, uncoveredDesktopStrategy } from './uncovered-desktop.js';
 import './desktop.css';
@@ -147,6 +148,15 @@ function chrome(controls: DesktopControl[], side: Args['side']): ChromeMap {
   };
 }
 
+function windowHasFocus(root: HTMLElement, id: NodeId): boolean {
+  const active = activeElementFor(root);
+  const pane = closestInComposedTree(active, `[data-node="${id}"]`);
+  if (root.contains(pane)) return true;
+  const control = closestInComposedTree(active, '[data-affordance-hit]');
+  const hit = control?.getAttribute('data-affordance-hit');
+  return Boolean(root.contains(control) && hit?.startsWith('desktop:') && hit.endsWith(`:${id}`));
+}
+
 function ControlsDesktop(args: Args) {
   const store = useControlsStore(args);
   const [hidden, setHidden] = useState<NodeId[]>([]);
@@ -174,8 +184,7 @@ function ControlsDesktop(args: Args) {
         setConfirming(id);
       } else {
         const root = desktop.current;
-        const active = root?.ownerDocument.activeElement;
-        if (active?.getAttribute('data-affordance-hit') === `desktop:close:${id}`) {
+        if (root && windowHasFocus(root, id)) {
           moveFocus.current = { id, target: 'reopen' };
         }
         if (action === 'hide') {
@@ -214,7 +223,7 @@ function ControlsDesktop(args: Args) {
           ? root?.querySelector<HTMLElement>(`[data-affordance-hit="desktop:drag:${handoff.id}"]`)
           : undefined);
       if (!control) return false;
-      control.focus({ preventScroll: true });
+      control.focus({ preventScroll: handoff?.target !== 'close' });
       return true;
     }
     if (focusTarget()) return;
@@ -260,6 +269,7 @@ function ControlsDesktop(args: Args) {
               parentId={ZONE}
               chrome={map}
               viewport={{ w: 480, h: 360 }}
+              settleMs={0}
               className="desktop-surface"
               affordances
             />
@@ -299,10 +309,7 @@ function ControlsDesktop(args: Args) {
                 type="button"
                 data-testid={`reopen-${id}`}
                 onClick={(event) =>
-                  reopen(
-                    id,
-                    event.currentTarget.ownerDocument.activeElement === event.currentTarget,
-                  )
+                  reopen(id, activeElementFor(event.currentTarget) === event.currentTarget)
                 }
               >
                 Reopen {id}

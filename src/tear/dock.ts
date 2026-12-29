@@ -2,6 +2,7 @@ import { effectiveStack } from '../focus/arrangement.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
+import { backingStore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { APPLY_DOCK_METADATA, STACK_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { trace } from '../trace.js';
@@ -25,6 +26,7 @@ export function dockNode(
   input: { at?: number; from?: AnyStrategy } = {},
   opts?: Pick<WrapperMoveOptions, 'force' | typeof STACK_ARRIVAL>,
 ): void {
+  store = backingStore(store);
   const dock = prepareDock(store, id, stackId, input.from, opts);
   store.transact(() => {
     const move = {

@@ -1893,6 +1893,38 @@ describe('Restore pane sizes when refloating and docking', () => {
     expect(s.getPlacement(a)).toEqual({ size: prior });
   });
 
+  it('restores the survivor size after promoting it into a floated slot', () => {
+    const s = makeStore('custom');
+    const strategy = {
+      ...desktop,
+      float: { keys: ['size'], place: () => ({ placement: { size } }) },
+    };
+    const group = id('group');
+    const b = id('b');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: ROOT,
+        container: { strategyId: 'custom', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.showNode(group);
+    s.moveNode(a, group);
+    s.moveNode(b, group);
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
+    host.setViewport(container);
+    const prior = { w: 120, h: 90 };
+    s.patchPlacement(a, { size: prior });
+    floatNode(s, strategy as never, a, group, { at, size });
+    floatNode(s, strategy as never, a, group, { at });
+    floatNode(s, strategy as never, group, ROOT, { at, size });
+    s.unregisterNode(b);
+    expect(s.truth.getParent(a)?.id).toBe(ROOT);
+    dockNode(s, a, STACK, { from: strategy as never });
+    expect(s.getPlacement(a)).toEqual({ size: prior });
+    host.destroy();
+  });
+
   it.each(['refloat', 'dock'])(
     'restores the size when a zoomed window leaves zoom by %s',
     (action) => {

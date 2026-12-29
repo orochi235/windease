@@ -33,7 +33,7 @@ import {
   shownRect,
   type VisibleRect,
 } from '../../index.js';
-import type { LayoutCell } from '../../layout-types.js';
+import type { LayoutDropCell } from '../../layout-types.js';
 import { type LayoutPoint, onScreen, type ScreenPoint, type ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
 import { type AxisScale, visibleRect } from '../../view.js';
@@ -82,7 +82,7 @@ export interface DropIntentContext {
    *  and `null` where it drops by ordinary insertion, which is always the
    *  answer in a container without `drop.cell`. Return `{ kind: 'cell', cell }`
    *  to keep a cell drop; `fit: 'refuse'` is the callback's to apply. */
-  cell: LayoutCell | null | undefined;
+  cell: LayoutDropCell | null | undefined;
 }
 
 export interface DropIntentTargetOptions {
@@ -105,7 +105,9 @@ export interface DropIntentTargetOptions {
   dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
   /** The cell under a point in the container's layout pixels, for `drop.cell`.
    *  A valid cell wins over an index. */
-  cellAt?: ((point: LayoutPoint, sourceId: NodeId) => LayoutCell | null | undefined) | undefined;
+  cellAt?:
+    | ((point: LayoutPoint, sourceId: NodeId) => LayoutDropCell | null | undefined)
+    | undefined;
   /** Require a valid cell for arrivals, or for all moves including in-parent reorders. */
   requireCell?: boolean | 'all' | undefined;
   /** The element that scrolls this container's content, or a ref to it. */
@@ -1175,7 +1177,7 @@ export function useDropIntentTarget(
         // panes are still sliding back, and a sample taken from where they are
         // drawn would bring it straight up again.
         const freshBase = isFlow ? undefined : readBaseLayout?.();
-        let cell: LayoutCell | null | undefined = null;
+        let cell: LayoutDropCell | null | undefined = null;
         if (cellAt && sourceId) {
           const local = frame.toLayout(point);
           const probe = freshBase

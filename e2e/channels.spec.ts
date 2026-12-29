@@ -49,10 +49,16 @@ test.describe('channels', () => {
     await openStory(page, STORY);
     const add = page.getByRole('button', { name: 'add card' });
     const remove = page.getByRole('button', { name: 'remove card' });
-    for (let count = 5; count < 9; count++) await add.click();
+    await add.focus();
+    for (let count = 5; count < 9; count++) await page.keyboard.press('Enter');
+    await expect(add).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('card')).toHaveCount(9);
     await expect(add).toBeDisabled();
-    for (let count = 9; count > 2; count--) await remove.click();
+    await remove.focus();
+    for (let count = 9; count > 2; count--) await page.keyboard.press('Enter');
+    await expect(remove).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('card')).toHaveCount(2);
     await expect(remove).toBeDisabled();
     await expect(add).toBeEnabled();

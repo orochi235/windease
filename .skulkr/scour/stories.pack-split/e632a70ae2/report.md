@@ -1,11 +1,11 @@
 # stories.pack-split: saturation
 
-Repeated blind reviews of the area `stories.pack-split` (3 files, 1246 lines) at the frozen commit
+Repeated blind reviews of the area `stories.pack-split` (7 files, 1246 lines) at the frozen commit
 `e632a70ae2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.19. `skulkr scour report stories.pack-split` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: the next defect would cost about $0.47, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.47. `skulkr ledger report stories.pack-split` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -22,14 +22,18 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   5 | codex  |        6 |   1 |       16 |   3 |   5 |       16.7 |    0.7 |     4.4% | $0.34 |    $0.11 |     1.9 |
 |   6 | codex  |        7 |   3 |       19 |   6 |   2 |       26.5 |    7.5 |    12.3% | $0.44 |    $0.11 |     2.4 |
 |   7 | codex  |        9 |   7 |       24 |  11 |   2 |       49.9 |   25.9 |    21.6% | $0.33 |    $0.10 |     1.9 |
-|   8 | codex  |        7 |   6 |       30 |  17 |   2 |       93.2 |   63.2 |    30.5% | $0.51 |    $0.10 |     2.5 |
-|   9 | codex  |        9 |   3 |       33 |  16 |   6 |       52.0 |   19.0 |    24.0% | $0.46 |    $0.10 |     2.5 |
-|  10 | codex  |        6 |   4 |       37 |  19 |   6 |       64.1 |   27.1 |    26.5% | $0.47 |    $0.11 |     2.5 |
-|  11 | codex  |       11 |   1 |       38 |  17 |   6 |       59.9 |   21.9 |    21.5% | $0.49 |    $0.12 |     2.5 |
-|  12 | codex  |        4 |   3 |       41 |  20 |   6 |       71.6 |   30.6 |    24.6% | $0.42 |    $0.12 |     2.3 |
-|  13 | codex  |        5 |   2 |       43 |  21 |   7 |       72.1 |   29.1 |    24.9% | $0.39 |    $0.12 |     2.2 |
-|  14 | codex  |        7 |   2 |       45 |  20 |   9 |       65.6 |   20.6 |    21.8% | $0.43 |    $0.13 |     2.4 |
-|  15 | codex  |        6 |   2 |       47 |  22 |   8 |       75.2 |   28.2 |    23.2% | $0.44 |    $0.13 |     2.5 |
+|   8 | codex  |        7 |   6 |       29 |  16 |   2 |       85.0 |   56.0 |    29.1% | $0.51 |    $0.10 |     2.5 |
+|   9 | codex  |        9 |   3 |       32 |  15 |   6 |       48.7 |   16.7 |    22.7% | $0.46 |    $0.11 |     2.5 |
+|  10 | codex  |        6 |   4 |       36 |  18 |   6 |       60.3 |   24.3 |    25.4% | $0.47 |    $0.11 |     2.5 |
+|  11 | codex  |       11 |   1 |       37 |  17 |   5 |       63.3 |   26.3 |    22.3% | $0.49 |    $0.12 |     2.5 |
+|  12 | codex  |        4 |   3 |       40 |  20 |   5 |       76.7 |   36.7 |    25.5% | $0.42 |    $0.12 |     2.3 |
+|  13 | codex  |        5 |   2 |       42 |  21 |   6 |       75.9 |   33.9 |    25.7% | $0.39 |    $0.12 |     2.2 |
+|  14 | codex  |        7 |   2 |       44 |  20 |   8 |       67.2 |   23.2 |    22.4% | $0.43 |    $0.13 |     2.4 |
+|  15 | codex  |        6 |   2 |       46 |  22 |   7 |       78.3 |   32.3 |    23.9% | $0.44 |    $0.13 |     2.5 |
+|  16 | codex  |        2 |   2 |       48 |  24 |   7 |       86.6 |   38.6 |    25.7% | $0.30 |    $0.13 |     1.2 |
+|  17 | codex  |        3 |   1 |       49 |  23 |   9 |       76.7 |   27.7 |    23.6% | $0.46 |    $0.14 |     2.6 |
+|  18 | codex  |        3 |   0 |       49 |  22 |   8 |       77.6 |   28.6 |    22.0% | $0.37 |    $0.15 |     1.9 |
+|  19 | codex  |        4 |   0 |       49 |  22 |   7 |       81.8 |   32.8 |    21.5% | $0.39 |    $0.16 |     1.9 |
 
 ## Estimates
 
@@ -38,8 +42,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |        9 |       13.7 |    4.7 |    24.7% |       – |
-| all sources | Chao2     |        15 |       47 |       15.0 |   28.2 |    23.2% |       – |
+| codex       | Chao2     |         4 |        3 |        3.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        19 |       49 |       19.0 |   32.8 |    21.5% |       – |
 
 ## Defects
 
@@ -94,7 +98,7 @@ Each source's column counts the occasions that found the defect.
 | D45 | The navigation comparison story takes keyboard focus as soon as it mounts                                                     | src/react/stories/NavigationPolicy.stories.tsx:50 (makeStore)                                        |     – |     0 | low      |
 | D46 | The navigation policy instructions leave out that the policy needs usable geometry to work                                    | src/react/stories/NavigationPolicy.stories.tsx:145 (WrappingAtTheEnds)                               |     – |     0 | low      |
 | D47 | At ordinary viewport widths the navigation comparison story pushes the custom board offscreen                                 | src/react/stories/NavigationPolicy.stories.tsx:101 (Board)                                           |     8 |     3 | low      |
-| D48 | The abbreviated Chrome JSX drops the tab that the close-fallback demonstration needs                                          | src/react/stories/presetCode.tsx:131 (presetJsx)                                                     |     8 |     2 | medium   |
+| D48 | The abbreviated Chrome JSX drops the tab that the close-fallback demonstration needs                                          | src/react/stories/presetCode.tsx:131 (presetJsx)                                                     |     8 |     3 | medium   |
 | D49 | With declarative preset pins, an implicit pin can take a slot reserved by a numeric pin                                       | src/react/stories/presetCode.tsx:46 (nodeProps)                                                      |     8 |     3 | medium   |
 | D50 | Declarative initialization hides the active pane before its configured fallback is visible                                    | src/react/stories/presetCode.tsx:66 (presetElement)                                                  |     8 |     3 | medium   |
 | D51 | An invalid initial focus is applied after the declarative tree has mounted                                                    | src/react/stories/presetCode.tsx:82 (PresetInitialFocus)                                             |     8 |     2 | low      |
@@ -116,3 +120,6 @@ Each source's column counts the occasions that found the defect.
 | D67 | Duplicate numeric pin declarations are turned into valid JSX that places the nodes in different slots                         | src/react/stories/presetCode.tsx:73 (pinnedSlots)                                                    |    14 |     1 | medium   |
 | D68 | Properties and JSX report different viewport sizes for the same story                                                         | src/react/stories/presetCode.tsx:350 (PresetCode)                                                    |    15 |     1 | low      |
 | D69 | The Pinterest listings elide the full-width card the preset demonstrates                                                      | src/react/stories/presetCode.tsx:157 (presetJsx), src/react/stories/presetCode.tsx:235 (literal)     |    15 |     1 | medium   |
+| D70 | Keyboard tear-out places the torn-out pane overlapping a palette even though there is room along the studio edge              | src/react/stories/tear-spot.ts:43 (openSpotFor)                                                      |    16 |     4 | medium   |
+| D71 | Preset detail tabs intercept modified browser navigation keys instead of leaving them to the browser                          | src/react/stories/presetCode.tsx:314 (PresetCode)                                                    |    16 |     4 | medium   |
+| D72 | Horizontal tab arrow keys move in the wrong direction in RTL                                                                  | src/react/stories/tab-keys.ts:14 (moveTab), src/react/stories/presetCode.tsx:317 (PresetCode)        |    17 |     3 | medium   |

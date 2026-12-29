@@ -1,11 +1,11 @@
 # nuts.pack-scenarios: saturation
 
-Repeated blind reviews of the area `nuts.pack-scenarios` (12 files, 930 lines) at the frozen commit
+Repeated blind reviews of the area `nuts.pack-scenarios` (14 files, 930 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (14.2%); the next defect would cost about $0.40, over the limit of $0.37 (4× the $0.09 going rate). The next defect should cost about $0.40. `skulkr scour report nuts.pack-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D20 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.38. `skulkr ledger report nuts.pack-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -22,6 +22,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   5 | codex  |        4 |   1 |       14 |  10 |   0 |       50.0 |   36.0 |    43.1% | $0.33 |    $0.12 |     1.6 |
 |   6 | codex  |        3 |   2 |       16 |  11 |   1 |       38.9 |   22.9 |    42.5% | $0.33 |    $0.12 |     1.4 |
 |   7 | codex  |        4 |   1 |       17 |  10 |   3 |       31.3 |   14.3 |    31.3% | $0.33 |    $0.14 |     1.5 |
+|   8 | codex  |        2 |   2 |       19 |  12 |   3 |       40.0 |   21.0 |    36.1% | $0.33 |    $0.14 |     1.7 |
+|   9 | codex  |        5 |   3 |       22 |  13 |   5 |       37.0 |   15.0 |    32.9% | $0.38 |    $0.14 |     1.9 |
+|  10 | codex  |        2 |   1 |       23 |  14 |   4 |       45.0 |   22.1 |    34.6% | $0.34 |    $0.15 |     1.6 |
+|  11 | codex  |        3 |   1 |       24 |  14 |   4 |       46.3 |   22.3 |    32.3% | $0.35 |    $0.15 |     1.5 |
+|  12 | codex  |        3 |   0 |       24 |  13 |   4 |       43.4 |   19.4 |    28.0% | $0.34 |    $0.17 |     1.8 |
+|  13 | codex  |        2 |   0 |       24 |  13 |   4 |       43.5 |   19.5 |    26.9% | $0.27 |    $0.18 |     1.0 |
+|  14 | codex  |        4 |   1 |       25 |  14 |   4 |       47.8 |   22.8 |    26.8% | $0.38 |    $0.19 |     3.4 |
 
 ## Estimates
 
@@ -30,31 +37,39 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       11 |       13.2 |    2.2 |    13.4% |       – |
-| all sources | Chao2     |        10 |       19 |        7.0 |    7.4 |    14.2% |       – |
+| codex       | Chao2     |         7 |        8 |       10.6 |    2.6 |    17.6% |       – |
+| all sources | Chao2     |        17 |       27 |       14.0 |   14.2 |    15.9% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                 | where                                                                             | first | codex | severity |
-|-----|----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|------:|------:|----------|
-| D1  | The TexturePacker preset omits its stated area tie-break                               | src/nuts/pack-scenarios.ts:107 (texturePackerPow2)                                |     – |     0 | low      |
-| D2  | Switching a bounded pallet preset to Justified drops the floor boundary                | src/nuts/pack-scenarios.ts:80 (withStrategy)                                      |     1 |     1 | medium   |
-| D3  | ownStrategy returns strategy IDs outside its declared return type                      | src/nuts/pack-scenarios.ts:75 (ownStrategy)                                       |     1 |     1 | medium   |
-| D4  | packItemCount omits items declared in the root mechanics                               | src/nuts/pack-scenarios.ts:85 (packItemCount)                                     |     1 |     1 | low      |
-| D5  | Unsplash keeps three columns at widths where the preset says it drops columns          | src/nuts/pack-scenarios.ts:274 (unsplashGrid)                                     |     1 |     1 | low      |
-| D6  | The one-pixel-over fixture overshoots by four pixels                                   | src/nuts/pack-scenarios.ts:767 (PATHOLOGY_PRESETS)                                |     1 |     1 | low      |
-| D7  | Cards in the Google Keep preset can't be reordered by dragging                         | src/nuts/pack-scenarios.ts:292 (googleKeep)                                       |     – |     0 | low      |
-| D8  | The Explorer preset cannot demonstrate wrapping file names                             | src/nuts/pack-scenarios/presets/pages.ts:43 (explorerAt125)                       |     1 |     1 | low      |
-| D9  | The ASCII atlas helper omits a printable character promised by its contract            | src/nuts/pack-scenarios/presets/glyphs.ts:26 (asciiGlyphBoxes)                    |     2 |     3 | low      |
-| D10 | The CJK atlas grows beyond its configured texture size                                 | src/nuts/pack-scenarios/presets/glyphs.ts:73 (cjkGlyphAtlas)                      |     2 |     2 | low      |
-| D11 | Switching packers forwards configuration keys the destination rejects                  | src/nuts/pack-scenarios/strategies.ts:35 (withStrategy)                           |     2 |     4 | low      |
-| D12 | The pack item counter counts an inherited property as a child                          | src/nuts/pack-scenarios/strategies.ts:42 (packItemCount)                          |     2 |     3 | low      |
-| D13 | The staircase fixture stops adding one outline segment per item by its sixth placement | src/nuts/pack-scenarios/pathological.ts:216 (PATHOLOGY_PRESETS, staircase-widths) |     3 |     3 | low      |
-| D14 | The stb atlas ramp is 601st in source order                                            | src/nuts/pack-scenarios/presets/atlases.ts:30 (stbStripAmongTiles)                |     4 |     1 | low      |
-| D15 | The power-of-two atlas attributes unavoidable empty space to the packer                | src/nuts/pack-scenarios/presets/atlases.ts:16 (texturePackerPow2)                 |     4 |     1 | low      |
-| D16 | Importing the story catalog builds the test-only 10,000-thumbnail fixture              | src/nuts/pack-scenarios/pathological.ts:254 (HEAVY_PRESETS)                       |     5 |     2 | low      |
-| D17 | The mobile newspaper preset overstates how many modules are too wide                   | src/nuts/pack-scenarios/presets/pages.ts:27 (newspaperMobile)                     |     6 |     1 | low      |
-| D18 | The Flickr preset describes a hard row-height band that its own photos cannot satisfy  | src/nuts/pack-scenarios/presets/justified.ts:21 (flickrJustified)                 |     6 |     2 | low      |
-| D19 | The ASCII atlas promises stability that its masonry override cannot deliver            | src/nuts/pack-scenarios/presets/glyphs.ts:46 (sdfGlyphAtlas)                      |     7 |     1 | low      |
+| id  | defect                                                                                       | where                                                                             | first | codex | severity |
+|-----|----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|------:|------:|----------|
+| D1  | The TexturePacker preset omits its stated area tie-break                                     | src/nuts/pack-scenarios.ts:107 (texturePackerPow2)                                |     – |     0 | low      |
+| D2  | Switching a bounded pallet preset to Justified drops the floor boundary                      | src/nuts/pack-scenarios.ts:80 (withStrategy)                                      |     1 |     1 | medium   |
+| D3  | ownStrategy returns strategy IDs outside its declared return type                            | src/nuts/pack-scenarios.ts:75 (ownStrategy)                                       |     1 |     1 | medium   |
+| D4  | packItemCount omits items declared in the root mechanics                                     | src/nuts/pack-scenarios.ts:85 (packItemCount)                                     |     1 |     1 | low      |
+| D5  | Unsplash keeps three columns at widths where the preset says it drops columns                | src/nuts/pack-scenarios.ts:274 (unsplashGrid)                                     |     1 |     1 | low      |
+| D6  | The one-pixel-over fixture overshoots by four pixels                                         | src/nuts/pack-scenarios.ts:767 (PATHOLOGY_PRESETS)                                |     1 |     1 | low      |
+| D7  | Cards in the Google Keep preset can't be reordered by dragging                               | src/nuts/pack-scenarios.ts:292 (googleKeep)                                       |     – |     0 | low      |
+| D8  | The Explorer preset cannot demonstrate wrapping file names                                   | src/nuts/pack-scenarios/presets/pages.ts:43 (explorerAt125)                       |     1 |     1 | low      |
+| D9  | The ASCII atlas helper omits a printable character promised by its contract                  | src/nuts/pack-scenarios/presets/glyphs.ts:26 (asciiGlyphBoxes)                    |     2 |     3 | low      |
+| D10 | The CJK atlas grows beyond its configured texture size                                       | src/nuts/pack-scenarios/presets/glyphs.ts:73 (cjkGlyphAtlas)                      |     2 |     2 | low      |
+| D11 | Switching packers forwards configuration keys the destination rejects                        | src/nuts/pack-scenarios/strategies.ts:35 (withStrategy)                           |     2 |     4 | low      |
+| D12 | The pack item counter counts an inherited property as a child                                | src/nuts/pack-scenarios/strategies.ts:42 (packItemCount)                          |     2 |     3 | low      |
+| D13 | The staircase fixture stops adding one outline segment per item by its sixth placement       | src/nuts/pack-scenarios/pathological.ts:216 (PATHOLOGY_PRESETS, staircase-widths) |     3 |     3 | low      |
+| D14 | The stb atlas ramp is 601st in source order                                                  | src/nuts/pack-scenarios/presets/atlases.ts:30 (stbStripAmongTiles)                |     4 |     1 | low      |
+| D15 | The power-of-two atlas attributes unavoidable empty space to the packer                      | src/nuts/pack-scenarios/presets/atlases.ts:16 (texturePackerPow2)                 |     4 |     1 | low      |
+| D16 | Importing the story catalog builds the test-only 10,000-thumbnail fixture                    | src/nuts/pack-scenarios/pathological.ts:254 (HEAVY_PRESETS)                       |     5 |     2 | low      |
+| D17 | The mobile newspaper preset overstates how many modules are too wide                         | src/nuts/pack-scenarios/presets/pages.ts:27 (newspaperMobile)                     |     6 |     1 | low      |
+| D18 | The Flickr preset describes a hard row-height band that its own photos cannot satisfy        | src/nuts/pack-scenarios/presets/justified.ts:21 (flickrJustified)                 |     6 |     2 | low      |
+| D19 | The ASCII atlas promises stability that its masonry override cannot deliver                  | src/nuts/pack-scenarios/presets/glyphs.ts:46 (sdfGlyphAtlas)                      |     7 |     1 | low      |
+| D20 | Strategy overrides carry the outgoing strategy's state into the new scenario                 | src/nuts/pack-scenarios/strategies.ts:41 (withStrategy)                           |     8 |     5 | low      |
+| D21 | The van story describes a shelf disadvantage its preset does not demonstrate                 | src/nuts/pack-scenarios/presets/cargo.ts:62 (vanLoad)                             |     8 |     5 | low      |
+| D22 | The 10,000-thumbnail fixture advertises a frame budget its regression check does not enforce | src/nuts/pack-scenarios/heavy.ts:10 (tenThousand)                                 |     9 |     1 | low      |
+| D23 | The TexturePacker preset calls occupied-bounds density sheet utilization                     | src/nuts/pack-scenarios/presets/atlases.ts:16 (texturePackerPow2)                 |     9 |     5 | low      |
+| D24 | The Pinterest spotlight is wider than the full-bleed module described by the preset          | src/nuts/pack-scenarios/presets/feeds.ts:13 (pinterestFeed)                       |     9 |     1 | low      |
+| D25 | Strategy overrides carry across config values the destination strategy rejects               | src/nuts/pack-scenarios/strategies.ts:46 (withStrategy)                           |    10 |     2 | low      |
+| D26 | The justified override changes the physical size of cargo                                    | src/nuts/pack-scenarios/strategies.ts:38 (withStrategy)                           |    11 |     1 | medium   |
+| D27 | packItemCount counts hidden children that the packer never receives                          | src/nuts/pack-scenarios/strategies.ts:54 (packItemCount)                          |    14 |     1 | low      |

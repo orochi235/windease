@@ -110,11 +110,11 @@ function trialFor(
   const { plan, site } = planned;
   // A host's policy or strategy that throws is a fault to report, not a refusal.
   let hostError: { readonly error: unknown } | undefined;
+  const rows = rowsBefore(world, draggingId, site);
   let before = world.naturalSizeOf;
   const naturalSizeOf = (parent: NodeId, id: NodeId) => before?.(parent, id);
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
     before = measuredBefore(world, draggingId, site);
-    const rows = rowsBefore(world, draggingId, site);
     const measured = { ...world, naturalSizeOf: readNatural, before: rows };
     return runTrial(world.store, () =>
       applyDrop(applyWorldOf(measured), plan, {
@@ -138,6 +138,10 @@ function trialFor(
         effectiveTarget(world.dropTargets.get(site.hoveredId)),
         effectiveTarget(world.dropTargets.get(site.targetId)),
         site.originalStrategy,
+        site.sourceKind,
+        rows.counts.get(site.targetId),
+        rows.counts.get(site.hoveredId),
+        rows.vacatedId,
       ],
       run,
       { naturalSizeOf, keep: () => hostError === undefined },

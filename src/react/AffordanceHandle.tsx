@@ -7,7 +7,16 @@ import {
   useState,
 } from 'react';
 import { affectsResizeLocked } from '../container-host/placement.js';
-import { createDragLog, type DragLog, mergeDragLog, startOver, undoDrag } from '../drag-log.js';
+import {
+  createDragLog,
+  type DragLog,
+  dragPanes,
+  dragResized,
+  dragWrites,
+  mergeDragLog,
+  startOver,
+  undoDrag,
+} from '../drag-log.js';
 import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
@@ -23,9 +32,7 @@ import {
   type StrategyRegistry,
   trackBury,
 } from '../index.js';
-import { DESKTOP_DRAG_PREFIX } from '../layout/desktop/config.js';
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
-import { unscopedAffordanceId } from '../layout/forward.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { coordinatedSeamWriter, restorableSeam } from '../layout/seam-bury.js';
 import type { LifecycleCap } from '../node.js';
@@ -33,6 +40,7 @@ import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { type Store, whenTransactionSettles } from '../store/index.js';
+import { RESIZE_PLACEMENT_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
@@ -108,14 +116,14 @@ interface ResizeReport {
 }
 
 function emitResize({ store, parentId, affordanceId, log, wrote }: ResizeReport): void {
-  const { resized } = log;
+  const resized = log[dragResized];
   // A pane registered again under the same id is not the one the gesture wrote.
   const here = (id: NodeId) => {
     const node = store.truth.getNode(id);
     return (
       node !== undefined &&
       node.membership?.parentId === parentId &&
-      node.lifecycle === log.panes.get(id)?.lifecycle
+      node.lifecycle === log[dragPanes].get(id)?.lifecycle
     );
   };
   const changed = [...resized].filter(here);
@@ -140,7 +148,7 @@ interface KeyMove {
 }
 
 function writeStands(log: DragLog, id: NodeId): KeyMove['stands'] {
-  const written = [...(log.panes.get(id)?.placement ?? [])].map(
+  const written = [...(log[dragPanes].get(id)?.placement ?? [])].map(
     ([key, { to }]) => [key, to] as const,
   );
   return (store) => {
@@ -150,8 +158,12 @@ function writeStands(log: DragLog, id: NodeId): KeyMove['stands'] {
 }
 
 function sameSize(a: SeamCapture, b: SeamCapture, id: NodeId): boolean {
-  const [was, now] = [a.get(id), b.get(id)];
-  return JSON.stringify([was?.size, was?.share]) === JSON.stringify([now?.size, now?.share]);
+  const was = a.get(id);
+  const now = b.get(id);
+  for (const key of RESIZE_PLACEMENT_KEYS) {
+    if (!samePlacementValue(was?.[key], now?.[key])) return false;
+  }
+  return true;
 }
 
 /** Tracks whether a write may still be waiting for the browser to paint it. */
@@ -279,9 +291,10 @@ export function AffordanceHandle({
   const last = useRef<ScreenPoint | null>(null);
   const edgeGrabOffset = useRef<LayoutEvent['payload']['edgeGrabOffset']>(undefined);
   const grabOffset = useRef({ x: 0, y: 0 });
+  // Only for a handle that moves its pane: a seam's grip is an offset from its line.
+  const handleGrabRatioY = useRef<number | undefined>(undefined);
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
-  const handleGrabRatio = useRef<LayoutEvent['payload']['handleGrabRatio']>(undefined);
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
   const workspaceTravel = useRef<{
@@ -309,7 +322,7 @@ export function AffordanceHandle({
     }
     const report = unreported.current;
     unreported.current = null;
-    if (!report || (report.log.resized.size === 0 && !report.strategyChanged)) return;
+    if (!report || (report.log[dragResized].size === 0 && !report.strategyChanged)) return;
     if (keyboardPress.current) {
       const before = reportedKeys.current;
       if (before) mergeDragLog(before.log, report.log);
@@ -366,7 +379,7 @@ export function AffordanceHandle({
       };
       unreported.current = report;
       const held = captured.current?.held;
-      const { writes } = report.log;
+      const writes = report.log[dragWrites];
       stepLog.current = null;
       const nested = landing.current !== 'no';
       if (!nested) landing.current = 'landing';
@@ -376,7 +389,7 @@ export function AffordanceHandle({
           dispatchAffordance(event, stepWrites, held, permits, undefined, report.log) === true;
         if (strategyChanged) report.strategyChanged = true;
         for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
-        if (report.log.writes !== writes) stepLog.current = report.log;
+        if (report.log[dragWrites] !== writes) stepLog.current = report.log;
       } finally {
         if (!nested) {
           const due = (landing.current as string) === 'report due';
@@ -675,7 +688,9 @@ export function AffordanceHandle({
               ...(grab.origin ? { press: grab.origin } : {}),
               grabOffset: grabOffset.current,
               ...(edgeGrabOffset.current ? { edgeGrabOffset: edgeGrabOffset.current } : {}),
-              ...(handleGrabRatio.current ? { handleGrabRatio: handleGrabRatio.current } : {}),
+              ...(handleGrabRatioY.current !== undefined
+                ? { handleGrabRatioY: handleGrabRatioY.current }
+                : {}),
               ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
             },
           },
@@ -766,11 +781,9 @@ export function AffordanceHandle({
       edgeGrabOffset.current = anchor
         ? { x: point.x - anchor.x, y: point.y - anchor.y }
         : undefined;
-      handleGrabRatio.current =
-        unscopedAffordanceId(affordance.id).startsWith(DESKTOP_DRAG_PREFIX) &&
-        trackRect.w > 0 &&
-        trackRect.h > 0
-          ? { x: (point.x - trackRect.x) / trackRect.w, y: (point.y - trackRect.y) / trackRect.h }
+      handleGrabRatioY.current =
+        affordance.kind.startsWith('drag') && trackRect.h > 0
+          ? (point.y - trackRect.y) / trackRect.h
           : undefined;
       grabRatio.current =
         childRect && childRect.w > 0 && childRect.h > 0

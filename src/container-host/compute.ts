@@ -8,7 +8,13 @@ import { IDENTITY_VIEW, visibleRect } from '../view.js';
 import { projectedRows, rowKey } from './inputs.js';
 import { type PreviewRun, runPreview } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
-import { type HostState, hostOptions, hostRow, runStrategy } from './state.js';
+import {
+  type HostState,
+  hostOptions,
+  hostRow,
+  recordNestedAdmissions,
+  runStrategy,
+} from './state.js';
 import type { ContainerLayout } from './types.js';
 
 const NOTHING_VISIBLE = Object.freeze({ x: 0, y: 0, w: 0, h: 0 });
@@ -36,6 +42,7 @@ function permitted(s: HostState, affordances: Affordance[]): Affordance[] {
 }
 
 export function compute(s: HostState): ContainerLayout {
+  s.nestedAdmissions = undefined;
   s.cachedChildren = new Set(s.store.truth.getChildren(s.parentId).map((c) => c.id));
   const node = s.store.published.getNode(s.parentId);
   const container = node?.container;
@@ -44,6 +51,7 @@ export function compute(s: HostState): ContainerLayout {
   const isFlow = node?.hints?.render === 'flow';
   const strategy =
     container && viewport && !isFlow ? s.registry.get(container.strategyId) : undefined;
+  if (s.preview) s.handTrial = undefined;
   const run = strategy && viewport && runHostPreview(s, viewport);
   s.shownOutcome = run?.outcome;
   s.laidOut = s.store.collapsePolicy ? projectedRows(s) : undefined;
@@ -63,7 +71,7 @@ export function compute(s: HostState): ContainerLayout {
     return layoutOf(s, run.result, viewport, shown);
   }
   const options = hostOptions(s, strategy, container.config);
-  const { items } = hostRow(s, s.store.published);
+  const { items } = hostRow(s, s.store.published, recordNestedAdmissions(s));
   s.laidOut ??= () => JSON.stringify([rowKey(items)]);
   const state = strategyStateFor(container, strategy, items, options);
   if (s.preview) trace('layout', `preview: ${s.parentId} has no outcome to lay out`);
@@ -75,7 +83,13 @@ export function currentLayout(s: HostState): ContainerLayout {
   const { trial, locksSuspended } = coreOf(s.store);
   if (trial) return compute({ ...s, preview: null, handTrials: undefined });
   const suspended = locksSuspended !== 0;
-  if (s.cache && !s.dirty && s.cacheUnderSuspension === suspended) return s.cache;
+  if (
+    s.cache &&
+    !s.dirty &&
+    s.cacheUnderSuspension === suspended &&
+    (!s.preview || !s.handTrial || s.handTrials?.inputsCurrent(s.handTrial))
+  )
+    return s.cache;
   if (s.includeChild) {
     s.admittedChildren = [];
     for (const child of s.store.published.getChildren(s.parentId)) {
@@ -110,6 +124,10 @@ function runHostPreview(s: HostState, viewport: Size): PreviewRun | undefined {
       ...(s.pointer ? { pointer: s.pointer } : {}),
     },
     () => (s.handTrials ??= new DropTrials(s.store)),
+    s.inputs,
+    (trial) => {
+      s.handTrial = trial;
+    },
   );
 }
 

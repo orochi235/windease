@@ -1,4 +1,5 @@
 import type { LayoutPlacement, Size } from '../../../layout-types.js';
+import { trace } from '../../../trace.js';
 import { type Preset, type PresetNode, styled, titles, withReorder } from '../../preset.js';
 import { idMint, type PresetNodeData } from './ids.js';
 
@@ -6,7 +7,9 @@ import { idMint, type PresetNodeData } from './ids.js';
 export interface EmacsSideWindow {
   buffer: string;
   slot: number;
-  /** `window-width` (left/right) or `window-height` (top/bottom), as a frame fraction. */
+  /** Frame fraction for `window-width` (left/right) or `window-height` (top/bottom).
+   * Windows on a side share one extent, set by the lowest slot that states a fraction.
+   */
   fraction?: number;
 }
 
@@ -20,10 +23,9 @@ const EMACS_SIDE_WINDOWS =
  * pinned so deleting a neighbor does not reorder them. `main` goes between the
  * left and right sides whatever place, pin or width it was saved with.
  *
+ * Each side shares one extent, set by its lowest slot that states a fraction.
  * The main area takes what the sides leave, so closing one side leaves the
- * other at its fraction. Two sides that leave it less than their mean fraction
- * (0.4 and 0.4) need its share written down, as a drag of a side's seam also
- * does, and closing a side then rescales the one that stays.
+ * other at its fraction.
  */
 export function emacsFrame(input: {
   id: string;
@@ -61,6 +63,13 @@ export function emacsFrame(input: {
       bySlot.set(window.slot, { ...bySlot.get(window.slot), ...window });
     const sorted = [...bySlot.values()].sort((a, b) => a.slot - b.slot);
     const fraction = sorted.find((w) => w.fraction !== undefined)?.fraction ?? 0.2;
+    for (const window of sorted) {
+      if (window.fraction !== undefined && window.fraction !== fraction)
+        trace(
+          'layout',
+          `emacsFrame: ${name} uses fraction ${fraction}, ignoring ${window.fraction} at slot ${window.slot}`,
+        );
+    }
     const id = mint(`side-${name}`);
     nodes[id] = { meta: { title: `${name} side`, windowSide: name } };
     const children = sorted.map((w, i) => {
@@ -87,13 +96,14 @@ export function emacsFrame(input: {
   const right = side('right', input.right, 'y');
   const top = side('top', input.top, 'x');
   const bottom = side('bottom', input.bottom, 'x');
-  const leftRight = (left?.fraction ?? 0) + (right?.fraction ?? 0);
-  const topBottom = (top?.fraction ?? 0) + (bottom?.fraction ?? 0);
-  // The strip gives an unshared pane the rest of the row, or the mean share where that is larger.
-  const rest = (taken: number, sides: number): number | undefined =>
-    1 - taken >= taken / Math.max(1, sides) ? undefined : Math.max(Number.EPSILON, 1 - taken);
-  const mainShare = rest(leftRight, Number(!!left) + Number(!!right));
-  const middleShare = rest(topBottom, Number(!!top) + Number(!!bottom));
+  const checkSideBudget = (first: string, a: number, second: string, b: number): void => {
+    const taken = a + b;
+    // Fractions for complementary sides can round down to the float just below one.
+    if (taken >= 1 - Number.EPSILON / 2)
+      throw new Error(`emacsFrame: ${first} (${a}) and ${second} (${b}) leave no main area`);
+  };
+  checkSideBudget('left', left?.fraction ?? 0, 'right', right?.fraction ?? 0);
+  checkSideBudget('top', top?.fraction ?? 0, 'bottom', bottom?.fraction ?? 0);
   // These were measured in the parent main was saved under.
   const {
     pinned: _pinned,
@@ -102,18 +112,13 @@ export function emacsFrame(input: {
     ...placement
   } = (input.main.placement ?? {}) as LayoutPlacement;
   const shareH = typeof share === 'object' ? share.h : share;
-  // A width of main's own would outrank the sides' fractions, or leave the frame unfilled.
-  const { preferredSize: _preferred, sizing: _sizing, ...hints } = input.main.hints ?? {};
   const main: PresetNode = {
     ...input.main,
-    hints,
     placement: {
       ...placement,
+      fill: true,
       ...(size?.h !== undefined ? { size: { h: size.h } } : {}),
-      share: {
-        ...(shareH !== undefined ? { h: shareH } : {}),
-        ...(mainShare !== undefined ? { w: mainShare } : {}),
-      },
+      ...(shareH !== undefined ? { share: { h: shareH } } : {}),
     },
   };
   const middle: PresetNode = {
@@ -121,7 +126,7 @@ export function emacsFrame(input: {
     kind: 'group',
     strategy: 'strip',
     config: { axis: 'x', fill: true },
-    ...(middleShare !== undefined ? { placement: { share: { h: middleShare } } } : {}),
+    placement: { fill: true },
     children: [left?.node, main, right?.node].filter((n): n is PresetNode => n !== undefined),
   };
   const sides = [top?.node, middle, bottom?.node].filter((n): n is PresetNode => n !== undefined);

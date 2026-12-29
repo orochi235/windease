@@ -2,9 +2,6 @@
  "area": "stories.zones-stack",
  "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
  "files": [
-  "src/react/stories/Pack.stories.tsx",
-  "src/react/stories/PageDots.tsx",
-  "src/react/stories/PagedGrid.stories.tsx",
   "src/react/stories/Pages.stories.tsx",
   "src/react/stories/ParallelZonesDnd.stories.tsx",
   "src/react/stories/Playground.stories.tsx",
@@ -276,6 +273,78 @@
    "at": "2026-12-18T18:31:59.084Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4713504,
+   "minutes": 2.4234833333333334,
+   "at": "2026-12-26T09:26:41.136Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.48036880000000004,
+   "minutes": 2.3383833333333333,
+   "at": "2026-12-26T09:29:02.834Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.413095,
+   "minutes": 1.8697499999999998,
+   "at": "2026-12-26T09:30:56.452Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.4853049,
+   "minutes": 2.4919166666666666,
+   "at": "2026-12-26T09:33:27.888Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.46643920000000005,
+   "minutes": 2.2438833333333337,
+   "at": "2026-12-26T09:35:44.935Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.3822756,
+   "minutes": 1.7134833333333332,
+   "at": "2026-12-26T09:37:32.934Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -506,6 +575,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D40"
    }
   },
   {
@@ -572,6 +645,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D39"
    }
   },
   {
@@ -856,6 +933,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D41"
    }
   },
   {
@@ -916,6 +997,10 @@
     "codex": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D42"
    }
   },
   {
@@ -1016,6 +1101,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D43"
    }
   },
   {
@@ -1073,6 +1162,10 @@
      15,
      18
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D44"
    }
   },
   {
@@ -1292,6 +1385,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D45"
    }
   },
   {
@@ -1404,6 +1501,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D46"
    }
   },
   {
@@ -1596,6 +1697,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D47"
    }
   },
   {
@@ -1618,6 +1723,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "stories.grid-nav",
+    "id": "D48"
    }
   },
   {
@@ -1663,12 +1772,290 @@
      23
     ]
    }
+  },
+  {
+   "id": "D62",
+   "claim": "The Pages desktops demo puts inbox and desktop side by side on phones",
+   "where": "src/react/stories/Pages.stories.tsx:194 (Desktops)",
+   "severity": "medium",
+   "scenario": "Open the story at a 360px viewport and drag Photos from the inbox toward the desktop. The 760px row puts most of the desktop and its page controls off screen. The drag grip claims touch movement, so a horizontal swipe on it moves the pane instead of scrolling to the off-screen destination. The story should keep the inbox and desktop reachable in one view.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "design",
+   "cause": "fixed-width desktop row with no narrow layout",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    28,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     28,
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Flowed tiles clip the right-hand columns on phones",
+   "where": "src/react/stories/Pages.stories.tsx:304 (Flowed)",
+   "severity": "medium",
+   "scenario": "Open Flowed at 360px. The 440px frame still gives the pager room to place four 96px tiles per row. The fourth tile starts at x=312 relative to the frame and ends at x=408, so a user must pan horizontally to see the whole tile and reach all drop positions. The frame should follow the space available so the pager can wrap the tiles itself.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "function",
+   "cause": "fixed-width tile frame",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    28
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Dropping an inbox window on a desktop's page button sends it to the current desktop",
+   "where": "src/react/stories/Pages.stories.tsx:202 (Desktops)",
+   "severity": "medium",
+   "scenario": "With page 1 current, drag Photos over the middle of the page 2 button and release. The button lies inside the desktop drop target, which receives the default insert. The assigned page strategy lands Photos on page 1. The same gesture on a page button in Flowed is rejected, and a desktop button should likewise stay out of the drop surface unless it actually handles drops for its page.",
+   "size": "function",
+   "cause": "desktop drop target includes the page switcher",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/stories/Pages.stories.tsx"
+   ]
+  },
+  {
+   "id": "D65",
+   "claim": "Desktop window title bars start drags that cannot reposition the window",
+   "where": "src/react/stories/Pages.stories.tsx:171 (Desktops)",
+   "severity": "low",
+   "scenario": "Grab Mail by its title bar and drop it over a clear spot on the same desktop. The grab cursor and drag source respond, but the normal container drop only changes membership or order. Mail keeps its seeded x and y and stays where it was. The title bar should let users reposition a desktop window or clearly expose only its transfer action.",
+   "size": "function",
+   "cause": "transfer grip serves as the title bar without a desktop move affordance",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Playground drag grips consume touch swipes on scrollable panes",
+   "where": "src/react/stories/Playground.stories.tsx:181 (PlaygroundPanel)",
+   "severity": "medium",
+   "scenario": "On a phone, add enough Dock tools to overflow the row. Swiping horizontally on a tool starts a pane drag because its DragHandle claims touches across the entire pane. Users must hit an uncovered gap or control to scroll to the off-screen tools. The pane surface should support scrolling while keeping a way to drag a tool.",
+   "size": "function",
+   "cause": "full-pane grip disables native touch scrolling",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "The generated Playground snapshot has no accessible name",
+   "where": "src/react/stories/Playground.stories.tsx:347 (Playground)",
+   "severity": "low",
+   "scenario": "Activate Snapshot and navigate to the resulting textarea with a screen reader. It is exposed as an unnamed read-only edit field. A label should identify it as the serialized store snapshot so a user can find and copy it.",
+   "size": "line",
+   "cause": "snapshot textarea lacks a label",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Flowed tiles have no keyboard focus entry point",
+   "where": "src/react/stories/Pages.stories.tsx:296 (Flowed)",
+   "severity": "medium",
+   "scenario": "Tab through the Paged tiles demo → focus reaches the section, page controls and Add a tile, while each tile wrapper has tabIndex=-1. An arrow from the section cannot reach a tile either. Flowed declares focusable tiles and handles Page Up and Page Down from a focused tile, but omits the FocusProvider that would let a keyboard visitor focus one.",
+   "size": "function",
+   "cause": "missing focus binding around the tile container",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Playground controls repeat the same names without identifying which zone they belong to",
+   "where": "src/react/stories/Playground.stories.tsx:435 (ZoneControls)",
+   "severity": "low",
+   "scenario": "Tab through the Playground with a screen reader → Main, Sidebar and Dock each expose checkboxes named `lock.accept`, `lock.dragOut` and `allowsPinning`. Main and Sidebar also expose identical `maxItems` names. The visual title is a sibling header with no programmatic relationship to the controls, so a user hearing the focused control cannot tell which zone it changes.",
+   "size": "function",
+   "cause": "missing named control group",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Recursive split gutters extend beyond narrow previews",
+   "where": "src/react/stories/RecursiveSplit.stories.tsx:104 (SplitResize)",
+   "severity": "low",
+   "scenario": "Open SplitResize in a 360px preview → the canvas renders 720px wide at full scale. The outer gutter is about 360px from the canvas's left edge and the inner horizontal split's vertical gutter sits farther right. A visitor has to pan the page sideways to reach the controls that operate the demo.",
+   "size": "line",
+   "cause": "fixed logical viewport displayed without fitting",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "An invalid capacity edit in the Playground zone controls silently removes the zone's current limit",
+   "where": "src/react/stories/Playground.stories.tsx:402 (ZoneControls)",
+   "severity": "low",
+   "scenario": "Set Sidebar's maxItems to 2 so the starting pair fills it and Add Widget is disabled. Replace 2 with 2.5 or 0. The handler translates the invalid value into the same undefined patch as an intentional clear, deletes the cap, and enables Add Widget. An invalid replacement should leave the last valid cap in place.",
+   "size": "function",
+   "cause": "invalid and intentionally empty input share the configuration deletion path",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "The Parallel Zones instructions describe vertical reordering as a transfer between zones",
+   "where": "src/react/stories/ParallelZonesDnd.stories.tsx:133 (DragBetween)",
+   "severity": "low",
+   "scenario": "Focus Alpha in the initial layout and press Shift+Down, following the instruction to use Shift plus an arrow to send the panel across. The move takes Bravo's slot in the left zone because Down navigates to Bravo. The cross-zone instruction should specify the horizontal arrows.",
+   "size": "line",
+   "cause": "keyboard hint omits direction constraint",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Adding Dock tools can push the Sidebar past the Playground's clipped canvas",
+   "where": "src/react/stories/Playground.stories.tsx:107 (makeStore)",
+   "severity": "medium",
+   "scenario": "Open Playground with an 800 px-wide canvas and use the enabled Add Tool button until there are eight tools. The Dock defaults to squeeze, so its 100 px per-tool minimums plus gaps and padding impose an 854 px minimum on Main's whole column. The root then needs at least 1030 px including Sidebar and its gap. The canvas keeps its fixed available width and the root's windease-zone clips Sidebar, even though the Dock has its own scroll wrapper that could contain the tool overflow.",
+   "size": "line",
+   "cause": "Dock propagates scrollable content floors to the outer split",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Flowed tile reordering loses the pointer's column when the pointer is in the gap above a row",
+   "where": "src/react/stories/Pages.stories.tsx:272 (beforeTileUnder)",
+   "severity": "low",
+   "scenario": "Drag a tile from another row over the last tile of the second row, then move the pointer a pixel above that row into the 8 px gap without changing its x coordinate. The insertion marker jumps back several positions to the first slot of the second row because the resolver discards the column for the entire gap. A row-aware resolver should preserve the corresponding column when targeting that row through adjacent spacing.",
+   "size": "function",
+   "cause": "column tested only inside tile height",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1557,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "0e9c6cfced61d2bd7faebfa025dc3b2c3b87478a",
  "fixMoves": [
   {
    "run": 27,
@@ -1697,6 +2084,13 @@
    "from": "5555b97274bf6ee96433e0b03e8e0f0b4dbaacf6",
    "to": "b427c2b48ed6f4fbcec8a8d9bf744460c2e5bfd3",
    "changed": true
+  },
+  {
+   "run": 331,
+   "after": 24,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1717,6 +2111,15 @@
    "from": "b427c2b48ed6f4fbcec8a8d9bf744460c2e5bfd3",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": false
+  },
+  {
+   "id": "D51",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+   "to": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1731,6 +2134,13 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 0.935
+  },
+  {
+   "after": 24,
+   "from": "4cf605d8e8d22cccd1264cd0143fe836e26ec3b1",
+   "to": "0e9c6cfced61d2bd7faebfa025dc3b2c3b87478a",
+   "kept": 1,
+   "lost": 2
   }
  ]
 }

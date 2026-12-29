@@ -3,12 +3,10 @@
 import type { Rect, Size } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
-import { GRID_SEAM_NEIGHBORS } from '../grid/seams.js';
-import { frameScale, invertInFrame, mapResult, splitGridSeams } from './map-result.js';
-import { clamp01, finiteOr, positiveOr } from './options.js';
+import { frameScale, invertInFrame, mapResult, seamOwners, splitGridSeams } from './map-result.js';
+import { finiteOr, positiveOr } from './options.js';
 import {
   desktopResizeEdge,
-  FLAT_TRACK_SEAM,
   INVERT_FLOAT_GRAB,
   INVERT_PANE_EDGE,
   INVERT_TRANSLATION,
@@ -94,24 +92,38 @@ function swelledOrigin(
   size: Size,
   ratio: LayoutPoint,
   field: Field,
+  drawnGap?: number,
 ): LayoutPoint {
   const mainAxis = field.axis;
   const crossAxis = mainAxis === 'x' ? 'y' : 'x';
   const mainExtent = mainAxis === 'x' ? size.w : size.h;
   const crossExtent = mainAxis === 'x' ? size.h : size.w;
-  const mainRatio = clamp01(ratio[mainAxis]);
-  // The grabbed fraction lies between the two projected edges. The
-  // wanted origin therefore falls within one pane extent of the inverse.
-  let hi = swellMainInverse(point[mainAxis], field);
-  let lo = hi - mainExtent;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    const start = swellMain(mid, field);
-    const end = swellMain(mid + mainExtent, field);
-    if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
-    else hi = mid;
+  const mainRatio = ratio[mainAxis];
+  const padding = mainRatio < 0 ? mainRatio : Math.max(0, mainRatio - 1);
+  const maximumScale = Math.max(1, 1 + field.k);
+  const minimumScale = Math.min(1, 1 + field.k);
+  const difference = Math.abs(field.k) * Math.min(1, mainExtent / field.reach);
+  // Extrapolation is monotone while the edge slope exceeds the padding's
+  // contribution. Otherwise follow the nearest edge with a fixed drawn gap.
+  let main: number;
+  if (Math.abs(padding) * difference >= minimumScale) {
+    const gap = drawnGap ?? padding * mainExtent;
+    main = swellMainInverse(point[mainAxis] - gap, field) - (padding > 0 ? mainExtent : 0);
+  } else {
+    const bound = padding * mainExtent * maximumScale;
+    let hi = swellMainInverse(point[mainAxis] - Math.min(0, bound), field);
+    let lo =
+      (bound === 0 ? hi : swellMainInverse(point[mainAxis] - Math.max(0, bound), field)) -
+      mainExtent;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      const start = swellMain(mid, field);
+      const end = swellMain(mid + mainExtent, field);
+      if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
+      else hi = mid;
+    }
+    main = (lo + hi) / 2;
   }
-  const main = (lo + hi) / 2;
   const focus = focusAt(Math.abs(main + mainExtent / 2 - field.cursor), field);
   const cross =
     point[crossAxis] -
@@ -193,6 +205,7 @@ export function swell(options: SwellOptions = {}): Pass {
           };
         },
         true,
+        true,
       );
       trace(
         'layout',
@@ -220,9 +233,8 @@ export function swell(options: SwellOptions = {}): Pass {
       const oldField = fieldOf(options, { ...args, pointer: grab.screen }) ?? field;
       const oldStart = swellMain(pane[mainAxis], oldField);
       const oldLength = swellMain(pane[mainAxis] + mainExtent, oldField) - oldStart;
-      const mainRatio = clamp01(
-        grab.ratio?.[mainAxis] ?? (grab.screen[mainAxis] - oldStart) / oldLength,
-      );
+      const mainRatio = grab.ratio?.[mainAxis] ?? (grab.screen[mainAxis] - oldStart) / oldLength;
+      const gap = (mainRatio < 0 ? mainRatio : Math.max(0, mainRatio - 1)) * oldLength;
       const oldFocus = focusAt(
         Math.abs(pane[mainAxis] + mainExtent / 2 - oldField.cursor),
         oldField,
@@ -234,26 +246,31 @@ export function swell(options: SwellOptions = {}): Pass {
 
       const ratio =
         mainAxis === 'x' ? { x: mainRatio, y: crossRatio } : { x: crossRatio, y: mainRatio };
-      const origin = swelledOrigin(point, pane, ratio, field);
+      const origin = swelledOrigin(point, pane, ratio, field, gap);
       return {
         x: previous.x + origin.x - pane.x,
         y: previous.y + origin.y - pane.y,
       };
     },
-    [INVERT_FLOAT_GRAB](point, size, ratio, args) {
+    [INVERT_FLOAT_GRAB](point, size, ratio, args, _flat, drawn) {
       const field = fieldOf(options, args);
       if (!field) return point;
-      const origin = swelledOrigin(point, size, ratio, field);
+      const across = ratio[field.axis];
+      const padding = across < 0 ? across : Math.max(0, across - 1);
+      const drawnGap = drawn ? padding * (field.axis === 'x' ? drawn.w : drawn.h) : undefined;
+      const origin = swelledOrigin(point, size, ratio, field, drawnGap);
       return { x: origin.x + size.w * ratio.x, y: origin.y + size.h * ratio.y };
     },
     [INVERT_PANE_EDGE](point, previous, pane, args, grab) {
       const field = fieldOf(options, args);
       const edge = desktopResizeEdge(grab.affordance);
-      if (!field || edge?.length !== 2) return undefined;
+      if (!field || !edge) return undefined;
       const main = field.axis;
       const cross = main === 'x' ? 'y' : 'x';
       const mainSpan = main === 'x' ? pane.w : pane.h;
       const crossSpan = cross === 'x' ? pane.w : pane.h;
+      const movesMain = main === 'x' ? /[ew]/.test(edge) : /[ns]/.test(edge);
+      const movesCross = cross === 'x' ? /[ew]/.test(edge) : /[ns]/.test(edge);
       const mainSign = edge.includes(main === 'x' ? 'w' : 'n') ? -1 : 1;
       const crossSign = edge.includes(cross === 'x' ? 'w' : 'n') ? -1 : 1;
       const near = (axis: 'x' | 'y', span: number, sign: number) =>
@@ -262,7 +279,9 @@ export function swell(options: SwellOptions = {}): Pass {
       const farMain = near(main, mainSpan, -mainSign);
       const farCross = near(cross, crossSpan, -crossSign);
       const shift = (axis: 'x' | 'y') => point[axis] - grab.screen[axis];
-      const nextMain = swellMainInverse(swellMain(mainEdge, field) + shift(main), field);
+      const nextMain = movesMain
+        ? swellMainInverse(swellMain(mainEdge, field) + shift(main), field)
+        : mainEdge;
       const focusAtCenter = (edge: number) =>
         focusAt(Math.abs((edge + farMain) / 2 - field.cursor), field);
       const oldFocus = focusAtCenter(mainEdge);
@@ -273,7 +292,9 @@ export function swell(options: SwellOptions = {}): Pass {
         (crossSign * (projectedCross + shift(cross) - farCross + field.lift * nextFocus)) /
         (1 + (field.k * nextFocus) / 2);
       const mainPosition = previous[main] + nextMain - mainEdge;
-      const crossPosition = previous[cross] + crossSign * (nextSpan - crossSpan);
+      const crossPosition = movesCross
+        ? previous[cross] + crossSign * (nextSpan - crossSpan)
+        : previous[cross];
       return main === 'x'
         ? { x: mainPosition, y: crossPosition }
         : { x: crossPosition, y: mainPosition };
@@ -282,22 +303,30 @@ export function swell(options: SwellOptions = {}): Pass {
       const affine = invertInFrame(point, original, shown);
       const field = args && fieldOf(options, args);
       if (!field) return affine;
-      if (affordance?.kind === `resize-${field.axis}` || affordance?.kind === 'resize-xy') {
-        // A split grid seam borrows its neighbor's frame across the gap.
-        if (affordance && FLAT_TRACK_SEAM in affordance) return affine;
-        return { ...affine, [field.axis]: swellMainInverse(at(point, field), field) };
+      const owner = seamOwners.get(shown);
+      const main = field.axis;
+      if (affordance?.kind === `resize-${main}` || affordance?.kind === 'resize-xy') {
+        const coordinate = point[main];
+        // A desktop grip is measured from the window edge, which the field maps exactly.
+        if (!owner || desktopResizeEdge(affordance) !== undefined)
+          return { ...affine, [main]: swellMainInverse(coordinate, field) };
+        const extent = main === 'x' ? 'w' : 'h';
+        const center = original[main] + original[extent] / 2;
+        const atEnd = center >= owner.flat[main] + owner.flat[extent] / 2;
+        const flatEdge = owner.flat[main] + (atEnd ? owner.flat[extent] : 0);
+        const drawnEdge = owner.drawn[main] + (atEnd ? owner.drawn[extent] : 0);
+        const drawnGap = shown[main] + shown[extent] / 2 - drawnEdge;
+        return {
+          ...affine,
+          [main]: swellMainInverse(coordinate - drawnGap, field) + center - flatEdge,
+        };
       }
-      const cross = field.axis === 'x' ? 'y' : 'x';
-      if (
-        affordance?.kind !== `resize-${cross}` ||
-        (affordance.childId === undefined && !(GRID_SEAM_NEIGHBORS in affordance))
-      )
-        return affine;
+      const cross = main === 'x' ? 'y' : 'x';
+      if (affordance?.kind !== `resize-${cross}`) return affine;
       const extent = cross === 'x' ? 'w' : 'h';
       const center = (rect: Rect) => rect[cross] + rect[extent] / 2;
-      // The pane scales about its own center, which moves half as far as the
-      // dragged edge, so that edge is drawn moving by the mean of 1 and the scale.
-      const travel = (1 + frameScale(original[extent], shown[extent])) / 2;
+      // The owner center moves half as far as the dragged edge.
+      const travel = owner ? (1 + frameScale(owner.flat[extent], owner.drawn[extent])) / 2 : 1;
       return { ...affine, [cross]: center(original) + (point[cross] - center(shown)) / travel };
     },
   };

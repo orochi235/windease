@@ -4,6 +4,7 @@ import { clipUnderBand, frozenBands, stuckRect } from '../sticky.js';
 import { splitGridSeams } from '../warp/map-result.js';
 import { tilt, warp } from '../warp.js';
 import { gridStrategy } from './index.js';
+import { GRID_SEAM_BANDS, type GridSeam } from './seams.js';
 
 /** A 4x4 sheet of 50px cells with a 1px gap and 2px padding: row 0 holds the
  *  column headings, column 0 the row numbers, and cell 0 the corner. */
@@ -259,3 +260,24 @@ it.each(['x', 'y'] as const)(
     expect(result.affordances.find(({ id }) => id === `track-${axis}-0`)?.rect.z).toBe(5);
   },
 );
+
+it.each(['x', 'y'] as const)('anchors overlapping sticky %s bands to the spanning pane', (axis) => {
+  const horizontal = axis === 'x';
+  const result = gridStrategy.layout({
+    items: [
+      { id: 'span', placement: { sticky: axis, span: horizontal ? { cols: 2 } : { rows: 2 } } },
+    ],
+    container: { w: 200, h: 200 },
+    options: {
+      tracks: horizontal ? { cols: [20, 100], rows: [80] } : { cols: [80], rows: [20, 100] },
+      resizable: true,
+      gap: -40,
+      overflowMode: 'scroll',
+    },
+    state: undefined,
+  });
+  const seam = result.affordances.find(
+    ({ id }) => id === `track-${horizontal ? 'y' : 'x'}-0`,
+  ) as GridSeam;
+  expect(seam[GRID_SEAM_BANDS]?.map((band) => band.sticky?.[axis])).toEqual([20, 0]);
+});

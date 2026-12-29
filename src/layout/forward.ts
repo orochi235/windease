@@ -11,8 +11,18 @@ import type {
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
+import { aliasStore } from '../store/core.js';
 import type { Store } from '../store/index.js';
-import { carryAffordance, carryEvent, carryPoint, type FrameSpec, inward } from './frame-fields.js';
+import {
+  carryAffordance,
+  carryEvent,
+  carryPoint,
+  carryRect,
+  type FrameSpec,
+  inward,
+  outward,
+} from './frame-fields.js';
+import { type GeometryHooks, GRID_CELLS, STRIP_PROPOSALS } from './geometry-hooks.js';
 import { forwardDropConfig } from './inner-config.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
@@ -49,7 +59,8 @@ export interface ViewContext<TState> {
   container?: Size;
   state?: TState | undefined;
   affordance?: Affordance;
-  pointer?: LayoutPoint;
+  pointer?: LayoutPoint | undefined;
+  hidden?: HiddenItem[];
 }
 
 /**
@@ -109,9 +120,8 @@ export const FORWARDED_HOOKS = [
 ] as const;
 export type ForwardedHook = (typeof FORWARDED_HOOKS)[number];
 
-type Hooks<TState> = Partial<
-  Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook | 'arranges'>
->;
+type Hooks<TState> = GeometryHooks<TState> &
+  Partial<Pick<LayoutStrategyHooks<TState, string, unknown>, ForwardedHook | 'arranges'>>;
 
 const INNER_PREFIX = 'inner:';
 
@@ -151,6 +161,7 @@ function forwardConfig<S extends ConfigStore, TState, TInner>(
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+  aliasStore(scoped, store);
   scopedOptions.set(scoped, (id) => {
     const current = liveOptions(store, id);
     return id === parentId ? storedInner(view, current) : current;
@@ -261,17 +272,53 @@ export function forwardInner<TState, TInner>(
   const { reduce, dispatchAffordance, command, land, depart, renameChild } = inner;
   const { canAccept, navigate, cellAt } = inner;
 
+  const geometry: GeometryHooks<TInner> = inner as LayoutStrategy<TInner, string> &
+    GeometryHooks<TInner>;
+  const cells = geometry[GRID_CELLS];
+  if (cells) {
+    out[GRID_CELLS] = (input) => {
+      const local = cells.call(inner, {
+        items: items(input),
+        options: options(input.options),
+        container: container(input.container, input.options),
+        state: input.state === undefined ? undefined : unwrap(input.state),
+      });
+      const to = view.frame && outward(view.frame(input.options, input.container));
+      return local && to
+        ? { ...local, at: (col, row) => carryRect(local.at(col, row), to) }
+        : local;
+    };
+  }
+  const proposals = geometry[STRIP_PROPOSALS];
+  if (proposals && has('dispatchAffordance')) {
+    out[STRIP_PROPOSALS] = (input) => {
+      if (owned(input.event.affordanceId)) return;
+      return proposals.call(inner, {
+        affordance: inwardAffordance(input.affordance, input),
+        event: event(originalEvent(input.event), input),
+        items: items(input),
+        options: options(input.options),
+        container: container(input.container, input.options),
+        state: input.state === undefined ? undefined : unwrap(input.state),
+      });
+    };
+  }
+
   if (reduce && has('reduce')) {
     out.reduce = (state, e, context) => {
       if (owned(e.affordanceId)) return state;
-      const ctx = { ...context, state };
+      const ctx = { ...context, state, ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}) };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
       const affordance = context.affordance && inwardAffordance(context.affordance, ctx);
       return rewrap(
         state,
         reduce.call(inner, unwrap(state), event(originalEvent(e), ctx), {
           container: container(context.container, context.options),
           options: options(context.options),
-          items: items(ctx),
+          items: shown,
+          ...(hidden?.length ? { hidden } : {}),
           ...(affordance ? { affordance } : {}),
         }),
       );
@@ -290,6 +337,8 @@ export function forwardInner<TState, TInner>(
         container: dctx.container,
         state,
         affordance: dctx.affordance,
+        ...(dctx.event.layoutPointer ? { pointer: dctx.event.layoutPointer } : {}),
+        ...(dctx.hidden ? { hidden: dctx.hidden } : {}),
       };
       const affordance = inwardAffordance(dctx.affordance, ctx);
       const shown = items(ctx);
@@ -309,40 +358,76 @@ export function forwardInner<TState, TInner>(
     };
   }
   if (command && has('command')) {
-    out.command = (state, cmd, context) =>
-      rewrap(
+    out.command = (state, cmd, context) => {
+      const ctx = { ...context, state };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
+      const pointer =
+        context.pointer && (view.pointer?.(context.pointer, ctx) ?? point(context.pointer, ctx));
+      return rewrap(
         state,
         command.call(inner, unwrap(state), cmd, {
           container: container(context.container, context.options),
           options: options(context.options),
-          items: items({ ...context, state }),
+          items: shown,
+          ...(pointer ? { pointer } : {}),
+          ...(hidden?.length ? { hidden } : {}),
         }),
       );
+    };
   }
   if (land && has('land')) {
     out.land = (lctx) => {
-      const size = lctx.container ? container(lctx.container, lctx.options) : null;
-      const ctx: ViewContext<TState> = {
-        items: lctx.items,
-        options: lctx.options,
-        state: lctx.state,
-        ...(lctx.container ? { container: lctx.container } : {}),
+      const { container: outerSize, pointer, hidden, ...input } = lctx;
+      const ctx = {
+        ...input,
+        ...(outerSize ? { container: outerSize } : {}),
+        ...(pointer ? { pointer } : {}),
+        ...(hidden ? { hidden } : {}),
       };
+      const shown = items(ctx);
+      const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
+      const localPointer =
+        pointer && outerSize
+          ? (view.pointer?.(pointer, { ...ctx, container: outerSize }) ??
+            point(pointer, { ...ctx, container: outerSize }))
+          : pointer;
       return rewrap(
         lctx.state,
         land.call(inner, {
-          ...lctx,
+          ...input,
           store: forwardConfig(lctx.store, lctx.parentId, view),
           state: unwrap(lctx.state),
-          container: size,
+          container: outerSize ? container(outerSize, lctx.options) : null,
           options: options(lctx.options),
-          items: items(ctx),
+          items: shown,
+          ...(localPointer ? { pointer: localPointer } : {}),
+          ...(localHidden?.length ? { hidden: localHidden } : {}),
         }),
       );
     };
   }
   if (depart && has('depart')) {
-    out.depart = (id, state) => rewrap(state, depart.call(inner, id, unwrap(state)));
+    out.depart = (id, state, context) => {
+      if (!context) return rewrap(state, depart.call(inner, id, unwrap(state)));
+      const ctx = { ...context, state };
+      const shown = items(ctx);
+      const hidden =
+        context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
+      const pointer =
+        context.pointer && (view.pointer?.(context.pointer, ctx) ?? point(context.pointer, ctx));
+      return rewrap(
+        state,
+        depart.call(inner, id, unwrap(state), {
+          items: shown,
+          options: options(context.options),
+          container: container(context.container, context.options),
+          ...(pointer ? { pointer } : {}),
+          ...(hidden?.length ? { hidden } : {}),
+        }),
+      );
+    };
   }
   if (renameChild && has('renameChild')) {
     out.renameChild = (input) => {
@@ -364,21 +449,35 @@ export function forwardInner<TState, TInner>(
   if (canAccept && has('canAccept')) {
     out.canAccept = (all, o, context) => {
       const state = context?.state;
-      return canAccept.call(inner, items({ items: all, options: o, state }), options(o), {
-        ...(state !== undefined ? { state: unwrap(state) } : {}),
-        ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
-        ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
-      });
+      return canAccept.call(
+        inner,
+        items({ items: all, options: o, state }),
+        options(o),
+        context && {
+          ...(state !== undefined ? { state: unwrap(state) } : {}),
+          ...(context.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
+          ...(context.reorder !== undefined ? { reorder: context.reorder } : {}),
+        },
+      );
     };
   }
   if (navigate && has('navigate')) {
-    out.navigate = (input) =>
-      navigate.call(inner, {
+    out.navigate = (input) => {
+      const frameInput = input.container && { ...input, container: input.container };
+      const pointer =
+        input.pointer && frameInput
+          ? (view.pointer?.(input.pointer, frameInput) ?? point(input.pointer, frameInput))
+          : input.pointer;
+      return navigate.call(inner, {
         ...input,
         items: items(input),
         options: options(input.options),
         direction: view.direction?.(input.direction, input.options) ?? input.direction,
+        ...(input.container ? { container: container(input.container, input.options) } : {}),
+        ...(pointer ? { pointer } : {}),
+        state: input.state === undefined ? undefined : unwrap(input.state),
       });
+    };
   }
   if (cellAt && has('cellAt')) {
     out.cellAt = (input) => {

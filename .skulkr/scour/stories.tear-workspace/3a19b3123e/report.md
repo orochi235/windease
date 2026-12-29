@@ -1,11 +1,11 @@
 # stories.tear-workspace: saturation
 
-Repeated blind reviews of the area `stories.tear-workspace` (5 files, 1976 lines) at the frozen commit
+Repeated blind reviews of the area `stories.tear-workspace` (7 files, 1976 lines) at the frozen commit
 `3a19b3123e`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D58 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report stories.tear-workspace` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D67 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.52. `skulkr ledger report stories.tear-workspace` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -43,6 +43,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  26 | codex  |        6 |   3 |       65 |  32 |  15 |       97.8 |   32.8 |    24.7% | $0.64 |    $0.19 |     3.2 |
 |  27 | codex  |        5 |   1 |       66 |  32 |  16 |       96.8 |   30.8 |    23.7% | $0.47 |    $0.19 |     2.0 |
 |  28 | codex  |        3 |   0 |       66 |  31 |  17 |       93.3 |   27.3 |    22.4% | $0.44 |    $0.20 |     1.8 |
+|  29 | codex  |        4 |   4 |       70 |  35 |  17 |      104.8 |   34.8 |    24.7% | $0.60 |    $0.20 |     2.8 |
+|  30 | codex  |        5 |   3 |       73 |  36 |  19 |      106.0 |   33.0 |    24.5% | $0.61 |    $0.20 |     2.9 |
+|  31 | codex  |        3 |   1 |       74 |  36 |  19 |      107.0 |   33.0 |    24.0% | $0.64 |    $0.20 |     2.8 |
+|  32 | codex  |        3 |   0 |       74 |  34 |  21 |      100.7 |   26.7 |    22.1% | $0.55 |    $0.21 |     2.4 |
+|  33 | codex  |        3 |   1 |       75 |  35 |  20 |      104.7 |   29.7 |    22.4% | $0.57 |    $0.22 |     2.5 |
 
 ## Estimates
 
@@ -51,8 +56,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        9 |       12.2 |    3.2 |    14.5% |       – |
-| all sources | Chao2     |        28 |       66 |       28.0 |   27.3 |    22.4% |       – |
+| codex       | Chao2     |         5 |        9 |       11.1 |    2.1 |    16.2% |       – |
+| all sources | Chao2     |        33 |       75 |       33.0 |   29.7 |    22.4% |       – |
 
 ## Defects
 
@@ -126,3 +131,12 @@ Each source's column counts the occasions that found the defect.
 | D64 | Workspace toggle names describe the opposite of their pressed states                                                                    | src/react/stories/Workspace.stories.tsx:124 (ResizeLock and ZoomToggle)                            |    26 |     1 | low      |
 | D65 | Themed card names containing boxes or keys fall back to the generic sigil instead of their motif                                        | src/react/stories/board-art.ts:592 (NOUN_ART)                                                      |    26 |     1 | low      |
 | D66 | Send to main drops keyboard focus when the move completes                                                                               | src/react/stories/Workspace.stories.tsx:168 (FocusedRoot)                                          |    27 |     1 | low      |
+| D67 | Switching the Zoom Frame preset control keeps the wrong store                                                                           | src/react/stories/ZoomFrame.stories.tsx:200 (InScrollers)                                          |    29 |     5 | medium   |
+| D68 | The shadow-root Zone case loses the preset stylesheet                                                                                   | src/react/stories/ZoomFrame.stories.tsx:171 (ShadowHost)                                           |    29 |     2 | low      |
+| D69 | A keyboard tear can paint a palette over an existing palette's Dock button                                                              | src/react/stories/TearOut.stories.tsx:290 (PanelStackTabs)                                         |    29 |     1 | low      |
+| D70 | Nearest-tile insertion uses the wrong side in a reflected layout                                                                        | src/react/stories/nearestDropRect.ts:30 (nearestInsertIntent)                                      |    29 |     2 | low      |
+| D71 | Holding Shift+Enter can tear a tab out and dock it again on the same press                                                              | src/react/stories/TearOut.stories.tsx:282 (PanelStackTabs)                                         |    30 |     2 | low      |
+| D72 | The cloth motif's art floats above the declared ground line                                                                             | src/react/stories/board-art.ts:93 (MOTIFS.cloth)                                                   |    30 |     1 | low      |
+| D73 | Scaling a story frame makes the strategy map undercount group chrome                                                                    | src/react/stories/map-insets.tsx:61 (useReportMapInsets)                                           |    30 |     1 | low      |
+| D74 | Pruned tree groups leave stale measurements in the map cache                                                                            | src/react/stories/map-insets.tsx:73 (useReportMapInsets)                                           |    31 |     3 | low      |
+| D75 | The zoom story changes the strip layout when switching rendering APIs                                                                   | src/react/stories/ZoomFrame.stories.tsx:152 (Scroller)                                             |    33 |     1 | low      |

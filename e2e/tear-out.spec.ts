@@ -117,10 +117,17 @@ test.describe('tear-out', () => {
     await page.getByRole('tab', { name: 'Layers' }).focus();
     await page.keyboard.press('ArrowRight');
     await expect(channels).toBeFocused();
-    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('Enter');
     await expect(floating(page)).toHaveText('channels');
     const dock = page.getByRole('button', { name: 'Dock Channels' });
     await expect(dock).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await expect(floating(page)).toHaveText('channels');
+    await expect(dock).toBeFocused();
+    await page.keyboard.up('Enter');
+    await page.keyboard.up('Shift');
     await page.keyboard.press('Enter');
     await expect(floating(page)).toHaveText('');
     await expect(channels).toBeFocused();

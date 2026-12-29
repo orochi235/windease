@@ -1,5 +1,6 @@
-import type { LayoutStrategy } from '../layout-types.js';
+import type { DepartureLayout, LayoutStrategy } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
+import { trace } from '../trace.js';
 import type { StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
@@ -18,7 +19,8 @@ export interface Participant {
   /** The strategy that would answer `hook`. Hosts sharing one that threw are skipped. */
   answers(hook: Hook): AnyStrategy | undefined;
   /** Drop what the container's state holds for `id`, which is leaving. */
-  depart(id: NodeId): void;
+  captureDeparture?(): DepartureLayout | undefined;
+  depart(id: NodeId, context?: DepartureLayout): void;
   /** Whether this view shows the child. */
   includes?(child: Node): boolean;
   /** Place `ids`, which have arrived, among children shown by any view. */
@@ -29,6 +31,28 @@ export interface Participant {
 
 const participants = new WeakMap<Store, Map<NodeId, Set<Participant>>>();
 const revisions = new WeakMap<Set<Participant>, object>();
+
+const watchers = new WeakMap<Store, Set<() => void>>();
+
+export function watchParticipants(store: Store, listener: () => void): () => void {
+  const listeners = watchers.get(store) ?? new Set();
+  watchers.set(store, listeners);
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function participantsChanged(store: Store): void {
+  const listeners = watchers.get(store);
+  if (!listeners?.size) return;
+  for (const listener of [...listeners]) {
+    if (!listeners.has(listener)) continue;
+    try {
+      listener();
+    } catch (error) {
+      trace('layout', 'participant change listener threw', error);
+    }
+  }
+}
 
 /** @internal */
 export function registerParticipant(
@@ -43,10 +67,13 @@ export function registerParticipant(
   if (!hosts.has(participant)) {
     hosts.add(participant);
     revisions.set(hosts, {});
+    participantsChanged(store);
   }
   return () => {
-    if (hosts.delete(participant)) revisions.set(hosts, {});
+    if (!hosts.delete(participant)) return;
+    revisions.set(hosts, {});
     if (hosts.size === 0 && parents.get(parentId) === hosts) parents.delete(parentId);
+    participantsChanged(store);
   };
 }
 
@@ -101,8 +128,29 @@ function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participan
   }
 }
 
-export function departFrom(c: StoreCore, parentId: NodeId | undefined, id: NodeId): void {
-  if (parentId !== undefined) ask(c, parentId, 'depart', (host) => host.depart(id));
+export function captureDeparture(c: StoreCore, parentId: NodeId) {
+  const hosts = hostsOf(c, parentId);
+  if (!hosts) return;
+  const before = new Map<Participant, DepartureLayout>();
+  for (const host of hosts) {
+    try {
+      const context = host.answers('depart') && host.captureDeparture?.();
+      if (context) before.set(host, context);
+    } catch (error) {
+      report(error);
+    }
+  }
+  return before;
+}
+
+export function departFrom(
+  c: StoreCore,
+  parentId: NodeId | undefined,
+  id: NodeId,
+  before?: ReadonlyMap<Participant, DepartureLayout>,
+): void {
+  if (parentId !== undefined)
+    ask(c, parentId, 'depart', (host) => host.depart(id, before?.get(host)));
 }
 
 /** Tell `parentId`'s host what arrived and is still there. */

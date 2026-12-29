@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.shelf-stack` (5 files, 768 lines) at 
 `00f3b4002f`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D41 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr scour report layout.shelf-stack` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D51 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr ledger report layout.shelf-stack` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -37,6 +37,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  20 | codex  |        5 |   2 |       47 |  22 |  10 |       70.0 |   23.0 |    22.3% | $0.43 |    $0.17 |     2.0 |
 |  21 | codex  |        5 |   2 |       49 |  22 |  11 |       70.0 |   21.0 |    21.2% | $0.38 |    $0.17 |     1.8 |
 |  22 | codex  |        3 |   0 |       49 |  22 |  11 |       70.0 |   21.0 |    20.6% | $0.40 |    $0.18 |     2.4 |
+|  23 | codex  |        6 |   6 |       55 |  28 |  11 |       89.1 |   34.1 |    25.0% | $0.42 |    $0.17 |     2.6 |
+|  24 | codex  |        5 |   1 |       56 |  25 |  15 |       76.0 |   20.0 |    21.0% | $0.42 |    $0.17 |     2.2 |
+|  25 | codex  |        6 |   3 |       59 |  27 |  14 |       84.0 |   25.0 |    21.7% | $0.44 |    $0.17 |     2.2 |
+|  26 | codex  |        3 |   1 |       60 |  26 |  16 |       80.3 |   20.3 |    20.3% | $0.35 |    $0.17 |     1.9 |
+|  27 | codex  |        4 |   1 |       61 |  27 |  14 |       86.1 |   25.1 |    20.6% | $0.39 |    $0.18 |     2.0 |
+|  28 | codex  |        5 |   1 |       62 |  27 |  15 |       85.4 |   23.4 |    19.8% | $0.41 |    $0.18 |     2.1 |
 
 ## Estimates
 
@@ -45,8 +51,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       15 |       19.2 |    4.2 |    18.8% |       – |
-| all sources | Chao2     |        22 |       49 |       22.0 |   21.0 |    20.6% |       – |
+| codex       | Chao2     |         6 |       13 |       15.6 |    2.6 |    13.1% |       – |
+| all sources | Chao2     |        28 |       62 |       28.0 |   23.4 |    19.8% |       – |
 
 ## Defects
 
@@ -104,3 +110,16 @@ Each source's column counts the occasions that found the defect.
 | D48 | A destroy bury throws when the victim itself acquires a destroy lock during the gesture, before release                                                                 | src/layout/seam-bury.ts:201 (commitBury)                |    20 |     2 | medium   |
 | D49 | Shelf can start a new row even when the only usable rotation fits the current row                                                                                       | src/layout/shelf.ts:115 (shelfStrategy.layout)          |    21 |     1 | low      |
 | D50 | Coordinated hide restoration can deliver a stale placement bag to a later owner                                                                                         | src/layout/seam-bury.ts:246 (commitBury)                |    21 |     1 | medium   |
+| D51 | Shelf underreports overflow when padding exceeds a narrow viewport                                                                                                      | src/layout/shelf.ts:88 (shelfStrategy.layout)           |    23 |     5 | medium   |
+| D52 | Width-sorted shelf packing can cause flowed pagination to split a fitting page                                                                                          | src/layout/shelf.ts:100 (shelfStrategy.layout)          |    23 |     2 | medium   |
+| D53 | Stack limits drop the tab band when no tab sets a floor on that axis                                                                                                    | src/layout/stack.ts:182 (stackStrategy.limits)          |    23 |     2 | medium   |
+| D54 | Stack layout and stack limits disagree over a collapsed tab's floor                                                                                                     | src/layout/stack.ts:180 (stackStrategy.limits)          |    23 |     4 | medium   |
+| D55 | Canceling a custom seam can erase an unrelated size update                                                                                                              | src/layout/seam-bury.ts:254 (restoreSeam)               |    23 |     3 | medium   |
+| D56 | A newly locked, untouched workspace root can block custom seam cancellation                                                                                             | src/layout/seam-bury.ts:261 (restoreSeam)               |    23 |     4 | medium   |
+| D57 | A stale reveal handle can show a pane that moved to another container                                                                                                   | src/layout/seam-bury.ts:436 (commitReveal)              |    24 |     1 | medium   |
+| D58 | A custom seam writer can restore a captured size onto a replacement pane                                                                                                | src/layout/seam-bury.ts:268 (restoreSeam)               |    25 |     1 | medium   |
+| D59 | Changing an unrelated lock prevents a seam cancel from undoing a size hold                                                                                              | src/layout/seam-bury.ts:261 (restoreSeam)               |    25 |     2 | low      |
+| D60 | A nested stack loses the size cap shared by all its tabs                                                                                                                | src/layout/stack.ts:175 (stackStrategy.limits)          |    25 |     2 | medium   |
+| D61 | Padded shelf reports overflow even when the placed content fits                                                                                                         | src/layout/shelf.ts:88 (shelfStrategy.layout)           |    26 |     1 | low      |
+| D62 | A frozen pane hides a seam as soon as it overlaps one edge of it                                                                                                        | src/layout/sticky.ts:157 (clipUnderBands)               |    27 |     1 | low      |
+| D63 | A controlled seam cancel can restore a captured size onto a pane that another placement owner just moved during the restore                                             | src/layout/seam-bury.ts:268 (restoreSeam)               |    28 |     1 | medium   |

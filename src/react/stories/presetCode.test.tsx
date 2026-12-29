@@ -532,6 +532,9 @@ describe('the Mechanics and Data tabs', () => {
     expect(document.activeElement).toBe(jsx);
     expect(jsx.getAttribute('aria-selected')).toBe('true');
     expect(properties.tabIndex).toBe(-1);
+    expect(fireEvent.keyDown(jsx, { key: 'Home', ctrlKey: true })).toBe(true);
+    expect(document.activeElement).toBe(jsx);
+    expect(jsx.getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(jsx, { key: 'End' });
     expect(document.activeElement).toBe(data);
     fireEvent.keyDown(data, { key: 'Home' });
@@ -539,6 +542,28 @@ describe('the Mechanics and Data tabs', () => {
     fireEvent.keyDown(properties, { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(data);
     expect(screen.getAllByRole('tab').filter((tab) => tab.tabIndex === 0)).toEqual([data]);
+  });
+
+  it.each([true, false])('follows the rendered horizontal direction (reversed: %s)', (reversed) => {
+    const preset = STRIP[0]!;
+    render(
+      <div dir="rtl">
+        <Provider store={presetToStore(preset)}>
+          <PresetCode preset={preset} />
+        </Provider>
+      </div>,
+    );
+    const tabs = screen.getAllByRole('tab');
+    tabs.forEach((tab, index) => {
+      tab.getBoundingClientRect = () =>
+        new DOMRect((reversed ? tabs.length - index : index) * 40, 0, 40, 20);
+    });
+    const jsx = screen.getByRole('tab', { name: 'JSX' });
+    jsx.focus();
+    fireEvent.keyDown(jsx, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tabs[reversed ? 0 : 2]);
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(jsx);
   });
 
   it('prints the viewport supplied to the preset details', () => {

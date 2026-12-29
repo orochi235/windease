@@ -1,11 +1,11 @@
 # stories.grid-nav: saturation
 
-Repeated blind reviews of the area `stories.grid-nav` (6 files, 1567 lines) at the frozen commit
+Repeated blind reviews of the area `stories.grid-nav` (9 files, 1567 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (13.1%); the next defect would cost about $0.39, over the limit of $0.37 (4× the $0.09 going rate). The next defect should cost about $0.39. `skulkr scour report stories.grid-nav` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D49 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr ledger report stories.grid-nav` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -28,6 +28,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |        3 |   2 |       31 |  12 |  12 |       36.5 |    5.5 |    17.5% | $0.33 |    $0.14 |     1.5 |
 |  12 | codex  |        2 |   1 |       32 |  12 |  13 |       37.1 |    5.1 |    17.0% | $0.33 |    $0.15 |     2.0 |
 |  13 | codex  |        3 |   0 |       32 |  10 |  14 |       35.3 |    3.3 |    13.1% | $0.30 |    $0.16 |     1.6 |
+|  14 | codex  |        2 |   2 |       34 |  12 |  14 |       38.8 |    4.8 |    15.9% | $0.37 |    $0.16 |     1.5 |
+|  15 | codex  |        3 |   2 |       36 |  13 |  15 |       41.3 |    5.3 |    16.7% | $0.43 |    $0.16 |     2.1 |
+|  16 | codex  |        5 |   2 |       38 |  13 |  16 |       43.0 |    5.0 |    15.5% | $0.41 |    $0.16 |     2.0 |
+|  17 | codex  |        4 |   2 |       40 |  14 |  17 |       45.4 |    5.4 |    16.0% | $0.50 |    $0.17 |     2.4 |
+|  18 | codex  |        3 |   2 |       42 |  16 |  17 |       49.1 |    7.1 |    18.0% | $0.59 |    $0.17 |     2.9 |
+|  19 | codex  |        2 |   0 |       42 |  16 |  16 |       49.6 |    7.6 |    17.8% | $0.46 |    $0.19 |     2.5 |
 
 ## Estimates
 
@@ -36,8 +42,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |        5 |        5.1 |    0.1 |     3.3% |       – |
-| all sources | Chao2     |        13 |       32 |       13.0 |    3.3 |    13.1% |       – |
+| codex       | Chao2     |         6 |       10 |       17.5 |    7.5 |    27.9% |       – |
+| all sources | Chao2     |        19 |       42 |       19.0 |    7.6 |    17.8% |       – |
 
 ## Defects
 
@@ -84,3 +90,22 @@ Each source's column counts the occasions that found the defect.
 | D37 | The batch-move explanation overstates which insertions a destination pin can relocate                                         | src/react/stories/MoveNodes.stories.tsx:260 (OneBatchVersusALoop)      |    11 |     1 | low      |
 | D38 | The periodic table blocks out-of-range rows before it can demonstrate unplaced cells                                          | src/react/stories/Grid.stories.tsx:382 (PeriodicTable)                 |    12 |     2 | low      |
 | D39 | PageDots shows the current page only visually, so assistive technology cannot tell which page is current                      | src/react/stories/PageDots.tsx:17 (PageDots)                           |     – |     0 | low      |
+| D40 | Paged Grid loses its second drop row when the last card in that row leaves                                                    | src/react/stories/PagedGrid.stories.tsx:47 (makeBoard)                 |     – |     0 | medium   |
+| D41 | A drop on an occupied cell or a gutter silently inserts the card into a different cell                                        | src/react/stories/PagedGrid.stories.tsx:46 (makeBoard)                 |     – |     0 | medium   |
+| D42 | On a narrow touch screen the paged-grid demo cannot drag a card from the inbox to the rightmost column                        | src/react/stories/PagedGrid.stories.tsx:102 (CellDrop)                 |     – |     0 | medium   |
+| D43 | The paged grid accepts a card dropped on the page switcher                                                                    | src/react/stories/PagedGrid.stories.tsx:46 (makeBoard)                 |     – |     0 | medium   |
+| D44 | On mobile, the paged grid squeezes inbox cards so narrow that their labels disappear                                          | src/react/stories/PagedGrid.stories.tsx:57 (makeBoard)                 |     – |     0 | medium   |
+| D45 | On phones, cards returned to the inbox overflow and spill over the board                                                      | src/react/stories/PagedGrid.stories.tsx:102 (CellDrop)                 |     – |     0 | medium   |
+| D46 | The paged grid can put its rightmost drop cells outside the Ladle story pane, so they cannot be reached as drop targets       | src/react/stories/PagedGrid.stories.tsx:102 (CellDrop)                 |     – |     0 | medium   |
+| D47 | Cell Drop keeps saying Page 1 refuses drops after the page has a vacancy                                                      | src/react/stories/PagedGrid.stories.tsx:129 (CellDrop)                 |     – |     0 | low      |
+| D48 | Cell Drop can commit a held drag against a different page than the one it was aimed at                                        | src/react/stories/PagedGrid.stories.tsx:119 (CellDrop)                 |     – |     0 | low      |
+| D49 | The periodic table keeps showing a cell refusal after the user edits the request                                              | src/react/stories/Grid.stories.tsx:437 (PeriodicTable)                 |    14 |     6 | low      |
+| D50 | The move comparison keeps a stale lock error after the selection changes                                                      | src/react/stories/MoveNodes.stories.tsx:134 (Board)                    |    14 |     3 | low      |
+| D51 | Changing the tile count recreates a fitted grid with the wrong orientation                                                    | src/react/stories/Grid.stories.tsx:825 (FittedGrid)                    |    15 |     2 | low      |
+| D52 | A pane added by the Split Row story cannot itself be split                                                                    | src/react/stories/PagedGrid.stories.tsx:254 (SplitRow)                 |    15 |     2 | low      |
+| D53 | The fixed spreadsheet clips its last column behind the zone border                                                            | src/react/stories/Grid.stories.tsx:649 (Spreadsheet)                   |    16 |     1 | low      |
+| D54 | The packing story silently drops the secondary sort when the primary sort is none                                             | src/react/stories/Pack.stories.tsx:196 (PackedBoxes)                   |    16 |     1 | low      |
+| D55 | The frozen spreadsheet has no keyboard entry point for scrolling                                                              | src/react/stories/Grid.stories.tsx:947 (FrozenHeaders)                 |    17 |     1 | low      |
+| D56 | Selecting only Echo consumes both move comparisons without moving a pane                                                      | src/react/stories/MoveNodes.stories.tsx:157 (Board)                    |    17 |     1 | low      |
+| D57 | The custom wrapAround navigation policy stops wrapping when the first pane is hidden by CSS                                   | src/react/stories/NavigationPolicy.stories.tsx:63 (wrapAround)         |    18 |     1 | low      |
+| D58 | PageDots crashes on a click affordance named like a page but carrying no metadata                                             | src/react/stories/PageDots.tsx:13 (PageDots)                           |    18 |     1 | low      |

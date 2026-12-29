@@ -173,13 +173,14 @@ export const stackStrategy: LayoutStrategy<void, string> = {
   },
   // Every tab counts, so that switching tabs never moves a seam outside.
   limits({ items, options }) {
+    if (items.length === 0) return undefined;
     const cfg = options as StackConfig;
     const { horizontal, wanted } = bandOf(cfg, items.length);
     const min: Partial<Size> = {};
     for (const key of ['w', 'h'] as const) {
-      const floor = Math.max(0, ...items.map((item) => (item.collapse ? 0 : floorIn(item, key))));
+      const floor = Math.max(0, ...items.map((item) => floorIn(item, key)));
       const band = key === (horizontal ? 'h' : 'w') ? wanted : 0;
-      if (floor > 0) min[key] = floor + band + 2 * num(cfg.padding);
+      if (floor > 0 || band > 0) min[key] = floor + band + 2 * num(cfg.padding);
     }
     return Object.keys(min).length > 0 ? { min } : undefined;
   },

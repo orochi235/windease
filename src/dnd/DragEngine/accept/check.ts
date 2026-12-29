@@ -9,7 +9,7 @@ import { runTrial } from '../../../store/trial.js';
 import type { TruthView } from '../../../store/view.js';
 import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
-import { acceptsConfigAdmits } from '../../acceptsConfig.js';
+import { acceptsConfigAdmits, acceptsMax } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
 import type { DropPlan } from '../commit/plan.js';
@@ -79,8 +79,7 @@ export function rowsBefore(
   const counts = new Map<NodeId, number>();
   for (const id of targetId === hoveredId ? [targetId] : [targetId, hoveredId]) {
     const node = store.truth.getNode(id);
-    const { accepts } = strategyOptions(node?.container?.config);
-    if (!node || typeof (accepts as { max?: unknown } | undefined | null)?.max !== 'number')
+    if (!node || acceptsMax(strategyOptions(node.container?.config).accepts) === undefined)
       continue;
     const counted = countsChild(store, node, draggingId);
     let count = 0;
@@ -182,9 +181,9 @@ export function admitsOutcome(
           if (
             !acceptsConfigAdmits({
               traced: world.rejectTraces,
-              store,
               targetId: hoveredId,
               draggingId,
+              sourceKind: site.sourceKind,
               accepts: options.accepts,
               countBefore: heldBefore(world, hoveredId),
               prospectiveCount: () => prospective().length,
@@ -289,7 +288,8 @@ export function reparentChecks(
 ): DropChecks {
   const { store } = world;
   const acceptPolicy = acceptPolicyFor(parent);
-  const sourceParentId = store.truth.getNode(source)?.membership?.parentId;
+  const moving = store.truth.getNode(source);
+  const sourceParentId = moving?.membership?.parentId;
   const target = store.truth.getNode(parent);
   const originalTarget = target?.container;
   const originalStrategy = dropStrategyAt(world, target);
@@ -311,6 +311,7 @@ export function reparentChecks(
         hoveredId: parent,
         outerId: target?.membership?.parentId,
         sourceParentId,
+        sourceKind: moving?.kind,
         originalTarget,
         originalPolicy: acceptPolicy,
         originalStrategy,
@@ -431,9 +432,9 @@ function admitsTarget(
   if (
     !acceptsConfigAdmits({
       traced: world.rejectTraces,
-      store,
       targetId,
       draggingId,
+      sourceKind: site.sourceKind,
       accepts: options.accepts,
       countBefore: heldBefore(world, targetId),
       prospectiveCount: () => prospective().length,

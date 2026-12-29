@@ -1,0 +1,360 @@
+{
+ "run": 489,
+ "areas": [
+  {
+   "area": "stories.tear-workspace",
+   "ledgerCommit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8bbe0c18f8a517c3b8928f97abd3088029ac8c60",
+     "defects": [
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ZoomFrame.stories.tsx"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ZoomFrame.stories.tsx"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ZoomFrame.stories.tsx"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx",
+        "src/react/stories/tear-spot.ts"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-art.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/map-insets.tsx"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/nearestDropRect.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] Zoom strip gap (scour) fixed a074151e",
+       "sha": "a074151e"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] Shadow-root preset stylesheet (scour) fixed c0b82fde",
+       "sha": "c0b82fde"
+      },
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] Store replacement on preset toggle (scour) fixed 1eca151d",
+       "sha": "1eca151d"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] Repeated Enter during keyboard tear (scour) fixed 3bd675f8",
+       "sha": "3bd675f8"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] Keyboard tear covers Dock controls (scour) fixed 5c1f0473",
+       "sha": "5c1f0473"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] Motif ground alignment (scour) fixed 3b55330f",
+       "sha": "3b55330f"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] Strategy map insets under scaling (scour) fixed dd774db9",
+       "sha": "dd774db9"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] Reflected tile insertion (scour) fixed 205dff78",
+       "sha": "205dff78"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour489-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 5,
+       "total": 5
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.48317763636363636,
+     "minutes": 5.05380606060606
+    }
+   ]
+  },
+  {
+   "area": "stories.desktop-board",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8bbe0c18f8a517c3b8928f97abd3088029ac8c60",
+     "defects": [
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx",
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css",
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx",
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DropOnEdge.stories.tsx",
+        "src/react/stories/drop-on-edge.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] Mana charge for auras leaving the hand (scour) fixed 69811eec",
+       "sha": "69811eec"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] Touch scrolling over lands (scour) fixed 65065030",
+       "sha": "65065030"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] Append position in crowded aura rows (scour) fixed 22224532",
+       "sha": "22224532"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] Aura row scroll during drag (scour) fixed 22224532",
+       "sha": "22224532"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] Aura tab focus after drag cancellation (scour) fixed 22224532",
+       "sha": "22224532"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] Crowded aura tabs spill during drag (scour) fixed 22224532",
+       "sha": "22224532"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] Hand drop outline alignment (scour) fixed 50086280",
+       "sha": "50086280"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] Hand dock overlaps the land row (scour) fixed 50086280",
+       "sha": "50086280"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] Table placement lags card turns (scour) fixed 2b4f17d3",
+       "sha": "2b4f17d3"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] Desktop focus handoff in a shadow root (scour) fixed 6b03515c",
+       "sha": "6b03515c"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] Focus stranded when a window closes (scour) fixed 6b03515c",
+       "sha": "6b03515c"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] Reopened window receives focus offscreen (scour) fixed 6e5a46d3",
+       "sha": "6e5a46d3"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] Stoplights lead zooming windows (scour) fixed e780604c",
+       "sha": "e780604c"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] Split targets extend offscreen on narrow viewports (scour) fixed 2e2e5c23",
+       "sha": "2e2e5c23"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour489-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 5,
+       "total": 5
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.8455608636363636,
+     "minutes": 8.844160606060607
+    }
+   ]
+  }
+ ],
+ "commit": "8bbe0c18f8a517c3b8928f97abd3088029ac8c60",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T08:41:31.200Z"
+}

@@ -65,9 +65,9 @@ function landed(items: LayoutItem[], writes: unknown): LayoutItem[] {
 /** `proposeRow`, refusing writes that would resize a fill pane locked against it. No write can hold
  *  one still, since it takes what the others leave. */
 function proposeStrip(context: DispatchContext): DispatchResult {
-  const writes = proposeRow(context);
   const { affordance, items, container, options } = context;
   const locked = items.filter((item) => item.lock?.resize === true && fillsRow(item));
+  const writes = proposeRow(context, locked);
   if (locked.length === 0 || !Array.isArray(writes) || writes.length === 0) return writes;
   const axis: 'x' | 'y' = affordance.kind === 'resize-x' ? 'x' : 'y';
   const main = axis === 'x' ? container.w : container.h;

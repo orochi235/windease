@@ -33,12 +33,7 @@ const PREFIXES = [
 /** Placement key a zoomed window keeps its pre-zoom rect under. */
 export const ZOOM_RECORD_KEY = 'zoomRecord';
 
-/**
- * What `zoom` wrote and what it replaced, as `sizeRecord` keeps for a float.
- * A window counts as zoomed whenever its placement exactly matches `wrote`,
- * including when a host later returns it to that rectangle. A host can clear
- * the record by patching `ZOOM_RECORD_KEY` to `undefined` with its geometry update.
- */
+/** Placement key a shade held away from its saved position keeps that position under. */
 export const SHADE_POSITION_KEY = 'shadePosition';
 
 interface ShadePosition {
@@ -55,7 +50,14 @@ function restoreShadePosition(placement: Record<string, unknown>) {
     : undefined;
 }
 
+/**
+ * What `zoom` wrote and what it replaced, as `sizeRecord` keeps for a float.
+ * A window counts as zoomed whenever its placement exactly matches `wrote`,
+ * including when a host later returns it to that rectangle. A host can clear
+ * the record by patching `ZOOM_RECORD_KEY` to `undefined` with its geometry update.
+ */
 export interface ZoomRecord {
+  /** The size a content-sized window showed at, which its stored size does not say. */
   displayedSize?: Size;
   wrote: { x: number; y: number; size: Size };
   /** The prior stored position, or the displayed position of a cascaded window. */

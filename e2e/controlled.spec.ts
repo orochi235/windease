@@ -39,6 +39,19 @@ test.describe('onPlacementChange', () => {
       .toBe(0);
   });
 
+  test('the host commits a fractional proposal at scale', async ({ page }) => {
+    await openStory(page, PLACEMENT_STORY);
+    const stage = page.locator('.cap-stage--strip');
+    await stage.evaluate((el) => {
+      el.style.transform = 'scale(2)';
+      el.style.transformOrigin = 'top left';
+    });
+    const pane = page.locator('[data-node="left"]');
+    const before = (await settledBox(pane)).w;
+    await dragSeamBy(page, 11);
+    await expect.poll(async () => (await boxOf(pane)).w - before).toBeCloseTo(11, 1);
+  });
+
   test('a host that refuses leaves the pane where it was', async ({ page }) => {
     await openStory(page, PLACEMENT_STORY);
     await page.getByTestId('commit').uncheck();

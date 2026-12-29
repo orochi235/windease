@@ -1,54 +1,93 @@
-import { shareAxis, withShare } from '../../../layout/strip/extent.js';
+import { placementOf } from '../../../layout/placement-of.js';
+import type { StripConfig } from '../../../layout/strip/config.js';
+import { explicitAxis, shareAxis, withShare } from '../../../layout/strip/extent.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
-import type { NodeId } from '../../../node.js';
+import type { Node, NodeId } from '../../../node.js';
+import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
 
-/**
- * Keep a Blender preset's splits true to the areas they hold as its seams merge
- * areas away: a split left with one child gives that child its place. Returns the
- * unsubscribe.
- */
+/** Settle the splits after areas merge or a zoom stops holding a split in place. */
 export function followBlenderMerges(store: Store, rootId: NodeId): () => void {
-  return store.events.on('node.unregistered', () => {
-    store.transact(() => settleSplit(store, rootId), 'blender-merge');
+  const settle = () => store.transact(() => settleSplit(store, rootId, rootId), 'blender-merge');
+  const unregistered = store.events.on('node.unregistered', settle);
+  const configChanged = store.events.on('container.configChanged', ({ from, to }) => {
+    const zoom = (strategyOptions(from) as StripConfig).zoom;
+    if (zoom !== undefined && zoom !== (strategyOptions(to) as StripConfig).zoom) settle();
   });
-}
-
-const axisOf = (store: Store, id: NodeId) =>
-  (store.truth.getNode(id)?.container?.config as { axis?: 'x' | 'y' } | undefined)?.axis ?? 'x';
-
-/** Settle the splits inside `id`, then `id` itself. The root stays whatever it holds. */
-function settleSplit(store: Store, id: NodeId): void {
-  for (const child of [...(store.truth.getNode(id)?.container?.childOrder ?? [])]) {
-    if (store.truth.getNode(child)?.container) settleSplit(store, child);
-  }
-  const node = store.truth.getNode(id);
-  const parentId = node?.membership?.parentId;
-  if (!node?.container || parentId === undefined) return;
-  const children = node.container.childOrder;
-  const [survivor] = children;
-  if (survivor !== undefined && children.length === 1) {
-    // `force`: the split's destroy lock is there to stop a merge from taking its areas.
-    store.unsplit(id, { force: true });
-    if (
-      store.truth.getNode(survivor)?.container &&
-      axisOf(store, survivor) === axisOf(store, parentId)
-    )
-      flatten(store, survivor, axisOf(store, parentId));
-  }
-}
-
-/** Replace a split by its children in a parent on the same axis, dividing its share among them. */
-function flatten(store: Store, id: NodeId, axis: 'x' | 'y'): void {
-  const shareOf = (child: NodeId) => {
-    const node = store.truth.getNode(child);
-    return (node && shareAxis(nodeToLayoutItem(node), axis)) ?? 1;
+  return () => {
+    unregistered();
+    configChanged();
   };
-  const children = store.truth.getNode(id)?.container?.childOrder ?? [];
-  const unit = shareOf(id) / children.reduce((sum, child) => sum + shareOf(child), 0);
-  for (const child of children) {
-    const share = withShare(store.truth.getPlacement(child).share, axis, shareOf(child) * unit);
-    store.patchPlacement(child, { share }, { force: true });
+}
+
+function splitConfig(node: Node): StripConfig | undefined {
+  if (node.container?.strategyId === 'strip') return strategyOptions(node.container.config);
+}
+
+/** Settle descendants first, then remove or flatten the split their changes left behind. */
+function settleSplit(store: Store, id: NodeId, rootId: NodeId): void {
+  const node = store.truth.getNode(id);
+  if (!node?.container || !splitConfig(node)) return;
+  for (const child of node.container.childOrder) settleSplit(store, child, rootId);
+  if (id !== rootId) settleSlot(store, id);
+}
+
+function settleSlot(store: Store, id: NodeId): void {
+  const node = store.truth.getNode(id);
+  if (!node?.container) return;
+  const config = splitConfig(node);
+  const parentId = node.membership?.parentId;
+  const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
+  const parentConfig = parent && splitConfig(parent);
+  if (!config || !parentConfig) return;
+  const children = node.container.childOrder;
+  // Its destroy lock prevents a gesture from burying the split and its editors.
+  if (children.length === 0) {
+    store.unregisterNode(id, { force: true });
+  } else if (children.length === 1) {
+    const survivor = children[0]!;
+    store.unsplit(id, { force: true });
+    settleSlot(store, survivor);
+  } else if ((config.axis ?? 'x') === (parentConfig.axis ?? 'x') && parentConfig.zoom !== id) {
+    flatten(store, node, children, config.axis ?? 'x', config.gap ?? 0);
   }
-  store.unsplit(id, { force: true });
+}
+
+/** Pass the split's slot to its children in the units in which it was saved. */
+function flatten(
+  store: Store,
+  node: Node,
+  children: readonly NodeId[],
+  axis: 'x' | 'y',
+  gap: number,
+): void {
+  const slot = nodeToLayoutItem(node);
+  const fixed = explicitAxis(slot, axis);
+  const key = axis === 'x' ? 'w' : 'h';
+  let remaining =
+    fixed === undefined ? (shareAxis(slot, axis) ?? 1) : fixed - gap * (children.length - 1);
+  let total = 0;
+  const flexible: { id: NodeId; weight: number; placement: ReturnType<typeof placementOf> }[] = [];
+  for (const id of children) {
+    const child = store.truth.getNode(id);
+    if (!child) continue;
+    const item = nodeToLayoutItem(child);
+    const pixels = explicitAxis(item, axis);
+    if (pixels !== undefined) {
+      if (fixed !== undefined) remaining -= pixels;
+    } else {
+      const weight = shareAxis(item, axis) ?? 1;
+      total += weight;
+      flexible.push({ id, weight, placement: placementOf(item) });
+    }
+  }
+  for (const { id, weight, placement } of flexible) {
+    const extent = Math.max(0, remaining) * (weight / total);
+    const patch =
+      fixed === undefined
+        ? { share: withShare(placement.share, axis, extent) }
+        : { size: { ...placement.size, [key]: extent } };
+    store.patchPlacement(id, patch, { force: true });
+  }
+  store.unsplit(node.id, { force: true });
 }

@@ -1,32 +1,66 @@
 import type { DropIntentContext } from '../index.js';
 
-/** Prefer the tile under the pointer, then the closest edge in a grid gap. */
-export function nearestDropRect(
-  rects: DropIntentContext['rects'],
-  point: DropIntentContext['point'],
-): number {
-  let nearest = -1;
-  let distance = Infinity;
-  for (const [index, { rect }] of rects.entries()) {
-    const x = Math.max(rect.x - point.x, point.x - rect.x - rect.w, 0);
-    const y = Math.max(rect.y - point.y, point.y - rect.y - rect.h, 0);
-    const squared = x * x + y * y;
-    if (squared < distance) {
-      nearest = index;
-      distance = squared;
-    }
-  }
-  return nearest;
+type Axis = DropIntentContext['axis'];
+type Rect = DropIntentContext['rects'][number]['rect'];
+
+const middle = (rect: Rect, axis: Axis) => rect[axis] + (axis === 'x' ? rect.w : rect.h) / 2;
+
+export function dockInsertIntent({
+  axis,
+  descending,
+  rects,
+  point,
+  visibleIndex,
+}: DropIntentContext) {
+  const first = rects[0]?.rect;
+  const last = rects.at(-1)?.rect;
+  const reversed =
+    axis === 'x' ? descending : first && last && middle(first, 'x') > middle(last, 'x');
+  const seam = rects.findIndex(({ rect }) =>
+    reversed ? point.x > middle(rect, 'x') : point.x < middle(rect, 'x'),
+  );
+  return { kind: 'insert' as const, index: visibleIndex(seam === -1 ? rects.length : seam) };
 }
 
-/** Insert before or after the nearest tile, by which half of it along `axis` the point is in. */
+/** Pick the nearest tile, then insert on the half in the requested axis's layout order. */
 export function nearestInsertIntent(
-  { rects, point, visibleIndex }: DropIntentContext,
-  axis: 'x' | 'y',
+  { rects, point, visibleIndex, axis: inferred, descending }: DropIntentContext,
+  axis: Axis,
+  preferColumn = false,
 ) {
-  const index = nearestDropRect(rects, point);
+  let index = -1;
+  let distance = Infinity;
+  let across = Infinity;
+  let direction = inferred === axis ? (descending ? -1 : 1) : 0;
+  let fallback = 0;
+  let previous: Rect | undefined;
+  const cross = axis === 'x' ? 'y' : 'x';
+  const extent = axis === 'x' ? 'h' : 'w';
+  for (const [i, { rect }] of rects.entries()) {
+    const x = Math.max(rect.x - point.x, point.x - rect.x - rect.w, 0);
+    const y = Math.max(rect.y - point.y, point.y - rect.y - rect.h, 0);
+    const nextAcross = preferColumn ? x : 0;
+    const next = preferColumn ? y : x * x + y * y;
+    if (nextAcross < across || (nextAcross === across && next < distance)) {
+      index = i;
+      across = nextAcross;
+      distance = next;
+    }
+    if (!direction && previous) {
+      const step = Math.sign(middle(rect, axis) - middle(previous, axis));
+      fallback ||= step;
+      // A wrap can jump back along the main axis. Prefer a pair sharing a row or column.
+      if (
+        rect[cross] < previous[cross] + previous[extent] &&
+        previous[cross] < rect[cross] + rect[extent]
+      )
+        direction = step;
+    }
+    previous = rect;
+  }
   const target = rects[index]?.rect;
-  const middle = target && (axis === 'x' ? target.x + target.w / 2 : target.y + target.h / 2);
-  const seam = middle === undefined ? 0 : index + Number(point[axis] >= middle);
+  const seam = target
+    ? index + Number((point[axis] - middle(target, axis)) * (direction || fallback || 1) >= 0)
+    : 0;
   return { kind: 'insert' as const, index: visibleIndex(seam) };
 }

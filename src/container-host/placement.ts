@@ -1,4 +1,4 @@
-import { type DragLog, handOff, logPlacement } from '../drag-log.js';
+import { type DragLog, dragResized, handOff, logPlacement } from '../drag-log.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
@@ -13,6 +13,7 @@ import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.
 import type { Node, NodeId } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import type { MutateOptions, Store } from '../store/index.js';
+import { isResizePatch } from '../store/patches.js';
 import { trace } from '../trace.js';
 import type { HostState } from './state.js';
 import type { PlacementCommit } from './types.js';
@@ -61,6 +62,7 @@ export function registerPlacementControl(
   id: NodeId,
   commit: PlacementCommit,
 ): () => void {
+  if (s.placementControlsClosed) return () => {};
   const registration = { commit };
   s.placementControls.set(id, registration);
   trace('layout', `registerPlacementControl: ${id} (total: ${s.placementControls.size})`);
@@ -155,9 +157,9 @@ export function applyPlacements(
     before: Readonly<Record<string, unknown>>,
     patch: Record<string, unknown>,
   ) => {
-    const sizes = 'size' in patch || 'share' in patch || 'span' in patch;
+    const sizes = isResizePatch(patch);
     if (sizes && !holding.has(id) && !holdsRenderedSize(before, patch, rendered(id)))
-      log?.resized.add(id);
+      log?.[dragResized].add(id);
   };
   type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle'] };
   const planned: PlannedPlacement[] = [];
@@ -173,8 +175,7 @@ export function applyPlacements(
     const node = s.store.truth.getNode(id);
     if (!node || node.membership?.parentId !== s.parentId) return;
     const { membership } = node;
-    const resizing = 'size' in patch || 'share' in patch;
-    const locked = (resizing || 'span' in patch) && s.store.truth.isLocked(id, 'resize');
+    const locked = isResizePatch(patch) && s.store.truth.isLocked(id, 'resize');
     if (locked && !holdsRenderedSize(membership.placement, patch, rendered(id))) {
       trace('layout', `affordance ${affordanceId}: resize proposal refused for locked child ${id}`);
       return;
@@ -186,16 +187,15 @@ export function applyPlacements(
   const mayArrange = () =>
     !s.destroyed && isCurrent() && !s.store.truth.isLocked(s.parentId, 'arrange');
   const resizeLocked = (id: NodeId, patch: Record<string, unknown>) =>
-    ('size' in patch || 'share' in patch || 'span' in patch) &&
-    s.store.truth.isLocked(id, 'resize');
+    isResizePatch(patch) && s.store.truth.isLocked(id, 'resize');
   const deliverNotices = () => {
     for (const { id, control, patch, hold, lifecycle } of notices) {
       if (!mayArrange()) return;
       if (s.placementControls.get(id) !== control) continue;
       const membership = currentMembership(id, lifecycle);
       if (!membership) continue;
-      const resizing = 'size' in patch || 'share' in patch;
-      const locked = (resizing || 'span' in patch) && s.store.truth.isLocked(id, 'resize');
+      const resizing = isResizePatch(patch);
+      const locked = resizing && s.store.truth.isLocked(id, 'resize');
       if (locked && !(hold && holdsRenderedSize(membership.placement, patch, rendered(id)))) {
         continue;
       }
@@ -237,7 +237,7 @@ export function applyPlacements(
         noteResize(id, before, patch);
         if (log) logPlacement(log, id, lifecycle, before, patch, { hold });
         atomicWrites?.set(id, lifecycle);
-        if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
+        if (!hold && isResizePatch(patch)) written?.add(id);
         if (hold) held?.add(id);
       }
       commitState?.();

@@ -238,6 +238,78 @@
    "at": "2026-12-18T20:35:27.422Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.7048261000000001,
+   "minutes": 3.8382500000000004,
+   "at": "2026-12-26T08:20:31.131Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.6170847,
+   "minutes": 3.3734333333333333,
+   "at": "2026-12-26T08:23:56.490Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5522955999999999,
+   "minutes": 2.8776333333333333,
+   "at": "2026-12-26T08:26:51.211Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5922627,
+   "minutes": 2.903766666666667,
+   "at": "2026-12-26T08:29:49.430Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5592936,
+   "minutes": 2.9404333333333335,
+   "at": "2026-12-26T08:32:47.334Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.7464435,
+   "minutes": 3.7950166666666667,
+   "at": "2026-12-26T08:36:36.917Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2341,12 +2413,337 @@
      21
     ]
    }
+  },
+  {
+   "id": "D90",
+   "claim": "Floating suppresses same-container reorder previews supplied to the strategy",
+   "where": "src/layout/floating.ts:512 (compose)",
+   "severity": "medium",
+   "scenario": "Call the public layout strategy with an existing row and a reorder preview moving a floating child from the front to the end. The floating row stays in its original order and paints the child at its old depth, while the preview reports success. For a tiled child, the wrapper similarly replaces the requested destination with the child's current filtered index before forwarding. Both should show the order requested by the preview. A host that has already settled the row can continue to use that settled order.",
+   "size": "function",
+   "cause": "resident previews treated as already reordered",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Corner dragging can start behind the displayed position of a sticky float",
+   "where": "src/layout/floating.ts:790 (reduce)",
+   "severity": "medium",
+   "scenario": "In a 320 px viewport with 360 px of grid content, snap a 330 px-wide float to the top-left corner of a sticky cell at (0, 60), with inset 0 and threshold 8. After scrolling right by 40 px, layout draws the float at x=40. A 16 px drag left should detach it at x=24. The reducer clamps the shifted anchor to x=30 first and then applies the delta, so the float detaches at x=14 and jumps ahead of the pointer.",
+   "size": "function",
+   "cause": "applying content clamping after the sticky translation in reduce and before it in layout",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "Forwarded land hooks receive a Store that the public floatNode helper rejects",
+   "where": "src/layout/forward.ts:146 (forwardConfig)",
+   "severity": "medium",
+   "scenario": "A custom strategy's land hook uses its Store argument to float an existing pane into a separate desktop, such as moving an inspector aside when a new pane arrives. The hook works when registered directly. Wrap it in floatingStrategy or pageStrategy and the same call passes a proxy to floatNode. The proxy is absent from the store core's WeakMap, so floatNode throws Expected a Store and the hook's changes are rolled back.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "design",
+   "cause": "config-scoping proxy changes Store identity",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A corner-mode float dragged past the container edge starts moving away from the edge before the pointer has returned to it",
+   "where": "src/layout/floating.ts:796 (floatingStrategy.reduce)",
+   "severity": "medium",
+   "scenario": "In corner mode, grab a 100px-wide float at x=180 halfway down a 300px-wide container and drag it 80px right. Its origin clamps at 200. Reverse the pointer by 1px and the float immediately moves to 199, even though the pointer and original grab imply an origin of 259. The float should hold at 200 until the requested origin comes back within bounds.",
+   "size": "function",
+   "cause": "pointer movement is applied to the last clamped origin instead of resolving from the pointer and original grab",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Wrapping strip in floating drops the tiled children's minimum size",
+   "where": "src/layout/floating.ts:652 (floatingStrategy)",
+   "severity": "medium",
+   "scenario": "Put a child container using floatingStrategy(stripStrategy) inside a resizable strip, and give two tiled children in the nested strip a 120px minimum width each. The outer strip can shrink the child container below 240px and the inner strip overflows. With the same tiled children in a plain nested strip, the limits query gives the outer seam the combined floor.",
+   "size": "function",
+   "cause": "the wrapper never exposes the inner strategy's limits query for its tiled subset",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Removing a snap pane that has reflowed sends the anchored float back to its old position instead of leaving it where it was displayed",
+   "where": "src/layout/floating.ts:692 (floatingStrategy.depart)",
+   "severity": "medium",
+   "scenario": "Snap a float to a grid pane at x=300, then resize the grid so the pane and the anchored float move to x=450. Move the pane out of the container without touching the float. The float jumps back to x=300 even if both positions still fit. The README says it stays at its last snapped position when the pane goes away.",
+   "size": "design",
+   "cause": "departure uses the anchor position cached during the last drag, which layout reflows never refresh",
+   "confidence": "sure",
+   "recurs": "D51",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     27
+    ]
+   },
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/layout-types.ts"
+   ]
+  },
+  {
+   "id": "D96",
+   "claim": "Promoting a floated survivor saves its temporary strategy size as its original size",
+   "where": "src/layout/float-size-record.ts:72 (rebaseFloatSizeRecord)",
+   "severity": "low",
+   "scenario": "Give a pane an original placement size of 120×90, then float it into a group with the size-writing custom hook exercised in src/tear.test.ts. A sized float followed by an unsized refloat leaves an owned 300×200 placement size and a record saving 120×90. If that pane is the sole survivor when its group is unsplit into the group's recorded floating slot, rebasing treats the survivor's live 300×200 as its original size. Docking the promoted pane restores 300×200 instead of 120×90.",
+   "size": "function",
+   "cause": "rebasing ignores the survivor's recorded ownership of placement.size",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Forwarding changes an omitted acceptance context into an empty object",
+   "where": "src/layout/forward.ts:367 (forwardInner)",
+   "severity": "low",
+   "scenario": "A custom strategy accepts a context-free capacity query and requires a source ID when a drop context is supplied. A caller using the declared two-argument canAccept(items, options) form gets true on the inner strategy and false when it is wrapped by floatingStrategy. Forwarding manufactures an empty context with no source ID.",
+   "size": "line",
+   "cause": "optional hook context is always materialized",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Mirrored resize handles keep directional cursors pointing toward the original edge",
+   "where": "src/layout/frame-fields.ts:271 (affordanceHandlers)",
+   "severity": "low",
+   "scenario": "A custom icon-layer strategy emits an east-edge handle with the valid CSS cursor e-resize. Under desktop iconFrom: 'top-right', mirroring draws the handle on the west edge, but its pointer still shows e-resize. The same mismatch occurs for n-resize under a vertical mirror.",
+   "size": "function",
+   "cause": "cursor mapping covers only bidirectional diagonal keywords",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Switching from fill to corner snapping discards a resize-locked window's retained size",
+   "where": "src/layout/floating.ts:817 (floatingStrategy.reduce)",
+   "severity": "medium",
+   "scenario": "Fill a tiled pane with a smaller floating window, set lock.resize on the window, and drag it out. The fill drag correctly keeps the filled dimensions in detachedSize. Switch the container's snap mode to corner and move the still-locked window. The first nonzero drag writes a replacement position without detachedSize, so the window jumps back to its original smaller dimensions even though the gesture may only move it.",
+   "size": "line",
+   "cause": "corner drag drops retained dimensions",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   },
+   "fix": [
+    "src/layout/floating.ts"
+   ]
+  },
+  {
+   "id": "D100",
+   "claim": "A grid resize handle can resize a resize-locked window that is snapped to the grid",
+   "where": "src/layout/floating.ts:543 (floatingStrategy.compose)",
+   "severity": "medium",
+   "scenario": "Put a resizable two-column grid under floating with snap set to fill, fill a grid pane with a floating window, and then set lock.resize on the window. Drag a grid track seam that changes the filled pane's width. The forwarded seam lists only tiled panes in affects, so ContainerHost permits the gesture and the floating window changes width with its zone. The resize handle should be suppressed or the write refused because the locked window is among the panes it resizes.",
+   "size": "function",
+   "cause": "forwarded resize effects omit dependent filled windows",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Floating drag geometry loses the inner layout's hidden slots",
+   "where": "src/layout/floating.ts:747 (floatingStrategy.reduce)",
+   "severity": "medium",
+   "scenario": "Wrap a headless layout strategy that uses the documented hidden slots to reserve a 24 px reveal rail and place its visible tiles below it. Enable fill snapping and hide a child. A float dragged over the reveal rail can snap to a tile because the drag calls the inner layout without the hidden slots, while the rendered layout includes them.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/layout/forward.ts"
+   ],
+   "size": "design",
+   "cause": "drag layout drops hidden inputs",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Keyboard movement cannot detach a float from a zone that fills the viewport",
+   "where": "src/layout/floating.ts:351 (dragFill)",
+   "severity": "medium",
+   "scenario": "Use fill snapping over a single grid tile that fills the viewport. After filling it, press an arrow repeatedly to move out of the zone. The keyboard hit point is clamped inside the tile before hit-testing, so every press keeps the float bound. A pointer can leave the same zone and restore the free size. The keyboard hit-test needs to admit leaving the zone before the free rectangle is clamped.",
+   "fix": [
+    "src/layout/floating.ts"
+   ],
+   "size": "function",
+   "cause": "keyboard hit point is clamped before pane selection",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "A flowed pager can dispatch an affordance with a different page's children",
+   "where": "src/layout/forward.ts:295 (forwardInner.dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Wrap a pointer-aware strategy in a flowed pager. Let it show one pane per page by default and two per page while the host supplies a layout pointer. On the second page the layout can draw the control for C, while forwarded dispatch passes B as the only child. The pager's layout uses the pointer when selecting the page, but the forwarded item-selection call omits it even though the host includes it on the event. The same omission affects reduce.",
+   "fix": [
+    "src/layout/page/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "forwarded item selection loses the layout pointer",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "A float fills the pane behind the one the pointer is over",
+   "where": "src/layout/floating.ts:279 (paneAt)",
+   "severity": "medium",
+   "scenario": "Wrap a strategy that returns two overlapping panes with depths 1.1 and 1.4, with the 1.1 pane later in child order. Drag a float across the overlap in fill mode. Both depths round to 1 and the later pane wins, even though the React host gives the 1.4 pane a higher CSS layer through `placedPaint`. The float should fill the pane painted on top.",
+   "fix": [
+    "src/layout/warp/compose.ts"
+   ],
+   "size": "function",
+   "cause": "hit testing rounds depths that the renderer preserves",
+   "confidence": "sure",
+   "recurs": "D18",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1298,
- "reviewAt": "cb151cb3d6c4088c072430a206c8217705a8aecc",
+ "reviewAt": "4f980ec456e416b969eb108d8b8aaf904c83ede6",
  "fixMoves": [
   {
    "run": 21,
@@ -2396,6 +2793,13 @@
    "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "to": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "changed": true
+  },
+  {
+   "run": 354,
+   "after": 21,
+   "from": "cb151cb3d6c4088c072430a206c8217705a8aecc",
+   "to": "08b84b724ed7e3b60bceb41f3b4a6d36ff7eb7aa",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2434,6 +2838,15 @@
    "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "to": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "changed": false
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "08b84b724ed7e3b60bceb41f3b4a6d36ff7eb7aa",
+   "to": "08b84b724ed7e3b60bceb41f3b4a6d36ff7eb7aa",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2449,6 +2862,12 @@
    "after": 15,
    "from": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "to": "cb151cb3d6c4088c072430a206c8217705a8aecc",
+   "kept": 0.996
+  },
+  {
+   "after": 21,
+   "from": "08b84b724ed7e3b60bceb41f3b4a6d36ff7eb7aa",
+   "to": "4f980ec456e416b969eb108d8b8aaf904c83ede6",
    "kept": 0.996
   }
  ]

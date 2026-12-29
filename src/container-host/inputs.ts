@@ -1,7 +1,11 @@
 import type { CollapseDrag } from '../collapse.js';
 import { nestedHostChanged } from '../focus/strategy-visibility.js';
 import { sameCell } from '../layout/same-cell.js';
-import { layoutRow, limitsReadViewport } from '../layout-node-adapter.js';
+import {
+  layoutRow,
+  limitsReadViewport,
+  type RecordNestedAdmission,
+} from '../layout-node-adapter.js';
 import type { HostPreview, LayoutItem } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
@@ -10,7 +14,14 @@ import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
 import { createPreviewProjection } from './outcome-preview.js';
-import { contextOf, type HostState, inputsChanged, invalidate, republish } from './state.js';
+import {
+  contextOf,
+  type HostState,
+  inputsChanged,
+  invalidate,
+  recordNestedAdmissions,
+  republish,
+} from './state.js';
 
 export function writeNatural(
   s: HostState,
@@ -112,6 +123,7 @@ export function setPreview(s: HostState, p: HostPreview | null): void {
   };
   if (!p) {
     s.handTrials = undefined;
+    s.handTrial = undefined;
     s.shownOutcome = undefined;
   }
   invalidate(s);
@@ -157,7 +169,7 @@ export function rowKey(items: readonly LayoutItem[]): unknown[] {
 }
 
 /** `rowKey` of every row the last layout drew, a preview's among them. */
-export function projectedRows(s: HostState): string {
+export function projectedRows(s: HostState, recordNestedAdmission?: RecordNestedAdmission): string {
   const { store, parentId } = s;
   const tree = store.published;
   // Only the extents are compared, so a measurement isn't asked for.
@@ -167,7 +179,7 @@ export function projectedRows(s: HostState): string {
     id: NodeId,
     includeChild = ctx.includeChild,
   ) => rowKey(layoutRow(view, id, { ...ctx, includeChild }).items);
-  const rows = [row(tree, parentId)];
+  const rows = [rowKey(layoutRow(tree, parentId, ctx, { recordNestedAdmission }).items)];
   // Use the trial the last layout showed, including wrappers the host flattens.
   const outcome = s.shownOutcome;
   if (outcome && s.preview) {
@@ -199,5 +211,5 @@ export function recheck(s: HostState): void {
   if (laidOut === undefined) {
     // A preview laid out with no policy keeps no row to compare.
     if (s.shownOutcome) invalidate(s);
-  } else if (projectedRows(s) !== laidOut) invalidate(s);
+  } else if (projectedRows(s, recordNestedAdmissions(s)) !== laidOut) invalidate(s);
 }

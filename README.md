@@ -379,6 +379,12 @@ Pass the layout's viewport as the third argument when using
 `orientation: 'fit'`, or when a fixed `cell.w` determines the column count
 without explicit `cols`. Without a viewport those configurations use
 auto-balancing. The helper calculates the tiling without laying out the panes.
+With `orientation: 'fit'`, the viewport height also affects the column count.
+If you set the viewport height from the measured row count, pass the returned
+`cols` in the layout config to preserve the measured tiling. You can also use an
+orientation that ignores height. A fixed `cell.w` computes columns from width
+alone, so changing the height does not require holding `cols`.
+
 Empty `items` returns `0 x 0` and the height comes out zero.
 
 Grid reports counts and not an extent because it has no opinion about how tall
@@ -577,12 +583,14 @@ grows on both sides, so it gains twice the drag while the row has room. Under
 gains more than the drag: the seam after the second of three panes takes twice
 it, the last seam of four three times. Under `'end'` the row is anchored at its trailing edge, so a seam
 resizes the pane *after* it: its `affects` names that pane, and its `bounds`
-are the seam's offset along the row rather than a pane's extent. Once the row
-is full `'end'` goes back to resizing the pane before the seam. A pane the drag
-does not touch keeps the size it rendered at, stored as `placement.size`. In a
-full row the panes after the seam take what the dragged pane gives up or gains,
-and the ones before it hold, even those sized by `placement.share` or left to
-fill.
+are the seam's offset along the row rather than a pane's extent. In a full
+end-aligned row, dragging right still shrinks the pane after the seam, down to
+its floor, opening space at the leading edge. If that pane is a fill pane, the
+pane before the seam grows instead. Dragging left shrinks the pane
+before the seam and the panes after it absorb the change. In other full rows,
+the panes after the seam take what the dragged pane gives up or gains. Panes
+before the resized pane hold their rendered sizes, including those sized by
+`placement.share` or left to fill.
 `resizeMode: 'neighbor'` trades between the two panes beside the seam instead,
 leaving the gaps alone, under every `justify`.
 
@@ -1259,8 +1267,10 @@ at the peak. The cursor fixes the main-axis coordinate as the run parts.
 Lift can move a pane clear of the pointer on the cross axis. With no pointer
 the pass is the identity, which is what a keyboard-only session sees.
 
-`bow(amount, axis)` bends a run onto a curve. `amount` is a fraction of a
-quarter turn across the whole sweep, so `bow(0.4)` fans a run through 36°.
+`bow(amount, axis)` gives each child the angle it would have on a curve while
+keeping its position. `amount` is a fraction of a quarter turn across the
+whole sweep, so `bow(0.4)` fans a run through 36°. To arrange the children
+along an arc, offset them in the host.
 
 ### Rect or channel
 
@@ -2085,7 +2095,9 @@ hands that page to `inner`. It does two jobs, picked by `mode`:
   `overflowMode: 'unplaced'` (`strip`, `grid`, the packers); page sets it.
   Once a prefix of the page fits and a longer prefix is refused, every
   longer prefix must also be refused. Short prefixes may be refused before
-  the first fit, as in justified layout.
+  the first fit, as in justified layout. A packer with `sort` can break this
+  rule, so a page may end earlier than the fullest prefix that fits. Order
+  the children directly to avoid the sort changing how earlier cards pack.
 
 ```ts
 import { desktopStrategy, gridStrategy, pageStrategy } from 'windease';
@@ -2399,7 +2411,7 @@ the seam's center when it was pressed. Leave `grabOffset` out and the seam cente
 on `point`. An event with only `dx` / `dy` moves the seam by that much.
 
 For a desktop title drag, send `point` and the center-relative `grabOffset`.
-Send the press point as a fraction of the title handle in `handleGrabRatio`
+Send how far down the title handle the press fell, as a fraction, in `handleGrabRatioY`
 to keep the vertical grip when a zoomed window restores to a shorter title band.
 For a desktop resize, get the edge from `desktopResizeEdge(affordance.id)` and
 its anchor from `desktopResizeAnchor(edge, affordance.rect, paneRect)`. Send
@@ -2502,9 +2514,11 @@ unless passed `{ force: true }`. `lock: true` does not set `hide`; name it.
 
 A host driving seams itself calls `captureSeam(store, affordance)` when the
 gesture begins and passes the result to `commitBury` as its fourth argument.
-Without it, the pane is hidden at the size the drag left it. Pass the same capture to
-`restoreSeam(store, before)` when the drag is canceled, to put the row back as the
-built-in handle does.
+Without it, the pane is hidden at the size the drag left it. To cancel like the
+built-in handle, create a log with `createDragLog()` at the press, pass it as the
+sixth argument to `dispatch` on each move, and call
+`restoreSeam(store, before, undefined, log)` on cancellation. The log lets
+cancellation preserve application changes that happened during the drag.
 
 #### Drawing your own seam
 
@@ -2527,10 +2541,18 @@ its page going away, and a release nobody saw all cancel.
 Outside React, `new Gesture(options)` is the
 same object.
 
+The renderer also owns completion events. Emit `seam.resized` through
+`store.events` once for each resize whose changes remain, with the affordance
+and parent ids and the panes resized or held. For keys, report on keyup or blur.
+A drag cut short by a disappearing seam reports the sizes that remain. Skip
+the event when cancellation restored the sizes or the gesture changed nothing.
+
 ```tsx
 function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
   const store = useStore();
   const overshoot = useRef(0);
+  const dragLog = useRef<DragLog | undefined>(undefined);
+  const before = useRef<SeamCapture | undefined>(undefined);
   const [gesture, { armed }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
     permits: (id) => destroyBlockedBy(store.truth, id) === null,
@@ -2543,7 +2565,8 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
     },
   });
   const move = (dx: number) => {
-    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } });
+    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } },
+      undefined, undefined, undefined, undefined, dragLog.current);
     const b = affordance.bounds!;
     const next = trackBury({ bury: affordance.bury!, overshoot: overshoot.current,
       delta: dx, atMin: b.atMin, atMax: b.atMax, canDestroy: () => true });
@@ -2551,13 +2574,15 @@ function Seam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArgs) {
     gesture.offer(next.armed ? (next.candidateId as NodeId) : null);
   };
   // onPointerDown: after gesture.begin(), call onActive(true) and
+  // before.current = captureSeam(store, affordance);
+  // dragLog.current = createDragLog();
   // const session = startPointerSession(e, {
   //   targetWindow: e.currentTarget.ownerDocument.defaultView,
   //   move: (ev) => move(ev.clientX - lastX),
   //   release: () => gesture.release(),
   //   cancel: (reason) => {
   //     gesture.cancel(reason);
-  //     restoreSeam(store, before); // captureSeam(store, affordance), taken on the press
+  //     if (before.current) restoreSeam(store, before.current, undefined, dragLog.current);
   //   },
   // });
   // session.capture(e.currentTarget);
@@ -2596,7 +2621,9 @@ Without React, a strategy receives the hidden children as `hidden` beside
 `items`, each with the count of visible items `before` it, and
 `runStrategyForContainer` fills that in. `trackReveal` is the decision, fed
 `affordance.reveal`, this move's delta and the travel it returned last time;
-`commitReveal(store, affordance)` carries out the release.
+`commitReveal(store, affordance, parentId, lifecycle)` carries out the release.
+Pass the handle's container ID and the hidden pane's lifecycle from
+`store.truth.getNode(id)` at press time so a moved or replaced pane stays hidden.
 
 ### Grid seams
 
@@ -2900,6 +2927,9 @@ through to the geometric search, `null` to declare that direction dead. The id
 it wins with must name a focusable, visible node; an id that doesn't, and a
 `navigate?` that throws, are traced and the geometric search answers instead.
 
+A pager gives the inner navigation hook the source item’s page. Navigation hooks can
+read the host viewport, layout state, and pointer when those values are available.
+
 A consumer wanting a rule no strategy owns replaces the resolution outright with
 `new Store({ navigationPolicy })`, which is asked first — ahead of `navigate?`
 and the geometry — and answers the same three ways. It receives the
@@ -3073,6 +3103,16 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+`emacsFrame` rejects opposed side fractions that leave no room for the main
+area. Reduce the left and right fractions or the top and bottom fractions so
+each pair totals less than 1. An unspecified side fraction defaults to 0.2
+when that side has windows.
+
+### Preset roots have their own type
+
+Use `RootPresetNode` from `windease/nuts` for a value assigned to `Preset.mechanics`.
+If you promote a nested node to a preset root, omit its parent-relative `placement`.
+
 ### 3.1.0 — a nested store needs its own `<DragProvider>`
 
 A `<Provider>` or `<Root>` of another store no longer sees the `<DragProvider>` or
@@ -3184,6 +3224,13 @@ Screen positions have their own types, so passing one where layout pixels belong
 annotated `Rect` there becomes `ScreenRectInput`. `elementFrame(el)` measures an element and
 converts between the two.
 
+### 3.0.0 — strategy hook inputs accept all child IDs
+
+`LayoutStrategy<State, Id>` uses `Id` for results. The host can pass any
+`ItemId` (a string) to `depart`, `renameChild`, `navigate`, and `canAccept`.
+Update those hooks to accept strings and narrow IDs before looking up entries
+keyed by a subset of the container's children.
+
 ### 3.0.0 — strategies rename a replaced child
 
 Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used
@@ -3291,6 +3338,13 @@ tree it left.
 | `LayoutPreview` as the input to a host preview | Use `HostPreview` with a registered pane id, cursor, and optional index, cell, or split. Pass `LayoutPreview` to strategies. |
 | `getDropPreview` on a custom strategy | Removed; the preview is the strategy's ordinary `layout` over the tree the drop leaves. The `DropPreview` type goes with it |
 
+### 3.0.0 — grid drop targets and stored cells
+
+Custom `cellAt` hooks return `LayoutDropCell`. A flow insertion supplies
+`flowBefore` and cannot also supply `before` or `priority`. Stored
+`LayoutPlacement.cell` takes a `LayoutCell`, which reserves a grid coordinate.
+For a flow insertion, update the child order and clear its stored cell.
+
 ### 3.0.0 — cell fit requires a cell drop mode
 
 `DropConfig` is a type union. Use `fit: 'refuse'` with `cell: true` or
@@ -3361,6 +3415,10 @@ Add the hook, or admit the missing state:
 `StatefulLayoutStrategy` is gone; `LayoutStrategy` now says the same. Code
 generic over `TState` that builds a strategy can type it as
 `LayoutStrategyHooks`, where `initialState` stays optional.
+
+Registries, including the React provider and headless store options, enforce
+this requirement at registration. If `layout` needs concrete state, keep
+`initialState` visible on the registered strategy's type.
 
 ### 3.0.0 — read-only placement records
 
@@ -3579,7 +3637,7 @@ destroy through it as before — which is what React unmount, `unsplit` and
 `hydrate` already use, so nothing inside the library changes behavior. If you
 relied on the cascade to clear a locked descendant, force the call.
 
-`destroyBlockedBy(store, id)` is the same check, exported for a gesture that
+`destroyBlockedBy(store.truth, id)` is the same check, exported for a gesture that
 wants to refuse before it offers.
 
 ### 1.3.0 — strategies may declare their config keys

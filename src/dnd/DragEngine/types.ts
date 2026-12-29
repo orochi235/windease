@@ -79,6 +79,16 @@ export interface AcceptContext {
  */
 export type AcceptPolicy = (ctx: AcceptContext) => boolean | undefined;
 
+/** @internal An edge pair that cuts a target off along one axis, as drawn on screen. */
+export interface TargetClip {
+  readonly axis: 'x' | 'y';
+  readonly start: number;
+  readonly end: number;
+  /** The pane whose movement carries the clipping box: the target itself, or one
+   *  that holds it. None for a box no pane holds, such as the page. */
+  readonly within: NodeId | undefined;
+}
+
 /**
  * A registered drop target, as data. The host supplies geometry; the engine
  * never measures. Keep `bounds`, `depth`, and the intent callbacks cheap: a host
@@ -96,6 +106,9 @@ export interface DropTarget {
   bounds(): ScreenRectInput | null;
   /** The unclipped layout frame on screen. Defaults to bounds. */
   frame?(): ScreenRectInput | null;
+  /** @internal What cuts `frame` down to `bounds`, for a target a preview has moved:
+   *  each clip then applies where its own box belongs. Null for no geometry. */
+  clips?(): readonly TargetClip[] | null;
   /** The strategy's content extent in unscaled layout pixels. Defaults to the frame extent. */
   layoutExtent?(): Size | null;
   /** Convert the cursor to a point in the target's scrolled layout content. */
@@ -138,6 +151,9 @@ export interface DropTarget {
    */
   scroll?: {
     bounds(): ScreenRectInput | null;
+    /** @internal The pane whose movement carries the scrolling box, if any does.
+     *  Defaults to the target. */
+    within?(): NodeId | undefined;
     /** Return false when the scroller cannot move any farther. */
     by(dx: number, dy: number): boolean | void;
     /** Discard subpixel travel when the pointer leaves this scroller’s edge. */

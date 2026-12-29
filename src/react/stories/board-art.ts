@@ -8,6 +8,7 @@
  * consumer fill them, stroke them, or both.
  */
 
+import { pathBounds } from '../path-bounds.js';
 import { pluralizeNoun } from './board-cards/generators.js';
 
 export interface Motif {
@@ -588,6 +589,18 @@ const CITY_MOTIFS: Record<string, Motif> = {
 };
 
 Object.assign(MOTIFS, CITY_MOTIFS);
+
+const grounding = new Map<Motif, number>();
+for (const motif of Object.values(MOTIFS)) {
+  let bottom = -Infinity;
+  for (const path of motif.ink) {
+    const bounds = pathBounds(path);
+    if (bounds) bottom = Math.max(bottom, bounds.y + bounds.h);
+  }
+  grounding.set(motif, Number.isFinite(bottom) ? 100 - bottom : 0);
+}
+
+export const motifGroundOffset = (motif: Motif): number => grounding.get(motif) ?? 0;
 
 export const NOUN_ART: Record<string, string> = {
   Mumbai: 'rooftops',

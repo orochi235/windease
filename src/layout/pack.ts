@@ -33,11 +33,16 @@ export function packSize(item: LayoutItem): Size | null {
  * What a pager can know about a built-in packer without laying it out.
  * `'own-size'` places every item at its {@link packSize}, so an item refused
  * alone is refused beside any others. A function counts the items of the
- * shortest first row that fits the container, or returns 0 when none does.
+ * shortest first row that fits from `start`, 0 when none does, or undefined when unknown.
  */
 export type PackRule =
   | 'own-size'
-  | ((items: readonly LayoutItem[], container: Size, options: Record<string, unknown>) => number);
+  | ((
+      items: readonly LayoutItem[],
+      start: number,
+      container: Size,
+      options: Record<string, unknown>,
+    ) => number | undefined);
 
 type Packer = Pick<LayoutStrategy<void, string>, 'layout'>;
 
@@ -268,12 +273,13 @@ export function packResult(
   return result;
 }
 
+/** The `configSpec` entry for `pocket`. */
+export const pocketSpec = { w: requiredField('number > 0'), h: requiredField('number > 0') };
+
 /**
  * A strategy's `pocket` config: the size under which an item is diverted, or
  * null when the key is absent or holds no positive, finite `w` and `h`.
  */
-export const pocketSpec = { w: requiredField('number > 0'), h: requiredField('number > 0') };
-
 export function packPocketSize(options: Record<string, unknown>): Size | null {
   const pocket = options.pocket as { w?: unknown; h?: unknown } | undefined;
   if (!pocket || typeof pocket !== 'object') return null;

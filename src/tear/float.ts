@@ -17,7 +17,7 @@ import type { LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
-import { assertUnlocked, coreOf } from '../store/core.js';
+import { assertUnlocked, backingStore, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { readTrialSize } from '../store/trial.js';
@@ -54,6 +54,7 @@ export function floatNode(
   input: FloatInput,
   opts?: MutateOptions,
 ): void {
+  store = backingStore(store);
   const node = store.truth.getNode(id);
   if (!node?.membership) throw new CapabilityMissingError(id, 'membership', 'floatNode');
   const parent = store.truth.getNode(parentId);
@@ -205,6 +206,7 @@ function evaluateFloatPlacement(
   const placed = strategy.float?.place({
     id,
     at: input.at,
+    ...(ctx.pointer ? { pointer: ctx.pointer } : {}),
     ...(input.size ? { size: input.size } : {}),
     state,
     options,

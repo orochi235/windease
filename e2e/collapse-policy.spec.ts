@@ -66,12 +66,31 @@ async function emptyTheSidebar(page: Page): Promise<void> {
 }
 
 test.describe('collapsePolicy', () => {
-  test('keeps focus on the policy picker while rebuilding the workspace', async ({ page }) => {
+  test('keeps focus on the policy picker while changing the workspace policy', async ({ page }) => {
     await openStory(page, STORY);
     const picker = page.getByTestId('policy');
     await picker.focus();
     await choose(page, 'shut');
     await expect(picker).toBeFocused();
+  });
+
+  test('switching policy preserves the emptied sidebar and its width', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByRole('separator').first().press('ArrowRight');
+    const stored = page.getByTestId('stored-width');
+    await expect(stored).toHaveText('228');
+    const width = 228;
+    await emptyTheSidebar(page);
+    for (const [policy, extent] of [
+      ['shut', 0],
+      ['rail', 24],
+      ['stay', width],
+    ] as const) {
+      await page.getByTestId('policy').selectOption(policy);
+      await expect.poll(() => widthOf(page, 'sidebar')).toBe(extent);
+      await expect.poll(() => parentOf(page, 'files')).toBe('main');
+      await expect(stored).toHaveText(String(width));
+    }
   });
 
   test('keeps the Files pane reachable at the occupied sidebar minimum', async ({ page }) => {
@@ -210,6 +229,19 @@ test.describe('an empty group under a seam', () => {
 
 test.describe('collapsePolicy in a grid', () => {
   const GRID_STORY = 'policies--collapse--grid-column-that-shuts';
+
+  test('both grid neighbors are reachable on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openStory(page, GRID_STORY);
+    for (const id of ['board-left', 'board-right']) {
+      const box = await settledBox(group(page, id));
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.w).toBeLessThanOrEqual(390);
+    }
+    await pickUp(page, 'card-2');
+    await dropOn(page, 'board-right');
+    await expect.poll(() => parentOf(page, 'card-2')).toBe('board-right');
+  });
 
   test('an emptied group gives its column back, and opens for a drag', async ({ page }) => {
     await openStory(page, GRID_STORY);

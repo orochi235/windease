@@ -90,7 +90,12 @@ export function fromDockview(
     if (node.type === 'leaf') {
       const views = node.data.views.map((v) => {
         const source = Object.hasOwn(layout.panels, v) ? layout.panels[v] : undefined;
-        nodes[v] = { meta: { title: source?.title ?? v } };
+        nodes[v] = {
+          meta: {
+            title: source?.title ?? v,
+            ...(source ? { contentComponent: source.contentComponent } : {}),
+          },
+        };
         return { id: v, kind: 'panel' };
       });
       if (node.data.id === layout.activeGroup) {
@@ -145,7 +150,12 @@ export function fromDockview(
   const viewport = { w: layout.grid.width, h: layout.grid.height };
   const { root } = layout.grid;
   const branch: DockviewGridNode = root.type === 'branch' ? root : { type: 'branch', data: [root] };
-  const mechanics = walk(branch, layout.grid.orientation, viewport, '0');
+  const { placement: _placement, ...mechanics } = walk(
+    branch,
+    layout.grid.orientation,
+    viewport,
+    '0',
+  );
   return {
     ...meta,
     viewport,

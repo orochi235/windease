@@ -3,7 +3,7 @@ import type { DragLog } from '../drag-log.js';
 import type {
   Affordance,
   HostPreview,
-  LayoutCell,
+  LayoutDropCell,
   LayoutEvent,
   Size,
   StrategyCommand,
@@ -92,7 +92,8 @@ export class ContainerHost {
   attach(): void {
     if (!this.#s.destroyed) return;
     this.#s.destroyed = false;
-    wire(this.#s, this);
+    this.#s.placementControlsClosed = false;
+    if (!wire(this.#s, this)) return;
     const wasDirty = this.#s.dirty;
     invalidate(this.#s);
     if (wasDirty) for (const listener of this.#s.listeners) listener();
@@ -136,7 +137,9 @@ export class ContainerHost {
    * the extent just written and the two never converge — pass an inner element
    * whose height is its content's. A child sized by its content's width passes
    * `{ width: 'max-content' }`, so `el` can wrap at the width it is given while
-   * the report stays the unwrapped width.
+   * the report stays the unwrapped width. Open shadow roots are followed on
+   * refresh. A root attached without an observable mutation is found on the
+   * next refresh. Closed roots are inaccessible.
    * Rebind to measure after a stylesheet-only change that keeps the same box,
    * or supply the new extent through `setNaturalSize`.
    */
@@ -295,7 +298,7 @@ export class ContainerHost {
    * can return a displacement priority for an occupied cell. Undefined before
    * measurement, without a cell hook, or where the strategy offers no cell.
    */
-  cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutCell | null | undefined {
+  cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutDropCell | null | undefined {
     return cellAt(this.#s, point, sourceId);
   }
 
@@ -335,8 +338,10 @@ export class ContainerHost {
   #detach(keepListeners: boolean): void {
     const s = this.#s;
     s.destroyed = true;
+    s.placementControlsClosed ||= !keepListeners;
     s.preview = null;
     s.handTrials = undefined;
+    s.handTrial = undefined;
     s.shownOutcome = undefined;
     s.drag = null;
     s.pointer = null;
@@ -348,9 +353,10 @@ export class ContainerHost {
     s.natural.clear();
     invalidate(s);
     s.placementControls.clear();
-    for (const un of s.unsubs) un();
-    s.unsubs.length = 0;
+    const { unsubs } = s;
+    s.unsubs = [];
     if (!keepListeners) s.listeners.clear();
+    for (const un of unsubs) un();
     for (const key of measured) notifyNaturalSizeChange(s.store, s.parentId, key);
   }
 }

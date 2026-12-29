@@ -26,17 +26,17 @@ export const UNPLUGGED_MONITOR: Preset = {
     id: 'laptop-display',
     kind: 'zone',
     strategy: 'desktop',
-    config: { drag: true, handleSize: BAR, raise: 'click', clamp: 'all', resizable: true },
+    config: { drag: true, handleSize: BAR, raise: 'click', clamp: 'bar', resizable: true },
     item: WINDOW_ITEM,
   },
   data: {
     css: MACOS_CSS,
     children: {
       'laptop-display': [
-        win('mon-xcode', 'Xcode', 1600, 1000, { x: -1800, y: 40 }),
+        win('mon-xcode', 'Xcode', 1600, 1000, { x: -1800, y: 0 }),
         win('mon-mail', 'Mail', 900, 600, { x: 120, y: 80 }),
         win('mon-slack', 'Slack', 1000, 700, { x: 1920, y: 60 }),
-        win('mon-terminal', 'Terminal', 700, 440, { x: 1100, y: 500 }),
+        win('mon-terminal', 'Terminal', 700, 440, { x: 1100, y: 360 }),
       ],
     },
   },

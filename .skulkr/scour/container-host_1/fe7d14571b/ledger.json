@@ -2,6 +2,7 @@
  "area": "container-host_1",
  "commit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
  "files": [
+  "src/container-host/ancestry.ts",
   "src/container-host/compute.ts",
   "src/container-host/dom.ts",
   "src/container-host/host.ts",
@@ -306,6 +307,78 @@
    "at": "2026-12-18T19:22:08.228Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.6901982,
+   "minutes": 4.58785,
+   "at": "2026-12-26T07:28:18.672Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.6186754000000001,
+   "minutes": 3.137483333333333,
+   "at": "2026-12-26T07:31:35.374Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.6527387,
+   "minutes": 3.5736,
+   "at": "2026-12-26T07:35:17.051Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.9020823,
+   "minutes": 4.341866666666667,
+   "at": "2026-12-26T07:39:46.981Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.6093388000000001,
+   "minutes": 2.8573999999999997,
+   "at": "2026-12-26T07:42:42.875Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.6372214,
+   "minutes": 3.4117333333333333,
+   "at": "2026-12-26T07:46:12.643Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -4419,6 +4492,446 @@
      27
     ]
    }
+  },
+  {
+   "id": "D162",
+   "claim": "Pointer-driven layouts freeze when the pointer moves over chrome that stops pointermove from bubbling",
+   "where": "src/container-host/dom.ts:426 (observePointer)",
+   "severity": "medium",
+   "scenario": "Put editor chrome that stops propagation of `pointermove` inside a pointer-driven container. This is the editor behavior exercised by `src/react/dnd/pointerDrag.test.ts`. Enter the pane and move within the editor. The layout keeps the enter point because its ancestor listener never receives the move, and its animation-frame reread only reprojects the last screen point. The layout should receive the current pointer position.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "line",
+   "cause": "bubble-phase motion listener",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "Content-width measurement stays stale after an ancestor changes a styling attribute",
+   "where": "src/container-host/ancestry.ts:51 (createAncestryWatch)",
+   "severity": "medium",
+   "scenario": "Measure a content-width pane with single-line text clipped to its assigned width. Toggle `data-density` on an ancestor, using an existing selector to change that text's letter spacing. The allocated width and line height stay the same, so ResizeObserver has no change to report. The ancestry observer ignores the attribute and the old intrinsic width persists even though the text now takes more space.",
+   "fix": [
+    "src/container-host/ancestry.ts"
+   ],
+   "size": "line",
+   "cause": "ancestor attribute filter omits CSS selector inputs",
+   "confidence": "sure",
+   "recurs": "D106",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    31
+   ],
+   "sources": {
+    "codex": [
+     28,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "Content-width measurement misses text updates inside a pane's shadow chrome",
+   "where": "src/container-host/dom.ts:240 (observeNatural)",
+   "severity": "medium",
+   "scenario": "A content-width pane contains a web component whose open shadow root renders a single line of text. Update the text in the shadow root while the measurement box remains at its allocated width and the line stays the same height. The unwrapped width changes, but the subtree MutationObserver does not cross the shadow boundary, and the box does not resize to trigger a fresh measurement. The strategy keeps using the previous intrinsic width.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "observation stops at the light DOM subtree",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "A content observer bound before its element is inserted never starts watching the new ancestors",
+   "where": "src/container-host/dom.ts:158 (observeNatural)",
+   "severity": "medium",
+   "scenario": "Bind `observeNatural(id, el, undefined, { width: 'max-content' })` to a detached measurement element, then append it to a live container. Its ResizeObserver reports the initial laid-out size, but that callback never refreshes the ancestry watch. Toggling a class on the new parent to change the width of single-line text in a fixed-width box therefore leaves the measured width stale. Binding after insertion observes the class change correctly.",
+   "fix": [
+    "src/container-host/dom.ts",
+    "src/container-host/ancestry.ts"
+   ],
+   "size": "design",
+   "cause": "first resize after insertion measures without refreshing ancestry",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "A horizontal split preview shrinks the outer stack's tab band",
+   "where": "src/container-host/outcome-preview.ts:421 (projectSlotChannel)",
+   "severity": "medium",
+   "scenario": "Preview a left or right split onto the active tab of a stack with a top header and a 200 px body. The trial preserves the 200 px header above the new split wrapper, but flattening the wrapper assigns each pane a narrower `bandW` and shifts `bandX` for the right pane. The header is outside the body and remains full-width after commit. A chrome renderer reading the preview channels receives different tab geometry from the committed stack.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "per-axis slot-span test treats an external band as body geometry",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "A prospective split receives pointer input even when the pointer is outside its box",
+   "where": "src/container-host/outcome-preview.ts:307 (previewLayout)",
+   "severity": "medium",
+   "scenario": "A host uses box pointer tracking, and its registered strip strategy is wrapped in Warp with swell. Use the public `setPreview` to show a split in one slot while the pointer is over a neighboring slot of the same host. The prospective split receives a translated pointer outside its own box and swell displaces its panes. When mounted after the drop, that nested box receives no pointer at the same screen position, so its panes are laid out without the displacement.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "pointer translation skips the nested host's hit condition",
+   "confidence": "likely",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A drag can leave ancestor layouts cached with their old descendant size limits",
+   "where": "src/container-host/inputs.ts:136 (collapseKey)",
+   "severity": "medium",
+   "scenario": "A horizontal outer strip lays out a horizontal nested strip containing an open pane with a 60 px minimum and an empty tray. A collapse policy holds the tray at 24 px until a drag approaches, when it opens and its normal 120 px minimum applies. The nested strip's floor grows from 84 px to 180 px with zero gap and padding. Calling setDrag on the outer host leaves its cached placements intact because its immediate child, the nested strip, has the same ID, collapse state and lock.",
+   "size": "function",
+   "cause": "collapse signature drops derived size limits",
+   "confidence": "sure",
+   "recurs": "D138",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     31,
+     32,
+     33
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/inputs.ts"
+   ]
+  },
+  {
+   "id": "D169",
+   "claim": "A max-content measurement stays stale when a container query changes only the intrinsic width",
+   "where": "src/container-host/dom.ts:213 (observeNatural)",
+   "severity": "low",
+   "scenario": "A width-measured text pane is constrained by its strip and has a fixed line height. Resizing a CSS query container above it crosses a breakpoint that changes the text's letter spacing while the text still wraps to the same number of lines and the measurement box retains its width. No observed element resizes and no class, style attribute or content changes, so the cached unwrapped width stays at the old breakpoint's value.",
+   "size": "function",
+   "cause": "no resize observation of query ancestors",
+   "confidence": "likely",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "The one-tab wrapper in a split preview loses its dragged pane's measured size",
+   "where": "src/container-host/outcome-preview.ts:235 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Configure the documented drop.wrap one-tab stack and drag a pane with hints.sizing.w set to 'content' and a 220 px measured width onto a horizontal split. The new stack inherits the pane's content-sizing hint. The preview seeds measurements only for direct children of the host and skips the source when looking for a measurement to borrow. The new stack is one level deeper, has no published element, and reaches the new strip without LayoutItem.natural. The preview allocates its extent from fallback sizing even though the dragged pane's measured width is available from the source host.",
+   "size": "function",
+   "cause": "borrowing measurements only for the incumbent's outer wrapper",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    31
+   ],
+   "sources": {
+    "codex": [
+     29,
+     31
+    ]
+   },
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ]
+  },
+  {
+   "id": "D171",
+   "claim": "Destroying a host during attach leaves new store subscriptions installed",
+   "where": "src/container-host/host.ts:92 (attach)",
+   "severity": "medium",
+   "scenario": "A headless binding attaches a detached nested host whose child filter excludes every child. The parent uses a collapse policy, has already read its layout, and its subscriber destroys the nested host when the parent slot collapses. Registering the nested focus host synchronously runs the parent's recollapse and subscriber before that registration's unsubscribe has been pushed. Destroy misses it, and wire then goes on to install additional subscriptions on the destroyed host. The stale focus registration can keep the parent slot collapsed, and reattaching adds another set of registrations.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/host.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous notification before registration is owned",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "A flattened split preview loses the paint order inside the new group",
+   "where": "src/container-host/outcome-preview.ts:341 (previewLayout)",
+   "severity": "low",
+   "scenario": "Register a custom strip strategy that places both panes in an overlapping split with the first pane above the second, using different rect z values. A split preview runs that strategy but gives both panes the enclosing slot's z. The host loses the strategy's relative paint order while previewing, even though the group installed by the drop uses it. Flattening needs to preserve the inner order within the slot's outer layer.",
+   "size": "design",
+   "cause": "enclosing depth overwrites inner depth",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "A stationary hand-set preview can retain a detached landing host's answer",
+   "where": "src/container-host/compute.ts:77 (currentLayout)",
+   "severity": "medium",
+   "scenario": "Use two hosts for the same target with different child filters and a strategy whose land hook sizes arrivals from the resident count, as in the held-preview test. Read the first host's hand-set preview while the second host is attached, then destroy the second host and read the first host again without moving the cursor. With no measured children, the detach changes neither the store nor a natural size. The first host returns its cached preview with the second host's resident count. The trial would detect the changed host if it ran, but a new cursor sample is needed to get past the layout cache.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/dnd/hand-preview.ts"
+   ],
+   "size": "design",
+   "cause": "cached layout bypasses trial input validation",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "Previewing a strip eagerly probes every seam's limits",
+   "where": "src/container-host/outcome-preview.ts:479 (handleAsDrawn)",
+   "severity": "medium",
+   "scenario": "Drag across a resizable strip with many panes, even with affordance rendering disabled. Each preview copies every surviving seam with object spread, invoking its lazy bounds getter. Every getter runs full-row resize probes, so a pointer sample does at least quadratic row work even though nobody reads the bounds.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "object spread evaluates lazy seam bounds",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "A preview seam can resize a different neighbor than the one it shows",
+   "where": "src/container-host/outcome-preview.ts:387 (previewLayout)",
+   "severity": "medium",
+   "scenario": "A horizontal neighbor-resize strip has panes A and B. A preview inserts X between them. The displayed seam after A names A and X, but keeps the same ID as the live seam after A. Dispatch a small keyboard resize through that displayed seam, or dispatch its ID through the host while a hand-set preview is showing. Dispatch finds A and B in truth and writes B's size even though the displayed seam names X.",
+   "fix": [
+    "src/container-host/outcome-preview.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "preview and live affordances share IDs across different targets",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "A throttled descendant lock leaves the ancestor seam advertising travel it refuses",
+   "where": "src/container-host/compute.ts:32 (permitted)",
+   "severity": "low",
+   "scenario": "In a throttled store, an outer strip has a seam after an inner strip. Lock a drawn inner pane against resizing while publication waits. The outer layout derives the indirect lock from published items, and its truth lock check only sees the immediate group named by the seam. The seam still reports its unlocked range, while dispatch derives the descendant lock from truth and refuses the resize.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "indirect resize locks use different views for layout and dispatch",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A flattened split preview loses the channels declared for unplaced outer panes",
+   "where": "src/container-host/outcome-preview.ts:354 (previewLayout)",
+   "severity": "low",
+   "scenario": "A strategy supplies rectangle channels for an unplaced pane as well as placements for a new split. The outer channel values survive through the keyed fallback, but the rectangle declarations are accumulated only from placed panes with channels. When the split's inner strategy provides a rectangle declaration and no placed outer pane has channels, that inner declaration list replaces the outer list, leaving the unplaced pane's surviving values without their declared geometry.",
+   "size": "function",
+   "cause": "rectangle schema is gathered from a subset of the channel values",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "A newly split wrapper previews nested panes without the limits from the supplied strategy registry",
+   "where": "src/container-host/outcome-preview.ts:59 (layoutOutcome)",
+   "severity": "medium",
+   "scenario": "In a headless host, preview splitting beside a pane that is itself a container. Its custom strategy is registered in the host's registry only and reports a positive minimum width from its children. The prospective split wrapper has no attached host yet. Although layoutOutcome uses the supplied registry to choose the wrapper's strategy, its item adapter gets the registry from the wrapper's attached host, so it drops the nested pane's custom minimum. The preview can draw it narrower than the committed layout once the new wrapper gets its host with that same registry.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "supplied registry reaches strategy selection but not item limit derivation",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "A preview exposes seams a host cannot dispatch",
+   "where": "src/container-host/outcome-preview.ts:386 (previewLayout)",
+   "severity": "low",
+   "scenario": "Use the documented hand-set preview to insert a pane from a different parent at the start of a resizable strip. The returned affordances include the seam keyed by the incoming pane's ID. Dispatching that advertised seam fails because `dispatchAffordance` resolves the ID against the real strip, where that pane is still absent. An interactive handle should only be advertised where the dispatch path can resolve it.",
+   "size": "function",
+   "cause": "projected handle IDs have no live counterpart",
+   "confidence": "sure",
+   "recurs": "D150",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "An unplaced incoming pane can mark a grid preview as visible",
+   "where": "src/container-host/compute.ts:62 (compute)",
+   "severity": "low",
+   "scenario": "In a grid configured with `maxItems: 1` and already containing a visible pane, use `setPreview` to append a pane from another parent. The hand-set trial skips admission policy and the store allows the move. The grid withholds the incoming pane and still returns `isPreview: true` for the landed request. The host reports a visible preview without any rectangle for the incoming pane.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "line",
+   "cause": "unconditional landed-grid preview verdict",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4674,7 +5187,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "reviewAt": "01de06f2cdc8dd933aa7ee58b363fa0206216300",
  "drifts": [
   {
    "after": 0,
@@ -4706,6 +5219,13 @@
    "from": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
    "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 1
+  },
+  {
+   "after": 27,
+   "from": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+   "to": "01de06f2cdc8dd933aa7ee58b363fa0206216300",
+   "kept": 0.94,
+   "gained": 1
   }
  ],
  "lines": 997,
@@ -4817,6 +5337,42 @@
    "after": 20,
    "from": "b7e5d39a424923a8ff1e5b4918751117334ed253",
    "to": "1ba5db3ae391ac7bd851fad3df561bac7142fe43",
+   "changed": false
+  },
+  {
+   "id": "D151",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "to": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+   "changed": true
+  },
+  {
+   "id": "D153",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+   "to": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+   "changed": false
+  },
+  {
+   "id": "D154",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+   "to": "ef9748b0396bd1eba4cdd4fc555d19990a86162c",
+   "changed": false
+  },
+  {
+   "id": "D168",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 33,
+   "from": "01de06f2cdc8dd933aa7ee58b363fa0206216300",
+   "to": "01de06f2cdc8dd933aa7ee58b363fa0206216300",
    "changed": false
   }
  ]
