@@ -1,0 +1,257 @@
+{
+ "run": 538,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
+     "defects": [
+      {
+       "id": "D358",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D345",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/dnd/DragEngine/accept/trial.ts",
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D351",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/dnd/DragEngine/accept/trial.ts"
+       ]
+      },
+      {
+       "id": "D352",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/move.ts",
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D356",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D348",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D349",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D347",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts",
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D344",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D359",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D342",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts",
+        "src/dnd/DragEngine/commit/plan.ts"
+       ]
+      },
+      {
+       "id": "D353",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/commit/tear.ts",
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D346",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D355",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D343",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D357",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D358",
+       "verdict": "fixed",
+       "line": "[D358] Tear-only containers admit redirected arrivals — scour — fixed 17b99a3b",
+       "sha": "17b99a3b"
+      },
+      {
+       "id": "D345",
+       "verdict": "fixed",
+       "line": "[D345] Count caps reject redirects that leave the destination no fuller — scour — fixed 9d94b0c7",
+       "sha": "9d94b0c7"
+      },
+      {
+       "id": "D351",
+       "verdict": "fixed",
+       "line": "[D351] A redirect back to the source can exceed its child cap — scour — fixed 9d94b0c7",
+       "sha": "9d94b0c7"
+      },
+      {
+       "id": "D352",
+       "verdict": "fixed",
+       "line": "[D352] Keyboard moves carry floating placement into tear-enabled stacks — scour — fixed 833a946b",
+       "sha": "833a946b"
+      },
+      {
+       "id": "D356",
+       "verdict": "fixed",
+       "line": "[D356] Redirected hover keeps the verdict of a vanished policy layer — scour — fixed a2ad0059",
+       "sha": "a2ad0059"
+      },
+      {
+       "id": "D348",
+       "verdict": "fixed",
+       "line": "[D348] A store-backed order callback can rewrite an unrelated controlled order — scour — fixed 96490911",
+       "sha": "96490911"
+      },
+      {
+       "id": "D349",
+       "verdict": "fixed",
+       "line": "[D349] A store-backed order callback can unregister the dragged pane — scour — fixed 96490911",
+       "sha": "96490911"
+      },
+      {
+       "id": "D347",
+       "verdict": "fixed",
+       "line": "[D347] Live order callbacks can leave a tree that never passed admission — scour — fixed 96490911",
+       "sha": "96490911"
+      },
+      {
+       "id": "D344",
+       "verdict": "fixed",
+       "line": "[D344] A displaced tear target receives the raw cursor — scour — fixed cc0c109a",
+       "sha": "cc0c109a"
+      },
+      {
+       "id": "D359",
+       "verdict": "fixed",
+       "line": "[D359] A throwing element reader can strand a drop-target registration — scour — fixed c6c09121",
+       "sha": "c6c09121"
+      },
+      {
+       "id": "D342",
+       "verdict": "fixed",
+       "line": "[D342] Custom wrapper IDs can collide during a split — scour — fixed db573627",
+       "sha": "db573627"
+      },
+      {
+       "id": "D353",
+       "verdict": "fixed",
+       "line": "[D353] Rotated SVG targets report the wrong tear viewport dimensions — scour — fixed dd31ab6a",
+       "sha": "dd31ab6a"
+      },
+      {
+       "id": "D346",
+       "verdict": "fixed",
+       "line": "[D346] A zero-area placement can hide the visible tab body — scour — fixed 97e92190",
+       "sha": "97e92190"
+      },
+      {
+       "id": "D355",
+       "verdict": "fixed",
+       "line": "[D355] A tear can size the tab from the wrong mounted view — scour — fixed b82693e3",
+       "sha": "b82693e3"
+      },
+      {
+       "id": "D343",
+       "verdict": "fixed",
+       "line": "[D343] Changing an order owner can leave subscribers on a stale preview — scour — fixed 10ce9997",
+       "sha": "10ce9997"
+      },
+      {
+       "id": "D357",
+       "verdict": "fixed",
+       "line": "[D357] Wide collapse rows repeatedly evict verdicts they still need — scour — fixed d324a3b0",
+       "sha": "d324a3b0"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour538-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.353591,
+     "minutes": 13.658933333333334
+    }
+   ]
+  }
+ ],
+ "commit": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
+ "on": "main",
+ "started": "2026-12-29T17:05:36.784Z"
+}

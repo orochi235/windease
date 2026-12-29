@@ -1,11 +1,11 @@
 # dnd_1: saturation
 
-Repeated blind reviews of the area `dnd_1` (14 files, 1171 lines) at the frozen commit
+Repeated blind reviews of the area `dnd_1` (15 files, 1171 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D325 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr ledger report dnd_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D345 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.45. `skulkr ledger report dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -87,6 +87,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  70 | codex  |        7 |   4 |      307 | 196 |  47 |      709.8 |  402.8 |    37.2% | $0.76 |    $0.15 |     3.0 |
 |  71 | codex  |        6 |   4 |      311 | 200 |  46 |      739.7 |  428.7 |    37.6% | $0.99 |    $0.16 |     4.3 |
 |  72 | codex  |        4 |   1 |      312 | 200 |  47 |      731.6 |  419.6 |    37.3% | $0.88 |    $0.16 |     3.7 |
+|  73 | codex  |        5 |   5 |      317 | 205 |  47 |      758.0 |  441.0 |    37.9% | $0.86 |    $0.16 |     4.0 |
+|  74 | codex  |        8 |   7 |      324 | 211 |  48 |      781.5 |  457.5 |    38.4% | $0.92 |    $0.16 |     4.5 |
+|  75 | codex  |        7 |   2 |      326 | 209 |  51 |      748.5 |  422.5 |    37.5% | $0.85 |    $0.16 |     4.0 |
+|  76 | codex  |        5 |   3 |      329 | 211 |  51 |      759.7 |  430.7 |    37.6% | $0.90 |    $0.16 |     4.1 |
+|  77 | codex  |        5 |   1 |      330 | 211 |  50 |      769.4 |  439.4 |    37.2% | $0.72 |    $0.16 |     2.9 |
+|  78 | codex  |        5 |   1 |      331 | 211 |  50 |      770.5 |  439.5 |    36.9% | $0.87 |    $0.16 |     3.9 |
 
 ## Estimates
 
@@ -95,8 +101,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       18 |       57.2 |   39.2 |    48.4% |       – |
-| all sources | Chao2     |        75 |      335 |       72.0 |  347.1 |    34.0% |       – |
+| codex       | Chao2     |         6 |       19 |       35.8 |   16.8 |    28.3% |       – |
+| all sources | Chao2     |        81 |      354 |       78.0 |  367.3 |    33.8% |       – |
 
 ## Defects
 
@@ -445,3 +451,22 @@ Each source's column counts the occasions that found the defect.
 | D339 | Releasing inside a store transaction discards the collapse verdicts needed to admit the drop                                                                   | src/dnd/DragEngine/engine.ts:626 (DragEngine.drop)                          |    71 |     1 | medium   |
 | D340 | A drop that committed is reported as a cancellation after a listener loop                                                                                      | src/dnd/DragEngine/commit/drop.ts:42 (commitDrop)                           |    71 |     1 | low      |
 | D341 | A nested layout host can change drop capacity without invalidating the cached hover admission, so drops are judged against the old capacity                    | src/dnd/DragEngine/accept/trial.ts:129 (trialFor)                           |    72 |     1 | medium   |
+| D342 | A split can lose its requested source wrapper when both custom ID makers propose the same ID                                                                   | src/dnd/DragEngine/commit/plan.ts:140 (planDrop)                            |    73 |     2 | medium   |
+| D343 | Replacing an order owner can change the preview while leaving subscribers on the old layout                                                                    | src/dnd/DragEngine/engine.ts:458 (takeSample)                               |    73 |     1 | medium   |
+| D344 | Tear placement uses the unadjusted cursor for a displaced target                                                                                               | src/dnd/DragEngine/commit/tear.ts:27 (tearInputAt)                          |    73 |     2 | medium   |
+| D345 | A redirected drop can fail a count cap even when it leaves that container no fuller                                                                            | src/dnd/DragEngine/accept/check.ts:148 (heldBefore)                         |    73 |     5 | medium   |
+| D346 | An empty placement can mask the visible body used to size a torn tab                                                                                           | src/dnd/DragEngine/commit/tear.ts:65 (bodySize)                             |    73 |     3 | low      |
+| D347 | A trial can approve a store-controlled drop that the real order callbacks leave in a different state                                                           | src/dnd/DragEngine/commit/apply.ts:175 (commitOrder)                        |    74 |     1 | medium   |
+| D348 | A store-only order callback can rewrite an unrelated controlled parent's order without notifying its owner                                                     | src/dnd/DragEngine/commit/apply.ts:161 (commitOrder)                        |    74 |     2 | medium   |
+| D349 | A store-only order callback can delete the dragged pane from a controlled transfer                                                                             | src/dnd/DragEngine/commit/apply.ts:163 (commitOrder)                        |    74 |     1 | medium   |
+| D350 | Acceptance counts the dragged child even when the destination layout filters it out                                                                            | src/dnd/DragEngine/accept/check.ts:68 (countsChild)                         |    74 |     1 | medium   |
+| D351 | A redirect back to the original parent can exceed its visible child limit                                                                                      | src/dnd/DragEngine/accept/check.ts:148 (heldBefore)                         |    74 |     3 | medium   |
+| D352 | The keyboard move keeps float placement when a pointer insert would dock the pane                                                                              | src/dnd/DragEngine/accept/check.ts:239 (movePlan)                           |    74 |     3 | medium   |
+| D353 | Turning a rectangular SVG target swaps the tear viewport dimensions                                                                                            | src/dnd/DragEngine/commit/tear.ts:50 (layoutFrame)                          |    74 |     4 | medium   |
+| D354 | A padded drop target measures one origin for tear coordinates and another for its extent, so the two disagree                                                  | src/dnd/DragController.ts:631 (registerDropTarget)                          |    75 |     1 | medium   |
+| D355 | When a stack is mounted in two views, a torn tab takes its size from the other view instead of the one it was dragged from                                     | src/dnd/DragEngine/commit/tear.ts:97 (tearSizeReader)                       |    75 |     1 | medium   |
+| D356 | A redirected hover keeps the verdict of a drop-target layer that has disappeared                                                                               | src/dnd/DragEngine/accept/trial.ts:127 (trialFor)                           |    76 |     1 | medium   |
+| D357 | Collapse verdicts for a wide row can trigger quadratic work on every hover sample                                                                              | src/dnd/DragEngine/accept/verdicts.ts:114 (resolve)                         |    76 |     1 | medium   |
+| D358 | A tear-only container admits redirected tears from outside its branch                                                                                          | src/dnd/DragEngine/accept/check.ts:112 (admitsRedirect)                     |    76 |     1 | medium   |
+| D359 | A throwing element reader can leave a registered drop target without a disposer                                                                                | src/dnd/DragController.ts:690 (registerDropTarget)                          |    77 |     1 | medium   |
+| D360 | Edge auto-scroll keeps sampling at a scroll snap point that refuses movement                                                                                   | src/dnd/DragController.ts:256 (scrollAxis)                                  |    78 |     1 | low      |
