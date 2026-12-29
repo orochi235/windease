@@ -4,6 +4,7 @@ import type { StoreView } from '../../store/view.js';
 
 /** Every tree input a container's layout takes from one child. */
 interface DrawnChild {
+  readonly kind: Node['kind'];
   readonly state: string;
   readonly placement: unknown;
   readonly hints: Node['hints'];
@@ -28,6 +29,7 @@ function drawnChild(view: StoreView, id: NodeId): DrawnChild | undefined {
   const node = view.getNode(id);
   return (
     node && {
+      kind: node.kind,
       state: view.stateOf(node.lifecycle),
       placement: node.membership?.placement,
       hints: node.hints,
@@ -57,6 +59,7 @@ function sameChild(frame: DrawnFrame, view: StoreView, id: NodeId): boolean {
   const now = drawnChild(view, id);
   return (
     now !== undefined &&
+    was.kind === now.kind &&
     was.state === now.state &&
     was.placement === now.placement &&
     was.lock === now.lock &&

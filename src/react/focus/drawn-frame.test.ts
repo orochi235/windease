@@ -52,6 +52,7 @@ describe('whether a drawn frame still answers for a pane', () => {
     ['placed elsewhere', (s) => s.patchPlacement(id('a'), { size: 40 })],
     ['resized by its hints', (s) => s.setHints(id('a'), { preferredSize: { w: 10, h: 10 } })],
     ['locked', (s) => s.setLock(id('a'), { resize: true })],
+    ['given another kind', (s) => s.setKind(id('a'), 'chart')],
     ['given new meta', (s) => s.setMeta(id('a'), { title: 'Renamed' })],
   ])('doubts that pane and the ones it left out once a pane is %s', (_name, change) => {
     const { store, describes } = tree();
