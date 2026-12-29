@@ -1619,9 +1619,9 @@ export function useDropIntentTarget(
   useDropRegistration(controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
   // A keyboard move asks the same policy, with or without a drag controller.
   useLayoutEffect(() => {
-    if (enabled === false || !hasPolicy) return;
+    if (enabled === false) return;
     return registerContainerControls(store, parentId, {
       acceptPolicy: () => latest.current.acceptPolicy,
     });
-  }, [store, parentId, enabled, hasPolicy, latest]);
+  }, [store, parentId, enabled, latest]);
 }

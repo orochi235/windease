@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Clearing and restoring a drop policy preserves its view’s keyboard move priority.
+
 - Aligned spanning grid panes contribute insertion seams on all the tracks they occupy.
 
 - Drops follow the painted pane in overlapping rows and sticky layers, and floating panes leave tiled insertion seams clear.

@@ -20,6 +20,7 @@ import {
   warp,
 } from '../../index.js';
 import { FakeClock } from '../../test-utils/fake-clock.js';
+import { containerControl } from '../container-controls.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
@@ -3017,3 +3018,25 @@ it.each(
     }
   },
 );
+
+it('keeps an older keyboard policy behind a newer view after clearing and restoring it', () => {
+  const store = storeWithNodes();
+  const accept = () => true;
+  const refuse = () => false;
+  function Target({ policy }: { policy: (() => boolean) | undefined }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, ref, policy ? { acceptPolicy: policy } : {});
+    return <div ref={ref} />;
+  }
+  const tree = (older: (() => boolean) | undefined) => (
+    <Provider store={store}>
+      <Target policy={older} />
+      <Target policy={refuse} />
+    </Provider>
+  );
+  const view = render(tree(accept));
+  expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
+  view.rerender(tree(undefined));
+  view.rerender(tree(accept));
+  expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
+});
