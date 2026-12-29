@@ -288,7 +288,9 @@ export const GOLDEN_PRESET = withReorder(
   'handle',
 );
 
-/** The same IDE saved by Golden Layout 1.x, which spelled shares `width`/`height`. */
+/** Golden Layout 1.x numeric `width`/`height` shares in a v2 `root` wrapper.
+ * A native 1.x save uses top-level `content`.
+ */
 export const GOLDEN_V1_CONFIG: GoldenConfig = {
   root: {
     type: 'row',
@@ -310,10 +312,10 @@ export const GOLDEN_V1_PRESET = withReorder(
   styled(
     fromGoldenLayout(GOLDEN_V1_CONFIG, {
       id: 'golden-layout-v1',
-      source: 'Golden Layout 1.5 config (numeric width/height percentages), 1280x720',
+      source: 'Golden Layout 1.x numeric width/height percentages in a v2 root, 1280x720',
       stress: 'legacy percentage keys and a column nested in a row',
       description:
-        "A simpler app built on Golden Layout 1.x: a file tree on the left, and an editor above a console on the right. Golden Layout 1.x saved each panel's share of its row or column as a width or height percentage, and apps built on it still have saved layouts in that older format.",
+        "A simpler app built on Golden Layout 1.x: a file tree on the left, and an editor above a console on the right. Golden Layout 1.x saved each panel's share of its row or column as a width or height percentage, and this example adapts those numeric sizes to the v2 root wrapper.",
       viewport: { w: 1280, h: 720 },
     }),
     GOLDEN_CSS,

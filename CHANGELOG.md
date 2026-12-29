@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The Golden Layout legacy example identifies its v2 root wrapper and its v1 numeric shares.
+
 - Golden Layout gives flex panes a 50-point budget when percentages reach or exceed 100, regardless of sibling order and whether sizes use legacy numeric keys.
 
 - Golden Layout tab selection is typed on stacks. See [Golden Layout tab selection](README.md#golden-layout-tab-selection).
