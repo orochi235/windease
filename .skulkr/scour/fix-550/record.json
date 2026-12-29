@@ -1,0 +1,207 @@
+{
+ "run": 550,
+ "areas": [
+  {
+   "area": "container-host_2",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+     "defects": [
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D156",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D153",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D154",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D155",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D157",
+       "recurrent": false,
+       "files": [
+        "src/container-host/inputs.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "[D158] Stale seam limits after permission callback, scour | fixed `28604068`",
+       "sha": null
+      },
+      {
+       "id": "D156",
+       "verdict": "fixed",
+       "line": "[D156] Dispatch callbacks before commit, scour | fixed `9b936d79`",
+       "sha": null
+      },
+      {
+       "id": "D153",
+       "verdict": "fixed",
+       "line": "[D153] Assigned-page landing under arrange lock, scour | fixed `8d18f457`",
+       "sha": null
+      },
+      {
+       "id": "D154",
+       "verdict": "fixed",
+       "line": "[D154] Cached landing uses an old pointer, scour | fixed `dbbe9b11`",
+       "sha": null
+      },
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] Cached departure uses old source geometry, scour | fixed `dbbe9b11`",
+       "sha": null
+      },
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "[D161] Replaced strategy receives outgoing state, scour | fixed `8fe3ca4e`",
+       "sha": null
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "[D151] Hosts without a pager strategy affect page assignment, scour | fixed `fcf05515`",
+       "sha": null
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "[D159] Publication listeners read stale host layouts, scour | fixed `f7d243a5`",
+       "sha": null
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] Synchronous reads miss external collapse-policy changes, scour | fixed `741cf02f`",
+       "sha": null
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "[D152] Locking a held pane prevents resize cancellation, scour | fixed `4a35b751`",
+       "sha": null
+      },
+      {
+       "id": "D155",
+       "verdict": "fixed",
+       "line": "[D155] A refused resize commits hook writes, scour | fixed `c72bd378`",
+       "sha": null
+      },
+      {
+       "id": "D160",
+       "verdict": "not a defect",
+       "line": "[D160] Stale limits after the final nested host detaches, scour | not a defect (no longer applies). `93689966` added detach invalidation, and the filtered-host reproduction passed on the frozen tree.",
+       "sha": null
+      },
+      {
+       "id": "D157",
+       "verdict": "fixed",
+       "line": "[D157] Old pane removal clears a replacement measurement, scour | fixed `790dab8b`",
+       "sha": null
+      }
+     ],
+     "commits": 17,
+     "branch": "scour550-container-host_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "testFiles": {
+       "failed": 0,
+       "passed": 254,
+       "total": 254
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5854331000000002,
+     "minutes": 16.30645
+    }
+   ]
+  }
+ ],
+ "commit": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+ "on": "main",
+ "started": "2026-12-29T18:05:58.620Z"
+}
