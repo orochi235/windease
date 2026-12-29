@@ -551,7 +551,7 @@ it.each(['meta', 'hints', 'config', 'placement'] as const)(
         node?.membership?.placement.wide;
       return { extent: wide ? 80 : 20 };
     });
-    store.registerNode(createNode({ id: outside, container: { strategyId: 'strip' } }));
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'strip', config: {} } }));
     store.registerNode(
       createNode({
         id: settings,
