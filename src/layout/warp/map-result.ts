@@ -8,6 +8,7 @@ import type {
   StickyInset,
 } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
+import { isTraceEnabled } from '../../trace.js';
 import { mapChannelRects, readChannelRect } from '../channel-rects.js';
 import {
   AFFORDANCE_FIELDS,
@@ -34,6 +35,24 @@ export function mergeChannels(
   for (const [id, values] of base ?? []) out.set(id, { ...values });
   for (const [id, values] of extra) out.set(id, { ...out.get(id), ...values });
   return out;
+}
+
+export const passChannelCollisions = new WeakMap<LayoutResult<string>, Set<string>>();
+
+export function notePassChannelCollisions(
+  result: LayoutResult<string>,
+  emitted: ReadonlyMap<string, Record<string, number>>,
+): LayoutResult<string> {
+  if (!result.channelRects?.length || !emitted.size || !isTraceEnabled('layout')) return result;
+  const declared = new Set(result.channelRects.flatMap(({ x, y, w, h }) => [x, y, w, h]));
+  const collisions = new Set<string>();
+  for (const values of emitted.values()) {
+    for (const key of Object.keys(values)) {
+      if (declared.has(key)) collisions.add(key);
+    }
+  }
+  if (collisions.size) passChannelCollisions.set(result, collisions);
+  return result;
 }
 
 export function frameScale(from: number, to: number): number {
@@ -281,12 +300,13 @@ export function mapResult(
       ? rectInFrame(rect, pane, placements.get(paneId)!)
       : map(rect, id).rect;
   });
-  return carryFields(result, RESULT_FIELDS, warpedResult, {
+  const mapped = carryFields(result, RESULT_FIELDS, warpedResult, {
     placements,
     affordances,
     insets: sticky?.insets,
     channels: emitted.size > 0 ? mergeChannels(channels, emitted) : channels,
   });
+  return notePassChannelCollisions(mapped, emitted);
 }
 
 /** The pane bordering this band, preferring a frozen cell when the seam sticks. */

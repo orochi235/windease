@@ -1,7 +1,7 @@
 /** `bow`: tangential angles along a circle, with positions held fixed. */
 
 import { trace } from '../../trace.js';
-import { mergeChannels } from './map-result.js';
+import { mergeChannels, notePassChannelCollisions } from './map-result.js';
 import { atLeastZero } from './options.js';
 import type { Pass } from './pass.js';
 
@@ -55,7 +55,10 @@ export function bow(amount = 0, axis: 'x' | 'y' = 'x'): Pass {
         'layout',
         `bow: ${result.placements.size} rects over ${extent.toFixed(1)}px sweeping ${((sweep * 180) / Math.PI).toFixed(1)}° (radius ${(extent / sweep).toFixed(1)})`,
       );
-      return { ...result, channels: mergeChannels(result.channels, emitted) };
+      return notePassChannelCollisions(
+        { ...result, channels: mergeChannels(result.channels, emitted) },
+        emitted,
+      );
     },
   };
 }

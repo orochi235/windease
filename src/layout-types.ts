@@ -524,7 +524,10 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
    * by layout wrappers that change the coordinate space.
    */
   channels?: Map<TId, Record<string, number>>;
-  /** Rectangle channel definitions shared by the entries in `channels`. */
+  /**
+   * Rectangle channel definitions shared by the entries in `channels`.
+   * Coordinate keys must be distinct from every key emitted by a composed pass.
+   */
   channelRects?: readonly RectChannelKeys[];
   /**
    * Placements that stay in view while the container scrolls, like Firefox's

@@ -1289,7 +1289,9 @@ host. These channels are optional decoration. A strategy can also declare geomet
 as groups of four rectangle keys in
 `LayoutResult.channelRects`. Each entry needs four distinct keys that no
 other entry reuses. Desktop mirroring and warp transform those
-coordinates into the same space as the placements. For a rectangle that
+coordinates into the same space as the placements. Use keys that also differ
+from those emitted by the composed passes, such as `scale`, `keystone`,
+`focus`, `lift`, and `angle`. For a rectangle that
 should move with an enclosing rectangle, set `enclosing` to the enclosing
 entry's `x` channel key. Use `enclosing: { pane: true }` to attach to the
 associated placement. Stack attaches its tabs to their band and the band

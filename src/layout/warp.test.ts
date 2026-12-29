@@ -15,6 +15,7 @@ import { asNodeId } from '../node.js';
 import type { LayoutPoint } from '../space.js';
 import { Store } from '../store/index.js';
 import { floatNode } from '../tear.js';
+import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop/index.js';
@@ -896,6 +897,26 @@ describe('warp uses the geometry that is drawn', () => {
       }
     },
   );
+
+  it.each([
+    ['scale', tilt({ tilt: 1 })],
+    ['angle', bow(0.4)],
+  ] as const)('traces a collision with the pass channel %s', (key, pass) => {
+    const trace = captureTrace('layout');
+    for (const h of [key, 'badgeH']) {
+      const base = fixedStrategy({ a: rect(0, 0, 100, 100), b: rect(100, 0, 100, 100) });
+      const flat = base.layout(args());
+      base.layout = () => ({
+        ...flat,
+        channelRects: [{ x: 'badgeX', y: 'badgeY', w: 'badgeW', h }],
+        channels: new Map([['a', { badgeX: 5, badgeY: 5, badgeW: 20, [h]: 10 }]]),
+      });
+      warp(base, [pass]).layout(args());
+    }
+    expect(trace.matching(new RegExp('pass channels reuse rectangle keys: ' + key))).toHaveLength(
+      1,
+    );
+  });
 
   it('gives a swelling row seam one hit region per visible column and one keyboard group', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 80, lift: 40 })]);

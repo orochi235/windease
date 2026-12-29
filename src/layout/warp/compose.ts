@@ -15,7 +15,7 @@ import type {
   Size,
 } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
-import { trace } from '../../trace.js';
+import { isTraceEnabled, trace } from '../../trace.js';
 import { inheritSharedFlatFields } from '../config-check.js';
 import {
   FLOAT_DRAWN_SIZE,
@@ -45,7 +45,7 @@ import {
   type WarpedAffordance,
   type WarpFrames,
 } from './invert.js';
-import { splitGridSeams } from './map-result.js';
+import { passChannelCollisions, splitGridSeams } from './map-result.js';
 import {
   desktopResizeEdge,
   FLAT_TRACK_SEAM,
@@ -241,9 +241,16 @@ export function warp<TState, TMeta = unknown>(
     let stated = inheritedContent?.base ?? base;
     const replays = inheritedContent !== undefined || !allContent;
     const chain: ContentPass[] = [...(inheritedContent?.chain ?? [])];
+    let collisions: Set<string> | undefined;
+    const traceCollisions = base.channelRects?.length && isTraceEnabled('layout');
     passes.forEach((pass, i) => {
       const passArgs = { ...args, pointer: pointers[i] };
       const mapped = pass.apply(result, passArgs);
+      const reused = traceCollisions ? passChannelCollisions.get(mapped) : undefined;
+      if (reused) {
+        collisions ??= new Set();
+        for (const key of reused) collisions.add(key);
+      }
       if (pass.affectsOverflow !== false) chain.push({ pass, args: passArgs });
       if (!replays && reportsOverflow(result, mapped)) stated = mapped;
       if (pass.moves && result !== mapped) moved = true;
@@ -257,6 +264,8 @@ export function warp<TState, TMeta = unknown>(
         );
       }
     });
+    if (collisions)
+      trace('layout', `pass channels reuse rectangle keys: ${[...collisions].join(', ')}`);
     if ((moved || result.affordances.some((a) => !unsplitIds.has(a.id))) && frames.size > 0) {
       result = {
         ...result,
