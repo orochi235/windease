@@ -216,8 +216,13 @@ export function revealAndFocus(
     if (target !== undefined) {
       cancel();
       store.focusNode(target);
-      // A focus binding moves the caret itself, and a revealed root already holds it.
-      if (binding || fallback || store.truth.focusedId !== target || !caretUnclaimed()) return;
+      // Preserve provisional root focus while the root still holds it.
+      if (
+        binding ||
+        (fallback && activeElementFor(fallback) === fallback) ||
+        store.truth.focusedId !== target ||
+        !caretUnclaimed()
+      ) return;
       const wrapper = wrapperOf(target);
       if (wrapper) takeCaret(wrapper);
     } else if ((!workspace || fallback) && neverFocusable(store, id)) {

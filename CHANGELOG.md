@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- An unbound workspace reveal restores the caret after a provisional root loses focus while hidden.
+
 - Unbound workspace reveals wait for panes rendered by their own store when an embedded store uses the same ID.
 
 - Workspace seams use the correct clip edge and resize scale when a workspace shares a rotation with its roots or frames.

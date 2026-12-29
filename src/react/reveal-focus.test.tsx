@@ -202,6 +202,18 @@ describe('keyboard reveal focus handoff', () => {
     await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
   });
 
+  it('moves the caret to the pane when a hidden provisional root lost focus', async () => {
+    const { store, root } = revealRoot();
+    root.style.display = 'none';
+    root.blur();
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    const pane = mountPane(root);
+    root.style.display = '';
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+    expect(store.truth.focusedId).toBe(PANE);
+  });
+
   it('gives up when the shown pane never mounts', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { store, scope } = mount();
