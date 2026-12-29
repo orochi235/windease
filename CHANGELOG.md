@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
+
 - Desktop preset minimize glyphs align with the clickable controls when resize handles are enabled.
 
 - Initial preset focus respects live layout changes during registration and keeps viewport limits in effect during a focus raise.

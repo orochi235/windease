@@ -322,6 +322,21 @@ for (const [preset, desktop, window] of [
 }
 
 test.describe('Figma canvas', () => {
+  test('zooms out and drags User flows in scaled coordinates', async ({ page }) => {
+    await pick(page, 'figma-canvas', 'figma-canvas');
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    await page.getByRole('button', { name: 'Zoom out' }).press('Enter');
+    await expect(page.getByLabel('Zoom level')).toHaveText('25%');
+    const flow = node(page, 'figma-flows');
+    await flow.scrollIntoViewIfNeeded();
+    await expect(flow).toBeInViewport();
+    const before = await settledBox(flow);
+    expect(before.w).toBeCloseTo(800, 0);
+    const band = await settledBox(hit(page, 'desktop:drag:figma-flows'));
+    const from = { x: band.x + 25, y: band.y + band.h / 2 };
+    await dragMouse(page, from, { x: from.x + 45, y: from.y + 30 });
+    await expectBoxSoon(flow, { x: before.x + 45, y: before.y + 30 });
+  });
   test('opens at the origin, and scrolls to the frames above and left of it', async ({ page }) => {
     await pick(page, 'figma-canvas', 'figma-canvas');
     const frame = page.getByTestId('xd-frame');
