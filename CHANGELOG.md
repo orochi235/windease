@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Unnamed i3 windows use saved class, title, or instance matchers for labels and preserve escaped punctuation.
+
 - The i3 importer documents that zero percentages are treated as unset.
 
 - The Golden Layout legacy example identifies its v2 root wrapper and its v1 numeric shares.

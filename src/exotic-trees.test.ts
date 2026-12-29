@@ -150,6 +150,19 @@ function dragSeam(
 }
 
 describe('i3 / sway trees', () => {
+  it.each([
+    [[{ title: '^Build log$' }], 'Build log'],
+    [[{ title: '^Title$' }, { class: '^Later$' }], 'Later'],
+    [[{ class: '^Tool$Preview$' }], 'Tool$Preview'],
+    [[{ class: '^$', instance: '^Tool.Preview$' }], 'Tool.Preview'],
+    [[{ class: '\^Tool$' }], '^Tool$'],
+    [[], '0.0'],
+  ] as const)('labels a saved window using %j', (swallows, title) => {
+    const preset = fromI3Layout({ swallows: [...swallows] }, TEST_PRESET);
+    const pane = preset.mechanics.children?.[0];
+    expect(preset.data?.nodes?.[pane!.id]?.meta?.title).toBe(title);
+  });
+
   const DEVTOOLS_TAB = 'splitv-0-1-0-0-1';
   const withDevtools = () => {
     const store = presetToStore(I3_PRESET);

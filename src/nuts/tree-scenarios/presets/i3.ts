@@ -44,6 +44,23 @@ function percents(children: readonly I3Node[]): (number | undefined)[] {
   });
 }
 
+/** A display label from the most useful saved window matcher. */
+function swallowLabel(swallows: NonNullable<I3Node['swallows']>): string | undefined {
+  for (const field of ['class', 'title', 'instance'] as const) {
+    for (const matcher of swallows) {
+      const pattern = matcher[field];
+      if (!pattern) continue;
+      // A trailing anchor is unescaped when preceded by an even number of backslashes.
+      const label = pattern
+        .replace(/^\^/, '')
+        .replace(/(^|[^\\])((?:\\\\)*)\$$/, '$1$2')
+        .replace(/\\([!-/:-@[-`{-~])/g, '$1');
+      if (label) return label;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Translates an i3 tiled layout into a preset. Floating windows are rejected,
  * and a window saved on its own is placed in a split that fills the output.
@@ -80,7 +97,7 @@ export function fromI3Layout(
         ? { share: parentLayout === 'splith' ? { w: percent } : { h: percent } }
         : undefined;
     if (isWindow(node)) {
-      const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;
+      const title = node.name ?? (node.swallows && swallowLabel(node.swallows)) ?? path;
       const id = mint(title);
       nodes[id] = { meta: { title } };
       return { id, kind: 'panel', ...(placement ? { placement } : {}) };
