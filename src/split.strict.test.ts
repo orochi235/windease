@@ -2173,3 +2173,30 @@ describe('strict split of a container a host draws', () => {
     host.destroy();
   });
 });
+
+describe('grid caps when a split clears an explicit dimension', () => {
+  it.each([
+    ['cols', 'maxCols', false],
+    ['cols', 'maxCols', true],
+    ['rows', 'maxRows', false],
+    ['rows', 'maxRows', true],
+  ] as const)('keeps maxItems after clearing %s with %s, strict=%s', (dimension, cap, checked) => {
+    const s = seeded();
+    const size = { w: 600, h: 400 };
+    s.setStrategy(id('z'), 'grid');
+    s.updateContainerConfig(id('z'), { cols: 2, rows: 2, maxCols: 4, maxRows: 4, maxItems: 8 });
+    s.split(id('z'), {
+      direction: 'grid',
+      into: 2,
+      newIds: [id('n')],
+      config: { [dimension]: undefined },
+      ...(checked && { strict: { size } }),
+    });
+    const config = s.getContainerView(id('z'))?.config;
+    expect(config).toMatchObject({ maxItems: 8, [cap === 'maxCols' ? 'maxRows' : 'maxCols']: 4 });
+    expect(config).not.toHaveProperty(cap);
+    expect(runStrategyForContainer(s, id('z'), size, gridStrategy, undefined).placements.size).toBe(
+      3,
+    );
+  });
+});

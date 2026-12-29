@@ -38,6 +38,9 @@ section below.
 
 ### Fixed
 
+- Reconfiguring a grid keeps the existing item cap when clearing a dimension activates a conflicting
+  track cap.
+
 - `destroyBlockedBy` requires a truth view, so its subtree walk and lock
   checks use the same live tree while publication is throttled.
 
