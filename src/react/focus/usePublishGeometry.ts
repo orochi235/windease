@@ -30,7 +30,6 @@ import {
 import {
   bindingElement,
   composedContains,
-  composedParent,
   type ElementInput,
   transformedPlacementBounds,
 } from '../../view-dom.js';
@@ -38,11 +37,10 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
-import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner, updateGeometryViews } from './geometry-owner.js';
+import { watchGeometryShell } from './geometry-watch.js';
 import { drawsPaneDescendant, paneDrawing, walkPaneTree } from './pane-tree.js';
 import {
   placementScroll,
@@ -229,95 +227,21 @@ export function usePublishGeometry(
   const observeGeometry = useMemo(() => {
     if (!publishes || !registry) return null;
     return (el: Element) => {
-      let ancestry: AncestryWatch | undefined;
+      const watch = watchGeometryShell(
+        el,
+        (win) => retainRefreshFrame(registry, win),
+        measuresOrigin,
+      );
       const unregister = registerElementMeasurement(registry, el, () => {
-        ancestry?.sync();
+        watch.sync();
         publish.current();
       });
-      const win = el.ownerDocument.defaultView;
-      if (!win) return unregister;
-      const frame = retainRefreshFrame(registry, win);
-      const boundaries = new Set<Node>();
-      const onMove = (event: Event) => {
-        const target = event.composedPath()[0] ?? event.target;
-        if (
-          target === win ||
-          target === el.ownerDocument ||
-          (target instanceof win.Element &&
-            (composedContains(el, target) || composedContains(target, el)))
-        ) {
-          frame.schedule();
-        }
-      };
-      ancestry = watchAncestry(el, frame.schedule);
-      const onDomChange = () => {
-        ancestry?.sync();
-        frame.schedule();
-      };
-      const resizes = win.ResizeObserver ? new win.ResizeObserver(frame.schedule) : undefined;
-      resizes?.observe(el);
-      const ancestors = new Set<Element>();
-      const mutations = win.MutationObserver ? new win.MutationObserver(onDomChange) : undefined;
-      // Unfiltered: a host's CSS can hide or move a pane from any attribute.
-      const contents = { attributes: true, childList: true, subtree: true };
-      const update = (shadows: ReadonlySet<Node>) => {
-        const active = new Set(shadows);
-        for (let current: Element | null = el; current; current = composedParent(current)) {
-          const boundary = current.getRootNode();
-          if (boundary !== el.ownerDocument) active.add(boundary);
-        }
-        for (const boundary of boundaries) {
-          if (active.has(boundary)) continue;
-          ignoreMoves(boundary, onMove);
-          boundary.removeEventListener('slotchange', onDomChange);
-          boundaries.delete(boundary);
-        }
-        for (const boundary of active) {
-          if (boundaries.has(boundary)) continue;
-          boundaries.add(boundary);
-          listenForMoves(boundary, onMove);
-          boundary.addEventListener('slotchange', onDomChange);
-        }
-        mutations?.disconnect();
-        mutations?.observe(el, contents);
-        for (const shadow of active) {
-          mutations?.observe(shadow, contents);
-        }
-        const nextAncestors = new Set<Element>();
-        for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
-          mutations?.observe(parent, { attributes: true, childList: true });
-          if (measuresOrigin) nextAncestors.add(parent);
-        }
-        // Observing an element again reports its size again, which would
-        // schedule another pass forever; only a changed ancestor is touched.
-        for (const ancestor of ancestors) {
-          if (nextAncestors.has(ancestor)) continue;
-          resizes?.unobserve(ancestor);
-          ancestors.delete(ancestor);
-        }
-        for (const ancestor of nextAncestors) {
-          if (ancestors.has(ancestor)) continue;
-          resizes?.observe(ancestor);
-          ancestors.add(ancestor);
-        }
-      };
-      observeShadowRoots.current = update;
-      update(new Set());
-      listenForMoves(win, onMove);
-      win.addEventListener('resize', frame.schedule, { passive: true });
+      observeShadowRoots.current = watch.update;
       return () => {
         unregister();
-        frame.release();
-        ancestry?.stop();
-        mutations?.disconnect();
-        resizes?.disconnect();
-        if (observeShadowRoots.current === update) observeShadowRoots.current = NO_PUBLICATION;
-        win.removeEventListener('resize', frame.schedule);
-        ignoreMoves(win, onMove);
-        for (const boundary of boundaries) {
-          ignoreMoves(boundary, onMove);
-          boundary.removeEventListener('slotchange', onDomChange);
-        }
+        watch.stop();
+        if (observeShadowRoots.current === watch.update)
+          observeShadowRoots.current = NO_PUBLICATION;
       };
     };
   }, [publishes, measuresOrigin, registry]);

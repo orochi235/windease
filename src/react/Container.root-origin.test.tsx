@@ -2311,6 +2311,141 @@ it.each(['transitionend', 'animationend'])(
   },
 );
 
+it.each(['flow', 'placed'] as const)(
+  'follows a %s shell after adoption into another document',
+  async (mode) => {
+    const root = asNodeId('root');
+    const pane = asNodeId('root-a');
+    const store = makeStore([root]);
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const target = frame.contentWindow!;
+    let x = 10;
+    let source!: GeometrySource;
+    const content = (
+      <div
+        data-node={pane}
+        ref={(el) => {
+          if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 20, 20);
+        }}
+      />
+    );
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <div
+            data-testid="host"
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 100, 100);
+            }}
+          >
+            {mode === 'flow' ? (
+              <FlowFixture root={root}>{content}</FlowFixture>
+            ) : (
+              <PublishFixture id={root} child={pane} place={{ x: 0, y: 0, z: 0, w: 20, h: 20 }} />
+            )}
+          </div>
+          <Probe
+            onSource={(value) => {
+              source = value;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    const host = getByTestId('host');
+    const shell = host.firstElementChild!;
+    shell.getBoundingClientRect = () => new DOMRect(x, 0, 100, 100);
+    try {
+      await inFrame(() => target.document.body.append(shell));
+      await inFrame(() => {});
+      const before = source.rectOf(pane)?.x;
+      x += 100;
+      await inFrame(() => target.dispatchEvent(new Event('resize')));
+      await inFrame(() => {});
+      expect(source.rectOf(pane)?.x).toBe((before ?? NaN) + 100);
+    } finally {
+      host.append(shell);
+      frame.remove();
+    }
+  },
+);
+
+it('remeasures a flow pane when an ancestor finishes animating', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  let x = 10;
+  let source!: GeometrySource;
+  function Flow({ children }: { children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useFlowGeometry(root, ref, true);
+    return <div ref={ref}>{children}</div>;
+  }
+  const { getByTestId } = render(
+    <Provider store={makeStore([root])}>
+      <GeometryProvider>
+        <div data-testid="moving">
+          <Flow>
+            <div
+              data-node={pane}
+              ref={(el) => {
+                if (el) el.getBoundingClientRect = () => new DOMRect(x, 0, 20, 20);
+              }}
+            />
+          </Flow>
+        </div>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  await inFrame(() => {});
+  expect(source.rectOf(pane)?.x).toBe(10);
+  x = 110;
+  await inFrame(() =>
+    getByTestId('moving').dispatchEvent(new Event('animationend', { bubbles: true })),
+  );
+  expect(source.rectOf(pane)?.x).toBe(110);
+});
+
+it('rechecks a boxless flow group when a drawn child changes inside its shadow root', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const leaf = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(pane, 'flow', {});
+  store.registerNode(createNode({ id: leaf, parentId: pane }));
+  store.showNode(leaf);
+  const host = document.createElement('div');
+  host.dataset.node = pane;
+  host.style.display = 'contents';
+  const child = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+  child.dataset.node = leaf;
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <FlowFixture root={root}>
+          <div ref={(el) => el?.append(host)} />
+        </FlowFixture>
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  await inFrame(() => {});
+  expect(source.isPlaced?.(pane)).toBeUndefined();
+  await inFrame(() => {
+    child.style.visibility = 'hidden';
+  });
+  expect(source.isPlaced?.(pane)).toBe(false);
+});
+
 it('follows a pane hidden by a data attribute and one whose marker moves to another slot', async () => {
   const root = asNodeId('root');
   const pane = asNodeId('root-a');

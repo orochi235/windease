@@ -10,14 +10,12 @@ import {
 import { elementFrame, screenBox } from '../../element-frame.js';
 import type { NodeId, Store, View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
-import { composedParent } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
-import { ignoreMoves, listenForMoves } from './geometry-moves.js';
+import { watchGeometryShell } from './geometry-watch.js';
 import { paneDrawing, walkPaneTree } from './pane-tree.js';
 import { placementSlotBox } from './placement-scroll.js';
 import {
@@ -29,12 +27,15 @@ import {
   useGeometryRegistry,
 } from './useGeometrySource.js';
 
+const NO_OBSERVATION = () => {};
+
 /** Include flow panes that are rendered through a host's composed children. */
 function flowPaneElements(
   store: Store,
   nodeId: NodeId,
   container: Element,
-  observation?: { boundaries: Set<Node>; candidates: Set<Element> },
+  boundaries: Set<Node>,
+  candidates: Set<Element>,
 ) {
   const panes: { id: NodeId; element: Element }[] = [];
   walkPaneTree(
@@ -42,15 +43,15 @@ function flowPaneElements(
     (element) => {
       const id = element.getAttribute('data-node') as NodeId | null;
       if (id === null) return element.hasAttribute('data-node-container-root');
-      if (observation) observation.candidates.add(element);
-      else if (
+      candidates.add(element);
+      if (
         store.published.getNode(id)?.membership?.parentId === nodeId &&
         isRenderedFor(store, element)
       )
         panes.push({ id, element });
       return true;
     },
-    observation?.boundaries,
+    boundaries,
   );
   return panes;
 }
@@ -117,6 +118,8 @@ export function useFlowGeometry(
     [registry],
   );
 
+  const observeMeasurement =
+    useRef<(boundaries: ReadonlySet<Node>, boxes: ReadonlySet<Element>) => void>(NO_OBSERVATION);
   const measure = useCallback(() => {
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
@@ -129,8 +132,10 @@ export function useFlowGeometry(
     const hidden = new Set<NodeId>();
     const visible = new Set<NodeId>();
     const drawn = new Set<string>();
-    for (const { id, element } of flowPaneElements(store, nodeId, el)) {
-      const drawing = paneDrawing(element, store, id);
+    const boundaries = new Set<Node>();
+    const candidates = new Set<Element>();
+    for (const { id, element } of flowPaneElements(store, nodeId, el, boundaries, candidates)) {
+      const drawing = paneDrawing(element, store, id, boundaries);
       if (drawing === 'hidden') {
         hidden.add(id);
         continue;
@@ -141,12 +146,14 @@ export function useFlowGeometry(
         continue;
       }
       // An empty box is unmeasured, not left out: only CSS hiding excludes a pane.
+      candidates.add(drawing);
       const box = screenBox(drawing);
       if (box.w > 0 && box.h > 0) {
         panes.push({ id, box });
         drawn.add(id);
       }
     }
+    observeMeasurement.current(boundaries, candidates);
     const unplaced = [...hidden].filter((id) => !visible.has(id));
     // Reported before asking who owns the geometry, since what each view
     // shows is what decides it.
@@ -221,110 +228,27 @@ export function useFlowGeometry(
   const observeFlow = useMemo(() => {
     if (!publishes || !registry) return null;
     return (el: Element) => {
-      listenForMoves(el, measure);
-      const win = el.ownerDocument.defaultView;
-      win?.addEventListener('resize', measure);
-      win?.addEventListener('scroll', measure);
-      const ancestors = new Set<Element>();
-      const ro = win?.ResizeObserver ? new win.ResizeObserver(measure) : undefined;
-      const observed = new Set<Element>();
-      const shadows = new Set<Node>();
-      const measureChildren = () => {
-        const nextShadows = new Set<Node>();
-        const nextAncestors = new Set<Element>();
-        for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
-          nextAncestors.add(parent);
-          if (parent.shadowRoot) nextShadows.add(parent.shadowRoot);
-          const tree = parent.getRootNode();
-          if ('host' in tree && (tree as ShadowRoot).mode === 'open')
-            nextShadows.add(tree as ShadowRoot);
-        }
-        const ancestryChanged =
-          ancestors.size !== nextAncestors.size ||
-          [...nextAncestors].some((ancestor) => !ancestors.has(ancestor));
-        if (ancestryChanged) {
-          ancestry.sync();
-          for (const ancestor of ancestors) {
-            if (!nextAncestors.has(ancestor)) ancestor.removeEventListener('scroll', measure);
-          }
-          for (const ancestor of nextAncestors) {
-            if (!ancestors.has(ancestor)) ancestor.addEventListener('scroll', measure);
-          }
-          ancestors.clear();
-          for (const ancestor of nextAncestors) ancestors.add(ancestor);
-        }
-        const children = new Set<Element>();
-        flowPaneElements(store, nodeId, el, { boundaries: nextShadows, candidates: children });
-        if (ro) {
-          for (const child of observed) if (!children.has(child)) ro.unobserve(child);
-          for (const child of children) if (!observed.has(child)) ro.observe(child);
-          observed.clear();
-          for (const child of children) observed.add(child);
-        }
-        const shadowsChanged =
-          shadows.size !== nextShadows.size || [...nextShadows].some((tree) => !shadows.has(tree));
-        if (shadowsChanged) {
-          for (const tree of shadows) {
-            ignoreMoves(tree, measure);
-            tree.removeEventListener('slotchange', measureChildren);
-          }
-          shadows.clear();
-          for (const tree of nextShadows) {
-            shadows.add(tree);
-            listenForMoves(tree, measure);
-            tree.addEventListener('slotchange', measureChildren);
-          }
-        }
-        if (shadowsChanged || ancestryChanged) observeMutations();
-        measure();
-      };
-      ro?.observe(el);
-      const mutations = win?.MutationObserver
-        ? new win.MutationObserver((records) => {
-            if (
-              records.some(
-                (record) =>
-                  record.type === 'childList' ||
-                  ['data-node', 'slot', 'name'].includes(record.attributeName ?? ''),
-              )
-            ) {
-              measureChildren();
-            } else measure();
-          })
-        : undefined;
-      const observeMutations = () => {
-        mutations?.disconnect();
-        const around = { attributes: true, childList: true };
-        const contents = { ...around, subtree: true };
-        mutations?.observe(el, contents);
-        for (const tree of shadows) mutations?.observe(tree, contents);
-        for (const ancestor of ancestors) mutations?.observe(ancestor, around);
-      };
-      const ancestry = watchAncestry(el, () => measureChildren());
-      observeMutations();
-      measureChildren();
+      const watch = watchGeometryShell(
+        el,
+        () => ({ schedule: measure, release: NO_OBSERVATION }),
+        false,
+      );
+      observeMeasurement.current = watch.update;
       const unregister = registerElementMeasurement(registry, el, () => {
-        if (ancestry.sync()) measureChildren();
-        else measure();
+        watch.sync();
+        measure();
       });
+      measure();
       return () => {
         unregister();
-        ancestry.stop();
-        ro?.disconnect();
-        mutations?.disconnect();
-        ignoreMoves(el, measure);
-        win?.removeEventListener('resize', measure);
-        win?.removeEventListener('scroll', measure);
-        for (const ancestor of ancestors) ancestor.removeEventListener('scroll', measure);
-        for (const tree of shadows) {
-          ignoreMoves(tree, measure);
-          tree.removeEventListener('slotchange', measureChildren);
-        }
+        watch.stop();
+        if (observeMeasurement.current === watch.update)
+          observeMeasurement.current = NO_OBSERVATION;
         shared?.share(published, null);
         clear(true, registry.owners.get(nodeId)?.publishExclusions());
       };
     };
-  }, [publishes, registry, store, nodeId, measure, shared, clear]);
+  }, [publishes, registry, nodeId, measure, shared, clear]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after
