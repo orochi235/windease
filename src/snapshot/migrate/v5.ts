@@ -81,7 +81,12 @@ function stripConfigFor(
     gap,
     ...(strict ? { maxItems: Math.max(2, savedCount) } : {}),
     ...(capAdmission
-      ? { accepts: { ...admission, max: typeof admission.max === 'number' && admission.max < 2 ? admission.max : 2 } }
+      ? {
+          accepts: {
+            ...admission,
+            max: typeof admission.max === 'number' && admission.max < 2 ? admission.max : 2,
+          },
+        }
       : {}),
   };
 }
@@ -108,7 +113,7 @@ function resolveSplitTree(
   children: readonly SerializedNode[],
   direction: 'horizontal' | 'vertical',
   strict: boolean,
-): { state: LegacySplitTree; omitted: string[] } | undefined {
+): { state: LegacySplitTree; omitted: string[]; fillsSinglePane: boolean } | undefined {
   if (new Set(childOrder).size !== childOrder.length) return undefined;
   let state = savedState;
   if (state == null && !strict) {
@@ -127,12 +132,14 @@ function resolveSplitTree(
     if (node.kind === 'leaf') return childIds.has(node.id) ? node : undefined;
     const a = prune(node.a);
     const b = prune(node.b);
+    if (a === node.a && b === node.b) return node;
     return a && b ? { ...node, a, b } : (a ?? b);
   };
   const surviving = prune(state);
   if (!surviving) return undefined;
   return {
     state: surviving,
+    fillsSinglePane: state.kind === 'leaf',
     omitted: children.filter(({ id }) => !leafIds.has(id)).map(({ id }) => id),
   };
 }
@@ -159,7 +166,10 @@ function preserveFirstExplicitSize(
   removeSplitAxisSize(secondPlacement, key);
 }
 
-function removeSplitAxisSize(placement: NonNullable<SerializedNode['membership']>['placement'], key: 'w' | 'h'): void {
+function removeSplitAxisSize(
+  placement: NonNullable<SerializedNode['membership']>['placement'],
+  key: 'w' | 'h',
+): void {
   if (!isRecord(placement.size) || !(key in placement.size)) return;
   const { [key]: _ignored, ...crossSize } = placement.size;
   if (Object.keys(crossSize).length === 0) delete placement.size;
@@ -245,12 +255,24 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         savedChildren,
         visible.length === 2 ? [visible[0], visible[1]] : undefined,
       );
-      container.config = stripConfigFor(defaultDirection, gap, strict, savedChildren.length, shared);
+      container.config = stripConfigFor(
+        defaultDirection,
+        gap,
+        strict,
+        savedChildren.length,
+        shared,
+      );
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
     };
 
-    const resolved = resolveSplitTree(savedState, originalChildOrder, savedChildren, defaultDirection, strict);
-    if (resolved?.state.kind === 'leaf') {
+    const resolved = resolveSplitTree(
+      savedState,
+      originalChildOrder,
+      savedChildren,
+      defaultDirection,
+      strict,
+    );
+    if (resolved?.state.kind === 'leaf' && resolved.fillsSinglePane) {
       const placement = byId.get(resolved.state.id)?.membership?.placement;
       if (placement) removeSplitAxisSize(placement, defaultDirection === 'horizontal' ? 'w' : 'h');
     }
