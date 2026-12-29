@@ -257,11 +257,13 @@ export function useGeometrySource(): GeometrySource {
   const registry = useGeometryRegistry();
   const store = useContext(StoreContext);
   return useMemo(() => {
-    function record(id: NodeId) {
-      const parent = store?.published.getNode(id)?.membership?.parentId;
-      const excluded = parent !== undefined && registry?.unplaced.get(parent)?.includes(id);
-      const rect = excluded ? undefined : registry?.rects.get(id);
-      return { parent, excluded, rect, frame: rect && rectFrames.get(rect) };
+    const framesByParent = registry && exclusionFrames.get(registry);
+    function publishedParent(id: NodeId) {
+      return store?.published.getNode(id)?.membership?.parentId;
+    }
+    function record(id: NodeId, parent: NodeId | undefined) {
+      const exclusions = parent === undefined ? undefined : framesByParent?.get(parent)?.get(id);
+      return exclusions ?? registry?.rects.get(id);
     }
 
     return {
@@ -269,23 +271,26 @@ export function useGeometrySource(): GeometrySource {
         return registry?.rects.get(String(id)) ?? null;
       },
       isPlaced(id: NodeId): boolean | undefined {
-        const { parent, excluded, rect, frame } = record(id);
-        if (excluded) return false;
-        return rect && (!frame || !store || frame.parentId === parent) ? true : undefined;
+        const parent = publishedParent(id);
+        const placed = record(id, parent);
+        if (!placed) return undefined;
+        if (!('w' in placed)) return false;
+        const frame = rectFrames.get(placed);
+        return !frame || !store || frame.parentId === parent ? true : undefined;
       },
       isCollapsed(id: NodeId): boolean | undefined {
         const rect = registry?.rects.get(String(id));
         return rect && !measuredFlowRects.has(rect) ? rect.collapsed === true : undefined;
       },
       isCurrent(id: NodeId, view: StoreView): boolean | undefined {
-        if (!registry) return undefined;
-        const { parent, excluded, frame } = record(id);
-        if (frame) return describesChild(frame, view, id);
-        if (!excluded || parent === undefined) return undefined;
-        const frames = exclusionFrames.get(registry)?.get(parent)?.get(id);
-        return frames?.length
-          ? frames.some((source) => describesChild(source, view, id, true))
-          : undefined;
+        const placed = record(id, publishedParent(id));
+        if (!placed) return undefined;
+        if ('w' in placed) {
+          const frame = rectFrames.get(placed);
+          return frame && describesChild(frame, view, id);
+        }
+        for (const source of placed) if (describesChild(source, view, id, true)) return true;
+        return placed.length ? false : undefined;
       },
     };
   }, [registry, store]);
