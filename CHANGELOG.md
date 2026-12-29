@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Workspace seams stop accepting drags when either facing edge scrolls out of its clip.
+
 ### Added
 
 - A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets

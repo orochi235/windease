@@ -523,13 +523,13 @@ export function workspaceAffordanceClip(
   if (
     (before[length] === 0 && beforeRoot[length] > 0) ||
     (after[length] === 0 && afterRoot[length] > 0) ||
-    beforeEdge > afterEdge + EPSILON ||
     beforeEdge < before[start] - EPSILON ||
     beforeEdge > beforeEnd + EPSILON ||
     afterEdge < after[start] - EPSILON ||
     afterEdge > afterEnd + EPSILON
   )
-    return clip;
+    return { ...clip, w: 0, h: 0 };
+  if (beforeEdge > afterEdge + EPSILON) return clip;
   const min = Math.min(before[start], after[start]);
   return { ...clip, [start]: min, [length]: Math.max(beforeEnd, afterEnd) - min };
 }

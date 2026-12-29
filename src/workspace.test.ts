@@ -58,6 +58,39 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('workspace seam visibility', () => {
+  it.each(['x', 'y'] as const)(
+    'closes a held seam when either facing edge clips away on %s',
+    (axis) => {
+      const box = (start: number, length: number) =>
+        axis === 'x' ? rect(start, 0, length, 70) : rect(0, start, 70, length);
+      const store = build();
+      const workspace = input(store, {
+        seams: [{ ...SIDE_SEAM, axis, overshoot: 'hide' }],
+        rects: new Map([
+          [SIDE, box(0, 100)],
+          [MAIN, box(140, 100)],
+        ]),
+      });
+      const handle = arrangeWorkspace(workspace).affordances[0]!;
+      for (const clips of [
+        new Map([
+          [SIDE, box(105, 100)],
+          [MAIN, box(110, 130)],
+        ]),
+        new Map([
+          [SIDE, box(0, 200)],
+          [MAIN, box(100, 35)],
+        ]),
+      ]) {
+        const clipped = { ...workspace, clips };
+        expect(arrangeWorkspace(clipped).affordances).toEqual([]);
+        expect(canCommitWorkspaceBury(clipped, handle.id, SIDE)).toBe(false);
+        dispatchWorkspaceSeam(clipped, drag(handle.id, 10, 10));
+        expect(store.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
+      }
+    },
+  );
+
   it('keeps a seam usable where two root clips meet edge to edge', () => {
     const rects = new Map([
       [SIDE, rect(0, 0, 200, 400)],
