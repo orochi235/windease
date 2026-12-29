@@ -212,6 +212,7 @@ const pendingUpgrades = new WeakMap<CustomElementRegistry, Map<string, Set<Upgra
 function watchUpgrades(view: Window | null, update: () => void) {
   const elements = view?.customElements;
   const watcher: UpgradeWatcher = { refresh: update, joined: new Set() };
+  let current = new Set<Set<UpgradeWatcher>>();
   return {
     see(element: Element): void {
       const name = element.localName.includes('-') ? element.localName : element.getAttribute('is');
@@ -239,7 +240,16 @@ function watchUpgrades(view: Window | null, update: () => void) {
         );
       }
       watchers.add(watcher);
-      watcher.joined.add(watchers);
+      current.add(watchers);
+    },
+    settled(): void {
+      for (const waiting of watcher.joined) {
+        if (!current.has(waiting)) waiting.delete(watcher);
+      }
+      const previous = watcher.joined;
+      watcher.joined = current;
+      current = previous;
+      current.clear();
     },
     dispose(): void {
       for (const waiting of watcher.joined) waiting.delete(watcher);
@@ -354,6 +364,7 @@ export function bindGripDisplay(element: Element): () => void {
       const type = view?.getComputedStyle(ancestor).containerType;
       if (type && type !== 'normal') currentQueries.add(ancestor);
     }
+    upgrades.settled();
     watched = roots;
     watcher.trees.clear();
     for (const node of roots) {
@@ -466,6 +477,7 @@ function bindHandlePolicy(
     for (const [handle, bound] of marked) {
       if (!next.has(handle)) unmark(handle, bound);
     }
+    upgrades.settled();
     watchGripTree(observer, watched, roots, watchOptions, update);
   };
   const observer = view?.MutationObserver && new view.MutationObserver(update);

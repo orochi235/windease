@@ -717,3 +717,23 @@ it('updates the grip policy when a text-only shadow grip gains an element', asyn
     grip.remove();
   }
 });
+
+it('stops refreshing a grip for custom elements it no longer renders', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  const obsolete = grip.appendChild(document.createElement('obsolete-grip-content'));
+  const computed = vi.spyOn(window, 'getComputedStyle');
+  const release = bindGripDisplay(grip);
+  try {
+    obsolete.replaceWith(document.createElement('i'));
+    await new Promise((resolve) => setTimeout(resolve));
+    computed.mockClear();
+    customElements.define('obsolete-grip-content', class extends HTMLElement {});
+    await Promise.resolve();
+    expect(computed).not.toHaveBeenCalled();
+  } finally {
+    release();
+    computed.mockRestore();
+    grip.remove();
+  }
+});

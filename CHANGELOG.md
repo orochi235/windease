@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Defining a custom element no longer refreshes a grip that has stopped rendering it.
+
 - Reorder grips update their touch styling after descendant, shadow content, and stylesheet text changes.
 
 - React drop targets accept callbacks typed with ScreenPoint. See [React drop resolver points](README.md#react-drop-resolver-points).
