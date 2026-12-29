@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- Keyboard hides report restored sizes for panes held by earlier resize steps.
+
 - Repeated keyboard resize proposals declined by a placement owner reuse their history entries.
 
 - A flow preset preserves authored CSS order when a pane moved there in the store is still rendered by JSX elsewhere.

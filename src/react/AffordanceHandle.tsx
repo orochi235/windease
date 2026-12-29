@@ -314,8 +314,13 @@ export function AffordanceHandle({
     if (!report || (report.log[dragResized].size === 0 && !report.strategyChanged)) return;
     if (keyboardPress.current) {
       const before = reportedKeys.current;
-      if (before) mergeDragLog(before.log, report.log);
-      reportedKeys.current = before ? { ...report, log: before.log } : report;
+      if (before) {
+        mergeDragLog(before.log, report.log);
+        for (const id of report.wrote) before.wrote.add(id);
+        before.strategyChanged ||= report.strategyChanged;
+      } else {
+        reportedKeys.current = { ...report, wrote: new Set(report.wrote) };
+      }
     }
     emitResize(report);
   }, []);

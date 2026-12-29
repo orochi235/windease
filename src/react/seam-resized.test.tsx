@@ -201,6 +201,23 @@ describe('seam.resized', () => {
     expect(keys.heard[1]!.resized).toEqual(['b']);
   });
 
+  it('reports held panes restored by a key hide after later resize steps', async () => {
+    const { store, heard, seam } = renderRow({ w: 400, config: { overshoot: 'hide' } });
+    const press = async (key: string) => {
+      await act(async () => fireEvent.keyDown(seam('b'), { key }));
+      await act(async () => fireEvent.keyUp(seam('b'), { key }));
+    };
+    await press('ArrowLeft');
+    expect(heard[0]?.held).toEqual(['a']);
+    await press('Home');
+    expect(heard[1]?.held).toEqual([]);
+    for (let i = 0; i < 4; i++) await press('ArrowLeft');
+    await act(async () => fireEvent.keyDown(seam('b'), { key: 'Enter' }));
+    expect(store.truth.getNode(id('b'))?.lifecycle.state).toBe('hidden');
+    expect(width(store, 'a')).toBe(200);
+    expect(heard.at(-1)?.held).toEqual(['a']);
+  });
+
   it('stays silent when a successful pointer hide detaches the seam', async () => {
     const { store, heard, seam, setAffordances } = renderRow({ config: { overshoot: 'hide' } });
     store.events.on('node.transitioned', ({ id: pane, to }) => {
