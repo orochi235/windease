@@ -277,7 +277,8 @@ export function* holdingAncestors(
   const view = el.ownerDocument?.defaultView;
   if (!view) return;
   let position = (ownStyle ?? view.getComputedStyle(el)).position;
-  let aboveTopLayer = isTopLayer(el);
+  const fullscreen = el.ownerDocument.fullscreenElement ?? null;
+  let aboveTopLayer = isTopLayer(el, fullscreen);
   for (let element = composedParent(el); element; element = composedParent(element)) {
     const style = view.getComputedStyle(element);
     const escapes =
@@ -287,6 +288,6 @@ export function* holdingAncestors(
     const holds = !aboveTopLayer && style.display !== 'contents' && !escapes;
     if (holds) position = style.position;
     yield { element, style, holds, aboveTopLayer };
-    aboveTopLayer ||= isTopLayer(element);
+    aboveTopLayer ||= isTopLayer(element, fullscreen);
   }
 }

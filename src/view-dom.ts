@@ -44,6 +44,7 @@ export function isFullscreen(element: Element): boolean {
 }
 
 function isOpenPopover(element: Element): boolean {
+  if (!element.hasAttribute('popover')) return false;
   try {
     return element.matches(':popover-open');
   } catch {
@@ -52,8 +53,15 @@ function isOpenPopover(element: Element): boolean {
 }
 
 /** Whether the browser draws this element in its top layer. */
-export function isTopLayer(element: Element): boolean {
-  return isNativeModal(element) || isOpenPopover(element) || isFullscreen(element);
+export function isTopLayer(
+  element: Element,
+  fullscreen = element.ownerDocument?.fullscreenElement,
+): boolean {
+  return (
+    isNativeModal(element) ||
+    isOpenPopover(element) ||
+    (!!fullscreen && (element === fullscreen || isFullscreen(element)))
+  );
 }
 
 /** The native modal the browser hit at a viewport point, including its backdrop. */

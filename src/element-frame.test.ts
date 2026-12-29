@@ -27,9 +27,19 @@ it('counts page scrolling once when converting through the document scroller', (
 it.each(['dialog:modal', ':popover-open', ':fullscreen'])('stops holding above %s', (selector) => {
   const wrapper = document.body.appendChild(document.createElement('div'));
   onTestFinished(() => wrapper.remove());
+  wrapper.style.position = 'relative';
   const layer = wrapper.appendChild(
     document.createElement(selector === 'dialog:modal' ? 'dialog' : 'div'),
   );
+  if (selector === ':popover-open') layer.setAttribute('popover', '');
+  if (selector === ':fullscreen') {
+    const prior = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: layer });
+    onTestFinished(() => {
+      if (prior) Object.defineProperty(document, 'fullscreenElement', prior);
+      else Reflect.deleteProperty(document, 'fullscreenElement');
+    });
+  }
   vi.spyOn(layer, 'matches').mockImplementation((query) => query === selector);
   const child = layer.appendChild(document.createElement('div'));
   const ancestors = [...holdingAncestors(child)];
