@@ -739,7 +739,11 @@ describe('DragEngine — tear: float', () => {
       const pressed = element(STACK_BOX, root);
       const other = element(STACK_BOX, root);
       const grip = element(STACK_BOX, pressed);
-      const placements = (w: number) => new Map([[id('b'), { x: 0, y: 0, z: 0, w, h: 200 }]]);
+      const placements = (w: number) =>
+        new Map([
+          [id('collapsed'), { x: 0, y: 0, z: 0, w, h: 0 }],
+          [id('b'), { x: 0, y: 0, z: 0, w, h: 200 }],
+        ]);
       controller.registerDropTarget(ROOT, root);
       const off = controller.registerDropTarget(STACK, pressed, {
         drawnPlacements: () => placements(600),

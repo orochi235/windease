@@ -96,9 +96,14 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };
     }
-    const target = world.readSourceTarget?.(stackId) ?? world.dropTargets.get(stackId);
+    const preferred = world.readSourceTarget?.(stackId);
+    const target = preferred ?? world.dropTargets.get(stackId);
     const readPlacements = target?.drawnPlacements;
-    const drawn = readPlacements ? readPlacements.call(target) : drawnPlacements(store, stackId);
+    const drawn = readPlacements
+      ? readPlacements.call(target)
+      : preferred
+        ? undefined
+        : drawnPlacements(store, stackId);
     // Any laid-out tab body sets the default size, including for inactive tabs.
     let body = drawn && bodySize(drawn, draggingId);
     const frame = body ? undefined : layoutFrame(target);
