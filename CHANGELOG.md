@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Stepped strips preserve the resolved size of resize-locked panes, including when deciding what fits.
+
 - Collapsed strip headers no longer hide unsized siblings from headless focus queries.
 
 - React presets unmounted by a transaction-begin listener clean up their restored nodes.

@@ -49,6 +49,7 @@ function snapAxis(
   step: number,
   flexible: boolean,
 ): number {
+  if (item.lock?.resize === true) return v;
   const min = effectiveMinAxis(item, axis);
   const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
   if (v < min - EPS) {
