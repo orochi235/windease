@@ -1,4 +1,5 @@
 import type { NodeId } from './node.js';
+import { fitCeilings } from './workspace-ceilings.js';
 
 /** Below this many pixels a size has nothing left to give or take. */
 const TINY = 1e-6;
@@ -82,10 +83,8 @@ function heldBy(group: SharedGroup, sizes: Sizes): number {
  * pass its ceiling. A raise never takes a floor back, so the floor wins where
  * both can't be met.
  *
- * Each pass settles the group under the most strain, and the others work
- * around the sizes it reached. A root in two groups so counts at one size in
- * both, no group moves its roots further than it must, and the order the
- * seams are declared in decides nothing.
+ * Floors only shrink roots, so each pass can settle one group without undoing
+ * another. Ceilings can trade room between groups and are checked together.
  */
 export function solveSizes(
   groups: readonly SharedGroup[],
@@ -97,7 +96,38 @@ export function solveSizes(
     a.flexible < b.flexible ? -1 : a.flexible > b.flexible ? 1 : 0,
   );
   const floored = settle(ordered, saved, (group, sizes) => shrink(group, sizes, saved, roots));
-  return settle(ordered, floored, (group, sizes) => raise(group, sizes, floored, roots, ordered));
+  // Try the proportional split first. It is sufficient for a single row, and
+  // for shared rows when the result already fits without moving lower tiers.
+  let proposed = floored;
+  for (const group of ordered) {
+    proposed = raise(group, proposed, floored, roots, ordered.length === 1) ?? proposed;
+  }
+  if (
+    proposed === floored ||
+    ordered.length === 1 ||
+    ordered.every((group) => {
+      const held = heldBy(group, proposed);
+      return (
+        held + TINY >= Math.min(group.least, group.most) &&
+        held <= Math.max(group.most, heldBy(group, floored)) + TINY
+      );
+    })
+  )
+    return proposed;
+
+  return fitCeilings(
+    ordered.map((group) => {
+      const held = heldBy(group, floored);
+      return {
+        columns: group.columns,
+        budget: Math.max(group.most, held),
+        target: Math.max(0, Math.min(group.least, group.most)),
+        held,
+      };
+    }),
+    roots,
+    floored,
+  );
 }
 
 function settle(
@@ -188,34 +218,30 @@ function shrink(
 }
 
 /** `sizes` with the group's columns raised in proportion until its flexible
- *  root is within its ceiling, as far as every group sharing a root has room.
- *  Columns of no extent have no proportion to keep, so they split what the
+ *  root is within its ceiling. This only proposes a split; the caller checks
+ *  its effect on every row. Columns of no extent have no proportion to keep, so they split what the
  *  others can't take evenly. Unlocked roots go first. */
 function raise(
   group: SharedGroup,
   sizes: Sizes,
   base: Sizes,
   roots: ReadonlyMap<NodeId, SizedRoot>,
-  groups: readonly SharedGroup[],
-): Fit | undefined {
+  allTiers: boolean,
+): Sizes | undefined {
   const least = Math.min(group.least, group.most);
   if (least - heldBy(group, sizes) <= TINY) return undefined;
   const out = new Map(sizes);
-  const others = groups.filter((other) => other !== group);
-  let tier = 0;
-  let strain = 0;
-  [false, true].forEach((locked, late) => {
-    [false, true].forEach((empty, second) => {
-      for (let step = stepsFor(roots, groups.length); step > 0; step--) {
+  for (const locked of allTiers ? [false, true] : [false]) {
+    for (const empty of allTiers ? [false, true] : [false]) {
+      for (let step = stepsFor(roots, 1); step > 0; step--) {
         const need = least - heldBy(group, out);
-        if (need <= TINY) return;
+        if (need <= TINY) break;
         let level = Number.POSITIVE_INFINITY;
         let above = Number.POSITIVE_INFINITY;
         let lead: Riser[] = [];
         for (const column of group.columns) {
           const share = columnExtent(column, base);
-          if (share <= TINY !== empty) continue;
-          const riser = riserOf(column, empty ? 1 : share, out, roots, others, locked);
+          const riser = riserOf(column, share > TINY ? share : 1, out, roots, locked, empty);
           if (!riser) continue;
           const at = riser.extent / riser.weight;
           if (at < level - TINY) {
@@ -233,15 +259,12 @@ function raise(
           above - level,
           need / lead.reduce((sum, { weight }) => sum + weight, 0),
           ...lead.map(({ extent, weight, reach }) => (reach - extent) / weight),
-          ...others.map((other) => roomFor(other, lead, out)),
         );
         for (const { ids, extent, weight } of lead)
           for (const id of ids) out.set(id, extent + by * weight);
-        tier = 2 * late + second;
-        strain = level + by;
       }
-    });
-  });
+    }
+  }
   // A root the column's widest overtook has nothing to hold back.
   for (const column of group.columns) {
     const extent = columnExtent(column, out);
@@ -250,7 +273,7 @@ function raise(
       if (size !== undefined && size < extent - TINY) out.set(id, sizes.get(id)!);
     }
   }
-  return { group, sizes: out, tier, strain };
+  return out;
 }
 
 /** The roots that carry a column wider: the widest with room for it. */
@@ -266,18 +289,18 @@ function riserOf(
   weight: number,
   sizes: Sizes,
   roots: ReadonlyMap<NodeId, SizedRoot>,
-  others: readonly SharedGroup[],
   locked: boolean,
+  empty: boolean,
 ): Riser | undefined {
   const extent = columnExtent(column, sizes);
   let widest = -1;
   let out: Riser | undefined;
   for (const { id } of column) {
     const root = roots.get(id);
-    if (!root || root.locked !== locked) continue;
+    if (!root || root.locked !== locked || root.size <= TINY !== empty) continue;
     const size = sizes.get(id)!;
     if (size < widest - TINY) continue;
-    const reach = reachOf(id, root, sizes, others);
+    const reach = root.max;
     if (reach - extent <= TINY) continue;
     if (out && size <= widest + TINY) {
       out.ids.push(id);
@@ -286,39 +309,4 @@ function riserOf(
     widest = size;
   }
   return out;
-}
-
-/** How wide a root can get alone, within its own limit and its other groups'. */
-function reachOf(
-  id: NodeId,
-  { max }: SizedRoot,
-  sizes: Sizes,
-  others: readonly SharedGroup[],
-): number {
-  let reach = max;
-  for (const other of others) {
-    const column = other.columns.find((members) => members.some((member) => member.id === id));
-    if (column)
-      reach = Math.min(reach, other.most - heldBy(other, sizes) + columnExtent(column, sizes));
-  }
-  return reach;
-}
-
-/** How far the risers can go together before `other` has no room for them, or
- *  one of them starts to widen a column there it was narrower than. */
-function roomFor(other: SharedGroup, risers: readonly Riser[], sizes: Sizes): number {
-  let room = Number.POSITIVE_INFINITY;
-  let rate = 0;
-  for (const column of other.columns) {
-    const extent = columnExtent(column, sizes);
-    let widening = 0;
-    for (const riser of risers) {
-      if (!column.some(({ id }) => riser.ids.includes(id))) continue;
-      const under = extent - riser.extent;
-      if (under > TINY) room = Math.min(room, under / riser.weight);
-      else widening = Math.max(widening, riser.weight);
-    }
-    rate += widening;
-  }
-  return rate > 0 ? Math.min(room, Math.max(0, other.most - heldBy(other, sizes)) / rate) : room;
 }
