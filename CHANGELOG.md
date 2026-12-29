@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep live option edits when a declaration moves into its applied scope.
+
 - Preserve distinct live wrapper options when flattening configs.
 
 - Infer wrapper option scope when reconciling container configs.

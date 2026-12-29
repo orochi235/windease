@@ -281,15 +281,23 @@ const cleared = (bag: OptionBag): OptionBag =>
 function reachedOptions(
   declared: OptionBag,
   live: OptionBag,
-  reached: (declared: unknown, live: unknown) => boolean,
+  dormant: OptionBag,
+  byValue: boolean,
+  shared?: ReadonlySet<string>,
 ): OptionBag {
   return Object.fromEntries(
     Object.entries(declared).flatMap(([key, value]) => {
       if (!Object.hasOwn(live, key)) return [];
       const at = live[key];
-      if (isOptionGroup(key) && isRecord(value) && isRecord(at))
-        return [[key, reachedOptions(value, at, reached)]];
-      return reached(value, at) ? [[key, value]] : [];
+      const flat = dormant[key];
+      const needsMatch = byValue && (shared?.has(key) === true || Object.hasOwn(dormant, key));
+      if (isOptionGroup(key) && isRecord(value) && isRecord(at)) {
+        // A shared bag can be live in both scopes. Match its values even
+        // when the outer bag has no corresponding subkey.
+        const shadow = shared?.has(key) ? value : isRecord(flat) ? flat : {};
+        return [[key, reachedOptions(value, at, shadow, needsMatch)]];
+      }
+      return !needsMatch || sameConfig(value, at) ? [[key, value]] : [];
     }),
   );
 }
@@ -328,12 +336,12 @@ function scopedConfigPatch(
 
   const isShared = (key: string) => scope.shared?.has(key) === true;
   // The last declaration is a baseline only for the bag it was written in.
-  // Elsewhere an option counts as declared once it is there: by name while the
-  // declaration stays flat, and by value when it moves.
+  // When a flat declaration moves into a nested bag, flat keys still present
+  // in the live outer bag may be dormant. Shared keys can live in both bags.
   let baseline =
     prev.nested === live.nested || (prev.nested && next.nested)
       ? prev.inner
-      : reachedOptions(prev.inner, live.inner, next.nested ? sameConfig : () => true);
+      : reachedOptions(prev.inner, live.inner, live.forwarded, next.nested, scope.shared);
   // A setting both scopes read stays declared for the inner one while the outer keeps it.
   if (next.nested && !prev.nested)
     baseline = omitOptions(
