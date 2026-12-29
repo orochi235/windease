@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Unbound workspace reveals wait for panes rendered by their own store when an embedded store uses the same ID.
+
 - Workspace seams use the correct clip edge and resize scale when a workspace shares a rotation with its roots or frames.
 
 - Pending keyboard reveals and zoom footprints respond to selector changes across their observed trees,

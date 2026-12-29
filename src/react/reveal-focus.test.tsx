@@ -2,6 +2,8 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, Store } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
+import { markRenderer } from './focus/domFocusAdapter.js';
+import { revealAndFocus } from './reveal-focus.js';
 import { Context } from './Provider.js';
 import { bindPress, containerBinding } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
@@ -48,6 +50,29 @@ function mount() {
   fireEvent.keyDown(handle, { key: 'Enter' });
   expect(store.truth.getNode(PANE)?.lifecycle.state).toBe('visible');
   return { store, handle, scope: getByTestId('scope'), outside: getByTestId('outside') };
+}
+
+function revealRoot() {
+  const store = new Store();
+  store.registerNode(
+    createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(createNode({ id: PANE, kind: 'panel', parentId: ROOT, focus: true }));
+  store.showNode(ROOT);
+  store.showNode(PANE);
+  store.hideNode(ROOT);
+  const { getByRole, getByTestId } = render(
+    <div className="windease-workspace">
+      <button type="button">Show root</button>
+      <div data-testid="root" data-workspace-root={ROOT} />
+    </div>,
+  );
+  const button = getByRole<HTMLButtonElement>('button');
+  const root = getByTestId('root');
+  button.focus();
+  revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+  expect(document.activeElement).toBe(root);
+  return { store, root };
 }
 
 function mountPane(parent: Node): HTMLElement {
@@ -165,6 +190,16 @@ describe('keyboard reveal focus handoff', () => {
     const pane = mountPane(inner);
     await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
     expect(inner.activeElement).toBe(pane);
+  });
+
+  it('does not end a workspace handoff on another store’s pane', async () => {
+    const { store, root } = revealRoot();
+    markRenderer(mountPane(root), new Store());
+    await settle();
+    expect(store.truth.focusedId).toBeNull();
+    const pane = mountPane(root);
+    markRenderer(pane, store);
+    await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
   });
 
   it('gives up when the shown pane never mounts', async () => {

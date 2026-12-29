@@ -7,6 +7,7 @@ import {
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
+  isRenderedFor,
   isVisibleFocusTarget,
   openShadowAncestry,
   visibleFocusWrapper,
@@ -191,6 +192,7 @@ export function revealAndFocus(
             rootSelector,
             (candidate) =>
               isVisibleFocusTarget(candidate) &&
+              isRenderedFor(store, candidate) &&
               closestInComposedTree(candidate, '.windease-workspace') === workspace,
           );
       if (fallback) takeCaret(fallback);
@@ -204,7 +206,11 @@ export function revealAndFocus(
     const wrapperOf = (candidate: NodeId) => {
       if (binding) return visibleFocusWrapper(binding, candidate);
       if (!search) return null;
-      return findInDomScope(search, `[data-node="${CSS.escape(candidate)}"]`, isVisibleFocusTarget);
+      return findInDomScope(
+        search,
+        `[data-node="${CSS.escape(candidate)}"]`,
+        (element) => isRenderedFor(store, element) && isVisibleFocusTarget(element),
+      );
     };
     const target = revealedFocusTarget(store, id, (candidate) => wrapperOf(candidate) !== null);
     if (target !== undefined) {
