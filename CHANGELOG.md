@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- Container geometry and handles now follow panes that disconnect or lose their shadow slot.
+
 - Moving a floating pane no longer emits a resize completion event.
 
 - A Panel’s placement control follows moves immediately within a store transaction.

@@ -73,7 +73,7 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
   useSiblingOrder(parentId, ref, nested ? null : ownRegistry, sort);
 
   const parentLayout = useLayoutContext();
-  const undrawn = children.filter(({ id }) => !registry.entry(id)).map(({ id }) => id);
+  const undrawn = children.filter(({ id }) => !registry.drawsHere(id)).map(({ id }) => id);
   const geometryOwner = usePublishGeometry(parentId, ref, {
     placements: DECLARATIVE_LAYOUT.placements,
     unplaced: undrawn,
