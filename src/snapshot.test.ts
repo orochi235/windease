@@ -1659,11 +1659,18 @@ describe('v4 → v5 split migration', () => {
           snap.rootIds.push('other');
           snap.nodes.push(
             {
-              ...snap.nodes[0]!,
               id: 'other',
+              kind: 'zone',
+              lifecycle: 'visible',
               container: { ...container, strategyId: 'strip', childOrder: ['d'] },
             },
-            { id: 'd', kind: 'panel', lifecycle: 'visible', focus: 'blurred', membership: { parentId: 'other', placement: {} } },
+            {
+              id: 'd',
+              kind: 'panel',
+              lifecycle: 'visible',
+              focus: 'blurred',
+              membership: { parentId: 'other', placement: {} },
+            },
           );
         }
       }
@@ -1882,9 +1889,7 @@ describe('v4 → v5 split migration', () => {
       engine.addDropTarget(root, { bounds: () => ({ x: 0, y: 0, z: 0, w: 600, h: 200 }) });
       expect(engine.tryBegin(source)).toBe(true);
       engine.updateHoverByPoint(300, 100);
-      const accepted = engine.state()?.hover?.accepted;
-      engine.cancel();
-      return accepted;
+      return engine.state()?.hover?.accepted;
     };
     expect(hover(incoming)).toBe(false);
     expect(hover(asNodeId('b'))).toBe(true);
