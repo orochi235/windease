@@ -161,7 +161,6 @@ export function warp<TState, TMeta = unknown>(
   trace('layout', `${name}: composed over ${passes.length} pass(es)`);
   const geometry = strategy as typeof strategy & GeometryHooks<TState>;
   const float: SizedFloatHook<TState> | undefined = strategy.float;
-  const drawnSize = float?.[FLOAT_DRAWN_SIZE];
   const floatFrames = float && new WeakMap<LayoutPoint, { id: string; flat: PlacedRect }>();
 
   const compose = (
@@ -466,9 +465,17 @@ export function warp<TState, TMeta = unknown>(
     };
   }
   if (strategy.limits) composed.limits = (input) => strategy.limits?.(input);
-  if (float)
-    composed.float = {
-      ...float,
+  if (float) {
+    const hook: SizedFloatHook<TState> = {
+      keys: float.keys,
+      ...(float[FLOAT_DRAWN_SIZE] && {
+        [FLOAT_DRAWN_SIZE]: (...args) => float[FLOAT_DRAWN_SIZE]?.(...args),
+      }),
+      ...(float.floats && { floats: (item, options) => float.floats!(item, options) }),
+      ...(float.hasImplicitPosition && {
+        hasImplicitPosition: (item, options) => float.hasImplicitPosition!(item, options),
+      }),
+      ...(float.release && { release: (input) => float.release!(input) }),
       place(input) {
         if (!input.container) return float.place(input);
         const { pointer, ...rest } = input;
@@ -489,7 +496,7 @@ export function warp<TState, TMeta = unknown>(
         }
         const item = input.incumbent ?? input.incoming;
         const size = item
-          ? (drawnSize?.(item, input.options, input.size, !input.incumbent) ??
+          ? (float[FLOAT_DRAWN_SIZE]?.(item, input.options, input.size, !input.incumbent) ??
             input.size ??
             itemSize(item) ??
             undefined)
@@ -498,6 +505,8 @@ export function warp<TState, TMeta = unknown>(
         return float.place({ ...local, at });
       },
     };
+    composed.float = hook;
+  }
   const contains = (rect: Rect, at: LayoutPoint) =>
     at.x >= rect.x && at.x < rect.x + rect.w && at.y >= rect.y && at.y < rect.y + rect.h;
 

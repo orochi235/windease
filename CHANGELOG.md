@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Warp preserves floating strategy methods defined on a class prototype.
+
 - Tilt preserves perspective depth for overlapping ordinary panes beside sticky headings.
 
 - A floating pane keeps its grab point when dragging through combined swell and tilt.

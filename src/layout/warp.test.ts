@@ -104,6 +104,37 @@ it('keeps ordinary tilt depth when the base adds a sticky layer', () => {
   expect(sticky.placements.get('heading')?.z).toBe(4);
 });
 
+it('delegates prototype float methods with their original receiver', () => {
+  class Hook {
+    keys = ['marker'];
+    place() {
+      return { placement: { marker: this.keys[0] } };
+    }
+    floats(child: LayoutItem) {
+      return this.keys.includes(child.id);
+    }
+    hasImplicitPosition(child: LayoutItem) {
+      return this.floats(child);
+    }
+    release() {
+      expect(this).toBe(hook);
+    }
+  }
+  const hook = new Hook();
+  const strategy = warp({ ...fixedStrategy({}), float: hook }, [bow(0.4)]);
+  expect(
+    strategy.float?.place({ id: 'marker', options: {}, state: undefined, at: { x: 0, y: 0 } }),
+  ).toEqual({ placement: { marker: 'marker' } });
+  expect(strategy.float?.floats?.(item('marker'), {})).toBe(true);
+  expect(strategy.float?.hasImplicitPosition?.(item('other'), {})).toBe(false);
+  strategy.float?.release?.({ id: 'marker', state: undefined });
+  expect(
+    warp({ ...fixedStrategy({}), float: { keys: [], place: () => ({ placement: {} }) } }, [
+      bow(0.4),
+    ]).float?.release,
+  ).toBeUndefined();
+});
+
 const CONTAINER: Size = { w: 400, h: 200 };
 
 const item = (id: string): LayoutItem => ({ id });
