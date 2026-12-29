@@ -1,11 +1,11 @@
 # react.focus_1: saturation
 
-Repeated blind reviews of the area `react.focus_1` (5 files, 1144 lines) at the frozen commit
+Repeated blind reviews of the area `react.focus_1` (9 files, 1144 lines) at the frozen commit
 `929f54e26b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D1 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.11. `skulkr scour report react.focus_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D18 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.24. `skulkr ledger report react.focus_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -17,9 +17,15 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
 |   1 | codex  |        4 |   4 |        4 |   4 |   0 |          – |      – |        – | $0.21 |    $0.05 |     1.4 |
 |   2 | codex  |        4 |   3 |        7 |   6 |   1 |       10.8 |    3.8 |    56.3% | $0.25 |    $0.06 |     1.3 |
-|   3 | codex  |        4 |   2 |        9 |   7 |   1 |       16.0 |    7.0 |    51.0% | $0.36 |    $0.09 |     1.8 |
-|   4 | codex  |        5 |   3 |       12 |   9 |   2 |       27.2 |   15.2 |    46.1% | $0.26 |    $0.09 |     1.4 |
-|   5 | codex  |        5 |   3 |       15 |  12 |   1 |       41.4 |   26.4 |    52.4% | $0.25 |    $0.09 |     1.2 |
+|   3 | codex  |        4 |   2 |        8 |   6 |   1 |       13.0 |    5.0 |    46.8% | $0.36 |    $0.10 |     1.8 |
+|   4 | codex  |        5 |   3 |       11 |   8 |   2 |       23.0 |   12.0 |    42.9% | $0.26 |    $0.10 |     1.4 |
+|   5 | codex  |        5 |   3 |       14 |  11 |   1 |       36.0 |   22.0 |    50.1% | $0.25 |    $0.09 |     1.2 |
+|   6 | codex  |        6 |   6 |       20 |  17 |   1 |       76.7 |   56.7 |    61.5% | $0.48 |    $0.09 |     3.1 |
+|   7 | codex  |        7 |   5 |       25 |  20 |   3 |       82.1 |   57.1 |    56.0% | $0.38 |    $0.09 |     2.9 |
+|   8 | codex  |        7 |   2 |       27 |  19 |   4 |       66.5 |   39.5 |    43.7% | $0.41 |    $0.10 |     3.0 |
+|   9 | codex  |        6 |   2 |       29 |  20 |   4 |       73.4 |   44.4 |    41.4% | $0.39 |    $0.10 |     2.4 |
+|  10 | codex  |        7 |   2 |       31 |  20 |   6 |       61.0 |   30.0 |    35.4% | $0.51 |    $0.11 |     3.9 |
+|  11 | codex  |        4 |   1 |       32 |  21 |   5 |       72.1 |   40.1 |    35.2% | $0.44 |    $0.12 |     4.5 |
 
 ## Estimates
 
@@ -28,8 +34,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       15 |       41.4 |   26.4 |    52.4% |       – |
-| all sources | Chao2     |         5 |       15 |        5.0 |   26.4 |    52.4% |       – |
+| codex       | Chao2     |         6 |       18 |       28.4 |   10.4 |    23.9% |       – |
+| all sources | Chao2     |        11 |       32 |       11.0 |   40.1 |    35.2% |       – |
 
 ## Defects
 
@@ -45,10 +51,28 @@ Each source's column counts the occasions that found the defect.
 | D6  | Changes to a sibling in the provider's own shadow root can leave all visible panes out of the tab order | src/react/focus/FocusProvider.tsx:462 (observeVisibility)                                                       |     2 |     1 | medium   |
 | D7  | A press inside a provider in a closed shadow root clears its caret ownership                            | src/react/focus/FocusProvider.tsx:193 (onPointerDown)                                                           |     2 |     1 | low      |
 | D8  | Geometry ownership can depend on an unrelated store's renderer                                          | src/react/focus/geometry-owner.ts:48 (createGeometryOwner)                                                      |     3 |     1 | medium   |
-| D9  | An unregistered shadow pane can miss a pending focus request when it mounts                             | src/react/focus/FocusProvider.tsx:462 (observeVisibility)                                                       |     3 |     1 | low      |
+| D9  | An unregistered shadow pane can miss a pending focus request when it mounts                             | src/react/focus/FocusProvider.tsx:462 (observeVisibility)                                                       |     3 |     2 | medium   |
 | D10 | Ancestry changes are missed when the same ancestors are reordered                                       | src/react/focus/ancestry-watch.ts:35 (watchAncestry)                                                            |     4 |     1 | low      |
 | D11 | A focus handler's redirect can be undone by queued presentation                                         | src/react/focus/FocusProvider.tsx:338 (FocusProvider)                                                           |     4 |     1 | medium   |
 | D12 | A layout moved into an iframe loses its outside-focus listeners                                         | src/react/focus/FocusProvider.tsx:272 (bindHome)                                                                |     4 |     1 | low      |
 | D13 | Multiple visible renderings of the entry pane each receive a Tab stop                                   | src/react/focus/FocusProvider.tsx:385 (FocusProvider)                                                           |     5 |     1 | medium   |
 | D14 | Delayed CSS visibility changes leave the Tab stop on the wrong pane                                     | src/react/focus/FocusProvider.tsx:419 (FocusProvider)                                                           |     5 |     1 | medium   |
 | D15 | Visibility observation misses the light DOM of slotted panes                                            | src/react/focus/FocusProvider.tsx:457 (FocusProvider), src/react/focus/pane-scopes.ts:65 (createPaneScopes)     |     5 |     1 | medium   |
+| D16 | Delayed CSS effects can leave the roving tab stop on a hidden pane for the entire effect                | src/react/focus/css-visibility-events.ts:2 (CSS_VISIBILITY_EVENTS)                                              |     6 |     5 | medium   |
+| D17 | A detached boxless focus root can miss reattachment into a shadow tree                                  | src/react/focus/ancestry-watch.ts:30 (watchArrival)                                                             |     6 |     4 | low      |
+| D18 | A pane can remain marked unplaced after a sibling frees its grid cell                                   | src/react/focus/drawn-frame.ts:62 (describesChild)                                                              |     6 |     6 | medium   |
+| D19 | F6 can advance from the model selection instead of the pane containing the editor                       | src/react/focus/FocusProvider.tsx:529 (onKeyDown)                                                               |     6 |     1 | medium   |
+| D20 | F6 can select an unreachable background pane from a modal in a closed shadow widget                     | src/react/focus/domFocusAdapter.ts:196 (visibleFocusWrapper)                                                    |     6 |     1 | low      |
+| D21 | A CSS-only control outside the focus root can strand its tab stop on a hidden pane                      | src/react/focus/FocusProvider.tsx:304 (onDocumentFocus)                                                         |     6 |     3 | medium   |
+| D22 | Changing a pane's sizing hints leaves its old placement verdict current                                 | src/react/focus/drawn-frame.ts:22 (drawnChild)                                                                  |     7 |     2 | medium   |
+| D23 | Nested geometry providers inherit ownership from a different registry                                   | src/react/focus/geometry-owner.ts:49 (createGeometryOwner)                                                      |     7 |     1 | medium   |
+| D24 | A widget can stop DOM focus from reaching the pane binding                                              | src/react/focus/FocusProvider.tsx:313 (FocusProvider)                                                           |     7 |     1 | medium   |
+| D25 | A shadow wrapper that delegates focus can feed presentation back into the model                         | src/react/focus/FocusProvider.tsx:249 (focusFrom)                                                               |     7 |     2 | medium   |
+| D26 | Pane scope tracking misses a shadow root attached after registration                                    | src/react/focus/pane-scopes.ts:23 (paneTrees)                                                                   |     7 |     2 | low      |
+| D27 | Clearing model focus can leave the caret in a closed-shadow editor                                      | src/react/focus/domFocusAdapter.ts:277 (createDomFocusAdapter.present)                                          |     8 |     1 | medium   |
+| D28 | A still-open modal loses its protected tab ring when its focused element blurs                          | src/react/focus/domFocusAdapter.ts:198 (visibleFocusWrapper)                                                    |     8 |     1 | medium   |
+| D29 | Hiding the last visible child leaves the old collapsed frame marked current after showing it again      | src/react/focus/drawn-frame.ts:28 (drawnChild)                                                                  |     9 |     2 | medium   |
+| D30 | A pending caret request can override a newer focus choice while publication is throttled                | src/react/focus/FocusProvider.tsx:398 (presentPending)                                                          |     9 |     1 | medium   |
+| D31 | Focus ownership can carry across a store replacement after the old pane unmounts                        | src/react/focus/FocusProvider.tsx:349 (FocusProvider)                                                           |    10 |     1 | medium   |
+| D32 | A registered portaled pane can leave its slot projection without a focus scope update                   | src/react/focus/pane-scopes.ts:71 (createPaneScopes.observe)                                                    |    10 |     1 | low      |
+| D33 | A focused pane can lose its caret when the whole focus root is temporarily detached                     | src/react/focus/FocusProvider.tsx:282 (onOut)                                                                   |    11 |     1 | medium   |
