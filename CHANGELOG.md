@@ -44,6 +44,8 @@ section below.
 
 - F6 keeps the selection in a closed-shadow modal when the browser blocks focus outside it.
 
+- A still-open modal keeps the pane tab stop inside it after its editor blurs.
+
 - Clearing model focus releases the caret inside a closed shadow editor.
 
 - A pane wrapper that delegates focus into its shadow tree keeps the model selection that requested its focus.

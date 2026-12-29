@@ -1344,6 +1344,52 @@ describe('FocusProvider', () => {
     });
   });
 
+  it('keeps the pane entry inside a modal after its editor blurs', async () => {
+    const store = twoZoneStore();
+    store.moveNode(asNodeId('b'), asNodeId('z2'));
+    store.focusNode(asNodeId('a'));
+    const { container, getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Container parentId={asNodeId('z1')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
+              <dialog open>
+                <input data-testid="modal-editor" />
+                <Container parentId={asNodeId('z2')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
+              </dialog>
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const b = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    const modal = container.querySelector('dialog')!;
+    const editor = getByTestId('modal-editor');
+    const matches = Element.prototype.matches;
+    const native = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector,
+    ) {
+      return selector === ':modal' || selector === 'dialog:modal'
+        ? this === modal && modal.open
+        : matches.call(this, selector);
+    });
+    try {
+      await act(async () => editor.focus());
+      await waitFor(() => expect(b.tabIndex).toBe(0));
+      await act(async () => {
+        editor.blur();
+        modal.style.margin = '1px';
+      });
+      expect(b.tabIndex).toBe(0);
+      expect(a.tabIndex).toBe(-1);
+    } finally {
+      native.mockRestore();
+    }
+  });
+
   it('starts cycling from a separator when no pane has been focused', async () => {
     const store = twoZoneStore();
     const { container } = render(twoZoneTree(store));

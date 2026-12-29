@@ -179,17 +179,43 @@ export function isVisibleFocusTarget<T extends Element>(
   return true;
 }
 
+const rememberedModals = new WeakMap<HTMLElement, Element>();
+
+/** Resolve the modal even when it has no focused descendant. */
+export function nativeModalFor(root: HTMLElement, active = activeElementFor(root)): Element | null {
+  for (let node = active; node; node = composedParent(node)) {
+    if (!isNativeModal(node)) continue;
+    rememberedModals.set(root, node);
+    return node;
+  }
+  const remembered = rememberedModals.get(root);
+  if (remembered && isNativeModal(remembered)) return remembered;
+  rememberedModals.delete(root);
+  const selector = 'dialog:modal';
+  let modal: Element | null;
+  try {
+    modal = root.ownerDocument.querySelector(selector);
+    if (!modal) {
+      for (const shadow of openShadowAncestry(root)) {
+        modal = shadow.querySelector(selector);
+        if (modal) break;
+      }
+    }
+    modal ??= findInDomScope(root, selector);
+  } catch {
+    // Older DOM implementations do not support the native modal selector.
+    return null;
+  }
+  if (modal) rememberedModals.set(root, modal);
+  return modal;
+}
+
 export function visibleFocusWrapper(
   root: HTMLElement,
   id: NodeId,
   within?: Element,
+  modal = nativeModalFor(root),
 ): HTMLElement | null {
-  let modal: Element | null = null;
-  try {
-    modal = closestInComposedTree(activeElementFor(root), ':modal');
-  } catch {
-    // Older DOM implementations do not support the native modal selector.
-  }
   return focusWrapper(root, id, (wrapper) => {
     if (within && !composedContains(wrapper, within)) return false;
     if (!isVisibleFocusTarget(wrapper) || (modal && !composedContains(modal, wrapper)))

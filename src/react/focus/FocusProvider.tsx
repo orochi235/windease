@@ -43,6 +43,7 @@ import {
   isOpaqueFocusHost,
   isVisibleFocusTarget,
   markRenderer,
+  nativeModalFor,
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
@@ -51,14 +52,18 @@ import { createPaneScopes } from './pane-scopes.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 import { watchVisibility } from './visibility-watch.js';
 
-function visibleGeometry(root: HTMLElement, geometry: GeometrySource): GeometrySource {
+function visibleGeometry(
+  root: HTMLElement,
+  geometry: GeometrySource,
+  modal: Element | null,
+): GeometrySource {
   const visible = new Map<NodeId, ReturnType<GeometrySource['rectOf']>>();
   return {
     ...geometry,
     rectOf: (id) => {
       if (visible.has(id)) return visible.get(id) ?? null;
       const rect = geometry.rectOf(id);
-      const positioned = rect && visibleFocusWrapper(root, id) ? rect : null;
+      const positioned = rect && visibleFocusWrapper(root, id, undefined, modal) ? rect : null;
       visible.set(id, positioned);
       return positioned;
     },
@@ -466,10 +471,20 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    let watchedModal: Element | null = null;
+    const Observer = root.ownerDocument.defaultView?.MutationObserver;
+    const modalChanges = Observer && new Observer(() => recompute());
     const recompute = () => {
-      const visible = navigableLeaves(store, visibleGeometry(root, geometry));
+      const active = activeElementFor(root);
+      const modal = nativeModalFor(root, active);
+      if (modal !== watchedModal) {
+        modalChanges?.disconnect();
+        watchedModal = modal;
+        if (modal) modalChanges?.observe(modal, { attributes: true, attributeFilter: ['open'] });
+      }
+      const visible = navigableLeaves(store, visibleGeometry(root, geometry, modal));
       const current = store.published.focusedId;
-      const selected = current !== null ? visibleFocusWrapper(root, current) : null;
+      const selected = current !== null ? visibleFocusWrapper(root, current, undefined, modal) : null;
       const selectedRect = current === null ? null : geometry.rectOf(current);
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
@@ -482,12 +497,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
           : (visible[0] ?? null);
       setEntryId(entry);
       const id = entry === undefined ? current : entry;
-      const active = activeElementFor(root);
       setEntryElement(
         id === null
           ? null
-          : (active && visibleFocusWrapper(root, id, active)) ||
-              (id === current ? selected : visibleFocusWrapper(root, id)),
+          : (active && visibleFocusWrapper(root, id, active, modal)) ||
+              (id === current ? selected : visibleFocusWrapper(root, id, undefined, modal)),
       );
     };
     recomputeEntry.current = recompute;
@@ -570,6 +584,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       rootAncestry.current = null;
       ancestry.stop();
       visibility.stop();
+      modalChanges?.disconnect();
       offStore();
       offGeometry?.();
     };
@@ -591,7 +606,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         : ((e.key === 'F6' && !target?.matches('[data-affordance-hit]')
             ? focusOwner(el, target, canFocus)
             : null) ?? store.truth.focusedId);
-    const navigationGeometry = visibleGeometry(el, geometry);
+    const modal = nativeModalFor(el);
+    const navigationGeometry = visibleGeometry(el, geometry, modal);
 
     const arrow: NavDirection | null =
       e.key === 'ArrowLeft'
@@ -646,7 +662,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (plan.kind === 'reparent') {
         const workspaceRoot = `[data-workspace-root="${CSS.escape(plan.parentId)}"]`;
         if (
-          !visibleFocusWrapper(el, plan.parentId) &&
+          !visibleFocusWrapper(el, plan.parentId, undefined, modal) &&
           !findInFocusScope(el, workspaceRoot, isVisibleFocusTarget) &&
           (focusWrapper(el, plan.parentId) || findInFocusScope(el, workspaceRoot))
         )
@@ -683,7 +699,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       sourceHost,
     });
     if (to === null) return;
-    const targetWrapper = visibleFocusWrapper(el, to);
+    const targetWrapper = visibleFocusWrapper(el, to, undefined, modal);
     if (!targetWrapper) return;
     // A modal inside a closed tree is opaque here, but the browser still
     // refuses to move focus out of it. Ask the browser before selecting.
