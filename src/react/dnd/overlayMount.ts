@@ -148,29 +148,25 @@ export function useOverlayMount(
       }
       return fullscreen ?? undefined;
     };
-    const frontLayer = (fullscreen: Element | null, joined: 'start' | ShadowRoot | undefined) => {
-      for (let i = observed.length - 1; i >= 0; i--) {
-        const element = observed[i];
-        if (element && element !== fullscreen && !isNativeModal(element) && !isFullscreen(element))
-          observed.splice(i, 1);
+    let uncertainOrder = false;
+    let provisional = false;
+    let front: Element | undefined;
+    let currentFullscreen: Element | null = null;
+    const resolveMount = (joined?: 'start' | ShadowRoot, frameOnly = false) => {
+      let frameHit: Element | undefined;
+      if (
+        frameOnly &&
+        (!front ||
+          (front.isConnected &&
+            (front === currentFullscreen || isNativeModal(front) || isFullscreen(front))))
+      ) {
+        if (!provisional) return;
+        frameHit = layerAtCursor(currentFullscreen);
+        if (!frameHit) return;
       }
-      if (joined) {
-        // A layer that opened unseen in the root now joining may be above the ones seen opening.
-        const hit = layerAtCursor(fullscreen);
-        if (hit && !observed.includes(hit)) observed.length = 0;
-      }
-      return (
-        observed.at(-1) ??
-        layerAtCursor(fullscreen) ??
-        (joined === 'start'
-          ? topLayerAncestor(controller.dragSourceElement, fullscreen)
-          : undefined) ??
-        likelyLayer(fullscreen)
-      );
-    };
-    const fallback = (joined?: 'start' | ShadowRoot) => {
       for (const root of seen) if (!shadows.has(root) && !root.host.isConnected) seen.delete(root);
       const fullscreen = fullscreenIn(target, seen);
+      currentFullscreen = fullscreen;
       // One found deeper in the root now joining was open all along.
       if (
         joined &&
@@ -178,13 +174,32 @@ export function useOverlayMount(
         (joined === 'start' || fullscreens.some((outer) => composedContains(outer, fullscreen)))
       )
         fullscreens.push(fullscreen);
-      let front = frontLayer(fullscreen, joined);
+      for (let i = observed.length - 1; i >= 0; i--) {
+        const element = observed[i];
+        if (element && element !== fullscreen && !isNativeModal(element) && !isFullscreen(element))
+          observed.splice(i, 1);
+      }
+      uncertainOrder ||= joined !== undefined && joined !== 'start';
+      const hit =
+        frameHit ?? (uncertainOrder || !observed.length ? layerAtCursor(fullscreen) : undefined);
+      if (hit && uncertainOrder) {
+        if (hit !== observed.at(-1)) observed.length = 0;
+        uncertainOrder = false;
+      }
+      provisional = uncertainOrder || (!observed.length && !hit);
+      front =
+        observed.at(-1) ??
+        hit ??
+        (joined === 'start'
+          ? topLayerAncestor(controller.dragSourceElement, fullscreen)
+          : undefined) ??
+        likelyLayer(fullscreen);
       // A shadow host counts as fullscreen for the element inside it that really is.
       if (front && fullscreen && !isNativeModal(front) && composedContains(front, fullscreen))
         front = fullscreen;
       const mount = front ? (shadowOf(front) ?? front) : target.body;
       if (mount && host.parentNode !== mount) mount.append(host);
-      if (view) alignFallback(host, view);
+      if (!frameOnly && view) alignFallback(host, view);
     };
     const openPopover = () => {
       try {
@@ -208,11 +223,7 @@ export function useOverlayMount(
       }
       if (!openPopover()) startFallback();
     };
-    const onFullscreen = () => {
-      if (popover) {
-        raise();
-        return;
-      }
+    const recordFullscreen = () => {
       const fullscreen = fullscreenIn(target, seen);
       const entered = fullscreen && !fullscreens.includes(fullscreen);
       fullscreens = fullscreens.filter((el) => el === fullscreen || isFullscreen(el));
@@ -220,7 +231,13 @@ export function useOverlayMount(
         fullscreens.push(fullscreen);
         enter(fullscreen);
       }
-      fallback();
+    };
+    const onFullscreen = () => {
+      if (popover) raise();
+      else {
+        recordFullscreen();
+        resolveMount();
+      }
     };
     const onToggle = (event: Event) => {
       const toggled = event.composedPath()[0];
@@ -236,12 +253,13 @@ export function useOverlayMount(
     const onMutations = (changes: MutationRecord[]) => {
       if (!view) return;
       let opened = false;
+      if (!popover) recordFullscreen();
       for (const { type, target: dialog, oldValue } of changes) {
         if (type !== 'attributes' || !(dialog instanceof view.HTMLDialogElement)) continue;
         if (popover) opened ||= dialog.open;
         else if (oldValue === null && isNativeModal(dialog)) enter(dialog);
       }
-      if (!popover) fallback();
+      if (!popover) resolveMount();
       else if (opened) raise();
     };
     const observer =
@@ -267,7 +285,7 @@ export function useOverlayMount(
         // What opened in this root before it was watched went unseen.
         if (!started) return;
         if (popover) raise();
-        else fallback(root);
+        else resolveMount(root);
       } else {
         shadows.delete(root);
         root.removeEventListener('toggle', onToggle, true);
@@ -275,7 +293,7 @@ export function useOverlayMount(
         const queued = observer?.takeRecords() ?? [];
         observer?.disconnect();
         observer?.observe(target, options);
-        for (const shadow of shadows) observer?.observe(shadow, options);
+        for (const shadow of popover ? shadows : seen) observer?.observe(shadow, options);
         onMutations(queued);
       }
     });
@@ -283,6 +301,7 @@ export function useOverlayMount(
     let frame = 0;
     const follow = () => {
       if (!view) return;
+      resolveMount(undefined, true);
       alignFallback(host, view);
       frame = view.requestAnimationFrame(follow);
     };
@@ -295,7 +314,7 @@ export function useOverlayMount(
         seen.add(root);
         observer?.observe(root, options);
       }
-      fallback('start');
+      resolveMount('start');
       if (view) frame = view.requestAnimationFrame(follow);
     };
     if (popover) {

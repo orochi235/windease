@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Fallback drag ghosts follow the frontmost modal as shadow targets, fullscreen content, and pointer hits change.
+
 - Drag ghosts fall back to a visible mount when an application cancels their popover opening.
 
 - Touch drag handles update when a pane or parent lock changes during a publication hold.

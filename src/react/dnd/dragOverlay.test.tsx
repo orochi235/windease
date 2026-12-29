@@ -690,6 +690,73 @@ describe('DragProvider overlay', () => {
       await waitFor(() => expect(mount()).toBe(a));
     });
 
+    it.each(['root joins', 'front closes'])(
+      'resolves a provisional fallback mount when the cursor returns after %s',
+      async (change) => {
+        define(HTMLElement.prototype, 'showPopover', { value: undefined });
+        const { begin, register, mount } = dragging();
+        const a = modalDialog(document.body);
+        const shadow = attach(document.body, document.createElement('div')).attachShadow({
+          mode: 'open',
+        });
+        const b = modalDialog(shadow);
+        const grip = b.appendChild(document.createElement('button'));
+        let hit: Element | null = null;
+        define(document, 'elementFromPoint', { value: () => hit });
+        define(shadow, 'elementFromPoint', { value: () => grip });
+        if (change === 'root joins') {
+          begin();
+          a.open = true;
+          await waitFor(() => expect(mount()).toBe(a));
+          b.open = true;
+          act(() => undo.push(register(grip)));
+        } else {
+          const c = modalDialog(document.body);
+          a.open = b.open = c.open = true;
+          undo.push(register(grip));
+          begin(c);
+          expect(mount()).toBe(c);
+          c.open = false;
+          await waitFor(() => expect(mount()).toBe(a));
+        }
+        hit = shadow.host;
+        await waitFor(() =>
+          expect(shadow.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull(),
+        );
+      },
+    );
+
+    it('leaves a closed fallback modal after its last shadow target unregisters', async () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const { begin, register, mount } = dragging();
+      const shadow = attach(document.body, document.createElement('div')).attachShadow({
+        mode: 'open',
+      });
+      const dialog = modalDialog(shadow);
+      const unregister = register(dialog);
+      begin();
+      dialog.open = true;
+      await waitFor(() =>
+        expect(shadow.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull(),
+      );
+      act(() => unregister());
+      dialog.open = false;
+      await waitFor(() => expect(mount()).toBe(document.body));
+    });
+
+    it('keeps a modal above fullscreen when its mutation precedes fullscreenchange', async () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const { begin, mount } = dragging();
+      const full = attach(document.body, document.createElement('section'));
+      const dialog = modalDialog(document.body);
+      begin();
+      define(document, 'fullscreenElement', { value: full });
+      dialog.open = true;
+      await waitFor(() => expect(mount()).toBe(dialog));
+      act(() => document.dispatchEvent(new Event('fullscreenchange')));
+      expect(mount()).toBe(dialog);
+    });
+
     it('moves the fallback ghost between fullscreen content and modals as each opens', async () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const full = attach(document.body, document.createElement('section'));
