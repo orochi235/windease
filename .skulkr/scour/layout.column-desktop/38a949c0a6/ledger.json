@@ -481,6 +481,78 @@
    "at": "2026-12-18T22:50:05.877Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.5358831,
+   "minutes": 3.0606666666666666,
+   "at": "2026-12-26T09:04:43.507Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.4584218,
+   "minutes": 2.2227666666666663,
+   "at": "2026-12-26T09:07:01.153Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.5205127,
+   "minutes": 2.8217166666666667,
+   "at": "2026-12-26T09:09:52.510Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.5539225999999999,
+   "minutes": 2.97795,
+   "at": "2026-12-26T09:12:52.961Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.5391288000000001,
+   "minutes": 2.6959,
+   "at": "2026-12-26T09:15:38.160Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.5563676,
+   "minutes": 2.82445,
+   "at": "2026-12-26T09:18:29.418Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2935,15 +3007,20 @@
    "sightings": [
     38,
     40,
-    43
+    43,
+    45
    ],
    "sources": {
     "codex": [
      38,
      40,
-     43
+     43,
+     45
     ]
-   }
+   },
+   "fix": [
+    "src/layout/desktop-controls.ts"
+   ]
   },
   {
    "id": "D99",
@@ -3056,12 +3133,232 @@
      43
     ]
    }
+  },
+  {
+   "id": "D104",
+   "claim": "Adding a narrow item can make a rejected column prefix fit on a flowed page",
+   "where": "src/layout/column.ts:107 (columnStrategy.layout)",
+   "severity": "medium",
+   "scenario": "In a flowed `pageStrategy(columnStrategy)` with a 300×100 body, zero gap, automatic column width and inner `overflowMode: 'unplaced'`, feed 101×60, 150×60, then 25×20. The first item fits. With two items the 101px tracks number only two and the second item spans both, putting its bottom at 120px. With three items the tracks shrink to 25px and the three consecutive spans of 5, 6 and 1 all fit at y=0. The pager stops at the rejected two-item prefix and spills the last two items to a second page, even though all three fit together. The flowed strategy contract requires feasibility to stay false after a fitting prefix followed by a rejection.",
+   "fix": [
+    "src/layout/column.ts",
+    "src/layout/page/paginate.ts",
+    "src/layout/pack.ts"
+   ],
+   "size": "design",
+   "cause": "automatic column width changes across prefix probes",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    45,
+    46,
+    49
+   ],
+   "sources": {
+    "codex": [
+     44,
+     45,
+     46,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "The config checker requires fields inside a flat bag the wrapper ignores",
+   "where": "src/layout/config-check.ts:483 (checkKeys)",
+   "severity": "low",
+   "scenario": "Check `desktopStrategy(columnStrategy)` with `{ pocket: { w: 100 }, inner: { pocket: { w: 100, h: 80 } } }`. The inner column strategy only reads the complete nested pocket. The checker warns that the flat pocket is ignored, but it also recurses into that same flat object and reports a missing required `pocket.h`. Required-field checks should apply to the bag the strategy actually reads.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "function",
+   "cause": "flat forwarding check does not propagate into discarded nested fields",
+   "confidence": "sure",
+   "recurs": "D97",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Pinned desktop windows expose a Depth button that cannot change depth",
+   "where": "src/layout/desktop-controls.ts:101 (windowControls)",
+   "severity": "low",
+   "scenario": "Create two windows in the same desktop layer with `controls: ['depth']`, allow pinning, then pin the front window. Its title band still renders an enabled, keyboard-focusable “toggle depth” button. Activating it always returns without changing rank because desktop dispatch refuses Depth on pinned windows. The front window should have no enabled Depth action while its pin holds its rank.",
+   "fix": [
+    "src/layout/desktop-controls.ts",
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "control eligibility omits the pin gate used by dispatch",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    49
+   ],
+   "sources": {
+    "codex": [
+     44,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Grid diagnostics say a string cell width overrides orientation, although the orientation still works",
+   "where": "src/layout/config-check.ts:247 (hasValidValue)",
+   "severity": "low",
+   "scenario": "Supply grid config { cell: { w: '56' }, orientation: 'tall' }, for example with a width copied from a form input. The config bag accepts the string and the conflict checker emits that orientation is ignored when cell.w is set. Grid's fixedCell rejects the string, leaves the width automatic and still uses the tall orientation. The diagnostic should flag the invalid width and leave orientation active.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "the cell spec leaves width untyped, so the conflict checker treats presence as validity",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    46,
+    47,
+    48,
+    49
+   ],
+   "sources": {
+    "codex": [
+     45,
+     46,
+     47,
+     48,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Dragging a window out of zoom uses the zoomed content height to compute the restored grip",
+   "where": "src/layout/desktop-controls.ts:404 (unzoomForDrag)",
+   "severity": "low",
+   "scenario": "Give a desktop window a fixed 150px width, content-sized height, and a 32px handle. Its text wraps to 48px at 150px but measures 16px after zooming to 400px. Grab the middle of the zoomed band and drag to restore. `itemSize(restored)` sees the old 16px measurement from the zoomed width and puts the top 8px above the pointer. When the React measurement box reports 48px at the restored width, the band is 32px high and the pointer remains 8px from the top, a quarter of the band instead of the documented halfway grip.",
+   "size": "function",
+   "cause": "reused width-dependent measurement after restoring width",
+   "confidence": "likely",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Column's config checker flags a pocket option that the layout actually uses",
+   "where": "src/layout/config-check.ts:477 (checkKeys)",
+   "severity": "low",
+   "scenario": "Pass a typed size instance such as `new Dimensions(80, 40)` with public numeric `w` and `h` fields as the column strategy's `pocket`. `packPocketSize` reads the two fields and enables pocket packing, while config checking reports that the supplied pocket is a non-plain object. The diagnostic and layout should agree on whether the pocket is usable.",
+   "fix": [
+    "src/layout/column.ts",
+    "src/layout/pack.ts",
+    "src/layout/config-check.ts"
+   ],
+   "size": "design",
+   "cause": "different object predicates for schema validation and pocket parsing",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47,
+    48
+   ],
+   "sources": {
+    "codex": [
+     47,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A continuing title drag loses its vertical grip after a short window is restored from zoom",
+   "where": "src/layout/desktop-controls.ts:411 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "Zoom a 150×12 window on a 400×300 desktop with a 22px handle and drag enabled. Grab the band at y=18, away from its controls. Move to y=50, then to y=51 after the restored geometry has rendered. The restore step uses the fraction 18/22 and puts the top at about 40.18, keeping the pointer inside the 12px band. On the next pointer event, `gripDelta` uses the old center-relative y offset of 7px against the new band's center of 6px. It snaps the window's top to 38, one pixel outside the pointer's reach, even though the pointer moved down. Both steps should preserve the same grip through the rest of the gesture.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "restore uses a fractional vertical grip while subsequent motion uses a fixed center offset",
+   "confidence": "sure",
+   "recurs": "D43",
+   "firstOccasion": 47,
+   "sightings": [
+    47,
+    48
+   ],
+   "sources": {
+    "codex": [
+     47,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Locked windows still offer an enabled Close control",
+   "where": "src/layout/desktop-controls.ts:101 (windowControls)",
+   "severity": "low",
+   "scenario": "Configure `controls: ['close']` on a desktop and set `lock.hide: true` on one visible window. Its title band still advertises an enabled pointer and keyboard Close action, but activating it always does nothing because `requestClose` refuses the request. The UI should suppress or disable the unavailable action, as it does for Zoom under a move or resize lock.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "close permissions are checked during dispatch only",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Title controls can move into the window body when a resize strip fills the title band",
+   "where": "src/layout/desktop-controls.ts:276 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "Give a 100×100 window `handleSize: 22`, `edgeSize: 22`, `resizable: ['n']`, and all four controls, with title dragging off. The north edge takes the whole 22px title band. The first overlap attempt picks four 22px controls and rejects the remaining 12px grip. The next fallback draws the controls at y=22 relative to the window, below the chrome glyphs, despite room for four 20px controls and a 20px grip in the band. The intended partial overlap is available here, but the body fallback takes precedence over the narrower in-band layout.",
+   "size": "function",
+   "cause": "body fallback precedes grip-reserving title layout",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "18ba402c30eb664eb164e38645664beec15ed736",
+ "reviewAt": "96d6bf20998bc5c858a969b8daaab666073430cd",
  "fixMoves": [
   {
    "run": 10,
@@ -3152,6 +3449,13 @@
    "after": 37,
    "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "to": "18ba402c30eb664eb164e38645664beec15ed736",
+   "changed": true
+  },
+  {
+   "run": 352,
+   "after": 43,
+   "from": "18ba402c30eb664eb164e38645664beec15ed736",
+   "to": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
    "changed": true
   }
  ],
@@ -3254,6 +3558,15 @@
    "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "changed": false
+  },
+  {
+   "id": "D96",
+   "run": null,
+   "verdict": "fixed",
+   "after": 43,
+   "from": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "to": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3270,6 +3583,12 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "b7e5d39a424923a8ff1e5b4918751117334ed253",
    "kept": 0.991
+  },
+  {
+   "after": 43,
+   "from": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "to": "96d6bf20998bc5c858a969b8daaab666073430cd",
+   "kept": 0.99
   }
  ]
 }

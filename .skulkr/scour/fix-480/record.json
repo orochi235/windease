@@ -1,0 +1,378 @@
+{
+ "run": 480,
+ "areas": [
+  {
+   "area": "layout.column-desktop",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "04e265e2022d79e78236306f103be9efaabd5e57",
+     "defects": [
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts",
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/column.ts",
+        "src/layout/pack.ts",
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] Pinned windows offer Depth (scour) | fixed da3a344b",
+       "sha": "da3a344b"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Locked windows offer Close (scour) | fixed da3a344b",
+       "sha": "da3a344b"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] Title controls spill into the window body (scour) | fixed de473321",
+       "sha": "de473321"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] Unzoom uses the zoomed content height (scour) | fixed cb1bb8ef",
+       "sha": "cb1bb8ef"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Continued title drag loses its vertical grip (scour) | fixed cb1bb8ef",
+       "sha": "cb1bb8ef"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Config checking rejects class-backed pockets (scour) | fixed f5db6559",
+       "sha": "f5db6559"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] Ignored flat options trigger required-field diagnostics (scour) | fixed 31aace18",
+       "sha": "31aace18"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] Invalid grid cell width is reported as overriding orientation (scour) | fixed be962872",
+       "sha": "be962872"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour480-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 1,
+       "passed": 280,
+       "total": 281
+      },
+      "baseline": [
+       "src/dnd/DragEngine.displaced.test.ts"
+      ],
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.2165523999999999,
+     "minutes": 12.258066666666666
+    }
+   ]
+  },
+  {
+   "area": "layout.desktop",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "04e265e2022d79e78236306f103be9efaabd5e57",
+     "defects": [
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/resize.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] Directly supplied incoming windows are omitted from previews (scour) | fixed 1888fc2b",
+       "sha": "1888fc2b"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] Direct icon previews lack Restore (scour) | fixed 1888fc2b",
+       "sha": "1888fc2b"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Inactive icon pages draw shades (scour) | fixed a064c77f",
+       "sha": "a064c77f"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Resident shade reorders report preview rejection (scour) | fixed 1888fc2b",
+       "sha": "1888fc2b"
+      },
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] Nested Zoom rewrites minimized window geometry (scour) | fixed 02391276",
+       "sha": "02391276"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] Shade holds overwrite saved clamped positions (scour) | fixed d04a0ba9",
+       "sha": "d04a0ba9"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Single-window minimize skips the placement callback (scour) | fixed 1a6658b8",
+       "sha": "1a6658b8"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] Headless resize grip drifts as the handle thins (scour) | fixed 5111fb2f",
+       "sha": "5111fb2f"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Iconified fill panes consume spare strip space (scour) | fixed 0d217f29",
+       "sha": "0d217f29"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Nested Depth dispatch loses a displayed icon (scour) | fixed 0d217f29",
+       "sha": "0d217f29"
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] Desktop admits windows without usable sizes (scour) | fixed e2f531e4",
+       "sha": "e2f531e4"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Resize can pull an edge past the opposite border (scour) | fixed 31332ba6",
+       "sha": "31332ba6"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour480-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 1,
+       "passed": 280,
+       "total": 281
+      },
+      "baseline": [
+       "src/dnd/DragEngine.displaced.test.ts"
+      ],
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.8248286,
+     "minutes": 18.387100000000004
+    }
+   ]
+  }
+ ],
+ "commit": "04e265e2022d79e78236306f103be9efaabd5e57",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T06:29:33.356Z",
+ "landing": "left out: scour480-group-b1 is not in main; red: batch/2026-12-28-scour480 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-28-scour480; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-480",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 2,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 33,
+    "testFiles": {
+     "failed": 0,
+     "passed": 281,
+     "total": 281
+    }
+   },
+   "costUsd": 0.5793496,
+   "at": "2026-12-28T07:19:17.533Z"
+  },
+  {
+   "attempt": 2,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 33,
+    "testFiles": {
+     "failed": 0,
+     "passed": 281,
+     "total": 281
+    }
+   },
+   "costUsd": 0.8267144000000001,
+   "at": "2026-12-28T07:40:32.080Z"
+  }
+ ],
+ "finished": "2026-12-28T07:56:36.985Z",
+ "relanded": "2026-12-29T03:45:39.106Z"
+}

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.desktop` (9 files, 952 lines) at the 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D107 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.39. `skulkr scour report layout.desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D111 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report layout.desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -43,6 +43,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  26 | codex  |        2 |   0 |       87 |  45 |  20 |      135.7 |   48.7 |    26.8% | $0.36 |    $0.16 |     2.2 |
 |  27 | codex  |        3 |   0 |       87 |  45 |  19 |      138.3 |   51.3 |    26.4% | $0.38 |    $0.17 |     2.4 |
 |  28 | codex  |        3 |   1 |       88 |  46 |  19 |      141.7 |   53.7 |    26.6% | $0.35 |    $0.17 |     2.2 |
+|  29 | codex  |        3 |   3 |       91 |  49 |  19 |      152.0 |   61.0 |    27.9% | $0.59 |    $0.17 |     3.3 |
+|  30 | codex  |        5 |   4 |       95 |  52 |  20 |      160.3 |   65.3 |    28.8% | $0.51 |    $0.17 |     2.7 |
+|  31 | codex  |        5 |   3 |       98 |  54 |  20 |      168.5 |   70.5 |    29.1% | $0.77 |    $0.17 |     4.2 |
+|  32 | codex  |        4 |   2 |      100 |  56 |  19 |      179.9 |   79.9 |    29.6% | $0.46 |    $0.17 |     2.6 |
+|  33 | codex  |        4 |   0 |      100 |  54 |  21 |      167.3 |   67.3 |    27.9% | $0.65 |    $0.18 |     3.7 |
 
 ## Estimates
 
@@ -51,8 +56,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        4 |        4.0 |    0.0 |     0.0% |       – |
-| all sources | Chao2     |        32 |      101 |       28.0 |   50.5 |    24.5% |       – |
+| codex       | Chao2     |         5 |       12 |       24.8 |   12.8 |    33.9% |       – |
+| all sources | Chao2     |        37 |      113 |       33.0 |   62.9 |    25.8% |       – |
 
 ## Defects
 
@@ -170,3 +175,15 @@ Each source's column counts the occasions that found the defect.
 | D108 | A title drag can resize a zoomed window that has resize locked                                                                   | src/layout/desktop/dispatch.ts:340 (dispatchDesktop)                                                   |    24 |     5 | medium   |
 | D109 | A resize grip that changes thickness during the gesture drifts from the pointer                                                  | src/layout/desktop/dispatch.ts:168 (gripDelta)                                                         |    24 |     3 | low      |
 | D110 | A desktop wrapped as an icon layer shades projected icons again                                                                  | src/layout/desktop/place.ts:70 (layers)                                                                |    28 |     1 | low      |
+| D111 | Iconifying a former strip fill pane makes it consume the icon strip's spare space                                                | src/layout/desktop/place.ts:76 (layers)                                                                |    29 |     5 | medium   |
+| D112 | A directly supplied incoming window is omitted from the desktop preview                                                          | src/layout/desktop/layout.ts:71 (desktopGeometry)                                                      |    29 |     4 | medium   |
+| D113 | The documented headless resize grip drifts when its handle changes thickness                                                     | src/layout/desktop/dispatch.ts:202 (resizeWindow)                                                      |    29 |     1 | low      |
+| D114 | Resize can pull an edge out through the opposite side of the desktop                                                             | src/layout/desktop/resize.ts:77 (edgeRange)                                                            |    30 |     1 | medium   |
+| D115 | Minimizing and restoring can discard a window's saved clamped position                                                           | src/layout/desktop/dispatch.ts:127 (holdMinimizedWindows)                                              |    30 |     1 | medium   |
+| D116 | A single-window minimize can skip its placement callback                                                                         | src/layout/desktop/dispatch.ts:131 (holdMinimizedWindows)                                              |    30 |     1 | medium   |
+| D117 | Nested desktop depth dispatch can lose a displayed icon                                                                          | src/layout/desktop/strategy.ts:145 (desktopStrategy dispatchAffordance)                                |    30 |     1 | low      |
+| D118 | A desktop accepts an ordinary grid pane that it cannot display                                                                   | src/layout/desktop/strategy.ts:208 (desktopStrategy)                                                   |    31 |     1 | medium   |
+| D119 | A shaded fallback honors the proposed reorder but reports that it did not                                                        | src/layout/desktop/layout.ts:111 (desktopGeometry)                                                     |    31 |     2 | low      |
+| D120 | A nested icon desktop can zoom and rewrite the minimized window                                                                  | src/layout/desktop/layout.ts:142 (composeDesktop)                                                      |    31 |     2 | medium   |
+| D121 | Switching icon pages draws the previous page's minimized windows as shades                                                       | src/layout/desktop/layout.ts:98 (desktopGeometry)                                                      |    32 |     1 | medium   |
+| D122 | A direct iconification preview omits the Restore control                                                                         | src/layout/desktop/layout.ts:95 (desktopGeometry)                                                      |    32 |     1 | low      |
