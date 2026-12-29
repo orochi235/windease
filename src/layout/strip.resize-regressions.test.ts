@@ -76,7 +76,7 @@ describe('strip resize regressions', () => {
 
   it('advertises centered shrinking by rendered seam travel before and after admission', () => {
     const ordinary = strip([sized('a', 100), sized('b', 100)], 400, { justify: 'center' });
-    expect(ordinary.seam?.bounds).toMatchObject({ valueNow: 100, valueMin: 50 });
+    expect(ordinary.seam?.bounds).toMatchObject({ valueNow: 200, valueMin: 150 });
 
     const row = strip([sized('a', 100), sized('b', 250), sized('c', 100)], 300, {
       justify: 'center',

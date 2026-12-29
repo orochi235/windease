@@ -51,6 +51,28 @@ function eachSeam(fn: (row: Row, seam: Affordance, seed: number) => void) {
 }
 
 describe('a strip seam reaches exactly what it advertises', () => {
+  it('reports the advertised value after Home and End in a centered row', () => {
+    const row: Row = {
+      items: [
+        {
+          id: 'a',
+          placement: { size: { w: 100 } },
+          hints: { minSize: { w: 20, h: 0 }, maxSize: { w: 180, h: 100 } },
+        },
+        { id: 'b', placement: { size: { w: 100 } } },
+      ],
+      options: { justify: 'center', overflowMode: 'scroll' },
+      container: { w: 400, h: 100 },
+    };
+    const seam = lay(row).affordances[0]!;
+    const bounds = seam.bounds!;
+    expect(bounds).toMatchObject({ valueNow: 200, valueMin: 160, valueMax: 240 });
+    for (const end of [bounds.valueMin, bounds.valueMax]) {
+      const landed = lay(drag(row, seam, end - bounds.valueNow)).affordances[0]!;
+      expect(landed.bounds?.valueNow).toBe(end);
+    }
+  });
+
   it('Home and End land the seam on the advertised endpoint', () => {
     const misses: string[] = [];
     eachSeam((row, seam, seed) => {

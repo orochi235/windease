@@ -147,9 +147,8 @@ function farthest(
  * takes it, so they cannot disagree with that drag or with the layout, whatever
  * the resize mode, justification, overflow mode, step, locks, or limits.
  *
- * `valueNow` is in the units the seam reports (a pane's extent, or the seam's
- * offset along the row); the range is the seam's travel either way, which is
- * what Home and End send.
+ * Justified and overlapping rows report the seam offset from the padding.
+ * The distance from the current value to either endpoint is what Home and End send.
  */
 export function seamBounds(
   items: LayoutItem[],

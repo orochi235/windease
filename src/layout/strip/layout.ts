@@ -123,10 +123,10 @@ export function layoutStrip(
     const item = placedItems[i]!;
     const next = placedItems[i + 1]!;
     const neighbor = cfg.resizeMode === 'neighbor';
-    // A seam reports the extent of the pane before it, or, where its travel is
-    // not that pane's (an `end` row resizing the pane after it, an overlapping
-    // row), its offset along the row.
-    const valueNow = trailing || cfg.overflowMode === 'overlap' ? at - padding : sizes[i]!;
+    // Justification and overlap can move the seam independently of the pane
+    // before it. Keep its origin stable as the row gains or loses slack.
+    const reportsOffset = cfg.overflowMode === 'overlap' || (cfg.justify ?? 'start') !== 'start';
+    const valueNow = reportsOffset ? at - padding : sizes[i]!;
     const reach = () =>
       seamBounds(
         items,
