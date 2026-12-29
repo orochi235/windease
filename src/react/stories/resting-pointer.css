@@ -7,6 +7,7 @@
 }
 
 .rp-track {
+  container-type: inline-size;
   width: 600px;
   max-width: 100%;
   height: 170px;
@@ -28,7 +29,7 @@
 
 @keyframes rp-run {
   to {
-    transform: translateX(-360px);
+    transform: translateX(calc(100cqw - 100% - 48px));
   }
 }
 

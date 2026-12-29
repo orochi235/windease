@@ -137,10 +137,10 @@ export const DestroyOnOvershoot: Story = () => {
 
 const HIDE_ROOT = asNodeId('hide-workbench');
 const HIDE_VIEWPORT = { w: 800, h: 240 };
-const HIDE_PANES: Array<{ id: string; title: string; w?: number }> = [
-  { id: 'hide-sidebar', title: 'Sidebar', w: 200 },
-  { id: 'hide-editor', title: 'Editor' },
-  { id: 'hide-outline', title: 'Outline', w: 180 },
+const HIDE_PANES = [
+  { id: 'hide-sidebar', title: 'Sidebar', placement: { size: { w: 200 } } },
+  { id: 'hide-editor', title: 'Editor', placement: { fill: true } },
+  { id: 'hide-outline', title: 'Outline', placement: { size: { w: 180 } } },
 ];
 const HIDE_MIN_W = 120;
 
@@ -171,7 +171,7 @@ function makeHideStore(): Store {
         kind: 'panel',
         focus: true,
         parentId: HIDE_ROOT,
-        ...(pane.w ? { placement: { size: { w: pane.w } } } : {}),
+        placement: pane.placement,
         hints: { minSize: { w: HIDE_MIN_W, h: 0 } },
         meta: { title: pane.title },
       }),

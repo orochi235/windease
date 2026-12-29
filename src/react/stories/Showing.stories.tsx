@@ -23,6 +23,7 @@ import {
   GeometryProvider,
   Provider,
   StrategyRegistryProvider,
+  useStack,
 } from '../index.js';
 import '../styles.css';
 import './capabilities.css';
@@ -68,7 +69,13 @@ function makeStore(): Store {
   ];
   for (const [id, strategyId, config] of groups) {
     store.registerNode(
-      createNode({ kind: 'group', id, parentId: ROOT, container: { strategyId, config } }),
+      createNode({
+        kind: 'group',
+        id,
+        parentId: ROOT,
+        container: { strategyId, config },
+        meta: { title: id },
+      }),
     );
     store.showNode(id);
   }
@@ -80,6 +87,7 @@ function makeStore(): Store {
         id,
         parentId,
         focus: true,
+        meta: { title: name },
         ...(placement ? { placement } : {}),
       }),
     );
@@ -100,6 +108,21 @@ function Readout({ store }: { store: Store }) {
     <p className="cap-readout">
       focused: <code data-testid="focused">{useFocused(store) ?? 'nobody'}</code>
     </p>
+  );
+}
+
+function SwitchTab() {
+  const { tabs, activeId, activate } = useStack(TABS);
+  const nextTab = () => {
+    if (tabs.length < 2) return;
+    const index = tabs.findIndex(({ id }) => id === activeId);
+    const next = tabs[(index + 1) % tabs.length];
+    if (next) activate(next.id);
+  };
+  return (
+    <button type="button" onClick={nextTab}>
+      Switch tab
+    </button>
   );
 }
 
@@ -125,14 +148,14 @@ export const StackPagesAndDock: Story = () => {
     const chrome: ChromeMap = {
       group: ({ node }) => (
         <div className="cap-group" data-testid={`group-${node.id}`}>
-          <header className="cap-group__title">{String(node.id)}</header>
+          <header className="cap-group__title">{String(node.meta?.title)}</header>
           {body(node)}
         </div>
       ),
       panel: ({ node }) => (
         <div className="cap-pane">
           <DragHandle nodeId={node.id} className="cap-pane__title">
-            {String(node.id)}
+            {String(node.meta?.title)}
           </DragHandle>
         </div>
       ),
@@ -143,13 +166,6 @@ export const StackPagesAndDock: Story = () => {
     const id = store.truth.focusedId;
     if (id !== null) store.unregisterNode(id);
   };
-  const nextTab = () => {
-    const config = store.truth.getNode(TABS)?.container?.config as
-      | { activeId?: string }
-      | undefined;
-    const next = store.truth.getChildren(TABS).find((tab) => tab.id !== config?.activeId);
-    if (next) store.setActiveChild(TABS, next.id);
-  };
 
   return (
     <Provider store={store}>
@@ -158,9 +174,7 @@ export const StackPagesAndDock: Story = () => {
           <GeometryProvider>
             <FocusProvider>
               <div className="cap-bar">
-                <button type="button" onClick={nextTab}>
-                  Switch tab
-                </button>
+                <SwitchTab />
                 <button type="button" onClick={closeFocused}>
                   Close focused pane
                 </button>
@@ -209,7 +223,7 @@ export const HiddenByContainerQuery: Story = () => {
   }, []);
   const chrome: ChromeMap = useMemo(() => {
     const panel: ChromeMap = {
-      panel: ({ node }) => <div className="cap-pane">{String(node.id)}</div>,
+      panel: ({ node }) => <div className="cap-pane">{String(node.meta?.title)}</div>,
     };
     return {
       group: () => (

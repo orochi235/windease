@@ -144,3 +144,19 @@ test.describe('a resting pointer', () => {
     });
   }
 });
+
+test('the blue bin enters a narrow track at the end of the swing', async ({ page }) => {
+  await page.setViewportSize({ width: 250, height: 800 });
+  await openStory(page, STORY);
+  const track = page.locator('.rp-track');
+  await track.locator('.rp-belt').evaluate((belt) => {
+    for (const animation of belt.getAnimations()) {
+      animation.pause();
+      animation.currentTime = 7000;
+    }
+  });
+  const { x, w } = await settledBox(track);
+  const blue = await settledBox(track.locator('.rp-bin--blue'));
+  expect(blue.x).toBeLessThan(x + w);
+  expect(blue.x + blue.w).toBeGreaterThan(x);
+});

@@ -52,6 +52,13 @@ section below.
 
 ### Fixed
 
+- The split story clarifies that only splits along the row can take room from the whole row.
+- The split story refuses to dissolve a group if the receiving container would clip its panes.
+- The split story checks pane sizes against its own layout, including fractional viewports and scaled previews.
+- Switch tab in the Showing story cycles through all visible tabs, starting from the tab on screen.
+- The Showing story gives its panes and groups the same visible and accessible names.
+- Every bin on the moving belt in the Resting Pointer story can pass through a narrow preview.
+- Editor fills the space left by a hidden Sidebar in the Seam Bury story, even after a previous resize.
 - Holding a drag over a container that a CSS animation is moving no longer crashes the page with React's
   "Maximum update depth exceeded" in a browser that advances the animation between two commits, as WebKit
   does on Linux. Each render made a new drop preview, so the container laid out again after every commit.

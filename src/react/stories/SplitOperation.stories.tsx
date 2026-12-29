@@ -1,7 +1,7 @@
 export default { title: 'Split operation' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
   createNode,
@@ -12,7 +12,16 @@ import {
   Store,
   stripStrategy,
 } from '../../index.js';
-import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
+import { fitsWithin } from '../../layout/pack.js';
+import { layoutContextOf, layoutInput, layoutRow } from '../../layout-node-adapter.js';
+import { strategyOptions } from '../../same-config.js';
+import {
+  type ChromeMap,
+  Container,
+  type ContainerLayout,
+  Provider,
+  StrategyRegistryProvider,
+} from '../index.js';
 import './windease.css';
 
 const STRATEGIES = {
@@ -26,19 +35,22 @@ const FLOOR = 120;
 /** The same floor unchecked: a split that went through always shows its pane. */
 const VISIBLE_FLOOR = 24;
 
-/** What a strict split needs that the store has no way to know: how big the
- *  node is right now. A story is a DOM host, so it measures. */
-function strictFor(id: NodeId, floor: number): SplitStrict {
-  const box = document.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
-  return { size: { w: box?.width ?? 0, h: box?.height ?? 0 }, minSize: { w: floor, h: floor } };
-}
-
-/** The room the row holding `id` lays out in. */
-function rowSizeOf(parentId: NodeId | undefined): Pick<SplitStrict, 'rowSize'> {
-  const row = document.querySelector(
-    `[data-node-container="${parentId}"][data-node-container-root]`,
-  );
-  return row ? { rowSize: { w: row.clientWidth, h: row.clientHeight } } : {};
+function RecordLayout({
+  id,
+  layout,
+  layouts,
+}: {
+  id: NodeId;
+  layout: ContainerLayout;
+  layouts: Map<NodeId, ContainerLayout>;
+}) {
+  useLayoutEffect(() => {
+    layouts.set(id, layout);
+    return () => {
+      layouts.delete(id);
+    };
+  }, [id, layout, layouts]);
+  return null;
 }
 
 export const SplitAndUnsplit: Story = () => {
@@ -69,6 +81,7 @@ export const SplitAndUnsplit: Story = () => {
   // The store has no id generator, so a consumer mints its own. A counter is
   // all it takes; the ids just have to be unique and stable.
   const counter = useRef(1);
+  const layouts = useMemo(() => new Map<NodeId, ContainerLayout>(), []);
   const [groups, setGroups] = useState<NodeId[]>([]);
   const [autoUnsplit, setAutoUnsplit] = useState(false);
   const [strict, setStrict] = useState(false);
@@ -76,9 +89,15 @@ export const SplitAndUnsplit: Story = () => {
   const [refused, setRefused] = useState<string | null>(null);
   /** Runs one split of `id`, showing a refusal instead of throwing it at React. */
   const attempt = (id: NodeId, candidates: NodeId[], run: (strict: SplitStrict) => void) => {
-    const limit = {
-      ...strictFor(id, strict ? FLOOR : VISIBLE_FLOOR),
-      ...(wholeRow ? rowSizeOf(store.truth.getParent(id)?.id) : {}),
+    // Strict splits use the slot and viewport this board laid out, in layout pixels.
+    const parent = store.truth.getParent(id);
+    const layout = parent && layouts.get(parent.id);
+    const slot = layout?.placements.get(id);
+    const floor = strict ? FLOOR : VISIBLE_FLOOR;
+    const limit: SplitStrict = {
+      size: { w: slot?.w ?? 0, h: slot?.h ?? 0 },
+      minSize: { w: floor, h: floor },
+      ...(wholeRow && layout?.viewport ? { rowSize: layout.viewport } : {}),
     };
     try {
       store.transact(() => {
@@ -172,8 +191,65 @@ export const SplitAndUnsplit: Story = () => {
   };
   const unsplit = () => {
     if (lastGroup === undefined) return;
-    store.unsplit(lastGroup);
-    syncGroups();
+    const parent = store.truth.getParent(lastGroup);
+    if (!parent?.container) return;
+    const viewport = layouts.get(parent.id)?.viewport ?? { w: 0, h: 0 };
+    const { config, strategyId } = parent.container;
+    const strategy = strategyId === 'grid' ? gridStrategy : stripStrategy;
+    const context = layoutContextOf(store, parent);
+    try {
+      store.transact(() => {
+        store.unsplit(lastGroup);
+        const row = layoutRow(store.truth, parent.id, context);
+        const options = strategyOptions(config);
+        const layout = strategy.layout(
+          layoutInput(row, context, { container: viewport, options, state: undefined }),
+        );
+        const { overflow, placements } = layout;
+        if (overflow && (overflow.w > 0 || overflow.left)) {
+          throw new NoSpaceError(
+            lastGroup,
+            'unsplit',
+            'x',
+            viewport.w + overflow.w + (overflow.left ?? 0),
+            viewport.w,
+          );
+        }
+        if (overflow && (overflow.h > 0 || overflow.top)) {
+          throw new NoSpaceError(
+            lastGroup,
+            'unsplit',
+            'y',
+            viewport.h + overflow.h + (overflow.top ?? 0),
+            viewport.h,
+          );
+        }
+        for (const item of row.items) {
+          const rect = placements.get(item.id);
+          if (!rect) {
+            throw new NoSpaceError(
+              lastGroup,
+              'unsplit',
+              'y',
+              row.items.length,
+              placements.size,
+              'panes',
+            );
+          }
+          const min = item.hints?.minSize;
+          if (min && !fitsWithin(min.w, rect.w)) {
+            throw new NoSpaceError(lastGroup, 'unsplit', 'x', min.w, rect.w);
+          }
+          if (min && !fitsWithin(min.h, rect.h)) {
+            throw new NoSpaceError(lastGroup, 'unsplit', 'y', min.h, rect.h);
+          }
+        }
+      });
+      syncGroups();
+    } catch (e) {
+      if (!(e instanceof NoSpaceError)) throw e;
+      setRefused(e.message);
+    }
   };
   const removePane = () => {
     if (panels.length < 2) return;
@@ -192,6 +268,7 @@ export const SplitAndUnsplit: Story = () => {
           className="windease-zone story-split-group"
           affordances
           settleMs={0}
+          overlay={(layout) => <RecordLayout id={node.id} layout={layout} layouts={layouts} />}
         />
       ),
       panel: ({ node }) => (
@@ -200,7 +277,7 @@ export const SplitAndUnsplit: Story = () => {
         </div>
       ),
     }),
-    [],
+    [layouts],
   );
 
   return (
@@ -259,7 +336,7 @@ export const SplitAndUnsplit: Story = () => {
               checked={wholeRow}
               onChange={(e) => setWholeRow(e.target.checked)}
             />{' '}
-            take room from the whole row
+            splits along the row take room from the whole row
           </label>
         </div>
         <p className="story-split-refused" data-testid="split-refused" role="status">
@@ -272,6 +349,7 @@ export const SplitAndUnsplit: Story = () => {
             className="windease-zone"
             affordances
             settleMs={0}
+            overlay={(layout) => <RecordLayout id={ROOT} layout={layout} layouts={layouts} />}
           />
         </div>
       </StrategyRegistryProvider>
