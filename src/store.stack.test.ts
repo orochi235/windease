@@ -217,7 +217,7 @@ describe('Store.stackNodes', () => {
     expect(s.getContainerView(first)?.config).toMatchObject({ activeId: c });
   });
 
-  it('refuses a stack arrival that would dissolve its destination with locks suspended', () => {
+  it('promotes a pane into its destroy-locked stack under lock suspension', () => {
     const { s, z, a } = seeded();
     const stack = id('stack');
     const group = id('group');
@@ -238,13 +238,8 @@ describe('Store.stackNodes', () => {
     );
     s.moveNode(a, group);
 
-    const before = serialize(s);
-    expect(() => s.withLocksSuspended(() => s.stackNodes(a, group, { id: id('unused') }))).toThrow(
-      expect.objectContaining({ code: 'stack-coalesces-target' }),
-    );
-    expect(serialize(s)).toEqual(before);
+    s.withLocksSuspended(() => s.stackNodes(a, group, { id: id('unused') }));
 
-    s.stackNodes(a, group, { id: id('unused') });
     expect(order(s, stack)).toEqual([a]);
     expect(s.truth.getNode(group)).toBeUndefined();
   });
