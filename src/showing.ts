@@ -533,7 +533,9 @@ export function chosenChild(
   if (!leavesOut) return undefined;
   if (drawn.length <= 1) return drawn[0];
   // A wrapper can draw some children outside the arrangement that chooses.
-  const members = arrangementOf(view, parent)?.members(view.getChildren(parent.id));
+  const members = arrangementOf(view, parent)?.members(
+    view.getChildren(parent.id).filter((child) => view.stateOf(child.lifecycle) === 'visible'),
+  );
   const chosen = members ? drawn.filter((id) => members.has(id)) : drawn;
   return chosen.length === 1 ? chosen[0] : undefined;
 }

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Assigned-page tab selection and fallback use the pages each host actually draws.
+
 - Arrow fallback skips stale positions. Focus cycling uses document order while any participating pane has stale geometry.
 
 - Seeding measurements on a detached host preserves the active headless renderer’s measurements.

@@ -18,6 +18,7 @@ import {
   containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
+  layoutAdmissions,
   reachesLayout,
 } from './strategy-visibility.js';
 
@@ -216,17 +217,28 @@ export function arrangementOf(
   /** Whether the named view hands this child to its layout, or any view does where none is named. */
   const admits = (child: Node): boolean =>
     host ? includeChild?.(child) !== false : reachesLayout(view.store, node, child);
+  const arrangedByViews = (children: readonly Node[], force?: Node): LayoutItem[][] => {
+    const admissions = host ? [admits] : layoutAdmissions(view.store, node);
+    const candidates = admissions.map((include) => children.filter(include).map(nodeToLayoutItem));
+    // A proposed arrival may have no host admitting it yet. Ask whether the wrapper
+    // could tile it in the prospective order without making it a peer in other views.
+    if (force && !candidates.some((group) => group.some(({ id }) => id === force.id))) {
+      const item = nodeToLayoutItem(force);
+      if (candidates.length === 0) candidates.push([item]);
+      else for (const group of candidates) group.push(item);
+    }
+    return candidates.map(items);
+  };
   /** Whether the arrangement tiles this child, whatever the host filters out. */
   const tiles = (child: Node): boolean => {
     if (!pageScoped) return items([nodeToLayoutItem(child)]).length > 0;
     const siblings = container.childOrder.flatMap((id) => {
       const sibling = id === child.id ? child : view.getNode(id);
-      return sibling?.lifecycle.state === 'visible' && admits(sibling)
-        ? [nodeToLayoutItem(sibling)]
-        : [];
+      return sibling && view.stateOf(sibling.lifecycle) === 'visible' ? [sibling] : [];
     });
-    if (!siblings.some(({ id }) => id === child.id)) siblings.push(nodeToLayoutItem(child));
-    return items(siblings).some(({ id }) => id === child.id);
+    return arrangedByViews(siblings, child).some((group) =>
+      group.some(({ id }) => id === child.id),
+    );
   };
   const takesTab = (child: Node): boolean =>
     tabFilters.length === 0 ||
@@ -298,8 +310,7 @@ export function arrangementOf(
       );
     },
     members(children: readonly Node[]): Set<string> {
-      const candidates = children.filter(admits).map((child) => nodeToLayoutItem(child));
-      return new Set(items(candidates).map(({ id }) => id));
+      return new Set(arrangedByViews(children).flatMap((group) => group.map(({ id }) => id)));
     },
     includes(child: Node): boolean {
       return admits(child) && tiles(child);

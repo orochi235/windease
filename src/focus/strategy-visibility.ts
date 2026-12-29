@@ -185,6 +185,37 @@ export function reachesLayout(store: Store, parent: Node, child: Node): boolean 
   return reached;
 }
 
+/** One admission predicate per drawing view, so a wrapper sees the items that actually reach it. */
+export function layoutAdmissions(store: Store, parent: Node): Array<(child: Node) => boolean> {
+  const drawingHosts = () =>
+    focusHosts(store, parent.id).filter(
+      (host) =>
+        parent.hints?.render === 'flow' ||
+        parent.container === undefined ||
+        host.registry.has(parent.container.strategyId),
+    );
+  const drawing = drawingHosts();
+  if (!attached.get(store)?.get(parent.id)?.size)
+    return [(child) => reachesLayout(store, parent, child)];
+  const recording = capturingTrialInputs(store);
+  if (recording)
+    recordTrialInput(store, () => {
+      const current = drawingHosts();
+      return (
+        current.length === drawing.length && current.every((host, index) => host === drawing[index])
+      );
+    });
+  return drawing.map(({ includeChild }) => (child) => {
+    const includes = includeChild?.(child) !== false;
+    if (recording)
+      recordTrialInput(
+        store,
+        () => (includeChild?.(store.truth.getNode(child.id) ?? child) !== false) === includes,
+      );
+    return includes;
+  });
+}
+
 function passesFilters(store: Store, parent: Node, child: Node): boolean {
   const hosts = attached.get(store)?.get(parent.id);
   if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
