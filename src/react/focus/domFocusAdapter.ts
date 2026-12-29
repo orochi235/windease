@@ -151,10 +151,24 @@ export function isVisibleFocusTarget<T extends Element>(
   wrapper: T | null,
   allowContents = false,
 ): wrapper is T {
-  if (!wrapper || closestInComposedTree(wrapper, WITHHELD_ROOT)) return false;
+  if (!wrapper) return false;
+  const style = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
+  return (
+    style?.visibility !== 'hidden' &&
+    style?.visibility !== 'collapse' &&
+    (allowContents || style?.display !== 'contents') &&
+    renderableBranch(wrapper, false)
+  );
+}
+
+/** Eligibility rules inherited by a branch, even when a descendant overrides visibility. */
+export function canRenderFocusDescendants<T extends Element>(wrapper: T | null): wrapper is T {
+  return wrapper !== null && renderableBranch(wrapper, true);
+}
+
+function renderableBranch(wrapper: Element, descendants: boolean): boolean {
+  if (closestInComposedTree(wrapper, WITHHELD_ROOT)) return false;
   const view = wrapper.ownerDocument.defaultView;
-  const visibility = view?.getComputedStyle(wrapper).visibility;
-  if (visibility === 'hidden' || visibility === 'collapse') return false;
   let child: Element | null = null;
   let escapesInert = false;
   for (let node: Element | null = wrapper; node; node = composedParent(node)) {
@@ -163,8 +177,7 @@ export function isVisibleFocusTarget<T extends Element>(
     if (
       (!escapesInert && node.hasAttribute('inert')) ||
       css?.display === 'none' ||
-      (!allowContents && !child && css?.display === 'contents') ||
-      (child && css?.contentVisibility === 'hidden') ||
+      ((child || descendants) && css?.contentVisibility === 'hidden') ||
       (parent?.shadowRoot && !node.assignedSlot) ||
       (parent?.localName === 'slot' &&
         'assignedNodes' in parent &&

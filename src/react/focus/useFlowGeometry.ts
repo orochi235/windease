@@ -9,7 +9,7 @@ import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
-import { walkPaneTree } from './pane-tree.js';
+import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
 import { placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
@@ -111,7 +111,8 @@ export function useFlowGeometry(
     const visible = new Set<NodeId>();
     for (const { id, element } of flowPaneElements(store, nodeId, el)) {
       if (!isVisibleFocusTarget(element)) {
-        hidden.add(id);
+        if (drawsPaneDescendant(element, store, id)) visible.add(id);
+        else hidden.add(id);
         continue;
       }
       visible.add(id);

@@ -1,3 +1,6 @@
+import type { Store } from '../../index.js';
+import { canRenderFocusDescendants, isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
+
 /** Walk rendered children first, then the light children and fallback they leave out. */
 export function walkPaneTree(
   root: Element,
@@ -24,4 +27,25 @@ export function walkPaneTree(
     for (const child of elements) if (!visit(child)) descend(child);
   };
   descend(root);
+}
+
+
+/** A boxless group participates in navigation when it draws a pane of its own. */
+export function drawsPaneDescendant(
+  root: Element,
+  store: Store,
+  id: string,
+  boundaries?: Set<Node>,
+): boolean {
+  if (!canRenderFocusDescendants(root)) return false;
+  let draws = false;
+  walkPaneTree(root, (element) => {
+    if (draws) return true;
+    const marker = element.getAttribute('data-node');
+    if (marker === null || marker === id) return false;
+    if (!isRenderedFor(store, element)) return true;
+    draws = isVisibleFocusTarget(element);
+    return draws;
+  }, boundaries);
+  return draws;
 }

@@ -43,7 +43,7 @@ import { findInDomScope, isRenderedFor, isVisibleFocusTarget } from './domFocusA
 import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner } from './geometry-owner.js';
-import { walkPaneTree } from './pane-tree.js';
+import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
 import { placementScroll, placementSlotBox, type StickyDirection } from './placement-scroll.js';
 import {
   GeometryConcealed,
@@ -107,7 +107,7 @@ type VisibleSlot = {
   y: number;
   sticky?: { direction: StickyDirection; box: ScreenRect };
 };
-type SlotGeometry = { hidden: true } | VisibleSlot;
+type SlotGeometry = { hidden: true } | { boxless: true } | VisibleSlot;
 
 /** An intervening scroller can move a slot without changing its strategy rect. */
 function scrolledSlots(
@@ -134,8 +134,10 @@ function scrolledSlots(
             boundaries,
           )
         : null;
-      if (!isVisibleFocusTarget(pane ?? el, true)) {
-        offsets.set(id, { hidden: true });
+      if (!isVisibleFocusTarget(pane ?? el)) {
+        offsets.set(id, drawsPaneDescendant(pane ?? el, store, id, boundaries)
+          ? { boxless: true }
+          : { hidden: true });
         return true;
       }
       const { x, y, sticky } = placementScroll(el, shell, layoutScroller);
@@ -368,9 +370,12 @@ export function usePublishGeometry(
       const measured = frame?.box;
       let changed = false;
       const previousOwner = registry.owners.get(nodeId);
-      const rendered = isVisibleFocusTarget(el, true) && el.isConnected;
+      const ownBox = isVisibleFocusTarget(el);
       const scroller = bindingElement(scrollRef);
       const shadowRoots = new Set<Node>();
+      const rendered = !!el?.isConnected && (
+        ownBox || drawsPaneDescendant(el, store, nodeId, shadowRoots)
+      );
       const slots =
         rendered && el
           ? scrolledSlots(
@@ -392,6 +397,7 @@ export function usePublishGeometry(
             hidden.push(id);
             continue;
           }
+          if (slot && 'boxless' in slot) continue;
           shown.set(key, { placed, slot });
         }
       }
@@ -428,6 +434,7 @@ export function usePublishGeometry(
       if (owns && drawn) registry.frames.set(nodeId, drawn);
       if (
         publishesRoot &&
+        ownBox &&
         measured &&
         owns &&
         (layout.mode !== 'flow' || (measured.w > 0 && measured.h > 0))

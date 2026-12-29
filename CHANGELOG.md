@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Geometry can navigate visible children of boxless groups and of shells with overridden CSS visibility.
+
 - Releasing a zoom footprint preserves newly authored longhands when restoring a variable shorthand.
 
 - Zoom footprints keep consumer transitions active for unrelated properties and release superseded transition overrides during zoom.
