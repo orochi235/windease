@@ -276,7 +276,9 @@ export function useGeometrySource(): GeometrySource {
         const parent = view.getNode(id)?.membership?.parentId;
         if (parent === undefined) return undefined;
         const frames = exclusionFrames.get(registry)?.get(parent)?.get(id);
-        return frames?.some((source) => describesChild(source, view, id, true));
+        return frames?.length
+          ? frames.some((source) => describesChild(source, view, id, true))
+          : undefined;
       },
     }),
     [registry, store],

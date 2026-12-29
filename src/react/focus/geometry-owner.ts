@@ -7,6 +7,8 @@ import type {
   GeometryShare,
 } from './useGeometrySource.js';
 
+const NO_FRAMES = new Map<NodeId, readonly DrawnFrame[]>();
+
 /** Keep the preferred view and the other eligible sources for its panes. */
 export function updateGeometryViews(
   registry: GeometryRegistry,
@@ -66,14 +68,22 @@ export function createGeometryOwner(
     return excludes ? 1 : 0;
   };
 
-  const exclusions = (): NodeId[] => {
-    const ids = new Set<NodeId>();
-    for (const { unplaced } of shares.values()) for (const id of unplaced ?? []) ids.add(id);
-    if (ids.size === 0) return [];
-    for (const { drawn } of shares.values()) {
-      for (const id of ids) if (drawn.has(id)) ids.delete(id);
+  const exclusions = () => {
+    let frames: Map<NodeId, DrawnFrame[]> | undefined;
+    for (const { unplaced, frame } of shares.values()) {
+      if (!unplaced?.length) continue;
+      frames ??= new Map();
+      for (const id of unplaced) {
+        const sources = frames.get(id);
+        if (!sources) frames.set(id, frame ? [frame] : []);
+        else if (frame) sources.push(frame);
+      }
     }
-    return [...ids];
+    if (!frames) return;
+    for (const { drawn } of shares.values()) {
+      for (const id of frames.keys()) if (drawn.has(id)) frames.delete(id);
+    }
+    return frames;
   };
 
   const draws = (id: string) => {
@@ -116,24 +126,19 @@ export function createGeometryOwner(
       if (!registry) return false;
       const live = registry.unplaced.get(nodeId);
       const owns = owner.owns();
-      const next = owns
-        ? exclusions().filter((id) => {
-            for (const candidate of registry.views.get(nodeId) ?? []) {
-              if (candidate !== owner && candidate.draws(id) && candidate.available()) return false;
-            }
-            return true;
-          })
-        : [];
-      if (next.length > 0) {
-        const frames = new Map<NodeId, DrawnFrame[]>();
-        for (const id of next) {
-          for (const share of shares.values()) {
-            if (!share.frame || !share.unplaced?.includes(id)) continue;
-            const sources = frames.get(id);
-            if (sources) sources.push(share.frame);
-            else frames.set(id, [share.frame]);
+      const frames = owns ? exclusions() : undefined;
+      const views = registry.views.get(nodeId);
+      if (frames && views && views.size > 1) {
+        for (const id of frames.keys()) {
+          for (const candidate of views) {
+            if (candidate === owner || !candidate.draws(id) || !candidate.available()) continue;
+            frames.delete(id);
+            break;
           }
         }
+      }
+      if (frames?.size) {
+        const next = [...frames.keys()];
         const changed = registry.frameExclusions(nodeId, frames);
         if (
           live &&
@@ -150,7 +155,7 @@ export function createGeometryOwner(
       written = undefined;
       if (withdraws) {
         registry.unplaced.delete(nodeId);
-        registry.frameExclusions(nodeId, new Map());
+        registry.frameExclusions(nodeId, NO_FRAMES);
       }
       return withdraws;
     },

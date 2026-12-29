@@ -43,7 +43,7 @@ it('keeps authored transitions for color while holding footprint properties with
   expect(box.style.transitionTimingFunction).toMatch(
     /^cubic-bezier\(0, 0, 0.5, 1\), cubic-bezier\(0, 0, 0.5, 1\), ease/,
   );
-  for (const property of ['width, opacity', 'width, color', 'width, background-color']) {
+  for (const property of ['width, opacity', 'margin, color', 'width, background-color']) {
     await act(async () => {
       box.style.transitionProperty = property;
     });

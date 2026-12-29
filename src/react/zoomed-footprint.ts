@@ -24,6 +24,7 @@ const FOOTPRINT_PROPERTIES = [
   'flex-shrink',
   'flex-basis',
 ];
+const FOOTPRINT_TRANSITION = /^(?:all|margin(?:-.+)?|flex(?:-(?:grow|shrink|basis))?|width|height|inline-size|block-size)$/;
 const HELD_PROPERTIES = FOOTPRINT_PROPERTIES.join(', ');
 
 /**
@@ -274,7 +275,7 @@ class Footprint {
     const duration = listItems(own.transitionDuration ?? '');
     if (!duration.some((time) => px(time) > 0)) return;
     const properties = listItems(own.transitionProperty || 'all');
-    if (!properties.some((name) => name === 'all' || FOOTPRINT_PROPERTIES.includes(name))) return;
+    if (!properties.some((name) => FOOTPRINT_TRANSITION.test(name))) return;
     const append = (values: string[], fallback: string, held: string) =>
       [
         ...properties.map((_, index) => values[index % values.length] ?? fallback),
