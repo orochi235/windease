@@ -894,13 +894,14 @@ export function dispatchWorkspaceSeam(
     return;
   }
   if (permits) {
-    const { before, after } = g.seam;
+    const { before, after, axis } = g.seam;
+    const target = sizedOf(g.seam);
     const prior = [read.getNode(before)?.lifecycle, read.getNode(after)?.lifecycle];
     if (!permits(seamAffordance(input, g, read))) return;
     if (read.getNode(before)?.lifecycle !== prior[0] || read.getNode(after)?.lifecycle !== prior[1])
       return;
     g = liveResizeSeam(input, event.affordanceId, read);
-    if (!g) return;
+    if (!g || g.seam.axis !== axis || sizedOf(g.seam) !== target) return;
   }
   const { seam } = g;
   const endpoint = (event as EndpointResize)[RESIZE_ENDPOINT];

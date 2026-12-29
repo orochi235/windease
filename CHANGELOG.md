@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Revalidate the approved resize dimension after a workspace guard.
+
 - Keep live option edits when a declaration moves into its applied scope.
 
 - Preserve distinct live wrapper options when flattening configs.

@@ -916,6 +916,39 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it.each(['target', 'axis'])('refuses a write when the guard changes the seam %s', (change) => {
+    const store = build();
+    const seams = [SIDE_SEAM];
+    const workspace = input(store, {
+      seams,
+      rects: new Map([
+        [SIDE, rect(0, 0, 200, 200)],
+        [MAIN, rect(200, 0, 200, 200)],
+      ]),
+    });
+    if (change === 'axis') workspace.rects = new Map(RECTS);
+    const written = new Set<NodeId>();
+    const handle = arrangeWorkspace(workspace).affordances[0];
+    dispatchWorkspaceSeam(
+      workspace,
+      drag(handle?.id ?? 'workspace-seam-side-main', 30, 30),
+      written,
+      (live) => {
+        expect(live).toBeDefined();
+        seams[0] = { ...SIDE_SEAM, sizes: 'after' };
+        if (change === 'axis') {
+          seams[0] = { ...SIDE_SEAM, axis: 'y' };
+          workspace.rects = new Map([
+            [SIDE, rect(0, 0, 200, 200)],
+            [MAIN, rect(0, 200, 200, 200)],
+          ]);
+        }
+        return true;
+      },
+    );
+    expect(written.size).toBe(0);
+  });
+
   it('leaves one flexible center’s minimum available across two unmeasured sidebar writes', () => {
     const store = build({ main: { minSize: { w: 200, h: 0 } } });
     const workspace = input(store, {
