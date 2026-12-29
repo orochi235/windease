@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- A pane wrapper that delegates focus into its shadow tree keeps the model selection that requested its focus.
+
 - Keyboard hides report restored sizes for panes held by earlier resize steps.
 
 - Repeated keyboard resize proposals declined by a placement owner reuse their history entries.

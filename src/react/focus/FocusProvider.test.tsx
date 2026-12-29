@@ -1590,6 +1590,34 @@ it('excludes scroll above a viewport-fixed placement frame', () => {
   }
 });
 
+it('keeps model focus on a wrapper that delegates focus into a nested pane', async () => {
+  const store = makeStore();
+  const a = asNodeId('a');
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+      <FocusProvider>
+        <div data-node="a" data-testid="delegating" tabIndex={-1} />
+      </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const wrapper = getByTestId('delegating');
+  const shadow = wrapper.attachShadow({ mode: 'open' });
+  Object.defineProperty(shadow, 'delegatesFocus', { value: true });
+  const child = shadow.appendChild(document.createElement('div'));
+  child.dataset.node = 'b';
+  const editor = child.appendChild(document.createElement('input'));
+  const focus = vi.spyOn(wrapper, 'focus').mockImplementation(() => editor.focus());
+  try {
+    await act(async () => store.focusNode(a));
+    expect(shadow.activeElement).toBe(editor);
+    expect(store.truth.focusedId).toBe(a);
+  } finally {
+    focus.mockRestore();
+  }
+});
+
 it('adopts an app redirect during model-to-DOM focus presentation', async () => {
   const store = makeStore();
   const aId = asNodeId('a');

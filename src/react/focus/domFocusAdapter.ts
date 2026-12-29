@@ -213,6 +213,13 @@ export function activeElementFor(root: HTMLElement): Element | null {
   return active;
 }
 
+/** Whether the wrapping element delegated its focus into its open shadow tree. */
+export function delegatesFocusTo(wrapper: Element, target: Element | null): boolean {
+  const shadow = wrapper.shadowRoot;
+  const active = shadow?.delegatesFocus ? shadow.activeElement : null;
+  return active !== null && target !== null && composedContains(active, target);
+}
+
 /** Focus inside nonfocusable nested panes belongs to its focusable ancestor. */
 export function focusOwner(
   root: HTMLElement,
@@ -271,7 +278,8 @@ export function createDomFocusAdapter({
         return;
       }
       const wrapper = wrapperOf(el, id);
-      if (!wrapper || focusOwner(el, active, canFocus) === id) return;
+      if (!wrapper || delegatesFocusTo(wrapper, active) || focusOwner(el, active, canFocus) === id)
+        return;
       const prior = applying.current;
       const priorTarget = applyingTarget?.current ?? null;
       applying.current = true;

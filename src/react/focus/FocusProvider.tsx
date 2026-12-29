@@ -35,6 +35,7 @@ import {
   bindFocusRoot,
   closestInComposedTree,
   createDomFocusAdapter,
+  delegatesFocusTo,
   findInFocusScope,
   focusOwner,
   focusWrapper,
@@ -240,8 +241,13 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }
     };
     const focusFrom = (initial: Element | null) => {
-      if (initial === applyingTarget.current || closestInComposedTree(initial, WITHHELD_ROOT))
+      const target = applyingTarget.current;
+      if (initial === target || closestInComposedTree(initial, WITHHELD_ROOT)) return;
+      if (target && delegatesFocusTo(target, initial)) {
+        // Only the first delegated focusin is ours. An application may redirect it again.
+        applyingTarget.current = null;
         return;
+      }
       const id = focusOwner(el, initial, (candidate) => store.truth.canFocus(candidate));
       if (id !== null && store.truth.focusedId !== id && isFocusable(store.truth, id))
         store.focusNode(id);
@@ -419,9 +425,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       presentation.current = null;
       return;
     }
-    if (inFocusScope(root, pendingBlur.current) || !visibleFocusWrapper(root, request.id)) return;
+    const wrapper = visibleFocusWrapper(root, request.id);
+    if (inFocusScope(root, pendingBlur.current) || !wrapper) return;
     adapter.present(request.id);
-    if (focusOwner(root, activeElementFor(root), (id) => store.truth.canFocus(id)) === request.id) {
+    const active = activeElementFor(root);
+    if (delegatesFocusTo(wrapper, active) ||
+      focusOwner(root, active, (id) => store.truth.canFocus(id)) === request.id) {
       presentation.current = null;
     }
   }, [store, adapter]);
