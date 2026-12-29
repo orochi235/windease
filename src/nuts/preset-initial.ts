@@ -32,6 +32,7 @@ export function createPresetNode(
   node: PresetNode,
   parentId: string | undefined,
   placement?: Record<string, unknown>,
+  state?: unknown,
 ) {
   return createNode({
     id: asNodeId(node.id),
@@ -42,6 +43,7 @@ export function createPresetNode(
     container: node.strategy
       ? {
           strategyId: node.strategy,
+          state,
           config: node.config ?? {},
           allowsPinning: node.allowsPinning,
           autoUnsplit: node.autoUnsplit,
@@ -82,7 +84,8 @@ export function assertPresetPins(presetId: string, node: PresetNode): void {
 /**
  * How a preset reaches its store. `'forced'` is `presetToStore`, which pins
  * children and sets state past their container's arrange lock. `'declared'` is
- * JSX, whose pins and state that lock holds off.
+ * JSX, where the starting state is installed at construction and the lock
+ * holds off pins and later state writes.
  */
 export type PresetLoad = 'forced' | 'declared';
 
@@ -183,7 +186,7 @@ export function loadPresetNodes(
       if (pinned === true) implicitPins.push(id);
       else if (typeof pinned === 'number') explicitPins.push({ id, at: pinned });
     }
-    return createPresetNode(node, parentId, placement);
+    return createPresetNode(node, parentId, placement, load === 'declared' ? node.state : undefined);
   });
   const lifecycles = new Map(built.map(({ id, lifecycle }) => [id, lifecycle]));
   const installations = new Map<NodeId, ReturnType<typeof strategyInstallation>>();

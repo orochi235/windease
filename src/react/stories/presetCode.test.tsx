@@ -250,7 +250,7 @@ describe('initial focus on a declared preset', () => {
     ...(initialFocus === undefined ? {} : { data: { initialFocus } }),
   });
 
-  it('gives a collapse policy only the state an arrange lock lets through', () => {
+  it('gives a collapse policy starting state even with an arrange lock', () => {
     const preset = (arrange: boolean) =>
       focusing(
         {
@@ -276,9 +276,15 @@ describe('initial focus on a declared preset', () => {
     const locked = newStore();
     const heard: string[] = [];
     locked.events.on('node.registered', ({ id }) => heard.push(id));
-    expect(() => load(preset(true), locked)).toThrow('root shows tools instead of editor');
-    expect(locked.truth.nodes.size).toBe(0);
-    expect(heard).toEqual([]);
+    load(preset(true), locked);
+    expect(locked.focusedId).toBe('editor');
+    expect(heard).toContain('editor');
+    const refused = new Store();
+    const refusedEvents: string[] = [];
+    refused.events.on('node.registered', ({ id }) => refusedEvents.push(id));
+    expect(() => load(preset(true), refused)).toThrow('root shows tools instead of editor');
+    expect(refused.truth.nodes.size).toBe(0);
+    expect(refusedEvents).toEqual([]);
     const open = newStore();
     load(preset(false), open);
     expect(open.focusedId).toBe('editor');
