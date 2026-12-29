@@ -1278,7 +1278,7 @@ describe('strict splitInto', () => {
     );
     expect(err).toMatchObject({ code: 'no-space', id: 'b', axis: 'x', needed: 160 });
     expect(order(s, id('z'))).toEqual(before);
-    expect(s.getNode(id('g'))).toBeUndefined();
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
   it('splits when they fit, counting the gap from its config', () => {
@@ -2522,3 +2522,32 @@ it.each([false, true])('wraps beside measured content, handed sizes=%s', (handed
   expect(host.layout().placements.get(id('g'))?.w).toBe(80);
   host.destroy();
 });
+
+it.each(['split', 'splitInto'] as const)(
+  'rolls back %s when a depart hook moves the target',
+  (operation) => {
+    const s = seeded({ axis: 'x', fill: true });
+    s.registerNode(
+      createNode({ id: id('elsewhere'), container: { strategyId: 'strip', config: {} } }),
+    );
+    s.setContainerState(id('z'), {});
+    const strategy = {
+      ...stripStrategy,
+      depart: (leaving: string, state: unknown) => {
+        if (leaving === id('b')) s.moveNode(id('b'), id('elsewhere'));
+        return state;
+      },
+    };
+    const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+    const strict = { size: { w: 300, h: 300 } };
+    const error = catchIt(() => {
+      if (operation === 'split')
+        s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
+      else s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end', strict });
+    });
+    expect(error).toMatchObject({ code: 'no-space', unit: 'panes' });
+    expect(order(s, id('z'))).toEqual(['a', 'b']);
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
+    host.destroy();
+  },
+);

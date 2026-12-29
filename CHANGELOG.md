@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Strict wraps and splitInto roll back when a strategy hook moves or removes a pane from its intended container.
+
 - Strict wraps and flattens at the renderer’s viewport use mounted content measurements when the caller supplies none.
 
 - Strict two-axis splits check each column with its own capacity and layout options.

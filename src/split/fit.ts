@@ -298,6 +298,22 @@ function assertReplacementDrawn(
   assertDrawn(store, id, operation, store.truth.getParent(replacement)?.id, [replacement], axis);
 }
 
+/** Hooks can move or remove a pane before the finished split is measured. */
+function assertSplitPanes(
+  store: Store,
+  id: NodeId,
+  operation: string,
+  parentId: NodeId,
+  panes: readonly NodeId[],
+  axis: 'x' | 'y',
+): void {
+  const available = panes.filter((pane) => store.truth.getParent(pane)?.id === parentId).length;
+  if (available < panes.length) {
+    refuse(id, operation, { axis, needed: panes.length, available, unit: 'panes' });
+  }
+  assertDrawn(store, id, operation, parentId, panes, axis);
+}
+
 /** What a strict split is judged against, read before it changes anything. */
 export interface StrictBefore {
   limits: StrictLimits;
@@ -355,23 +371,30 @@ export function assertSplitFits(
     both: mode === 'reconfigure' ? 'x' : 'y',
     grid: undefined,
   } as const;
-  assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits);
   const groupId = input.direction === 'both' ? input.groupIds[0] : input.groupId;
   const axis = input.direction === 'y' ? 'y' : 'x';
   if (mode === 'wrap') {
     assertReplacementDrawn(store, id, 'split', groupId!, axis, strict, before.targetDrawn);
-  } else if (mode === 'reconfigure') {
-    const made = input.direction === 'both' ? input.groupIds.slice(1) : input.newIds;
-    assertDrawn(store, id, 'split', id, made, axis);
   }
   if (input.direction === 'both') {
     const [wrapper, ...columnIds] = input.groupIds;
     const outerId = mode === 'reconfigure' ? id : wrapper!;
+    assertSplitPanes(store, id, 'split', outerId, columnIds, axis);
+    const panes = mode === 'wrap' ? [id, ...input.newIds] : input.newIds;
+    const rows = input.into[1];
+    for (const [i, columnId] of columnIds.entries()) {
+      assertSplitPanes(store, id, 'split', columnId, panes.slice(i * rows, (i + 1) * rows), 'y');
+    }
+    assertCapsAllow(store, id, 'split', capAxis.both, strict, limits);
     short = columnsPlacementShortfall(store, id, outerId, columnIds, strict, limits);
   } else if (mode === 'flatten') {
+    assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits);
     short = flattenShortfall(store, id, input.direction as 'x' | 'y', input.newIds, strict, before);
   } else {
     const parentId = mode === 'reconfigure' ? id : input.groupId!;
+    const panes = mode === 'wrap' ? [id, ...input.newIds] : input.newIds;
+    assertSplitPanes(store, id, 'split', parentId, panes, axis);
+    assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits);
     const options = optionsOf(store, parentId);
     const items = shownChildren(store, parentId).map((child) =>
       strictPane(store, child, strict, limits),
@@ -496,7 +519,20 @@ export function assertSplitIntoFits(
   strict: SplitStrict,
   limits: StrictLimits,
   wasDrawn: boolean | undefined,
+  sourceId: NodeId,
+  sourceWrapperId: NodeId | undefined,
 ): void {
+  assertSplitPanes(
+    store,
+    ontoId,
+    'splitInto',
+    wrapperId,
+    [ontoId, sourceWrapperId ?? sourceId],
+    axis,
+  );
+  if (sourceWrapperId !== undefined) {
+    assertSplitPanes(store, ontoId, 'splitInto', sourceWrapperId, [sourceId], axis);
+  }
   assertCapsAllow(store, ontoId, 'splitInto', axis, strict, limits);
   assertReplacementDrawn(store, ontoId, 'splitInto', wrapperId, axis, strict, wasDrawn);
   const resolved = resolveSplitLayout(store, store.truth.getNode(wrapperId)!, stripStrategy);
@@ -507,10 +543,9 @@ export function assertSplitIntoFits(
     return;
   }
   const options = optionsOf(store, wrapperId);
-  const panes = [...limits.keys()]
-    .map((id) => store.truth.getNode(id)!)
-    .filter((node) => node.lifecycle.state === 'visible')
-    .map((node) => strictPane(store, node, strict, limits));
+  const panes = shownChildren(store, wrapperId).map((node) =>
+    strictPane(store, node, strict, limits),
+  );
   assertStripCapacity(ontoId, 'splitInto', options, panes.length, axis);
   const short = strictStripShortfall(panes, strict.size, options);
   if (short) refuse(ontoId, 'splitInto', short);
