@@ -1,0 +1,454 @@
+{
+ "run": 539,
+ "areas": [
+  {
+   "area": "focus_1",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "32c41288a38879e4341648a071c3bb62d803f3cb",
+     "defects": [
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.test.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/store/move/order.ts",
+        "src/store/events.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.test.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts",
+        "src/store/move/reorder.ts",
+        "src/store/move/order.ts",
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts",
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": true,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] scour — Departing siblings distort reorder comparisons | fixed ed8c09cb",
+       "sha": "ed8c09cb"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] scour — Pinned-slot compaction announces a sibling’s departure | fixed ed8c09cb",
+       "sha": "ed8c09cb"
+      },
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] scour — Arrivals before focus are omitted from move announcements | fixed a7806014",
+       "sha": "a7806014"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] scour — Replacement panes inherit reorder announcements | fixed d285235f",
+       "sha": "d285235f"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] scour — Roving focus can stay inside an unreachable branch | fixed 70e0ec87",
+       "sha": "70e0ec87"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] scour — Stale zero-width geometry blocks navigation to an open pane | fixed c1820784",
+       "sha": "c1820784"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] scour — Strategy navigation rejects an open pane awaiting measurement | fixed c1820784",
+       "sha": "c1820784"
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] scour — Stale geometry ranks navigation targets | fixed bd7df31f. Cycling falls back to document order. Is one additional currency check per spatial candidate acceptable?",
+       "sha": "bd7df31f"
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "[D160] scour — Announcements without geometry omit drag-open panes | fixed 250cd080",
+       "sha": "250cd080"
+      },
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "[D168] scour — Round-trip moves suppress a net reorder | fixed 9d23c694",
+       "sha": "9d23c694"
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] scour — Overlapping events announce the same position twice | fixed 9d23c694",
+       "sha": "9d23c694"
+      },
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "[D161] scour — Assigned-page fallback pools children across hosts | fixed bf2a1341. Is one projection per drawing host acceptable for assigned pages?",
+       "sha": "bf2a1341"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] scour — Hidden panes affect assigned-page tab selection | fixed bf2a1341",
+       "sha": "bf2a1341"
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] scour — Reorder announcements count arrivals marked unplaced | fixed 895b7621",
+       "sha": "895b7621"
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "[D159] scour — Floating wrappers block desktop icon raises | fixed fbf893de. Is evaluating the inner wrapper filters for icon peers during a raise acceptable?",
+       "sha": "fbf893de"
+      }
+     ],
+     "commits": 23,
+     "branch": "scour539-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 275,
+       "total": 275
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.2643357241379312,
+     "minutes": 11.415560344827586
+    }
+   ]
+  },
+  {
+   "area": "focus_2",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "32c41288a38879e4341648a071c3bb62d803f3cb",
+     "defects": [
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts",
+        "src/focus/announcer.ts",
+        "src/store/events.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/tear/hosts.ts",
+        "src/container-host/inputs.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] scour — A throwing ancestor subscriber can strand a nested host | fixed 5e43fdf5",
+       "sha": "5e43fdf5"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] scour — Last-host teardown leaves stale occupancy | fixed f0ff0a3a",
+       "sha": "f0ff0a3a"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] scour — Last-host teardown leaves stale size limits | fixed f0ff0a3a",
+       "sha": "f0ff0a3a"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] scour — Headless redraws leave stale enclosing limits | fixed f0ff0a3a. Is rechecking dependent cached layouts after a successful draw acceptable?",
+       "sha": "f0ff0a3a"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] scour — A failed headless draw publishes an intermediate layout | fixed f0ff0a3a",
+       "sha": "f0ff0a3a"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] scour — Caller mutations alter remembered measurements | fixed 0ffcb82e. Is copying one `Size` per recorded measurement acceptable?",
+       "sha": "0ffcb82e"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] scour — Remembered drag methods lose their receiver | fixed 0ffcb82e",
+       "sha": "0ffcb82e"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] scour — Move announcements miss peers revealed by a reorder | fixed 263fac99",
+       "sha": "263fac99"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] scour — Move announcements miss peers revealed by hides | fixed 263fac99",
+       "sha": "263fac99"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] scour — Old geometry silences moves into a newly freed slot | fixed 263fac99",
+       "sha": "263fac99"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] scour — Old geometry silences moves into a branch revealed by a strategy switch | fixed 263fac99",
+       "sha": "263fac99"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] scour — Stale collapse geometry omits a reopened group | fixed 263fac99",
+       "sha": "263fac99"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] scour — A redraw erases the layout retired by a strategy change | fixed 428c6e74",
+       "sha": "428c6e74"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] scour — Detached host measurements erase headless measurements | fixed cac26154",
+       "sha": "cac26154"
+      }
+     ],
+     "commits": 23,
+     "branch": "scour539-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 275,
+       "total": 275
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.180046675862069,
+     "minutes": 10.654522988505745
+    }
+   ]
+  }
+ ],
+ "commit": "32c41288a38879e4341648a071c3bb62d803f3cb",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T17:14:44.837Z"
+}
