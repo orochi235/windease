@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Split previews fall back when a strategy omits a required pane or split slot from its placements.
+
 - A wrapped incoming pane no longer changes the incumbent’s measured slot based on the split edge.
 
 - Preview seams are checked against the current live pane arrangement after a collapse change.

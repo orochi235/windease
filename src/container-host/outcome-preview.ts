@@ -13,6 +13,7 @@ import {
 import type {
   Affordance,
   HostPreview,
+  LayoutItem,
   LayoutResult,
   LayoutStrategy,
   Overflow,
@@ -52,6 +53,7 @@ export function layoutOutcome(
   tree: StoreView,
   parentId: NodeId,
   { viewport, registry, natural, includeChild, drag, pointer, preview }: OutcomeLayoutInputs,
+  inspect?: (items: readonly LayoutItem[], result: LayoutResult<NodeId, unknown>) => void,
 ): LayoutResult<NodeId, unknown> {
   const container = tree.getNode(parentId)?.container;
   const strategy = container && registry.get(container.strategyId);
@@ -76,6 +78,7 @@ export function layoutOutcome(
     ctx,
     localPreview ? preview : undefined,
   );
+  inspect?.(items, result);
   if (!localPreview && result.isPreview !== undefined) {
     const { isPreview: _, ...layout } = result;
     return layout;
@@ -281,12 +284,6 @@ export function previewLayout(
     if (wrapper) borrow(wrapper);
   }
   const measured = seeded ?? natural;
-  const result = layoutOutcome(tree, parentId, {
-    ...inputs,
-    ...(measured ? { natural: measured } : {}),
-    ...(includeChild ? { includeChild } : {}),
-  });
-  if (result.isPreview === false) return undefined;
   const arrangement = (id: NodeId) => {
     const node = tree.getNode(id);
     const container = node?.container;
@@ -297,9 +294,21 @@ export function previewLayout(
     );
   };
   const isRowWrapper = (id: NodeId) => created(id) && arrangement(id) === 'row';
-  const withholdsSplit = (id: NodeId, layout: LayoutResult<NodeId, unknown>) =>
-    arrangement(id) !== 'stack' && layout.unplaced?.some(isRowWrapper);
-  if (withholdsSplit(parentId, result)) return undefined;
+  let dropsChild = false;
+  const inspectPlacements = (id: NodeId, rowWrapper: boolean) =>
+    (items: readonly LayoutItem[], layout: LayoutResult<NodeId, unknown>) => {
+      if (layout.placements.size >= items.length) return;
+      if (rowWrapper || (arrangement(id) !== 'stack' && items.some(
+        (item) => !layout.placements.has(item.id as NodeId) && isRowWrapper(item.id as NodeId),
+      ))) dropsChild = true;
+    };
+  const result = layoutOutcome(tree, parentId, {
+    ...inputs,
+    ...(measured ? { natural: measured } : {}),
+    ...(includeChild ? { includeChild } : {}),
+  }, inspectPlacements(parentId, false));
+  if (result.isPreview === false) return undefined;
+  if (dropsChild) return undefined;
   const placements = new Map<NodeId, PlacedRect>();
   const channels = new Map<NodeId, Record<string, number>>();
   const channelRects = new Map<string, RectChannelKeys>();
@@ -325,7 +334,6 @@ export function previewLayout(
     grow('top', -edges.top);
   };
   let showsSplit = false;
-  let dropsChild = false;
   interface Frame {
     layout: LayoutResult<NodeId, unknown>;
     id: NodeId;
@@ -337,15 +345,15 @@ export function previewLayout(
     const { id, offset } = frame;
     const rect = { ...frame.rect, x: frame.rect.x + offset.x, y: frame.rect.y + offset.y };
     if (created(id)) {
-      const inner = layoutOutcome(tree, id, createdContainerInputs(inputs, rect, measured));
+      const rowWrapper = isRowWrapper(id);
+      const inner = layoutOutcome(
+        tree, id, createdContainerInputs(inputs, rect, measured), inspectPlacements(id, rowWrapper),
+      );
       declareChannelRects(inner);
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       isPreview = inner.isPreview ?? isPreview;
-      if (isRowWrapper(id)) {
-        showsSplit = true;
-        if (inner.unplaced?.length) dropsChild = true;
-      }
-      if (inner.isPreview === false || withholdsSplit(id, inner)) dropsChild = true;
+      showsSplit ||= rowWrapper;
+      if (inner.isPreview === false) dropsChild = true;
       if (inner.overflow) {
         const { w, h, left = 0, top = 0 } = inner.overflow;
         // An edge the group's own content stays within reaches no further than its panes.
