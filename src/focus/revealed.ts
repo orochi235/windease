@@ -103,7 +103,7 @@ export function undrawnGeometry(
 ): GeometrySource {
   // All panes in a branch share the same old tree and parent layout comparisons.
   const drawn = new DrawnView(store, changes);
-  const { strategies: earlierStrategies } = changes;
+  const { strategies: retiredLayouts } = changes;
   const affected = new Set<NodeId>();
   for (const [id] of changes.records) {
     for (const view of [drawn, store.truth]) {
@@ -121,7 +121,7 @@ export function undrawnGeometry(
         before?.container &&
         childrenShowing(drawn, before, {
           order: before.container.childOrder,
-          retired: earlierStrategies.get(parent.id)?.layout,
+          retired: retiredLayouts.get(parent.id)?.layout,
           navigation,
         });
       const now = childrenShowing(store.truth, parent, { navigation });
