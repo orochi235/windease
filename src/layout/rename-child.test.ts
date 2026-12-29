@@ -162,3 +162,19 @@ describe('renameChild, floating positions', () => {
     expect(r?.state).toMatchObject({ at: { g: { fill: 'w' } } });
   });
 });
+
+it.each([false, true])('renames zoom using the outgoing child’s assigned page (nested: %s)', (nestedPage) => {
+  const page = pageStrategy(stripStrategy);
+  const strategy = (nestedPage ? pageStrategy(page) : page) as Any;
+  const items: LayoutItem[] = [
+    { id: 'front', placement: { page: 0 } },
+    { id: 'a', placement: { page: 1 }, collapse: { extent: 24 } },
+    { id: 'b', placement: { page: 1 } },
+  ];
+  const config = (zoom: string) => nestedPage ? nested(nested({ zoom })) : nested({ zoom });
+  const options = config('a');
+  const state = nestedPage ? { page: 0, inner: { page: 0, inner: undefined } } : { page: 0, inner: undefined };
+  expect(rename(strategy, items, options, 'a', state)?.options).toBeUndefined();
+  delete items[1]!.collapse;
+  expect(rename(strategy, items, options, 'a', state)?.options).toEqual(config('w'));
+});

@@ -188,17 +188,31 @@ export function pageStrategy<TInner>(
   const fwd = forwardInner<PageState<TInner>, TInner>(
     inner,
     {
-      items: ({ items, options, container, state, pointer, hidden }) =>
-        shownItems(
+      items: ({ items, options, container, state, pointer, hidden, renaming }) => {
+        const from = renaming !== undefined && options.mode !== 'flowed'
+          ? items.find((item) => item.id === renaming)
+          : undefined;
+        if (from) {
+          const page = assignedPage(from);
+          return items.filter((item) => assignedPage(item) === page);
+        }
+        return shownItems(
           items,
           state ?? initialPageState(inner, items, options),
           options,
           container,
           pointer,
           hidden,
-        ),
-      hidden: (hidden, { items, options, state }, shown) =>
-        pageHidden(hidden, items, shown, options, state?.page ?? 0),
+        );
+      },
+      hidden: (hidden, { items, options, state, renaming }, shown) => {
+        const from = renaming === undefined ? undefined : shown.find((item) => item.id === renaming);
+        if (from && options.mode !== 'flowed') {
+          const page = assignedPage(from);
+          return innerHidden(hidden, items, shown, (item) => assignedPage(item) === page);
+        }
+        return pageHidden(hidden, items, shown, options, state?.page ?? 0);
+      },
       options: (options) => innerOptions(options, inner),
       storedOptions: (options) => innerConfig(options, false),
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Replacing a collapsed pane on an inactive page leaves its dormant zoom on the collapsed pane.
+
 - The warp and stack documentation identifies where hosts get projected band and tab rectangles.
 
 - Unclamped desktop windows can shrink past the viewport boundary while keeping their opposite edge anchored.
