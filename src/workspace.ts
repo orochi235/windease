@@ -236,6 +236,7 @@ interface SeamGeometry {
   /** The extent of the other roots stacked beside the sized root. */
   beside?: number;
   hasVisibleEndpoints: boolean;
+  ceilingMin: number;
   min: number;
   max: number;
 }
@@ -296,22 +297,23 @@ function pairBounds(
   read: Read,
   beside = 0,
 ) {
-  const { before, after, axis } = seam;
+  const { axis } = seam;
+  const sized = sizedOf(seam);
   const flexible = flexibleOf(seam);
-  const ceiling = (id: NodeId) => {
-    const max = ceilingOf(input, read, id, axis);
-    return id === flexible && beside > 0 && total - beside <= max + EPSILON
-      ? Number.POSITIVE_INFINITY
-      : max;
-  };
-  return {
-    min: Math.max(floorOf(input, read, before, axis), total - ceiling(after)),
-    max: Math.min(ceiling(before), total - floorOf(input, read, after, axis)),
-  };
+  const min = floorOf(input, read, sized, axis);
+  const max = Math.min(
+    ceilingOf(input, read, sized, axis),
+    total - floorOf(input, read, flexible, axis),
+  );
+  const ceiling = ceilingOf(input, read, flexible, axis);
+  const ceilingMin =
+    beside > 0 && total - beside <= ceiling + EPSILON ? Number.NEGATIVE_INFINITY : total - ceiling;
+  return { min, max, ceilingMin };
 }
 
 interface AxisLimits {
   min: number;
+  ceilingMin: number;
   max: number;
   visibleNeighbor: boolean;
   hiddenNeighbor: boolean;
@@ -356,6 +358,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read, declared: readonly W
     const axis = root[seam.axis] ?? {
       min: floorOf(input, read, id, seam.axis),
       max: ceilingOf(input, read, id, seam.axis),
+      ceilingMin: Number.NEGATIVE_INFINITY,
       visibleNeighbor: false,
       hiddenNeighbor: false,
       storedLock: false,
@@ -500,9 +503,9 @@ function sharedGroups(
 }
 
 function addLimits(axis: AxisLimits, g: SeamGeometry): void {
-  const sizesAfter = g.seam.sizes === 'after';
-  axis.min = Math.max(axis.min, sizesAfter ? g.total - g.max : g.min);
-  axis.max = Math.min(axis.max, g.total, sizesAfter ? g.total - g.min : g.max);
+  axis.min = Math.max(axis.min, g.min);
+  axis.max = Math.min(axis.max, g.total, g.max);
+  axis.ceilingMin = Math.max(axis.ceilingMin, g.ceilingMin);
 }
 
 type Box = Omit<Rect, 'z'>;
@@ -588,7 +591,7 @@ function constrainSeam(
   const rect = clip ? intersect(g.rect, clip) : g.rect;
   if (rect.w <= 0 || rect.h <= 0) return undefined;
   const after = g.seam.sizes === 'after';
-  const least = Math.min(limits.min, limits.max);
+  const least = Math.min(Math.max(limits.min, limits.ceilingMin), limits.max);
   const min = after ? g.total - limits.max : least;
   const max = after ? g.total - least : limits.max;
   const { size } = limits;

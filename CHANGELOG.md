@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep workspace seams at the floor when a ceiling conflicts.
+
 - Resolve duplicate workspace seams consistently.
 
 - Keep workspace roots filling when a declared neighbor unregisters.

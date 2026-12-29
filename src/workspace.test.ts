@@ -916,6 +916,34 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it.each([false, true])(
+    'keeps the floor-safe pinned seam and its hide action (reverse: %s)',
+    (reverse) => {
+      const store = build({
+        side: { size: { w: 200 } },
+        main: { maxSize: { w: 250 } },
+        dock: { minSize: { w: 270, h: 0 } },
+      });
+      const lower = { ...SIDE_SEAM, after: DOCK, overshoot: 'hide' } as const;
+      const workspace = input(store, {
+        seams: reverse ? [lower, SIDE_SEAM] : [SIDE_SEAM, lower],
+        rects: new Map([
+          [SIDE, rect(0, 0, 200, 200)],
+          [MAIN, rect(200, 0, 200, 100)],
+          [DOCK, rect(200, 100, 200, 100)],
+        ]),
+      });
+      const handles = arrangeWorkspace(workspace).affordances;
+      expect(handles).toHaveLength(2);
+      const handle = handles.find(({ id }) => id === 'workspace-seam-side-dock')!;
+      expect(handle.bury?.atMax).toBe(DOCK);
+      expect(canCommitWorkspaceBury(workspace, handle.id, DOCK)).toBe(true);
+      dispatchWorkspaceSeam(workspace, drag(handle.id, -30));
+      expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(200);
+      expect(arrangeWorkspace(workspace).roots.get(SIDE)?.size?.w).toBe(130);
+    },
+  );
+
   it.each(['overshoot', 'target'])(
     'uses the first declaration when a duplicate changes the %s',
     (change) => {
