@@ -39,7 +39,13 @@ import {
   stripFloor,
 } from './limits.js';
 import type { SplitMode } from './mode.js';
-import { type LaidRow, layOutRow, rowFlattenShortfall, withheldShortfall } from './row.js';
+import {
+  flattenWithheldShortfall,
+  type LaidRow,
+  layOutRow,
+  rowFlattenShortfall,
+  withheldShortfall,
+} from './row.js';
 
 function assertStripCapacity(
   id: NodeId,
@@ -257,7 +263,7 @@ function assertReplacementDrawn(
 export interface StrictBefore {
   limits: StrictLimits;
   targetDrawn: boolean | undefined;
-  /** The row a flatten joins, when the caller gave its size. */
+  /** The row a flatten joins, at the size the caller gave or the renderer's viewport. */
   row: LaidRow | undefined;
   tiledBefore: ReadonlySet<string> | undefined;
 }
@@ -271,10 +277,10 @@ export function strictBefore(
 ): StrictBefore {
   const limits = strictLimits(store, id, input, mode);
   const parent = mode === 'flatten' ? store.truth.getParent(id) : undefined;
+  const inputs = parent && focusLayoutInputs(store, parent);
+  const size = strict.rowSize ?? inputs?.viewport;
   const row =
-    parent && strict.rowSize
-      ? layOutRow(store, parent, strict.rowSize, strict, new Map())
-      : undefined;
+    parent && size ? layOutRow(store, parent, size, strict, new Map(), inputs) : undefined;
   const arrangement = row && parent && arrangementOf(store.truth, parent);
   return {
     limits,
@@ -382,6 +388,7 @@ function flattenShortfall(
   if (items.length < own.length) {
     refuse(id, 'split', { axis, needed: own.length, available: items.length, unit: 'panes' });
   }
+  const tiled = new Set<string>(parentItems.map(({ id }) => id));
   if (strict.rowSize && after && before && tiledBefore) {
     const area = row?.area(strict.rowSize) ?? { size: strict.rowSize, dy: 0 };
     const scrolls = parentConfig.overflowMode === 'scroll';
@@ -389,7 +396,7 @@ function flattenShortfall(
       own,
       after,
       before,
-      new Set(parentItems.map(({ id }) => id)),
+      tiled,
       tiledBefore,
       area,
       axis,
@@ -411,7 +418,10 @@ function flattenShortfall(
     { ...parentConfig, axis, padding: 0 },
     sizedByHints(parentItems, axis),
   );
-  return short ?? (after ? withheldShortfall(after, own, axis) : null);
+  if (short || !after) return short;
+  return before && tiledBefore
+    ? flattenWithheldShortfall(own, after, before, tiled, tiledBefore, axis)
+    : withheldShortfall(after, own, axis);
 }
 
 /** Throw when a finished strict `splitInto` leaves either pane below its floor

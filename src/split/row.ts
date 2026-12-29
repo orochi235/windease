@@ -65,6 +65,36 @@ export function withheldShortfall(
   return available < ids.length ? { axis, needed: ids.length, available, unit: 'panes' } : null;
 }
 
+/** The siblings a row drew among its tiled panes before a split. */
+const drawnSiblings = (
+  own: readonly string[],
+  before: LaidRow,
+  tiledBefore: ReadonlySet<string>,
+): StrictPane[] =>
+  before.items.filter(
+    ({ id }) => !own.includes(id) && tiledBefore.has(id) && before.layout.placements.has(id),
+  );
+
+/** Whether a flattened split leaves out one of its own panes, or a sibling the row drew `before`. */
+export function flattenWithheldShortfall(
+  own: readonly string[],
+  after: LaidRow,
+  before: LaidRow,
+  tiled: ReadonlySet<string>,
+  tiledBefore: ReadonlySet<string>,
+  axis: 'x' | 'y',
+): SplitShortfall | null {
+  const withheld = withheldShortfall(after, own, axis);
+  if (withheld) return withheld;
+  const siblings = drawnSiblings(own, before, tiledBefore);
+  const available = siblings.filter(
+    ({ id }) => tiled.has(id) && after.layout.placements.has(id),
+  ).length;
+  return available < siblings.length
+    ? { axis, needed: siblings.length, available, unit: 'panes' }
+    : null;
+}
+
 const EPSILON = 1e-6;
 
 /** Whether `rect` gives a pane its floor on `key`. */
@@ -91,15 +121,9 @@ export function rowFlattenShortfall(
   const { placements } = after.layout;
   const isOwn = new Set<string>(own);
   const was = before.layout.placements;
-  const siblings = before.items.filter(
-    ({ id }) => !isOwn.has(id) && tiledBefore.has(id) && was.has(id),
-  );
-  const retained = siblings.filter(({ id }) => tiled.has(id) && placements.has(id)).length;
-  const withheld = withheldShortfall(after, own, axis);
+  const siblings = drawnSiblings(own, before, tiledBefore);
+  const withheld = flattenWithheldShortfall(own, after, before, tiled, tiledBefore, axis);
   if (withheld) return withheld;
-  if (retained < siblings.length) {
-    return { axis, needed: siblings.length, available: retained, unit: 'panes' };
-  }
 
   const [main, cross] = axis === 'x' ? (['w', 'h'] as const) : (['h', 'w'] as const);
   const room = area.size[main];

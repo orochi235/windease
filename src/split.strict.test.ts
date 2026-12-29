@@ -2293,15 +2293,17 @@ describe('strict admission against renderer placements', () => {
     host.destroy();
   });
 
-  it('reuses capacity left by an already withheld sibling', () => {
+  it.each([true, false])('reuses capacity left by a withheld sibling, row size=%s', (sized) => {
     const s = seeded({ axis: 'x', gap: 0, maxItems: 2, overflowMode: 'unplaced' });
     s.setHints(id('b'), { minSize: { w: 250, h: 0 } });
+    const host = hostFor(s, stripStrategy);
     s.split(id('a'), {
       direction: 'x',
       newIds: [id('n')],
-      strict: { size, rowSize: size, minSize },
+      strict: { size, minSize, ...(sized && { rowSize: size }) },
     });
     expect(order(s, id('z'))).toEqual(['a', 'n', 'b']);
+    host.destroy();
   });
 });
 

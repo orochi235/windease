@@ -39,8 +39,8 @@ section below.
 ### Fixed
 
 - Strict splits check placement in the renderer's layout when the viewport is known. Wraps preserve
-  drawn slots, flattened splits can reuse capacity from withheld panes, and reconfigured containers
-  honor their registered layout strategies.
+  drawn slots, flattened splits can reuse capacity from withheld panes but never push out a drawn
+  sibling, and reconfigured containers honor their registered layout strategies.
 - Full-row strict splits retain drawn tiled siblings even when the host filters them out after the
   split. Floating panes no longer count toward the tiled row's bounds.
 - Reconfiguring a grid keeps the existing item cap when clearing a dimension activates a conflicting
