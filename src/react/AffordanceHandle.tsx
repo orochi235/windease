@@ -17,6 +17,7 @@ import {
   startOver,
   undoDrag,
 } from '../drag-log.js';
+import { changeStands } from '../errors.js';
 import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
@@ -597,12 +598,18 @@ export function AffordanceHandle({
       last.current = null;
       drag.session.end();
       let restored = false;
+      const nested = landing.current !== 'no';
+      if (!nested) landing.current = 'landing';
       try {
         restored = endGesture(commit, reason) && hides;
       } catch (error) {
-        unreported.current = null;
+        if (hides && changeStands(error)) unreported.current = null;
+        if (!nested) landing.current = 'no';
+        reportResize();
         throw error;
       } finally {
+        if (restored) unreported.current = null;
+        if (!nested) landing.current = 'no';
         onActiveChange(false, unpainted);
       }
       const report = unreported.current;

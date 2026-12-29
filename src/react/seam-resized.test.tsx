@@ -201,6 +201,18 @@ describe('seam.resized', () => {
     expect(keys.heard[1]!.resized).toEqual(['b']);
   });
 
+  it('stays silent when a successful pointer hide detaches the seam', async () => {
+    const { store, heard, seam, setAffordances } = renderRow({ config: { overshoot: 'hide' } });
+    store.events.on('node.transitioned', ({ id: pane, to }) => {
+      if (pane === id('b') && to === 'hidden') flushSync(() => setAffordances(false));
+    });
+    await act(async () => fireEvent.pointerDown(seam('b'), at(400)));
+    await act(async () => fireEvent.pointerMove(window, at(250)));
+    await act(async () => fireEvent.pointerUp(window, { ...at(250), buttons: 0 }));
+    expect(width(store, 'b')).toBe(200);
+    expect(heard).toEqual([]);
+  });
+
   it('leaves out a pane registered again under the id of one the drag resized', async () => {
     const { store, heard, seam } = renderRow();
     await act(async () => fireEvent.pointerDown(seam('a'), at(200)));

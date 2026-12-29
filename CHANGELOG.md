@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- Pointer resize reports follow the hide outcome, including when a hide removes the handle or rolls back.
+
 - Reordering panes in separate portals updates their layout order when any pane reports the change.
 
 - Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
