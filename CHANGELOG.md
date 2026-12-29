@@ -22,7 +22,7 @@ section below.
 
 - Typed strategies can return explicit undefined from renameChild to reset their state.
 
-- Undo keeps transactions that change snapshot sharing, binary views, or a regular expression’s matching position, and preserves redo for unchanged Error snapshots.
+- Undo keeps transactions that change which object a snapshot’s Map key, Set member, or buffer is, binary views, or a regular expression’s matching position, and preserves redo for unchanged Error snapshots.
 
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 

@@ -15,23 +15,57 @@ export interface HistoryControllerOptions<TSnapshot = unknown> {
 
 const DEFAULT_CAPACITY = 100;
 
-/** A transaction is unchanged only when its snapshots have the same readable data
- *  and the same sharing between objects. Opaque objects compare by identity. */
-function sameTransactionSnapshot(
-  first: unknown,
-  second: unknown,
-  forward = new WeakMap<object, object>(),
-  reverse = new WeakMap<object, object>(),
-): boolean {
+/** The objects one comparison has matched, and those whose identity a reader can see. */
+class SnapshotPairs {
+  private readonly forward = new Map<object, Set<object>>();
+  private readonly reverse = new Map<object, Set<object>>();
+  private readonly firstIdentities = new Set<object>();
+  private readonly secondIdentities = new Set<object>();
+
+  /** Record a match, and report whether it is new. */
+  add(first: object, second: object): boolean {
+    const matched = this.forward.get(first);
+    if (matched?.has(second)) return false;
+    if (matched) matched.add(second);
+    else this.forward.set(first, new Set([second]));
+    const sources = this.reverse.get(second);
+    if (sources) sources.add(first);
+    else this.reverse.set(second, new Set([first]));
+    return true;
+  }
+
+  /** Require the objects among each snapshot's values to match one partner each. */
+  identify(first: Iterable<unknown>, second: Iterable<unknown>): void {
+    for (const value of first)
+      if (typeof value === 'object' && value) this.firstIdentities.add(value);
+    for (const value of second)
+      if (typeof value === 'object' && value) this.secondIdentities.add(value);
+  }
+
+  keepIdentities(): boolean {
+    for (const value of this.firstIdentities)
+      if ((this.forward.get(value)?.size ?? 0) > 1) return false;
+    for (const value of this.secondIdentities)
+      if ((this.reverse.get(value)?.size ?? 0) > 1) return false;
+    return true;
+  }
+}
+
+/** A transaction is unchanged only when its snapshots have the same readable data.
+ *  Sharing counts where a lookup or a write through a view exposes it: a Map key,
+ *  Set member or buffer must match one object throughout. Plain data that two
+ *  places share equals separate copies of it. Opaque objects compare by identity. */
+function sameTransactionSnapshot(first: unknown, second: unknown): boolean {
+  const pairs = new SnapshotPairs();
+  return sameSnapshotData(first, second, pairs) && pairs.keepIdentities();
+}
+
+function sameSnapshotData(first: unknown, second: unknown, pairs: SnapshotPairs): boolean {
   if (typeof first !== 'object' || !first || typeof second !== 'object' || !second)
     return Object.is(first, second);
-  const paired = forward.get(first);
-  if (paired !== undefined) return paired === second;
-  if (reverse.has(second)) return false;
+  if (!pairs.add(first, second)) return true;
   const prototype = Object.getPrototypeOf(first);
   if (prototype !== Object.getPrototypeOf(second)) return false;
-  forward.set(first, second);
-  reverse.set(second, first);
   if (first instanceof RegExp && second instanceof RegExp)
     return sameLeaf(first, second) === true && Object.is(first.lastIndex, second.lastIndex);
   const leaf = sameLeaf(first, second);
@@ -40,7 +74,7 @@ function sameTransactionSnapshot(
     return (
       first.byteOffset === second.byteOffset &&
       first.byteLength === second.byteLength &&
-      sameTransactionSnapshot(first.buffer, second.buffer, forward, reverse)
+      sameSnapshotData(first.buffer, second.buffer, pairs)
     );
   if (
     (first instanceof ArrayBuffer && second instanceof ArrayBuffer) ||
@@ -48,6 +82,7 @@ function sameTransactionSnapshot(
       first instanceof SharedArrayBuffer &&
       second instanceof SharedArrayBuffer)
   ) {
+    pairs.identify([first], [second]);
     if (first === second) return true;
     if (first.byteLength !== second.byteLength) return false;
     const bytes = new Uint8Array(second);
@@ -58,18 +93,18 @@ function sameTransactionSnapshot(
       first.name === second.name &&
       first.message === second.message &&
       first.stack === second.stack &&
-      sameTransactionSnapshot(first.cause, second.cause, forward, reverse)
+      sameSnapshotData(first.cause, second.cause, pairs)
     );
-  if (first instanceof Map && second instanceof Map)
-    return (
-      first.size === second.size &&
-      sameTransactionSnapshot([...first], [...second], forward, reverse)
-    );
-  if (first instanceof Set && second instanceof Set)
-    return (
-      first.size === second.size &&
-      sameTransactionSnapshot([...first], [...second], forward, reverse)
-    );
+  if (first instanceof Map && second instanceof Map) {
+    if (first.size !== second.size) return false;
+    pairs.identify(first.keys(), second.keys());
+    return sameSnapshotData([...first], [...second], pairs);
+  }
+  if (first instanceof Set && second instanceof Set) {
+    if (first.size !== second.size) return false;
+    pairs.identify(first, second);
+    return sameSnapshotData([...first], [...second], pairs);
+  }
   if (!Array.isArray(first) && prototype !== Object.prototype && prototype !== null)
     return first === second;
   const keys = Reflect.ownKeys(first);
@@ -77,13 +112,7 @@ function sameTransactionSnapshot(
   return keys.every((key) => {
     const a = Object.getOwnPropertyDescriptor(first, key);
     const b = Object.getOwnPropertyDescriptor(second, key);
-    return (
-      !!a &&
-      !!b &&
-      'value' in a &&
-      'value' in b &&
-      sameTransactionSnapshot(a.value, b.value, forward, reverse)
-    );
+    return !!a && !!b && 'value' in a && 'value' in b && sameSnapshotData(a.value, b.value, pairs);
   });
 }
 

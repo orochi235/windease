@@ -24,6 +24,22 @@ it('records two equal objects becoming one shared Map key', () => {
   expect(transactionHistory(before, { selected: key, colors }).undo()).toBe(before);
 });
 
+it('records a selection that stops sharing its Set member', () => {
+  const member = { id: 'red' };
+  const before = { picked: new Set([member]), selected: member };
+  const after = { picked: new Set([member]), selected: { ...member } };
+  expect(transactionHistory(before, after).undo()).toBe(before);
+  expect(transactionHistory(after, before).undo()).toBe(after);
+});
+
+it('records two views that stop sharing one buffer', () => {
+  const buffer = new Uint8Array([1, 2]).buffer;
+  const before = { a: new Uint8Array(buffer), b: new Uint8Array(buffer) };
+  const after = { a: new Uint8Array(buffer), b: new Uint8Array(buffer.slice(0)) };
+  expect(transactionHistory(before, after).undo()).toBe(before);
+  expect(transactionHistory(after, before).undo()).toBe(after);
+});
+
 it('records equal visible bytes at a different view offset', () => {
   const buffer = new Uint8Array([1, 2, 1, 2]).buffer;
   const before = { view: new Uint8Array(buffer, 0, 2) };
