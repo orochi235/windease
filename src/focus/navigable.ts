@@ -2,7 +2,15 @@ import type { CollapseDrag } from '../collapse.js';
 import { machineIdentity } from '../fsm.js';
 import type { StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
-import { ENTERABLE, type Showing, treeShowing, usableRect, withGeometry } from '../showing.js';
+import {
+  ENTERABLE,
+  measuredCollapsed,
+  measuredUnplaced,
+  type Showing,
+  treeShowing,
+  usableRect,
+  withGeometry,
+} from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
 import { isFocusable, rendersSubtree } from './successor.js';
@@ -29,14 +37,32 @@ export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean 
   return usableRect(geometry.rectOf(id));
 }
 
-/** Whether a measured pane has a usable rect and is open in its layout. */
+/** Whether the pane and every enclosing slot are reachable for this target. */
 export function hasReachableRect(
   store: Store,
   geometry: GeometrySource,
   id: NodeId,
   check = navigationCheck(geometry),
+  target: 'measured' | 'strategy' | 'mounted-wrapper' = 'measured',
 ): boolean {
-  return hasNavigableRect(geometry, id) && canNavigateWithin(store, geometry, id, check);
+  const view = check.view ?? store.published;
+  const measured = geometry.rectOf(id) !== null;
+  if (!measured) {
+    if (target === 'measured') return false;
+    if (target === 'strategy') {
+      if (measuredUnplaced(geometry, id)) return false;
+      const parent = view.getParent(id);
+      if (!parent || navigationShowing(view, parent, id, check) !== 'open') return false;
+    } else if (measuredCollapsed(geometry, id) === true) return false;
+  }
+  // A preview can omit a mounted wrapper's own measurement while its ancestors still draw it.
+  return view
+    .getAncestors(id)
+    .every(
+      (node) =>
+        (!measured && target === 'mounted-wrapper' && node.id === id) ||
+        canNavigateWithin(store, geometry, node.id, check),
+    );
 }
 
 function navigationShowing(
@@ -104,14 +130,9 @@ export function canNavigateTo(
   geometry: GeometrySource,
   id: NodeId,
   check = navigationCheck(geometry),
+  target: 'measured' | 'strategy' = 'measured',
 ): boolean {
-  return (
-    isNavigationFocusable(store, id) &&
-    hasReachableRect(store, geometry, id, check) &&
-    store.published
-      .getAncestors(id)
-      .every((node) => node.id === id || canNavigateWithin(store, geometry, node.id, check))
-  );
+  return isNavigationFocusable(store, id) && hasReachableRect(store, geometry, id, check, target);
 }
 
 /**

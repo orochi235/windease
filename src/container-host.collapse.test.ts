@@ -466,3 +466,71 @@ describe('an empty child judged by what draws it', () => {
     side.destroy();
   });
 });
+
+it('continues notifying enclosing hosts when a subscriber throws during attach and detach', () => {
+  const { store, host } = scene(collapse());
+  const sibling = new ContainerHost(store, ROOT, REGISTRY);
+  sibling.setViewport({ w: 1000, h: 600 });
+  expect(widths(host)).toEqual([240, 760]);
+  expect(widths(sibling)).toEqual([240, 760]);
+  const off = host.subscribe(() => {
+    throw new Error('observer failed');
+  });
+  const child = new ContainerHost(store, SIDE, REGISTRY, { includeChild: () => false });
+  expect(widths(sibling)).toEqual([0, 1000]);
+  child.destroy();
+  off();
+  sibling.destroy();
+  host.destroy();
+});
+
+it('rechecks a drawn child when its final host leaves', () => {
+  const { store, host } = scene(collapse());
+  const child = new ContainerHost(store, SIDE, REGISTRY);
+  runStrategyForContainer(
+    store,
+    SIDE,
+    { w: 240, h: 600 },
+    stripStrategy,
+    undefined as never,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    () => false,
+  );
+  expect(widths(host)).toEqual([240, 760]);
+  child.destroy();
+  expect(widths(host)).toEqual([0, 1000]);
+  host.destroy();
+});
+
+it('keeps a failed headless draw out of enclosing layout subscriptions', () => {
+  const { store, host } = scene(collapse());
+  const widthsSeen: Array<Array<number | undefined>> = [];
+  expect(widths(host)).toEqual([240, 760]);
+  host.subscribe(() => widthsSeen.push(widths(host)));
+  const failing = {
+    ...stripStrategy,
+    layout() {
+      throw new Error('draw failed');
+    },
+  };
+  expect(() =>
+    runStrategyForContainer(
+      store,
+      SIDE,
+      { w: 240, h: 600 },
+      failing,
+      undefined as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => false,
+    ),
+  ).toThrow('draw failed');
+  expect(widths(host)).toEqual([240, 760]);
+  expect(widthsSeen).toEqual([]);
+  host.destroy();
+});

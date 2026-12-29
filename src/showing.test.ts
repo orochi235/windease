@@ -12,6 +12,7 @@ import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import {
   childrenShowing,
+  chosenChild,
   DROPPABLE,
   ENTERABLE,
   firstRefused,
@@ -504,5 +505,47 @@ it('runs the strategy once while nothing it reads has changed', () => {
   expect(layout).toHaveBeenCalledTimes(runs);
   store.hideNode(id('b'));
   expect(answers(store)).toEqual({ a: 'open', b: 'hidden' });
+  host.destroy();
+});
+
+it('chooses a fallback from the page that an individual host draws', () => {
+  const store = container('paged-tabs', { inner: { activeId: 'active', fallback: 'next' } }, [
+    'first',
+    'active',
+    'next',
+    'later',
+  ]);
+  store.patchPlacement(id('later'), { page: 1 });
+  store.setContainerState(ROOT, { page: 1 });
+  const registry = new Map([['paged-tabs', pageStrategy(stackStrategy) as never]]);
+  const earlier = new ContainerHost(store, ROOT, registry, {
+    includeChild: (node) => node.id !== id('later'),
+  });
+  const later = new ContainerHost(store, ROOT, registry, {
+    includeChild: (node) => node.id === id('later'),
+  });
+  earlier.setViewport({ w: 400, h: 200 });
+  later.setViewport({ w: 400, h: 200 });
+  expect(earlier.layout().placements.has(id('active'))).toBe(true);
+  store.hideNode(id('active'));
+  expect(earlier.layout().placements.has(id('next'))).toBe(true);
+  later.destroy();
+  earlier.destroy();
+});
+
+it('selects the drawn tab using only visible pages', () => {
+  const store = container('paged-tabs', {}, ['front', 'back', 'floater', 'hidden']);
+  for (const child of ['front', 'back', 'floater']) store.patchPlacement(id(child), { page: 1 });
+  store.patchPlacement(id('floater'), { floating: true, size: { w: 60, h: 60 } });
+  store.patchPlacement(id('hidden'), { page: 3 });
+  store.hideNode(id('hidden'));
+  store.setContainerState(ROOT, { page: 3 });
+  const registry = new Map([
+    ['paged-tabs', pageStrategy(floatingStrategy(stackStrategy)) as never],
+  ]);
+  const host = new ContainerHost(store, ROOT, registry);
+  host.setViewport({ w: 400, h: 200 });
+  expect([...host.layout().placements.keys()]).toEqual(['front', 'floater']);
+  expect(chosenChild(store.truth, store.truth.getNode(ROOT)!)).toBe(id('front'));
   host.destroy();
 });

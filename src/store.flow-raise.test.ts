@@ -649,3 +649,21 @@ it('keeps focus on the successor when the destroyed record is focused again', ()
   expect(s.truth.focusedId).toBe(successor);
   expect(s.truth.getNode(a)?.focus?.state).toBe('blurred');
 });
+
+it.each([
+  floatingStrategy(desktopStrategy()),
+  pageStrategy(floatingStrategy(desktopStrategy())),
+  floatingStrategy(pageStrategy(desktopStrategy())),
+])('raises minimized windows that reach a desktop through %s', (inner) => {
+  const store = seeded({ minimize: 'icon' }, 'placed');
+  store.showNode(Z);
+  for (const pane of ['a', 'b']) store.patchPlacement(id(pane), { minimized: true });
+  const strategy = desktopStrategy(inner as never);
+  const host = new ContainerHost(store, Z, new Map([['desktop', strategy as never]]));
+  host.setViewport({ w: 500, h: 400 });
+  const depth = (pane: string) => host.layout().placements.get(id(pane))?.z ?? -1;
+  expect(depth('a')).toBeLessThan(depth('b'));
+  store.raise(id('a'));
+  expect(depth('a')).toBeGreaterThan(depth('b'));
+  host.destroy();
+});

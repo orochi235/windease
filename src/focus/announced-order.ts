@@ -23,7 +23,7 @@ import type { GeometrySource } from './types.js';
 export function visibleOrder(
   store: Store,
   parent: Node | undefined,
-  projection: VisibilityProjection = {},
+  projection: VisibilityProjection = { navigation: { drag: undefined } },
 ): NodeId[] {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
   const shown = parent && shownChildren(store.truth, parent, projection);
@@ -69,10 +69,20 @@ export function reorderedPeers(
   geometry: GeometrySource | undefined,
   previousParent = parent,
 ): { order: NodeId[]; oldOrder: NodeId[] | undefined } {
+  if (previous) {
+    previous = {
+      ...previous,
+      order: previous.order.filter(
+        (id) => store.truth.getNode(id)?.membership?.parentId === parent.id,
+      ),
+    };
+  }
   if (!geometry)
     return {
       order: visibleOrder(store, parent),
-      oldOrder: previous && visibleOrder(store, previousParent, previous),
+      oldOrder:
+        previous &&
+        visibleOrder(store, previousParent, { ...previous, navigation: { drag: undefined } }),
     };
   const query = truthQuery(store, geometry);
   const navigation = { drag: query.drag };
@@ -112,7 +122,7 @@ export function reorderedPeers(
   /** Whether a pane only the new arrangement shows can be reached in it. */
   const admitted = (id: NodeId) => {
     const current = isCurrent(id);
-    if (current) return measured(now, id);
+    if (current || now.get(id) === 'unknown') return measured(now, id);
     return (current === false && now.get(id) === 'open') || !isCollapsed(id) || heldBefore(id);
   };
   // A layout that knows its viewport has already left out what has no room.

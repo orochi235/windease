@@ -120,6 +120,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     settle(tx, false);
     throw error;
   }
+  if (!c.trial && c.version !== version) c.changes.committed(c.journal, c.nodes);
   c.journal.clear();
   c.transaction = null;
   try {

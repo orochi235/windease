@@ -1,7 +1,6 @@
 import {
   containerStrategy,
   drawnContainerState,
-  dropNotedNaturalSizes,
   focusHost,
   focusLayoutInputs,
   notedNaturalSizes,
@@ -158,7 +157,6 @@ export function naturalSizeRevision(store: Store): number {
 
 /** @internal Invalidate incoming previews that depend on a measurement from another host. */
 export function notifyNaturalSizeChange(store: Store, parentId: NodeId, key: string): void {
-  dropNotedNaturalSizes(store, parentId);
   naturalRevisions.set(store, naturalSizeRevision(store) + 1);
   const peers = [...(floatHosts.get(store) ?? [])].flatMap(([id, hosts]) =>
     id === parentId ? [] : [...hosts],

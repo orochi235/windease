@@ -158,10 +158,10 @@ export function replaceMembership(
   markDirty(c, id, opts);
 }
 
-export function focusedChildOf(c: StoreCore, parentId: NodeId): NodeId | null {
+export function focusedChildOf(c: StoreCore, parentId: NodeId): Node | null {
   let child = c.focusedId === null ? undefined : c.nodes.get(c.focusedId);
   while (child?.membership) {
-    if (child.membership.parentId === parentId) return child.id;
+    if (child.membership.parentId === parentId) return child;
     child = c.nodes.get(child.membership.parentId);
   }
   return null;

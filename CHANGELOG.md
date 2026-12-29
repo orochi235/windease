@@ -73,6 +73,38 @@ section below.
 
 - Tearing an inactive tab preserves the drawn body size when another placement has zero area.
 
+- Move announcements account for panes revealed by earlier reorders, hides, departures, visibility changes, and strategy switches.
+
+- Minimized windows can be raised through floating and paging wrappers when a nested desktop stacks them.
+
+- Assigned-page tab selection and fallback use the pages each host actually draws.
+
+- Arrow fallback skips stale positions. Focus cycling uses document order while any participating pane has stale geometry.
+
+- Seeding measurements on a detached host preserves the active headless renderer’s measurements.
+
+- Headless focus queries retain the natural sizes from the last draw and honor drag adapters with instance methods.
+
+- Enclosing layouts update their occupancy and limits when a drawn child loses its last host or completes a headless draw. Failed draws leave enclosing layouts in place.
+
+- A throwing enclosing layout subscriber no longer interrupts nested host registration or other host notifications.
+
+- Reorder announcements remember the previous headless layout even if a replacement draws before event delivery.
+
+- Move and reorder announcements count panes a host opens for a drag even without a geometry source.
+
+- Navigation honors current layout visibility for stale measurements and strategy-selected targets, and roving focus checks the entire branch.
+
+- Round-trip moves announce net reorders, and overlapping event batches announce the same position only once.
+
+- Replacement panes no longer inherit a reorder announcement from a pane that used the same ID.
+
+- Reorder announcements exclude arriving peers the geometry source marks unplaced when the layout cannot settle their placement.
+
+- Move announcements count panes that arrived before a pane was focused.
+
+- Reorder announcements count only siblings that remain in the container.
+
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 
 - Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.

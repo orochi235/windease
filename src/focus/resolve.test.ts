@@ -440,3 +440,11 @@ describe('resolveNavigation — ordinal and cycle', () => {
     );
   });
 });
+
+it('uses dated geometry for directional ranking and document order while cycling waits for a draw', () => {
+  const { store, geometry } = grid();
+  store.reorderInParent(id('c'), 0);
+  const stale = { ...geometry, isCurrent: () => false };
+  expect(resolveNavigation({ store, geometry: stale, from: id('a'), intent: 'right' })).toBeNull();
+  expect(cycleOrder(store, stale)).toEqual([id('c'), id('a'), id('b')]);
+});
