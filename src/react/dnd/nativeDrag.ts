@@ -1,4 +1,5 @@
 import type { DragEvent as ReactDragEvent } from 'react';
+import { composedParent } from '../../view-dom.js';
 
 /**
  * Refuse the browser's own drag-and-drop on a pointer-driven handle.
@@ -36,4 +37,21 @@ export function holdNativeDrag(handle: Element): () => void {
       for (const type of ['dragstart', 'selectstart'])
         target?.removeEventListener(type, refuse, true);
   };
+}
+
+const EDITOR = 'input, textarea, select';
+const EDITING_HOST =
+  '[contenteditable=""], [contenteditable="true" i], [contenteditable="false" i], [contenteditable="plaintext-only" i]';
+
+export function isEditable(path: readonly Element[], wrapper: Element): boolean {
+  if (wrapper.matches(EDITOR) || path.some((element) => element.matches(EDITOR))) return true;
+  const above = [];
+  for (let element: Element | null = wrapper; element; element = composedParent(element))
+    above.push(element);
+  for (const element of [...path, ...above]) {
+    if (element.matches(EDITING_HOST)) {
+      return element.getAttribute('contenteditable')?.toLowerCase() !== 'false';
+    }
+  }
+  return false;
 }

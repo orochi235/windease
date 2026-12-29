@@ -18,8 +18,8 @@ import { screenPoint } from '../../space.js';
 import { composedParent, isOrdinaryInline, renderedChildren } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { watchStyleInputs } from '../stylesheet-watch.js';
-import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
-import { preventNativeDrag } from './nativeDrag.js';
+import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
+import { isEditable, preventNativeDrag } from './nativeDrag.js';
 import {
   blockedByPendingPress,
   claimPointerDown,
@@ -30,6 +30,7 @@ import {
   replaceTrackedPress,
   type TrackedPress,
 } from './pointerDrag.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 /** What a child's wrapper spreads to become a `reorder` drag source. */
 export interface ReorderSourceProps {
@@ -47,23 +48,6 @@ const NONE: ReorderSourceProps = {};
 // A finger that presses and moves is a scroll unless the element claims the
 // touch; the browser then sends `pointercancel` and the drag never starts.
 const CLAIM_TOUCH: CSSProperties = { touchAction: 'none' };
-
-const EDITOR = 'input, textarea, select';
-const EDITING_HOST =
-  '[contenteditable=""], [contenteditable="true" i], [contenteditable="false" i], [contenteditable="plaintext-only" i]';
-
-function isEditable(path: readonly Element[], wrapper: Element): boolean {
-  if (wrapper.matches(EDITOR) || path.some((element) => element.matches(EDITOR))) return true;
-  const above = [];
-  for (let element: Element | null = wrapper; element; element = composedParent(element))
-    above.push(element);
-  for (const element of [...path, ...above]) {
-    if (element.matches(EDITING_HOST)) {
-      return element.getAttribute('contenteditable')?.toLowerCase() !== 'false';
-    }
-  }
-  return false;
-}
 
 function closestComposed(target: Element, selector: string): Element | null {
   for (let node: Element | null = target; node; node = composedParent(node)) {
@@ -523,7 +507,7 @@ export function useReorderSources(
   parentId: NodeId | undefined,
 ): (childId: NodeId) => ReorderSourceProps {
   const store = useStore();
-  const controller = useContext(DragContext);
+  const controller = useStoreDragController();
   const threshold = useContext(DragThresholdContext);
   const touchHold = useContext(DragTouchHoldContext);
   const subscribe = useCallback((cb: () => void) => store.subscribe(cb), [store]);

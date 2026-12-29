@@ -23,6 +23,7 @@ import {
   nativeModalAt,
 } from '../../view-dom.js';
 import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
+import { isEditable } from './nativeDrag.js';
 
 /** The active pointer and its cursor are measured in this document. */
 export function documentForDrag(controller: DragController): Document | undefined {
@@ -93,13 +94,13 @@ export function currentGripPath(path: readonly Element[], grip: Element): boolea
 }
 
 /**
- * Whether a pressed grip still shows. Either element will do: a handle may swap the icon that
- * was pressed, and a grip hidden by `visibility` may show the child that was.
+ * A grip can supply its own box after replacing the pressed icon. A boxless grip instead
+ * needs a visible box on the original press path.
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
-  const [pressed = grip] = path;
   return (
-    isVisibleFocusTarget(grip, true) || (pressed.isConnected && isVisibleFocusTarget(pressed, true))
+    isVisibleFocusTarget(grip) ||
+    path.some((element) => element.isConnected && isVisibleFocusTarget(element))
   );
 }
 
@@ -108,29 +109,45 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
  * no attribute says so. The grip was interactive when pressed, so any such modal that does not
  * hold the grip is over it.
  */
-function watchModals(grip: Element, at: ClientPoint): () => boolean {
-  const elsewhere = () => {
-    const modals: Element[] = [];
-    let root: Node | null = grip.getRootNode();
-    while (root) {
-      if ('querySelectorAll' in root)
-        for (const dialog of (root as ParentNode).querySelectorAll('dialog[open]'))
-          if (isNativeModal(dialog) && !composedContains(dialog, grip)) modals.push(dialog);
-      root = 'host' in root ? (root as ShadowRoot).host.getRootNode() : null;
+function watchModals(grip: Element, at: ClientPoint) {
+  const rootsAroundGrip = () => {
+    const roots = new Set<Document | ShadowRoot>([grip.ownerDocument]);
+    for (let element: Element | null = grip; element; element = composedParent(element)) {
+      const root = element.getRootNode();
+      if ('host' in root) roots.add(root as ShadowRoot);
     }
-    return modals;
+    return roots;
+  };
+  const elsewhere = function* (roots: Iterable<Document | ShadowRoot>) {
+    for (const root of roots) {
+      for (const dialog of root.querySelectorAll('dialog[open]'))
+        if (isNativeModal(dialog) && !composedContains(dialog, grip)) yield dialog;
+    }
   };
   let around: Element | null = grip;
   while (around && !isNativeModal(around)) around = composedParent(around);
-  // Only a grip inside a modal can have others open behind it. Beside any other grip, one already
-  // open was opened by a listener that heard this press first.
-  const behind = new Set(around ? elsewhere() : []);
-  return () => {
-    const front = nativeModalAt(grip.ownerDocument, at.clientX, at.clientY);
-    return (
-      (front !== undefined && !composedContains(front, grip)) ||
-      elsewhere().some((modal) => !behind.has(modal))
-    );
+  // Only a grip inside a modal can have other modals open behind it.
+  const behind = new Set(around ? elsewhere(rootsAroundGrip()) : []);
+  const Observer = grip.ownerDocument.defaultView?.MutationObserver;
+  const forgetReopened = (changes: MutationRecord[]) => {
+    for (const change of changes)
+      if (change.oldValue === null) behind.delete(change.target as Element);
+  };
+  const observer = behind.size && Observer ? new Observer(forgetReopened) : undefined;
+  for (const modal of behind)
+    observer?.observe(modal, { attributeFilter: ['open'], attributeOldValue: true });
+  return {
+    blocks() {
+      if (observer) forgetReopened(observer.takeRecords());
+      const roots = rootsAroundGrip();
+      for (const root of roots) {
+        const front = nativeModalAt(root, at.clientX, at.clientY);
+        if (front && !composedContains(front, grip)) return true;
+      }
+      for (const modal of elsewhere(roots)) if (!behind.has(modal)) return true;
+      return false;
+    },
+    dispose: () => observer?.disconnect(),
   };
 }
 
@@ -144,7 +161,7 @@ export function insideGrip(target: Element | null, grip: Element): Element[] | n
   return null;
 }
 
-/** A press that began after the drag's release and may make a click of its own. */
+/** A pointer that may make a click of its own after the drag's release. */
 interface LaterTap {
   id: number;
   touch: boolean;
@@ -199,9 +216,14 @@ function swallowNextClick(
   const onRelease = (event: PointerEvent) => {
     const tap = laterPresses.get(event.pointerId);
     laterPresses.delete(event.pointerId);
-    if (!tap || event.type !== 'pointerup' || !closeTo(event, point)) return;
-    tap.at = event;
-    laterReleases.push(tap);
+    if (event.pointerId === start.pointerId || event.type !== 'pointerup' || !closeTo(event, point))
+      return;
+    laterReleases.push({
+      id: event.pointerId,
+      touch: event.pointerType === 'touch',
+      at: event,
+      touches: tap?.touches ?? [],
+    });
   };
   // Each touch event follows its pointer event, at the same position.
   const onTouch = (event: TouchEvent) => {
@@ -313,7 +335,7 @@ export function trackPress(
   // What the press began on, or the grip once that has been replaced.
   const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
   const underModal = grip && watchModals(grip, start);
-  const eligible = () => options?.canBegin?.() !== false && !underModal?.();
+  const eligible = () => options?.canBegin?.() !== false && !underModal?.blocks();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
   const ElementType = (grip?.ownerDocument ?? targetWindow.document).defaultView?.Element;
@@ -338,8 +360,16 @@ export function trackPress(
     },
   };
   pending.add(tracked);
-  const suppress = (e: Event) => e.preventDefault();
+  const editable = grip && isEditable(start.path ?? [], grip);
+  const suppressSelection = (event: Event) => {
+    if (begun || (!editable && eligible())) event.preventDefault();
+  };
   const suppressNativeDrag = (event: Event) => {
+    if (!begun && !eligible()) return;
+    if (grip && (start.pointerType === 'mouse' || start.pointerType === 'pen')) {
+      event.preventDefault();
+      return;
+    }
     const source = event.composedPath()[0] ?? event.target;
     const target =
       source && 'nodeType' in source && source.nodeType === 3
@@ -357,23 +387,24 @@ export function trackPress(
       !insideGrip(target, origin)
     )
       return;
-    if (!begun && !eligible()) return;
     event.preventDefault();
   };
   const suppressHoldMenu = (e: MouseEvent) => {
     if ('pointerId' in e && typeof e.pointerId === 'number' && e.pointerId < 0) return;
     if (!begun && !eligible()) return;
-    const path = e.composedPath();
-    const target = path[0] ?? e.target;
-    const owner = pressed() ?? grip;
-    if (
-      !target ||
-      !('nodeType' in target) ||
-      !owner ||
-      !('nodeType' in owner) ||
-      !(path.includes(owner) || (owner as Node).contains(target as Node))
-    ) {
-      return;
+    if (!begun) {
+      const path = e.composedPath();
+      const target = path[0] ?? e.target;
+      const owner = pressed() ?? grip;
+      if (
+        !target ||
+        !('nodeType' in target) ||
+        !owner ||
+        !('nodeType' in owner) ||
+        !(path.includes(owner) || (owner as Node).contains(target as Node))
+      ) {
+        return;
+      }
     }
     if ('pointerType' in e && e.pointerType) {
       if (e.pointerType !== 'touch' || ('pointerId' in e && e.pointerId !== start.pointerId)) {
@@ -443,12 +474,12 @@ export function trackPress(
     });
     if (stopped || !accepted || controller.collapseDrag() !== startSession) return false;
     begun = true;
+    underModal?.dispose();
     pending.delete(tracked);
     unbindState = controller.subscribe(() => {
       if (controller.collapseDrag() !== startSession) stop('drag ended', true);
     });
     targetWindow.getSelection?.()?.removeAllRanges();
-    targetWindow.addEventListener('selectstart', suppress);
     // A stable element keeps sending events to this document after the
     // original grip moves or unmounts, across iframe boundaries too.
     session.capture(captureTarget);
@@ -458,6 +489,7 @@ export function trackPress(
   const stop = (reason: string, consumeRelease = false) => {
     if (stopped) return;
     stopped = true;
+    underModal?.dispose();
     pending.delete(tracked);
     options?.onStop?.();
     hold?.cancel(reason);
@@ -472,7 +504,8 @@ export function trackPress(
         ? (e) => swallowNextClick(targetWindow, start, e, touchId)
         : undefined,
     );
-    targetWindow.removeEventListener('selectstart', suppress);
+    targetWindow.removeEventListener('selectstart', suppressSelection, true);
+    shadow?.removeEventListener('selectstart', suppressSelection, true);
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
     shadow?.removeEventListener('dragstart', suppressNativeDrag, true);
     targetWindow.removeEventListener('contextmenu', suppressHoldMenu, true);
@@ -531,6 +564,8 @@ export function trackPress(
     if (dragging) controller.cancel(reason === 'escape' ? 'escape' : 'outside');
   };
   targetWindow.addEventListener('pointerout', onOut, true);
+  targetWindow.addEventListener('selectstart', suppressSelection, true);
+  shadow?.addEventListener('selectstart', suppressSelection, true);
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   shadow?.addEventListener('dragstart', suppressNativeDrag, true);
   if (start.pointerType === 'touch')

@@ -1626,7 +1626,12 @@ it('accounts for scrolling around a slotted absolute containing block', () => {
   scroller.scrollLeft = 37;
   document.body.append(shell);
   try {
-    expect(placementScroll(pane, shell)).toEqual({ x: 37, y: 0 });
+    vi.spyOn(containing, 'getBoundingClientRect').mockReturnValue(new DOMRect(-37, 0, 20, 20));
+    const projection = placementScroll(pane, shell);
+    expect(projection.basis?.frame.toScreen({ x: 0, y: 0, w: 10, h: 10, z: 0 })).toMatchObject({
+      x: -37,
+      y: 0,
+    });
   } finally {
     shell.remove();
   }
@@ -1641,9 +1646,18 @@ it('excludes scroll above a viewport-fixed placement frame', () => {
   shell.scrollLeft = 35;
   fixed.scrollTop = 12;
   try {
-    expect(placementScroll(pane, shell)).toEqual({ x: 0, y: 12 });
+    const place = { x: 0, y: 0, w: 10, h: 10, z: 0 };
+    const box = vi.spyOn(fixed, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 20, 20));
+    expect(placementScroll(pane, shell).basis?.frame.toScreen(place)).toMatchObject({
+      x: 0,
+      y: -12,
+    });
     shell.style.transform = 'translateX(10px)';
-    expect(placementScroll(pane, shell)).toEqual({ x: 35, y: 12 });
+    box.mockReturnValue(new DOMRect(-25, 0, 20, 20));
+    expect(placementScroll(pane, shell).basis?.frame.toScreen(place)).toMatchObject({
+      x: -25,
+      y: -12,
+    });
   } finally {
     shell.remove();
   }
@@ -2059,6 +2073,42 @@ it('selects the pane of a widget that keeps its focus events to itself', async (
   await act(async () => store.setMeta(asNodeId('a'), { title: 'Renamed' }));
   expect(document.activeElement).toBe(document.body);
 });
+
+it.each([
+  ['adjacent', '.closed + .windease-focus-root', false, false],
+  ['general', '.closed ~ .windease-focus-root', false, false],
+  ['ancestor', '.closed + .outer .windease-focus-root', true, false],
+  ['late adjacent', '.closed + .windease-focus-root', false, true],
+] as const)(
+  'moves the tab stop when a %s sibling changes class',
+  async (_name, selector, higher, late) => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const panes = tree(store);
+    const view = render(
+      <div>
+        <style>{`${selector} [data-node="a"] { visibility: hidden }`}</style>
+        {higher && <div data-testid="toggle" />}
+        <div className="outer">
+          {!higher && !late && <div data-testid="toggle" />}
+          {panes}
+        </div>
+      </div>,
+    );
+    const a = view.container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const b = view.container.querySelector<HTMLElement>('[data-node="b"]')!;
+    await waitFor(() => expect(a.tabIndex).toBe(0));
+    let toggle: Element = document.createElement('div');
+    if (late) {
+      await act(async () => a.closest('.windease-focus-root')?.before(toggle));
+    } else toggle = view.getByTestId('toggle');
+    await act(async () => {
+      toggle.classList.add('closed');
+    });
+    expect(a.tabIndex).toBe(-1);
+    expect(b.tabIndex).toBe(0);
+  },
+);
 
 it('moves the tab stop when a portaled pane’s mount leaves its slotted parent', async () => {
   const store = makeStore();

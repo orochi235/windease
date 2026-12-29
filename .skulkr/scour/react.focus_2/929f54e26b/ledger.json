@@ -145,6 +145,66 @@
    "at": "2026-12-28T00:52:17.843Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.40316379999999996,
+   "minutes": 2.5705,
+   "at": "2026-12-29T06:49:12.300Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.49072350000000003,
+   "minutes": 3.0844,
+   "at": "2026-12-29T06:52:20.693Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4530050000000001,
+   "minutes": 2.566333333333333,
+   "at": "2026-12-29T06:54:55.836Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3977761,
+   "minutes": 2.25485,
+   "at": "2026-12-29T06:57:13.453Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.42943060000000005,
+   "minutes": 2.54495,
+   "at": "2026-12-29T06:59:47.067Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -906,12 +966,318 @@
      12
     ]
    }
+  },
+  {
+   "id": "D34",
+   "claim": "An escaped sticky wrapper makes fixed-pane geometry follow the settling box",
+   "where": "src/react/focus/placement-scroll.ts:66 (placementScroll)",
+   "severity": "low",
+   "scenario": "Put a fixed-position placement box inside a top-sticky wrapper inside a transformed shell. The shell establishes the fixed box's containing block, so the sticky wrapper's movement does not affect the box. The ancestor walk still records the wrapper's sticky axis despite `holds` being false. During a layout settle transition the publisher substitutes the live position for the destination on that axis.",
+   "size": "line",
+   "cause": "Sticky detection ignores the containing-block test used for scrolling.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A transformed placement wrapper inside the layout scroller counts its scroll twice",
+   "where": "src/react/focus/usePublishGeometry.ts:519 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Put a transformed positioning wrapper for a placed pane inside a descendant passed as the container's layout scroller. At scale 1, scrolling that element by 30px already moves the wrapper's measured frame by 30px. The basis projection also subtracts the 30px in `visible.y`, so the focus rect moves by 60px while the pane moves by 30px.",
+   "fix": [
+    "src/react/focus/placement-scroll.ts"
+   ],
+   "size": "function",
+   "cause": "The transformed basis only distinguishes whether it is the scroller, omitting whether it is inside the scroller.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A positioned placement wrapper loses its inset when it has no CSS transform",
+   "where": "src/react/focus/placement-scroll.ts:79 (placementScroll)",
+   "severity": "medium",
+   "scenario": "Draw an absolute placement at left 10px under an intermediate `position: relative; left: 100px` wrapper in custom container chrome. The wrapper is the offset parent, but the projection uses the shell's origin and publishes left 10px from the shell instead of 110px. Adding an identity transform such as `translateX(0)` to the wrapper activates the candidate frame and produces the correct rectangle.",
+   "size": "function",
+   "cause": "A discovered positioning frame is used only if an intervening element has a transform.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/react/focus/placement-scroll.ts",
+    "src/react/focus/usePublishGeometry.ts"
+   ]
+  },
+  {
+   "id": "D37",
+   "claim": "Moving a mounted container into another document leaves its observers bound to the old window",
+   "where": "src/react/focus/usePublishGeometry.ts:253 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Move a mounted container's host element into a same-origin iframe using DOM reparenting while keeping the React tree and element identity. The ancestry watcher can schedule a measurement for the move, but subsequent resize or page scroll in the iframe misses the original window's listeners. The flow observer also stays on its original window. Geometry can remain at its earlier position until a separate refresh.",
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "Observer bindings capture the window once while the element binding is keyed on element identity.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A sibling's class toggle can leave the focus scope without a tab stop",
+   "where": "src/react/focus/visibility-watch.ts:23 (watchedNodes)",
+   "severity": "medium",
+   "scenario": "Place a host toggle immediately before the focus scope and use `.closed + .windease-focus-root [data-node=\"a\"] { visibility: hidden }`. Toggle the class imperatively while pane A owns the tab stop and pane B is still visible. The parent observation sees child insertion and removal, but the sibling's class mutation and the visibility change cause no observer callback. A retains tabindex 0 and B retains tabindex -1 until an unrelated refresh.",
+   "size": "function",
+   "cause": "Ancestor observation does not include attributes of siblings used by selectors.",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/react/focus/visibility-watch.ts"
+   ]
+  },
+  {
+   "id": "D39",
+   "claim": "Flow geometry excludes a pane whose inner focus wrapper overrides inherited visibility",
+   "where": "src/react/focus/useFlowGeometry.ts:134 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "A flow pane has a host wrapper marked with its node ID and `visibility: hidden`, with the preset's actual focus wrapper for the same ID inside it styled `visibility: visible`. The outer marker stops the pane walk, and the descendant check ignores markers for that same ID. The flow publisher therefore marks the pane unplaced even though its focus wrapper is visible.",
+   "fix": [
+    "src/react/focus/pane-tree.ts"
+   ],
+   "size": "function",
+   "cause": "outer marker masks visible same-ID wrapper",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Placed geometry can use a hidden chrome copy when a visible copy occupies the same slot",
+   "where": "src/react/focus/usePublishGeometry.ts:138 (scrolledSlots)",
+   "severity": "medium",
+   "scenario": "A placement box contains two same-ID container renderers for responsive chrome, with the first hidden by CSS and the second visible. The search accepts the first renderer from the store without checking visibility, then tests only that renderer's subtree. The parent marks the pane unplaced and drops its rect even though the second copy is shown in the same slot.",
+   "size": "function",
+   "cause": "first matching nested renderer selected before visibility is checked",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ]
+  },
+  {
+   "id": "D41",
+   "claim": "Flow geometry misses changes inside a boxless pane's shadow root",
+   "where": "src/react/focus/useFlowGeometry.ts:134 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "A boxless flow group hosts its only visibly drawn child inside an open shadow root. A host script toggles the child's `visibility` in that root. The group's box and the flow shell's size stay fixed. The pane walk stops at the marked group, and the descendant visibility check reads the shadow tree without registering it for observation. The flow publisher keeps its previous drawn or unplaced answer until another refresh.",
+   "size": "function",
+   "cause": "shadow boundaries collected for the outer walk only",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A former parent's rect still answers that the destination placed a moved pane",
+   "where": "src/react/focus/useGeometrySource.ts:264 (useGeometrySource)",
+   "severity": "low",
+   "scenario": "A published pane moves from a rendered container to a destination whose renderer has yet to publish. During the store event, before React's geometry effects, `isPlaced(pane)` reports true on the strength of the former parent's rect. The new parent has no placement result, so its answer should be unknown. The same source already recognizes the old frame when asked whether its rect is current.",
+   "size": "function",
+   "cause": "rect presence used without checking the frame's parent",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Flow geometry misses transform animations on ancestors",
+   "where": "src/react/focus/useFlowGeometry.ts:216 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "A CSS-flow container sits under a wrapper with a translate keyframe animation and `animation-fill-mode: forwards`. Its children end up at new screen positions with the same sizes, no DOM mutation, and no scroll. The flow hook's CSS event listener sits on the container, outside the event path from the wrapper, so its published child rectangles keep their old positions until an unrelated refresh. Placed geometry already listens for the same event on the window.",
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "move listeners omit light-DOM ancestors",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A withheld move can leave an old parent's exclusion marked undated",
+   "where": "src/react/focus/useGeometrySource.ts:278 (useGeometrySource.isCurrent)",
+   "severity": "medium",
+   "scenario": "A throttled pane has no rectangle because its old renderer excluded it. Move it into a visible strip while publication is held. For a caller holding the public geometry source, isPlaced still returns false from the old published parent, while isCurrent(id, store.truth) returns undefined because it looks for the frame under the new parent. The available frame identifies the old parent and should yield false under the declared currency contract.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "function",
+   "cause": "exclusion lookup uses a different parent from the placement answer",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "A CSS transform on the placement slot is missing from directional focus geometry",
+   "where": "src/react/focus/placement-scroll.ts:64 (placementScroll)",
+   "severity": "medium",
+   "scenario": "Give a placed pane's outer slot a CSS translate or scale, for example a translated final state after a transition. The slot changes the pane's screen position or size. The scroll helper examines transforms only on its ancestors, and the publisher still projects the strategy rect through the shell or containing block alone. Directional navigation scores the pane at its former position or extent even after the transition-end refresh.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "the position projection omits the slot's own CSS transform",
+   "confidence": "sure",
+   "recurs": "D27",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A mounted zero-size flow copy cannot cancel another view's exclusion",
+   "where": "src/react/focus/useFlowGeometry.ts:143 (useFlowGeometry)",
+   "severity": "low",
+   "scenario": "In the two-flow-view setup covered by Container.root-origin.test.tsx, hide one copy of a pane and leave its counterpart visible but temporarily zero-width, such as an empty panel awaiting content. The latter supplies no bounds and is omitted from the drawn set. The hidden view can then publish an explicit exclusion and isPlaced returns false. A visible, unmeasured copy should cancel the exclusion and leave placement unknown, as it does when both copies are under one flow shell.",
+   "fix": [
+    "src/react/focus/geometry-owner.ts"
+   ],
+   "size": "design",
+   "cause": "renderer shares use the same set for visible panes and panes with measurable bounds",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react.focus",
  "lines": 1107,
- "reviewAt": "04dea67da97dc08b62b0440ade3601de84280cc9",
+ "reviewAt": "880a540ef9de8573a163724dcbea22199e51b753",
  "fixMoves": [
   {
    "run": 366,
@@ -926,6 +1292,13 @@
    "from": "d6c22ec92e6e5b45a552e972699f2c4bb51ab2d1",
    "to": "04dea67da97dc08b62b0440ade3601de84280cc9",
    "changed": true
+  },
+  {
+   "run": 494,
+   "after": 12,
+   "from": "04dea67da97dc08b62b0440ade3601de84280cc9",
+   "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -936,6 +1309,24 @@
    "after": 6,
    "from": "d787392276230aafeb1c33deb7cc93aebfe443f8",
    "to": "d787392276230aafeb1c33deb7cc93aebfe443f8",
+   "changed": false
+  },
+  {
+   "id": "D16",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "changed": false
+  },
+  {
+   "id": "D17",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
    "changed": false
   }
  ],
@@ -950,6 +1341,12 @@
    "after": 11,
    "from": "c84a1809785c6e03ea641729b0fbddf6dad70028",
    "to": "d6c22ec92e6e5b45a552e972699f2c4bb51ab2d1",
+   "kept": 1
+  },
+  {
+   "after": 12,
+   "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "to": "880a540ef9de8573a163724dcbea22199e51b753",
    "kept": 1
   }
  ]

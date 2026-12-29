@@ -3,7 +3,6 @@ import {
   Fragment,
   type ReactNode,
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -19,10 +18,10 @@ import { declaresNoStrategy } from '../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
 import { AffordanceLayer } from '../affordances.js';
 import { registerContainerControls } from '../container-controls.js';
-import { DragContext } from '../dnd/DragContext.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
 import { splitPreviewPane, splitPreviewStyle, useDropPreview } from '../dnd/useDropPreview.js';
 import { useReorderSources } from '../dnd/useReorderSources.js';
+import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { paneTabIndex, useFocusBinding, usePaneFocusScope } from '../focus/FocusProvider.js';
 import { useFlowGeometry } from '../focus/useFlowGeometry.js';
 import { GeometryOwnership } from '../focus/useGeometrySource.js';
@@ -127,7 +126,7 @@ export function StoreContainer({
   usePaneFocusScope(ref, focusBinding);
   const focusedId = useFocusedNode()?.id ?? null;
   const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
-  const dragController = useContext(DragContext);
+  const dragController = useStoreDragController();
   // Only when this container is the hover target AND the hover is accepted;
   // otherwise the container lays out what the store says.
   const dropPreview = useDropPreview(parentId, splitPreview);

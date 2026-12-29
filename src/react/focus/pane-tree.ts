@@ -33,6 +33,48 @@ export function walkPaneTree(
   descend(root);
 }
 
+/** The visible wrapper for a pane, or whether its marker draws only other panes. */
+export function paneDrawing(
+  marker: Element,
+  store: Store,
+  id: string,
+  boundaries?: Set<Node>,
+): Element | 'boxless' | 'hidden' {
+  const isSlot = marker.hasAttribute('data-placement-box');
+  if (!isSlot && isVisibleFocusTarget(marker)) return marker;
+  if (!canRenderFocusDescendants(marker)) return 'hidden';
+  let visible: Element | undefined;
+  let hasWrapper = false;
+  let boxless = false;
+  walkPaneTree(
+    marker,
+    (element) => {
+      if (visible) return true;
+      const node = element.getAttribute('data-node');
+      const child = node ?? element.getAttribute('data-placement-box');
+      if (child === null) return false;
+      if (child === id) {
+        if (node === null || (isSlot && !element.hasAttribute('data-node-container-root')))
+          return false;
+        if (!isRenderedFor(store, element)) return true;
+        hasWrapper = true;
+        if (isVisibleFocusTarget(element)) {
+          visible = element;
+          return true;
+        }
+      } else if (!boxless && store.published.getNode(asNodeId(child))) {
+        if (!isRenderedFor(store, element)) return true;
+        boxless = isVisibleFocusTarget(element);
+      }
+      return false;
+    },
+    boundaries,
+  );
+  if (visible) return visible;
+  if (isSlot && !hasWrapper && isVisibleFocusTarget(marker)) return marker;
+  return boxless ? 'boxless' : 'hidden';
+}
+
 /** A boxless group participates in navigation when it draws a pane of its own. */
 export function drawsPaneDescendant(
   root: Element,

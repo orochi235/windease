@@ -35,8 +35,10 @@ export const GeometryConcealed = createContext(false);
 
 /** What one renderer reports about its container's children. */
 export interface GeometryShare {
-  /** Children it shows, leaving out any its CSS hides. */
+  /** Children that participate in ranking or supply geometry. */
   readonly drawn: ReadonlySet<string>;
+  /** Children shown by the renderer, including visible boxes awaiting measurement. */
+  readonly shown: ReadonlySet<string>;
   readonly unplaced?: readonly NodeId[] | undefined;
   /** CSS arranges the children, so only a DOM measurement knows which show. */
   readonly flow?: 'expected' | 'measured' | undefined;
@@ -53,6 +55,7 @@ export interface GeometryOwner {
   owns(): boolean;
   available(): boolean;
   draws(id: string): boolean;
+  shows(id: string): boolean;
   supplies(id: string): boolean;
   rank(): GeometryRank;
   /** Replace or drop one renderer's share. True when the rank changed. */
@@ -253,34 +256,42 @@ export function useGeometryRegistry(): GeometryRegistry | null {
 export function useGeometrySource(): GeometrySource {
   const registry = useGeometryRegistry();
   const store = useContext(StoreContext);
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const framesByParent = registry && exclusionFrames.get(registry);
+    function publishedParent(id: NodeId) {
+      return store?.published.getNode(id)?.membership?.parentId;
+    }
+    function record(id: NodeId, parent: NodeId | undefined) {
+      const exclusions = parent === undefined ? undefined : framesByParent?.get(parent)?.get(id);
+      return exclusions ?? registry?.rects.get(id);
+    }
+
+    return {
       rectOf(id: NodeId): PagePane | null {
         return registry?.rects.get(String(id)) ?? null;
       },
       isPlaced(id: NodeId): boolean | undefined {
-        const parent = store?.published.getNode(id)?.membership?.parentId;
-        if (parent !== undefined && registry?.unplaced.get(parent)?.includes(id)) return false;
-        return registry?.rects.has(String(id)) ? true : undefined;
+        const parent = publishedParent(id);
+        const placed = record(id, parent);
+        if (!placed) return undefined;
+        if (!('w' in placed)) return false;
+        const frame = rectFrames.get(placed);
+        return !frame || !store || frame.parentId === parent ? true : undefined;
       },
       isCollapsed(id: NodeId): boolean | undefined {
         const rect = registry?.rects.get(String(id));
         return rect && !measuredFlowRects.has(rect) ? rect.collapsed === true : undefined;
       },
       isCurrent(id: NodeId, view: StoreView): boolean | undefined {
-        if (!registry) return undefined;
-        // A rect can outlive a move to a parent that has never published.
-        const rect = registry.rects.get(id);
-        const frame = rect && rectFrames.get(rect);
-        if (frame) return describesChild(frame, view, id);
-        const parent = view.getNode(id)?.membership?.parentId;
-        if (parent === undefined) return undefined;
-        const frames = exclusionFrames.get(registry)?.get(parent)?.get(id);
-        return frames?.length
-          ? frames.some((source) => describesChild(source, view, id, true))
-          : undefined;
+        const placed = record(id, publishedParent(id));
+        if (!placed) return undefined;
+        if ('w' in placed) {
+          const frame = rectFrames.get(placed);
+          return frame && describesChild(frame, view, id);
+        }
+        for (const source of placed) if (describesChild(source, view, id, true)) return true;
+        return placed.length ? false : undefined;
       },
-    }),
-    [registry, store],
-  );
+    };
+  }, [registry, store]);
 }

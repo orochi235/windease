@@ -52,7 +52,7 @@ export interface ElementFrame {
   /** A descendant's own box before its transform flattens it to screen bounds. */
   rectOf(child: Element): Rect;
   /** The screen bounds of the box a placement is drawn at, its turn included. */
-  toScreen(rect: PlacedRect): ScreenRect;
+  toScreen(rect: PlacedRect, own?: ElementTransform): ScreenRect;
 }
 
 /** How far an element's content is scrolled. */
@@ -217,12 +217,16 @@ export function elementFrame(el: Element): ElementFrame {
       );
       return { x: center.x - w / 2, y: center.y - h / 2, z: 0, w, h };
     },
-    toScreen(rect) {
-      const { x, y, w, h } = transformedPlacementBounds(frame, {
-        ...rect,
-        x: rect.x - offset.x,
-        y: rect.y - offset.y,
-      });
+    toScreen(rect, own) {
+      const { x, y, w, h } = transformedPlacementBounds(
+        frame,
+        {
+          ...rect,
+          x: rect.x - offset.x,
+          y: rect.y - offset.y,
+        },
+        own,
+      );
       return onScreen({ x: frame.x + x, y: frame.y + y, z: rect.z, w, h });
     },
   };
@@ -239,10 +243,13 @@ export interface HoldingAncestor {
 }
 
 /** Every ancestor of `el`, nearest first. Empty without a document view. */
-export function* holdingAncestors(el: Element): Generator<HoldingAncestor> {
+export function* holdingAncestors(
+  el: Element,
+  ownStyle?: CSSStyleDeclaration,
+): Generator<HoldingAncestor> {
   const view = el.ownerDocument?.defaultView;
   if (!view) return;
-  let position = view.getComputedStyle(el).position;
+  let position = (ownStyle ?? view.getComputedStyle(el)).position;
   for (let element = composedParent(el); element; element = composedParent(element)) {
     const style = view.getComputedStyle(element);
     const escapes =

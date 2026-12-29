@@ -4,9 +4,7 @@ import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
 import { CSS_VISIBILITY_EVENTS } from './css-visibility-events.js';
 import type { PaneScopes } from './pane-scopes.js';
 
-const CONTENTS = { attributes: true, childList: true, subtree: true };
-/** An ancestor's own attributes, and the siblings a selector can hide a pane by. */
-const AROUND = { attributes: true, childList: true };
+import { AROUND, CONTENTS, watchSurroundings } from './surroundings.js';
 
 /**
  * What each node has to be watched for. An observer keeps one set of options
@@ -19,16 +17,11 @@ function watchedNodes(
 ): Map<Node, MutationObserverInit> {
   const watched = new Map<Node, MutationObserverInit>([[root, CONTENTS]]);
   for (const tree of shadows) watched.set(tree, CONTENTS);
-  const around = (element: Element) => {
-    for (let item = composedParent(element); item; item = composedParent(item)) {
-      if (!watched.has(item)) watched.set(item, AROUND);
-    }
-  };
-  around(root);
+  watchSurroundings(watched, root);
   for (const pane of panes.elements()) {
     if (root.contains(pane)) continue;
     watched.set(pane, CONTENTS);
-    around(pane);
+    watchSurroundings(watched, pane);
   }
   return watched;
 }
@@ -53,6 +46,7 @@ export function watchVisibility(
   responsive: () => void,
 ) {
   let document: Document | undefined;
+  let watched = new Map<Node, MutationObserverInit>();
   let observer: MutationObserver | undefined;
   let sheets: ReturnType<typeof watchStylesheets> | undefined;
   let resizes: ResizeObserver | undefined;
@@ -107,6 +101,12 @@ export function watchVisibility(
           new view.MutationObserver((records) => {
             if (
               records.some(
+                ({ type, target }) => type === 'childList' && watched.get(target) === AROUND,
+              )
+            )
+              follow();
+            if (
+              records.some(
                 ({ type, attributeName }) =>
                   type === 'childList' || attributeName === 'slot' || attributeName === 'name',
               )
@@ -125,7 +125,8 @@ export function watchVisibility(
       const tree = item.getRootNode();
       if ('host' in tree) shadows.add(tree as ShadowRoot);
     }
-    for (const [node, options] of watchedNodes(root, panes, shadows)) {
+    watched = watchedNodes(root, panes, shadows);
+    for (const [node, options] of watched) {
       observer?.observe(node, options);
     }
     const left = new Set(outside.keys());
