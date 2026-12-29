@@ -392,7 +392,17 @@ export function splitInto(
     activateSourceWrapper?.();
     activateWrapper();
     if (strict && limits) {
-      assertSplitIntoFits(store, ontoId, opts.id, opts.axis, strict, limits, wasDrawn);
+      assertSplitIntoFits(
+        store,
+        ontoId,
+        opts.id,
+        opts.axis,
+        strict,
+        limits,
+        wasDrawn,
+        sourceId,
+        sourceWrapper?.id,
+      );
     }
     trace(
       'store',

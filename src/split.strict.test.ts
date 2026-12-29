@@ -14,6 +14,7 @@ import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { serialize } from './snapshot/index.js';
+import { assertSplitFits, strictBefore } from './split/fit.js';
 import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
@@ -1277,7 +1278,7 @@ describe('strict splitInto', () => {
     );
     expect(err).toMatchObject({ code: 'no-space', id: 'b', axis: 'x', needed: 160 });
     expect(order(s, id('z'))).toEqual(before);
-    expect(s.getNode(id('g'))).toBeUndefined();
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
   });
 
   it('splits when they fit, counting the gap from its config', () => {
@@ -2391,4 +2392,196 @@ describe('grid caps when a split clears an explicit dimension', () => {
       3,
     );
   });
+});
+
+describe('strict strategy resolution', () => {
+  const size = { w: 300, h: 200 };
+
+  it('refuses a root whose host lacks the new strategy', () => {
+    const s = seeded();
+    s.setStrategy(id('z'), 'grid');
+    const host = new ContainerHost(s, id('z'), new Map([['grid', gridStrategy as never]]));
+    host.setViewport(size);
+    expect(
+      catchIt(() => s.split(id('z'), { direction: 'x', newIds: [id('n')], strict: { size } })),
+    ).toMatchObject({ code: 'no-space', available: 0, unit: 'panes' });
+    host.destroy();
+  });
+
+  it.each([stripStrategy, { ...stripStrategy }])(
+    'honors the held rail of a collapsed pane',
+    (strategy) => {
+      const s = seeded(
+        { fill: true },
+        new Store({ collapsePolicy: ({ id: pane }) => (pane === id('a') ? { extent: 24 } : null) }),
+      );
+      s.ensureContainer(id('a'), 'strip', {});
+      const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+      host.setViewport(size);
+      s.split(id('z'), { direction: 'x', newIds: [id('n')], strict: { size } });
+      expect(host.layout().placements.get(id('a'))?.w).toBe(24);
+      host.destroy();
+    },
+  );
+
+  it.each([false, true])('lets the drawn row interpret zoom, explicit row size=%s', (wholeRow) => {
+    for (const ignoresZoom of [false, true]) {
+      const s = seeded({ axis: 'x', fill: true, zoom: id('b') });
+      const strategy = {
+        ...stripStrategy,
+        layout: (input: Parameters<typeof stripStrategy.layout>[0]) =>
+          stripStrategy.layout(
+            ignoresZoom ? { ...input, options: { ...input.options, zoom: undefined } } : input,
+          ),
+      };
+      const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+      host.setViewport(size);
+      const error = catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size, ...(wholeRow && { rowSize: size }) },
+        }),
+      );
+      if (ignoresZoom) expect(error).toBeUndefined();
+      else expect(error).toMatchObject({ code: 'no-space', unit: 'panes' });
+      host.destroy();
+    }
+  });
+
+  it.each([false, true])('checks the actual widths in a slot-budget split, capped=%s', (capped) => {
+    const s = seeded({ axis: 'x', fill: true });
+    const strategy = {
+      ...stripStrategy,
+      layout: (input: Parameters<typeof stripStrategy.layout>[0]) => {
+        const result = stripStrategy.layout(input);
+        if (!capped || !result.placements.has(id('n'))) return result;
+        const placements = new Map(result.placements);
+        for (const pane of [id('b'), id('n')]) {
+          placements.set(pane, { ...placements.get(pane)!, w: 15 });
+        }
+        return { ...result, placements };
+      },
+    };
+    const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+    host.setViewport(size);
+    const error = catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('n')],
+        strict: { size: { w: 40, h: 200 }, minSize: { w: 20, h: 0 } },
+      }),
+    );
+    if (capped) expect(error).toMatchObject({ code: 'no-space', needed: 20, available: 15 });
+    else expect(error).toBeUndefined();
+    host.destroy();
+  });
+});
+
+it.each(['first', 'second'])('uses the settled capacity of the %s column', (column) => {
+  const s = seeded({ axis: 'x', fill: true });
+  s.hideNode(id('b'));
+  const input = {
+    direction: 'both',
+    into: [2, 2],
+    groupIds: [id('g'), id('first'), id('second')],
+    newIds: [id('n1'), id('n2'), id('n3')],
+  } as const;
+  const strict = { size: { w: 500, h: 500 } };
+  const before = strictBefore(s, id('b'), input, 'wrap', strict);
+  s.split(id('b'), input);
+  // Model a column whose options changed before admission of the finished split.
+  s.updateContainerConfig(id(column), { maxItems: 1 });
+  const error = catchIt(() => assertSplitFits(s, id('b'), input, 'wrap', strict, before));
+  if (column === 'first') expect(error).toBeUndefined();
+  else expect(error).toMatchObject({ code: 'no-space', needed: 2, available: 1, unit: 'panes' });
+});
+
+it.each([false, true])('wraps beside measured content, handed sizes=%s', (handed) => {
+  const s = seeded({ axis: 'x', overflowMode: 'unplaced' });
+  s.setHints(id('a'), {
+    minSize: { w: 0, h: 0 },
+    sizing: { w: 'content' },
+    preferredSize: { w: 80, h: 0 },
+  });
+  s.setHints(id('b'), { sizing: { w: 'content' } });
+  const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 100, h: 200 });
+  const naturalSizes = new Map([
+    [id('a'), { w: 20, h: 200 }],
+    [id('b'), { w: 80, h: 200 }],
+  ]);
+  for (const [pane, natural] of naturalSizes) host.setNaturalSize(pane, natural);
+  expect(host.layout().placements.get(id('b'))?.w).toBe(80);
+  s.split(id('b'), {
+    direction: 'y',
+    groupId: id('g'),
+    newIds: [id('n')],
+    strict: { size: { w: 80, h: 200 }, ...(handed && { naturalSizes }) },
+  });
+  expect(host.layout().placements.get(id('g'))?.w).toBe(80);
+  host.destroy();
+});
+
+it.each(['split', 'splitInto'] as const)(
+  'rolls back %s when a depart hook moves the target',
+  (operation) => {
+    const s = seeded({ axis: 'x', fill: true });
+    s.registerNode(
+      createNode({ id: id('elsewhere'), container: { strategyId: 'strip', config: {} } }),
+    );
+    s.setContainerState(id('z'), {});
+    const strategy = {
+      ...stripStrategy,
+      depart: (leaving: string, state: unknown) => {
+        if (leaving === id('b')) s.moveNode(id('b'), id('elsewhere'));
+        return state;
+      },
+    };
+    const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+    const strict = { size: { w: 300, h: 300 } };
+    const error = catchIt(() => {
+      if (operation === 'split')
+        s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
+      else s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end', strict });
+    });
+    expect(error).toMatchObject({ code: 'no-space', unit: 'panes' });
+    expect(order(s, id('z'))).toEqual(['a', 'b']);
+    expect(s.truth.getNode(id('g'))).toBeUndefined();
+    host.destroy();
+  },
+);
+
+it.each([
+  [80, 180],
+  [180, 80],
+])('uses the handed nested measurement for a cap, mounted=%i handed=%i', (mounted, handed) => {
+  const strategy = {
+    ...stripStrategy,
+    limits: ({ items }) => ({ max: { w: items[0]?.natural?.w ?? 0 } }),
+  } satisfies LayoutStrategy<void, string>;
+  const s = seeded();
+  s.ensureContainer(id('b'), 'measured', {});
+  s.registerNode(
+    createNode({ id: id('content'), parentId: id('b'), hints: { sizing: { w: 'content' } } }),
+  );
+  s.showNode(id('content'));
+  const host = new ContainerHost(s, id('b'), new Map([['measured', strategy as never]]));
+  host.setNaturalSize(id('content'), { w: mounted, h: 30 });
+  s.setStrategy(id('z'), 'stack');
+  const error = catchIt(() =>
+    s.split(id('b'), {
+      direction: 'x',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: {
+        size: { w: 400, h: 200 },
+        minSize: { w: 120, h: 0 },
+        naturalSizes: new Map([[id('content'), { w: handed, h: 30 }]]),
+      },
+    }),
+  );
+  if (handed > 120) expect(error).toBeUndefined();
+  else expect(error).toMatchObject({ code: 'no-space', needed: 120, available: 80 });
+  host.destroy();
 });

@@ -1,4 +1,4 @@
-import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import type { focusLayoutInputs } from '../focus/strategy-visibility.js';
 import { layoutInput, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutResult, PlacedRect, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
@@ -34,18 +34,25 @@ export function layOutRow(
   size: Size,
   strict: SplitStrict,
   limits: StrictLimits,
-  inputs = focusLayoutInputs(store, parent),
-): LaidRow | undefined {
+  inputs: ReturnType<typeof focusLayoutInputs> & {
+    strategy: NonNullable<ReturnType<typeof focusLayoutInputs>['strategy']>;
+  },
+  atViewport = false,
+): LaidRow {
   const { strategy, includeChild, pointer } = inputs;
-  if (!strategy) return undefined;
   const inherited = strictContext(store, parent.id);
   const context = {
     ...inherited,
     includeChild,
+    natural: atViewport ? inputs.natural : undefined,
     pointer,
     registry: inputs.registry ?? inherited.registry,
   };
-  const row = layoutRow(store.truth, parent.id, context, { readNatural: strictNatural(strict) });
+  const row = layoutRow(store.truth, parent.id, context, {
+    readNatural: atViewport
+      ? (read, id) => strict.naturalSizes?.get(id) ?? read()
+      : strictNatural(strict),
+  });
   const options = strategyOptions(parent.container?.config);
   const { items } = row;
   const state = containerStateFor(store.truth, parent.id, strategy, { items, options });

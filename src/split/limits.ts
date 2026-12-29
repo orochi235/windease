@@ -60,10 +60,13 @@ export function assertCapsAllow(
     const visible = node.lifecycle.state === 'visible';
     if (visible ? axis === undefined : !requestedFloor) continue;
     const { minSize: _raised, ...own } = node.hints ?? {};
+    const { drag, registry } = strictContext(store, node.membership?.parentId);
     const hints = limitHints(
       store.truth,
       { ...node, hints: { ...own, ...(ownFloor && { minSize: ownFloor }) } },
-      strictContext(store, node.membership?.parentId).drag,
+      drag,
+      undefined,
+      { registry, readNatural: strictNatural(strict) },
     );
     // A turned pane's floor limits the slot it occupies, as the strip reads it, so it meets the
     // cap in the same units as any other pane's.
