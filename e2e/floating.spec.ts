@@ -231,7 +231,11 @@ test.describe('floating panel after a snapshot restore', () => {
     await dragMouse(page, from, { x: from.x + 120, y: from.y - 90 });
     const dragged = await settledBox(page.locator(LEGEND));
 
-    await page.locator('[data-testid="restore-split"]').click();
+    const restore = page.getByTestId('restore-split');
+    await restore.focus();
+    await restore.press('Enter');
+    await expect(restore).toBeFocused();
+    await expect(restore).toHaveAttribute('aria-disabled', 'true');
 
     const group = page.locator('[data-node="legend-split"]');
     await expect(group.locator(LEGEND)).toHaveCount(1);

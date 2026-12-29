@@ -282,61 +282,66 @@ function FloatingZone(args: Args) {
   }, [handleSize, snapToPanes, clicks, args.snap]);
 
   return (
-    <Provider key={storeKey} store={store}>
-      <StrategyRegistryProvider strategies={STRATEGIES}>
-        {/* The drag zone is painted by CSS off `data-affordance-kind`, so the
+    <>
+      <Provider key={storeKey} store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          {/* The drag zone is painted by CSS off `data-affordance-kind`, so the
             hit area the strategy emitted is what you see, not a guess at it. */}
-        <div className="floating-stage">
-          {/* No `viewport`: the zone measures its own content box, so the
+          <div className="floating-stage">
+            {/* No `viewport`: the zone measures its own content box, so the
               container the strategy places against is exactly what renders. */}
-          <Container
-            parentId={ZONE_ID}
-            chrome={chrome}
-            affordances={true}
-            className="windease-zone"
-          />
-        </div>
-        {args.restore ? (
+            <Container
+              parentId={ZONE_ID}
+              chrome={chrome}
+              affordances={true}
+              className="windease-zone"
+            />
+          </div>
+        </StrategyRegistryProvider>
+      </Provider>
+      {args.restore ? (
+        <p className="floating-hint">
+          <button
+            type="button"
+            data-testid="restore-split"
+            aria-disabled={store !== built}
+            onClick={() => {
+              if (store === built)
+                setRestored({ from: built, store: restoreAndSplitLegend(store) });
+            }}
+          >
+            Restore from a snapshot and split the legend
+          </button>{' '}
+          Drag the legend somewhere, then restore: the split takes the legend’s place before the
+          zone mounts again.
+        </p>
+      ) : null}
+      {args.snap === 'fill' ? (
+        <>
           <p className="floating-hint">
-            <button
-              type="button"
-              data-testid="restore-split"
-              disabled={store !== built}
-              onClick={() => setRestored({ from: built, store: restoreAndSplitLegend(store) })}
-            >
-              Restore from a snapshot and split the legend
+            <button type="button" data-testid="add-pane" onClick={() => addPane(store)}>
+              Add a pane
             </button>{' '}
-            Drag the legend somewhere, then restore: the split takes the legend’s place before the
-            zone mounts again.
+            <button type="button" data-testid="toggle-split" onClick={() => toggleSplit(store)}>
+              Split pane 2, or undo it
+            </button>
           </p>
-        ) : null}
-        {args.snap === 'fill' ? (
-          <>
-            <p className="floating-hint">
-              <button type="button" data-testid="add-pane" onClick={() => addPane(store)}>
-                Add a pane
-              </button>{' '}
-              <button type="button" data-testid="toggle-split" onClick={() => toggleSplit(store)}>
-                Split pane 2, or undo it
-              </button>
-            </p>
-            <p className="floating-hint">
-              The blue wash is the drag handle. Drop the legend on a pane and it fills that pane,
-              and keeps filling it when adding a pane reflows the grid, or when splitting pane 2
-              puts a group in its place. Drag it off the pane and it goes back to its own size.
-            </p>
-          </>
-        ) : store === built ? (
           <p className="floating-hint">
-            The blue wash is the drag handle. Snapping corners:{' '}
-            <strong>
-              {corners.length === 4 || corners.length === 0 ? 'all four' : corners.join(', ')}
-            </strong>
-            , capturing within 12px of {args.snapToPanes ? 'a pane or the zone' : 'the zone'}.
+            The blue wash is the drag handle. Drop the legend on a pane and it fills that pane, and
+            keeps filling it when adding a pane reflows the grid, or when splitting pane 2 puts a
+            group in its place. Drag it off the pane and it goes back to its own size.
           </p>
-        ) : null}
-      </StrategyRegistryProvider>
-    </Provider>
+        </>
+      ) : store === built ? (
+        <p className="floating-hint">
+          The blue wash is the drag handle. Snapping corners:{' '}
+          <strong>
+            {corners.length === 4 || corners.length === 0 ? 'all four' : corners.join(', ')}
+          </strong>
+          , capturing within 12px of {args.snapToPanes ? 'a pane or the zone' : 'the zone'}.
+        </p>
+      ) : null}
+    </>
   );
 }
 

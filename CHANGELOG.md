@@ -38,6 +38,7 @@ section below.
 
 ### Fixed
 
+- Keyboard focus stays on the restore button after the Floating demo swaps in the restored layout.
 - Floating demos keep the legend button reachable below tall drag bands and after docking.
   A docked legend describes its split placement.
 - Snap Fill omits the pane-corner snapping control.
