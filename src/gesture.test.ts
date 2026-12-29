@@ -882,3 +882,18 @@ it.each(['edit', undefined])('checks permission after computing undo label %s', 
   expect(g.release()).toBe(false);
   expect(commit).not.toHaveBeenCalled();
 });
+
+it.each([null, 'b', 'a'])('checks the offer %s again at interruptible admission', (offer) => {
+  const g = new Gesture<{ id: string }>({
+    name: 'edit',
+    same: (a, b) => a.id === b.id,
+    interruptibleCommit: true,
+    commit: (_, admit) => {
+      g.offer(offer === null ? null : { id: offer });
+      return admit();
+    },
+  });
+  g.begin();
+  g.offer({ id: 'a' });
+  expect(g.release()).toBe(offer === 'a');
+});

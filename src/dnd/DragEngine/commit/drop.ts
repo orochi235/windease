@@ -17,7 +17,7 @@ export function commitDrop(
   hover: DropCandidate,
   live: () => boolean,
   stillUnderPointer: () => boolean,
-  admitted: () => void,
+  admitted: () => boolean,
 ): boolean {
   try {
     if (!live()) return false;
@@ -34,8 +34,7 @@ export function commitDrop(
       ready: () => live() && stillUnderPointer(),
       admits: (plan, start) => {
         if (!checks?.admits(plan, start) || !live()) return false;
-        admitted();
-        return true;
+        return admitted();
       },
     });
   } catch (err) {

@@ -470,7 +470,7 @@ it.each(['stack', 'split'] as const)(
       },
       yes,
       yes,
-      () => {},
+      yes,
     );
     expect(committed).toBe(false);
     expect(store.truth.getNode(asNodeId('named'))).toBeUndefined();

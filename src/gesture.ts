@@ -232,6 +232,9 @@ export class Gesture<T> {
         this.committing = generation;
         const admit = () => {
           if (this.committing !== generation || !this.isCurrent(generation)) return false;
+          const current = this.current;
+          if (current.armed === null || !same(armed, current.armed) || this.current !== current)
+            return false;
           this.admitted = generation;
           return true;
         };

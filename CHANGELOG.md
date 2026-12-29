@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Interruptible commits cannot admit a disarmed or replaced target. Equivalent refreshed offers still qualify.
+
 - Gesture release honors permission changes made by undo labels or commit diagnostics.
 
 - Standalone machines throw `event-loop` for looping entry hooks. A nested hook runs after the hook that sent its event returns.
