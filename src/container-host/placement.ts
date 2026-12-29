@@ -153,15 +153,16 @@ export function applyPlacements(
     patches.set(id, { ...patches.get(id), ...patch });
     if ((proposal as HoldingProposal)[HOLDS_RENDERED]) holding.add(id);
   }
-  /** Note a landed write that changes the pane's extent, from the placement it had before. */
-  const noteResize = (
+  /** Record the extent effect of an admitted write. */
+  const recordExtent = (
     id: NodeId,
     before: Readonly<Record<string, unknown>>,
     patch: Record<string, unknown>,
   ) => {
-    const sizes = isResizePatch(patch);
-    if (sizes && !holding.has(id) && !holdsRenderedSize(before, patch, rendered(id)))
-      log?.[dragResized].add(id);
+    if (!isResizePatch(patch)) return false;
+    const hold = holding.has(id) || holdsRenderedSize(before, patch, rendered(id));
+    if (!hold) log?.[dragResized].add(id);
+    return hold;
   };
   type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle'] };
   const planned: PlannedPlacement[] = [];
@@ -207,9 +208,11 @@ export function applyPlacements(
       control.commit(next, { affordanceId, parentId: s.parentId });
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);
-      noteResize(id, membership.placement, patch);
       if (log && handoff)
-        logPlacement(log, id, lifecycle, membership.placement, patch, { handoff, hold });
+        logPlacement(log, id, lifecycle, membership.placement, patch, {
+          handoff,
+          hold: recordExtent(id, membership.placement, patch),
+        });
     }
   };
   let started = false;
@@ -237,8 +240,10 @@ export function applyPlacements(
         const before = currentMembership(id, lifecycle)?.placement;
         if (!before) continue;
         s.store.patchPlacement(id, patch, { force: true });
-        noteResize(id, before, patch);
-        if (log) logPlacement(log, id, lifecycle, before, patch, { hold });
+        if (log)
+          logPlacement(log, id, lifecycle, before, patch, {
+            hold: recordExtent(id, before, patch),
+          });
         atomicWrites?.set(id, lifecycle);
         if (!hold && isResizePatch(patch)) written?.add(id);
         if (hold) held?.add(id);

@@ -1,10 +1,11 @@
-import { createDragLog, dragResized } from './drag-log.js';
+import { createDragLog, dragResized, undoDrag } from './drag-log.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
+import { HOLDS_RENDERED } from './layout/placement-proposal.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { bow, tilt, warp } from './layout/warp.js';
@@ -1119,6 +1120,51 @@ it.each(['outer rollback', 'inner rollback', 'commit'] as const)(
     expect(delivered).toHaveBeenCalledTimes(outcome === 'commit' ? 2 : 0);
     expect([...written]).toEqual(outcome === 'commit' ? [P1, P2] : [P1]);
     expect([...log[dragResized]]).toEqual(outcome === 'commit' ? [P1, P2] : []);
+    h.destroy();
+  },
+);
+
+it.each([false, true])(
+  'cancels a seam after locking a held pane (controlled: %s)',
+  (controlled) => {
+    const store = build({ resizeMode: 'neighbor' });
+    const third = asNodeId('third');
+    store.registerNode(createNode({ id: third, parentId: Z }));
+    store.showNode(third);
+    const strategy: LayoutStrategy = {
+      name: 'seam with a held pane',
+      layout: () => ({
+        placements: new Map(
+          [P1, P2, third].map((id) => [id, { x: 0, y: 0, z: 0, w: 200, h: 100 }]),
+        ),
+        affordances: [
+          { id: 'resize-y-p1', kind: 'resize-y', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 } },
+        ],
+      }),
+      dispatchAffordance: () => [
+        { id: P1, patch: { size: { h: 115 } } },
+        { id: P2, patch: { size: { h: 85 } } },
+        { id: third, patch: { size: { h: 100 } }, [HOLDS_RENDERED]: true },
+      ],
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    if (controlled)
+      h.registerPlacementControl(third, (placement) => store.patchPlacement(third, placement));
+    const log = createDragLog();
+    const before = h.layout().placements.get(third)?.h;
+    h.dispatchAffordance(
+      { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: 15 } },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      log,
+    );
+    expect(sizeOf(store, third)).toBeCloseTo(before!);
+    store.setLock(third, { resize: true });
+    expect(undoDrag(store, Z, log)).toBe(true);
+    for (const id of [P1, P2, third]) expect(store.getPlacement(id)).toEqual({});
     h.destroy();
   },
 );

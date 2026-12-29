@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Canceling a seam still restores its writes when a pane held at the same size becomes resize-locked.
+
 - Affordance dispatch callbacks wait for an enclosing transaction to commit and are suppressed on rollback.
 
 - A refused resize rolls back config and state writes made by the affordance hook.
