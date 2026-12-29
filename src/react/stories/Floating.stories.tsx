@@ -160,9 +160,11 @@ function toggleSplit(store: Store) {
     store.unregisterNode(half);
     return;
   }
-  store.split(asNodeId('panel-2'), { direction: 'y', groupId: SPLIT_ID, newIds: [half] });
-  store.setAutoUnsplit(SPLIT_ID, true);
-  store.setMeta(half, { title: 'Pane 2b' });
+  store.transact(() => {
+    store.split(asNodeId('panel-2'), { direction: 'y', groupId: SPLIT_ID, newIds: [half] });
+    store.setAutoUnsplit(SPLIT_ID, true);
+    store.setMeta(half, { title: 'Pane 2b' });
+  });
 }
 
 const LEGEND_SPLIT_ID = asNodeId('legend-split');
