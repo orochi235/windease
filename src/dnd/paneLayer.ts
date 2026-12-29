@@ -27,13 +27,14 @@ export function paneLayerAt(
 ): PaneLayer | undefined {
   let front: { id: string; z: number; stuck: boolean } | undefined;
   for (const { id, rect } of panes) {
-    if (id === source || !within(rect, point, 'x') || !within(rect, point, 'y')) continue;
+    if (!within(rect, point, 'x') || !within(rect, point, 'y')) continue;
     const stuck = sticky.has(id);
+    if (id === source && !stuck) continue;
     // A sticky pane is drawn over those that scroll beneath it at its own depth.
     if (!front || rect.z > front.z || (rect.z === front.z && (stuck || !front.stuck)))
       front = { id, z: rect.z, stuck };
   }
-  if (front) return { pane: front.id };
+  if (front && front.id !== source) return { pane: front.id };
   for (const held of ['y', 'x'] as const) {
     const across = quarter ? (held === 'x' ? 'y' : 'x') : held;
     const along = across === 'x' ? 'y' : 'x';

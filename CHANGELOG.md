@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A dragged sticky heading keeps its frozen drop slot over the scrolling panes beneath it.
+
 - Docking previews recheck admission when locks are suspended or restored.
 
 - Stack drops dock floating panes when the wrapped stack enables tearing in its inner options.

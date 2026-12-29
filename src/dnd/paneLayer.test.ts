@@ -44,8 +44,13 @@ it.each([
 });
 
 it("holds the dragged heading's own slot in its frozen row", () => {
-  expect(paneLayerAt(PANES, STICKY, { x: 200, y: 10 }, 'colC')).toEqual({
-    held: 'y',
-    before: 'colC',
-  });
+  const layer = { held: 'y', before: 'colB' };
+  expect(paneLayerAt(PANES, STICKY, { x: 110, y: 10 }, 'colB')).toEqual(layer);
+  expect(paneLayerAt(PANES, STICKY, { x: 130, y: 35 }, 'colB')).toEqual(layer);
+  expect(paneLayerAt(PANES, STICKY, { x: 130, y: 22 }, 'colB')).toEqual({ pane: 'float' });
+  const turned = PANES.map(({ id, rect: { x, y, z, w, h } }) => ({
+    id,
+    rect: { x: y, y: x, z, w: h, h: w },
+  }));
+  expect(paneLayerAt(turned, STICKY, { x: 35, y: 130 }, 'colB', true)).toEqual(layer);
 });
