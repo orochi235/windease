@@ -1,0 +1,449 @@
+{
+ "run": 534,
+ "areas": [
+  {
+   "area": "react.focus_2",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+     "defects": [
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/placement-scroll.ts",
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/pane-tree.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-owner.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/visibility-watch.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Slot CSS transforms (scour) | fixed 1dc046b1 — Is one matrix calculation per transformed slot per geometry refresh acceptable?",
+       "sha": "1dc046b1"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Escaped sticky wrappers (scour) | fixed 1dc046b1",
+       "sha": "1dc046b1"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Positioned wrapper insets (scour) | fixed 1dc046b1 — Is measuring the live frame of an intermediate containing block during geometry refresh acceptable?",
+       "sha": "1dc046b1"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Double-counted layout scroll (scour) | fixed 1dc046b1",
+       "sha": "1dc046b1"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] Visible flow wrapper inside a hidden marker (scour) | fixed c773fe4b",
+       "sha": "c773fe4b"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] Hidden chrome copy masks a visible copy (scour) | fixed c773fe4b",
+       "sha": "c773fe4b"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] Boxless flow pane misses shadow visibility changes (scour) | fixed 38c993d7",
+       "sha": "38c993d7"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] Flow geometry misses ancestor animations (scour) | fixed 38c993d7",
+       "sha": "38c993d7"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] Geometry observers follow an adopted shell (scour) | fixed 38c993d7, with adopted-node event handling in 67783a28",
+       "sha": "38c993d7"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] Former parent’s rectangle answers placement (scour) | fixed cdb3284b",
+       "sha": "cdb3284b"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] Withheld move loses exclusion currency (scour) | fixed cdb3284b",
+       "sha": "cdb3284b"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Visible empty flow copy cancels exclusion (scour) | fixed c511a8d0",
+       "sha": "c511a8d0"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] Sibling selector changes leave a stale tab stop (scour) | fixed 94d759fd",
+       "sha": "94d759fd"
+      }
+     ],
+     "commits": 21,
+     "branch": "scour534-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 32,
+      "testFiles": {
+       "failed": 0,
+       "passed": 206,
+       "total": 206
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0869671620689656,
+     "minutes": 10.640313218390805
+    }
+   ]
+  },
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+     "defects": [
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/nativeDrag.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragContext.ts",
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] Hidden contents of a boxless grip (scour) | fixed 25644be6",
+       "sha": "25644be6"
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] Modal over a slotted hold grip (scour) | fixed 907cc80e",
+       "sha": "907cc80e"
+      },
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "[D169] Reopened modal in a closed shadow root (scour) | fixed 907cc80e",
+       "sha": "907cc80e"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] Overlapping mouse click swallowed by a touch drag (scour) | fixed a34f9c31",
+       "sha": "a34f9c31"
+      },
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "[D168] Native text drag interrupts a held grip (scour) | fixed f25044df",
+       "sha": "f25044df"
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] Captured touch context menu escapes suppression (scour) | fixed f25044df",
+       "sha": "f25044df"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Text selection before the drag threshold (scour) | fixed f25044df",
+       "sha": "f25044df"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Fallback ghost below a newly watched modal (scour) | fixed 00b555fa — Is one cursor hit test per frame while the mount is provisional acceptable?",
+       "sha": "00b555fa"
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "[D160] Dialog opens before fullscreen notification (scour) | fixed 00b555fa",
+       "sha": "00b555fa"
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] Fallback modal closes after its target unregisters (scour) | fixed 00b555fa",
+       "sha": "00b555fa"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] Fallback ghost stays behind the remaining modal (scour) | fixed 00b555fa — Uses the same provisional hit testing as D166.",
+       "sha": "00b555fa"
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] Fullscreen shadow host hides the fallback ghost (scour) | fixed 84f43191",
+       "sha": "84f43191"
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "[D159] Canceled popover opening hides the ghost (scour) | fixed 776570d3",
+       "sha": "776570d3"
+      },
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "[D161] Child layout effect starts a drag on reveal (scour) | fixed d672e0ac",
+       "sha": "d672e0ac"
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] Same-ID grip uses a controller from another store (scour) | fixed af9e7e44",
+       "sha": "af9e7e44"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] Touch grip availability lags live lock changes (scour) | fixed be0b7b23",
+       "sha": "be0b7b23"
+      }
+     ],
+     "commits": 21,
+     "branch": "scour534-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 32,
+      "testFiles": {
+       "failed": 0,
+       "passed": 206,
+       "total": 206
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3378057379310346,
+     "minutes": 13.095770114942528
+    }
+   ]
+  }
+ ],
+ "commit": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T16:31:56.562Z"
+}
