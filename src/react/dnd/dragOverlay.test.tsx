@@ -10,6 +10,11 @@ import { useDropTarget } from './useDropTarget.js';
 
 afterEach(cleanup);
 
+function mockOpenPopover(this: HTMLElement) {
+  const matches = HTMLElement.prototype.matches;
+  this.matches = (selector) => selector === ':popover-open' || matches.call(this, selector);
+}
+
 function TgtBox({ nodeId, acceptPolicy }: { nodeId: string; acceptPolicy?: () => boolean }) {
   const ref = useRef<HTMLDivElement | null>(null);
   useDropTarget(asNodeId(nodeId), ref, acceptPolicy ? { acceptPolicy } : {});
@@ -331,7 +336,7 @@ describe('DragProvider overlay', () => {
         createNode({ id: source, parentId: parent, meta: { title: 'Modal pane' } }),
       );
       store.showNode(source);
-      const showPopover = vi.fn();
+      const showPopover = vi.fn(mockOpenPopover);
       const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
       Object.defineProperty(HTMLElement.prototype, 'showPopover', {
         value: showPopover,
@@ -377,7 +382,7 @@ describe('DragProvider overlay', () => {
     async (surface) => {
       const { store, source } = dragScene();
       let controller!: ReturnType<typeof useDragController>;
-      const show = vi.fn();
+      const show = vi.fn(mockOpenPopover);
       const hide = vi.fn();
       const shadowHost = document.body.appendChild(document.createElement('div'));
       const shadow = shadowHost.attachShadow({ mode: 'closed' });
@@ -545,11 +550,44 @@ describe('DragProvider overlay', () => {
     }
 
     function popovers() {
-      const show = vi.fn();
+      const show = vi.fn(mockOpenPopover);
       define(HTMLElement.prototype, 'showPopover', { value: show });
       define(HTMLElement.prototype, 'hidePopover', { value: vi.fn() });
       return show;
     }
+
+    it.each(['initial show', 'raise'])(
+      'uses the fallback when a popover cancels its %s',
+      async (when) => {
+        const opened = new WeakSet<Element>();
+        const matches = HTMLElement.prototype.matches;
+        define(HTMLElement.prototype, 'matches', {
+          value(this: HTMLElement, selector: string) {
+            return selector === ':popover-open' ? opened.has(this) : matches.call(this, selector);
+          },
+        });
+        let cancel = when === 'initial show';
+        define(HTMLElement.prototype, 'showPopover', {
+          value(this: HTMLElement) {
+            if (!cancel) opened.add(this);
+          },
+        });
+        define(HTMLElement.prototype, 'hidePopover', {
+          value(this: HTMLElement) {
+            opened.delete(this);
+          },
+        });
+        const { begin, mount } = dragging();
+        begin();
+        if (when === 'raise') {
+          cancel = true;
+          const dialog = modalDialog(document.body);
+          dialog.open = true;
+          await waitFor(() => expect(mount()).toBe(dialog));
+        }
+        expect(mount()?.querySelector('[popover]')).toBeNull();
+      },
+    );
 
     it('raises the ghost over a modal already open in a root a new target brings in', () => {
       const show = popovers();

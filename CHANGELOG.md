@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Drag ghosts fall back to a visible mount when an application cancels their popover opening.
+
 - Touch drag handles update when a pane or parent lock changes during a publication hold.
 
 - Held drag handles suppress native drags and pre-threshold text selection, and an armed touch hold suppresses its context menu after capture.

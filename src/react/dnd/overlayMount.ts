@@ -186,24 +186,27 @@ export function useOverlayMount(
       if (mount && host.parentNode !== mount) mount.append(host);
       if (view) alignFallback(host, view);
     };
-    if (popover) {
-      host.setAttribute('popover', 'manual');
-      body.append(host);
+    const openPopover = () => {
       try {
         host.showPopover();
       } catch {
-        popover = false;
-        host.removeAttribute('popover');
+        return false;
       }
-    }
+      try {
+        return host.matches(':popover-open');
+      } catch {
+        // Some hosts expose the API without the corresponding selector.
+        return true;
+      }
+    };
     const raise = () => {
       if (!popover) return;
       try {
         host.hidePopover();
-        host.showPopover();
       } catch {
         // The document or popover can be removed while a modal is opening.
       }
+      if (!openPopover()) startFallback();
     };
     const onFullscreen = () => {
       if (popover) {
@@ -276,11 +279,6 @@ export function useOverlayMount(
         onMutations(queued);
       }
     });
-    started = true;
-    if (!popover) fallback('start');
-    setLayer({ document: target, host });
-    // Captured, so content that stops the event cannot hide its fullscreen from the ghost.
-    target.addEventListener('fullscreenchange', onFullscreen, true);
     // A containing block can move with no event to say so: a transition, an animation, a script.
     let frame = 0;
     const follow = () => {
@@ -288,7 +286,29 @@ export function useOverlayMount(
       alignFallback(host, view);
       frame = view.requestAnimationFrame(follow);
     };
-    if (!popover && view) frame = view.requestAnimationFrame(follow);
+    const startFallback = () => {
+      popover = false;
+      host.removeAttribute('popover');
+      options.childList = true;
+      observer?.observe(target, options);
+      for (const root of shadows) {
+        seen.add(root);
+        observer?.observe(root, options);
+      }
+      fallback('start');
+      if (view) frame = view.requestAnimationFrame(follow);
+    };
+    if (popover) {
+      host.setAttribute('popover', 'manual');
+      body.append(host);
+      if (!openPopover()) startFallback();
+    } else {
+      startFallback();
+    }
+    started = true;
+    setLayer({ document: target, host });
+    // Captured, so content that stops the event cannot hide its fullscreen from the ghost.
+    target.addEventListener('fullscreenchange', onFullscreen, true);
     return () => {
       unwatch();
       observer?.disconnect();
