@@ -39,6 +39,7 @@ export type MachineObserver<S extends string, E extends string> = (
 const nothing = () => {};
 
 interface Transition<S extends string, E extends string> {
+  identity: number;
   next: S;
   prev: S;
   event: E;
@@ -128,7 +129,9 @@ export class Machine<S extends string, E extends string = string> {
   private delivering = false;
   /** The transition whose subscribers are being told. */
   private current: Transition<S, E> | undefined;
-  private latest: Transition<S, E> | undefined;
+  private nextIdentity = 0;
+  /** Keep only the identity, so completed deliveries can release their subscriber snapshots. */
+  private latest: number | undefined;
   private owners: Set<{ owner: MachineOwner; id: NodeId }> | undefined;
   private ownership: { owner: MachineOwner; id: NodeId } | undefined;
 
@@ -173,8 +176,9 @@ export class Machine<S extends string, E extends string = string> {
   private accept(next: S, event: E): Transition<S, E> {
     const prev = this.#state;
     this.#state = next;
-    const transition = { next, prev, event, subscribers: [...this.subs], responses: 0 };
-    this.latest = transition;
+    const identity = ++this.nextIdentity;
+    const transition = { identity, next, prev, event, subscribers: [...this.subs], responses: 0 };
+    this.latest = identity;
     return transition;
   }
 
@@ -228,7 +232,7 @@ export class Machine<S extends string, E extends string = string> {
   private enter(transition: Transition<S, E>): void {
     const { next, prev } = transition;
     if (!this.def.onEnter || !Object.hasOwn(this.def.onEnter, next)) return;
-    if (this.latest !== transition) {
+    if (this.latest !== transition.identity) {
       trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
       return;
     }

@@ -18,6 +18,17 @@ describe('Machine', () => {
     },
   };
 
+  it('releases the last subscriber snapshot after delivery', () => {
+    const machine = new Machine<S, E>(def);
+    const listener = vi.fn();
+    const unsubscribe = machine.subscribe(listener);
+    machine.send('go');
+    unsubscribe();
+    for (const value of Object.values(machine)) {
+      expect(value?.subscribers).toBeUndefined();
+    }
+  });
+
   it('delivers nested entry-hook and subscriber transitions in order', () => {
     const m = new Machine<S, E>({
       ...def,

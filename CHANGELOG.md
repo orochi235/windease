@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Long-lived machines release their last delivery snapshot when its subscribers unsubscribe.
+
 - Gestures and undo keep their position when a standalone machine loops before a store write.
 
 - The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
