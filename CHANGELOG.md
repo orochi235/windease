@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Gesture release honors permission changes made by undo labels or commit diagnostics.
+
 - Standalone machines throw `event-loop` for looping entry hooks. A nested hook runs after the hook that sent its event returns.
 
 - Long-lived machines release their last delivery snapshot when its subscribers unsubscribe.

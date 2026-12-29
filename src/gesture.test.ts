@@ -861,3 +861,24 @@ describe('Gesture — cancel', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 });
+
+it.each(['edit', undefined])('checks permission after computing undo label %s', (label) => {
+  let locked = false;
+  let labels = 0;
+  const { g, commit } = make({
+    permits: () => !locked,
+    undo: {
+      label: () => {
+        if (++labels === (label === undefined ? 1 : 2)) locked = true;
+        return label;
+      },
+      transact: (fn) => {
+        fn();
+      },
+    },
+  });
+  g.begin();
+  g.offer('a');
+  expect(g.release()).toBe(false);
+  expect(commit).not.toHaveBeenCalled();
+});
