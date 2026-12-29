@@ -45,13 +45,18 @@ interface Field {
   lift: number;
 }
 
-function fieldOf(options: SwellOptions, args: PassArgs): Field | null {
-  const pointer = args.pointer;
-  if (!pointer) return null;
+function swellConfig(options: SwellOptions, args: PassArgs) {
   const axis = (args.options.swellAxis ?? options.axis) === 'y' ? 'y' : 'x';
   const reach = positiveOr(args.options.reach, positiveOr(options.reach, DEFAULT_REACH));
   const gain = positiveOr(args.options.gain, positiveOr(options.gain, 1));
   const lift = finiteOr(args.options.lift, finiteOr(options.lift, 0));
+  return { axis, reach, gain, lift } as const;
+}
+
+function fieldOf(options: SwellOptions, args: PassArgs): Field | null {
+  const { pointer } = args;
+  if (!pointer) return null;
+  const { axis, reach, gain, lift } = swellConfig(options, args);
   if (gain === 1 && lift === 0) return null;
   return { axis, cursor: axis === 'x' ? pointer.x : pointer.y, reach, k: gain - 1, lift };
 }
@@ -154,8 +159,9 @@ export function swell(options: SwellOptions = {}): Pass {
     moves: true,
     [SWELL_AXIS]: (args) => fieldOf(options, args)?.axis,
     [SWELL_SPLIT_AXIS]: (args) => {
-      const field = fieldOf(options, args);
-      return field ? (field.axis === 'x' ? 'y' : 'x') : undefined;
+      const { axis, gain, lift } = swellConfig(options, args);
+      if (gain === 1 && lift === 0) return undefined;
+      return axis === 'x' ? 'y' : 'x';
     },
     configSpec: { reach: 'number', gain: 'number', lift: 'number', swellAxis: ['x', 'y'] },
     apply(result, args) {

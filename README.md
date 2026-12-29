@@ -1265,7 +1265,9 @@ and magnifies and parts the run around the cursor. `reach` is the falloff radius
 in px (default 120), `gain` the peak scale, and `lift` a cross-axis displacement
 at the peak. The cursor fixes the main-axis coordinate as the run parts.
 Lift can move a pane clear of the pointer on the cross axis. With no pointer
-the pass is the identity, which is what a keyboard-only session sees.
+pane geometry stays unchanged. A configured swell keeps the same grid divider
+segment IDs with or without a pointer so a focused or pressed control stays
+mounted.
 
 `bow(amount, axis)` gives each child the angle it would have on a curve while
 keeping its position. `amount` is a fraction of a quarter turn across the

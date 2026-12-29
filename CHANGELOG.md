@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Swell keeps the same grid divider segment IDs as a pointer arrives or leaves.
+
 - Warped seams defer measuring resize limits until a consumer reads the bounds.
 
 - Warped navigation, commands, lifecycle hooks, and visibility queries use the same pointer frame as layout.

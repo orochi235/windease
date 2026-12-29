@@ -829,6 +829,43 @@ describe('warp uses the geometry that is drawn', () => {
     expect(measured).toBe(1);
   });
 
+  it('keeps swell divider IDs and dispatch stable as a pointer arrives and leaves', () => {
+    const dispatched: string[] = [];
+    const strategy = warp(
+      {
+        ...gridStrategy,
+        dispatchAffordance: ({ event }) => {
+          dispatched.push(event.affordanceId);
+        },
+      },
+      [swell({ lift: 40 })],
+    );
+    const input = {
+      items: ['a', 'b', 'c', 'd'].map(item),
+      container: { w: 200, h: 200 },
+      options: { cols: 2, resizable: true, tracks: { cols: [100, 100], rows: [100, 100] } },
+      state: undefined,
+    };
+    for (const pointer of [undefined, { x: 50, y: 50 }, undefined]) {
+      const result = strategy.layout({ ...input, ...(pointer ? { pointer } : {}) });
+      const affordance = result.affordances.find(({ id }) => id === 'track-y-0:col-0');
+      expect(affordance).toBeDefined();
+      dispatchStrategyAffordance(strategy, {
+        ...input,
+        store: new Store(),
+        parentId: asNodeId('parent'),
+        affordance: affordance!,
+        event: {
+          affordanceId: affordance!.id,
+          kind: 'drag',
+          payload: { dy: 5 },
+          ...(pointer ? { layoutPointer: pointer } : {}),
+        },
+      });
+    }
+    expect(dispatched).toEqual(['track-y-0', 'track-y-0', 'track-y-0']);
+  });
+
   it('gives a swelling row seam one hit region per visible column and one keyboard group', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 80, lift: 40 })]);
     const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));

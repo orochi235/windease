@@ -257,7 +257,7 @@ export function warp<TState, TMeta = unknown>(
         );
       }
     });
-    if (moved && frames.size > 0) {
+    if ((moved || result.affordances.some((a) => !unsplitIds.has(a.id))) && frames.size > 0) {
       result = {
         ...result,
         affordances: result.affordances.map((a): WarpedAffordance => {
