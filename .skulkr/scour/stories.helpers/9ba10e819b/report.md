@@ -1,11 +1,11 @@
 # stories.helpers: saturation
 
-Repeated blind reviews of the area `stories.helpers` (7 files, 1246 lines) at the frozen commit
+Repeated blind reviews of the area `stories.helpers` (9 files, 1246 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D44 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report stories.helpers` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D48 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.56. `skulkr ledger report stories.helpers` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -34,6 +34,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  17 | codex  |        1 |   0 |       46 |  21 |   7 |       75.6 |   29.6 |    20.8% | $0.43 |    $0.16 |     2.2 |
 |  18 | codex  |        3 |   1 |       47 |  21 |   8 |       73.0 |   26.0 |    20.1% | $0.50 |    $0.16 |     2.5 |
 |  19 | codex  |        1 |   0 |       47 |  21 |   8 |       73.1 |   26.1 |    19.9% | $0.44 |    $0.17 |     2.0 |
+|  20 | codex  |        5 |   5 |       52 |  26 |   8 |       92.1 |   40.1 |    23.8% | $0.57 |    $0.17 |     2.6 |
+|  21 | codex  |        3 |   1 |       53 |  25 |  10 |       82.8 |   29.8 |    22.1% | $0.39 |    $0.17 |     1.8 |
+|  22 | codex  |        4 |   3 |       56 |  28 |   9 |       97.6 |   41.6 |    24.0% | $0.59 |    $0.17 |     3.1 |
+|  23 | codex  |        2 |   1 |       57 |  28 |  10 |       94.5 |   37.5 |    23.6% | $0.39 |    $0.18 |     1.7 |
+|  24 | codex  |        3 |   1 |       58 |  29 |   9 |      102.8 |   44.8 |    23.9% | $0.49 |    $0.18 |     2.2 |
+|  25 | codex  |        2 |   0 |       58 |  28 |  10 |       95.6 |   37.6 |    22.7% | $0.52 |    $0.19 |     2.6 |
+|  26 | codex  |        3 |   0 |       58 |  26 |  12 |       85.1 |   27.1 |    20.4% | $0.44 |    $0.20 |     2.7 |
 
 ## Estimates
 
@@ -42,8 +49,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        5 |        6.2 |    1.2 |    25.7% |       – |
-| all sources | Chao2     |        19 |       47 |       19.0 |   26.1 |    19.9% |       – |
+| codex       | Chao2     |         7 |       11 |       13.7 |    2.7 |    17.9% |       – |
+| all sources | Chao2     |        26 |       58 |       26.0 |   27.1 |    20.4% |       – |
 
 ## Defects
 
@@ -98,3 +105,14 @@ Each source's column counts the occasions that found the defect.
 | D45 | Split x can add a pane with zero width after resizing                                                                           | src/react/stories/SplitOperation.stories.tsx:104 (splitX)                                                                                                       |    15 |     1 | medium   |
 | D46 | Strict split measures space that the replacement group's border consumes, so the fit check counts room the new panes do not get | src/react/stories/SplitOperation.stories.tsx:29 (strictFor)                                                                                                     |    16 |     1 | low      |
 | D47 | The keyboard instructions omit that End preserves an already armed destroy gesture                                              | src/react/stories/SeamBury.stories.tsx:126 (DestroyOnOvershoot)                                                                                                 |    18 |     1 | low      |
+| D48 | Switch tab can select the tab that is already showing, so the button does nothing                                               | src/react/stories/Showing.stories.tsx:146 (nextTab)                                                                                                             |    20 |     5 | medium   |
+| D49 | Switch tab cannot reach a third tab                                                                                             | src/react/stories/Showing.stories.tsx:150 (nextTab)                                                                                                             |    20 |     4 | medium   |
+| D50 | A previous resize leaves a hole in the hide-on-overshoot demo                                                                   | src/react/stories/SeamBury.stories.tsx:147 (makeHideStore)                                                                                                      |    20 |     1 | low      |
+| D51 | Strict splits compare transformed pixels with layout-pixel floors, so the fit check is wrong under a transform                  | src/react/stories/SplitOperation.stories.tsx:31 (strictFor)                                                                                                     |    20 |     1 | low      |
+| D52 | Split measurements can come from another mounted story instance                                                                 | src/react/stories/SplitOperation.stories.tsx:31 (strictFor), src/react/stories/SplitOperation.stories.tsx:37 (rowSizeOf)                                        |    20 |     2 | low      |
+| D53 | Whole-row strict split checks a rounded viewport size, so the fit check can be wrong by a fraction of a pixel                   | src/react/stories/SplitOperation.stories.tsx:37 (rowSizeOf)                                                                                                     |    21 |     1 | low      |
+| D54 | Blue never enters the moving belt's drop track in a narrow preview                                                              | src/react/stories/RestingPointer.stories.tsx:85 (MovingTargets)                                                                                                 |    22 |     2 | low      |
+| D55 | The whole-row checkbox promises room that wrapped splits never use                                                              | src/react/stories/SplitOperation.stories.tsx:262 (SplitAndUnsplit)                                                                                              |    22 |     2 | low      |
+| D56 | Unsplit can move a pane completely outside the visible board                                                                    | src/react/stories/SplitOperation.stories.tsx:173 (SplitAndUnsplit)                                                                                              |    22 |     1 | medium   |
+| D57 | The split story lets panes shrink below the size of their only visible content                                                  | src/react/stories/SplitOperation.stories.tsx:27 (SplitAndUnsplit)                                                                                               |    23 |     1 | low      |
+| D58 | Keyboard navigation announces different panes with the same name                                                                | src/react/stories/Showing.stories.tsx:78 (makeStore)                                                                                                            |    24 |     2 | low      |

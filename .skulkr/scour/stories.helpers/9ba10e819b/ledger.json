@@ -5,8 +5,10 @@
   "src/react/stories/RecursiveZones.stories.tsx",
   "src/react/stories/Reorder.stories.tsx",
   "src/react/stories/Repel.stories.tsx",
+  "src/react/stories/RestingPointer.stories.tsx",
   "src/react/stories/Scrolling.stories.tsx",
   "src/react/stories/SeamBury.stories.tsx",
+  "src/react/stories/Showing.stories.tsx",
   "src/react/stories/SplitOperation.stories.tsx",
   "src/react/stories/Stack.stories.tsx"
  ],
@@ -218,6 +220,90 @@
    "at": "2026-12-18T18:44:16.638Z",
    "matcher": "claude-opus-5-5",
    "findings": 1
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.569044,
+   "minutes": 2.639283333333333,
+   "at": "2026-12-26T10:13:08.855Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.38645240000000003,
+   "minutes": 1.8003333333333333,
+   "at": "2026-12-26T10:14:58.877Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5907983,
+   "minutes": 3.0551500000000003,
+   "at": "2026-12-26T10:18:02.941Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.39154829999999996,
+   "minutes": 1.7364666666666668,
+   "at": "2026-12-26T10:19:51.186Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4852675,
+   "minutes": 2.165783333333333,
+   "at": "2026-12-26T10:22:04.632Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.523029,
+   "minutes": 2.5502833333333332,
+   "at": "2026-12-26T10:24:42.111Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.4371205,
+   "minutes": 2.7269833333333335,
+   "at": "2026-12-28T00:46:29.100Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1338,12 +1424,252 @@
      18
     ]
    }
+  },
+  {
+   "id": "D48",
+   "claim": "Switch tab can select the tab that is already showing, so the button does nothing",
+   "where": "src/react/stories/Showing.stories.tsx:146 (nextTab)",
+   "severity": "medium",
+   "scenario": "Focus and close Tab One, then drag Card A to the end of the stack. The stack displays Tab Two as its fallback while config still names Tab One. Clicking Switch tab chooses Tab Two again, even though Card A is available and should be shown on that click.",
+   "size": "function",
+   "cause": "compares against the configured ID instead of the displayed tab",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     24,
+     26
+    ]
+   },
+   "fix": [
+    "src/react/stories/Showing.stories.tsx"
+   ]
+  },
+  {
+   "id": "D49",
+   "claim": "Switch tab cannot reach a third tab",
+   "where": "src/react/stories/Showing.stories.tsx:150 (nextTab)",
+   "severity": "medium",
+   "scenario": "Click Switch tab to show Tab Two, then drop Card A on the lower half of Tab Two so it is inserted after it. Repeated clicks on Switch tab alternate between Tab One and Tab Two because the handler picks the first child different from the active one. Card A should also be reachable.",
+   "size": "function",
+   "cause": "selects the first nonactive child instead of advancing through the order",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     20,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "A previous resize leaves a hole in the hide-on-overshoot demo",
+   "where": "src/react/stories/SeamBury.stories.tsx:147 (makeHideStore)",
+   "severity": "low",
+   "scenario": "Resize Sidebar a little and release normally, then drag it past its floor to hide it. The first gesture writes a fixed pixel width to Editor. The hide restores that width, leaving unused space after Outline instead of having Editor take Sidebar's space as the instructions say.",
+   "size": "line",
+   "cause": "Editor relies on the default flexible width, which a seam resize replaces",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Strict splits compare transformed pixels with layout-pixel floors, so the fit check is wrong under a transform",
+   "where": "src/react/stories/SplitOperation.stories.tsx:31 (strictFor)",
+   "severity": "low",
+   "scenario": "Render the story under a half-scale presentation transform, enable the 120px floor, and click split both on the initial pane. The roughly 718×438 layout box has room for two rows of 120px panes. The handler supplies its roughly 359×219 screen box instead, so the split is refused.",
+   "size": "function",
+   "cause": "reads screen dimensions from getBoundingClientRect",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Split measurements can come from another mounted story instance",
+   "where": "src/react/stories/SplitOperation.stories.tsx:31 (strictFor), src/react/stories/SplitOperation.stories.tsx:37 (rowSizeOf)",
+   "severity": "low",
+   "scenario": "Mount two SplitAndUnsplit components side by side and click split x in both. Shrink the first instance's p2 to 80px, keep the second instance's p2 at its original width, then enable the 120px floor and click split y in the second instance. The document query returns the first p2's 80px width and refuses the split even though the second p2 has room. The parent-row query likewise uses the first matching ID when whole-row mode is enabled.",
+   "size": "function",
+   "cause": "document-wide selectors for store-local IDs",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Whole-row strict split checks a rounded viewport size, so the fit check can be wrong by a fraction of a pixel",
+   "where": "src/react/stories/SplitOperation.stories.tsx:37 (rowSizeOf)",
+   "severity": "low",
+   "scenario": "In a 371.75px-tall story host, enable the 120px floor and take room from the whole row. Split y twice. The first split fits, and the second needs 372px for three 120px panes and two 6px gaps. The story passes a rounded clientHeight of 372px, so the check can accept a row that is a fraction of a pixel too short.",
+   "size": "line",
+   "cause": "integer DOM measurement for a fractional layout viewport",
+   "confidence": "likely",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Blue never enters the moving belt's drop track in a narrow preview",
+   "where": "src/react/stories/RestingPointer.stories.tsx:85 (MovingTargets)",
+   "severity": "low",
+   "scenario": "Open the story in a 250px-wide preview and leave Run the belt checked. The track shrinks to the preview and clips the belt, but the belt travels only 360px. Blue starts 628px from the track's left edge, so even at the end of the swing its left edge is at 268px. The story promises that each bin passes under the pointer, but Blue is never available to drop into at that width.",
+   "fix": [
+    "src/react/stories/resting-pointer.css"
+   ],
+   "size": "function",
+   "cause": "fixed animation travel inside a responsive track",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "The whole-row checkbox promises room that wrapped splits never use",
+   "where": "src/react/stories/SplitOperation.stories.tsx:262 (SplitAndUnsplit)",
+   "severity": "low",
+   "scenario": "On a fresh board, turn on the 120px floor and click split x. Narrow the last pane to about 180px with the gutter, then check “take room from the whole row” and click split both or split grid. The root has more than the 240px required for two columns, but the wrapped operation checks only the 180px target slot and refuses. The checkbox applies only to a same-axis split that adds siblings directly to the row, and the interface should say so.",
+   "size": "line",
+   "cause": "checkbox label omits the operation's applicability",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     26
+    ]
+   },
+   "fix": [
+    "src/react/stories/SplitOperation.stories.tsx"
+   ]
+  },
+  {
+   "id": "D56",
+   "claim": "Unsplit can move a pane completely outside the visible board",
+   "where": "src/react/stories/SplitOperation.stories.tsx:173 (SplitAndUnsplit)",
+   "severity": "medium",
+   "scenario": "Enable the 120px floor, split both, then dissolve the outer group and its two columns with unsplit. Working from left to right, drag the first three panes' right gutters left until those panes reach their 120px floors. This leaves more than 300px for the last pane. Split grid, then unsplit the resulting grid. The horizontal root now has seven panes with 120px floors and six 6px gaps, which need at least 876px. The fixed 720px board clips the trailing pane entirely, and the toolbar reports success. Dissolving the grid should leave its surviving panes reachable or refuse the operation.",
+   "size": "function",
+   "cause": "unsplit dissolves groups without accounting for overflow in the clipped board",
+   "confidence": "likely",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The split story lets panes shrink below the size of their only visible content",
+   "where": "src/react/stories/SplitOperation.stories.tsx:27 (SplitAndUnsplit)",
+   "severity": "low",
+   "scenario": "With the higher floor unchecked, split horizontally and drag the seam until a pane reaches its 24px minimum. The pane title has 20px of horizontal padding alone and cannot fit even the initial two-character labels in the remaining space. The panel clips its contents, so the pane is reduced to a mostly blank sliver despite the story using this floor to keep split panes visible.",
+   "size": "line",
+   "cause": "minimum extent smaller than title chrome",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Keyboard navigation announces different panes with the same name",
+   "where": "src/react/stories/Showing.stories.tsx:78 (makeStore)",
+   "severity": "low",
+   "scenario": "Focus tab-one and press Right to focus card-a. Both are the first panel in their respective groups, so both get the accessible name “panel 1” even though the story displays different names. A screen-reader user navigating the example cannot distinguish the panes by the announced names.",
+   "size": "line",
+   "cause": "visible pane names omitted from metadata",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1246,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "199bfd348a2ebcaa3742be1b9ef1f8d66e0aff4a",
  "drifts": [
   {
    "after": 4,
@@ -1364,6 +1690,19 @@
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 0.987
+  },
+  {
+   "after": 19,
+   "from": "1c56917de752832f34343c9729e0ae764dcf6780",
+   "to": "93dd1a0a0e615a04ee067725055d04ba60fdbe3d",
+   "kept": 0.818,
+   "gained": 2
+  },
+  {
+   "after": 25,
+   "from": "93dd1a0a0e615a04ee067725055d04ba60fdbe3d",
+   "to": "199bfd348a2ebcaa3742be1b9ef1f8d66e0aff4a",
+   "kept": 1
   }
  ],
  "fixMoves": [
@@ -1380,6 +1719,13 @@
    "from": "fc2986100c35a03127a0f344c8557a9683cc3d95",
    "to": "e2fd4a63eff1edea5027bd12c3fe7b0fbb287cdc",
    "changed": true
+  },
+  {
+   "run": 330,
+   "after": 19,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "1c56917de752832f34343c9729e0ae764dcf6780",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1390,6 +1736,15 @@
    "after": 14,
    "from": "e2fd4a63eff1edea5027bd12c3fe7b0fbb287cdc",
    "to": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
+   "changed": false
+  },
+  {
+   "id": "D44",
+   "run": null,
+   "verdict": "fixed",
+   "after": 19,
+   "from": "1c56917de752832f34343c9729e0ae764dcf6780",
+   "to": "1c56917de752832f34343c9729e0ae764dcf6780",
    "changed": false
   }
  ]

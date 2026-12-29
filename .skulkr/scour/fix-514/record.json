@@ -1,0 +1,188 @@
+{
+ "run": 514,
+ "areas": [
+  {
+   "area": "stories.helpers",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "23d063d70691664c08a1479aac96e88d9882ebd0",
+     "defects": [
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SplitOperation.stories.tsx"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Showing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Showing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Showing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/resting-pointer.css"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/SeamBury.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Transformed pane sizes (scour) | fixed d12749ae",
+       "sha": "d12749ae"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Measurements from another story instance (scour) | fixed d12749ae",
+       "sha": "d12749ae"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] Rounded whole-row viewport (scour) | fixed d12749ae",
+       "sha": "d12749ae"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] Unsplit clips panes outside the board (scour) | fixed 758c52b8",
+       "sha": "758c52b8"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "[D55] Whole-row checkbox overstates its scope (scour) | fixed 96f6733b",
+       "sha": "96f6733b"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "[D58] Different panes share an accessible name (scour) | fixed c9215dc4",
+       "sha": "c9215dc4"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Switch tab reselects the displayed fallback (scour) | fixed c266d1ae",
+       "sha": "c266d1ae"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] Switch tab skips the third tab (scour) | fixed c266d1ae",
+       "sha": "c266d1ae"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Blue bin never enters a narrow track (scour) | fixed c04ed324",
+       "sha": "c04ed324"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Resizing then hiding Sidebar leaves a gap (scour) | fixed f5822f3d",
+       "sha": "f5822f3d"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour514-stories.helpers-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "testFiles": {
+       "failed": 0,
+       "passed": 1,
+       "total": 1
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6547785,
+     "minutes": 24.531166666666667
+    }
+   ]
+  }
+ ],
+ "commit": "23d063d70691664c08a1479aac96e88d9882ebd0",
+ "on": "main",
+ "started": "2026-12-29T05:21:21.624Z",
+ "landing": "left out: scour514-stories.helpers-b1 is not in main; red: batch/2026-12-29-scour514 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-29-scour514; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-514",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 11,
+    "testFiles": {
+     "failed": 0,
+     "passed": 2,
+     "total": 2
+    }
+   },
+   "costUsd": 0.2811358,
+   "at": "2026-12-29T06:15:55.873Z"
+  }
+ ]
+}
