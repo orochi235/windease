@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reorder announcements exclude arriving peers the geometry source marks unplaced when the layout cannot settle their placement.
+
 - Move announcements count panes that arrived before a pane was focused.
 
 - Reorder announcements count only siblings that remain in the container.

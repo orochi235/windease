@@ -1614,3 +1614,20 @@ it('counts an undrawn arrival that happened before focus was set', async () => {
   await Promise.resolve();
   expect(adapter.spoken).toEqual(['Editor moved to Target, position 2 of 2']);
 });
+
+it('does not count undrawn arrivals when only geometry knows their placement', () => {
+  const s = row('z', ['editor', 'notes']);
+  row('source', ['preview'], s);
+  s.setStrategy(id('z'), 'custom-dock');
+  const adapter = spyAdapter();
+  bindAnnouncer(s, adapter, {
+    rectOf: () => null,
+    isPlaced: (child) => (child === 'preview' ? false : undefined),
+  });
+  s.focusNode(id('editor'));
+  s.transact(() => {
+    s.reorderInParent(id('editor'), 1);
+    s.moveNode(id('preview'), id('z'));
+  });
+  expect(adapter.spoken).toEqual([expect.stringContaining('position 2 of 2')]);
+});
