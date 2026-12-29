@@ -158,12 +158,11 @@ function columnsPlacementShortfall(
   const columns = columnIds.map((columnId) => shownChildren(store, columnId).map(pane));
   const byId = new Map([...retained, ...groups].map((item) => [item.id, item]));
   const outerItems = shown.map((child): LayoutItem => byId.get(child.id)!);
-  const inner = optionsOf(store, columnIds[0]!);
   const outerAxis = actualAxis(outer);
   const resolved = resolveSplitLayout(store, store.truth.getNode(outerId)!, stripStrategy);
   if (resolved.kind === 'none') return undrawn(outerAxis, outerItems.length);
   const custom = resolved.kind === 'registered' ? resolved.layout(size, strict, limits) : undefined;
-  if (!custom) assertStripCapacity(id, 'split', outer, outerItems.length, 'x');
+  if (!custom) assertStripCapacity(id, 'split', outer, outerItems.length, outerAxis);
   const layout = custom?.layout ?? strictStripLayout(outerItems, size, outer);
   const outerShort = custom
     ? customShortfall(custom, size, outerAxis)
@@ -171,20 +170,20 @@ function columnsPlacementShortfall(
       placementShortfall(outerItems, layout, size, outerAxis, stripFloor(outerAxis)));
   if (outerShort) return outerShort;
   for (const [i, group] of groups.entries()) {
-    if (columns[i]!.length === 0) continue;
+    const panes = columns[i]!;
+    if (panes.length === 0) continue;
+    const columnId = columnIds[i]!;
+    const inner = optionsOf(store, columnId);
+    const axis = actualAxis(inner);
     const slot = layout.placements.get(group.id)!;
-    const resolved = resolveSplitLayout(
-      store,
-      store.truth.getNode(group.id as NodeId)!,
-      stripStrategy,
-    );
-    if (resolved.kind === 'none') return undrawn('y', columns[i]!.length);
+    const resolved = resolveSplitLayout(store, store.truth.getNode(columnId)!, stripStrategy);
+    if (resolved.kind === 'none') return undrawn(axis, panes.length);
     const column =
       resolved.kind === 'registered' ? resolved.layout(slot, strict, limits) : undefined;
-    if (!column) assertStripCapacity(id, 'split', inner, columns[i]!.length, 'y');
+    if (!column) assertStripCapacity(id, 'split', inner, panes.length, axis);
     const actual = column
-      ? customShortfall(column, slot, 'y')
-      : strictStripShortfall(columns[i]!, slot, inner);
+      ? customShortfall(column, slot, axis)
+      : strictStripShortfall(panes, slot, inner);
     if (column && actual) return actual;
     if (!actual) continue;
     if (
@@ -195,9 +194,17 @@ function columnsPlacementShortfall(
       columns.flat().some((item) => item.collapse)
     )
       return actual;
+    const spacing = spacingOf(inner);
+    const uniform = columnIds.every((other) => {
+      if (other === columnId) return true;
+      const options = optionsOf(store, other);
+      const { gap, padding } = spacingOf(options);
+      return actualAxis(options) === 'y' && gap === spacing.gap && padding === spacing.padding;
+    });
+    if (axis !== 'y' || !uniform) return actual;
     const floors = columns.map((items) => items.map((item) => item.hints.minSize));
     const height = { w: Number.POSITIVE_INFINITY, h: size.h };
-    return columnsShortfall(height, floors, spacingOf(outer), spacingOf(inner)) ?? actual;
+    return columnsShortfall(height, floors, spacingOf(outer), spacing) ?? actual;
   }
   return null;
 }

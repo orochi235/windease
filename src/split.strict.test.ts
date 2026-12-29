@@ -14,6 +14,7 @@ import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { serialize } from './snapshot/index.js';
+import { assertSplitFits, strictBefore } from './split/fit.js';
 import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
@@ -2475,4 +2476,23 @@ describe('strict strategy resolution', () => {
     else expect(error).toBeUndefined();
     host.destroy();
   });
+});
+
+it.each(['first', 'second'])('uses the settled capacity of the %s column', (column) => {
+  const s = seeded({ axis: 'x', fill: true });
+  s.hideNode(id('b'));
+  const input = {
+    direction: 'both',
+    into: [2, 2],
+    groupIds: [id('g'), id('first'), id('second')],
+    newIds: [id('n1'), id('n2'), id('n3')],
+  } as const;
+  const strict = { size: { w: 500, h: 500 } };
+  const before = strictBefore(s, id('b'), input, 'wrap', strict);
+  s.split(id('b'), input);
+  // Model a column whose options changed before admission of the finished split.
+  s.updateContainerConfig(id(column), { maxItems: 1 });
+  const error = catchIt(() => assertSplitFits(s, id('b'), input, 'wrap', strict, before));
+  if (column === 'first') expect(error).toBeUndefined();
+  else expect(error).toMatchObject({ code: 'no-space', needed: 2, available: 1, unit: 'panes' });
 });
