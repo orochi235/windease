@@ -1,0 +1,321 @@
+{
+ "run": 553,
+ "areas": [
+  {
+   "area": "nuts.tree-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+     "defects": [
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/golden-layout.ts"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/i3.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/i3.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/i3.ts"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/i3.ts"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/i3.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/layout-tree.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/emacs.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] Stack-only tab selection (scour) | fixed 2541b4b0",
+       "sha": "2541b4b0"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] Flex budget at 100 percent (scour) | fixed 1835794b",
+       "sha": "1835794b"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] Sibling order changes the flex budget (scour) | fixed 1835794b",
+       "sha": "1835794b"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] Percentage rounding changes the flex budget (scour) | fixed 1835794b",
+       "sha": "1835794b"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] Saved header side and visibility (scour) | fixed 2ea40e28",
+       "sha": "2ea40e28"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] Saved maximised stack and split restoration (scour) | fixed 2ea40e28",
+       "sha": "2ea40e28"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] Saved divider width (scour) | fixed 2ea40e28",
+       "sha": "2ea40e28"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] Open popouts silently dropped (scour) | fixed 2ea40e28",
+       "sha": "2ea40e28"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] Legacy example mislabeled as a native save (scour) | fixed 278456c3",
+       "sha": "278456c3"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] Zero i3 share documented as stated (scour) | fixed 3f0e5a35",
+       "sha": "3f0e5a35"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] i3 matcher titles omitted from labels (scour) | fixed 0621e223",
+       "sha": "0621e223"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] Escaped punctuation stripped from i3 labels (scour) | fixed 0621e223",
+       "sha": "0621e223"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] i3 close loses the previous selection (scour) | fixed ec6cb997",
+       "sha": "ec6cb997"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] i3 startup highlight diverges from focus (scour) | fixed 707e7666",
+       "sha": "707e7666"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] Headless registry accepts unseeded stateful strategies (scour) | fixed 4c8bd63d",
+       "sha": "4c8bd63d"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] Null saved share crashes Emacs import (scour) | fixed b87c9f3f",
+       "sha": "b87c9f3f"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour553-nuts.tree-scenarios-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.0045058,
+     "minutes": 9.039433333333333
+    },
+    {
+     "n": 2,
+     "on": "c4946e35d238593d1e9f286d68eb0eb7f494de1f",
+     "defects": [
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/dockview.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/dockview.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/presets/dockview.ts"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/exotic-trees.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] Dockview loses saved zero sizes (scour) | fixed 9e5e3cd0",
+       "sha": "9e5e3cd0"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] Dockview gives omitted panes space after the saved extent is exhausted (scour) | fixed 9e5e3cd0",
+       "sha": "9e5e3cd0"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] Dockview restores hidden groups as visible (scour) | fixed 97f3a059",
+       "sha": "97f3a059"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] Moved i3 panes carry unnormalized split weights (scour) | fixed dd3ae4e9",
+       "sha": "dd3ae4e9"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour553-nuts.tree-scenarios-b2",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.2979413,
+     "minutes": 5.426316666666667
+    }
+   ]
+  }
+ ],
+ "commit": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+ "on": "main",
+ "started": "2026-12-29T18:26:08.367Z"
+}

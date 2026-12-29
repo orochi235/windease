@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.tree-scenarios` (9 files, 1081 lines) a
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D48 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr ledger report nuts.tree-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D73 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr ledger report nuts.tree-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,12 +25,21 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        6 |   1 |       43 |  18 |   8 |       60.7 |   17.7 |    15.5% | $0.39 |    $0.07 |     1.8 |
 |   9 | codex  |        6 |   0 |       43 |  16 |   7 |       59.3 |   16.3 |    13.2% | $0.34 |    $0.08 |     1.4 |
 |  10 | codex  |        5 |   1 |       44 |  16 |   7 |       60.5 |   16.5 |    12.8% | $0.33 |    $0.08 |     2.8 |
-|  11 | codex  |        6 |   5 |       48 |  20 |   7 |       74.0 |   26.0 |    15.8% | $0.35 |    $0.09 |     1.7 |
-|  12 | codex  |        8 |   6 |       54 |  24 |   9 |       83.3 |   29.3 |    17.8% | $0.44 |    $0.08 |     2.5 |
-|  13 | codex  |        6 |   0 |       54 |  21 |  10 |       74.4 |   20.4 |    14.9% | $0.33 |    $0.09 |     1.7 |
-|  14 | codex  |        6 |   3 |       57 |  24 |   9 |       86.7 |   29.7 |    16.6% | $0.38 |    $0.09 |     1.9 |
-|  15 | codex  |        5 |   1 |       58 |  24 |   9 |       87.9 |   29.9 |    16.0% | $0.37 |    $0.10 |     2.1 |
-|  16 | codex  |        4 |   1 |       59 |  25 |   9 |       91.6 |   32.6 |    16.5% | $0.39 |    $0.10 |     3.1 |
+|  11 | codex  |        6 |   5 |       47 |  19 |   7 |       70.4 |   23.4 |    15.1% | $0.35 |    $0.09 |     1.7 |
+|  12 | codex  |        8 |   6 |       53 |  23 |   9 |       79.9 |   26.9 |    17.2% | $0.44 |    $0.09 |     2.5 |
+|  13 | codex  |        6 |   0 |       53 |  20 |  10 |       71.5 |   18.5 |    14.2% | $0.33 |    $0.09 |     1.7 |
+|  14 | codex  |        6 |   3 |       56 |  23 |   9 |       83.3 |   27.3 |    16.0% | $0.38 |    $0.09 |     1.9 |
+|  15 | codex  |        5 |   1 |       57 |  23 |   9 |       84.4 |   27.4 |    15.4% | $0.37 |    $0.10 |     2.1 |
+|  16 | codex  |        4 |   1 |       58 |  24 |   9 |       88.0 |   30.0 |    15.9% | $0.39 |    $0.10 |     3.1 |
+|  17 | codex  |        2 |   1 |       59 |  25 |   9 |       91.7 |   32.7 |    16.5% | $0.47 |    $0.11 |     3.5 |
+|  18 | codex  |        5 |   5 |       64 |  30 |   9 |      111.2 |   47.2 |    19.3% | $0.43 |    $0.11 |     3.1 |
+|  19 | codex  |        5 |   4 |       68 |  33 |  10 |      119.6 |   51.6 |    20.6% | $0.44 |    $0.11 |     3.1 |
+|  20 | codex  |        4 |   2 |       70 |  33 |  12 |      113.1 |   43.1 |    20.0% | $0.53 |    $0.11 |     3.2 |
+|  21 | codex  |        4 |   2 |       72 |  33 |  14 |      109.0 |   37.0 |    19.4% | $0.53 |    $0.12 |     3.5 |
+|  22 | codex  |        7 |   2 |       74 |  32 |  15 |      106.6 |   32.6 |    18.0% | $0.49 |    $0.12 |     3.4 |
+|  23 | codex  |        5 |   3 |       77 |  35 |  14 |      118.8 |   41.8 |    19.3% | $0.49 |    $0.12 |     3.2 |
+|  24 | codex  |        6 |   2 |       79 |  35 |  15 |      118.1 |   39.1 |    18.6% | $0.51 |    $0.13 |     2.7 |
+|  25 | codex  |        6 |   2 |       81 |  36 |  14 |      125.4 |   44.4 |    18.6% | $0.44 |    $0.13 |     2.4 |
 
 ## Estimates
 
@@ -39,8 +48,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       15 |       31.9 |   16.9 |    26.7% |       – |
-| all sources | Chao2     |        19 |       61 |       16.0 |   17.6 |    11.0% |       – |
+| codex       | Chao2     |         9 |       23 |       35.8 |   12.8 |    25.3% |       – |
+| all sources | Chao2     |        28 |       83 |       25.0 |   29.2 |    13.8% |       – |
 
 ## Defects
 
@@ -98,7 +107,7 @@ Each source's column counts the occasions that found the defect.
 | D48 | layoutTree ignores custom child size limits from its strategy registry                                     | src/nuts/tree-scenarios/layout-tree.ts:72 (layoutTree)                                                                                                           |    11 |     6 | medium   |
 | D49 | i3 import gives successive windows with omitted percentages different widths                               | src/nuts/tree-scenarios/presets/i3.ts:29 (percents)                                                                                                              |    11 |     3 | medium   |
 | D50 | Golden Layout's nested split retains minimum space for closed panes                                        | src/nuts/tree-scenarios/presets/golden-layout.ts:155 (fromGoldenLayout)                                                                                          |    11 |     6 | medium   |
-| D51 | Golden Layout import loses per-component minima inside explicit stacks                                     | src/nuts/tree-scenarios/presets/golden-layout.ts:78 (fromGoldenLayout)                                                                                           |    11 |     1 | medium   |
+| D51 | Golden Layout import loses per-component minima inside explicit stacks                                     | src/nuts/tree-scenarios/presets/golden-layout.ts:78 (fromGoldenLayout)                                                                                           |    11 |     2 | medium   |
 | D52 | Emacs frame carries a saved fill flag that overrides its calculated main width                             | src/nuts/tree-scenarios/presets/emacs.ts:98 (emacsFrame)                                                                                                         |    11 |     1 | low      |
 | D53 | Golden Layout import gives zero-sized split items a flex share                                             | src/nuts/tree-scenarios/presets/golden-layout.ts:36 (goldenShares)                                                                                               |    12 |     3 | medium   |
 | D54 | Golden Layout import ignores v2 default minimum size settings                                              | src/nuts/tree-scenarios/presets/golden-layout.ts:74 (fromGoldenLayout)                                                                                           |    12 |     1 | medium   |
@@ -111,3 +120,26 @@ Each source's column counts the occasions that found the defect.
 | D61 | Emacs side windows silently ignore conflicting fractions on later slots of the same side                   | src/nuts/tree-scenarios/presets/emacs.ts:63 (emacsFrame)                                                                                                         |    14 |     1 | low      |
 | D62 | Closing the last window in an imported i3 group leaves a blank tile                                        | src/nuts/tree-scenarios/presets/i3.ts:93 (fromI3Layout)                                                                                                          |    15 |     1 | medium   |
 | D63 | Golden Layout stacks created by dropping a tab lose the header portion of their minimum                    | src/nuts/tree-scenarios/presets/golden-layout.ts:167 (fromGoldenLayout)                                                                                          |    16 |     1 | medium   |
+| D64 | Moving an imported i3 pane carries the pre-normalization weight as its saved fraction                      | src/nuts/tree-scenarios/presets/i3.ts:76 (fromI3Layout)                                                                                                          |    17 |     1 | medium   |
+| D65 | Dockview restores a saved zero-width or zero-height pane as an unsized pane                                | src/nuts/tree-scenarios/presets/dockview.ts:34 (childShares)                                                                                                     |    18 |     2 | medium   |
+| D66 | The shipped i3 workspace shows an active-window style without entering focus                               | src/nuts/tree-scenarios/presets/i3.ts:232 (I3_PRESET)                                                                                                            |    18 |     1 | medium   |
+| D67 | Golden Layout accepts tab-selection options on items that cannot select tabs                               | src/nuts/tree-scenarios/presets/golden-layout.ts:15 (GoldenItemFields)                                                                                           |    18 |     3 | low      |
+| D68 | i3 tabbed and stacked groups forget the previous selection when a window closes                            | src/nuts/tree-scenarios/presets/i3.ts:108 (fromI3Layout)                                                                                                         |    18 |     2 | medium   |
+| D69 | Golden Layout gives flex panes twice the oversubscription budget at exactly 100 percent                    | src/nuts/tree-scenarios/presets/golden-layout.ts:53 (goldenShares)                                                                                               |    18 |     3 | medium   |
+| D70 | The Golden Layout legacy example is labeled as a native v1 save when it is not one                         | src/nuts/tree-scenarios/presets/golden-layout.ts:290 (GOLDEN_V1_CONFIG)                                                                                          |    19 |     2 | low      |
+| D71 | The i3 share comment describes a zero percent as a stated share                                            | src/nuts/tree-scenarios/presets/i3.ts:13 (I3Node.percent)                                                                                                        |    19 |     1 | low      |
+| D72 | Golden Layout keeps an item's minimum on the old split axis after the item is promoted                     | src/nuts/tree-scenarios/presets/golden-layout.ts:112 (fromGoldenLayout)                                                                                          |    19 |     1 | medium   |
+| D73 | Golden Layout import restores bottom or disabled tab headers as top headers                                | src/nuts/tree-scenarios/presets/golden-layout.ts:99 (fromGoldenLayout)                                                                                           |    19 |     5 | medium   |
+| D74 | Reordering Golden Layout siblings can nearly erase the flex pane                                           | src/nuts/tree-scenarios/presets/golden-layout.ts:53 (goldenShares)                                                                                               |    20 |     4 | medium   |
+| D75 | The headless tree registry accepts a stateful layout that cannot seed itself                               | src/nuts/tree-scenarios/layout-tree.ts:61 (layoutTree)                                                                                                           |    20 |     1 | low      |
+| D76 | A tab dropped on a Dockview group's main-axis edge fails to create a new group                             | src/nuts/tree-scenarios/presets/dockview.ts:128 (fromDockview)                                                                                                   |    21 |     1 | medium   |
+| D77 | Golden Layout import drops an explicitly configured divider width                                          | src/nuts/tree-scenarios/presets/golden-layout.ts:175 (fromGoldenLayout)                                                                                          |    21 |     3 | medium   |
+| D78 | Golden Layout import silently omits components in open popouts                                             | src/nuts/tree-scenarios/presets/golden-layout.ts:191 (fromGoldenLayout)                                                                                          |    22 |     3 | medium   |
+| D79 | i3 title-only swallow records import with numeric path labels                                              | src/nuts/tree-scenarios/presets/i3.ts:82 (fromI3Layout)                                                                                                          |    22 |     2 | low      |
+| D80 | Closing a tab can erase a Golden Layout split slot's explicit minimum                                      | src/nuts/tree-scenarios/presets/golden-layout.ts:109 (fromGoldenLayout)                                                                                          |    23 |     2 | medium   |
+| D81 | i3 import strips literal dollar signs from class-derived window names                                      | src/nuts/tree-scenarios/presets/i3.ts:82 (fromI3Layout)                                                                                                          |    23 |     1 | low      |
+| D82 | Emacs import throws when the saved main pane has a null share                                              | src/nuts/tree-scenarios/presets/emacs.ts:114 (emacsFrame)                                                                                                        |    23 |     1 | low      |
+| D83 | An omitted Dockview child gets a large share even when its siblings account for the entire saved extent    | src/nuts/tree-scenarios/presets/dockview.ts:40 (childShares)                                                                                                     |    24 |     1 | medium   |
+| D84 | Golden Layout's flex allocation changes when whole percentages round during conversion                     | src/nuts/tree-scenarios/presets/golden-layout.ts:53 (goldenShares)                                                                                               |    24 |     1 | medium   |
+| D85 | Golden Layout import restores maximized stacks at their ordinary split sizes                               | src/nuts/tree-scenarios/presets/golden-layout.ts:138 (fromGoldenLayout)                                                                                          |    25 |     1 | medium   |
+| D86 | Dockview import makes hidden groups visible                                                                | src/nuts/tree-scenarios/presets/dockview.ts:90 (fromDockview)                                                                                                    |    25 |     1 | medium   |
