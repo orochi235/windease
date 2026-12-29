@@ -204,6 +204,7 @@ describe('keyboard reveal focus handoff', () => {
 
   it('moves the caret to the pane when a hidden provisional root lost focus', async () => {
     const { store, root } = revealRoot();
+    await settle();
     root.style.display = 'none';
     document.body.tabIndex = -1;
     document.body.focus();
