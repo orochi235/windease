@@ -1,3 +1,4 @@
+import type { DrawnFrame } from './drawn-frame.js';
 import type { NodeId } from '../../index.js';
 import type {
   GeometryOwner,
@@ -60,20 +61,33 @@ export function createGeometryOwner(
       const owns = owner.owns();
       const next = owns ? exclusions() : [];
       if (next.length > 0) {
+        const frames = new Map<NodeId, DrawnFrame[]>();
+        for (const id of next) {
+          for (const share of shares.values()) {
+            if (!share.frame || !share.unplaced?.includes(id)) continue;
+            const sources = frames.get(id);
+            if (sources) sources.push(share.frame);
+            else frames.set(id, [share.frame]);
+          }
+        }
+        const changed = registry.frameExclusions(nodeId, frames);
         if (
           live &&
           live === written &&
           live.length === next.length &&
           live.every((id, index) => id === next[index])
         )
-          return false;
+          return changed;
         written = next;
         registry.unplaced.set(nodeId, next);
         return true;
       }
       const withdraws = live !== undefined && (owns || live === written);
       written = undefined;
-      if (withdraws) registry.unplaced.delete(nodeId);
+      if (withdraws) {
+        registry.unplaced.delete(nodeId);
+        registry.frameExclusions(nodeId, new Map());
+      }
       return withdraws;
     },
   };

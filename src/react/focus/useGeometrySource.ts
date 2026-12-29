@@ -5,7 +5,7 @@ import type { StoreView } from '../../store/view.js';
 import { composedContains, composedParent } from '../../view-dom.js';
 import { Context as StoreContext } from '../Provider.js';
 import { inFocusScope, isVisibleFocusTarget } from './domFocusAdapter.js';
-import { type DrawnFrame, describesChild } from './drawn-frame.js';
+import { type DrawnFrame, describesChild, sameChildFrame } from './drawn-frame.js';
 
 /**
  * The rect table plus a change signal. Layout arrives from a ResizeObserver,
@@ -16,8 +16,10 @@ export interface GeometryRegistry {
   rects: Map<string, PagePane>;
   unplaced: Map<NodeId, readonly NodeId[]>;
   owners: Map<NodeId, GeometryOwner>;
-  /** What each container's published rects were drawn from. */
-  frames: Map<NodeId, DrawnFrame>;
+  /** Record the frame that supplied a rect, even when its dimensions did not change. */
+  frameRect(id: NodeId, rect: PagePane, frame: DrawnFrame | undefined): boolean;
+  /** Keep the frames of the shares that excluded each pane. */
+  frameExclusions(parent: NodeId, frames: ReadonlyMap<NodeId, readonly DrawnFrame[]>): boolean;
   /** Publish accumulated writes. No-op when nothing actually moved. */
   commit(): void;
   subscribe(fn: () => void): () => void;
@@ -37,6 +39,7 @@ export interface GeometryShare {
   readonly unplaced?: readonly NodeId[] | undefined;
   /** CSS arranges the children, so only a DOM measurement knows which show. */
   readonly flow?: 'expected' | 'measured' | undefined;
+  readonly frame?: DrawnFrame | undefined;
 }
 
 /** 2 shows children, 1 only reports which ones it leaves out, 0 does neither. */
@@ -83,6 +86,9 @@ function measurementDepth(measure: () => void): number {
   return depth;
 }
 
+const rectFrames = new WeakMap<PagePane, DrawnFrame>();
+const exclusionFrames = new WeakMap<GeometryRegistry, Map<NodeId, ReadonlyMap<NodeId, readonly DrawnFrame[]>>>();
+
 function createRegistry(): GeometryRegistry {
   const rects = new Map<string, PagePane>();
   const unplaced = new Map<NodeId, readonly NodeId[]>();
@@ -90,11 +96,39 @@ function createRegistry(): GeometryRegistry {
   const flowMeasurements = new Set<() => void>();
   const siblingReorders = new Map<NodeId, { allowed: boolean; element: Element | undefined }[]>();
   let published = '';
-  return {
+  let framesChanged = false;
+  const exclusions = new Map<NodeId, ReadonlyMap<NodeId, readonly DrawnFrame[]>>();
+  const registry: GeometryRegistry = {
     rects,
     unplaced,
     owners: new Map(),
-    frames: new Map(),
+    frameRect(id, rect, frame) {
+      const prior = rects.get(id);
+      const changed = !sameChildFrame(prior && rectFrames.get(prior), frame, id);
+      if (frame) rectFrames.set(rect, frame);
+      else rectFrames.delete(rect);
+      framesChanged ||= changed;
+      return changed;
+    },
+    frameExclusions(parent, next) {
+      const prior = exclusions.get(parent);
+      let changed = (prior?.size ?? 0) !== next.size;
+      if (!changed) {
+        for (const [id, frames] of next) {
+          const was = prior?.get(id);
+          if (!was || was.length !== frames.length ||
+            frames.some((frame, index) => !sameChildFrame(was[index], frame, id))
+          ) {
+            changed = true;
+            break;
+          }
+        }
+      }
+      if (next.size > 0) exclusions.set(parent, next);
+      else exclusions.delete(parent);
+      framesChanged ||= changed;
+      return changed;
+    },
     commit() {
       const next = JSON.stringify([
         [...rects]
@@ -102,7 +136,8 @@ function createRegistry(): GeometryRegistry {
           .map(([id, rect]) => [id, rect, measuredFlowRects.has(rect)]),
         [...unplaced].sort(([a], [b]) => (a < b ? -1 : 1)),
       ]);
-      if (next === published) return;
+      if (next === published && !framesChanged) return;
+      framesChanged = false;
       published = next;
       for (const fn of subscribers) fn();
     },
@@ -161,6 +196,8 @@ function createRegistry(): GeometryRegistry {
       for (const { read } of ordered) read();
     },
   };
+  exclusionFrames.set(registry, exclusions);
+  return registry;
 }
 
 /**
@@ -221,9 +258,15 @@ export function useGeometrySource(): GeometrySource {
         return rect && !measuredFlowRects.has(rect) ? rect.collapsed === true : undefined;
       },
       isCurrent(id: NodeId, view: StoreView): boolean | undefined {
+        if (!registry) return undefined;
+        // A rect can outlive a move to a parent that has never published.
+        const rect = registry.rects.get(id);
+        const frame = rect && rectFrames.get(rect);
+        if (frame) return describesChild(frame, view, id);
         const parent = view.getNode(id)?.membership?.parentId;
-        const frame = parent === undefined ? undefined : registry?.frames.get(parent);
-        return frame && describesChild(frame, view, id);
+        if (parent === undefined) return undefined;
+        const frames = exclusionFrames.get(registry)?.get(parent)?.get(id);
+        return frames?.some((source) => describesChild(source, view, id));
       },
     }),
     [registry, store],

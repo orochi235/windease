@@ -10,6 +10,7 @@ interface DrawnChild {
 
 /** The arrangement a container was drawn from, so its rects can be told from stale ones. */
 export interface DrawnFrame {
+  readonly parentId: NodeId;
   readonly strategyId: string;
   readonly config: unknown;
   readonly state: unknown;
@@ -44,6 +45,7 @@ export function drawnFrame(
     if (child) children.set(id, child);
   }
   return {
+    parentId,
     strategyId,
     config,
     state,
@@ -61,7 +63,8 @@ export function drawnFrame(
  */
 export function describesChild(frame: DrawnFrame, view: StoreView, id: NodeId): boolean {
   const parentId = view.getNode(id)?.membership?.parentId;
-  const parent = parentId === undefined ? undefined : view.getNode(parentId);
+  if (parentId !== frame.parentId) return false;
+  const parent = view.getNode(parentId);
   const was = frame.children.get(id);
   const now = drawnChild(view, id);
   if (!parent?.container || !was || !now) return false;
@@ -75,5 +78,31 @@ export function describesChild(frame: DrawnFrame, view: StoreView, id: NodeId): 
     was.placement === now.placement &&
     was.filled === now.filled &&
     (childOrder === frame.order || !frame.unplaced.has(id))
+  );
+}
+
+
+/** Compare the arrangement inputs that govern a measurement's currency. */
+export function sameChildFrame(
+  a: DrawnFrame | undefined,
+  b: DrawnFrame | undefined,
+  id: NodeId,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const prior = a.children.get(id);
+  const next = b.children.get(id);
+  const unplaced = a.unplaced.has(id);
+  return (
+    a.parentId === b.parentId &&
+    a.strategyId === b.strategyId &&
+    a.config === b.config &&
+    a.state === b.state &&
+    a.render === b.render &&
+    prior?.state === next?.state &&
+    prior?.placement === next?.placement &&
+    prior?.filled === next?.filled &&
+    unplaced === b.unplaced.has(id) &&
+    (!unplaced || a.order === b.order)
   );
 }

@@ -325,7 +325,6 @@ export function usePublishGeometry(
       const released = !sharesOwner && registry.owners.get(nodeId) === owner;
       if (released) {
         registry.owners.delete(nodeId);
-        registry.frames.delete(nodeId);
       }
       eligible.current = false;
       lastRank.current = 0;
@@ -409,6 +408,7 @@ export function usePublishGeometry(
             ? layout.unplaced
             : undefined,
         flow: rendered && layout.mode === 'flow' ? 'expected' : undefined,
+        frame: drawn,
       });
       const rank = owner.rank();
       const mayPublish =
@@ -422,8 +422,7 @@ export function usePublishGeometry(
           if (rank > rival || (rank === rival && newest)) registry.owners.set(nodeId, owner);
         } else if (!mayPublish && previousOwner === owner) {
           registry.owners.delete(nodeId);
-          registry.frames.delete(nodeId);
-        }
+          }
       }
       // A fallen rank may hand the container to another view. A nested renderer
       // leaves that to the outermost one, which has to look again.
@@ -431,7 +430,6 @@ export function usePublishGeometry(
       lastRank.current = rank;
       eligible.current = mayPublish;
       const owns = mayPublish && owner.owns();
-      if (owns && drawn) registry.frames.set(nodeId, drawn);
       if (
         publishesRoot &&
         ownBox &&
@@ -526,8 +524,10 @@ export function usePublishGeometry(
           const previous = childrenWritten.current.get(key);
           const live = registry.rects.get(key);
           if (previous && live === previous && sameRect(previous, next)) {
+            if (registry.frameRect(key as NodeId, previous, drawn)) changed = true;
             owned.set(key, previous);
           } else {
+            registry.frameRect(key as NodeId, next, drawn);
             owned.set(key, next);
             registry.rects.set(key, next);
             changed = true;

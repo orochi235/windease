@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { elementFrame, screenBox } from '../../element-frame.js';
 import type { NodeId, Store, View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
@@ -8,6 +8,7 @@ import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
 import { placementSlotBox } from './placement-scroll.js';
@@ -73,6 +74,10 @@ export function useFlowGeometry(
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
   const parentId = node?.membership?.parentId;
+  const committedFrame = useRef<ReturnType<typeof drawnFrame>>(undefined);
+  useLayoutEffect(() => {
+    committedFrame.current = publishes && registry ? drawnFrame(store.published, nodeId) : undefined;
+  });
   const published = useRef(new Map<string, PageRect>());
   const composedAgainst = useRef<PageRect | null>(null);
   const viewX = view?.x ?? 0;
@@ -124,7 +129,7 @@ export function useFlowGeometry(
     // Reported before asking who owns the geometry, since what each view
     // shows is what decides it.
     const drawn = new Set(panes.map(({ id }) => id));
-    if (shared?.share(published, { drawn, unplaced, flow: 'measured' })) {
+    if (shared?.share(published, { drawn, unplaced, flow: 'measured', frame: committedFrame.current })) {
       queueMicrotask(() => registry.refreshFlowGeometry());
     }
     if (owner?.owns() === false) {
@@ -151,6 +156,7 @@ export function useFlowGeometry(
     const current = new Map<string, PageRect>();
     for (const { id, box } of panes) {
       const rect = markFlowRect(toPage(box, page));
+      registry.frameRect(id as NodeId, rect, committedFrame.current);
       current.set(id, rect);
       registry.rects.set(id, rect);
     }
