@@ -262,7 +262,10 @@ export function previewLayout(
     }
     if (!source) return undefined;
     const size = seed(wrapper, source.child, source.size);
-    if (size) (seededFromSource ??= new Set()).add(wrapper.id);
+    if (size) {
+      seededFromSource ??= new Set();
+      seededFromSource.add(wrapper.id);
+    }
     return size;
   };
   const seed = (wrapper: Node, child: Node, measurement: Size) => {
@@ -295,18 +298,29 @@ export function previewLayout(
   };
   const isRowWrapper = (id: NodeId) => created(id) && arrangement(id) === 'row';
   let dropsChild = false;
-  const inspectPlacements = (id: NodeId, rowWrapper: boolean) =>
+  const inspectPlacements =
+    (id: NodeId, rowWrapper: boolean) =>
     (items: readonly LayoutItem[], layout: LayoutResult<NodeId, unknown>) => {
       if (layout.placements.size >= items.length) return;
-      if (rowWrapper || (arrangement(id) !== 'stack' && items.some(
-        (item) => !layout.placements.has(item.id as NodeId) && isRowWrapper(item.id as NodeId),
-      ))) dropsChild = true;
+      if (
+        rowWrapper ||
+        (arrangement(id) !== 'stack' &&
+          items.some(
+            (item) => !layout.placements.has(item.id as NodeId) && isRowWrapper(item.id as NodeId),
+          ))
+      )
+        dropsChild = true;
     };
-  const result = layoutOutcome(tree, parentId, {
-    ...inputs,
-    ...(measured ? { natural: measured } : {}),
-    ...(includeChild ? { includeChild } : {}),
-  }, inspectPlacements(parentId, false));
+  const result = layoutOutcome(
+    tree,
+    parentId,
+    {
+      ...inputs,
+      ...(measured ? { natural: measured } : {}),
+      ...(includeChild ? { includeChild } : {}),
+    },
+    inspectPlacements(parentId, false),
+  );
   if (result.isPreview === false) return undefined;
   if (dropsChild) return undefined;
   const placements = new Map<NodeId, PlacedRect>();
@@ -325,12 +339,20 @@ export function previewLayout(
     for (const [id, values] of layout.channels ?? []) {
       if (layout.placements.has(id)) continue;
       const drawn = drawnAs(id);
-      if (drawn !== undefined) (pending ??= new Map()).set(drawn, values);
+      if (drawn !== undefined) {
+        pending ??= new Map();
+        pending.set(drawn, values);
+      }
     }
     if (pending) {
-      const projected = x || y
-        ? mapChannelRects({ ...layout, channels: pending }, (r) => ({ ...r, x: r.x + x, y: r.y + y }))
-        : pending;
+      const projected =
+        x || y
+          ? mapChannelRects({ ...layout, channels: pending }, (r) => ({
+              ...r,
+              x: r.x + x,
+              y: r.y + y,
+            }))
+          : pending;
       for (const [id, values] of projected!) channels.set(id as NodeId, values);
     }
     for (const [id, value] of layout.sticky ?? []) {
@@ -368,7 +390,10 @@ export function previewLayout(
     if (created(id)) {
       const rowWrapper = isRowWrapper(id);
       const inner = layoutOutcome(
-        tree, id, createdContainerInputs(inputs, rect, measured), inspectPlacements(id, rowWrapper),
+        tree,
+        id,
+        createdContainerInputs(inputs, rect, measured),
+        inspectPlacements(id, rowWrapper),
       );
       projectUnplaced(inner, rect.x, rect.y);
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
@@ -503,10 +528,14 @@ function hasOverlappingSlot(
   for (const [id, { rect }] of wrappers) {
     for (const [other, r] of placements) {
       if (
-        id !== other && rect.z === r.z &&
-        rect.x < r.x + r.w && r.x < rect.x + rect.w &&
-        rect.y < r.y + r.h && r.y < rect.y + rect.h
-      ) return true;
+        id !== other &&
+        rect.z === r.z &&
+        rect.x < r.x + r.w &&
+        r.x < rect.x + rect.w &&
+        rect.y < r.y + r.h &&
+        r.y < rect.y + rect.h
+      )
+        return true;
     }
   }
   return false;

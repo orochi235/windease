@@ -213,11 +213,13 @@ export function observeNatural(
   if (!owns()) return () => {};
   if (chrome) {
     const style = chrome !== el ? (el as HTMLElement).style : undefined;
-    const prior = style && [CHROME_WIDTH, CHROME_HEIGHT].map((name) => ({
-      name,
-      value: style.getPropertyValue(name),
-      priority: style.getPropertyPriority(name),
-    }));
+    const prior =
+      style &&
+      [CHROME_WIDTH, CHROME_HEIGHT].map((name) => ({
+        name,
+        value: style.getPropertyValue(name),
+        priority: style.getPropertyPriority(name),
+      }));
     if (chrome !== el) writeChrome(el, chrome);
     const reportChrome = () => {
       if (!owns()) return;

@@ -91,62 +91,70 @@ describe('ContainerHost split preview', () => {
     expect(placements.get(B)?.z).toBe(13);
   });
 
-  it.each([true, false])('reserves split depths below overlapping tied slots (spread %s)', (spread) => {
-    const store = build('raised');
-    const C = asNodeId('c');
-    const D = asNodeId('d');
-    for (const id of [C, D]) {
-      store.registerNode(createNode({ id, parentId: Z }));
-      store.showNode(id);
-    }
-    const layerStrategy = (depth: (id: string) => number): typeof stripStrategy => ({
-      ...stripStrategy,
-      layout(input) {
-        const result = stripStrategy.layout(input);
-        for (const [id, rect] of result.placements) {
-          rect.z = depth(id);
-          if (id === C) rect.x = 0;
-        }
-        return result;
-      },
-    });
-    const registry: StrategyRegistry = new Map([
-      ['raised', layerStrategy((id) => (id === D ? 14 : 13)) as never],
-      ['strip', layerStrategy((id) => (spread && id === A ? 99 : -4)) as never],
-    ]);
-    const h = host(store, registry);
-    previewOn(h, store, splitOntoB, registry);
-    const { isPreview, placements } = h.layout();
-    expect(isPreview).toBe(true);
-    expect([B, A, C, D].map((id) => placements.get(id)?.z)).toEqual(spread ? [13, 14, 15, 16] : [13, 13, 14, 15]);
-    h.destroy();
-  });
-
-  it.each(['parent', 'wrapper'] as const)('falls back if the %s omits a split placement', (where) => {
-    const store = build('outer');
-    const omitting: typeof stripStrategy = {
-      ...stripStrategy,
-      layout(input) {
-        const result = stripStrategy.layout(input);
-        for (const id of result.placements.keys()) {
-          if (where === 'parent' ? id.startsWith('split-') : id === B) {
-            result.placements.delete(id);
+  it.each([true, false])(
+    'reserves split depths below overlapping tied slots (spread %s)',
+    (spread) => {
+      const store = build('raised');
+      const C = asNodeId('c');
+      const D = asNodeId('d');
+      for (const id of [C, D]) {
+        store.registerNode(createNode({ id, parentId: Z }));
+        store.showNode(id);
+      }
+      const layerStrategy = (depth: (id: string) => number): typeof stripStrategy => ({
+        ...stripStrategy,
+        layout(input) {
+          const result = stripStrategy.layout(input);
+          for (const [id, rect] of result.placements) {
+            rect.z = depth(id);
+            if (id === C) rect.x = 0;
           }
-        }
-        return result;
-      },
-    };
-    const registry: StrategyRegistry = new Map([
-      ['outer', (where === 'parent' ? omitting : stripStrategy) as never],
-      ['strip', (where === 'wrapper' ? omitting : stripStrategy) as never],
-    ]);
-    const h = host(store, registry);
-    const plain = h.layout();
-    previewOn(h, store, splitOntoB, registry);
-    expect(h.layout().placements).toEqual(plain.placements);
-    expect(h.layout().isPreview).toBe(false);
-    h.destroy();
-  });
+          return result;
+        },
+      });
+      const registry: StrategyRegistry = new Map([
+        ['raised', layerStrategy((id) => (id === D ? 14 : 13)) as never],
+        ['strip', layerStrategy((id) => (spread && id === A ? 99 : -4)) as never],
+      ]);
+      const h = host(store, registry);
+      previewOn(h, store, splitOntoB, registry);
+      const { isPreview, placements } = h.layout();
+      expect(isPreview).toBe(true);
+      expect([B, A, C, D].map((id) => placements.get(id)?.z)).toEqual(
+        spread ? [13, 14, 15, 16] : [13, 13, 14, 15],
+      );
+      h.destroy();
+    },
+  );
+
+  it.each(['parent', 'wrapper'] as const)(
+    'falls back if the %s omits a split placement',
+    (where) => {
+      const store = build('outer');
+      const omitting: typeof stripStrategy = {
+        ...stripStrategy,
+        layout(input) {
+          const result = stripStrategy.layout(input);
+          for (const id of result.placements.keys()) {
+            if (where === 'parent' ? id.startsWith('split-') : id === B) {
+              result.placements.delete(id);
+            }
+          }
+          return result;
+        },
+      };
+      const registry: StrategyRegistry = new Map([
+        ['outer', (where === 'parent' ? omitting : stripStrategy) as never],
+        ['strip', (where === 'wrapper' ? omitting : stripStrategy) as never],
+      ]);
+      const h = host(store, registry);
+      const plain = h.layout();
+      previewOn(h, store, splitOntoB, registry);
+      expect(h.layout().placements).toEqual(plain.placements);
+      expect(h.layout().isPreview).toBe(false);
+      h.destroy();
+    },
+  );
 
   it('gives the group the slot the onto-child held, with the source gone from the parent', () => {
     const store = build();

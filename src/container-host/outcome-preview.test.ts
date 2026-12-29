@@ -307,14 +307,31 @@ describe('previewLayout', () => {
     const { store, z, a, b, p } = sideBySide();
     store.updateContainerConfig(z, { drop: { wrap: { strategyId: 'stack', config: {} } } });
     for (const id of [a, p]) store.setHints(id, { sizing: { w: 'content' } });
-    const trial = runTrial(store, () => applyDrop(world(store), {
-      kind: 'split', draggingId: p, parentId: z, ontoId: a,
-      wrapperId: asNodeId('split'), sourceWrapperId: asNodeId('tabs'),
-      axis: 'y', edge, config: { fill: true },
-    }, admits));
+    const trial = runTrial(store, () =>
+      applyDrop(
+        world(store),
+        {
+          kind: 'split',
+          draggingId: p,
+          parentId: z,
+          ontoId: a,
+          wrapperId: asNodeId('split'),
+          sourceWrapperId: asNodeId('tabs'),
+          axis: 'y',
+          edge,
+          config: { fill: true },
+        },
+        admits,
+      ),
+    );
     const preview = previewLayout(store, trial, {
-      ...inputs, sourceId: p, parentId: z,
-      natural: new Map([[a, { w: 240, h: 30 }], [p, { w: 80, h: 30 }]]),
+      ...inputs,
+      sourceId: p,
+      parentId: z,
+      natural: new Map([
+        [a, { w: 240, h: 30 }],
+        [p, { w: 80, h: 30 }],
+      ]),
     });
     expect(preview?.placements.get(b)?.w).toBe(160);
     expect(preview?.placements.get(a)?.w).toBe(240);
@@ -459,8 +476,12 @@ describe('previewLayout', () => {
   it('projects both stacked tab bars from the new stack into host coordinates', async () => {
     const { store, z, a, p } = sideBySide();
     const plan = {
-      kind: 'stack', draggingId: p, parentId: z, ontoId: a,
-      wrapperId: asNodeId('w'), config: { tabs: 'stacked', tabSize: 12 },
+      kind: 'stack',
+      draggingId: p,
+      parentId: z,
+      ontoId: a,
+      wrapperId: asNodeId('w'),
+      config: { tabs: 'stacked', tabSize: 12 },
     } as const;
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
     const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z });
@@ -486,7 +507,12 @@ describe('previewLayout', () => {
     store.setStrategy(z, 'outer');
     const wrapperId = asNodeId('w');
     const plan = {
-      kind: 'stack', draggingId: p, parentId: z, ontoId: a, wrapperId, config: {},
+      kind: 'stack',
+      draggingId: p,
+      parentId: z,
+      ontoId: a,
+      wrapperId,
+      config: {},
     } as const;
     const outer: LayoutStrategy<unknown, string, unknown> = {
       name: 'outer',
@@ -500,7 +526,10 @@ describe('previewLayout', () => {
     };
     const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
     const preview = previewLayout(store, trial, {
-      ...inputs, sourceId: p, parentId: z, registry: new Map([...registry, ['outer', outer]]),
+      ...inputs,
+      sourceId: p,
+      parentId: z,
+      registry: new Map([...registry, ['outer', outer]]),
     });
     expect(preview?.placements.has(b)).toBe(true);
     expect(preview?.channels).toBeUndefined();

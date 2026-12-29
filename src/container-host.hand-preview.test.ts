@@ -38,14 +38,18 @@ function scene(
 ): Store {
   const store = new Store();
   if (shelf) {
-    store.registerNode(createNode({
-      id: shelf,
-      container: { strategyId: 'strip', config: { axis: 'x', overflowMode: 'unplaced' } },
-    }));
+    store.registerNode(
+      createNode({
+        id: shelf,
+        container: { strategyId: 'strip', config: { axis: 'x', overflowMode: 'unplaced' } },
+      }),
+    );
     store.showNode(shelf);
     pane(store, asNodeId('shelf-lead'), shelf, 80);
   }
-  store.registerNode(createNode({ id: Z, ...(shelf ? { parentId: shelf } : {}), container: { strategyId, config } }));
+  store.registerNode(
+    createNode({ id: Z, ...(shelf ? { parentId: shelf } : {}), container: { strategyId, config } }),
+  );
   if (shelf) store.showNode(Z);
   store.registerNode(createNode({ id: OUT, container: { strategyId: 'strip', config: {} } }));
   for (const id of [A, B, C]) pane(store, id, Z);

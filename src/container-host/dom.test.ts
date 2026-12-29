@@ -134,10 +134,13 @@ describe('an element moved in the composed tree while it is bound', () => {
     const label = element('', outer);
     const text = document.createTextNode('short');
     label.append(text);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({
-      width: `${text.length * 10}px`,
-      writingMode: '',
-    }) as CSSStyleDeclaration);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          width: `${text.length * 10}px`,
+          writingMode: '',
+        }) as CSSStyleDeclaration,
+    );
     measure(A, group);
     await settle();
     expect(h.naturalSize(A)?.w).toBe(50);

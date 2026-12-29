@@ -92,13 +92,18 @@ describe('ContainerHost with a collapse policy', () => {
       id === SIDE && parentId === wrapperId && drag?.accepts(id) ? { extent: 20 } : null,
     );
     store.moveNode(TOOL, MAIN);
-    for (const id of [SIDE, DOC])
-      store.setHints(id, { preferredSize: { w: 100, h: 70 } });
+    for (const id of [SIDE, DOC]) store.setHints(id, { preferredSize: { w: 100, h: 70 } });
     host.setViewport({ w: 300, h: 100 });
     host.setPreview({
       insertId: DOC,
       cursor: { x: 0, y: 0 },
-      split: { ontoId: SIDE, wrapperId, edge: 'end', axis: 'y', config: { overflowMode: 'unplaced' } },
+      split: {
+        ontoId: SIDE,
+        wrapperId,
+        edge: 'end',
+        axis: 'y',
+        config: { overflowMode: 'unplaced' },
+      },
     });
     const refused = host.layout();
     expect(refused.isPreview).toBe(false);
@@ -123,12 +128,14 @@ describe('ContainerHost with a collapse policy', () => {
       ...stripStrategy,
       layout(input) {
         const result = stripStrategy.layout(input);
-        result.affordances = [{
-          id: 'seam',
-          kind: 'resize',
-          rect: { x: 20, y: 0, w: 4, h: 100, z: 0 },
-          affects: input.items.find(({ id }) => id === SIDE)?.collapse ? [MAIN] : [SIDE, MAIN],
-        }];
+        result.affordances = [
+          {
+            id: 'seam',
+            kind: 'resize',
+            rect: { x: 20, y: 0, w: 4, h: 100, z: 0 },
+            affects: input.items.find(({ id }) => id === SIDE)?.collapse ? [MAIN] : [SIDE, MAIN],
+          },
+        ];
         return result;
       },
     };
