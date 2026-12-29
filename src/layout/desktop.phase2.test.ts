@@ -2653,3 +2653,15 @@ it('passes the node kind to the icon layer for both authored and projected icons
   strategy.layout({ items, options, container: CONTAINER, state: strategy.initialState(items, options) });
   expect(layout.mock.calls[0]?.[0].items.map(({ kind }) => kind)).toEqual(['mail', 'mail']);
 });
+
+it.each([
+  { edge: 'e', placement: { x: -100, y: 0 }, dx: -150, dy: 0, expected: { x: -100, w: 50 } },
+  { edge: 's', placement: { x: 0, y: -100 }, dx: 0, dy: -150, expected: { y: -100, h: 50 } },
+  { edge: 'w', placement: { x: 300, y: 0 }, dx: 150, dy: 0, expected: { x: 450, w: 50 } },
+  { edge: 'n', placement: { x: 0, y: 200 }, dx: 0, dy: 150, expected: { y: 350, h: 50 } },
+])('lets the $edge edge shrink past the viewport while keeping the opposite edge fixed', ({ edge, placement, dx, dy, expected }) => {
+  const { drag, layoutOf } = harness();
+  const s = desktop({ resizable: true }, [{ id: 'a', w: 200, h: 200, placement }]);
+  drag(s, `desktop:resize:${edge}:a`, dx, dy);
+  expect(layoutOf(s).placements.get('a')).toMatchObject(expected);
+});

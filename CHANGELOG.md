@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Unclamped desktop windows can shrink past the viewport boundary while keeping their opposite edge anchored.
+
 - Inner icon strategies receive the original node kind when a desktop window is minimized to an icon.
 
 - Arrow navigation from a fallback shade uses the desktop window geometry.
