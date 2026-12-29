@@ -107,39 +107,70 @@ function changesAttribute(records: readonly MutationRecord[]): boolean {
 /** Watch style inputs in the document and in the shadow trees reached by the reader. */
 export function watchStyleInputs(
   doc: Document,
-  report: () => void,
+  report: (topologyChanged: boolean) => void,
   accepts: (record: MutationRecord) => boolean = () => true,
 ): StylesheetWatch & { settled(): void } {
   const view = doc.defaultView;
-  const options = { attributes: true, attributeOldValue: true, childList: true, subtree: true };
-  const reread = () => {
+  const options = {
+    attributes: true,
+    attributeOldValue: true,
+    childList: true,
+    characterData: true,
+    subtree: true,
+  };
+  const read = (topologyChanged = false) => {
     changes?.takeRecords();
-    report();
+    report(topologyChanged);
   };
   const hear = (records: MutationRecord[]) => {
-    const heard = records.filter(accepts);
-    if (
-      heard.some((record) => record.type === 'childList') ||
-      changesAttribute(heard.filter((record) => record.type === 'attributes'))
-    )
-      reread();
+    let topologyChanged = false;
+    let stylesheetChanged = false;
+    let attributes: MutationRecord[] | undefined;
+    for (const record of records) {
+      if (
+        (record.type !== 'attributes' ||
+          (record.attributeName && SHEET_ATTRIBUTES.includes(record.attributeName))) &&
+        changesStylesheet(record)
+      ) stylesheetChanged = true;
+      if (!accepts(record)) continue;
+      if (record.type === 'childList') topologyChanged = true;
+      if (record.type === 'attributes') {
+        (attributes ??= []).push(record);
+        if (record.attributeName === 'slot' || record.attributeName === 'name') topologyChanged = true;
+      }
+    }
+    if (topologyChanged || stylesheetChanged || (attributes && changesAttribute(attributes)))
+      read(topologyChanged);
   };
   const changes = view?.MutationObserver && new view.MutationObserver(hear);
-  const sheets = watchStylesheets(doc, reread);
+  const onEffect = () => hearPending(false);
+  const onSlot = () => hearPending(true);
+  const onLoad = (event: Event) => {
+    if (isStylesheet(event.target as Node | null)) hearPending(false);
+  };
+  const hearPending = (topologyChanged: boolean) => {
+    const pending = changes?.takeRecords();
+    const mayChangeTopology = pending?.some(
+      (record) => record.type === 'childList' || record.attributeName === 'slot' || record.attributeName === 'name',
+    );
+    read(topologyChanged || mayChangeTopology === true);
+  };
   const watched = new Set<Document | ShadowRoot>();
   const listen = (tree: Document | ShadowRoot) => {
     watched.add(tree);
     changes?.observe(tree, options);
-    tree.addEventListener('slotchange', reread, true);
-    for (const type of CSS_VISIBILITY_EVENTS) tree.addEventListener(type, reread, true);
+    tree.addEventListener('load', onLoad, true);
+    tree.addEventListener('slotchange', onSlot, true);
+    for (const type of CSS_VISIBILITY_EVENTS) tree.addEventListener(type, onEffect, true);
   };
   const unlisten = (tree: Document | ShadowRoot) => {
-    tree.removeEventListener('slotchange', reread, true);
-    for (const type of CSS_VISIBILITY_EVENTS) tree.removeEventListener(type, reread, true);
+    tree.removeEventListener('load', onLoad, true);
+    tree.removeEventListener('slotchange', onSlot, true);
+    for (const type of CSS_VISIBILITY_EVENTS) tree.removeEventListener(type, onEffect, true);
     watched.delete(tree);
   };
   listen(doc);
-  view?.addEventListener('resize', reread);
+  view?.addEventListener('resize', onEffect);
   return {
     follow(trees) {
       const next = new Set(trees);
@@ -156,15 +187,13 @@ export function watchStyleInputs(
         for (const tree of watched) changes?.observe(tree, options);
       }
       for (const tree of next) if (!watched.has(tree)) listen(tree);
-      sheets.follow(next);
     },
     settled() {
       changes?.takeRecords();
     },
     stop() {
       changes?.disconnect();
-      sheets.stop();
-      view?.removeEventListener('resize', reread);
+      view?.removeEventListener('resize', onEffect);
       for (const tree of watched) unlisten(tree);
     },
   };
@@ -195,8 +224,8 @@ export function watchComputedStyle(
   };
   const watch = watchStyleInputs(
     el.ownerDocument,
-    () => {
-      sync();
+    (topologyChanged) => {
+      if (topologyChanged) sync();
       report();
     },
     ({ target, attributeName }) => {

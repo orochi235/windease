@@ -2,7 +2,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, Store } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
-import { markRenderer } from './focus/domFocusAdapter.js';
+import { bindFocusRoot, markRenderer } from './focus/domFocusAdapter.js';
 import { revealAndFocus } from './reveal-focus.js';
 import { Context } from './Provider.js';
 import { bindPress, containerBinding } from './press-binding.js';
@@ -52,7 +52,7 @@ function mount() {
   return { store, handle, scope: getByTestId('scope'), outside: getByTestId('outside') };
 }
 
-function revealRoot() {
+function revealRoot(bound = false) {
   const store = new Store();
   store.registerNode(
     createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
@@ -62,17 +62,22 @@ function revealRoot() {
   store.showNode(PANE);
   store.hideNode(ROOT);
   const { getByRole, getByTestId } = render(
-    <div className="windease-workspace">
-      <button type="button">Show root</button>
-      <div data-testid="root" data-workspace-root={ROOT} />
+    <div className={bound ? 'windease-focus-root' : undefined} data-testid="binding">
+      <div className="windease-workspace">
+        <button type="button">Show root</button>
+        <div data-testid="root" data-workspace-root={ROOT} />
+      </div>
+      <div data-testid="portal" />
     </div>,
   );
   const button = getByRole('button') as HTMLButtonElement;
   const root = getByTestId('root');
+  const portal = getByTestId('portal').attachShadow({ mode: 'open' });
+  const unbind = bound ? bindFocusRoot(getByTestId('binding'), store) : () => {};
   button.focus();
   revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
   expect(document.activeElement).toBe(root);
-  return { store, root };
+  return { store, root, portal, unbind };
 }
 
 function mountPane(parent: Node): HTMLElement {
@@ -195,6 +200,17 @@ describe('keyboard reveal focus handoff', () => {
     const pane = mountPane(inner);
     await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
     expect(inner.activeElement).toBe(pane);
+  });
+
+  it('keeps watching a binding’s portal after the provisional root takes focus', async () => {
+    const { store, portal, unbind } = revealRoot(true);
+    try {
+      await settle();
+      markRenderer(mountPane(portal), store);
+      await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+    } finally {
+      unbind();
+    }
   });
 
   it('does not end a workspace handoff on another store’s pane', async () => {
