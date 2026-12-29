@@ -1,5 +1,6 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { StrictMode, useLayoutEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -14,7 +15,7 @@ import type { LifecycleCap } from '../node.js';
 import { useChildRegistry } from './ParentContext.js';
 import { Context, Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
-import { hasJSXOwner, useNodeBinding } from './useNodeBinding.js';
+import { hasJSXOwner, JSX_OWNER_META_KEY, useNodeBinding } from './useNodeBinding.js';
 
 afterEach(cleanup);
 
@@ -132,6 +133,49 @@ describe('useNodeBinding', () => {
     unmount();
     expect(store.truth.getNode(pane)).toBeUndefined();
   });
+
+  it.each(['begin listener', 'two restores', 'rollback', 'different owner'])(
+    'resolves preset ownership after %s',
+    (scenario) => {
+      const store = setupStore();
+      const pane = asNodeId('owned');
+      const { unmount } = render(
+        <Provider store={store}>
+          <Panel id={pane} parentId={asNodeId('root')} />
+        </Provider>,
+      );
+      const snapshot = serialize(store);
+      const old = store.truth.getNode(pane)!;
+      if (scenario === 'begin listener') {
+        const off = store.events.on('transaction.begin', () => {
+          off();
+          flushSync(unmount);
+        });
+        act(() => deserialize(store, snapshot));
+      } else if (scenario === 'rollback') {
+        expect(() => store.transact(() => {
+          deserialize(store, snapshot);
+          expect(hasJSXOwner(store, store.truth.getNode(pane)!)).toBe(true);
+          throw new Error('rollback');
+        })).toThrow('rollback');
+        expect(store.truth.getNode(pane)?.lifecycle).toBe(old.lifecycle);
+        unmount();
+      } else if (scenario === 'different owner') {
+        snapshot.nodes.find(({ id }) => id === pane)!.meta = { [JSX_OWNER_META_KEY]: 'another owner' };
+        act(() => deserialize(store, snapshot));
+        expect(hasJSXOwner(store, store.truth.getNode(pane)!)).toBe(false);
+        unmount();
+      } else {
+        act(() => {
+          deserialize(store, snapshot);
+          deserialize(store, snapshot);
+        });
+        expect(hasJSXOwner(store, store.truth.getNode(pane)!)).toBe(true);
+        unmount();
+      }
+      expect(store.truth.getNode(pane) !== undefined).toBe(scenario === 'different owner');
+    },
+  );
 
   it('enforces a declared placement lock in the registration notification', () => {
     const store = setupStore();

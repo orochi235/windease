@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- React presets unmounted by a transaction-begin listener clean up their restored nodes.
+
 - In-place snapshot restore handles roots added or removed by departure hooks during teardown.
 
 - Snapshot restore and graft install saved child orders in bulk, avoiding repeated copies for wide containers.
