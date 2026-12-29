@@ -164,11 +164,17 @@ export function measure(
     };
     const borderRight = Number.parseFloat(style?.borderRightWidth ?? '') || 0;
     const borderBottom = Number.parseFloat(style?.borderBottomWidth ?? '') || 0;
+    const { clientLeft, clientTop, clientWidth, clientHeight } = parent;
+    // A laid-out scrollport can be zero. Only infer dimensions when the host
+    // supplies a border box without any native box or scroll metrics.
+    const hasClientMetrics =
+      (clientWidth === 0 || clientHeight === 0) &&
+      (parent.scrollWidth > 0 || parent.scrollHeight > 0 || parent.getClientRects().length > 0);
     const padding = {
-      x: parent.clientLeft,
-      y: parent.clientTop,
-      w: parent.clientWidth || Math.max(0, outerW - parent.clientLeft - borderRight),
-      h: parent.clientHeight || Math.max(0, outerH - parent.clientTop - borderBottom),
+      x: clientLeft,
+      y: clientTop,
+      w: hasClientMetrics ? clientWidth : clientWidth || Math.max(0, outerW - clientLeft - borderRight),
+      h: hasClientMetrics ? clientHeight : clientHeight || Math.max(0, outerH - clientTop - borderBottom),
     };
     const content = {
       x: padding.x + left,

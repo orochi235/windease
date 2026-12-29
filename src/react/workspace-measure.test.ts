@@ -44,7 +44,7 @@ it('keeps a shared quarter turn out of the resize scale and reflected clip', () 
   );
   const frame = box(
     workspace,
-    'box-sizing: border-box; width: 300px; height: 400px; border-left: 60px solid; scale: -1 1; overflow: hidden',
+    'box-sizing: border-box; width: 300px; height: 400px; border-left: 60px solid; scale: -1 1; overflow-x: hidden; overflow-y: hidden',
     new DOMRect(0, 0, 400, 300),
     { offsetWidth: 300, offsetHeight: 400, clientLeft: 60, clientWidth: 240, clientHeight: 400 },
   );
@@ -55,4 +55,20 @@ it('keeps a shared quarter turn out of the resize scale and reflected clip', () 
   expect(measured.scaleY).toBe(1);
   expect(measured.clip.x).toBeCloseTo(0);
   expect(measured.clip.w).toBeCloseTo(240);
+});
+
+it('clips a root to zero when a scrollbar consumes the frame’s full height', () => {
+  const workspace = box(document.body, 'width: 300px; height: 200px', new DOMRect(0, 0, 300, 200), {
+    clientWidth: 300,
+    clientHeight: 200,
+  });
+  const frame = box(
+    workspace,
+    'width: 100px; height: 12px; overflow-x: scroll; overflow-y: scroll',
+    new DOMRect(0, 0, 100, 12),
+    { offsetWidth: 100, offsetHeight: 12, clientWidth: 88, clientHeight: 0, scrollHeight: 50 },
+  );
+  const root = box(frame, 'width: 100px; height: 50px', new DOMRect(0, 0, 100, 50));
+  const id = asNodeId('root');
+  expect(measure(workspace, new Map([[id, root]])).get(id)?.clip.h).toBe(0);
 });

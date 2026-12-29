@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Workspace seams respect an overflow frame whose scrollbar leaves zero visible content.
+
 - Flow geometry includes panes with an empty ID and withdraws panes whose shadow slot stops projecting them.
 
 - An unbound workspace reveal restores the caret after a provisional root loses focus while hidden.
