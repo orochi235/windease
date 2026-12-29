@@ -1,6 +1,7 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import { trace, type View } from '../index.js';
 import { borderBoxSize, composedParent } from '../view-dom.js';
+import { listItems } from './css-length.js';
 import { watchComputedStyle } from './stylesheet-watch.js';
 import { useElementBinding } from './useContainerLayout.js';
 
@@ -12,7 +13,11 @@ export function pulledMargin(margin: number, size: number, offset: number, scale
   return margin + Math.max(0, offset + size * scale) - size;
 }
 
-const SIZE_PROPERTY = /^(all|margin.*|(min-|max-)?(width|height|inline-size|block-size)|flex.*)$/;
+const FOOTPRINT_PROPERTIES = [
+  'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+  'width', 'height', 'flex-grow', 'flex-shrink', 'flex-basis',
+];
+const HELD_PROPERTIES = FOOTPRINT_PROPERTIES.join(', ');
 
 /**
  * Inline declarations laid over the ones React writes. Each is `!important`,
@@ -43,6 +48,13 @@ class StyleOverlay {
     };
     style.setProperty(property, value, 'important');
     this.written.push({ property, value: style.getPropertyValue(property), under: prior });
+  }
+
+  intact(): boolean {
+    return this.written.every(({ property, value }) =>
+      this.style.getPropertyPriority(property) === 'important' &&
+      this.style.getPropertyValue(property) === value,
+    );
   }
 
   strip(): void {
@@ -78,6 +90,8 @@ class Footprint {
   private readonly children: MutationObserver | undefined;
   private parent: Element | null = null;
   private settled = '';
+  private transitionsDirty = true;
+  private heldTransitions = false;
 
   constructor(
     private readonly el: HTMLElement,
@@ -96,7 +110,10 @@ class Footprint {
         this.parent = null;
         this.remeasure();
       });
-    this.styles = watchComputedStyle(el, this.remeasure);
+    this.styles = watchComputedStyle(el, () => {
+      this.transitionsDirty = true;
+      this.remeasure();
+    });
     el.addEventListener('transitionend', this.transitioned);
     this.settle();
   }
@@ -123,7 +140,7 @@ class Footprint {
     if (this.key() === this.settled) return;
     const { el, overlay, frame } = this;
     const { x, y, scale } = this.view.current;
-    this.holdTransitions(this.css(el));
+    this.holdTransitions();
     overlay.strip();
     this.frameOverlay.strip();
     const own = this.css(el);
@@ -212,14 +229,27 @@ class Footprint {
   }
 
   /** A transition on what is written here would be read half way through. */
-  private holdTransitions(own: CSSStyleDeclaration): void {
-    const running = (own.transitionDuration ?? '').split(',').some((time) => px(time) > 0);
-    const properties = (own.transitionProperty ?? '').split(',').map((name) => name.trim());
-    if (!running || !properties.some((name) => SIZE_PROPERTY.test(name))) return;
-    const held = properties.map((name) =>
-      name === 'all' ? 'transform' : SIZE_PROPERTY.test(name) ? '-windease-held' : name,
-    );
-    this.transitions.put('transition-property', held.join(', '));
+  private holdTransitions(): void {
+    if (!this.transitionsDirty && this.transitions.intact() && this.heldTransitions) return;
+    this.transitionsDirty = false;
+    this.transitions.strip();
+    this.heldTransitions = false;
+    const own = this.css(this.el);
+    const duration = listItems(own.transitionDuration ?? '');
+    if (!duration.some((time) => px(time) > 0)) return;
+    const properties = listItems(own.transitionProperty || 'all');
+    if (!properties.some((name) => name === 'all' || FOOTPRINT_PROPERTIES.includes(name))) return;
+    const append = (values: string[], fallback: string, held: string) => [
+      ...properties.map((_, index) => values[index % values.length] ?? fallback),
+      ...FOOTPRINT_PROPERTIES.map(() => held),
+    ].join(', ');
+    const delay = append(listItems(own.transitionDelay ?? ''), '0s', '0s');
+    const timing = append(listItems(own.transitionTimingFunction ?? ''), 'ease', 'ease');
+    this.transitions.put('transition-property', `${properties.join(', ')}, ${HELD_PROPERTIES}`);
+    this.transitions.put('transition-duration', append(duration, '0s', '0s'));
+    this.transitions.put('transition-delay', delay);
+    this.transitions.put('transition-timing-function', timing);
+    this.heldTransitions = true;
   }
 
   private watch(parent: Element | null, item: boolean): void {
