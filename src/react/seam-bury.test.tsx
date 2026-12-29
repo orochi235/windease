@@ -1021,23 +1021,22 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
           viewport={{ w: 600, h: 200 }}
           affordances
         >
-          {['a', 'b', 'c'].map((id) => (
-            <Panel
-              key={id}
-              id={asNodeId(id)}
-              hints={HINTS}
-              placement={id === uncontrolled ? undefined : { size: { w: sizes[id] } }}
-              onPlacementChange={
-                id === uncontrolled
-                  ? undefined
-                  : (next) => {
-                      const w = (next.size as { w?: number } | undefined)?.w;
-                      onResize?.(id, w);
-                      if (w !== undefined) setSizes((prev) => ({ ...prev, [id]: w }));
-                    }
-              }
-            />
-          ))}
+          {['a', 'b', 'c'].map((id) => {
+            if (id === uncontrolled) return <Panel key={id} id={asNodeId(id)} hints={HINTS} />;
+            return (
+              <Panel
+                key={id}
+                id={asNodeId(id)}
+                hints={HINTS}
+                placement={{ size: { w: sizes[id] } }}
+                onPlacementChange={(next) => {
+                  const w = (next.size as { w?: number } | undefined)?.w;
+                  onResize?.(id, w);
+                  if (w !== undefined) setSizes((prev) => ({ ...prev, [id]: w }));
+                }}
+              />
+            );
+          })}
         </Zone>
       );
     }
