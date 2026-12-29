@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Land a tab on the shown page when stacking it onto a tab in the same paged container.
+
 - Roll back a split or new stack when a layout hook moves or replaces a pane before the wrap completes.
 
 - Refresh drag admission when a circular dependency leads to a stale input.

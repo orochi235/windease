@@ -6,6 +6,7 @@ import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { type PageState, pageStrategy } from './layout/page.js';
+import { stackStrategy } from './layout/stack.js';
 import { shelfStrategy } from './layout/shelf.js';
 import { warp } from './layout/warp.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
@@ -45,6 +46,38 @@ function host(store: Store): ContainerHost {
 const page = (store: Store) =>
   (store.getContainerState(DESK) as PageState<unknown> | undefined)?.page;
 const shown = (h: ContainerHost) => [...h.layout().placements.keys()];
+
+it('lands a tab from another page in its existing stack and undoes it in one step', () => {
+  const store = build();
+  store.updateContainerConfig(DESK, { mode: 'assigned', inner: { activeId: asNodeId('a') } });
+  const strategy = pageStrategy(stackStrategy);
+  const land = vi.fn(strategy.land);
+  const registry: StrategyRegistry = new Map([['page', { ...strategy, land } as never]]);
+  const h = new ContainerHost(store, DESK, registry);
+  h.setViewport({ w: 200, h: 200 });
+  const history = new HistoryController<ReturnType<typeof serialize>>();
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  try {
+    h.layout();
+    history.push(serialize(store));
+    store.stackNodes(b, a, { id: asNodeId('wrapper') });
+    expect(store.truth.getParent(b)?.id).toBe(DESK);
+    expect(store.truth.getPlacement(b).page).toBe(0);
+    expect(shown(h)).toContain(b);
+    expect(land).toHaveBeenCalledOnce();
+    history.push(serialize(store));
+    const back = history.undo();
+    expect(back).toBeDefined();
+    deserialize(store, back!);
+    expect(store.truth.getPlacement(b).page).toBe(1);
+    store.patchPlacement(b, { page: 0 });
+    store.stackNodes(b, a, { id: asNodeId('unused') });
+    expect(land).toHaveBeenCalledOnce();
+  } finally {
+    h.destroy();
+  }
+});
 
 it('uses measured flowed-page cards as focus successors', () => {
   const store = new Store();
