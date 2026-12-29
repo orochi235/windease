@@ -167,13 +167,13 @@ export function warp<TState, TMeta = unknown>(
   const needsPointerFrame = passes.some((pass) => pass.invert !== undefined);
   const basePointer = (
     pointer: LayoutPoint | undefined,
-    input: Omit<PassArgs, 'container'> & { container?: Size },
+    input: Pick<PassArgs, 'items' | 'options'> & { state?: unknown; container?: Size },
     frames?: (LayoutPoint | undefined)[],
   ) => {
     if (!pointer) return undefined;
     const { container } = input;
     if (!container) return needsPointerFrame ? undefined : pointer;
-    return (frames ?? pointersFor(passes, pointer, { ...input, container }))[0];
+    return (frames ?? pointersFor(passes, pointer, { ...input, container, state: input.state }))[0];
   };
 
   const compose = (
@@ -483,7 +483,7 @@ export function warp<TState, TMeta = unknown>(
     const hook: SizedFloatHook<TState> = {
       keys: float.keys,
       ...(float[FLOAT_DRAWN_SIZE] && {
-        [FLOAT_DRAWN_SIZE]: (...args) => float[FLOAT_DRAWN_SIZE]?.(...args),
+        [FLOAT_DRAWN_SIZE]: (...args) => float[FLOAT_DRAWN_SIZE]!(...args),
       }),
       ...(float.floats && { floats: (item, options) => float.floats!(item, options) }),
       ...(float.hasImplicitPosition && {
