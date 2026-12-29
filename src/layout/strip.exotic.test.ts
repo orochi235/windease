@@ -586,6 +586,14 @@ describe('seam buries on real-software layouts', () => {
       return { store, merge: (id: string) => store.unregisterNode(asNodeId(id)) };
     };
 
+    it.each([false, true])('settles a split when its editor moves out (zoomed: %s)', (zoomed) => {
+      const { store } = merging(blender);
+      if (zoomed) store.updateContainerConfig(asNodeId('bl-right'), { zoom: 'bl-outliner' });
+      store.moveNode(asNodeId('bl-outliner'), asNodeId('blender'), 1);
+      expect(orderOf(store, 'bl-right')).toBeUndefined();
+      expect(orderOf(store, 'bl-main')).toContain('bl-properties');
+    });
+
     it('the last area of a split takes its place, and a seam can then merge it', () => {
       const { store, merge } = merging(recursive);
       merge('area-10');

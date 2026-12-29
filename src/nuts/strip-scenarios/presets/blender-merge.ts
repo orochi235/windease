@@ -10,12 +10,14 @@ import type { Store } from '../../../store/index.js';
 export function followBlenderMerges(store: Store, rootId: NodeId): () => void {
   const settle = () => store.transact(() => settleSplit(store, rootId, rootId), 'blender-merge');
   const unregistered = store.events.on('node.unregistered', settle);
+  const moved = store.events.on('node.moved', settle);
   const configChanged = store.events.on('container.configChanged', ({ from, to }) => {
     const zoom = (strategyOptions(from) as StripConfig).zoom;
     if (zoom !== undefined && zoom !== (strategyOptions(to) as StripConfig).zoom) settle();
   });
   return () => {
     unregistered();
+    moved();
     configChanged();
   };
 }
