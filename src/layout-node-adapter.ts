@@ -6,12 +6,19 @@ import {
 } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
-import { containerStrategy, focusHost, focusLayoutInputs } from './focus/strategy-visibility.js';
+import {
+  type AttachedHost,
+  containerStrategy,
+  focusHost,
+  focusLayoutInputs,
+  resizeLockHosts,
+} from './focus/strategy-visibility.js';
 import { readCount, selectByCapacity } from './layout/capacity.js';
 import { withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
 import type { StripConfig } from './layout/strip/config.js';
 import { placedOf } from './layout/strip/placed.js';
+import { shapedCross } from './layout/strip/shape.js';
 import { turns } from './layout/turn.js';
 import type {
   HiddenItem,
@@ -88,6 +95,8 @@ export interface LayoutContext {
   registry: StrategyRegistry | undefined;
   /** An explicit headless pass owns strategy resolution throughout its subtree. */
   headlessRegistry?: StrategyRegistry | undefined;
+  strategy?: object | undefined;
+  options?: Record<string, unknown> | undefined;
 }
 
 /** The context of a container nothing draws, as a scenario or a story lays one out. */
@@ -102,12 +111,13 @@ export const UNHOSTED: LayoutContext = Object.freeze({
 /** What the mounted host of `parent`, or its last headless layout, lays it out with. */
 export function layoutContextOf(store: Store, parent: Node): LayoutContext {
   const inputs = focusLayoutInputs(store, parent);
-  const { natural, drag, includeChild, registry } = inputs;
+  const { natural, drag, includeChild, registry, strategy } = inputs;
   return {
     natural,
     drag,
     includeChild,
     registry,
+    strategy,
     // Only a layout run reads the pointer, so asking about a row leaves a trial free of it.
     get pointer() {
       return inputs.pointer;
@@ -162,7 +172,7 @@ export function layoutItem(
     child,
     inside,
     { ...projection, parentId },
-    stripOver(tree, parentId, inside),
+    stripOver(tree, parentId, inside, ctx),
   );
 }
 
@@ -184,7 +194,7 @@ export function layoutRow(
               ? projection.readNatural(read, id)
               : read();
   const inside = insideOf(tree, parentId, ctx);
-  const strip = stripOver(tree, parentId, inside);
+  const strip = stripOver(tree, parentId, inside, ctx);
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {
@@ -258,6 +268,7 @@ function entering(
   store: Store,
   node: Node,
   around: Pick<Inside, 'drag' | 'registry' | 'headlessRegistry'>,
+  host?: AttachedHost,
 ) {
   if (around.headlessRegistry) {
     return {
@@ -267,7 +278,7 @@ function entering(
       viewport: undefined,
     };
   }
-  const inputs = focusLayoutInputs(store, node, around.registry);
+  const inputs = focusLayoutInputs(store, node, around.registry, host, undefined, !host);
   const { strategy, includeChild, natural, registry } = inputs;
   const drag = inputs.host || inputs.drawn ? inputs.drag : around.drag;
   return {
@@ -284,6 +295,7 @@ function entering(
 /** A row, whose seams must not resize a pane locked inside one of its panes. */
 interface StripAbove {
   tree: StoreView;
+  options: StripConfig;
   axis: 'x' | 'y';
   truthCollapse?: CollapseOf;
 }
@@ -294,6 +306,7 @@ function stripOver(
   tree: StoreView,
   parentId: NodeId | undefined,
   inside: Inside,
+  ctx: LayoutContext,
 ): StripAbove | undefined {
   const core = coreOf(tree.store);
   if (parentId === undefined || core.locksSuspended !== 0) return undefined;
@@ -303,11 +316,18 @@ function stripOver(
     tree.view === 'published' && !core.publisher.passthrough ? tree.store.truth : tree;
   const parent = lockTree.getNode(parentId);
   if (!parent) return undefined;
-  const { strategy } = entering(tree.store, parent, inside);
-  const selection = stripSelection(lockTree, parent, strategy);
+  const strategy = ctx.strategy ?? entering(tree.store, parent, inside).strategy;
+  const selection = stripSelection(
+    lockTree,
+    parent,
+    strategy,
+    ctx.headlessRegistry ? null : undefined,
+    ctx.options,
+  );
   return (
     selection && {
       tree: lockTree,
+      options: selection.options,
       axis: axisOf(selection.options),
       ...(lockTree === tree
         ? {}
@@ -334,7 +354,7 @@ function itemIn(
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
     // Admissions are checked against the drawn tree, so a walk of another one must not record its own.
     if (strip.tree !== tree) read.recordNestedAdmission = undefined;
-    if (root && hasLockedStripDescendant(strip.tree, root, inside, strip, read))
+    if (root?.container && hasLockedStripDescendant(strip.tree, root, item, inside, strip, read))
       item.lock = { ...item.lock, resize: true };
   }
   return item;
@@ -437,68 +457,137 @@ export function limitHints(
   ).hints;
 }
 
-function stripSelection(view: StoreView, node: Node, strategy: object | undefined) {
+function stripSelection(
+  view: StoreView,
+  node: Node,
+  strategy: object | undefined,
+  host?: AttachedHost | null,
+  options?: Record<string, unknown>,
+) {
   if (!strategy || !node.container || node.hints?.render === 'flow') return undefined;
-  const selection = arrangementOf(view, node, node.container.config, strategy);
+  const selection = arrangementOf(
+    view,
+    node,
+    options ?? node.container.config,
+    strategy,
+    host,
+    !host,
+  );
   return selection?.arranges === 'row' ? selection : undefined;
 }
+
+const inheritedRendering = [undefined] as const;
+const headlessRendering = [null] as const;
 
 function hasLockedStripDescendant(
   tree: StoreView,
   root: Node,
+  rootItem: LayoutItem,
   around: Inside,
   strip: StripAbove,
   read: ItemReaders,
 ): boolean {
-  const pending = [{ node: root, around, turned: false }];
+  const pending = [
+    {
+      node: root,
+      around,
+      coupled:
+        turns(root.hints?.turn) ||
+        shapedCross(rootItem, strip.options, strip.axis, 1) !== undefined,
+    },
+  ];
+  let visitedHosts: Map<NodeId, boolean> | undefined;
   while (pending.length) {
     const next = pending.pop()!;
     const { node } = next;
     if (!node.container) continue;
-    // Resizing a strip also changes the cross-axis extent of its drawn children.
-    const entered = entering(tree.store, node, next.around);
-    const { strategy, inside } = entered;
-    const selection = stripSelection(tree, node, strategy);
-    if (!selection) continue;
-    const turned = next.turned || turns(node.hints?.turn);
-    const children = tree
-      .getChildren(node.id)
-      .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
-    const members = selection.members(children);
-    let drawn = children.filter((child) => members.has(child.id));
-    // A flowed pager applies these to one page, and resizing the strip can move a child to
-    // the page shown, so a lock on any page counts.
-    const row: Record<string, unknown> & StripConfig = selection.flowed ? {} : selection.options;
-    const { drag } = inside;
-    const zoomed = drawn.find((child) => child.id === row.zoom);
-    const limit = readCount(row.maxItems);
-    // As in layoutStrip, an open zoomed child fills the strip whatever its capacity.
-    if (zoomed && !read.collapse({ id: zoomed.id, parentId: node.id, ...(drag ? { drag } : {}) })) {
-      drawn = [zoomed];
-    } else {
-      const axis = axisOf(row);
-      let unplaced: readonly string[] = [];
-      // A pane with no room is out of reach only of a seam that leaves this strip's length alone.
-      const viewport =
-        row.overflowMode === 'unplaced' && !turned && axis !== strip.axis
-          ? entered.viewport
-          : undefined;
-      if (viewport) {
-        const items = drawn.map((child) => projectedItem(tree, child, node.id, inside, read));
-        const { size } = selection.area(viewport);
-        const main = axis === 'x' ? size.w : size.h;
-        unplaced = placedOf(selection.items(items), row, axis, main).unplaced;
-      } else if (limit !== undefined && drawn.length > limit) {
-        unplaced = selectByCapacity(drawn.map(nodeToLayoutItem), limit).unplaced;
-      }
-      if (unplaced.length) {
-        const withheld = new Set(unplaced);
-        drawn = drawn.filter((child) => !withheld.has(child.id));
-      }
+    const hosts = next.around.headlessRegistry ? undefined : resizeLockHosts(tree.store, node.id);
+    if (hosts) {
+      const prior = visitedHosts?.get(node.id);
+      // A walk that reached this host with both axes movable covers a narrower walk too.
+      if (prior === true || (prior === false && !next.coupled)) continue;
+      if (hosts.size > 1) visitedHosts ??= new Map();
+      visitedHosts?.set(node.id, next.coupled);
     }
-    for (const child of drawn) {
-      if (child.lock?.resize) return true;
-      pending.push({ node: child, around: inside, turned });
+    for (const host of hosts ??
+      (next.around.headlessRegistry ? headlessRendering : inheritedRendering)) {
+      const entered = entering(tree.store, node, next.around, host ?? undefined);
+      const { strategy, inside } = entered;
+      const selection = stripSelection(tree, node, strategy, host);
+      if (!selection) continue;
+      const children = tree
+        .getChildren(node.id)
+        .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
+      const members = selection.members(children);
+      let drawn = children.filter((child) => members.has(child.id));
+      // A flowed pager applies these to one page, and resizing the strip can move a child to
+      // the page shown, so a lock on any page counts.
+      const row: Record<string, unknown> & StripConfig = selection.flowed ? {} : selection.options;
+      const { drag } = inside;
+      const zoomed = drawn.find((child) => child.id === row.zoom);
+      const limit = readCount(row.maxItems);
+      // As in layoutStrip, an open zoomed child fills the strip whatever its capacity.
+      if (
+        zoomed &&
+        !read.collapse({ id: zoomed.id, parentId: node.id, ...(drag ? { drag } : {}) })
+      ) {
+        drawn = [zoomed];
+      } else {
+        const axis = axisOf(row);
+        let unplaced: readonly string[] = [];
+        // A pane with no room is out of reach only of a seam that leaves this strip's length alone.
+        const viewport =
+          row.overflowMode === 'unplaced' && !next.coupled && axis !== strip.axis
+            ? entered.viewport
+            : undefined;
+        if (viewport) {
+          const items = drawn.map((child) => projectedItem(tree, child, node.id, inside, read));
+          const { size } = selection.area(viewport);
+          const main = axis === 'x' ? size.w : size.h;
+          unplaced = placedOf(selection.items(items), row, axis, main).unplaced;
+        } else if (limit !== undefined && drawn.length > limit) {
+          unplaced = selectByCapacity(drawn.map(nodeToLayoutItem), limit).unplaced;
+        }
+        if (unplaced.length) {
+          const withheld = new Set(unplaced);
+          drawn = drawn.filter((child) => !withheld.has(child.id));
+        }
+      }
+      const layingAxis = axisOf(selection.options);
+      for (const child of drawn) {
+        if (child.lock?.resize) return true;
+        if (!child.container) continue;
+        const entry: LayoutItem & (typeof pending)[number] = {
+          node: child,
+          around: inside,
+          coupled: next.coupled || turns(child.hints?.turn),
+          id: child.id,
+          ...(child.hints && { hints: child.hints }),
+        };
+        if (
+          !entry.coupled &&
+          layingAxis === strip.axis &&
+          selection.options.crossAlign !== undefined &&
+          selection.options.crossAlign !== 'stretch' &&
+          (child.hints?.aspect !== undefined || child.hints?.turn !== undefined)
+        ) {
+          if (child.hints.turn !== undefined) {
+            const held = read.collapse({
+              id: child.id,
+              parentId: node.id,
+              ...(drag ? { drag } : {}),
+            });
+            if (held) entry.collapse = held;
+            if (child.hints.sizing) {
+              const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
+              const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
+              if (natural) entry.natural = natural;
+            }
+          }
+          entry.coupled = shapedCross(entry, selection.options, layingAxis, 1) !== undefined;
+        }
+        pending.push(entry);
+      }
     }
   }
   return false;
@@ -516,13 +605,30 @@ export function nestedLayoutDependency(
   for (; parent && parent.id !== containerId; parent = truth.getParent(parent.id))
     path.push(parent);
   if (!parent?.container) return false;
-  let registry = focusHost(truth.store, containerId)?.registry;
-  // From the top, as the projection descends: a host on the way names the strategies below it.
+  const rootHosts = resizeLockHosts(truth.store, containerId);
+  let registries = new Set<StrategyRegistry | undefined>(
+    rootHosts ? Array.from(rootHosts, (host) => host.registry) : [undefined],
+  );
+  // A hosted rendering owns its whole context. An unhosted strip inherits the registry.
   for (const node of path.reverse()) {
-    const { strategy, inside } = entering(truth.store, node, { drag: undefined, registry });
-    const carriesLimits = node.hints?.render !== 'flow' && strategy?.limits !== undefined;
-    if (!carriesLimits && !stripSelection(truth, node, strategy)) return false;
-    registry = inside.registry;
+    const next = new Set<StrategyRegistry | undefined>();
+    const hosts = resizeLockHosts(truth.store, node.id);
+    if (hosts) {
+      for (const host of hosts) carry(undefined, host);
+    } else {
+      for (const registry of registries) carry(registry);
+    }
+    if (!next.size) return false;
+    registries = next;
+
+    function carry(registry: StrategyRegistry | undefined, host?: AttachedHost) {
+      const { strategy, inside } = entering(truth.store, node, { drag: undefined, registry }, host);
+      if (
+        (node.hints?.render !== 'flow' && strategy?.limits !== undefined) ||
+        stripSelection(truth, node, strategy, host)
+      )
+        next.add(inside.registry);
+    }
   }
   return true;
 }
@@ -531,8 +637,13 @@ export function nestedLayoutDependency(
 export function limitsReadViewport(tree: StoreView, parentId: NodeId): boolean {
   const parent = tree.getNode(parentId);
   if (!parent?.container) return false;
-  const { strategy } = focusLayoutInputs(tree.store, parent);
-  return stripSelection(tree, parent, strategy)?.options.overflowMode === 'unplaced';
+  const hosts = resizeLockHosts(tree.store, parentId);
+  const readsViewport = (host?: AttachedHost) => {
+    const { strategy } = focusLayoutInputs(tree.store, parent, undefined, host, undefined, !host);
+    return stripSelection(tree, parent, strategy, host)?.options.overflowMode === 'unplaced';
+  };
+  for (const host of hosts ?? inheritedRendering) if (readsViewport(host)) return true;
+  return false;
 }
 
 /** The parent drawing `id` now, which an outcome tree may have moved it out of. */
@@ -647,7 +758,7 @@ export function runStrategyWithOptions<TState>(
   ctx: LayoutContext,
   preview?: LayoutPreview,
 ): LayoutResult<NodeId, unknown> {
-  const row = layoutRow(tree, parentId, ctx);
+  const row = layoutRow(tree, parentId, { ...ctx, strategy, options });
   const landed = preview && landedPreview(tree, parentId, row.items, preview);
   return strategy.layout(
     layoutInput(row, ctx, { container: viewport, state, options, preview: landed }),

@@ -25,6 +25,21 @@ section below.
 - Displaced drop targets that supply clips without a frame remain hittable within their bounds.
 
 - Hit testing follows the parent still drawing a drop target during a throttled move.
+- Strip seams protect locked panes that could become visible when a resize changes an aspect-shaped container’s other axis.
+
+- Strip seams honor resize locks in each mounted rendering and use the headless layout’s own children during a headless pass.
+
+- Moving a floating pane into tear-enabled tabs by keyboard docks it, restores its preferred size, and selects it if it holds focus.
+
+- Keyboard move plans report the settled parent and slot, and refuse stale destinations and reorders that would leave the pane in place.
+
+- Strategy registries require a visible seed when any hook needs concrete state.
+
+- Keyboard moves use the current drag consistently when navigating and checking whether a destination accepts the pane.
+
+- Typed strategies can return explicit undefined from renameChild to reset their state.
+
+- Undo keeps transactions that change which object a snapshot’s Map key, Set member, or buffer is, binary views, or a regular expression’s matching position, and preserves redo for unchanged Error snapshots.
 
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 

@@ -663,11 +663,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       });
       if (!plan) return;
       if (plan.kind === 'reparent') {
-        const workspaceRoot = `[data-workspace-root="${CSS.escape(plan.parentId)}"]`;
+        const requestedParent = plan.anchorParentId ?? plan.parentId;
+        const workspaceRoot = `[data-workspace-root="${CSS.escape(requestedParent)}"]`;
         if (
-          !visibleFocusWrapper(el, plan.parentId, undefined, modal) &&
+          !visibleFocusWrapper(el, requestedParent, undefined, modal) &&
           !findInFocusScope(el, workspaceRoot, isVisibleFocusTarget) &&
-          (focusWrapper(el, plan.parentId) || findInFocusScope(el, workspaceRoot))
+          (focusWrapper(el, requestedParent) || findInFocusScope(el, workspaceRoot))
         )
           return;
       }

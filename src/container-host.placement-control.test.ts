@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { bow, tilt, warp } from './layout/warp.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
+import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -756,6 +758,150 @@ describe('nested strip resize permissions', () => {
     host.setViewport(viewport);
     return host;
   }
+  it.each([false, true])(
+    'uses the outer strip strategy with grid attached first: %s',
+    (gridFirst) => {
+      const store = nested();
+      store.setLock(locked, { resize: true });
+      const grid = () => new ContainerHost(store, root, new Map([['outer-strip', gridStrategy]]));
+      const first = gridFirst ? grid() : outerHost(store);
+      const second = gridFirst ? outerHost(store) : grid();
+      const host = gridFirst ? second : first;
+      expect(host.dispatchAffordance(seam)).toBe(false);
+      expect(store.getPlacement(group).size).toBeUndefined();
+      second.destroy();
+      first.destroy();
+    },
+  );
+
+  it.each([false, true])(
+    'applies capacity per filter with locking host first: %s',
+    (lockedFirst) => {
+      const store = nested(new Store(), { maxItems: 1 });
+      store.setChildOrder(group, [clear, locked]);
+      store.setLock(locked, { resize: true });
+      const view = (only: NodeId) => {
+        const host = new ContainerHost(store, group, registry, {
+          includeChild: (node) => node.id === only,
+        });
+        host.setViewport(viewport);
+        return host;
+      };
+      const first = view(lockedFirst ? locked : clear);
+      const second = view(lockedFirst ? clear : locked);
+      const locking = lockedFirst ? first : second;
+      const nonlocking = lockedFirst ? second : first;
+      const host = outerHost(store);
+      expect([...locking.layout().placements.keys()]).toEqual([locked]);
+      expect(host.dispatchAffordance(seam)).toBe(false);
+      expect(store.getPlacement(group).size).toBeUndefined();
+      locking.destroy();
+      host.dispatchAffordance(seam);
+      expect(store.getPlacement(group).size).toMatchObject({ w: 235 });
+      nonlocking.destroy();
+      host.destroy();
+    },
+  );
+
+  it.each([false, true])('applies overflow per viewport with tall host first: %s', (tallFirst) => {
+    const store = nested(new Store(), { overflowMode: 'unplaced' });
+    store.setChildOrder(group, [clear, locked]);
+    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 75 } });
+    store.setLock(locked, { resize: true });
+    const view = (h: number) => {
+      const host = new ContainerHost(store, group, registry);
+      host.setViewport({ w: 200, h });
+      return host;
+    };
+    const first = view(tallFirst ? 200 : 100);
+    const second = view(tallFirst ? 100 : 200);
+    const tall = tallFirst ? first : second;
+    const short = tallFirst ? second : first;
+    const host = outerHost(store);
+    expect(tall.layout().placements.has(locked)).toBe(true);
+    expect(short.layout().placements.has(locked)).toBe(false);
+    expect(host.dispatchAffordance(seam)).toBe(false);
+    expect(store.getPlacement(group).size).toBeUndefined();
+    const range = () =>
+      host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(range()).toMatchObject({ valueMin: 200, valueMax: 200 });
+    tall.setViewport({ w: 200, h: 100 });
+    expect(range()?.valueMax).toBeGreaterThan(200);
+    host.dispatchAffordance(seam);
+    expect(store.getPlacement(group).size).toMatchObject({ w: 235 });
+    first.destroy();
+    second.destroy();
+    host.destroy();
+  });
+
+  it('projects headless locks without mounted child filters', () => {
+    const store = nested();
+    store.showNode(root);
+    store.setLock(locked, { resize: true });
+    const filtered = new ContainerHost(store, group, registry, {
+      includeChild: (node) => node.id !== locked,
+    });
+    const result = layoutTree(store, root, viewport, Object.fromEntries(registry));
+    expect(result.rects.has(locked)).toBe(true);
+    expect(
+      result.passes[0]?.result.affordances.find(({ id }) => id === seam.affordanceId)?.bounds,
+    ).toMatchObject({ valueMin: 200, valueMax: 200 });
+    filtered.destroy();
+  });
+
+  it.each([
+    { crossAlign: 'start', deep: false, upright: false, held: true },
+    { crossAlign: 'stretch', deep: false, upright: false, held: false },
+    { crossAlign: 'start', deep: false, upright: true, held: true },
+    { crossAlign: 'start', deep: true, upright: false, held: true },
+  ])(
+    'checks cross-axis coupling with $crossAlign, deep=$deep, upright=$upright',
+    ({ crossAlign, deep, upright, held }) => {
+      const store = nested(new Store(), { overflowMode: 'unplaced' });
+      const nestedId = asNodeId('deeper');
+      const sized = deep ? nestedId : group;
+      store.setChildOrder(group, [clear, locked]);
+      for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 60 } });
+      store.setLock(locked, { resize: true });
+      if (deep) {
+        store.registerNode(
+          createNode({
+            id: nestedId,
+            parentId: group,
+            container: {
+              strategyId: 'inner-strip',
+              config: { axis: 'y', fill: true, overflowMode: 'unplaced' },
+            },
+          }),
+        );
+        store.showNode(nestedId);
+        for (const pane of [clear, locked]) store.moveNode(pane, nestedId);
+        store.updateContainerConfig(group, { axis: 'x', crossAlign, overflowMode: 'overflow' });
+      } else {
+        store.updateContainerConfig(root, { crossAlign });
+      }
+      store.setHints(
+        sized,
+        upright ? { turn: 0, preferredSize: { w: 140, h: 140 } } : { aspect: 1 },
+      );
+      const hosts = [new ContainerHost(store, sized, registry)];
+      hosts[0]!.setViewport({ w: 100, h: 100 });
+      if (deep) {
+        const middle = new ContainerHost(store, group, registry);
+        middle.setViewport({ w: 100, h: 300 });
+        hosts.push(middle);
+      }
+      expect(hosts[0]!.layout().placements.has(locked)).toBe(false);
+      const host = new ContainerHost(store, root, registry);
+      host.setViewport({ w: 200, h: 300 });
+      const range = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+      expect(range).toBeDefined();
+      expect(range?.valueMin === range?.valueMax).toBe(held);
+      host.destroy();
+      for (const inner of hosts) inner.destroy();
+    },
+  );
+
   it('protects a descendant of a Warp-wrapped strip', () => {
     const store = nested();
     store.setLock(locked, { resize: true });

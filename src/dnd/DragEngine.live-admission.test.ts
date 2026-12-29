@@ -298,8 +298,8 @@ describe('live drop admission', () => {
         orderControlFor: () => undefined,
       };
 
-      expect(checkReparentPolicy(world, pane, destination, 0, () => acceptPolicy)).toBe(
-        admitted ? 1 : undefined,
+      expect(checkReparentPolicy(world, pane, destination, 0, () => acceptPolicy)).toEqual(
+        admitted ? { parentId: zone, at: 1 } : undefined,
       );
       applyMove(
         store,
@@ -685,7 +685,7 @@ describe('live drop admission', () => {
             ({ items }) =>
               items.find((item) => item.id === onto)?.natural?.w === 50,
         ),
-      ).toBe(1);
+      ).toEqual({ parentId: zone, at: 1 });
     } finally {
       host.destroy();
     }

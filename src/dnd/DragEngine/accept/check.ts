@@ -12,7 +12,7 @@ import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits, acceptsMax } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
-import type { DropPlan } from '../commit/plan.js';
+import { type DropPlan, insertPlan } from '../commit/plan.js';
 import { dropStrategyAt, isWithin } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, promotedMeasurement, targetOpen } from './site.js';
@@ -223,37 +223,49 @@ export function admitsOutcome(
 export type MoveWorld = PolicyWorld & Pick<DropApplyWorld, 'orderControlFor'>;
 
 /** Where `source` sits in `view` once moved out of `from`, or undefined if it never left. */
-export function settledSlot(
+export interface SettledPlace {
+  parentId: NodeId;
+  at: number;
+}
+
+export function settledPlace(
   view: TruthView,
   source: NodeId,
   from: NodeId | undefined,
   target: NodeId,
-): number | undefined {
+): SettledPlace | undefined {
   const parent = view.getNode(source)?.membership?.parentId;
   if (parent === undefined || (parent === from && from !== target)) return undefined;
-  return view.getNode(parent)?.container?.childOrder.indexOf(source);
+  const at = view.getNode(parent)?.container?.childOrder.indexOf(source) ?? -1;
+  return at < 0 ? undefined : { parentId: parent, at };
 }
 
 /** The insert a keyboard move of `source` to `index` in `parent` makes. A pane carrying focus
  *  is selected in the stack it joins, so focus stays on a pane that shows. */
-export function movePlan(store: Store, source: NodeId, parent: NodeId, index: number): DropPlan {
+export function movePlan(
+  world: MoveWorld,
+  source: NodeId,
+  parent: NodeId,
+  index: number,
+): DropPlan | undefined {
+  const { store } = world;
   const { focusedId } = store.truth;
-  const withinParent = store.truth.getNode(source)?.membership?.parentId === parent;
-  return {
-    kind: 'insert',
-    draggingId: source,
-    targetId: parent,
-    index,
+  const from = store.truth.getNode(source)?.membership?.parentId;
+  const withinParent = from === parent;
+  const controlled = Boolean(
+    world.orderControlFor(parent) || (from !== undefined && world.orderControlFor(from)),
+  );
+  return insertPlan({ ...world, newStackConfig: undefined }, source, parent, index, controlled, {
     clearCell: withinParent,
     select:
       !withinParent &&
       focusedId !== null &&
       (focusedId === source || isWithin({ store }, focusedId, source)),
-  };
+  });
 }
 
 /**
- * The slot a keyboard move of `source` to `at` in `parent` settles in, tried
+ * The place a keyboard move of `source` to `at` in `parent` settles in, tried
  * on the tree the move would leave. Undefined when the destination's policies
  * refuse that tree.
  */
@@ -263,19 +275,19 @@ export function checkReparentPolicy(
   parent: NodeId,
   at: number,
   acceptPolicyFor: (id: NodeId) => AcceptPolicy | undefined = () => undefined,
-): number | undefined {
+): SettledPlace | undefined {
   const { store } = world;
   if (!store.truth.getNode(parent)?.container) return undefined;
   const from = store.truth.getNode(source)?.membership?.parentId;
   const outcome = runTrial(store, () =>
     applyDrop(
       { ...world, newStackConfig: undefined },
-      movePlan(store, source, parent, at),
+      () => movePlan(world, source, parent, at),
       reparentChecks(world, source, parent, acceptPolicyFor),
     ),
   );
   return outcome.ok && outcome.result
-    ? settledSlot(outcome.reader, source, from, parent)
+    ? settledPlace(outcome.reader, source, from, parent)
     : undefined;
 }
 

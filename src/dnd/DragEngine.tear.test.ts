@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  applyMove,
   asNodeId,
   ContainerHost,
   createNode,
@@ -10,6 +11,7 @@ import {
   type LayoutItem,
   type LayoutStrategy,
   type NodeId,
+  resolveMove,
   runStrategyForContainer,
   type ScreenRectInput,
   type Size,
@@ -383,6 +385,52 @@ describe('DragEngine — tear: float', () => {
     expect(s.truth.getParent(a)?.id).toBe(STACK);
     expect(s.getPlacement(a)).toEqual({});
     expect(s.truth.getNode(a)?.hints?.preferredSize).toBeUndefined();
+  });
+
+  it('docks a focused torn tab by keyboard with the same metadata as a pointer insert', () => {
+    const arrivals = (keyboard: boolean) => {
+      const { s, e } = setup({ root: 'desktop' });
+      const a = id('a');
+      s.showNode(ROOT);
+      s.setHints(a, { preferredSize: { w: 80, h: 50 } });
+      expect(e.tryBegin(a)).toBe(true);
+      e.updateHoverByPoint(500, 200);
+      expect(e.state()?.hover).toMatchObject({ targetId: ROOT, tear: true, accepted: true });
+      e.drop();
+      expect(s.truth.getParent(a)?.id).toBe(ROOT);
+      s.focusNode(a);
+      const count = transactions(s);
+      if (keyboard) {
+        const input = {
+          store: s,
+          from: a,
+          direction: 'left' as const,
+          geometry: {
+            rectOf: (pane: NodeId) =>
+              pane === a
+                ? { x: 400, y: 50, z: 0, w: 100, h: 100 }
+                : pane === id('b')
+                  ? { x: 100, y: 50, z: 0, w: 100, h: 100 }
+                  : null,
+          },
+        };
+        expect(resolveMove({ ...input, orderControlFor: () => vi.fn() })).toBeNull();
+        const plan = resolveMove(input)!;
+        expect(plan).toMatchObject({ parentId: STACK });
+        applyMove(s, plan);
+        expect(s.truth.focusedId).toBe(a);
+        expect(s.truth.getNode(STACK)?.container?.config).toMatchObject({ activeId: a });
+        expect(count()).toBe(1);
+      } else {
+        expect(e.tryBegin(a)).toBe(true);
+        e.updateHoverByPoint(150, 110);
+        expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
+        e.drop();
+      }
+      expect(s.truth.getParent(a)?.id).toBe(STACK);
+      return { placement: s.getPlacement(a), preferred: s.truth.getNode(a)?.hints?.preferredSize };
+    };
+    expect(arrivals(true)).toEqual(arrivals(false));
   });
 
   it('projects the active collapse extent for both tear admission and placement', () => {

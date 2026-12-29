@@ -177,6 +177,24 @@ export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHos
   return [...(attached.get(store)?.get(parentId) ?? [])];
 }
 
+/** The views read together by a nested resize-lock projection. */
+export function resizeLockHosts(store: Store, id: NodeId): ReadonlySet<AttachedHost> | undefined {
+  const hosts = attached.get(store)?.get(id);
+  if (capturingTrialInputs(store)) {
+    recordTrialInputOnce(store, `resize-lock-hosts:${id}`, () => {
+      const inputs = [...(hosts ?? [])].map((host) => [host, host.inputs()] as const);
+      return () => {
+        const current = attached.get(store)?.get(id);
+        return (
+          (current?.size ?? 0) === inputs.length &&
+          inputs.every(([host, input]) => current?.has(host) && host.inputs() === input)
+        );
+      };
+    });
+  }
+  return hosts?.size ? hosts : undefined;
+}
+
 /** Whether any host drawing `parent` hands `child` to its layout. */
 export function reachesLayout(store: Store, parent: Node, child: Node): boolean {
   const reached = passesFilters(store, parent, child);
@@ -496,11 +514,12 @@ export function focusLayoutInputs(
   supplied?: StrategyRegistry,
   host = focusHost(store, parent.id),
   retired?: HeadlessLayout,
+  trackSource = true,
 ) {
   const noted = host ? undefined : (retired ?? notedLayout(store, parent));
   // A retired layout is settled, so a trial has nothing live to depend on.
   const past = noted !== undefined && noted === retired;
-  if (!past) recordLayoutSource(store, parent, host, noted);
+  if (!past && trackSource) recordLayoutSource(store, parent, host, noted);
   const strategy =
     past && parent.hints?.render !== 'flow'
       ? noted.strategy

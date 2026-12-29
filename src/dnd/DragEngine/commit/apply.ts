@@ -251,10 +251,13 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
       const { targetId, index, dock } = plan;
       if (dock) {
         noteDropStrategy(world, targetId);
-        dockNode(store, draggingId, targetId, {
-          ...(index !== undefined ? { at: index } : {}),
-          from: dock,
-        });
+        dockNode(
+          store,
+          draggingId,
+          targetId,
+          { ...(index !== undefined ? { at: index } : {}), from: dock },
+          plan.select ? { [STACK_ARRIVAL]: true } : undefined,
+        );
         return;
       }
       const options: WrapperMoveOptions = {

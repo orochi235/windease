@@ -191,12 +191,14 @@ export function republish(s: HostState): void {
 
 /** What this host lays its children out with. */
 export function contextOf(s: HostState): LayoutContext {
+  const strategyId = s.store.truth.getNode(s.parentId)?.container?.strategyId;
   return {
     natural: s.natural,
     drag: s.drag ?? undefined,
     includeChild: s.includeChild,
     pointer: s.pointer ?? undefined,
     registry: s.registry,
+    strategy: strategyId === undefined ? undefined : s.registry.get(strategyId),
   };
 }
 

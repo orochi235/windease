@@ -2915,13 +2915,14 @@ if (from !== null) {
 ```
 
 `resolveMove` returns `null` for every refusal above rather than throwing, so
-a caller can gray out a command by asking for its plan first. For a move into
-another container, `plan.at` is the slot the pane settles in, after pins, a
-source group that dissolves, the destination strategy's `land` hook and a
-`storeOrderCommit` have had their say. A resolved plan remembers
-the destination occupant, and `applyMove` leaves the pane in place if that
-occupant changes or the pane would settle in another slot. Pass `applyMove`
-the policies, order controls and `activeDrag` you resolved the plan with.
+a caller can gray out a command by asking for its plan first. The plan's
+`parentId` and `at` identify where the pane settles after pins, a source
+group that dissolves, the destination strategy's `land` hook, and a
+`storeOrderCommit` take effect. If the requested parent or slot differs,
+`anchorParentId` (for a reparent) and `anchorAt` remember the request.
+`applyMove` leaves the pane in place if the requested occupant changes or
+the pane would settle elsewhere. Pass it the policies, order controls and
+`activeDrag` you resolved the plan with.
 
 Panes are named for screen readers by `meta.title`, falling back to kind plus
 sibling index. A layout with more than a couple of panes should set titles.
@@ -3441,7 +3442,7 @@ generic over `TState` that builds a strategy can type it as
 `LayoutStrategyHooks`, where `initialState` stays optional.
 
 Registries, including the React provider and headless store options, enforce
-this requirement at registration. If `layout` needs concrete state, keep
+this requirement at registration. If any hook requires concrete state, keep
 `initialState` visible on the registered strategy's type.
 
 ### 3.0.0 — read-only placement records

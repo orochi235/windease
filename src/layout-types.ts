@@ -185,14 +185,27 @@ export interface LayoutNode {
   activity: Record<string, unknown>;
 }
 
-/** A registered strategy must seed its state or accept an unseeded layout. */
+/** Check parameters contravariantly while retaining the registry's erased return types. */
+type HookParameters<T> = {
+  [K in keyof T]: NonNullable<T[K]> extends (...args: infer Args) => unknown
+    ? (...args: Args) => unknown
+    : never;
+};
+
+type UnseededHooks = Pick<
+  LayoutStrategy<undefined>,
+  'layout' | 'shownChildren' | 'reduce' | 'command' | 'land' | 'depart' | 'renameChild'
+>;
+
+/** A registered strategy must seed its state or accept undefined in every state hook. */
 export type StrategyRegistryEntry =
   | (LayoutStrategy<unknown> & {
       initialState: NonNullable<LayoutStrategy<unknown>['initialState']>;
     })
-  | (LayoutStrategy<unknown> & {
-      layout: (input: Parameters<LayoutStrategy<undefined>['layout']>[0]) => LayoutResult;
-    });
+  | (LayoutStrategy<unknown> &
+      HookParameters<UnseededHooks> & {
+        float?: HookParameters<Pick<FloatHook<undefined>, 'place' | 'release'>>;
+      });
 
 /** Strategies by `container.strategyId`, available to headless and React hosts. */
 export type StrategyRegistry = ReadonlyMap<string, StrategyRegistryEntry>;
@@ -821,7 +834,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     hidden?: HiddenItem[];
     state: TState;
     options: Record<string, unknown>;
-  }): { state?: TState; options?: Record<string, unknown> };
+  }): { state?: TState | undefined; options?: Record<string, unknown> };
   /**
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.
