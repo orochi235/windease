@@ -2553,3 +2553,24 @@ it('can unzoom a shade held away from its saved zoom position', () => {
   expect(placementOf(s, 'a').shadePosition).toBeUndefined();
   host.destroy();
 });
+
+it('delivers a controlled resize when the same proposal holds the wrapped corner', () => {
+  const { strategy } = harness();
+  const s = desktop({ wrap: true, resizable: true }, [
+    { id: 'a' },
+    { id: 'b', w: 290 },
+  ]);
+  const id = asNodeId('b');
+  s.setLock(id, { move: true });
+  const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+  host.setViewport({ w: 300, h: 300 });
+  const propose = vi.fn();
+  host.registerPlacementControl(id, propose);
+  host.dispatchAffordance({
+    affordanceId: 'desktop:resize:e:b',
+    kind: 'drag',
+    payload: { dx: -20 },
+  });
+  expect(propose.mock.calls[0]?.[0]).toMatchObject({ x: 0, y: 0, size: { w: 270 } });
+  host.destroy();
+});

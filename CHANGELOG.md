@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Controlled windows receive resize proposals that also hold their own wrapped position.
+
 - Restoring a desktop shade recovers the saved coordinates or cascade slot, and Zoom remembers the original size through a shade hold.
 
 - Strict split cap checks use the caller’s content measurements for nested panes.

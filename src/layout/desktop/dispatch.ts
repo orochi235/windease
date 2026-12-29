@@ -139,13 +139,22 @@ export function holdMinimizedWindows(
     return { id, patch: { ...patch, ...position, [SHADE_POSITION_KEY]: record } };
   });
   for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
-  const existing: AtomicPlacementProposals = proposals;
-  return Object.assign(changes, {
-    [APPLY_ATOMIC_PLACEMENT]:
-      existing[APPLY_ATOMIC_PLACEMENT] ??
-      (changes.length > 1 ? (write: () => void) => write() : undefined),
-    [REQUIRES_UNLOCKED_MOVE]: existing[REQUIRES_UNLOCKED_MOVE],
-  });
+  return groupPlacementHolds(changes, proposals);
+}
+
+function groupPlacementHolds(
+  changes: PlacementProposal[],
+  existing?: AtomicPlacementProposals,
+): PlacementProposal[] {
+  const atomic = existing?.[APPLY_ATOMIC_PLACEMENT];
+  if (atomic || changes.length > 1) {
+    Object.assign(changes, {
+      [APPLY_ATOMIC_PLACEMENT]: atomic ?? ((write: () => void) => write()),
+    });
+  }
+  const move = existing?.[REQUIRES_UNLOCKED_MOVE];
+  if (move !== undefined) Object.assign(changes, { [REQUIRES_UNLOCKED_MOVE]: move });
+  return changes;
 }
 
 function withCascadeHolds(
@@ -168,9 +177,7 @@ function withCascadeHolds(
     own ? { ...move, patch: { ...patch, ...own } } : move,
     ...Array.from(holds, ([id, hold]) => ({ id, patch: { ...hold } })),
   ];
-  return holds.size > 0 || (own && ctx.event.affordanceId.startsWith(DESKTOP_RESIZE_PREFIX))
-    ? Object.assign(proposals, { [APPLY_ATOMIC_PLACEMENT]: (write: () => void) => write() })
-    : proposals;
+  return groupPlacementHolds(proposals);
 }
 
 /** How far a drag carries its handle. A pointer drag resolves against the
