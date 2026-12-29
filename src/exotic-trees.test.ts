@@ -693,6 +693,31 @@ describe('tree layout inputs', () => {
 });
 
 describe('Golden Layout configs', () => {
+  it.each([[100], [10, 20, 70], [10, 70, 20], [70, 20, 10], [57, 29, 14], [33.3, 33.3, 33.4]])(
+    'budgets fifty points for flex at full commitment (%j)',
+    (...args) => {
+      const sizes = args as number[];
+      for (const legacy of [false, true]) {
+        const preset = fromGoldenLayout(
+          {
+            root: {
+              type: 'row',
+              content: [
+                ...sizes.map((size) => ({
+                  type: 'component' as const,
+                  ...(legacy ? { width: size } : { size: `${size}%` }),
+                })),
+                { type: 'component', id: 'flex', size: '1fr' },
+              ],
+            },
+          },
+          TEST_PRESET,
+        );
+        expect(rectOf(laidOut(preset).rects, 'stack-flex').w).toBeCloseTo(200);
+      }
+    },
+  );
+
   it('allows activeItemIndex only on stacks', () => {
     const stack: GoldenItem = { type: 'stack', activeItemIndex: 0 };
     // @ts-expect-error Only stacks select a tab.

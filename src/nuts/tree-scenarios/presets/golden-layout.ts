@@ -39,22 +39,24 @@ function goldenShares(items: readonly GoldenItem[], axis: 'x' | 'y'): number[] {
     const size = item.size?.trim();
     const value = Number.parseFloat(size ?? '');
     if (Number.isFinite(value) && value >= 0) {
-      if (size?.endsWith('%')) return { percent: value / 100 };
+      if (size?.endsWith('%')) return { percent: value };
       if (size?.endsWith('fr')) return { flex: value };
     }
     const legacy = axis === 'x' ? item.width : item.height;
     return typeof legacy === 'number' && Number.isFinite(legacy) && legacy >= 0
-      ? { percent: legacy / 100 }
+      ? { percent: legacy }
       : { flex: 1 };
   });
   const percent = specs.reduce((total, spec) => total + (spec.percent ?? 0), 0);
   const flex = specs.reduce((total, spec) => total + (spec.flex ?? 0), 0);
-  const remainder = percent > 1 ? 0.5 : percent === 1 ? 1 : 1 - percent;
+  // Sum in the declared unit. Values within floating-point noise of 100
+  // share the same flex budget as oversubscribed percentages.
+  const remainder = percent >= 100 - 1e-9 ? 50 : 100 - percent;
   // A positive share keeps a stated zero out of the strip's implicit allocation.
   // When every weight is zero, the strip divides the viewport equally.
   return specs.map((spec) => {
     const share = spec.percent ?? (flex > 0 ? ((spec.flex ?? 0) / flex) * remainder : 0);
-    return share || Number.EPSILON;
+    return share / 100 || Number.EPSILON;
   });
 }
 
