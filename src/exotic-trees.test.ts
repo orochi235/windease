@@ -177,9 +177,9 @@ describe('i3 / sway trees', () => {
   it.each([
     [[{ title: '^Build log$' }], 'Build log'],
     [[{ title: '^Title$' }, { class: '^Later$' }], 'Later'],
-    [[{ class: '^Tool$Preview$' }], 'Tool$Preview'],
-    [[{ class: '^$', instance: '^Tool.Preview$' }], 'Tool.Preview'],
-    [[{ class: '\^Tool$' }], '^Tool$'],
+    [[{ class: String.raw`^Tool\$Preview$` }], 'Tool$Preview'],
+    [[{ class: '^$', instance: String.raw`^Tool\.Preview$` }], 'Tool.Preview'],
+    [[{ class: String.raw`\^Tool\$` }], '^Tool$'],
     [[], '0.0'],
   ] as const)('labels a saved window using %j', (swallows, title) => {
     const preset = fromI3Layout({ swallows: [...swallows] }, TEST_PRESET);
