@@ -188,7 +188,13 @@ export function tilt(camera: Camera = {}): Pass {
       }
       // A desktop or custom strategy can already rank its panes. Keep that
       // order rather than sorting its windows by their projected depth.
-      const ranked = [...result.placements.values()].some((rect) => rect.z !== 0);
+      let ranked = false;
+      for (const [id, rect] of result.placements) {
+        if (rect.z !== 0 && !result.sticky?.has(id)) {
+          ranked = true;
+          break;
+        }
+      }
       const next = mapResult(
         splitGridSeams(result),
         (rect) => {

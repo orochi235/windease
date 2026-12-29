@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Tilt preserves perspective depth for overlapping ordinary panes beside sticky headings.
+
 - A floating pane keeps its grab point when dragging through combined swell and tilt.
 
 - Warp maps raw drag points into strategy coordinates even when the drag has no adjusted point.

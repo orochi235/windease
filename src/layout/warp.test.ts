@@ -88,6 +88,22 @@ it('uses only the extent of a previous pane when projecting a trial grab', () =>
   expect(actual.y).toBeCloseTo(expected.y);
 });
 
+it('keeps ordinary tilt depth when the base adds a sticky layer', () => {
+  const pass = tilt({ tilt: 1 });
+  const placements = { a: rect(0, 0, 100, 100), b: rect(0, 80, 100, 100) };
+  const flat = pass.apply(resultOf(placements), args());
+  const sticky = pass.apply(
+    {
+      ...resultOf({ ...placements, heading: { ...rect(100, 0, 100, 100), z: 4 } }),
+      sticky: new Map([['heading', { y: 0 }]]),
+    },
+    args(),
+  );
+  expect(sticky.placements.get('a')?.z).toBe(flat.placements.get('a')?.z);
+  expect(sticky.placements.get('b')?.z).toBe(flat.placements.get('b')?.z);
+  expect(sticky.placements.get('heading')?.z).toBe(4);
+});
+
 const CONTAINER: Size = { w: 400, h: 200 };
 
 const item = (id: string): LayoutItem => ({ id });
