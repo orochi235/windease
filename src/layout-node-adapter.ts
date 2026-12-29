@@ -423,15 +423,20 @@ export function limitHints(
   node: Node,
   drag?: CollapseDrag,
   scale?: { scaleX: number; scaleY: number },
+  projection?: Pick<LayoutContext, 'registry'> & Pick<ItemProjection, 'readNatural'>,
 ): LayoutItem['hints'] {
-  const inside = insideOf(tree, node.membership?.parentId ?? node.id, { ...UNHOSTED, drag });
+  const inside = insideOf(tree, node.membership?.parentId ?? node.id, {
+    ...UNHOSTED,
+    drag,
+    registry: projection?.registry,
+  });
   return limitedItem(
     tree,
     node,
     inside,
     {
       collapse: (input) => resolveCollapse(tree, input),
-      readNatural: undefined,
+      readNatural: projection?.readNatural,
     },
     scale,
   ).hints;

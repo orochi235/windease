@@ -2551,3 +2551,37 @@ it.each(['split', 'splitInto'] as const)(
     host.destroy();
   },
 );
+
+it.each([
+  [80, 180],
+  [180, 80],
+])('uses the handed nested measurement for a cap, mounted=%i handed=%i', (mounted, handed) => {
+  const strategy = {
+    ...stripStrategy,
+    limits: ({ items }) => ({ max: { w: items[0]?.natural?.w ?? 0 } }),
+  } satisfies LayoutStrategy<void, string>;
+  const s = seeded();
+  s.ensureContainer(id('b'), 'measured', {});
+  s.registerNode(
+    createNode({ id: id('content'), parentId: id('b'), hints: { sizing: { w: 'content' } } }),
+  );
+  s.showNode(id('content'));
+  const host = new ContainerHost(s, id('b'), new Map([['measured', strategy as never]]));
+  host.setNaturalSize(id('content'), { w: mounted, h: 30 });
+  s.setStrategy(id('z'), 'stack');
+  const error = catchIt(() =>
+    s.split(id('b'), {
+      direction: 'x',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: {
+        size: { w: 400, h: 200 },
+        minSize: { w: 120, h: 0 },
+        naturalSizes: new Map([[id('content'), { w: handed, h: 30 }]]),
+      },
+    }),
+  );
+  if (handed > 120) expect(error).toBeUndefined();
+  else expect(error).toMatchObject({ code: 'no-space', needed: 120, available: 80 });
+  host.destroy();
+});
