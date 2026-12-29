@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A throwing enclosing layout subscriber no longer interrupts nested host registration or other host notifications.
+
 - Reorder announcements remember the previous headless layout even if a replacement draws before event delivery.
 
 - Move and reorder announcements count panes a host opens for a drag even without a geometry source.

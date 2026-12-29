@@ -466,3 +466,20 @@ describe('an empty child judged by what draws it', () => {
     side.destroy();
   });
 });
+
+it('continues notifying enclosing hosts when a subscriber throws during attach and detach', () => {
+  const { store, host } = scene(collapse());
+  const sibling = new ContainerHost(store, ROOT, REGISTRY);
+  sibling.setViewport({ w: 1000, h: 600 });
+  expect(widths(host)).toEqual([240, 760]);
+  expect(widths(sibling)).toEqual([240, 760]);
+  const off = host.subscribe(() => {
+    throw new Error('observer failed');
+  });
+  const child = new ContainerHost(store, SIDE, REGISTRY, { includeChild: () => false });
+  expect(widths(sibling)).toEqual([0, 1000]);
+  child.destroy();
+  off();
+  sibling.destroy();
+  host.destroy();
+});

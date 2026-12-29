@@ -17,6 +17,7 @@ import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import { capturingTrialInputs, recordTrialInput, recordTrialInputOnce } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
+import { trace } from '../trace.js';
 
 export interface AttachedHost {
   identity: object;
@@ -126,7 +127,13 @@ export function nestedHostChanged(store: Store, parentId: NodeId): void {
   const containers = attached.get(store);
   let above = store.truth.getParent(parentId);
   for (; above; above = store.truth.getParent(above.id))
-    for (const host of containers?.get(above.id) ?? []) host.nestedChanged?.(parentId);
+    for (const host of containers?.get(above.id) ?? []) {
+      try {
+        host.nestedChanged?.(parentId);
+      } catch (error) {
+        trace('layout', `nested layout observer for ${above.id} threw: ${error}`);
+      }
+    }
 }
 
 /** A headless layout's filter decides whether its container is empty, so tell the hosts of the one above it. */
