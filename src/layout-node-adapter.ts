@@ -425,10 +425,16 @@ export function limitHints(
   scale?: { scaleX: number; scaleY: number },
 ): LayoutItem['hints'] {
   const inside = insideOf(tree, node.membership?.parentId ?? node.id, { ...UNHOSTED, drag });
-  return limitedItem(tree, node, inside, {
-    collapse: (input) => resolveCollapse(tree, input),
-    readNatural: undefined,
-  }, scale).hints;
+  return limitedItem(
+    tree,
+    node,
+    inside,
+    {
+      collapse: (input) => resolveCollapse(tree, input),
+      readNatural: undefined,
+    },
+    scale,
+  ).hints;
 }
 
 function stripSelection(view: StoreView, node: Node, strategy: object | undefined) {

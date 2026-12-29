@@ -137,11 +137,7 @@ function hasEndpoints(input: WorkspaceInput, seam: WorkspaceSeam): boolean {
 
 /** A lock freezes the seams that resize the same root dimension.
  * Hidden neighbors hold no edge while a visible seam moves. */
-function revealResizeLocked(
-  read: Read,
-  seam: WorkspaceSeam,
-  input: WorkspaceInput,
-): boolean {
+function revealResizeLocked(read: Read, seam: WorkspaceSeam, input: WorkspaceInput): boolean {
   const sized = sizedOf(seam);
   return input.seams.some((other) => {
     if (!hasEndpoints(input, other) || other.axis !== seam.axis || sizedOf(other) !== sized) {
@@ -273,7 +269,13 @@ function resolveSeam(
 /** The range `before` has in the `total` a seam's two roots hold. `beside` is
  *  the widest root stacked with the sized one: once that alone keeps the
  *  flexible root under its ceiling, the ceiling sets no floor here. */
-function pairBounds(input: WorkspaceInput, seam: WorkspaceSeam, total: number, read: Read, beside = 0) {
+function pairBounds(
+  input: WorkspaceInput,
+  seam: WorkspaceSeam,
+  total: number,
+  read: Read,
+  beside = 0,
+) {
   const { before, after, axis } = seam;
   const flexible = flexibleOf(seam);
   const ceiling = (id: NodeId) => {
@@ -352,7 +354,8 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
       axis.visibleNeighbor = true;
       if (before.lock?.resize || after.lock?.resize) {
         axis.storedLock = true;
-        axis.liveLock ||= read.isLocked(seam.before, 'resize') || read.isLocked(seam.after, 'resize');
+        axis.liveLock ||=
+          read.isLocked(seam.before, 'resize') || read.isLocked(seam.after, 'resize');
       }
     }
     if (g) geometries.set(seam, g);
@@ -417,10 +420,18 @@ function drawnSizes(
 }
 
 /** A root's saved size within its own limits, a floor over a ceiling. */
-function ownSize(input: WorkspaceInput, read: Read, id: NodeId, axis: WorkspaceSeam['axis']): number | undefined {
+function ownSize(
+  input: WorkspaceInput,
+  read: Read,
+  id: NodeId,
+  axis: WorkspaceSeam['axis'],
+): number | undefined {
   const saved = storedSize(read, id, axis);
   if (saved === undefined) return undefined;
-  return Math.max(floorOf(input, read, id, axis), Math.min(ceilingOf(input, read, id, axis), saved));
+  return Math.max(
+    floorOf(input, read, id, axis),
+    Math.min(ceilingOf(input, read, id, axis), saved),
+  );
 }
 
 const groupKey = (seam: WorkspaceSeam) => `${seam.axis}:${flexibleOf(seam)}`;

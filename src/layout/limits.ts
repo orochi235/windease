@@ -51,7 +51,10 @@ export function withDerivedLimits(
     const derivedCap = max?.[key];
     cap[key] = Math.max(
       min?.[key] === undefined && max?.[key] === undefined ? 0 : floor[key],
-      Math.min(hints?.maxSize?.[key] ?? cap[key], derivedCap === undefined ? cap[key] : derivedCap * factor),
+      Math.min(
+        hints?.maxSize?.[key] ?? cap[key],
+        derivedCap === undefined ? cap[key] : derivedCap * factor,
+      ),
     );
   }
   return {

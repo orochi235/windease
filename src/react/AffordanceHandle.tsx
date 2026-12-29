@@ -538,8 +538,8 @@ export function AffordanceHandle({
       if (press) press.buryAction ??= buryActionOf(affordance);
       const travel = byPointer || tracksWorkspaceTravel ? affordance.buryTravel : undefined;
       const trackWorkspace = byPointer && tracksWorkspaceTravel;
-      const min = trackWorkspace && travel ? b.valueNow - travel.min : b.valueMin;
-      const max = trackWorkspace && travel ? b.valueNow + travel.max : b.valueMax;
+      const min = travel ? b.valueNow - travel.min : b.valueMin;
+      const max = travel ? b.valueNow + travel.max : b.valueMax;
       const pending = trackWorkspace ? workspaceTravel.current : null;
       const position = pending?.bounds === b ? pending.position : b.valueNow;
       if (trackWorkspace && wrote) {
@@ -558,12 +558,7 @@ export function AffordanceHandle({
         delta,
         atMin: position === b.valueNow ? b.atMin : position <= min,
         atMax: position === b.valueNow ? b.atMax : position >= max,
-        travelToEnd: Math.max(
-          0,
-          delta > 0
-            ? (trackWorkspace ? max - position : (travel?.max ?? b.valueMax - position))
-            : (trackWorkspace ? position - min : (travel?.min ?? position - b.valueMin)),
-        ),
+        travelToEnd: Math.max(0, delta > 0 ? max - position : position - min),
         canDestroy: () => true,
       });
       overshoot.current = state.overshoot;
