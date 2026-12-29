@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hit testing follows the parent still drawing a drop target during a throttled move.
+
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 
 - Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.

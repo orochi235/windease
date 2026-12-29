@@ -156,7 +156,8 @@ export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
   const readers = new Map<NodeId, ChildPoints | undefined>();
   const pointIn = (id: NodeId): ScreenPoint | undefined => {
     if (points.has(id)) return points.get(id);
-    const parent = world.store.truth.getNode(id)?.membership?.parentId;
+    const node = world.store.published.getNode(id) ?? world.store.truth.getNode(id);
+    const parent = node?.membership?.parentId;
     let at: ScreenPoint | undefined = point;
     if (parent !== undefined) {
       at = pointIn(parent);

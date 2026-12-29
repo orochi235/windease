@@ -1,6 +1,7 @@
 import { describe, expect, it, type Mock, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, type ScreenRectInput, Store } from '../index.js';
 import { onScreen } from '../space.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import type { DropTarget } from './DragEngine/index.js';
 import { DragEngine } from './DragEngine/index.js';
 import type { TargetClip } from './DragEngine/types.js';
@@ -12,8 +13,7 @@ const [OUTER, MIDDLE, INNER, HOME, MOVING] = ['outer', 'middle', 'inner', 'home'
 const box = (x: number, y: number, w: number, h: number): ScreenRectInput => ({ x, y, w, h, z: 0 });
 
 /** `middle` in `outer`, and `inner` in `middle`, with a pane to drag from elsewhere. */
-function scene(options?: ConstructorParameters<typeof DragEngine>[1]) {
-  const store = new Store();
+function scene(options?: ConstructorParameters<typeof DragEngine>[1], store = new Store()) {
   const container = { strategyId: 'strip', config: {} };
   store.registerNode(createNode({ id: OUTER, container }));
   store.registerNode(createNode({ id: MIDDLE, parentId: OUTER, container }));
@@ -59,6 +59,30 @@ it('hits a nested target where it belongs, not where a preview has pushed it', (
   expect(hoverAt(50, 40)).toBe(MIDDLE);
   // Its own resolver measures it as drawn, so it is asked about that point.
   expect(asked).toHaveBeenLastCalledWith({ x: 50, y: 140 });
+  engine.cancel();
+});
+
+it('maps a reparented target through the parent still drawing it', () => {
+  const store = new Store({
+    throttle: { notifyMs: 32, dwell: { transit: 100 } },
+    clock: new FakeClock(),
+  });
+  const { engine, hoverAt } = scene(undefined, store);
+  store.flushNow();
+  engine.addDropTarget(OUTER, { bounds: () => null, ...pushing(100) });
+  engine.addDropTarget(HOME, { bounds: () => null, ...pushing(20) });
+  engine.addDropTarget(MIDDLE, { bounds: () => box(0, 100, 100, 50) });
+  engine.tryBegin(MOVING);
+  store.moveNode(MIDDLE, HOME);
+  store.truth.getNode(MIDDLE)!.membership!.transit.send('beginClaim');
+  expect(store.getPending(MIDDLE)?.dwellMs).toBe(100);
+  expect(store.published.getParent(MIDDLE)?.id).toBe(OUTER);
+  expect(store.truth.getParent(MIDDLE)?.id).toBe(HOME);
+  expect(hoverAt(50, 25)).toBe(MIDDLE);
+  expect(hoverAt(50, 110)).toBeUndefined();
+  store.flushNow();
+  expect(hoverAt(50, 25)).toBeUndefined();
+  expect(hoverAt(50, 110)).toBe(MIDDLE);
   engine.cancel();
 });
 
