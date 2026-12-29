@@ -68,6 +68,14 @@ describe('LayoutStrategy state', () => {
     expect(registered.size).toBe(4);
   });
 
+  it('allows a seeded rename hook to reset concrete state', () => {
+    const strategy: LayoutStrategy<Ratios> = {
+      ...ratioStrategy,
+      renameChild: () => ({ state: undefined }),
+    };
+    expect(strategy.renameChild).toBeDefined();
+  });
+
   it('feeds its own initialState straight into layout without narrowing', () => {
     const items: LayoutItem[] = [{ id: 'a' }, { id: 'b' }];
     const state = ratioStrategy.initialState(items);

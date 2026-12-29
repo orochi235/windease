@@ -821,7 +821,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     hidden?: HiddenItem[];
     state: TState;
     options: Record<string, unknown>;
-  }): { state?: TState; options?: Record<string, unknown> };
+  }): { state?: TState | undefined; options?: Record<string, unknown> };
   /**
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.
