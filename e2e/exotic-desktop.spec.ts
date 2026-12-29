@@ -322,6 +322,19 @@ for (const [preset, desktop, window] of [
 }
 
 test.describe('Figma canvas', () => {
+  test('keeps the canvas point under the pointer when wheel zooming', async ({ page }) => {
+    await pick(page, 'figma-canvas', 'figma-canvas');
+    const mobile = node(page, 'figma-mobile');
+    const before = await settledBox(mobile);
+    const at = { x: before.x + 40, y: before.y + 40 };
+    await page.mouse.move(at.x, at.y);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, 200 * Math.log(2));
+    await page.keyboard.up('Control');
+    await expect(page.getByLabel('Zoom level')).toHaveText('50%');
+    await expectBoxSoon(mobile, { x: at.x - 20, y: at.y - 20 });
+  });
+
   test('zooms out and drags User flows in scaled coordinates', async ({ page }) => {
     await pick(page, 'figma-canvas', 'figma-canvas');
     await page.getByRole('button', { name: 'Zoom out' }).click();

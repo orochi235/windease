@@ -403,14 +403,16 @@ function PresetView({ preset }: { preset: Preset }) {
     (factor: number, point?: { x: number; y: number }) => {
       const frame = frameRef.current;
       if (!frame) return;
-      const next = Math.min(2, Math.max(0.125, scale * factor));
-      if (next === scale) return;
+      const pending = pendingScroll.current;
+      const current = pending?.scale ?? scale;
+      const next = Math.min(2, Math.max(0.125, current * factor));
+      if (next === current) return;
       const { x, y } = point ?? { x: frame.clientWidth / 2, y: frame.clientHeight / 2 };
-      const ratio = next / scale;
+      const ratio = next / current;
       pendingScroll.current = {
         scale: next,
-        x: (frame.scrollLeft + x) * ratio - x,
-        y: (frame.scrollTop + y) * ratio - y,
+        x: ((pending?.x ?? frame.scrollLeft) + x) * ratio - x,
+        y: ((pending?.y ?? frame.scrollTop) + y) * ratio - y,
       };
       setScale(next);
     },
@@ -420,9 +422,14 @@ function PresetView({ preset }: { preset: Preset }) {
     const frame = frameRef.current;
     const scroll = pendingScroll.current;
     if (!frame || scroll?.scale !== scale) return;
-    pendingScroll.current = null;
-    frame.scrollLeft = scroll.x;
-    frame.scrollTop = scroll.y;
+    // The container applies the new scaled overflow origin in its layout effects.
+    const frameId = requestAnimationFrame(() => {
+      if (pendingScroll.current !== scroll) return;
+      pendingScroll.current = null;
+      frame.scrollLeft = scroll.x;
+      frame.scrollTop = scroll.y;
+    });
+    return () => cancelAnimationFrame(frameId);
   }, [scale]);
   useEffect(() => {
     const frame = frameRef.current;
