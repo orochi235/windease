@@ -275,7 +275,11 @@ export function departedNameOf(event: Succession): string | undefined {
 }
 
 /** @internal Let a copy of an event answer for its context as the event itself does. */
-export function carryEventContext(from: object, to: object): void {
+export function carryEventContext(
+  from: object,
+  to: object,
+  copy: (value: unknown) => unknown,
+): void {
   const contexts: readonly WeakMap<object, unknown>[] = [
     reorderContext,
     removalParents,
@@ -284,7 +288,7 @@ export function carryEventContext(from: object, to: object): void {
     departedNames,
   ];
   for (const context of contexts) {
-    if (context.has(from)) context.set(to, context.get(from));
+    if (context.has(from)) context.set(to, copy(context.get(from)));
   }
 }
 

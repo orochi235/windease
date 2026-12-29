@@ -5,6 +5,7 @@ import {
   departedNameOf,
   moveOriginOf,
   parentBeforeRemoval,
+  placementBefore,
   previousOrderOfReorder,
 } from '../store/events.js';
 import { Store } from '../store/index.js';
@@ -63,6 +64,7 @@ describe('recordEvents', () => {
     store.patchPlacement(nid('a'), { size });
     store.patchPlacement(nid('a'), { size: { w: 50 } });
     size.w = 200;
+    expect(placementBefore(rec.of('node.placementChanged')[1]!)?.size).toEqual({ w: 100 });
     expect(rec.of('node.placementChanged').map(({ changes }) => changes.size)).toEqual([
       { from: undefined, to: { w: 100 } },
       { from: { w: 100 }, to: { w: 50 } },
@@ -88,7 +90,13 @@ describe('recordEvents', () => {
     const reordered = rec.of('node.reordered');
     expect(reordered.length).toBeGreaterThan(0);
     for (const event of reordered) expect(previousOrderOfReorder(event)).toEqual(['a', 'b', 'c']);
+    const size = { w: 100 };
+    store.patchPlacement(nid('c'), { size });
     store.moveNode(nid('c'), nid('y'));
+    size.w = 200;
+    expect(moveOriginOf(rec.of('node.moved')[0]!)?.placements.get(nid('c'))?.size).toEqual({
+      w: 100,
+    });
     expect(rec.of('node.moved').map((event) => moveOriginOf(event)?.order)).toEqual([
       ['b', 'a', 'c'],
     ]);
