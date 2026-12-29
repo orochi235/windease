@@ -25,7 +25,11 @@ it.each(Object.keys(PACK_STRATEGIES) as PackStrategyId[])(
 
 it('keeps the shared gap and drag config across a switch', () => {
   const keep = STORY_PRESETS.find((p) => p.id === 'google-keep-notes')!;
-  expect(withStrategy(keep, 'shelf').mechanics.config).toEqual({ gap: 16, reorder: true, touchScroll: 'hold' });
+  expect(withStrategy(keep, 'shelf').mechanics.config).toEqual({
+    gap: 16,
+    reorder: true,
+    touchScroll: 'hold',
+  });
   const pins = STORY_PRESETS.find((p) => p.id === 'pinterest-home-feed')!;
   expect(withStrategy(pins, 'shelf').mechanics.config).toEqual({ gap: 16 });
 });
