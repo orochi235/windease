@@ -377,8 +377,11 @@ test('focus follows a Golden Layout tab to its new group', async ({ page }) => {
   await openStory(page, GOLDEN);
   const search = page.getByTestId('xt-tab-search');
   const chat = page.getByTestId('xt-tab-chat');
-  const destination = page.getByRole('tablist').filter({ has: chat });
+  const destination = page.getByRole('tablist', { name: /^Chat, Preview/ }).filter({ has: chat });
+  await expect(destination).toBeVisible();
   await search.focus();
   await dragMouse(page, centerOf(await settledBox(search)), centerOf(await settledBox(chat)));
-  await expect(destination.getByTestId('xt-tab-search')).toBeFocused();
+  await expect(
+    page.getByRole('tablist').filter({ has: chat }).getByTestId('xt-tab-search'),
+  ).toBeFocused();
 });

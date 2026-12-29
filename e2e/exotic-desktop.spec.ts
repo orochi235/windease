@@ -483,6 +483,10 @@ test('closing a background Chrome tab keeps the view and focuses its neighbor', 
 }) => {
   await pick(page, 'chrome-150-tabs', 'chrome-window');
   const close = page.getByTestId('close-chrome-tab-1');
+  await expect(page.getByTestId('tab-chrome-tab-1')).toHaveAttribute(
+    'data-windease-touch-scroll',
+    'hold',
+  );
   await close.scrollIntoViewIfNeeded();
   await close.focus();
   await close.click();
@@ -541,6 +545,8 @@ test('Photoshop dock gaps cannot acquire a tab as a direct child', async ({ page
 
 test('Photoshop clears the top window after docking its last floating panel', async ({ page }) => {
   await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  await expect(page.getByRole('tablist', { name: 'Layers, Channels, Paths' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Properties, Adjustments' })).toBeVisible();
   const top = page.getByTestId('xd-top');
   await expect(top).toHaveText('ps-color');
   const from = centerOf(await settledBox(page.getByTestId('chip-ps-color')));

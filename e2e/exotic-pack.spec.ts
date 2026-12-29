@@ -309,3 +309,21 @@ test('fixed atlas fill uses the full bin', async ({ page }) => {
   await open(page, 'stb-strip-among-tiles', 'preset');
   await expect(page.getByTestId('exotic-stats')).toHaveText(/1201 placed.*fill 0\.8%/);
 });
+
+test('Keep fill updates before the reorder commits', async ({ page }) => {
+  await openStory(page, `${STORY}&mode=preview&arg-scenario=google-keep-notes`);
+  const fill = page.locator('.exotic-pack__number');
+  const before = await fill.innerText();
+  const from = centerOf(await settledBox(page.getByText('packing checklist (212 items)')));
+  const note = await settledBox(page.getByText('note 5', { exact: true }));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(note.x + note.w / 2, note.y + 2, { steps: 12 });
+  try {
+    await expect(page.locator('[data-preview-source="true"]')).toHaveCount(1);
+    await expect(fill).not.toHaveText(before);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(fill).not.toHaveText(before);
+});
