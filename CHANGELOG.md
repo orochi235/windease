@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preview seams are checked against the current live pane arrangement after a collapse change.
+
 - Refused previews retry when the destination becomes visible or the proposed split starts to fit.
 
 - Max-content measurements refresh when content assigned to a shadow DOM slot changes.

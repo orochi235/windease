@@ -213,5 +213,9 @@ export function recheck(s: HostState): void {
   if (laidOut === undefined) {
     // A preview laid out with no policy keeps no row to compare.
     if (s.attemptedOutcome) invalidate(s);
-  } else if (projectedRows(s, recordNestedAdmissions(s)) !== laidOut) invalidate(s);
+  } else if (projectedRows(s, recordNestedAdmissions(s)) !== laidOut) {
+    // The live affordance layout was computed from the same older row inputs.
+    s.inputs = {};
+    invalidate(s);
+  }
 }
