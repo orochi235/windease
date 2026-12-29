@@ -1776,6 +1776,7 @@ it.each(['departure', 'strategy'] as const)(
           target,
           { w: 400, h: 100 },
           stripStrategy,
+          undefined,
         ).placements.keys(),
       ]).toEqual(['a']);
     } else store.setStrategy(target, 'custom-dock');
