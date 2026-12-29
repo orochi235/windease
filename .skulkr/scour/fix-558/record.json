@@ -1,0 +1,196 @@
+{
+ "run": 558,
+ "areas": [
+  {
+   "area": "core.part1_2",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "26713c63a66e3ec7880999578a63edd12a42e3b6",
+     "defects": [
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts",
+        "src/fsm.ts",
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": true,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": true,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "[D142] Standalone machine errors mistaken for committed writes (scour) | fixed be8dcfc3",
+       "sha": "be8dcfc3"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] Unsubscribed machine listeners retained after delivery (scour) | fixed 11ecc1e2",
+       "sha": "11ecc1e2"
+      },
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] Standalone entry-hook loops bypass the response limit (scour) | fixed c144d5f9, 81fc34b2",
+       "sha": "c144d5f9"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] Undo labels can invalidate release permission (scour) | fixed 53746bab",
+       "sha": "53746bab"
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "[D152] Interruptible commits can admit a disarmed target (scour) | fixed dd0fb3b5",
+       "sha": "dd0fb3b5"
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "[D148] Terminal pointer listeners survive into release callbacks (scour) | fixed 1d5ed527",
+       "sha": "1d5ed527"
+      },
+      {
+       "id": "D147",
+       "verdict": "fixed",
+       "line": "[D147] Type-only presses miss button-loss detection (scour) | fixed e83db95e",
+       "sha": "e83db95e"
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] ID-only presses miss mouse chord releases (scour) | fixed e83db95e",
+       "sha": "e83db95e"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] Reparented grips can miss capture-loss cancellation (scour) | fixed 5883ca79",
+       "sha": "5883ca79"
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "[D151] Element frames count document scroll twice (scour) | fixed 34a13e41",
+       "sha": "34a13e41"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] Top-layer targets inherit ancestor clipping (scour) | fixed d6fd9df2, 4be3ef4b. Is the added top-layer state check per ancestor acceptable on the hit-test path?",
+       "sha": "d6fd9df2"
+      },
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] SVG viewBox alignment shifts border coordinates (scour) | fixed 9c156eee. Is the additional inverse transform acceptable for SVG viewport measurements?",
+       "sha": "9c156eee"
+      }
+     ],
+     "commits": 15,
+     "branch": "scour558-core.part1_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 295,
+       "total": 295
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.4473447999999998,
+     "minutes": 14.003016666666667
+    }
+   ]
+  }
+ ],
+ "commit": "26713c63a66e3ec7880999578a63edd12a42e3b6",
+ "on": "main",
+ "started": "2026-12-29T22:31:40.752Z"
+}

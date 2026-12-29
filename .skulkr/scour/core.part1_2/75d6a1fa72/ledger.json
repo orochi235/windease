@@ -2,6 +2,7 @@
  "area": "core.part1_2",
  "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "files": [
+  "src/element-frame.ts",
   "src/errors.ts",
   "src/events.ts",
   "src/fsm.ts",
@@ -68,6 +69,66 @@
    "at": "2026-12-26T05:25:58.010Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5456886000000001,
+   "minutes": 3.61015,
+   "at": "2026-12-29T17:29:17.394Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3631689,
+   "minutes": 2.2872166666666667,
+   "at": "2026-12-29T17:31:51.780Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3889477,
+   "minutes": 2.6418166666666667,
+   "at": "2026-12-29T17:34:41.827Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.47234049999999994,
+   "minutes": 2.441533333333333,
+   "at": "2026-12-29T17:37:13.788Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.41790840000000007,
+   "minutes": 2.4239333333333333,
+   "at": "2026-12-29T17:39:46.286Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -2420,6 +2481,2081 @@
      5
     ]
    }
+  },
+  {
+   "id": "D92",
+   "claim": "Element-frame DOM reads live outside the adapter boundary",
+   "where": "src/element-frame.ts:96 (elementFrame)",
+   "severity": "medium",
+   "scenario": "The drag controller measures a registered target and this module reads its bounding client rect, client dimensions, scroll and computed styles directly. The audit's core boundary places these reads under src/react/ or in a *-dom.ts adapter. The same file reads DOM bounds in screenBox and walks computed styles in holdingAncestors.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/react/workspace-measure.ts",
+    "src/react/focus/placement-scroll.ts",
+    "src/react/dnd/overlayMount.ts",
+    "src/react/element-frame.test.ts",
+    "src/index.ts",
+    "src/container-host/dom.ts",
+    "src/view-dom.ts",
+    "src/element-frame-dom.ts",
+    "src/react/container/flow.tsx",
+    "src/clip-box.ts",
+    "src/react/AffordanceHandle.tsx",
+    "src/react/RevealHandle.tsx",
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/react/focus/useFlowGeometry.ts",
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/view-dom.test.ts",
+    "src/react/stories/ExoticBoard.stories.tsx",
+    "src/react/stories/Grid.stories.tsx",
+    "src/react/stories/map-insets.tsx"
+   ],
+   "size": "design",
+   "cause": "DOM adapter lives at a core path",
+   "confidence": "sure",
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   },
+   "carried": {
+    "area": "core.part1_1",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D50",
+    "sightings": [
+     1
+    ],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D85",
+     "sightings": [
+      36,
+      37,
+      38,
+      39,
+      40
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "core.part1_1",
+    "id": "D76"
+   },
+   "firstOccasion": 6
+  },
+  {
+   "id": "D93",
+   "claim": "Rotated scrollports get the wrong client bounds",
+   "where": "src/element-frame.ts:82 (clientBox)",
+   "severity": "medium",
+   "scenario": "Rotate a 200-by-100 border box 90 degrees clockwise and give it a 20px left border only. The client bounds should span all 100 screen pixels across and begin 20px below the top. clientBox instead applies clientLeft as a horizontal inset and shrinks the horizontal extent. DragController uses this rectangle to clip drop targets, so it can discard an exposed part of a target.",
+   "fix": [
+    "src/react/element-frame.test.ts"
+   ],
+   "size": "function",
+   "cause": "client bounds discard the affine transform",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_1",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D51",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D86",
+     "sightings": [
+      36,
+      37,
+      38,
+      39,
+      40
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "core.part1_1",
+    "id": "D77"
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "A wrapped inline inside a 45-degree rotated frame gets inflated layout bounds",
+   "where": "src/element-frame.ts:175 (elementFrame.rectOf)",
+   "severity": "low",
+   "scenario": "Measure an inline label that wraps across lines inside a rotated container. At 45 degrees, fragmentBoxSize cannot recover each fragment's aspect from its square screen bounds. The fallback inverse-transforms those bounding squares, making each fragment roughly the sum of its original width and height on both layout axes. A line of text therefore gains a large fictitious height in the measured layout rectangle.",
+   "size": "design",
+   "cause": "inverse transform applied to flattened fragment bounds",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_1",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D57",
+    "sightings": [],
+    "from": {
+     "area": "core.containers",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D92",
+     "sightings": [
+      38,
+      40
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "core.part1_1",
+    "id": "D78"
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Gesture.release reports `onEnd('commit')` when the commit threw",
+   "where": "src/gesture.ts:121-128 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "`commit(target)` throws, for example a `store.split` that raises `NoSpaceError`/`LockedError`, or a move the strategy rejects. The `finally` runs `this.end('commit')`, so `onEnd` gets `'commit'` and the trace has no cancel line. A host that uses `onEnd('commit')` to announce success or clear state treats a failed drop as committed. Under `undo.transact`, the store's `transaction.end` carries `threw: true`, but the gesture's own end doesn't. Expected: a throw ends the gesture as `'cancel'` (or with a distinct outcome) and still rethrows.",
+   "size": "function",
+   "cause": "finally hard-codes 'commit'",
+   "confidence": "sure",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D135",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D1",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D2",
+      "sightings": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "Release commits the target even when its permission was revoked after the gesture armed, because the check is not repeated at release",
+   "where": "src/gesture.ts:114 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A seam arms a pane while it can be closed. The application adds a destroy lock before the user releases, with no intervening pointermove. The built-in affordance's permits callback would now refuse the pane, but release invokes commitBury and reaches a LockedError from the store. Release should recheck the armed target before invoking the commit.",
+   "size": "function",
+   "cause": "release trusts the permission verdict from the last offer",
+   "confidence": "sure",
+   "fix": [
+    "src/gesture.ts",
+    "src/layout/seam-bury.ts"
+   ],
+   "late": [
+    11
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D136",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D5",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D6",
+      "sightings": [
+       2,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Canceling synchronously inside the commit fires onEnd twice",
+   "where": "src/gesture.ts:127 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A host's commit unregisters the target and a synchronous node.unregistered listener cancels any active gesture that targeted that node. The commit is still active, so cancel emits onEnd('cancel'). Release then emits onEnd('commit') for the same gesture. The callback contract promises one end per gesture.",
+   "size": "design",
+   "cause": "release finalizes unconditionally after a callback that can end the gesture",
+   "confidence": "sure",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D137",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D6",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D7",
+      "sightings": [
+       2,
+       3,
+       4,
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Offering an equivalent target changes the announcement without notifying subscribers",
+   "where": "src/gesture.ts:106 (Gesture.offer)",
+   "severity": "medium",
+   "scenario": "A custom drop target uses same to compare destination IDs and describe to announce the destination plus the insertion position. Moving within the same destination offers a new target value and changes Gesture.state().message, but the useGesture subscriber never receives the change. React continues to announce the old position until the target identity changes or the gesture ends.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "state notifications are suppressed based solely on target identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D138",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D12",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D17",
+      "sightings": [
+       4
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "A disarm callback that throws can stop gesture cleanup from running",
+   "where": "src/gesture.ts:141 (Gesture.end)",
+   "severity": "medium",
+   "scenario": "A custom seam uses onArm to update the pane marker and onEnd to remove its window pointer and Escape listeners. The host's disarm callback throws when updating a pane already removed during commit. Gesture.end has already made the gesture idle but skips onEnd, leaving the window listeners installed. Calling cancel afterwards does nothing because the gesture is idle.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "teardown callbacks run without guaranteeing onEnd",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D139",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D14",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D19",
+      "sightings": [
+       4,
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "An arm subscriber can cancel the gesture and still leave its target marked",
+   "where": "src/gesture.ts:111 (Gesture.offer)",
+   "severity": "medium",
+   "scenario": "A host subscribes to the gesture and cancels when the offered pane is removed, then uses onArm to mark the target. During offer, the subscriber cancels, which clears the marker through onArm(null). The outer offer then calls onArm with the removed target and returns true while the gesture is idle. A canceled offer should leave the target unmarked and report false.",
+   "size": "function",
+   "cause": "offer publishes arm effects after a reentrant state change",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D140",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D19",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D24",
+      "sightings": [
+       6,
+       7
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A transaction-begin listener can cancel a release, and the release still commits",
+   "where": "src/gesture.ts:133 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A custom seam uses store.transact as its undo wrapper and a transaction.begin listener cancels the active gesture when the host switches interaction mode. The cancellation runs onEnd, then the transaction body still commits the armed operation and release reports success. Canceling before commit should prevent that commit.",
+   "size": "function",
+   "cause": "release checks its generation before opening the transaction only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D141",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D20",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D25",
+      "sightings": [
+       6,
+       7
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A permission check that cancels the gesture can reactivate it",
+   "where": "src/gesture.ts:104 (Gesture.offer)",
+   "severity": "medium",
+   "scenario": "A custom drag's permits callback delegates to a host check that tears down the drag source but still reports that the target accepts the pane. Teardown cancels the gesture while the check runs. On return, offer creates an active armed state again, and a subsequent release can commit the canceled drag.",
+   "size": "function",
+   "cause": "offer does not validate the gesture generation after calling host code",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D142",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D22",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D28",
+      "sightings": [
+       6
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "A gesture subscriber that throws inside set can leave the gesture stuck before its host binds the release handlers",
+   "where": "src/gesture.ts:197 (Gesture.set)",
+   "severity": "medium",
+   "scenario": "A custom pointer host calls begin and then binds watchRelease as in the README. A subscriber throws while drawing the active state. begin exits before the host can install the release watcher, later subscribers miss the start, and the next press is refused because the gesture is already active.",
+   "size": "function",
+   "cause": "subscriber exceptions escape after the state has changed",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D143",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D24",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D36",
+      "sightings": [
+       7
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Reentrant equivalent offers can leave the arm indicator on the old target",
+   "where": "src/gesture.ts:119 (Gesture.offer)",
+   "severity": "medium",
+   "scenario": "A gesture has reported target A to its onArm handler, which draws the highlight. The next offer arms B, and a state subscriber immediately refreshes B with a new object C for the same target ID. The nested offer treats B and C as equivalent, and the outer offer skips its stale B callback. The highlight stays on A while release commits C.",
+   "size": "design",
+   "cause": "arm change detection uses unpublished callback state",
+   "confidence": "sure",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D144",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D25",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D38",
+      "sightings": [
+       8,
+       9,
+       10,
+       11,
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Ending one gesture can run its cleanup after the next gesture has armed",
+   "where": "src/gesture.ts:182 (Gesture.end)",
+   "severity": "medium",
+   "scenario": "A host subscribes to idle to start and arm a queued gesture. Releasing the first armed gesture publishes idle synchronously. The subscriber begins and arms the second gesture, then the first gesture calls onArm(null) and onEnd. A host using those callbacks to clear its highlight and release its input bindings clears them for the still-active second gesture.",
+   "size": "function",
+   "cause": "idle notification precedes end callbacks",
+   "confidence": "sure",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "late": [
+    27
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D145",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D26",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D39",
+      "sightings": [
+       8,
+       9,
+       10,
+       11,
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A release is lost when the undo wrapper refreshes an equivalent target during release",
+   "where": "src/gesture.ts:141 (Gesture.release)",
+   "severity": "low",
+   "scenario": "A host arms a drop target object and defines same by target ID. Its undo transaction opens, and a transaction.begin observer refreshes the offer with a new object for the same valid target. Gesture.offer accepts the refresh without an arm change, but release compares object identity, skips the commit and ends as canceled. The refreshed equivalent target should still be eligible to commit after checking its current permissions.",
+   "size": "function",
+   "cause": "release uses identity for equivalent offers",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D146",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D27",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D40",
+      "sightings": [
+       8
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "A gesture canceled by a start subscriber still reports a successful begin",
+   "where": "src/gesture.ts:97 (Gesture.begin)",
+   "severity": "medium",
+   "scenario": "A pointer adapter attaches capture and release handlers only when begin returns true. A subscriber synchronously cancels on seeing the active state because the source was removed. onEnd runs before the adapter gets control back, then begin returns true and the adapter installs handlers for an idle gesture. A subsequent release does not run onEnd to remove them.",
+   "size": "function",
+   "cause": "start result ignores reentrant cancellation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D147",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D32",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D54",
+      "sightings": [
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "An async commit is reported as successful before its target action runs",
+   "where": "src/gesture.ts:18 (GestureOptions.commit)",
+   "severity": "medium",
+   "scenario": "Pass an async commit that waits for a confirmation before closing the armed pane. The void callback type accepts it. release returns true, clears the arm and reports commit as soon as the promise is returned. A labeled transaction closes before the pane mutation, and a rejection escapes the synchronous error handling. The callback type should enforce the synchronous contract.",
+   "fix": [
+    "src/react/useGesture.ts"
+   ],
+   "size": "design",
+   "cause": "void callback accepts promises",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D148",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D33",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D55",
+      "sightings": [
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "A transaction listener that revokes the target's permission during release does not stop the cell drop from committing",
+   "where": "src/gesture.ts:140 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A grid pane is dropped into another cell of its current parent. A synchronous transaction.begin listener sets lock.move on the pane as the host enters a read-only mode. The release checked permits before that listener ran, and apply only checks gesture identity. The same-parent cell commit calls patchPlacement, which does not check lock.move, so the cell changes even though a fresh accept check would refuse it.",
+   "size": "function",
+   "cause": "permission check precedes transaction callbacks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D149",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D35",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D61",
+      "sightings": [
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "An async gesture subscriber that rejects produces an unhandled rejection",
+   "where": "src/gesture.ts:234 (Gesture.notify)",
+   "severity": "medium",
+   "scenario": "A consumer subscribes with an async callback to persist the final gesture state. The persistence call rejects after release. The subscriber call returned normally with a promise, so the catch never sees the failure and the host receives an unhandled rejection instead of the subscriber-failure trace.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "subscriber return value discarded",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D150",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D37",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D64",
+      "sightings": [
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A deferred undo wrapper around the commit silently drops the armed gesture at release",
+   "where": "src/gesture.ts:161 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A custom gesture wraps its labeled commit in an async transaction that obtains a persistence lock before calling apply. The wrapper typechecks. release sees committed as false and ends the gesture as canceled, then apply sees the idle generation and drops the permitted commit when the lock arrives. A rejection from the wrapper also escapes unhandled.",
+   "fix": [
+    "src/gesture.ts",
+    "src/react/useGesture.ts"
+   ],
+   "size": "design",
+   "cause": "void transaction callback permits deferred execution",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D151",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D39",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D66",
+      "sightings": [
+       13,
+       14,
+       15,
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Canceling a gesture inside a nested notification can deliver an outdated idle notification to subscribers",
+   "where": "src/gesture.ts:232 (Gesture.notify)",
+   "severity": "low",
+   "scenario": "The first subscriber handles a gesture ending by starting a queued gesture that immediately cancels, for example when its source has disappeared. The second subscriber receives that nested gesture's idle notification and then receives the original obsolete idle notification. The stale-delivery guard should stop the outer delivery after the nested gesture changes state.",
+   "size": "function",
+   "cause": "shared idle identity defeats notification guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D152",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D41",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D73",
+      "sightings": [
+       14
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "An async undo wrapper around the gesture's release can reject, and nothing handles that rejection",
+   "where": "src/gesture.ts:161 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A host supplies an async undo.transact that awaits opening an undo group and then calls apply. Its signature satisfies the declared void callback type. Release immediately reports cancellation and ends the gesture, so apply later skips the commit. A failed group open also rejects unhandled. The wrapper must apply within the release and the API should enforce that requirement.",
+   "size": "design",
+   "cause": "unguarded void transaction callback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D153",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D42",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D75",
+      "sightings": [
+       15,
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "An async gesture commit can still write its change after release has already reported the gesture as canceled",
+   "where": "src/gesture.ts:19 (GestureOptions.commit)",
+   "severity": "medium",
+   "scenario": "A host supplies an async commit that waits for a document update and then mutates the store. The declared void return accepts it. Release detects the promise after the callback has started, ends with cancel, and throws. The callback still mutates the store when its wait completes, after gesture teardown and outside the undo transaction. The option type should reject that callback.",
+   "size": "design",
+   "cause": "void callback type does not enforce synchronous commit",
+   "confidence": "sure",
+   "fix": [
+    "src/gesture.ts",
+    "src/react/useGesture.ts",
+    "src/store/core.ts",
+    "src/errors.ts",
+    "src/history.test.ts",
+    "src/react/AffordanceHandle.tsx",
+    "src/react/RevealHandle.tsx",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D154",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D43",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D76",
+      "sightings": [
+       15,
+       16,
+       19,
+       20,
+       24,
+       26,
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44,
+       45,
+       46,
+       47,
+       48,
+       49,
+       51,
+       52,
+       53,
+       54,
+       55,
+       56,
+       57
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Release checks the target's permission twice before a normal commit",
+   "where": "src/gesture.ts:156 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A drag target's accept policy returns true on hover and samples live state again on release. Even with no undo wrapper and no change to the armed target, the release calls the policy twice in succession. A policy that consumes a one-use approval on release passes the first call and then causes the drop to be canceled on the second. The gesture contract calls for one release check for that target.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "duplicate permission checks around the apply closure",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D155",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D44",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D77",
+      "sightings": [
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "A subscriber can commit an armed target before that target's arm callback has fired",
+   "where": "src/gesture.ts:119 (Gesture.offer)",
+   "severity": "low",
+   "scenario": "A headless host subscribes and immediately releases when the published state becomes armed. Commit runs and onArm receives null on teardown, but it never received the target, despite the documented callback on every armed-target change.",
+   "size": "function",
+   "cause": "publishing an arm can synchronously end the gesture before reporting the arm",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D156",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D45",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D79",
+      "sightings": [
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Async arm and end callbacks that reject produce unhandled promise rejections",
+   "where": "src/gesture.ts:135 (Gesture.reportArm)",
+   "severity": "medium",
+   "scenario": "A host uses an async `onArm` or `onEnd` notification that posts an announcement or saves a preference and the operation rejects. The callback type accepts the async function, but both notification paths discard its return value, leading to an unhandled rejection. Gesture state subscribers already observe and trace rejected listener promises.",
+   "size": "function",
+   "cause": "notification callbacks discard returned promises",
+   "confidence": "sure",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D157",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D47",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D86",
+      "sightings": [
+       19,
+       21
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Gesture notify still delivers to a subscriber that was removed during the same notification",
+   "where": "src/gesture.ts:252 (Gesture.notify)",
+   "severity": "low",
+   "scenario": "Register a subscriber that switches tools on arm and unsubscribes the old tool's renderer, followed by that renderer's subscription. Offering a target still invokes the renderer after its teardown because notify iterates a snapshot and checks only the gesture state. The removed renderer should receive no update after unsubscribe.",
+   "size": "line",
+   "cause": "missing subscription membership check during delivery",
+   "confidence": "sure",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D158",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D49",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D96",
+      "sightings": [
+       24,
+       26
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Code can write to the public gesture state directly and skip the begin and offer transitions",
+   "where": "src/gesture.ts:79 (Gesture.state)",
+   "severity": "low",
+   "scenario": "A host initializes or resets a local drawing model with `const state = gesture.state(); state.message = ''`. Before the first begin (or after cancel) it throws on the frozen singleton despite the writable type. During a gesture the same API returns the writable internal record, so setting `state.armed = target` directly changes what release commits without offering the target first.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "exposed internal state with a writable type and inconsistent freezing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D159",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D50",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D100",
+      "sightings": [
+       25
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "When a subscriber refreshes an equivalent arm reentrantly, offer reports failure even though the target is still armed",
+   "where": "src/gesture.ts:127 (Gesture.offer)",
+   "severity": "low",
+   "scenario": "A gesture compares targets by ID. A state subscriber sees the initial offer for a pane and immediately offers that same pane with refreshed geometry once. The nested offer succeeds and the pane remains armed, but the initial offer returns false to the host. A host that uses the return value to draw acceptance displays a refusal for the pane that release will commit.",
+   "size": "function",
+   "cause": "snapshot identity check also rejects an equivalent arm in the same gesture",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D160",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D51",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D105",
+      "sightings": [
+       28
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Release can return success after it has already announced cancellation for the same gesture",
+   "where": "src/gesture.ts:180 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A synchronous commit writes placement. A listener reacting to that write cancels the gesture as part of closing the editing surface. Cancel immediately calls onEnd('cancel'), then commit returns and release returns true. Hosts using the release result and hosts using onEnd receive opposite outcomes for the same completed write.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "cancellation finalizes the gesture while its commit is on the stack",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D161",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D54",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D121",
+      "sightings": [
+       32
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "An async undo transaction adapter lets the gesture close before the drop is applied, so the drop is lost",
+   "where": "src/gesture.ts:24 (GestureOptions.undo.transact)",
+   "severity": "low",
+   "scenario": "A host passes an async transaction wrapper that awaits opening its undo batch and then calls the supplied function. The type accepts it, but release throws and cancels. Once the batch opens, apply sees the inactive generation and silently does nothing. The type should require a synchronous adapter so this wiring fails at compile time.",
+   "fix": [
+    "src/react/useGesture.ts"
+   ],
+   "size": "design",
+   "cause": "void transaction return permits async implementations",
+   "confidence": "sure",
+   "recurs": "D66",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D162",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D56",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D126",
+      "sightings": [
+       34
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A refused gesture release still opens an undo step that clears the redo stack without making an edit",
+   "where": "src/gesture.ts:185 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "Wire a default HistoryController to Store transaction.begin and transaction.end as in docs/concepts.md, make two edits, and undo one. Arm a gesture with a transaction label, then revoke a host permission without changing the store before releasing. Release opens the transaction before checking permits, cancels without writing, and still emits transaction.end. History pushes the unchanged snapshot and truncates the redo tail. The release that was already forbidden should leave redo available.",
+   "size": "function",
+   "cause": "undo transaction opens before an already-refused target is screened out",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D163",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D58",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D139",
+      "sightings": [
+       38
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A reentrant release can commit an updated target under the original target's undo label",
+   "where": "src/gesture.ts:169 (Gesture.release)",
+   "severity": "low",
+   "scenario": "A gesture compares offers by item ID and uses the proposed destination for its undo label. Its label or permission hook offers a new destination for the same item. Release accepts the equivalent offer and commits the new destination, using the old destination's label or skipping the undo wrapper if the old label was undefined. The transaction decision should correspond to the target that commits.",
+   "size": "function",
+   "cause": "label resolved before the target settles",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D164",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D59",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D140",
+      "sightings": [
+       39
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Canceling from inside a gesture commit reports the gesture as canceled after the edit has already been made",
+   "where": "src/gesture.ts:212 (Gesture.release), src/gesture.ts:230 (Gesture.cancel)",
+   "severity": "medium",
+   "scenario": "A synchronous commit applies a change that removes the gesture's owning component. If the host unmounts it synchronously, useGesture's cleanup calls cancel while commit is on the stack. onEnd receives cancel and release returns false even though the commit carried out the armed target.",
+   "size": "function",
+   "cause": "cancellation remains effective during commit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D165",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D60",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D145",
+      "sightings": [
+       40
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "A disarm callback can start a new gesture before the previous gesture runs its cleanup",
+   "where": "src/gesture.ts:235 (Gesture.end)",
+   "severity": "low",
+   "scenario": "A host queues the next keyboard gesture from `onArm(null)` by calling `begin()` and arming it. An `onEnd` callback that clears the host's current target or removes its release handlers then runs for the previous gesture and clears the new gesture's resources. The new gesture remains active without its host state or handlers. The previous gesture's cleanup should finish before a replacement can start from disarm.",
+   "size": "function",
+   "cause": "gesture becomes restartable before end hooks finish",
+   "confidence": "sure",
+   "recurs": "D39",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D166",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D61",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D154",
+      "sightings": [
+       45
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Release reports a commit even when the commit callback declines the target",
+   "where": "src/gesture.ts:197 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "An AffordanceHandle arms a pane for burial, but its final canCommitBury check returns false on release. Its commit callback returns without writing anything, and Gesture.release still returns true and calls onEnd with 'commit'. The gesture's outcome should report cancellation when its final operation declined the target.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/react/useGesture.ts",
+    "src/dnd/DragEngine/engine.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "design",
+   "cause": "the commit callback has no way to signal refusal",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D167",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D65",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D164",
+      "sightings": [
+       46
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "A gesture can run its disarm before it has ever announced an arm",
+   "where": "src/gesture.ts:247 (Gesture.end)",
+   "severity": "low",
+   "scenario": "Subscribe to the gesture and cancel when the first non-null armed state is published. offer publishes the state before reportArm, so onArm receives null even though it has never received the offered target. A host that pairs setup on arm with teardown on disarm receives an unmatched teardown.",
+   "size": "line",
+   "cause": "unpublished arm counted as announced",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D168",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D66",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D170",
+      "sightings": [
+       49
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Releasing an armed gesture whose payload is undefined throws before the commit runs",
+   "where": "src/gesture.ts:187 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "Use `Gesture<void>` for a single-action handle with `commit: () => apply()`. Begin, offer `undefined`, and release. The gesture uses null for disarm and accepts the offer, but on the first preparation pass both `previous?.armed` and `armed` are undefined. The equality branch then reads `previous.label` from an absent previous attempt. Release cancels and throws instead of running the action.",
+   "size": "line",
+   "cause": "optional access equates an absent attempt with an undefined payload",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D169",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D67",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D172",
+      "sightings": [
+       50
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "Release rechecks the target's permission but commits under an outdated undo label for that target",
+   "where": "src/gesture.ts:188 (Gesture.release)",
+   "severity": "low",
+   "scenario": "Arm a pane ID and use an undo label callback that reads the current drop mode. A custom synchronous undo wrapper switches from dropping to linking before invoking apply, and both modes permit the same pane ID. prepare rechecks permission but reuses the drop label by payload identity, so commit can perform the link under the already opened drop label. Recompute the label before deciding whether the release can commit inside that transaction.",
+   "size": "line",
+   "cause": "undo-label cache keyed only by the armed value",
+   "confidence": "sure",
+   "recurs": "D140",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D170",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D70",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D183",
+      "sightings": [
+       52
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "An interruptible gesture can report cancellation after its action has already committed",
+   "where": "src/gesture.ts:250 (Gesture.cancel)",
+   "severity": "medium",
+   "scenario": "An interruptible Gesture commits a store move and a node.moved listener closes the editing surface by calling gesture.cancel. Store listeners run after the move commits, while the commit callback is still on the stack. cancel immediately ends the gesture with onEnd('cancel'), and release returns false even though the move succeeded. The interruption option is intended to let admission stop the write before it happens.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts",
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "design",
+   "cause": "cancellation remains enabled across the write and its post-commit events",
+   "confidence": "sure",
+   "recurs": "D145",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D171",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D76",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D196",
+      "sightings": [
+       57
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "A gesture reports cancellation after its store change has committed when that change's event delivery loops",
+   "where": "src/gesture.ts:227 (Gesture.release)",
+   "severity": "low",
+   "scenario": "A gesture uses store.transact as its undo wrapper and its commit patches placement. Two store listeners repeatedly respond to placement changes until the store throws event-loop. The transaction and listener changes already stand, but release invokes onEnd('cancel'). The gesture should finish as committed while preserving the delivery error.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "function",
+   "cause": "post-commit delivery failure treated as rollback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D172",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D77",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D198",
+      "sightings": [
+       58
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "A gesture can announce a commit while its enclosing store transaction is still open",
+   "where": "src/gesture.ts:246 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A host calls `release()` inside `store.transact` to group a placement edit with another store change. The gesture's undo wrapper joins the open transaction. `release()` calls `onEnd('commit')` while the edit is still provisional, so the host can announce success or perform another action on that signal. If the enclosing callback then throws, the placement is rolled back but the gesture has already ended as a commit. The completion signal must account for the outer transaction's outcome.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "design",
+   "cause": "nested transaction return treated as final commit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D173",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D83",
+     "sightings": [
+      1,
+      3,
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Optional trace formatting can prevent a valid gesture target from arming",
+   "where": "src/gesture.ts:291 (Gesture.trace)",
+   "severity": "low",
+   "scenario": "A host implements a gesture that selects a saved preset's node map and offers the map produced by fromDockview, which uses a null prototype. With the default show function, String(target) throws because the map has no primitive conversion methods. Even with dnd tracing disabled, offer throws and never arms the target. The target should remain usable with the default diagnostic options.",
+   "size": "function",
+   "cause": "eager trace formatting assumes every target can be stringified",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D174",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D85",
+     "sightings": [
+      2,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "Interruptible commits can report cancellation after the store has already committed",
+   "where": "src/gesture.ts:260 (Gesture.cancel)",
+   "severity": "medium",
+   "scenario": "A host enables interruptibleCommit so its synchronous admission check can cancel, then uses store.moveNode as the last step in commit. A node.moved listener closes the gesture's surface and calls cancel. The event runs after the move commits but before moveNode returns, so release reports false and onEnd receives 'cancel' despite the pane moving. The option describes cancellation before writes and provides no way for the host to seal admission before calling the store.",
+   "size": "design",
+   "cause": "interruptibility stays enabled through synchronous post-commit delivery",
+   "confidence": "sure",
+   "recurs": "D76",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D175",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D86",
+     "sightings": [
+      2,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A synchronous arm notification failure interrupts an already-published offer",
+   "where": "src/gesture.ts:158 (Gesture.announceArm)",
+   "severity": "low",
+   "scenario": "A host supplies an accessibility announcer through onArm and its synchronous call fails, for example because the live region was just detached and its adapter throws. offer has already stored and published the target and set reportedArm, but it now throws to the pointer handler. Reoffering the same target does not retry or report the failure. The same announcer declared async only logs its rejection and allows offer to finish, even though the gesture state and notification failure are the same.",
+   "size": "function",
+   "cause": "rejection handler does not cover synchronous throws",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D176",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D90",
+     "sightings": [
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Element-frame DOM reads live outside the adapter boundary",
+   "where": "src/element-frame.ts:96 (elementFrame)",
+   "severity": "medium",
+   "scenario": "The drag controller measures a registered target and this module reads its bounding client rect, client dimensions, scroll and computed styles directly. The audit's core boundary places these reads under src/react/ or in a *-dom.ts adapter. The same file reads DOM bounds in screenBox and walks computed styles in holdingAncestors.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/react/workspace-measure.ts",
+    "src/react/focus/placement-scroll.ts",
+    "src/react/dnd/overlayMount.ts",
+    "src/react/element-frame.test.ts",
+    "src/index.ts",
+    "src/container-host/dom.ts",
+    "src/view-dom.ts",
+    "src/element-frame-dom.ts",
+    "src/react/container/flow.tsx",
+    "src/clip-box.ts",
+    "src/react/AffordanceHandle.tsx",
+    "src/react/RevealHandle.tsx",
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/react/focus/useFlowGeometry.ts",
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/view-dom.test.ts",
+    "src/react/stories/ExoticBoard.stories.tsx",
+    "src/react/stories/Grid.stories.tsx",
+    "src/react/stories/map-insets.tsx"
+   ],
+   "size": "design",
+   "cause": "DOM adapter lives at a core path",
+   "confidence": "sure",
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   },
+   "carried": {
+    "area": "core.part1_1",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D76",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D92",
+     "sightings": [],
+     "from": {
+      "area": "core.part1_1",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D50",
+      "sightings": [
+       1
+      ],
+      "from": {
+       "area": "core.containers",
+       "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+       "id": "D85",
+       "sightings": [
+        36,
+        37,
+        38,
+        39,
+        40
+       ]
+      }
+     }
+    }
+   },
+   "firstOccasion": 6
+  },
+  {
+   "id": "D138",
+   "claim": "Rotated scrollports get the wrong client bounds",
+   "where": "src/element-frame.ts:82 (clientBox)",
+   "severity": "medium",
+   "scenario": "Rotate a 200-by-100 border box 90 degrees clockwise and give it a 20px left border only. The client bounds should span all 100 screen pixels across and begin 20px below the top. clientBox instead applies clientLeft as a horizontal inset and shrinks the horizontal extent. DragController uses this rectangle to clip drop targets, so it can discard an exposed part of a target.",
+   "fix": [
+    "src/react/element-frame.test.ts"
+   ],
+   "size": "function",
+   "cause": "client bounds discard the affine transform",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_1",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D77",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D93",
+     "sightings": [],
+     "from": {
+      "area": "core.part1_1",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D51",
+      "sightings": [],
+      "from": {
+       "area": "core.containers",
+       "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+       "id": "D86",
+       "sightings": [
+        36,
+        37,
+        38,
+        39,
+        40
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A wrapped inline inside a 45-degree rotated frame gets inflated layout bounds",
+   "where": "src/element-frame.ts:175 (elementFrame.rectOf)",
+   "severity": "low",
+   "scenario": "Measure an inline label that wraps across lines inside a rotated container. At 45 degrees, fragmentBoxSize cannot recover each fragment's aspect from its square screen bounds. The fallback inverse-transforms those bounding squares, making each fragment roughly the sum of its original width and height on both layout axes. A line of text therefore gains a large fictitious height in the measured layout rectangle.",
+   "size": "design",
+   "cause": "inverse transform applied to flattened fragment bounds",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_1",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D78",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_2",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D94",
+     "sightings": [],
+     "from": {
+      "area": "core.part1_1",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D57",
+      "sightings": [],
+      "from": {
+       "area": "core.containers",
+       "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+       "id": "D92",
+       "sightings": [
+        38,
+        40
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "A standalone machine can recurse through entry hooks until the stack overflows",
+   "where": "src/fsm.ts:202 (Machine.deliver)",
+   "severity": "medium",
+   "scenario": "Give a standalone machine an entry hook that automatically advances to the next state, as in the nested entry-hook test, and give two states hooks that advance back to each other. Each hook immediately nests another delivery before drain runs. The stack overflow is caught as an entry-hook failure and the original send can return true instead of stopping the response chain with event-loop.",
+   "fix": [
+    "src/fsm.ts"
+   ],
+   "size": "design",
+   "cause": "entry hooks run recursively outside the response limit",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A machine retains unsubscribed listeners after its last transition",
+   "where": "src/fsm.ts:173 (Machine.accept)",
+   "severity": "medium",
+   "scenario": "A component subscribes to a long-lived node's lifecycle machine, the node transitions to visible, and the component unsubscribes on unmount. If the node remains visible, latest still holds the transition's snapshot of subscriber closures indefinitely, keeping their captured component data reachable.",
+   "fix": [
+    "src/fsm.ts"
+   ],
+   "size": "function",
+   "cause": "the stale-hook marker retains the full delivery snapshot",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "A failed gesture or history restore can be mistaken for a committed store write",
+   "where": "src/errors.ts:88 (changeStands)",
+   "severity": "medium",
+   "scenario": "A public Gesture commit or a HistoryController undo restore first sends an event to a standalone Machine, then intends to write to the store. If that machine's subscribers loop, send throws event-loop before the store write. changeStands accepts the standalone machine's error as proof of a committed store write, so the gesture reports commit or history advances its cursor despite the write never running.",
+   "fix": [
+    "src/store/transaction.ts",
+    "src/fsm.ts",
+    "src/gesture.ts"
+   ],
+   "size": "design",
+   "cause": "event-loop code substitutes for proof of store commit",
+   "confidence": "sure",
+   "recurs": "D80",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "SVG viewBox alignment shifts the reported border-box origin",
+   "where": "src/element-frame.ts:125 (elementFrame.within)",
+   "severity": "medium",
+   "scenario": "A 200×100 SVG with viewBox=\"0 0 100 100\" centers its drawing with 50px of space on either side. At the physical left border, within returns x = -50 and origin points 50px into the SVG. Callers such as nearOwnEdge use within to find the outer band of the actual box, so that band shifts to the right. The viewBox transform belongs in the content conversion, while within and origin describe the border.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "the SVG content transform is reused for the border box",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "An ID-only drag session can miss the mouse button release in a chord",
+   "where": "src/gesture-dom.ts:341 (startPointerSession)",
+   "severity": "medium",
+   "scenario": "Start a custom drag with DragController.tryBegin(sourceId, { pointerId: e.pointerId }), as the controller's comment recommends. While holding the primary button, press the secondary button and release primary without moving. On the mouseup-only chord path covered by the session tests, no handler sees that release because the press omitted pointerType. Releasing the secondary button later cancels the drag instead of dropping on primary release.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "mouseup fallback requires optional pointer type metadata",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "Reparenting a captured element can hide genuine pointer capture loss",
+   "where": "src/gesture-dom.ts:308 (startPointerSession.onLostCapture)",
+   "severity": "low",
+   "scenario": "Capture to a grip and move it to another parent with appendChild during the drag. If the browser reports the removed grip's capture loss on the document after the grip is connected again, hasPointerCapture is false but the target check rejects the document because the grip is connected. The session continues under the default cancel-on-loss option.",
+   "fix": [
+    "src/gesture-dom.ts"
+   ],
+   "size": "line",
+   "cause": "current connectivity is used to infer the previous capture target",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "Native modal drop targets inherit clipping from ancestors that they escape in the browser",
+   "where": "src/element-frame.ts:252 (holdingAncestors)",
+   "severity": "medium",
+   "scenario": "Open a native dialog with showModal() inside a small overflow:hidden wrapper and put a drop target in the dialog outside the wrapper's visible rectangle. The dialog is in the top layer, but the ancestor walk treats the wrapper as still clipping and pointInVisibleBox rejects the visible drop target.",
+   "size": "function",
+   "cause": "no top-layer boundary in the ancestor walk",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A lost button with an unspecified pointer ID leaves the pointer session active",
+   "where": "src/gesture-dom.ts:294 (startPointerSession onMove)",
+   "severity": "medium",
+   "scenario": "Start a session with the supported press shape { pointerType: 'mouse' }. Release the mouse outside the window where its up cannot be observed, then move back into the window with no buttons held. The move matches the session but skips button-loss detection, continuing a drag that should have canceled and torn down.",
+   "size": "function",
+   "cause": "button-loss detection gated on a supplied pointer ID",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "A release callback remains attached while its owner is being told of the release",
+   "where": "src/gesture-dom.ts:262 (startPointerSession settle)",
+   "severity": "low",
+   "scenario": "Use the documented release callback to synchronously forward a pointermove or pointerup to the window. The session's window handlers are still attached until the callback returns, despite the teardown-before-callback contract. The released session processes the forwarded event and can tear down from that nested event instead.",
+   "size": "function",
+   "cause": "final listener cleanup deferred until after notification",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "The undo label callback can invalidate the release permission after it was checked and before the commit",
+   "where": "src/gesture.ts:216 (Gesture.release prepare)",
+   "severity": "medium",
+   "scenario": "A custom drag has permits read a store lock and its undo.label callback calls into the host, which takes that lock during release. The lock change leaves Gesture.current untouched. prepare retains the earlier permission result and invokes commit after the lock is taken, even if the label is undefined and the commit relies on Gesture's release check. With a label, the same gap exists on the second prepare inside transact.",
+   "size": "function",
+   "cause": "permission validation precedes the final host callback",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "Two feedback subscribers can exhaust memory before the machine loop guard runs",
+   "where": "src/fsm.ts:214 (Machine.drain)",
+   "severity": "medium",
+   "scenario": "Two independent subscribers each respond to every visibility transition by toggling a standalone machine. Each delivered transition queues two more. The guard only checks the length of each response chain, so the queue reaches millions of entries long before any chain reaches 1,000. The UI can hang or run out of memory before event-loop is raised. A single subscriber issuing a finite batch, which the existing test permits, does not require this multiplying feedback to run unchecked.",
+   "size": "design",
+   "cause": "breadth-first delivery caps response depth but leaves expanding queues unbounded",
+   "confidence": "sure",
+   "recurs": "D79",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "A scrolling document root counts the page scroll twice",
+   "where": "src/element-frame.ts:121 (elementFrame)",
+   "severity": "medium",
+   "scenario": "In a standards-mode page scrolled down 200px, measure `document.documentElement` with the exported helper. Its border box already moved from viewport y=0 to y=-200, and its scrollTop is 200. A point at viewport y=10 maps to roughly y=410 in `toLayout` instead of y=210. The inverse mapping draws a document placement one scroll offset too high. The root's scroll is viewport scroll and has already moved the measured root box.",
+   "size": "function",
+   "cause": "viewport scroll treated as an independent element scroll",
+   "confidence": "likely",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "An interruptible release can admit a target that has been disarmed",
+   "where": "src/gesture.ts:231 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "Release an armed target A. During the interruptible commit's final checks, a synchronous host callback invalidates the preview with `offer(null)`, or offers B. Both calls are allowed and publish their result. The commit then calls `admit()`, which answers true because the generation is still active. A is written even though the current state says no target or B would be acted on. Admission must verify the offer being committed or prevent replacement once that offer is selected.",
+   "size": "function",
+   "cause": "admission checks the generation but ignores the selected offer",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3070,5 +5206,33 @@
   "after": 58,
   "lines": 1359
  },
- "lines": 1343
+ "lines": 1343,
+ "reviewAt": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+ "fixMoves": [
+  {
+   "run": 475,
+   "after": 5,
+   "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "to": "97f073a0a872bc88e5624ec7537a9f5f4609a0ec",
+   "changed": true
+  },
+  {
+   "run": 476,
+   "after": 5,
+   "from": "97f073a0a872bc88e5624ec7537a9f5f4609a0ec",
+   "to": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D80",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "97f073a0a872bc88e5624ec7537a9f5f4609a0ec",
+   "to": "97f073a0a872bc88e5624ec7537a9f5f4609a0ec",
+   "changed": false
+  }
+ ]
 }
