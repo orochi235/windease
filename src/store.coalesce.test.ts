@@ -38,24 +38,6 @@ describe('Store — autoUnsplit', () => {
     expect(s.getNode(g)).toBeUndefined();
   });
 
-  it.each(['destroy', 'dragOut', 'arrange'] as const)('unsplits with %s suspended', (axis) => {
-    const { s, r, g, a, b } = seeded();
-    s.setLock(axis === 'arrange' ? r : g, { [axis]: true });
-    s.withLocksSuspended(() => s.unregisterNode(a));
-    expect(order(s, r)).toEqual([b]);
-    expect(s.getNode(g)).toBeUndefined();
-  });
-
-  it('prunes an empty locked group when locks are suspended', () => {
-    const { s, r, g, a, b } = seeded(false);
-    s.unregisterNode(a);
-    s.setAutoPrune(g, true);
-    s.setLock(g, { destroy: true });
-    s.withLocksSuspended(() => s.moveNode(b, r));
-    expect(order(s, r)).toEqual([b]);
-    expect(s.getNode(g)).toBeUndefined();
-  });
-
   it('leaves the group alone while two children remain', () => {
     const { s, r, g } = seeded();
     expect(order(s, r)).toEqual([g]);

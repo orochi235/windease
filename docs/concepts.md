@@ -284,7 +284,8 @@ methods:
 - `setAllowsPinning` — container policy flag; opts out of the pin invariant.
 - `setLock(id, input)` / `getLock(id)` / `isLocked(id, axis)` —
   read/write `node.lock`.
-- `withLocksSuspended(fn)` — runs `fn` with every lock guard bypassed.
+- `withLocksSuspended(fn)` — runs `fn` with every lock guard bypassed. Automatic
+  prune and unsplit still respect the locks on the group and its parent.
 - `setPinned(id, at?)` / `unpin(id)` / `getPinnedIndex(id)` — hold or
   release a `childOrder` index.
 - `setContainerState` / `getContainerState` — persist strategy state (e.g.

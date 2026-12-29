@@ -1,7 +1,5 @@
 import { claimStrategySize, rebaseFloatSizeRecord } from './layout/float-size-record.js';
 import type { Node, NodeId } from './node.js';
-import { coreOf, type StoreCore } from './store/core.js';
-import { coalescenceLocked } from './store/locks.js';
 import { captureRow } from './store/replace-slot.js';
 import { ProjectedView, type StoreView } from './store/view.js';
 import { floatContext, floatSlotIn } from './tear.js';
@@ -15,7 +13,6 @@ export interface DepartureReplacement {
 
 /** Find the auto-prune chain and the child lifted by an unsplit. */
 export function departureNodes(view: StoreView, source: NodeId, destination?: NodeId) {
-  const core = coreOf(view.store);
   const removed = new Set<NodeId>([source]);
   let parentId = view.getNode(source)?.membership?.parentId;
   let replacement: ReturnType<typeof promotionNodes>;
@@ -25,7 +22,7 @@ export function departureNodes(view: StoreView, source: NodeId, destination?: No
       !group?.container ||
       (!group.container.autoPrune && !group.container.autoUnsplit) ||
       !group.membership ||
-      coalescenceLocked(core, group)
+      group.lock?.destroy
     )
       break;
     // A second remaining child rules out both forms of coalescence.
@@ -46,7 +43,7 @@ export function departureNodes(view: StoreView, source: NodeId, destination?: No
       continue;
     }
     if (soleChild !== undefined) {
-      replacement = promotionNodes(core, view, group, view.getNode(soleChild));
+      replacement = promotionNodes(view, group, view.getNode(soleChild));
     }
     break;
   }
@@ -55,13 +52,13 @@ export function departureNodes(view: StoreView, source: NodeId, destination?: No
     // The promoted arrival is the only child after the source's final
     // pruned wrapper disappears from this destination.
     if (group?.container?.childOrder.every((id) => removed.has(id))) {
-      replacement = promotionNodes(core, view, group, view.getNode(source));
+      replacement = promotionNodes(view, group, view.getNode(source));
     }
   }
   return { removed, replacement };
 }
 
-function promotionNodes(core: StoreCore, view: StoreView, group: Node, survivor: Node | undefined) {
+function promotionNodes(view: StoreView, group: Node, survivor: Node | undefined) {
   const parentId = group.membership?.parentId;
   const grandparent = parentId === undefined ? undefined : view.getNode(parentId);
   if (
@@ -69,9 +66,11 @@ function promotionNodes(core: StoreCore, view: StoreView, group: Node, survivor:
     view.stateOf(survivor.lifecycle) === 'destroyed' ||
     !group.membership ||
     !group.container?.autoUnsplit ||
+    group.lock?.destroy ||
+    group.lock?.dragOut ||
     !grandparent?.container ||
     grandparent.lifecycle.state === 'destroyed' ||
-    coalescenceLocked(core, group, grandparent)
+    grandparent.lock?.arrange
   )
     return undefined;
   return {
