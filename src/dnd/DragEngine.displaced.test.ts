@@ -159,6 +159,23 @@ it('leaves out the part of a displaced target something inside its container cli
   engine.cancel();
 });
 
+it.each([false, true])('uses the latest bounds layer for a target (displaced: %s)', (displaced) => {
+  const { engine, hoverAt } = scene();
+  const y = displaced ? 80 : 0;
+  engine.addDropTarget(OUTER, { bounds: () => null, ...(displaced ? pushing(y) : {}) });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, y, 100, 50),
+    frame: () => box(0, y, 100, 50),
+    clips: () => [],
+  });
+  const remove = engine.addDropTarget(MIDDLE, { bounds: () => null });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 25)).toBeUndefined();
+  remove();
+  expect(hoverAt(50, 25)).toBe(MIDDLE);
+  engine.cancel();
+});
+
 it('asks which displaced target is on top where it is drawn', () => {
   const topmost = vi.fn((_ids: readonly NodeId[], { y }: { y: number }) =>
     y === 140 ? MIDDLE : undefined,

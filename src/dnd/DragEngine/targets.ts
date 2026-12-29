@@ -96,6 +96,11 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
   const merged: Record<string, unknown> = {};
   let cedesWithResolver = false;
   for (const layer of layers) {
+    // A bounds registration owns the geometry of its box.
+    if (layer.bounds) {
+      delete merged.frame;
+      delete merged.clips;
+    }
     // Where a drop lands is one question with two forms of answer; a layer
     // that gives either replaces both.
     if (layer.getInsertionIndex || layer.getDropIntent) {

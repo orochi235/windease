@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Replacing a drop target’s bounds also replaces its inherited frame and clips.
+
 - Auto-scroll follows the scrolling box when its drop target stays fixed or disappears from the resting layout.
 
 - Displaced drop targets that supply clips without a frame remain hittable within their bounds.
