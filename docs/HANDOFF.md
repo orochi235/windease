@@ -5,6 +5,29 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
+## Dependency upgrade, red nightly e2e, and stalled fix runs (2026-12-29)
+
+Mike, 2026-12-28 evening: "upgrade our deps and fix e2e", then "Push branch, test first", then "can we also land all the
+outstanding skulkr fixes?" All of it is done once `git merge-base --is-ancestor deps-and-e2e origin/main` succeeds.
+
+- **Engines.** Run 52443381762 passed all three at 5ff264a5, before this branch took in the fix runs. The nightly on `main` is the
+  first to test both together: `gh run list --workflow e2e-engines.yml`.
+- **A held handle froze in WebKit, fixed in the library.** A press on selected text makes WebKit drag the selection, and pointer events
+  stop. `holdNativeDrag` refuses `dragstart` and `selectstart` across the page while a built-in handle is held. A seam an app draws
+  itself with `startPointerSession` has no such guard.
+- **Linux WebKit runs here** in the `mcr.microsoft.com/playwright` image (arm64), against Ladle on this Mac. Copy `e2e/` in rather than
+  mounting it, since a mount served a cut-off file. A Ladle left running can serve old code: start a new one after an edit.
+- `resting-pointer.spec.ts:108` was flaky in WebKit in run 52435353663. Cause unread.
+- **jsdom is held at 30**, the one dependency not on its latest; the entry in `TODO.md` says why.
+- On a Mac, WebKit fails five tests that GitHub's Linux passes: `grid-sticky:26`, `pages:226`, `strip-oversize:11`,
+  `strip-seam-reach:99`, `strip-sticky:33`.
+- **Fix runs 407, 470 and 480 landed.** 407 left `react.focus_1` D20, D25, D27, D28 and D31 open. 470 judges a shaded window by the
+  desktop's own page rather than its icons' page; no test covers a pager inside the icon layer.
+- **Leftovers, not deleted:** the worktrees `~/src/windease-land-{407,470,480}`, three `batch-2026-12-2*` worktrees of the failed
+  landings, and the branches of runs 467, 485 and 487, which skulkr records as landed.
+- `skulkr fix land` with several areas starts one process each. For areas that share a branch, one lands them all and the others
+  exit 1 with "another skulkr scour is working on"; read the winner's log.
+
 ## Strip gaps, hover resampling, and app workarounds (2026-12-24)
 
 Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app audit, and hover resampling), then "yes" to

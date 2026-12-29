@@ -83,7 +83,7 @@ test('a window dragged past an edge stops there and moves nothing else', async (
     { by: { x: -90, y: 0 }, at: { x: desk.x, y: tray.y } },
     { by: { x: 0, y: 150 }, at: { x: desk.x, y: desk.y + desk.h - tray.h } },
     { by: { x: 150, y: 0 }, at: { x: desk.x + desk.w - tray.w, y: desk.y + desk.h - tray.h } },
-    { by: { x: 0, y: -450 }, at: { x: desk.x + desk.w - tray.w, y: desk.y } },
+    { by: { x: 0, y: -360 }, at: { x: desk.x + desk.w - tray.w, y: desk.y } },
   ];
   for (const { by, at } of drags) {
     const from = centerOf(await settledBox(window('tray').locator('.desktop-window__bar')));

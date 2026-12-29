@@ -1,4 +1,5 @@
-import { type CSSProperties, useCallback, useContext, useSyncExternalStore } from 'react';
+import { type CSSProperties, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
+import type { DragController } from '../../dnd/DragController.js';
 import { SPLIT_PREVIEW, type SplitPreviewMode } from '../../dnd/dropIntent.js';
 import { elementFrame } from '../../element-frame.js';
 import type { DragState, HostPreview, NodeId, Rect, Store } from '../../index.js';
@@ -60,6 +61,11 @@ const NOTHING: DropPreviewState = {
  * preset previews exactly as one aimed at a `<Container>` does. A split is drawn
  * in the mode of the container that resolved it. `ownMode` answers only for a
  * target that states none, as one registered through `useDropTarget`.
+ *
+ * One object for as long as the hover, its trial, and the split it would make
+ * stand. The host converts the cursor again for each new `preview`, so one made
+ * per render would lay out after every commit that finds the box moved, and a box
+ * an animation carries moves between commits.
  */
 export function useDropPreview(parentId: NodeId, ownMode: SplitPreviewMode): DropPreviewState {
   const controller = useContext(DragContext);
@@ -80,8 +86,36 @@ export function useDropPreview(parentId: NodeId, ownMode: SplitPreviewMode): Dro
     () => (watching ? coreOf(store).version : 0),
     () => 0,
   );
-  if (!hover || !dragState || role === undefined) return NOTHING;
+  const outcome = role === undefined ? undefined : controller?.previewOutcome;
+  // The controller wraps the trial afresh on each read, so it is told apart by what it holds.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `outcome` stands while its reader and version do.
+  return useMemo(
+    () =>
+      hover && dragState && role !== undefined
+        ? previewState(controller, dragState, hover, role, ownMode, outcome)
+        : NOTHING,
+    [
+      controller,
+      controller?.splitWrapperId,
+      controller?.splitConfig,
+      dragState,
+      hover,
+      role,
+      ownMode,
+      outcome?.reader,
+      outcome?.version,
+    ],
+  );
+}
 
+function previewState(
+  controller: DragController | null,
+  dragState: DragState,
+  hover: NonNullable<DragState['hover']>,
+  role: NonNullable<ReturnType<typeof roleIn>>,
+  ownMode: SplitPreviewMode,
+  trial: DragController['previewOutcome'],
+): DropPreviewState {
   const intent = hover.intent?.kind === 'split' ? hover.intent : null;
   const asked = intent?.[SPLIT_PREVIEW];
   if (asked === 'none') return NOTHING;
@@ -99,7 +133,7 @@ export function useDropPreview(parentId: NodeId, ownMode: SplitPreviewMode): Dro
   const previewLayout = hover.intent?.kind !== 'stack' && (split === null || laidOut);
   // The cached trial keeps its reader while the plan holds, so the host can tell it is unchanged.
   const drawsSplit = split !== null && mode !== 'none';
-  const outcome = previewLayout || drawsSplit ? controller?.previewOutcome : undefined;
+  const outcome = previewLayout || drawsSplit ? trial : undefined;
   if (role === 'between') {
     return previewLayout && outcome
       ? {

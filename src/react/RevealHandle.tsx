@@ -19,7 +19,7 @@ import {
 import { type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { type Store, whenTransactionSettles } from '../store/index.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
-import { preventNativeDrag } from './dnd/nativeDrag.js';
+import { holdNativeDrag, preventNativeDrag } from './dnd/nativeDrag.js';
 import { type PressBinding, sameBinding } from './press-binding.js';
 import { revealAndFocus } from './reveal-focus.js';
 import { useGesture } from './useGesture.js';
@@ -64,6 +64,8 @@ export function RevealHandle({
   const last = useRef<ScreenPoint | null>(null);
   const press = useRef<{
     session: PointerSession;
+    /** Lets the browser drag and select text again. */
+    allowNativeDrag: () => void;
     binding: PressBinding;
     target: HTMLButtonElement;
   } | null>(null);
@@ -140,6 +142,7 @@ export function RevealHandle({
       if (!held) return;
       press.current = null;
       held.session.end();
+      held.allowNativeDrag();
       try {
         endGesture(commit, reason);
       } finally {
@@ -164,6 +167,7 @@ export function RevealHandle({
   useLayoutEffect(
     () => () => {
       press.current?.session.end();
+      press.current?.allowNativeDrag();
       press.current = null;
       if (active.current) {
         active.current = false;
@@ -194,6 +198,7 @@ export function RevealHandle({
       });
       press.current = {
         session,
+        allowNativeDrag: holdNativeDrag(e.currentTarget),
         binding,
         target: e.currentTarget,
       };

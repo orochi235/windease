@@ -122,8 +122,15 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 ## Maintenance
 
 - **(P3) [waiting] typedoc runs from a pinned `npx` install carrying TypeScript 6.0.3** (`docs:api`),
-  because it needs the compiler API TypeScript 7 dropped. Still capped at 6.0.x in 0.28.20 (2026-12-14).
+  because it needs the compiler API TypeScript 7 dropped. Still capped at 6.0.x in 0.28.20 (2026-12-28).
   Closes when `docs:api` runs typedoc from a devDependency.
 - **(P3) [waiting] `scripts/strip-ladle-tsx.sh` (run from `prepare`) strips raw `.tsx` from Ladle's
-  typings**, which fail typecheck under TS 7. 5.1.1 is still the latest (2026-12-14).
+  typings**, which fail typecheck under TS 7. 5.1.1 is still the latest (2026-12-28).
   Closes when a Ladle release ships only `.d.ts` there and the script is deleted.
+- **(P3) jsdom is held at 30.** jsdom 31 answers `getComputedStyle` with empty values for an element outside
+  the document, as browsers do, and 60 unit tests measure one, 42 of them in `src/react/view-dom.test.ts`.
+  A few others expect the old spelling of a style (`0 0`, now `0px 0px`). `src/react/stylesheet-watch.test.ts`
+  hears one report too many, cause unread. Closes when those tests attach what they measure and jsdom is current.
+- **(P3) [waiting] `overrides` forces Ladle's `koa` to 3.x**, since 2.x has no fix for GHSA-hmmp-q352-cg4j
+  and Ladle 5.1.1 still asks for 2.x (2026-12-28). Closes when a Ladle release asks for 3.3.1 or later
+  and the override is deleted.

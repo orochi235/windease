@@ -19,8 +19,7 @@ export type CardKind = 'land' | 'unit' | 'artifact' | 'enchantment' | 'aura' | '
 
 /** Most lines are flavor; some assume their card stays in play or can fight. */
 export type RuleLine =
-  | string
-  | { text: string; requires: 'permanent' | 'unit' | 'tappable' | 'spell' };
+  string | { text: string; requires: 'permanent' | 'unit' | 'tappable' | 'spell' };
 
 export const permanentRule = (text: string): RuleLine => ({ text, requires: 'permanent' });
 export const unitRule = (text: string): RuleLine => ({ text, requires: 'unit' });

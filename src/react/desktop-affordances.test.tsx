@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { type ReactNode, Suspense, startTransition, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, desktopStrategy, Store } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { AffordanceLayer } from './affordances.js';
@@ -63,6 +63,28 @@ const placementOf = (store: Store, id: string) =>
   store.getNode(asNodeId(id))?.membership?.placement ?? {};
 
 describe('desktop affordances in <Container>', () => {
+  it.each([
+    ['release', (el: HTMLElement) => fireEvent.pointerUp(el, { pointerId: 1 })],
+    ['escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+  ])(
+    'keeps the browser from dragging or selecting text under a held title bar, until %s',
+    (_end, end) => {
+      const { hit } = renderDesktop({ drag: true });
+      const text = document.body.appendChild(document.createElement('p'));
+      onTestFinished(() => text.remove());
+      // A selection's own drag starts on the selected element, never on the handle.
+      const starts = (type: string) =>
+        text.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      const bar = hit('desktop:drag:a');
+      fireEvent.pointerDown(bar, { pointerId: 1, clientX: 5, clientY: 5 });
+      expect(starts('dragstart')).toBe(false);
+      expect(starts('selectstart')).toBe(false);
+      end(bar);
+      expect(starts('dragstart')).toBe(true);
+      expect(starts('selectstart')).toBe(true);
+    },
+  );
+
   it('controls the windows an overlay draws in place of chrome', () => {
     const { store, hit } = renderDesktop(
       { drag: true, controls: ['close'] },

@@ -52,6 +52,12 @@ section below.
 
 ### Fixed
 
+- Holding a drag over a container that a CSS animation is moving no longer crashes the page with React's
+  "Maximum update depth exceeded" in a browser that advances the animation between two commits, as WebKit
+  does on Linux. Each render made a new drop preview, so the container laid out again after every commit.
+- Dragging a window, seam or hidden pane's handle no longer freezes partway in Safari when the text under it is
+  selected. Safari dragged the selection instead and stopped reporting the pointer. A held handle no longer
+  selects the page's text either, which is how that selection usually came about.
 - React presets unmounted by a transaction-begin listener clean up their restored nodes.
 
 - In-place snapshot restore handles roots added or removed by departure hooks during teardown.
