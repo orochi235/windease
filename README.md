@@ -3116,6 +3116,11 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+### Golden Layout tab selection
+
+Set `activeItemIndex` only on a stack in a `GoldenItem`. Put each selection
+on the stack that owns the tabs.
+
 ### React drop resolver points
 
 `useDropTarget` passes a `ScreenPoint` to its drop intent and insertion-index

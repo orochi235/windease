@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Golden Layout tab selection is typed on stacks. See [Golden Layout tab selection](README.md#golden-layout-tab-selection).
+
 - Configuration diagnostics catch misspelled inherited getters and ignore built-in object properties unless the config supplies a value.
 
 - Zooming from a shade preserves the original content height for drag restore, and unzooming uses the current intrinsic width.

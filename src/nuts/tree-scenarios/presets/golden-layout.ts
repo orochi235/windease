@@ -12,7 +12,6 @@ interface GoldenItemFields {
   id?: string;
   title?: string;
   componentType?: string;
-  activeItemIndex?: number;
   minSize?: string;
 }
 
@@ -21,7 +20,7 @@ type GoldenComponent = GoldenItemFields & { type: 'component' };
 /** A Golden Layout v2 item, including v1 numeric sizes. Stacks contain component tabs. */
 export type GoldenItem =
   | GoldenComponent
-  | (GoldenItemFields & { type: 'stack'; content?: GoldenComponent[] })
+  | (GoldenItemFields & { type: 'stack'; activeItemIndex?: number; content?: GoldenComponent[] })
   | (GoldenItemFields & { type: 'row' | 'column'; content?: GoldenItem[] });
 
 export interface GoldenConfig {

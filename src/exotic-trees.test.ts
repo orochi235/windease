@@ -29,6 +29,7 @@ import {
   fromI3Layout,
   GOLDEN_PRESET,
   GOLDEN_V1_PRESET,
+  type GoldenItem,
   I3_PRESET,
   type I3Node,
   LAPTOP,
@@ -692,6 +693,22 @@ describe('tree layout inputs', () => {
 });
 
 describe('Golden Layout configs', () => {
+  it('allows activeItemIndex only on stacks', () => {
+    const stack: GoldenItem = { type: 'stack', activeItemIndex: 0 };
+    // @ts-expect-error Only stacks select a tab.
+    const component: GoldenItem = { type: 'component', activeItemIndex: 0 };
+    // @ts-expect-error Only stacks select a tab.
+    const row: GoldenItem = { type: 'row', activeItemIndex: 0 };
+    // @ts-expect-error Only stacks select a tab.
+    const column: GoldenItem = { type: 'column', activeItemIndex: 0 };
+    expect([stack, component, row, column].map(({ type }) => type)).toEqual([
+      'stack',
+      'component',
+      'row',
+      'column',
+    ]);
+  });
+
   it('rejects a nested split in a stack received from saved JSON', () => {
     const invalid = JSON.parse(
       '{"root":{"type":"stack","id":"tools","content":[{"type":"row","content":[{"type":"component","title":"Log"}]}]}}',
