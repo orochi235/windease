@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- An inline reorder handle keeps its touch styling when moved between wrappers.
+
 - Defining a custom element no longer refreshes a grip that has stopped rendering it.
 
 - Reorder grips update their touch styling after descendant, shadow content, and stylesheet text changes.

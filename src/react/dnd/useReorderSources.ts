@@ -81,7 +81,7 @@ function ownHandle(target: Element, wrapper: Element): boolean {
   );
 }
 
-const gripPolicyOwners = new WeakMap<Element, Element>();
+const gripPolicyOwners = new WeakMap<Element, () => void>();
 const GRIP_POLICY = 'data-windease-grip-policy';
 const INLINE_GRIP = 'data-windease-inline-grip';
 const CONTENTS_GRIP = 'data-windease-contents-grip';
@@ -418,10 +418,8 @@ function bindHandlePolicy(
   if (!source) return;
   const marked = new Map<Element, GripStyles>();
   const unmark = (handle: Element, bound: GripStyles) => {
-    if (gripPolicyOwners.get(handle) === source) {
-      handle.removeAttribute(GRIP_POLICY);
-      gripPolicyOwners.delete(handle);
-    }
+    handle.removeAttribute(GRIP_POLICY);
+    gripPolicyOwners.delete(handle);
     bound.release();
     marked.delete(handle);
   };
@@ -466,13 +464,12 @@ function bindHandlePolicy(
       const bound = marked.get(handle);
       const root = handle.getRootNode();
       if (bound?.root === root) continue;
-      bound?.release();
-      gripPolicyOwners.set(handle, source);
+      gripPolicyOwners.get(handle)?.();
       handle.setAttribute(GRIP_POLICY, policy);
-      marked.set(
-        handle,
-        policy === 'claim' ? { root, release: bindGripDisplay(handle) } : retainGripStyles(handle),
-      );
+      const styles =
+        policy === 'claim' ? { root, release: bindGripDisplay(handle) } : retainGripStyles(handle);
+      marked.set(handle, styles);
+      gripPolicyOwners.set(handle, () => unmark(handle, styles));
     }
     for (const [handle, bound] of marked) {
       if (!next.has(handle)) unmark(handle, bound);
