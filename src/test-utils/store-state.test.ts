@@ -146,7 +146,7 @@ describe('captureStoreState', () => {
     const store = build();
     store.updateContainerConfig(Z, { inner: Object.assign(Object.create(null), { cols: 2 }) });
     const zone = captureStoreState(store).nodes.find(({ id }) => id === Z);
-    const { config } = zone?.container as { config: { inner: object } };
+    const { config } = zone!.container as { config: { inner: object } };
     expect(Object.getPrototypeOf(config.inner)).toBeNull();
     expect('constructor' in config.inner).toBe(false);
   });

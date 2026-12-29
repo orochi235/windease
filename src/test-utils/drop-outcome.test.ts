@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ContainerHost } from '../container-host/index.js';
 import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
