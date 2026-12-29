@@ -15,7 +15,7 @@ import {
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
 import { layerBaseline } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
-import { withPreviewItem } from '../preview-items.js';
+import { withPreviewHidden, withPreviewItem } from '../preview-items.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DESKTOP_DRAG_PREFIX,
@@ -57,11 +57,8 @@ export function desktopGeometry<TInner>(
   const arrival =
     preview?.insertItem && !preview.split && !resident.some(({ id }) => id === preview.insertId);
   const items = arrival ? withPreviewItem(resident, preview) : resident;
-  const at = arrival ? items.findIndex(({ id }) => id === preview.insertId) : -1;
-  const hidden = arrival
-    ? originalHidden?.map((entry) =>
-        entry.before > at ? { ...entry, before: entry.before + 1 } : entry,
-      )
+  const hidden = arrival && originalHidden
+    ? withPreviewHidden(originalHidden, resident, items, preview)
     : originalHidden;
   const { icons, windows } = layers(items, options, hasInner);
 

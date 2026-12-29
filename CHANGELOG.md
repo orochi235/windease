@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop, page, floating, and grid arrival previews honor the supplied prospective child order.
+
 - An axis-constrained title drag keeps the saved coordinate on the inactive axis when it restores the window size.
 
 - The headless desktop drag guide shows how to retain the horizontal grip through unzoom.

@@ -17,7 +17,7 @@ import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
 import { type GeometryHooks, GRID_CELLS } from '../geometry-hooks.js';
 import { innerConfig, innerConfigPatch, nestedConfigConflicts } from '../inner-config.js';
 import { wrapsContent } from '../pack.js';
-import { withPreviewItem } from '../preview-items.js';
+import { withPreviewHidden, withPreviewItem } from '../preview-items.js';
 import {
   areaOf,
   BAR_SIDES,
@@ -99,9 +99,9 @@ function pageFloat<TInner>(
   return out;
 }
 
-/** Reindex hidden slots when the visible row gains or loses a child. */
-function shiftHidden(hidden: HiddenItem[], at: number, delta: 1 | -1): HiddenItem[] {
-  return hidden.map((h) => (h.before > at ? { ...h, before: h.before + delta } : h));
+/** Reindex hidden slots when the visible row loses a child. */
+function removeHiddenSlot(hidden: HiddenItem[], at: number): HiddenItem[] {
+  return hidden.map((h) => (h.before > at ? { ...h, before: h.before - 1 } : h));
 }
 
 /**
@@ -226,13 +226,12 @@ export function pageStrategy<TInner>(
       !items.some((item) => item.id === preview.insertId)
     ) {
       const spliced = withPreviewItem(items, preview);
-      const at = spliced.findIndex((item) => item.id === preview.insertId);
       return compose({
         ...input,
         items: spliced,
         preview: { ...preview, reorder: false },
         ...(hidden && {
-          hidden: shiftHidden(hidden, at, 1),
+          hidden: withPreviewHidden(hidden, items, spliced, preview),
         }),
       });
     }
@@ -280,7 +279,7 @@ export function pageStrategy<TInner>(
         ...compose({
           ...current,
           items: items.filter((_, index) => index !== at),
-          ...(hidden && at >= 0 ? { hidden: shiftHidden(hidden, at, -1) } : {}),
+          ...(hidden && at >= 0 ? { hidden: removeHiddenSlot(hidden, at) } : {}),
         }),
         isPreview: false,
       };

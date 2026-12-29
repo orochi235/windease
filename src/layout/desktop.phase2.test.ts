@@ -2594,3 +2594,27 @@ it('keeps the saved vertical position when a horizontal title drag unzooms', () 
   expect(host.layout().placements.get(id)).toMatchObject({ x: 20, y: 180, h: 100 });
   host.destroy();
 });
+
+it.each([desktopStrategy(), pageStrategy(desktopStrategy())] as const)(
+  'uses the prospective pinned order for an arrival through $name',
+  (strategy) => {
+    const items = ['a', 'p', 'b'].map((id) => ({ id, natural: { w: 100, h: 80 } }));
+    const options = {};
+    const input = {
+      items,
+      options,
+      container: CONTAINER,
+      state: strategy.initialState(items, options),
+      preview: {
+        insertId: 'x',
+        insertItem: { id: 'x', natural: { w: 100, h: 80 } },
+        insertIndex: 0,
+        insertOrder: ['x', 'p', 'a', 'b'],
+        cursor: { x: 0, y: 0 },
+      },
+    };
+    const result = (strategy as Inner).layout(input);
+    expect(result.placements.get('p')?.x).toBe(24);
+    expect(result.placements.get('a')?.x).toBe(48);
+  },
+);
