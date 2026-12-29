@@ -1,0 +1,169 @@
+{
+ "run": 537,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+     "defects": [
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D191",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts",
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D190",
+       "recurrent": false,
+       "files": [
+        "src/dnd/paneLayer.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] Published target ancestry (scour) | fixed 0c4b3d45",
+       "sha": "0c4b3d45"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] Missing frame fallback for displaced targets (scour) | fixed 4f492a4e",
+       "sha": "4f492a4e"
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] Scroll mapping after the target disappears (scour) | fixed b1559e1e",
+       "sha": "b1559e1e"
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] Scroll mapping for a fixed target in a moved pane (scour) | fixed b1559e1e",
+       "sha": "b1559e1e"
+      },
+      {
+       "id": "D191",
+       "verdict": "fixed",
+       "line": "[D191] Stale geometry from a replaced bounds registration (scour) | fixed 417939f9",
+       "sha": "417939f9"
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] Settled destination order and cell for controlled callbacks (scour) | fixed ff75b49b",
+       "sha": "ff75b49b"
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] Tear coordinates in a moved target (scour) | fixed c4e7f301. Is a fresh coordinate walk with two temporary maps acceptable when a tear acceptance query has no current candidate?",
+       "sha": "c4e7f301"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] Inner tear settings for a new wrapped stack (scour) | fixed f805d416. Is resolving the effective stack during new-stack trials acceptable?",
+       "sha": "f805d416"
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] Stale docking trials after lock suspension changes (scour) | fixed f70d9710",
+       "sha": "f70d9710"
+      },
+      {
+       "id": "D190",
+       "verdict": "fixed",
+       "line": "[D190] Dragged heading’s frozen slot (scour) | fixed 43b81b3f",
+       "sha": "43b81b3f"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour537-dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "testFiles": {
+       "failed": 0,
+       "passed": 211,
+       "total": 211
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5196108,
+     "minutes": 8.102916666666667
+    }
+   ]
+  }
+ ],
+ "commit": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+ "on": "main",
+ "started": "2026-12-29T16:55:55.508Z"
+}

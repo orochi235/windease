@@ -1,11 +1,11 @@
 # dnd_2: saturation
 
-Repeated blind reviews of the area `dnd_2` (18 files, 1131 lines) at the frozen commit
+Repeated blind reviews of the area `dnd_2` (19 files, 1131 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D172 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.42. `skulkr ledger report dnd_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D182 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.36. `skulkr ledger report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -83,6 +83,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  66 | codex  |        4 |   1 |      166 |  89 |  33 |      284.2 |  118.2 |    28.0% | $0.62 |    $0.22 |     3.0 |
 |  67 | codex  |        5 |   1 |      167 |  89 |  33 |      285.2 |  118.2 |    27.6% | $0.52 |    $0.22 |     2.4 |
 |  68 | codex  |        3 |   1 |      168 |  89 |  34 |      282.8 |  114.8 |    27.3% | $0.61 |    $0.22 |     3.4 |
+|  69 | codex  |        4 |   4 |      172 |  93 |  34 |      297.3 |  125.3 |    28.2% | $0.75 |    $0.22 |     4.3 |
+|  70 | codex  |        3 |   1 |      173 |  92 |  36 |      288.9 |  115.9 |    27.6% | $0.69 |    $0.22 |     3.2 |
+|  71 | codex  |        6 |   4 |      177 |  96 |  34 |      310.6 |  133.6 |    28.4% | $0.77 |    $0.22 |     3.8 |
+|  72 | codex  |        4 |   0 |      177 |  94 |  36 |      298.0 |  121.0 |    27.4% | $0.60 |    $0.23 |     2.9 |
+|  73 | codex  |        3 |   1 |      178 |  95 |  36 |      301.6 |  123.6 |    27.5% | $0.63 |    $0.23 |     3.4 |
 
 ## Estimates
 
@@ -91,8 +96,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       11 |       18.2 |    7.2 |    23.4% |       – |
-| all sources | Chao2     |        71 |      175 |       68.0 |  110.3 |    26.7% |       – |
+| codex       | Chao2     |         5 |       10 |       17.2 |    7.2 |    25.7% |       – |
+| all sources | Chao2     |        76 |      185 |       73.0 |  119.0 |    26.9% |       – |
 
 ## Defects
 
@@ -281,3 +286,13 @@ Each source's column counts the occasions that found the defect.
 | D179 | Split wrapping docks a floating pane even when the new wrapper will draw it as a window                                                            | src/dnd/DragEngine/tree.ts:173 (splitDockingFrom)                     |    66 |     2 | medium   |
 | D180 | An insertion onto a floating pane's own tab strip skips docking and leaves the pane floating                                                       | src/dnd/DragEngine/tree.ts:133 (dockingFromFor)                       |    67 |     1 | medium   |
 | D181 | A stack drop can strip a pane's floating coordinates even when the stack cannot take the pane as a tab                                             | src/dnd/DragEngine/tree.ts:134 (dockingFromFor)                       |    68 |     1 | medium   |
+| D182 | A target that supplies bounds and clips but omits frame disappears from hit testing during displacement                                            | src/dnd/DragEngine/targets.ts:184 (displacedFrame)                    |    69 |     5 | medium   |
+| D183 | A tear into a moved floating container uses the pointer in the wrong coordinate space                                                              | src/dnd/DragEngine/targets.ts:343 (candidateFor)                      |    69 |     5 | medium   |
+| D184 | Auto-scroll can ignore a moved pane that contains the scroller                                                                                     | src/dnd/DragEngine/targets.ts:204 (scrollPoint)                       |    69 |     1 | low      |
+| D185 | Hit testing follows the truth parent of a target that is still drawn in its previous parent                                                        | src/dnd/DragEngine/targets.ts:164 (drawnPoints)                       |    69 |     2 | medium   |
+| D186 | A hand-set docking preview reuses a cached refusal after locks are suspended, so it keeps showing the drop as refused                              | src/dnd/hand-preview.ts:102 (tryHandPreview)                          |    70 |     1 | low      |
+| D187 | Auto-scroll can lose the scrolling box's mapped point when the target disappears from the resting layout                                           | src/dnd/DragEngine/targets.ts:203 (scrollPoint)                       |    71 |     1 | low      |
+| D188 | New stack drops read tearing from the wrong config layer                                                                                           | src/dnd/DragEngine/tree.ts:128 (dockingFromFor)                       |    71 |     1 | medium   |
+| D189 | The source owner gets the bare proposal as toOrder after the destination owner reorders it                                                         | src/dnd/controlledOrder.ts:127 (commitControlled)                     |    71 |     1 | medium   |
+| D190 | A scrolling pane can steal the frozen slot of the heading being dragged                                                                            | src/dnd/paneLayer.ts:32 (paneLayerAt)                                 |    71 |     2 | medium   |
+| D191 | A replacement bounds callback loses authority when a preview displaces the target                                                                  | src/dnd/DragEngine/targets.ts:270 (hitTargetAt)                       |    73 |     1 | medium   |

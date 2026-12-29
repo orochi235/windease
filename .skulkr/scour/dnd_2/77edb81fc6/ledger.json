@@ -15,6 +15,7 @@
   "src/dnd/hand-preview.ts",
   "src/dnd/insertionIndex.ts",
   "src/dnd/paint-stack.ts",
+  "src/dnd/paneLayer.ts",
   "src/dnd/reject-trace.ts",
   "src/dnd/seamIndex.ts",
   "src/dnd/structuralDrop.ts",
@@ -772,6 +773,66 @@
    "costUsd": 0.6101423,
    "minutes": 3.3873333333333333,
    "at": "2026-12-26T05:10:44.668Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 69,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/69-codex.md",
+   "costUsd": 0.7540610999999999,
+   "minutes": 4.34325,
+   "at": "2026-12-29T06:21:46.149Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 70,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/70-codex.md",
+   "costUsd": 0.6917289000000001,
+   "minutes": 3.2019,
+   "at": "2026-12-29T06:25:04.108Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 71,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/71-codex.md",
+   "costUsd": 0.7734996000000001,
+   "minutes": 3.7574500000000004,
+   "at": "2026-12-29T06:28:53.720Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 72,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/72-codex.md",
+   "costUsd": 0.5979749,
+   "minutes": 2.9106666666666667,
+   "at": "2026-12-29T06:31:51.632Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 73,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/73-codex.md",
+   "costUsd": 0.6346992,
+   "minutes": 3.4322666666666666,
+   "at": "2026-12-29T06:35:22.004Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
   }
@@ -5274,6 +5335,224 @@
      68
     ]
    }
+  },
+  {
+   "id": "D182",
+   "claim": "A target that supplies bounds and clips but omits frame disappears from hit testing during displacement",
+   "where": "src/dnd/DragEngine/targets.ts:184 (displacedFrame)",
+   "severity": "medium",
+   "scenario": "Register a target with bounds and clips and leave frame unset, as DropTarget allows. When an enclosing preview shifts the target, hitTargetAt takes the displaced path. That path reads only frame and skips the target even when the mapped point is inside its bounds and every clip. The frame is documented to default to bounds.",
+   "size": "line",
+   "cause": "missing frame fallback on displaced hit testing",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69,
+    70,
+    71,
+    72,
+    73
+   ],
+   "sources": {
+    "codex": [
+     69,
+     70,
+     71,
+     72,
+     73
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "A tear into a moved floating container uses the pointer in the wrong coordinate space",
+   "where": "src/dnd/DragEngine/targets.ts:343 (candidateFor)",
+   "severity": "medium",
+   "scenario": "A nested desktop belongs at y=0 and a preview draws it at y=100. A tear at y=110 still hits the desktop's resting area, and hit testing sends y=210 to its resolver. The tear candidate sends y=110 to tearInputAt, which subtracts the drawn origin and places the pane at local y=10. The equivalent resting offset is y=110.",
+   "size": "line",
+   "cause": "raw cursor used after hit testing remaps it",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69,
+    70,
+    71,
+    72,
+    73
+   ],
+   "sources": {
+    "codex": [
+     69,
+     70,
+     71,
+     72,
+     73
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ]
+  },
+  {
+   "id": "D184",
+   "claim": "Auto-scroll can ignore a moved pane that contains the scroller",
+   "where": "src/dnd/DragEngine/targets.ts:204 (scrollPoint)",
+   "severity": "low",
+   "scenario": "A headless host keeps a nested target fixed while a preview moves its scroller's owning pane down 80px. The host's childPoints returns the original point for the fixed target and scroll.within identifies the moved pane. With the pointer 5px below the scroller's resting bottom, scrollPoint takes the identity shortcut and compares that point to the displaced box. It can stop scrolling where it should continue toward the bottom.",
+   "size": "function",
+   "cause": "point identity shortcut ignores scroll owner",
+   "confidence": "likely",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "Hit testing follows the truth parent of a target that is still drawn in its previous parent",
+   "where": "src/dnd/DragEngine/targets.ts:164 (drawnPoints)",
+   "severity": "medium",
+   "scenario": "In a throttled store, move a nested drop target from A to B while its rendered record is held by a transit dwell. A still draws that target, and a drop preview in A displaces it. drawnPoints consults B's childPoints because membership in truth has already moved. The target can then claim the pointer over its preview position, or miss the pointer over its resting position, until publication catches up. Its coordinate mapping needs the ancestry that produced the measured geometry.",
+   "size": "function",
+   "cause": "live membership used to map published geometry",
+   "confidence": "likely",
+   "firstOccasion": 69,
+   "sightings": [
+    69,
+    72
+   ],
+   "sources": {
+    "codex": [
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A hand-set docking preview reuses a cached refusal after locks are suspended, so it keeps showing the drop as refused",
+   "where": "src/dnd/hand-preview.ts:102 (tryHandPreview)",
+   "severity": "low",
+   "scenario": "Float a tab with an explicit tear size that replaces its preferred size, set the tab's resize lock, then ask a tear-enabled stack's ContainerHost to preview docking that tab. The dock trial refuses to restore the old preferred size under the resize lock. Read the same host layout inside `store.withLocksSuspended` without changing the tree. The host recomputes layout, but the hand-preview cache returns the old refusal because the plan and store version are unchanged. A fresh trial can dock and restore the size under the suspended locks. Running these reads in reverse order can reuse the successful dock with locks active.",
+   "size": "line",
+   "cause": "hand-preview cache key omits lock suspension",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "Auto-scroll can lose the scrolling box's mapped point when the target disappears from the resting layout",
+   "where": "src/dnd/DragEngine/targets.ts:203 (scrollPoint)",
+   "severity": "low",
+   "scenario": "A stationary drag previously hit a nested target. A layout preview then withholds that target in the resting layout, so childPoints returns undefined for it, while the preview moves the enclosing pane holding its scroller. The engine can still try its previous scroll target with no new hit. scrollPoint falls back to the raw cursor before consulting within, so the edge ramp measures against the displaced box at the wrong point. The scrolling pane's mapping is still available and should govern the edge ramp.",
+   "size": "line",
+   "cause": "scroller owner lookup gated on the target's point",
+   "confidence": "likely",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "New stack drops read tearing from the wrong config layer",
+   "where": "src/dnd/DragEngine/tree.ts:128 (dockingFromFor)",
+   "severity": "medium",
+   "scenario": "A headless DragEngine supplies floating and stack strategies through getStrategy, with no host or store strategy registration for the source's custom floating strategy. Map stack to floatingStrategy(stackStrategy) and set stackConfig.inner.tear to float. Stack a floating pane from the custom parent onto a pane in another container. The top-level tear check exits before reading the effective stack, and the store's fallback cannot discover the engine-only source strategy. The pane keeps its old float metadata and the new wrapper can draw it as a window instead of docking it as a tab.",
+   "size": "function",
+   "cause": "outer config checked before resolving the effective stack",
+   "confidence": "sure",
+   "recurs": "D111",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "The source owner gets the bare proposal as toOrder after the destination owner reorders it",
+   "where": "src/dnd/controlledOrder.ts:127 (commitControlled)",
+   "severity": "medium",
+   "scenario": "In the mixed-control case in src/dnd/DragController.controlled-order.test.ts, the source has a host callback and the destination uses storeOrderCommit to reverse the proposed order. The accepted and committed destination is [y, x, b], but the source callback receives toOrder [b, x, y]. A source host using toOrder to update its model sees a different order from the settled destination promised by the README. The destination callback still needs the original proposal so it can reverse it once.",
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts",
+    "src/dnd/controlledOrder.ts"
+   ],
+   "size": "function",
+   "cause": "callback input and settled destination metadata share the bare trial reader",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "A scrolling pane can steal the frozen slot of the heading being dragged",
+   "where": "src/dnd/paneLayer.ts:32 (paneLayerAt)",
+   "severity": "medium",
+   "scenario": "Scroll a grid far enough that an ordinary body cell lies under a sticky column heading. Drag that heading and hover over its own original slot, where it covers the body cell. The front-pane scan skips the heading entirely and returns the body cell before it can check the frozen band. The grid's cell probe can consequently aim at the scrolling row. The heading should hold its frozen slot while staying ineligible as the pane to drop onto, as it does when the slot has no body cell beneath it.",
+   "size": "function",
+   "cause": "source excluded from occlusion before classifying its frozen slot",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71,
+    72
+   ],
+   "sources": {
+    "codex": [
+     71,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "A replacement bounds callback loses authority when a preview displaces the target",
+   "where": "src/dnd/DragEngine/targets.ts:270 (hitTargetAt)",
+   "severity": "medium",
+   "scenario": "A headless host registers a nested target with bounds, frame and clips for its measured box, then adds a newer registration with bounds returning null while the destination is inactive. With no preview the merged bounds correctly excludes it. Once its parent maps the pointer to a displaced point, hit testing takes frame and clips from the older layer and offers the inactive target. The latest bounds registration should control which geometry can claim the hover in both cases.",
+   "size": "function",
+   "cause": "displaced hit testing combines geometry from incompatible registration layers",
+   "confidence": "sure",
+   "firstOccasion": 73,
+   "sightings": [
+    73
+   ],
+   "sources": {
+    "codex": [
+     73
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5472,9 +5751,18 @@
    "from": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
    "to": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
    "changed": false
+  },
+  {
+   "id": "D172",
+   "run": null,
+   "verdict": "fixed",
+   "after": 68,
+   "from": "5955b1dc00860e78b25f3805a937fac6733184e0",
+   "to": "5955b1dc00860e78b25f3805a937fac6733184e0",
+   "changed": false
   }
  ],
- "reviewAt": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+ "reviewAt": "0f71cf9f94e7276f5c28bd7495741d380d0a9daf",
  "fixMoves": [
   {
    "run": 39,
@@ -5594,6 +5882,13 @@
    "from": "6b5c4128b03d0e10b65d07b89b843eeb945cbcf3",
    "to": "9be60c33823eb099885e80e7b6566d99abc1abc6",
    "changed": true
+  },
+  {
+   "run": 479,
+   "after": 68,
+   "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "to": "5955b1dc00860e78b25f3805a937fac6733184e0",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5651,6 +5946,12 @@
    "from": "9be60c33823eb099885e80e7b6566d99abc1abc6",
    "to": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
    "kept": 0.933
+  },
+  {
+   "after": 68,
+   "from": "5955b1dc00860e78b25f3805a937fac6733184e0",
+   "to": "0f71cf9f94e7276f5c28bd7495741d380d0a9daf",
+   "kept": 0.997
   }
  ]
 }
