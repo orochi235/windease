@@ -314,12 +314,12 @@ export function applyMove(
       { ...world, newStackConfig: undefined },
       () => movePlan(world, plan.id, requestedParent, anchor),
       {
-        admits: (drop) => {
+        admits: (drop, start) => {
           if (verifySettlement) {
             const settled = settledPlace(store.truth, plan.id, from, requestedParent);
             if (settled?.parentId !== plan.parentId || settled.at !== plan.at) return false;
           }
-          return checks.admits(drop);
+          return checks.admits(drop, start);
         },
       },
     );

@@ -21,6 +21,7 @@ import {
   contentBoxSize,
   isNativeModal,
   nativeModalAt,
+  svgLayoutExtent,
   transformedBounds,
 } from '../view-dom.js';
 import {
@@ -311,6 +312,7 @@ function ancestorDepth(el: Element): number {
 }
 
 interface DropElementRegistration {
+  target?: DropTarget;
   readElement(): Element | null;
   element(): Element | null;
   scrollElement(): Element | null;
@@ -662,8 +664,10 @@ export class DragController {
       },
       layoutExtent: () => {
         const el = registration.element();
-        // An outer SVG's CSS box is not in the viewBox units `contentPoint` answers in.
-        if (el?.localName === 'svg') return null;
+        if (el?.localName === 'svg') {
+          const svg = el as SVGSVGElement;
+          return svg.ownerSVGElement ? null : svgLayoutExtent(svg);
+        }
         return el && (el.clientWidth || el.clientHeight) ? contentBoxSize(el) : null;
       },
       contentPoint: (point) => {
@@ -717,25 +721,28 @@ export class DragController {
         },
       },
     });
-    const off = this.engine.addDropTarget(id, target());
+    registration.target = target();
+    const off = this.engine.addDropTarget(id, registration.target);
     this.syncDragShadows();
     this.reflectHover(this.engine.state());
     const dispose = () => {
       const at = layers.indexOf(registration);
       if (at < 0) return;
       layers.splice(at, 1);
+      delete registration.target;
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
-      this.syncDragShadows();
       off();
+      this.syncDragShadows();
       this.reflectHover(this.engine.state());
     };
     return Object.assign(dispose, {
       update: (next: DropTargetOptions | undefined) => {
         if (!layers.includes(registration)) return;
         options = next;
-        off.update(target());
+        registration.target = target();
+        off.update(registration.target);
         this.syncDragShadows();
         this.reflectHover(this.engine.state());
       },
@@ -784,17 +791,35 @@ export class DragController {
     if (sourceElement) {
       const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
       if (parent !== undefined) {
+        const layers = this.elements.get(parent);
+        let releaseTarget: (() => void) | undefined;
+        for (let index = (layers?.length ?? 0) - 1; index >= 0; index--) {
+          const layer = layers![index]!;
+          try {
+            const element = layer.element();
+            if (!element || !containsElement(element, sourceElement)) continue;
+            releaseTarget = this.engine.preferSourceTarget(parent, () => layer.target);
+            break;
+          } catch (error) {
+            trace('dnd', `source drop target element for ${parent} failed: ${error}`);
+          }
+        }
+        let releaseMeasurements: (() => void) | undefined;
         const readers = this.naturalReaders.get(parent);
         for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
           const reader = readers?.[index];
           if (!reader?.contains?.(sourceElement)) continue;
-          this.clearSourceMeasurements = this.engine.preferSourceMeasurements({
+          releaseMeasurements = this.engine.preferSourceMeasurements({
             source: sourceId,
             parentId: parent,
             read: (id) => (reader.active ? reader.read(id) : undefined),
           });
           break;
         }
+        this.clearSourceMeasurements = () => {
+          releaseTarget?.();
+          releaseMeasurements?.();
+        };
       }
     }
     this.starting = options?.[observePointerDragStart];
@@ -852,8 +877,12 @@ export class DragController {
   private elementOf(id: NodeId): Element | null {
     const layers = this.elements.get(id) ?? [];
     for (let i = layers.length - 1; i >= 0; i--) {
-      const el = layers[i]!.element();
-      if (el) return el;
+      try {
+        const el = layers[i]!.element();
+        if (el) return el;
+      } catch (error) {
+        trace('dnd', `drop target element for ${id} failed: ${error}`);
+      }
     }
     return null;
   }

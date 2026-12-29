@@ -1,34 +1,27 @@
-import { focusDepartureScope } from '../../../focus/strategy-visibility.js';
 import { layoutContextOf, layoutItem, layoutRow } from '../../../layout-node-adapter.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { wrapperSlotNaturalSize } from '../../../split-fit.js';
+import { coreOf } from '../../../store/core.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
-import { runTrial } from '../../../store/trial.js';
-import type { TruthView } from '../../../store/view.js';
+import { recordTrialInputOnce, runTrial } from '../../../store/trial.js';
+import { ProjectedView, type TruthView } from '../../../store/view.js';
 import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
-import { acceptsConfigAdmits, acceptsMax } from '../../acceptsConfig.js';
+import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
 import { type DropPlan, insertPlan } from '../commit/plan.js';
+import { effectiveTarget } from '../targets.js';
 import { dropStrategyAt, isWithin } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, promotedMeasurement, targetOpen } from './site.js';
 
 type PolicyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readCollapseDrag'> &
   Partial<Pick<DropWorld, 'rejectTraces'>> & {
-    readonly before?: RowsBefore;
+    readonly before?: (id: NodeId) => number;
   };
-
-/** What a drop's checks compare the rows it leaves against. */
-interface RowsBefore {
-  /** How many children each container asked for the drop held, where `accepts.max` caps it. */
-  readonly counts: ReadonlyMap<NodeId, number>;
-  /** The container that loses a child as the source leaves, past any group emptied with it. */
-  readonly vacatedId: NodeId | undefined;
-}
 
 /** The check a drop planned at `site` commits behind, made before the drop writes. */
 export function acceptChecks(
@@ -40,9 +33,8 @@ export function acceptChecks(
   const measured = {
     ...world,
     naturalSizeOf: measuredBefore(world, draggingId, site),
-    before: rowsBefore(world, draggingId, site),
   };
-  return { admits: (plan) => admitsOutcome(measured, draggingId, drop, site, plan) };
+  return { admits: (plan, start) => admitsOutcome(measured, draggingId, drop, site, plan, start) };
 }
 
 /** The world's measurements, held for the panes whose container a drop at `site` can prune. */
@@ -70,25 +62,25 @@ function countsChild(store: Store, parent: Node, draggingId: NodeId) {
   return (child: Node) => child.id === draggingId || includeChild?.(child) !== false;
 }
 
-/** Read {@link RowsBefore} ahead of the drop. */
-export function rowsBefore(
-  { store }: Pick<PolicyWorld, 'store'>,
-  draggingId: NodeId,
-  { targetId, hoveredId }: Pick<DropSite, 'targetId' | 'hoveredId'>,
-): RowsBefore {
-  const counts = new Map<NodeId, number>();
-  for (const id of targetId === hoveredId ? [targetId] : [targetId, hoveredId]) {
-    const node = store.truth.getNode(id);
-    if (!node || acceptsMax(strategyOptions(node.container?.config).accepts) === undefined)
-      continue;
-    const counted = countsChild(store, node, draggingId);
+/** Count the same row before the drop, only when its final size exceeds the cap. */
+function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
+  const { journal, nodes } = coreOf(store);
+  let view: ProjectedView | undefined;
+  return (id: NodeId): number => {
+    if (!view) {
+      const replaced = new Map(journal.replaced(nodes, start));
+      view = new ProjectedView(store.truth, (key) =>
+        replaced.has(key) ? replaced.get(key) : nodes.get(key),
+      );
+    }
+    const parent = view.getNode(id);
+    if (!parent?.container) return 0;
+    const counted = countsChild(store, parent, draggingId);
     let count = 0;
-    for (const child of store.truth.getChildren(id))
-      if (store.truth.stateOf(child.lifecycle) === 'visible' && counted(child)) count++;
-    counts.set(id, count);
-  }
-  const vacatedId = store.truth.getParent(focusDepartureScope(store.truth, draggingId))?.id;
-  return { counts, vacatedId };
+    for (const child of view.getChildren(id))
+      if (journal.stateBefore(child.lifecycle, start) === 'visible' && counted(child)) count++;
+    return count;
+  };
 }
 
 /** The container the drop left the source in, or its new wrapper, when that is not where `plan` put it. */
@@ -138,15 +130,10 @@ function admitsRedirect(
         originalPolicy: acceptPolicy,
       },
       acceptPolicy,
-      { targetId: settledId, ...(plan.kind === 'tear' ? { tear: true } : {}) },
+      { targetId: settledId },
       plan.kind,
     )
   );
-}
-
-/** What `id` held before the drop. A container that lost a child to it is no fuller for taking it back. */
-function heldBefore({ before }: PolicyWorld, id: NodeId): number | undefined {
-  return before?.counts.get(id) ?? (before?.vacatedId === id ? Infinity : undefined);
 }
 
 export function applyWorldOf(world: DropWorld): DropApplyWorld {
@@ -163,8 +150,10 @@ export function admitsOutcome(
   drop: DropCandidate,
   site: DropSite,
   plan: DropPlan,
+  start: number,
 ): boolean {
   const { store } = world;
+  const measured = { ...world, before: rowCountsBefore(store, draggingId, start) };
   const { targetId, hoveredId } = site;
   const container = store.truth.getNode(targetId)?.container;
   const tear = drop.tear === true;
@@ -185,7 +174,7 @@ export function admitsOutcome(
               draggingId,
               sourceKind: site.sourceKind,
               accepts: options.accepts,
-              countBefore: heldBefore(world, hoveredId),
+              countBefore: () => measured.before(hoveredId),
               prospectiveCount: () => prospective().length,
               tear,
             })
@@ -203,10 +192,15 @@ export function admitsOutcome(
             })
           );
         };
-  const acceptPolicyFor = (id: NodeId) => world.dropTargets.get(id)?.acceptPolicy;
+  const acceptPolicyFor = (id: NodeId) => {
+    const current = () => effectiveTarget(world.dropTargets.get(id));
+    const target = current();
+    recordTrialInputOnce(store, `drop-policy:${id}`, () => () => current() === target);
+    return target?.acceptPolicy;
+  };
   return (
     admitsTarget(
-      world,
+      measured,
       draggingId,
       targetId,
       container,
@@ -215,7 +209,7 @@ export function admitsOutcome(
       drop,
       plan.kind,
       redirectedVerdict,
-    ) && admitsRedirect(world, draggingId, site, plan, acceptPolicyFor)
+    ) && admitsRedirect(measured, draggingId, site, plan, acceptPolicyFor)
   );
 }
 
@@ -312,10 +306,10 @@ export function reparentChecks(
       sourceParentId,
       ...(promoted ? { promoted } : {}),
     }),
-    before: rowsBefore(world, source, { targetId: parent, hoveredId: parent }),
   };
   return {
-    admits: (plan) => {
+    admits: (plan, start) => {
+      const checked = { ...measured, before: rowCountsBefore(store, source, start) };
       const container = store.truth.getNode(parent)?.container;
       if (!originalTarget || sourceParentId === undefined) return false;
       const site: DropSite = {
@@ -333,7 +327,7 @@ export function reparentChecks(
       };
       return (
         admitsTarget(
-          measured,
+          checked,
           source,
           parent,
           container,
@@ -341,7 +335,7 @@ export function reparentChecks(
           acceptPolicy,
           { targetId: parent },
           plan.kind,
-        ) && admitsRedirect(measured, source, site, plan, acceptPolicyFor)
+        ) && admitsRedirect(checked, source, site, plan, acceptPolicyFor)
       );
     },
   };
@@ -448,7 +442,7 @@ function admitsTarget(
       draggingId,
       sourceKind: site.sourceKind,
       accepts: options.accepts,
-      countBefore: heldBefore(world, targetId),
+      countBefore: () => world.before?.(targetId) ?? 0,
       prospectiveCount: () => prospective().length,
       tear,
     })

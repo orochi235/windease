@@ -41,6 +41,28 @@ section below.
 
 - Undo keeps transactions that change which object a snapshot’s Map key, Set member, or buffer is, binary views, or a regular expression’s matching position, and preserves redo for unchanged Error snapshots.
 
+- Wide rows of collapsed drop targets reuse their working set of admission verdicts across drag samples.
+
+- Replacing or removing an order owner republishes a stationary preview when its drawn tree changes.
+
+- Controlled drops roll back store-backed callbacks that remove the pane, rewrite an unoffered controlled order, or fail admission at release.
+
+- Tearing from one of several views of a stack preserves the initiating view’s tab body size.
+
+- Custom wrapper ID makers can account for the other wrapper’s reserved ID, and split drops recover when both makers return the same ID.
+
+- Tear placement uses the local viewport dimensions of rotated SVG targets.
+
+- Drop capacity follows actual visible child growth, including redirected arrivals and visibility changes in landing hooks.
+
+- Tear-only containers refuse arrivals redirected from another container’s tear.
+
+- A failing drop-target element reader no longer prevents registration from returning its disposer.
+
+- A resting drag updates when a redirected destination’s policy layer appears or disappears.
+
+- Tearing an inactive tab preserves the drawn body size when another placement has zero area.
+
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 
 - Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.

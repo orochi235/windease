@@ -101,10 +101,14 @@ export function planDrop(
 ): DropPlan | undefined {
   const { store } = world;
   const { intent, targetId } = hover;
-  const nameFor = (kind: 'stack' | 'split', reserved?: NodeId) =>
-    world.readWrapperId?.(kind, reserved) ??
-    (kind === 'stack' ? makers?.makeStackId : makers?.makeSplitId)?.(reserved) ??
-    createIdMaker(store, kind)(reserved);
+  const nameFor = (kind: 'stack' | 'split', reserved?: NodeId) => {
+    const proposed =
+      world.readWrapperId?.(kind, reserved) ??
+      (kind === 'stack' ? makers?.makeStackId : makers?.makeSplitId)?.(reserved);
+    return proposed === undefined || (kind === 'split' && proposed === reserved)
+      ? createIdMaker(store, kind)(reserved)
+      : proposed;
+  };
   if (hover.tear) {
     const strategy = tearStrategyFor(world, draggingId, targetId);
     const input = preparedTear ?? tearInputAt(world, draggingId, targetId, hover.cursor);

@@ -8,6 +8,7 @@ import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.j
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { registrationPending, whenTransactionSettles } from '../../store/transaction.js';
+import { recordTrialInput } from '../../store/trial.js';
 import { type DragMeasurements, preferDragMeasurements } from '../../tear/hosts.js';
 import { measuredSize } from '../../tear.js';
 import { trace, traceChanges } from '../../trace.js';
@@ -63,6 +64,7 @@ export class DragEngine {
   private collapseCandidate: DropCandidate | undefined;
   private publishedCandidate: DropCandidate | undefined;
   private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
+  private sourceTarget: ((id: NodeId) => DropTarget | undefined) | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly previewModes = new Map<NodeId, { mode: SplitPreviewMode }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
@@ -80,6 +82,7 @@ export class DragEngine {
   private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
   private emission = 0;
   private refreshGeometry = false;
+  private orderPreviewBefore: { outcome: PreviewOutcome | undefined } | undefined;
   private sampledThisFrame = false;
   private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
@@ -119,19 +122,17 @@ export class DragEngine {
         return readSplitConfig();
       },
       readTearSize: () => this.readTearSize?.(),
+      readSourceTarget: (id) => this.sourceTarget?.(id),
       readCollapseDrag: () => this.inFlight,
       readWrapperId: (kind, other) => {
         const reserved = this.wrapperIds.get(kind);
-        const custom = kind === 'stack' ? options.makeStackId : options.makeSplitId;
-        if (
-          reserved !== undefined &&
-          (custom || reserved !== other) &&
-          !store.truth.getNode(reserved)
-        )
+        if (reserved !== undefined && reserved !== other && !store.truth.getNode(reserved))
           return reserved;
         const gesture = this.gesture;
         const make = kind === 'stack' ? this.makers.makeStackId : this.makers.makeSplitId;
-        const id = custom ? custom() : make(other);
+        const proposed = other === undefined ? make() : make(other);
+        const id =
+          kind === 'split' && proposed === other ? createIdMaker(store, kind)(other) : proposed;
         if (this.gesture === gesture) this.wrapperIds.set(kind, id);
         return id;
       },
@@ -141,6 +142,19 @@ export class DragEngine {
       makeStackId: options.makeStackId ?? createIdMaker(store, 'stack'),
       makeSplitId: options.makeSplitId ?? createIdMaker(store, 'split'),
       splitConfig: options.splitConfig,
+    };
+  }
+
+  /** @internal Use the initiating drop-target layer for tear body geometry. */
+  preferSourceTarget(parent: NodeId, read: () => DropTarget | undefined): () => void {
+    const fromSource = (id: NodeId) => {
+      if (id !== parent) return undefined;
+      const target = read();
+      return target?.present?.() === false ? undefined : target;
+    };
+    this.sourceTarget = fromSource;
+    return () => {
+      if (this.sourceTarget === fromSource) this.sourceTarget = undefined;
     };
   }
 
@@ -288,6 +302,7 @@ export class DragEngine {
     // A commit that writes only the store still runs in trials once wrapped.
     const registration = isStoreOrderCommit(commit) ? storeOrderCommit(wrapped) : wrapped;
     const owners = this.orderControlLayers.get(id) ?? [];
+    this.rememberOrderPreview();
     owners.push(registration);
     this.orderControlLayers.set(id, owners);
     this.orderControls.set(id, registration);
@@ -298,6 +313,7 @@ export class DragEngine {
       if (index < 0) return;
       owners.splice(index, 1);
       if (this.orderControls.get(id) !== registration) return;
+      this.rememberOrderPreview();
       const previous = owners.at(-1);
       if (previous) this.orderControls.set(id, previous);
       else {
@@ -412,16 +428,28 @@ export class DragEngine {
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
       const current = isCurrent();
       const candidate = current ? this.collapseCandidate : undefined;
-      if (candidate?.targetId === targetId) return checkAccept(this.world, sourceId, candidate);
+      const offered = candidate?.targetId === targetId ? candidate : undefined;
+      if (current)
+        recordTrialInput(this.store, () => {
+          const next = this.collapseCandidate;
+          return sameCollapseCandidate(offered, next?.targetId === targetId ? next : undefined);
+        });
+      if (offered) return checkAccept(this.world, sourceId, offered);
       const { trials: _trials, ...detachedWorld } = this.world;
       const world = current
         ? this.world
         : { ...detachedWorld, readTearSize, readCollapseDrag: () => null };
+      const cursor = current ? this.lastSample : null;
       if (!tearStrategyFor(world, sourceId, targetId))
         return checkAccept(world, sourceId, { targetId });
-      const sample = current ? this.lastSample : null;
-      const cursor = sample ? drawnPoints(world, sample)(targetId) : undefined;
-      return checkAccept(world, sourceId, { targetId, tear: true, ...(cursor ? { cursor } : {}) });
+      const at = cursor && drawnPoints(world, cursor)(targetId);
+      if (current)
+        recordTrialInput(this.store, () => {
+          const sample = this.lastSample;
+          const next = sample && drawnPoints(world, sample)(targetId);
+          return next?.x === at?.x && next?.y === at?.y;
+        });
+      return checkAccept(world, sourceId, { targetId, tear: true, ...(at ? { cursor: at } : {}) });
     };
     trace(
       'dnd',
@@ -460,21 +488,30 @@ export class DragEngine {
   }
 
   /** Sample at `p`, publishing again if only the offer's geometry changed. */
+  private rememberOrderPreview(): void {
+    if (this.listeners.size && this.active?.hover?.accepted && !this.orderPreviewBefore)
+      this.orderPreviewBefore = { outcome: this.previewOutcome };
+  }
+
   private takeSample(p: ScreenPoint): void {
     const { gesture, emission } = this;
     const unchanged = () =>
       gesture === this.gesture && emission === this.emission && this.active?.hover;
     const refresh = this.refreshGeometry;
     this.refreshGeometry = false;
+    const prior = this.orderPreviewBefore;
+    this.orderPreviewBefore = undefined;
     this.sampledThisFrame = true;
     try {
       this.sample({ ...p });
       if (!unchanged()) return;
       const geometry = this.listeners.size ? readGeometry(this.offeredTarget, p) : undefined;
+      const changedPreview =
+        prior && this.listeners.size && !samePreview(prior.outcome, this.previewOutcome);
       if (
         this.active &&
         unchanged() &&
-        (refresh || (geometry && !sameConfig(this.publishedGeometry, geometry)))
+        (refresh || changedPreview || (geometry && !sameConfig(this.publishedGeometry, geometry)))
       ) {
         // The same screen-space offer can map to a new layout-space point.
         this.active = { ...this.active };
@@ -539,12 +576,12 @@ export class DragEngine {
       const candidate = candidateFor(this.world, source, hit, target);
       if (current()) {
         this.offeredTarget = target;
-        this.setCollapseCandidate(candidate);
+        this.collapseCandidate = candidate;
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
-      this.setCollapseCandidate(undefined);
+      this.collapseCandidate = undefined;
       this.publishedCandidate = undefined;
       gesture.offer(null);
       this.setHover(null, cursor);
@@ -563,22 +600,6 @@ export class DragEngine {
       } finally {
         this.autoScrolling = false;
       }
-    }
-  }
-
-  private setCollapseCandidate(candidate: DropCandidate | undefined): void {
-    const previous = this.collapseCandidate;
-    this.collapseCandidate = candidate;
-    if (previous === candidate) return;
-    if (
-      !previous ||
-      !candidate ||
-      !sameCandidate(previous, candidate) ||
-      previous.asked !== candidate.asked ||
-      (candidate.tear &&
-        (previous.cursor?.x !== candidate.cursor?.x || previous.cursor?.y !== candidate.cursor?.y))
-    ) {
-      this.verdicts?.invalidate();
     }
   }
 
@@ -803,6 +824,7 @@ export class DragEngine {
     this.unbindSource = undefined;
     this.active = null;
     this.lastSample = null;
+    this.orderPreviewBefore = undefined;
     this.offeredTarget = undefined;
     this.collapseCandidate = undefined;
     this.publishedCandidate = undefined;
@@ -871,4 +893,43 @@ function readGeometry(target: DropTarget | undefined, cursor: ScreenPoint) {
     trace('dnd', `drag preview geometry failed: ${error}`);
     return undefined;
   }
+}
+
+/** Compare the drawn state of the records either trial affects. */
+function samePreview(a: PreviewOutcome | undefined, b: PreviewOutcome | undefined): boolean {
+  if (!a || !b) return a === b;
+  if (a.version !== b.version || a.targetId !== b.targetId || a.hoveredId !== b.hoveredId)
+    return false;
+  const matches = (id: NodeId) => {
+    const before = a.reader.getNode(id);
+    const after = b.reader.getNode(id);
+    if (!before || !after) return before === after;
+    return (
+      before.membership?.parentId === after.membership?.parentId &&
+      sameConfig(before.membership?.placement, after.membership?.placement) &&
+      a.reader.stateOf(before.lifecycle) === b.reader.stateOf(after.lifecycle) &&
+      sameConfig(before.container?.childOrder, after.container?.childOrder) &&
+      sameConfig(before.container?.state, after.container?.state)
+    );
+  };
+  for (const id of a.touched) if (!matches(id)) return false;
+  for (const id of b.touched) if (!a.touched.has(id) && !matches(id)) return false;
+  return true;
+}
+
+/** Whether one target would still get the same collapse admission probe. */
+function sameCollapseCandidate(
+  a: DropCandidate | undefined,
+  b: DropCandidate | undefined,
+): boolean {
+  return (
+    a === b ||
+    Boolean(
+      a &&
+        b &&
+        sameCandidate(a, b) &&
+        a.asked === b.asked &&
+        (!a.tear || (a.cursor?.x === b.cursor?.x && a.cursor?.y === b.cursor?.y)),
+    )
+  );
 }

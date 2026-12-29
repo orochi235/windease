@@ -94,9 +94,31 @@ export function commitControlled(
   reader: TruthView,
   insertIndex?: number,
 ): boolean {
+  const calls = prepareControlled(
+    store,
+    orderControlFor,
+    movedId,
+    requestedParentId,
+    reader,
+    insertIndex,
+  );
+  if (!calls) return false;
+  calls();
+  return true;
+}
+
+/** Capture every owner's arguments before any owner can change the store. */
+export function prepareControlled(
+  store: Store,
+  orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined,
+  movedId: NodeId,
+  requestedParentId: NodeId,
+  reader: TruthView,
+  insertIndex?: number,
+): ((storeBacked?: boolean) => void) | undefined {
   const membership = store.truth.getNode(movedId)?.membership;
   const settled = reader.getNode(movedId)?.membership;
-  if (!membership || !settled) return false;
+  if (!membership || !settled) return undefined;
   const { parentId: fromParentId } = membership;
   const { parentId: toParentId } = settled;
   const redirected = toParentId !== requestedParentId;
@@ -106,7 +128,7 @@ export function commitControlled(
     redirected && requestedParentId !== fromParentId
       ? orderControlFor(requestedParentId)
       : undefined;
-  if (!toCommit && !fromCommit && !requestedCommit) return false;
+  if (!toCommit && !fromCommit && !requestedCommit) return undefined;
 
   const order = (id: NodeId, tree = reader) => [...(tree.getNode(id)?.container?.childOrder ?? [])];
   const destinationOrder = order(toParentId);
@@ -132,23 +154,31 @@ export function commitControlled(
   const destinationChange = toCommit && proposal(reader);
   const sourceOrder = fromCommit && order(fromParentId);
   const requestedOrder = requestedCommit && order(requestedParentId);
-  store.transact(() => {
-    if (toCommit && destinationChange) toCommit(destinationOrder, destinationChange);
-    if (!fromCommit && !requestedCommit) return;
-    const committed =
-      toCommit && isStoreOrderCommit(toCommit)
-        ? store.truth.getNode(movedId)?.membership
-        : undefined;
-    const landing = committed?.parentId === toParentId ? committed : undefined;
-    const tree = landing ? store.truth : reader;
-    const sourceChange = fromCommit && proposal(tree, landing);
-    const requestedChange = requestedCommit && proposal(tree, landing);
-    if (fromCommit && sourceOrder && sourceChange) fromCommit(sourceOrder, sourceChange);
-    if (requestedCommit && requestedOrder && requestedChange)
-      requestedCommit(requestedOrder, requestedChange);
-  }, 'controlledDrop');
-  trace('dnd', `drop: ${movedId} → ${toParentId} (controlled; store not written)`);
-  return true;
+  const sourceChange = fromCommit && proposal(reader);
+  const requestedChange = requestedCommit && proposal(reader);
+  return (storeBacked) => {
+    const matches = (commit: ChildOrderCommit) =>
+      storeBacked === undefined || isStoreOrderCommit(commit) === storeBacked;
+    store.transact(() => {
+      if (toCommit && destinationChange && matches(toCommit))
+        toCommit(destinationOrder, destinationChange);
+      // A store-backed destination has written by now, here or in an earlier call.
+      const committed =
+        toCommit && isStoreOrderCommit(toCommit)
+          ? store.truth.getNode(movedId)?.membership
+          : undefined;
+      const landing = committed?.parentId === toParentId ? committed : undefined;
+      const settledChange = (change: ChildOrderChange) =>
+        landing ? proposal(store.truth, landing) : change;
+      const forSource = sourceChange && settledChange(sourceChange);
+      const forRequested = requestedChange && settledChange(requestedChange);
+      if (fromCommit && sourceOrder && forSource && matches(fromCommit))
+        fromCommit(sourceOrder, forSource);
+      if (requestedCommit && requestedOrder && forRequested && matches(requestedCommit))
+        requestedCommit(requestedOrder, forRequested);
+    }, 'controlledDrop');
+    trace('dnd', `drop: ${movedId} → ${toParentId} (controlled)`);
+  };
 }
 
 function requestedIndex(store: Store, movedId: NodeId, parentId: NodeId, index?: number): number {

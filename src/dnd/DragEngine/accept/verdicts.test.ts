@@ -8,13 +8,14 @@ it('settles all dependencies before trimming kept answers, including nested answ
   const store = new Store();
   const trays = Array.from({ length: 34 }, (_, i) => asNodeId(`tray-${i}`));
   let inOperation = false;
+  const ask = vi.fn(() => true);
   const verdicts = new AcceptVerdicts(
     store,
     () => inOperation,
     (id) => {
       verdicts.answer(id, () => {
         if (id === trays[0]) return read([trays[33]!]);
-        return true;
+        return ask();
       });
     },
   );
@@ -28,6 +29,9 @@ it('settles all dependencies before trimming kept answers, including nested answ
   }
 
   expect(verdicts.settle(() => read(trays.slice(0, 33)))).toBe(true);
+  ask.mockClear();
+  expect(verdicts.settle(() => read(trays.slice(0, 33)))).toBe(true);
+  expect(ask).not.toHaveBeenCalled();
 });
 
 it('checks a shared answer once during capture and once during reuse', () => {

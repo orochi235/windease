@@ -14,8 +14,6 @@ interface KeptVerdict {
   readonly inputs: readonly (() => boolean)[];
 }
 
-const MAX_KEPT = 32;
-
 /**
  * What `drag.accepts` has answered for each target this drag. A collapse
  * policy asks it during layout, which a trial of the drag runs; a trial cannot
@@ -27,6 +25,7 @@ export class AcceptVerdicts {
   readonly #kept = new Map<NodeId, KeptVerdict>();
   #generation = 0;
   #settling = 0;
+  readonly #used = new Set<NodeId>();
   readonly #missed = new Set<NodeId>();
   readonly #checking = new Set<NodeId>();
   readonly #asking = new Set<NodeId>();
@@ -43,6 +42,7 @@ export class AcceptVerdicts {
 
   /** The answer for `targetId`: the kept one inside an operation, else `ask`'s. */
   answer(targetId: NodeId, ask: () => boolean): boolean {
+    this.#used.add(targetId);
     const kept = this.#kept.get(targetId);
     if (this.#asking.has(targetId)) {
       // Asked about itself, by way of another target: that target's answer
@@ -74,11 +74,11 @@ export class AcceptVerdicts {
       return verdict;
     } finally {
       this.#asking.delete(targetId);
-      this.trim();
     }
   }
 
   private current(target: NodeId, verdict: boolean): boolean {
+    this.#used.add(target);
     const kept = this.#kept.get(target);
     if (kept?.verdict !== verdict || kept.generation !== this.#generation) return false;
     if (this.#checking.has(target)) return true;
@@ -108,7 +108,11 @@ export class AcceptVerdicts {
 
   private trim(): void {
     if (this.#settling || this.#asking.size) return;
-    while (this.#kept.size > MAX_KEPT) this.#kept.delete(this.#kept.keys().next().value!);
+    if (!this.#used.size) return;
+    for (const id of this.#kept.keys()) {
+      if (!this.#used.has(id)) this.#kept.delete(id);
+    }
+    this.#used.clear();
   }
 
   private resolve<T>(check: () => T): T {
@@ -145,5 +149,6 @@ export class AcceptVerdicts {
     this.#kept.clear();
     this.#missed.clear();
     this.#asking.clear();
+    this.#used.clear();
   }
 }

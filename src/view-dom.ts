@@ -385,9 +385,8 @@ function composed(outer: LinearTransform, inner: LinearTransform): LinearTransfo
 }
 
 /** How an outermost `<svg>` stretches its viewBox over its own CSS box. */
-function viewBoxScale(svg: SVGSVGElement): AxisScale {
+function viewBoxScale(svg: SVGSVGElement, { w, h } = contentBoxSize(svg)): AxisScale {
   const box = svg.viewBox?.baseVal;
-  const { w, h } = contentBoxSize(svg);
   if (!box || !(box.width > 0 && box.height > 0 && w > 0 && h > 0)) return { x: 1, y: 1 };
   const x = w / box.width;
   const y = h / box.height;
@@ -395,6 +394,13 @@ function viewBoxScale(svg: SVGSVGElement): AxisScale {
   if (/\bnone\b/.test(fit)) return { x, y };
   const scale = /\bslice\b/.test(fit) ? Math.max(x, y) : Math.min(x, y);
   return { x: scale, y: scale };
+}
+
+/** The untransformed CSS viewport, in the user units of an outer SVG. */
+export function svgLayoutExtent(svg: SVGSVGElement): { w: number; h: number } {
+  const box = contentBoxSize(svg);
+  const scale = viewBoxScale(svg, box);
+  return { w: box.w / scale.x, h: box.h / scale.y };
 }
 
 /**

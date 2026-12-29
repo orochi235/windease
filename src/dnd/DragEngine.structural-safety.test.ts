@@ -570,6 +570,30 @@ describe('a landing that sends the pane to another container', () => {
     end();
   });
 
+  it('rechecks a redirected policy when its layer disappears and returns', () => {
+    const { engine, end } = redirected('none', false);
+    let present = true;
+    const reject = vi.fn(() => false);
+    engine.addDropTarget(outer, { bounds: () => null });
+    engine.addDropTarget(outer, {
+      present: () => present,
+      bounds: () => null,
+      acceptPolicy: reject,
+    });
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.sampleFrame();
+    expect(reject).toHaveBeenCalledOnce();
+    present = false;
+    engine.sampleFrame();
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    present = true;
+    engine.sampleFrame();
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.drop();
+    end();
+  });
+
   it.each(['config', 'policy', 'none'] as const)(
     'asks where a keyboard move settles (refused by %s)',
     (refusal) => {
@@ -585,6 +609,47 @@ describe('a landing that sends the pane to another container', () => {
         refusal === 'none' ? { parentId: outer, at: 1 } : undefined,
       );
       end();
+    },
+  );
+
+  it.each(['replace', 'add', 'reveal'] as const)(
+    'counts redirected growth after a hook can %s',
+    (mode) => {
+      const store = fixture();
+      const settled = mode === 'reveal' ? away : outer;
+      add(store, { id: group, parentId: settled });
+      if (mode === 'reveal') store.hideNode(group);
+      store.updateContainerConfig(settled, { accepts: { max: mode === 'reveal' ? 1 : 0 } });
+      const land = () => {
+        store.moveNode(source, settled);
+        if (mode === 'replace') store.moveNode(group, away);
+        if (mode === 'reveal') store.showNode(group);
+      };
+      const host = new ContainerHost(
+        store,
+        target,
+        new Map([['strip', { ...stripStrategy, land } as never]]),
+      );
+      try {
+        const world = {
+          store,
+          getStrategy: undefined,
+          naturalSizeOf: undefined,
+          orderControlFor: () => undefined,
+        };
+        expect(checkReparentPolicy(world, source, target, 0)).toEqual(
+          mode === 'replace' ? { parentId: outer, at: 0 } : undefined,
+        );
+        const engine = new DragEngine(store);
+        engine.addDropTarget(target, { bounds });
+        aim(engine);
+        expect(engine.state()?.hover?.accepted).toBe(mode === 'replace');
+        engine.drop();
+        expect(store.truth.getParent(source)?.id).toBe(mode === 'replace' ? outer : away);
+        if (mode === 'reveal') expect(store.truth.getNode(group)?.lifecycle.state).toBe('hidden');
+      } finally {
+        host.destroy();
+      }
     },
   );
 

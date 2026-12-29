@@ -13,7 +13,7 @@ export interface AcceptsConfigInput {
   /** The target's `container.config.accepts`, unvalidated. */
   accepts: unknown;
   /** How many children the target held before the drop. `max` refuses only a drop that adds one. */
-  countBefore: number | undefined;
+  countBefore: () => number;
   /** How many children the target would hold, built only if `max` asks. */
   prospectiveCount: () => number;
   tear: boolean;
@@ -35,7 +35,7 @@ export function acceptsConfigAdmits({
   draggingId,
   sourceKind: kind,
   accepts,
-  countBefore = 0,
+  countBefore,
   prospectiveCount,
   tear,
 }: AcceptsConfigInput): boolean {
@@ -64,7 +64,7 @@ export function acceptsConfigAdmits({
   const max = acceptsMax(accepts);
   if (max !== undefined) {
     const count = prospectiveCount();
-    if (count > max && count > countBefore) {
+    if (count > max && count > countBefore()) {
       traceReject(traced, targetId, `accepts.max: ${count} > ${max}`);
       return false;
     }
