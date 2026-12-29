@@ -212,7 +212,10 @@ export function mapResult(
       const pane = neighbor === undefined ? undefined : placements.get(neighbor);
       const moved = project(from, id).rect;
       const edge = old && pane ? paneMap(from, old, pane) : moved;
-      const span = seamSpan(from, moved, cross, neighbors, result.placements, placements);
+      const span =
+        old && pane
+          ? paneSpan(from, old, pane, cross, size)
+          : seamSpan(from, moved, cross, neighbors, result.placements, placements);
       const shown = { ...edge, [cross]: span.start, [size]: span.size, z: moved.z };
       const next = insetFor(from, shown, inset, neighbor);
       return { ...shown, ...(next ? { sticky: next } : {}) };
@@ -287,6 +290,13 @@ export function mapResult(
 }
 
 /** The pane bordering this band, preferring a frozen cell when the seam sticks. */
+function paneSpan(from: Rect, before: Rect, after: Rect, axis: 'x' | 'y', extent: 'w' | 'h') {
+  const low = Math.max(from[axis], before[axis]);
+  const high = Math.min(from[axis] + from[extent], before[axis] + before[extent]);
+  const scale = frameScale(before[extent], after[extent]);
+  return { start: after[axis] + (low - before[axis]) * scale, size: (high - low) * scale };
+}
+
 function gridBandOwner(
   band: Rect,
   neighbors: readonly string[] | undefined,
@@ -294,15 +304,16 @@ function gridBandOwner(
   sticky: StickyInset | undefined,
   axis: 'x' | 'y',
 ): string | undefined {
-  let best: { id: string; distance: number; overlap: number } | undefined;
+  let best: { id: string; distance: number; overlap: number; matchesInset: boolean } | undefined;
   const cross = axis === 'x' ? 'y' : 'x';
   const mainSize = axis === 'x' ? 'w' : 'h';
   const crossSize = axis === 'x' ? 'h' : 'w';
   const center = band[axis] + band[mainSize] / 2;
   for (const id of neighbors ?? []) {
     const pane = result.placements.get(id);
-    if (!pane || (sticky?.[axis] !== undefined && result.sticky?.get(id)?.[axis] === undefined))
-      continue;
+    const inset = result.sticky?.get(id);
+    if (!pane || (sticky?.[axis] !== undefined && inset?.[axis] === undefined)) continue;
+    const matchesInset = sticky?.[cross] === undefined || inset?.[cross] !== undefined;
     const overlap =
       Math.min(band[cross] + band[crossSize], pane[cross] + pane[crossSize]) -
       Math.max(band[cross], pane[cross]);
@@ -313,10 +324,11 @@ function gridBandOwner(
     );
     if (
       !best ||
-      distance < best.distance ||
-      (distance === best.distance && overlap > best.overlap)
+      (matchesInset && !best.matchesInset) ||
+      (matchesInset === best.matchesInset &&
+        (distance < best.distance || (distance === best.distance && overlap > best.overlap)))
     ) {
-      best = { id, distance, overlap };
+      best = { id, distance, overlap, matchesInset };
     }
   }
   return best?.id;

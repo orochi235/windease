@@ -866,6 +866,37 @@ describe('warp uses the geometry that is drawn', () => {
     expect(dispatched).toEqual(['track-y-0', 'track-y-0', 'track-y-0']);
   });
 
+  it.each(['overlap', 'sticky'] as const)(
+    'keeps the tilted band in its owner frame (%s)',
+    (scenario) => {
+      const items: LayoutItem[] =
+        scenario === 'overlap'
+          ? ['a', 'b', 'c', 'd'].map(item)
+          : [
+              { id: 'body', placement: { cell: { col: 0, row: 0 }, span: { rows: 2 } } },
+              { id: 'heading', placement: { cell: { col: 1, row: 0 }, sticky: 'y' } },
+              { id: 'below', placement: { cell: { col: 1, row: 1 } } },
+            ];
+      const result = warp(gridStrategy, [tilt({ tilt: 1, horizon: 0.1 })]).layout({
+        items,
+        container: { w: 400, h: 400 },
+        options: {
+          gap: scenario === 'overlap' ? -20 : 0,
+          resizable: true,
+          tracks: { cols: [100, 100], rows: [100, 100] },
+        },
+        state: undefined,
+      });
+      const band = result.affordances.find(({ id }) => id === 'track-x-0:row-0')!;
+      const owner = result.placements.get(scenario === 'overlap' ? 'a' : 'heading')!;
+      expect(band.rect.y + band.rect.h).toBeCloseTo(owner.y + owner.h);
+      if (scenario === 'sticky') {
+        expect(band.rect.x + band.rect.w / 2).toBeCloseTo(owner.x);
+        expect(band.sticky?.y).toBeCloseTo(0);
+      }
+    },
+  );
+
   it('gives a swelling row seam one hit region per visible column and one keyboard group', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 80, lift: 40 })]);
     const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
