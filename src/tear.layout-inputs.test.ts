@@ -19,6 +19,7 @@ import {
   serialize,
   stackStrategy,
   stripStrategy,
+  swell,
   tilt,
   warp,
 } from './index.js';
@@ -234,6 +235,39 @@ describe('a container drawn headless', () => {
 
     expect(s.truth.getChildren(STACK).map((child) => child.id)).toEqual([B, C]);
     expect(seen[0]?.incoming?.natural).toEqual(size);
+  });
+
+  it('preserves a cascade slot drawn through a live swell pointer', () => {
+    const strategy = warp(desktop, [swell({ reach: 200, gain: 0.5 })]) as AnyStrategy;
+    const s = makeStore(
+      'custom',
+      { cascade: 30 },
+      new Store({
+        strategies: new Map([['custom', strategy]]),
+      }),
+    );
+    for (const pane of [A, B]) {
+      s.moveNode(pane, ROOT);
+      s.setHints(pane, { preferredSize: { w: 120, h: 80 } });
+    }
+    const pointer = { x: 70, y: 80 };
+    const layout = () =>
+      runStrategyForContainer(
+        s,
+        ROOT,
+        VIEWPORT,
+        strategy,
+        s.getContainerState(ROOT) ?? strategy.initialState?.([], {}),
+        undefined,
+        undefined,
+        pointer,
+      ).placements;
+    const before = layout().get(B)!;
+
+    s.stackNodes(A, B, { id: WRAPPER });
+
+    expect(layout().get(WRAPPER)?.x).toBeCloseTo(before.x, 3);
+    expect(layout().get(WRAPPER)?.y).toBeCloseTo(before.y, 3);
   });
 
   it('keeps an implicit window position when its cascade moves', () => {

@@ -107,21 +107,26 @@ function placeFloatSlot(
   const renamed = 'state' in row.rename();
   if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
   const inheritsPlacement = !renamed && !implicit && !hook.release;
-  const locate = (state: unknown) =>
-    strategy.layout(row.inputAt(viewport, state, incumbent)).placements.get(incumbent.id);
-  const position = locate(seeded);
+  const locate = (input: ReturnType<CapturedRow['inputAt']>) =>
+    strategy.layout(input).placements.get(incumbent.id);
+  const original = row.inputAt(viewport, seeded, incumbent);
+  const position = locate(original);
   if (!position) return undefined;
   const residents = items.filter((item) => item.id !== incumbent.id);
   return {
     position,
     renamed,
     place(id: NodeId, state: unknown, keepPosition = false) {
-      const at = keepPosition || state === seeded ? position : locate(state);
+      const input =
+        keepPosition || state === seeded ? original : row.inputAt(viewport, state, incumbent);
+      const at = input === original ? position : locate(input);
+      const { pointer } = input;
       if (!at) return undefined;
       const ask = (child: string) =>
         hook.place({
           id: child,
           at: { x: at.x, y: at.y },
+          ...(pointer ? { pointer } : {}),
           state: state === seeded ? released : release(state),
           size: ownSize(hook, incumbent) ?? { w: at.w, h: at.h },
           incumbent,

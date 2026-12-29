@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Wrapping a floating pane under a pointer-driven warp preserves its drawn position.
+
 - Tears and drag acceptance retain a pane’s measured size when the pane leaves a source container that stays mounted.
 
 - Docking back into the same paged stack keeps the tab on its assigned page.
