@@ -881,6 +881,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     /** The hover point used to draw the layout, when pointer tracking is active. */
     pointer?: LayoutPoint;
     sourceId?: string;
+    /** Hidden children in the same slots as the layout and its preview. */
+    hidden?: HiddenItem[];
     /** Layout data when the dragged child currently belongs to another container. */
     insertItem?: LayoutItem;
     /** The container's persisted state, or its strategy's initial state. */

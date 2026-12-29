@@ -3,6 +3,7 @@
 import { WindeaseError } from '../../errors.js';
 import type {
   Affordance,
+  HiddenItem,
   LayoutEvent,
   LayoutItem,
   LayoutResult,
@@ -179,7 +180,9 @@ export function warp<TState, TMeta = unknown>(
     const { pointer: _screen, preview, ...rest } = input;
     // A strategy with `cellAt` gets the preview cursor at the point `cellAt` would get.
     const cursorAt = (cursor: LayoutPoint) =>
-      strategy.cellAt ? pointOnCell(cursor, args).point : invertPoint(passes, cursor, args);
+      strategy.cellAt
+        ? pointOnCell(cursor, args, input.hidden).point
+        : invertPoint(passes, cursor, args);
     const inner = pointers[0];
     let result = strategy.layout({
       ...rest,
@@ -579,7 +582,7 @@ export function warp<TState, TMeta = unknown>(
     };
   };
 
-  const pointOnCell = (point: LayoutPoint, args: PassArgs) => {
+  const pointOnCell = (point: LayoutPoint, args: PassArgs, hidden?: HiddenItem[]) => {
     if (!passes.some((pass) => pass.invertAffordance))
       return { point: invertPoint(passes, point, args), missedPane: false };
     const frames: ReadonlyMap<string, PlacedRect>[] = [];
@@ -592,6 +595,7 @@ export function warp<TState, TMeta = unknown>(
         container: args.container,
         state,
         options: args.options,
+        ...(hidden ? { hidden } : {}),
         ...(args.pointer ? { pointer: args.pointer } : {}),
       },
       (placements) => frames.push(placements),
@@ -709,7 +713,11 @@ export function warp<TState, TMeta = unknown>(
   const cellAt = strategy.cellAt;
   if (cellAt) {
     composed.cellAt = (input) => {
-      const { point, missedPane } = pointOnCell(input.point, { ...input, state: input.state });
+      const { point, missedPane } = pointOnCell(
+        input.point,
+        { ...input, state: input.state },
+        input.hidden,
+      );
       const pointer = pointersFor(passes, input.pointer, { ...input, state: input.state })[0];
       const { pointer: _viewportPointer, ...rest } = input;
       const cell = cellAt.call(strategy, { ...rest, point, ...(pointer ? { pointer } : {}) });

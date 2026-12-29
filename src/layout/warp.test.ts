@@ -1867,6 +1867,36 @@ describe('warp preserves strategy geometry', () => {
     });
   });
 
+  it('inverts the preview and drop in the pane drawn beside a hidden child', () => {
+    let hit: LayoutPoint | undefined;
+    let cursor: LayoutPoint | undefined;
+    const base: LayoutStrategy<void, string> = {
+      ...fixedStrategy({}),
+      layout: ({ hidden, preview }) => {
+        if (preview) cursor = preview.cursor;
+        return resultOf({ a: rect(0, hidden?.length ? 100 : 0, 400, 100) });
+      },
+      cellAt: ({ point }) => {
+        hit = point;
+        return { col: 0, row: 0 };
+      },
+    };
+    const strategy = warp(base, [tilt({ tilt: 1 })]);
+    const input = {
+      items: [item('a')],
+      container: { w: 400, h: 400 },
+      options: {},
+      state: undefined,
+      hidden: [{ id: 'hidden', before: 0 }],
+    };
+    const pane = strategy.layout(input).placements.get('a')!;
+    const point = { x: pane.x + pane.w / 2, y: pane.y + pane.h / 2 };
+    strategy.cellAt?.({ ...input, point });
+    strategy.layout({ ...input, preview: { insertId: 'a', cursor: point } });
+    expect(hit!.y).toBeCloseTo(150);
+    expect(cursor).toEqual(hit);
+  });
+
   it('gives a preview cursor the point that a cell hit test gets', () => {
     let hit: LayoutPoint | undefined;
     let cursor: LayoutPoint | undefined;

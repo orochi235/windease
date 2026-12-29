@@ -490,11 +490,15 @@ export function forwardInner<TState, TInner>(
   }
   if (cellAt && has('cellAt')) {
     out.cellAt = (input) => {
+      const { hidden, ...rest } = input;
+      const shown = items(input);
+      const localHidden = hidden && (view.hidden?.(hidden, input, shown) ?? hidden);
       const pointer =
         input.pointer && (view.pointer?.(input.pointer, input) ?? point(input.pointer, input));
       return cellAt.call(inner, {
-        ...input,
-        items: items(input),
+        ...rest,
+        items: shown,
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
         options: forwardDropConfig(input.options, options(input.options)),
         container: container(input.container, input.options),
         point: point(input.point, input),

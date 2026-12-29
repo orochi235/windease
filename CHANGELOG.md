@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Warped cell drops and previews use the same hidden slots as the drawn layout.
+
 - Warp preserves floating strategy methods defined on a class prototype.
 
 - Tilt preserves perspective depth for overlapping ordinary panes beside sticky headings.
