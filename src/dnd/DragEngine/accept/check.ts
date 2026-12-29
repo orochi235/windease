@@ -139,7 +139,7 @@ function admitsRedirect(
         originalPolicy: acceptPolicy,
       },
       acceptPolicy,
-      { targetId: settledId, ...(plan.kind === 'tear' ? { tear: true } : {}) },
+      { targetId: settledId },
       plan.kind,
     )
   );

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Tear-only containers refuse arrivals redirected from another container’s tear.
+
 - A failing drop-target element reader no longer prevents registration from returning its disposer.
 
 - Torn tabs land at the same local point in displaced and stationary targets.

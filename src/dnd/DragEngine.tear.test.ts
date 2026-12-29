@@ -1613,3 +1613,30 @@ it('uses the content coordinates updated by final tear hit testing', () => {
 
   expect(s.getPlacement(id('a')).x).toBe(350);
 });
+
+it.each(['tear', undefined])(
+  'checks redirected tears as ordinary arrivals (accepts %s)',
+  (accepts) => {
+    const destination = id('destination');
+    const source = id('a');
+    const float = {
+      name: 'router',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: { keys: [], place: () => ({ placement: {} }) },
+      land: () => {
+        s.moveNode(source, destination);
+        return undefined;
+      },
+    };
+    const { s, e } = setup({ root: float.name, floatStrategy: float });
+    s.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: { accepts } } }),
+    );
+    s.showNode(destination);
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(accepts === undefined);
+    e.drop();
+    expect(s.truth.getParent(source)?.id).toBe(accepts === undefined ? destination : STACK);
+  },
+);
