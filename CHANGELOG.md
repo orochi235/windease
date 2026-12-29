@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- An unsaved stacked workspace root keeps its CSS size in the shared room calculation.
+
 - Workspace seams stop accepting drags when either facing edge scrolls out of its clip.
 
 ### Added

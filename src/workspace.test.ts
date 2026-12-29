@@ -5,6 +5,7 @@ import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
+import { solveSizes } from './workspace-sizes.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import {
   arrangeWorkspace,
@@ -58,6 +59,27 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('workspace seam visibility', () => {
+  it('keeps a CSS-sized stacked root in the budget across measurements and drags', () => {
+    const fixed = asNodeId('fixed');
+    const member = (id: NodeId, measured: number) => ({ id, measured, after: false, start: 0, end: 100 });
+    const saved = new Map([
+      [SIDE, { size: 200, min: 0, max: 300, locked: false }],
+      [DOCK, { size: 200, min: 0, max: 300, locked: false }],
+    ]);
+    let left = 200;
+    let right = 200;
+    for (let pass = 0; pass < 4; pass++) {
+      if (pass === 3) saved.get(SIDE)!.size = 150;
+      const drawn = solveSizes([{
+        flexible: MAIN, axis: 'x', total: 500, least: 0, most: 300,
+        columns: [[member(SIDE, left), member(fixed, 200)], [member(DOCK, right)]],
+      }], saved);
+      left = drawn.get(SIDE)!;
+      right = drawn.get(DOCK)!;
+      expect([left, right]).toEqual([pass === 3 ? 150 : 200, 100]);
+    }
+  });
+
   it.each(['x', 'y'] as const)(
     'closes a held seam when either facing edge clips away on %s',
     (axis) => {

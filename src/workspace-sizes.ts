@@ -2,8 +2,6 @@ import type { NodeId } from './node.js';
 
 /** Below this many pixels a size has nothing left to give or take. */
 const TINY = 1e-6;
-/** How far two measured extents may differ and still count as the same. */
-const MEASURED = 0.5;
 
 export interface GroupMember {
   id: NodeId;
@@ -51,33 +49,23 @@ interface Fit {
   strain: number;
 }
 
-/** The extent a column will be drawn at, optionally without one of its roots.
- *  A root without a saved size holds the extent it measured, unless it is no
- *  wider than a saved root beside it and so may only be stretched to that. */
+/** The widest root in a column. An unsaved root holds its measured CSS size. */
 export function columnExtent(
   column: readonly GroupMember[],
   drawn: ReadonlyMap<NodeId, number>,
   without?: NodeId,
 ): number {
-  let extent = unsavedExtent(column, drawn, without);
-  for (const { id } of column) {
-    if (id !== without) extent = Math.max(extent, drawn.get(id) ?? 0);
+  let extent = 0;
+  for (const { id, measured } of column) {
+    if (id !== without) extent = Math.max(extent, drawn.get(id) ?? measured);
   }
   return extent;
 }
 
-function unsavedExtent(
-  column: readonly GroupMember[],
-  drawn: ReadonlyMap<NodeId, number>,
-  without?: NodeId,
-): number {
-  let widestSaved = 0;
-  for (const { id, measured } of column)
-    if (drawn.has(id)) widestSaved = Math.max(widestSaved, measured + MEASURED);
+function unsavedExtent(column: readonly GroupMember[], drawn: ReadonlyMap<NodeId, number>): number {
   let extent = 0;
   for (const { id, measured } of column) {
-    if (id !== without && !drawn.has(id) && measured > widestSaved)
-      extent = Math.max(extent, measured);
+    if (!drawn.has(id)) extent = Math.max(extent, measured);
   }
   return extent;
 }
