@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- An axis-constrained title drag keeps the saved coordinate on the inactive axis when it restores the window size.
+
 - The headless desktop drag guide shows how to retain the horizontal grip through unzoom.
 
 - Controlled windows receive resize proposals that also hold their own wrapped position.

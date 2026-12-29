@@ -2574,3 +2574,23 @@ it('delivers a controlled resize when the same proposal holds the wrapped corner
   expect(propose.mock.calls[0]?.[0]).toMatchObject({ x: 0, y: 0, size: { w: 270 } });
   host.destroy();
 });
+
+it('keeps the saved vertical position when a horizontal title drag unzooms', () => {
+  const { strategy } = harness();
+  const id = asNodeId('a');
+  const s = desktop({ clamp: 'all', drag: true, controls: ['zoom'] }, [
+    { id, h: 100, maxSize: { w: 200, h: 200 }, placement: { x: 0, y: 0 } },
+  ]);
+  const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+  host.setViewport({ w: 400, h: 400 });
+  host.dispatchAffordance({ kind: 'click', affordanceId: 'desktop:zoom:a', payload: {} });
+  s.setLock(id, { resize: true });
+  host.dispatchAffordance({ kind: 'drag', affordanceId: 'desktop:drag:a', payload: { dy: 180 } });
+  s.setLock(id, { resize: false });
+  s.patchPlacement(id, { drag: 'x' });
+  host.setViewport(CONTAINER);
+  expect(host.layout().placements.get(id)?.y).toBe(100);
+  host.dispatchAffordance({ kind: 'drag', affordanceId: 'desktop:drag:a', payload: { dx: 20 } });
+  expect(host.layout().placements.get(id)).toMatchObject({ x: 20, y: 180, h: 100 });
+  host.destroy();
+});

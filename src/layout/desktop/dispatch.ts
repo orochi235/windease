@@ -402,16 +402,9 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     ...(!wanted || movesX ? { x: next.x } : {}),
     ...(!wanted || movesY ? { y: next.y } : {}),
   };
-  const patch = !unzoom
-    ? { ...moved, ...moveZoomRecord(item, moved) }
-    : {
-        ...unzoom.patch,
-        ...(Object.hasOwn(unzoom.patch, SHADE_POSITION_KEY)
-          ? moved
-          : Object.hasOwn(unzoom.patch, 'size')
-            ? next
-            : moved),
-      };
+  const patch = unzoom
+    ? { ...unzoom.patch, ...moved }
+    : { ...moved, ...moveZoomRecord(item, moved) };
   return Object.assign(withCascadeHolds(ctx, windows, item, patch), {
     [REQUIRES_UNLOCKED_MOVE]: id,
   });
