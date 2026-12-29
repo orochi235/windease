@@ -5,7 +5,7 @@ import { strategyOptions } from '../../../same-config.js';
 import { wrapperSlotNaturalSize } from '../../../split-fit.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
-import { runTrial } from '../../../store/trial.js';
+import { recordTrialInputOnce, runTrial } from '../../../store/trial.js';
 import type { TruthView } from '../../../store/view.js';
 import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -13,6 +13,7 @@ import { acceptsConfigAdmits, acceptsMax } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
 import type { DropPlan } from '../commit/plan.js';
+import { effectiveTarget } from '../targets.js';
 import { dropStrategyAt, isWithin } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, promotedMeasurement, targetOpen } from './site.js';
@@ -203,7 +204,12 @@ export function admitsOutcome(
             })
           );
         };
-  const acceptPolicyFor = (id: NodeId) => world.dropTargets.get(id)?.acceptPolicy;
+  const acceptPolicyFor = (id: NodeId) => {
+    const current = () => effectiveTarget(world.dropTargets.get(id));
+    const target = current();
+    recordTrialInputOnce(store, `drop-policy:${id}`, () => () => current() === target);
+    return target?.acceptPolicy;
+  };
   return (
     admitsTarget(
       world,

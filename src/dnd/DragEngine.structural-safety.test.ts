@@ -570,6 +570,30 @@ describe('a landing that sends the pane to another container', () => {
     end();
   });
 
+  it('rechecks a redirected policy when its layer disappears and returns', () => {
+    const { engine, end } = redirected('none', false);
+    let present = true;
+    const reject = vi.fn(() => false);
+    engine.addDropTarget(outer, { bounds: () => null });
+    engine.addDropTarget(outer, {
+      present: () => present,
+      bounds: () => null,
+      acceptPolicy: reject,
+    });
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.sampleFrame();
+    expect(reject).toHaveBeenCalledOnce();
+    present = false;
+    engine.sampleFrame();
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    present = true;
+    engine.sampleFrame();
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.drop();
+    end();
+  });
+
   it.each(['config', 'policy', 'none'] as const)(
     'asks where a keyboard move settles (refused by %s)',
     (refusal) => {

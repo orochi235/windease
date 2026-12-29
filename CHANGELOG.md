@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A resting drag updates when a redirected destination’s policy layer appears or disappears.
+
 - Tearing an inactive tab preserves the drawn body size when another placement has zero area.
 
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
