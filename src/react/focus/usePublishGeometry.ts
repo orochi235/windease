@@ -43,6 +43,7 @@ import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner } from './geometry-owner.js';
+import { walkPaneTree } from './pane-tree.js';
 import { placementScroll, placementSlotBox, type StickyDirection } from './placement-scroll.js';
 import {
   GeometryConcealed,
@@ -117,37 +118,19 @@ function scrolledSlots(
   boundaries: Set<Node>,
 ): ReadonlyMap<string, SlotGeometry> {
   const offsets = new Map<string, SlotGeometry>();
-  const visit = (parent: Element) => {
-    const shadow = parent.shadowRoot;
-    if (shadow) boundaries.add(shadow);
-    const assigned =
-      parent.localName === 'slot'
-        ? (parent as HTMLSlotElement).assignedElements({ flatten: true })
-        : [];
-    for (const child of assigned) boundaries.add(child);
-    read(assigned.length > 0 ? assigned : (shadow?.children ?? parent.children));
-    // Light children no slot takes, and a filled slot's fallback, are in the
-    // document but not on screen. Reading them last lets a drawn copy win.
-    if (shadow || assigned.length > 0) {
-      read([...parent.children].filter((child) => !child.assignedSlot));
-    }
-  };
-  const read = (elements: Iterable<Element>) => {
-    for (const el of elements) {
+  if (childIds.size === 0) return offsets;
+  walkPaneTree(shell, (el) => {
       const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
-      if (id === null || !childIds.has(id)) {
-        visit(el);
-        continue;
-      }
-      if (!isRenderedFor(store, el)) continue;
+      if (id === null || !childIds.has(id)) return false;
+      if (!isRenderedFor(store, el)) return true;
       const previous = offsets.get(id);
-      if (previous && !('hidden' in previous)) continue;
+      if (previous && !('hidden' in previous)) return true;
       const pane = el.hasAttribute('data-placement-box')
         ? el.querySelector(`[data-node-container-root][data-node="${CSS.escape(id)}"]`)
         : null;
       if (!isVisibleFocusTarget(pane ?? el, true)) {
         offsets.set(id, { hidden: true });
-        continue;
+        return true;
       }
       const { x, y, sticky } = placementScroll(el, shell, layoutScroller);
       const box = sticky ? screenBox(el) : undefined;
@@ -158,9 +141,8 @@ function scrolledSlots(
           ? { sticky: { direction: sticky, box } }
           : {}),
       });
-    }
-  };
-  if (childIds.size > 0) visit(shell);
+    return true;
+  }, boundaries);
   return offsets;
 }
 

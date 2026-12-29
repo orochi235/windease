@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Flow geometry includes panes with an empty ID and withdraws panes whose shadow slot stops projecting them.
+
 - An unbound workspace reveal restores the caret after a provisional root loses focus while hidden.
 
 - Unbound workspace reveals wait for panes rendered by their own store when an embedded store uses the same ID.

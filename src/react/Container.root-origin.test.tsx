@@ -1793,6 +1793,45 @@ it('withdraws a pane whose shadow slot is renamed away, and restores it', async 
   expect(source.rectOf(pane)?.y).toBe(40);
 });
 
+it('reports an empty flow pane ID and excludes it when its slot is renamed', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('');
+  const store = makeStore([root]);
+  store.registerNode(createNode({ id: pane, kind: 'panel', parentId: root, focus: true }));
+  store.showNode(pane);
+  const host = document.createElement('div');
+  const slot = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('slot'));
+  slot.name = 'pane';
+  const box = host.appendChild(document.createElement('div'));
+  box.dataset.node = pane;
+  box.slot = 'pane';
+  vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 10, 30, 30));
+  function Flow() {
+    const ref = useRef<HTMLDivElement>(null);
+    const owner = usePublishGeometry(root, ref, {
+      placements: new Map(),
+      visible: { x: 0, y: 0, w: 100, h: 100 },
+      mode: 'flow',
+    });
+    useFlowGeometry(root, ref, true, undefined, false, owner);
+    return <div ref={ref}><div ref={(el) => el?.append(host)} /></div>;
+  }
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Flow />
+        <Probe onSource={(value) => { source = value; }} />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(10);
+  await inFrame(() => { slot.name = 'other'; });
+  expect(source.isPlaced?.(pane)).toBe(false);
+  await inFrame(() => { slot.name = 'pane'; });
+  expect(source.rectOf(pane)?.y).toBe(10);
+});
+
 it.each(['transitionend', 'animationend'])(
   're-measures a root when an ancestor finishes moving (%s)',
   async (type) => {

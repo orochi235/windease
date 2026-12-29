@@ -9,6 +9,7 @@ import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
+import { walkPaneTree } from './pane-tree.js';
 import { placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
@@ -27,31 +28,15 @@ function flowPaneElements(
   boundaries?: Set<Node>,
 ) {
   const panes: { id: NodeId; element: Element }[] = [];
-  const walk = (element: Element) => {
-    if (element !== container) {
-      const id = element.getAttribute('data-node') as NodeId | null;
-      if (id) {
-        if (
-          store.published.getNode(id)?.membership?.parentId === nodeId &&
-          isRenderedFor(store, element)
-        ) {
-          panes.push({ id, element });
-        }
-        return;
-      }
-      if (element.hasAttribute('data-node-container-root')) return;
-    }
-    const shadow = element.shadowRoot;
-    if (shadow) boundaries?.add(shadow);
-    const assigned =
-      element.localName === 'slot'
-        ? (element as HTMLSlotElement).assignedElements({ flatten: true })
-        : [];
-    for (const child of assigned) boundaries?.add(child);
-    const children = assigned.length > 0 ? assigned : (shadow?.children ?? element.children);
-    for (const child of children) walk(child);
-  };
-  walk(container);
+  walkPaneTree(container, (element) => {
+    const id = element.getAttribute('data-node') as NodeId | null;
+    if (id === null) return element.hasAttribute('data-node-container-root');
+    if (
+      store.published.getNode(id)?.membership?.parentId === nodeId &&
+      isRenderedFor(store, element)
+    ) panes.push({ id, element });
+    return true;
+  }, boundaries);
   return panes;
 }
 
