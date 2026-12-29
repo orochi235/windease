@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.strip-scenarios` (16 files, 990 lines) 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D35 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr ledger report nuts.strip-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D41 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr ledger report nuts.strip-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -39,6 +39,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  22 | codex  |        3 |   1 |       36 |  19 |   5 |       70.5 |   34.5 |    25.7% | $0.35 |    $0.22 |     1.4 |
 |  23 | codex  |        2 |   0 |       36 |  19 |   5 |       70.5 |   34.5 |    25.1% | $0.32 |    $0.23 |     1.2 |
 |  24 | codex  |        4 |   1 |       37 |  19 |   6 |       65.8 |   28.8 |    23.7% | $0.34 |    $0.23 |     2.1 |
+|  25 | codex  |        4 |   4 |       41 |  23 |   6 |       83.3 |   42.3 |    27.5% | $0.40 |    $0.22 |     1.9 |
+|  26 | codex  |        2 |   0 |       41 |  21 |   8 |       67.5 |   26.5 |    24.3% | $0.33 |    $0.23 |     1.7 |
+|  27 | codex  |        3 |   1 |       42 |  22 |   6 |       80.8 |   38.8 |    24.8% | $0.31 |    $0.23 |     1.6 |
+|  28 | codex  |        5 |   2 |       44 |  23 |   7 |       80.4 |   36.4 |    24.4% | $0.45 |    $0.23 |     2.6 |
+|  29 | codex  |        4 |   1 |       45 |  23 |   8 |       76.9 |   31.9 |    23.4% | $0.35 |    $0.23 |     2.6 |
 
 ## Estimates
 
@@ -47,8 +52,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        6 |        7.3 |    1.3 |    16.5% |       – |
-| all sources | Chao2     |        27 |       40 |       24.0 |   35.4 |    24.8% |       – |
+| codex       | Chao2     |         5 |        8 |       11.2 |    3.2 |    17.8% |       – |
+| all sources | Chao2     |        32 |       48 |       29.0 |   37.8 |    24.3% |       – |
 
 ## Defects
 
@@ -96,3 +101,11 @@ Each source's column counts the occasions that found the defect.
 | D38 | Acme's clipped resize targets still overlap beside one-pixel windows                                                      | src/nuts/strip-scenarios/presets/acme.ts:18 (ACME_CSS)                                                               |    21 |     2 | low      |
 | D39 | The 40-pane tmux demo never marks a zoomed window in its status line                                                      | src/nuts/strip-scenarios/presets/tmux.ts:10 (TMUX_CSS)                                                               |    22 |     1 | low      |
 | D40 | A Blender split with no surviving editors is left in the layout instead of being removed                                  | src/nuts/strip-scenarios/presets/blender-merge.ts:30 (settleSplit)                                                   |    24 |     1 | low      |
+| D41 | Flattening a Blender split with a fixed child shrinks the unrelated Timeline                                              | src/nuts/strip-scenarios/presets/blender-merge.ts:76 (flatten)                                                       |    25 |     5 | medium   |
+| D42 | Flattening a zoomed Blender split discards its active zoom                                                                | src/nuts/strip-scenarios/presets/blender-merge.ts:51 (settleSlot)                                                    |    25 |     5 | medium   |
+| D43 | Flattening a floor-bound Blender column moves the Timeline seam                                                           | src/nuts/strip-scenarios/presets/blender-merge.ts:79 (flatten)                                                       |    25 |     1 | medium   |
+| D44 | A hidden Blender editor takes share away from its visible sibling during flattening                                       | src/nuts/strip-scenarios/presets/blender-merge.ts:71 (flatten)                                                       |    25 |     2 | low      |
+| D45 | Moving the last competing area out of a Blender split leaves a redundant split in the layout                              | src/nuts/strip-scenarios/presets/blender-merge.ts:12 (followBlenderMerges)                                           |    27 |     1 | low      |
+| D46 | Flattening a Blender split drops the fixed split's saved extent when every child has a pixel size                         | src/nuts/strip-scenarios/presets/blender-merge.ts:84 (flatten)                                                       |    28 |     1 | medium   |
+| D47 | Flattening a Blender split can shrink a surviving editor below its header floor                                           | src/nuts/strip-scenarios/presets/blender-merge.ts:76 (flatten)                                                       |    28 |     2 | medium   |
+| D48 | Flattening a share-sized Blender split moves its outer seam                                                               | src/nuts/strip-scenarios/presets/blender-merge.ts:67 (flatten)                                                       |    29 |     1 | low      |

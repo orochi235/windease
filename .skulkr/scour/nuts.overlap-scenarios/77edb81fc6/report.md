@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.overlap-scenarios` (16 files, 961 lines
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D22 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.37. `skulkr ledger report nuts.overlap-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: the next defect would cost about $0.53, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.53. `skulkr ledger report nuts.overlap-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -26,6 +26,15 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   9 | codex  |        3 |   0 |       22 |  15 |   4 |       47.0 |   25.0 |    41.4% | $0.35 |    $0.13 |     1.6 |
 |  10 | codex  |        2 |   1 |       23 |  16 |   4 |       51.8 |   28.8 |    42.1% | $0.30 |    $0.14 |     1.2 |
 |  11 | codex  |        1 |   0 |       23 |  16 |   4 |       52.1 |   29.1 |    41.2% | $0.31 |    $0.15 |     2.2 |
+|  12 | codex  |        3 |   3 |       26 |  19 |   4 |       67.4 |   41.4 |    45.7% | $0.33 |    $0.15 |     2.0 |
+|  13 | codex  |        1 |   1 |       27 |  20 |   4 |       73.2 |   46.2 |    47.2% | $0.36 |    $0.15 |     2.2 |
+|  14 | codex  |        3 |   2 |       29 |  21 |   5 |       70.0 |   41.0 |    46.0% | $0.37 |    $0.16 |     3.1 |
+|  15 | codex  |        2 |   1 |       30 |  21 |   6 |       64.3 |   34.3 |    43.9% | $0.36 |    $0.16 |     2.6 |
+|  16 | codex  |        3 |   2 |       32 |  22 |   7 |       64.4 |   32.4 |    43.1% | $0.38 |    $0.16 |     2.4 |
+|  17 | codex  |        3 |   2 |       34 |  24 |   6 |       79.2 |   45.2 |    44.8% | $0.36 |    $0.17 |     2.0 |
+|  18 | codex  |        1 |   0 |       34 |  23 |   7 |       69.7 |   35.7 |    41.9% | $0.33 |    $0.17 |     1.9 |
+|  19 | codex  |        2 |   0 |       34 |  23 |   6 |       75.8 |   41.8 |    40.6% | $0.30 |    $0.18 |     1.9 |
+|  20 | codex  |        2 |   0 |       34 |  22 |   7 |       66.8 |   32.8 |    37.3% | $0.34 |    $0.19 |     2.3 |
 
 ## Estimates
 
@@ -34,8 +43,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        5 |        5.8 |    0.8 |    11.9% |       – |
-| all sources | Chao2     |        14 |       25 |       11.0 |    4.2 |    11.8% |       – |
+| codex       | Chao2     |         9 |       11 |       16.3 |    5.3 |    26.7% |       – |
+| all sources | Chao2     |        23 |       36 |       20.0 |    9.4 |    16.4% |       – |
 
 ## Defects
 
@@ -68,3 +77,14 @@ Each source's column counts the occasions that found the defect.
 | D23 | Raising the recovered Xcode window covers every other window on the laptop                                      | src/nuts/overlap-scenarios/presets/macos-unplugged.ts:36 (UNPLUGGED_MONITOR) |     8 |     2 | medium   |
 | D24 | The zero-size floating fixture exercises only one corner                                                        | src/nuts/overlap-scenarios/pathological.ts:67 (FLOATING_PATHOLOGY)           |     8 |     1 | low      |
 | D25 | Dragging one Explorer window shifts untouched windows in the XP cascade                                         | src/nuts/overlap-scenarios/presets/xp-cascade.ts:45 (CASCADE_200)            |    10 |     1 | medium   |
+| D26 | The collapsed desktop fixture masks loss of overflow from cascaded windows                                      | src/nuts/overlap-scenarios/pathological.ts:35 (DESKTOP_PATHOLOGY)            |    12 |     1 | low      |
+| D27 | The XP cascade restarts early when an unsaved window is added                                                   | src/nuts/overlap-scenarios/presets/xp-cascade.ts:56 (CASCADE_200)            |    12 |     4 | low      |
+| D28 | The twm preset describes a complete window list but lists only minimized windows                                | src/nuts/overlap-scenarios/presets/twm.ts:37 (TWM_ICON_MANAGER)              |    12 |     2 | low      |
+| D29 | Chrome's active tab opens outside the visible frame on narrow screens                                           | src/nuts/overlap-scenarios/presets/chrome.ts:5 (CHROME_CSS)                  |    13 |     1 | medium   |
+| D30 | The overlap strategy registry returns inherited properties for unknown strategy IDs                             | src/nuts/overlap-scenarios/strategies.ts:10 (OVERLAP_STRATEGIES)             |    14 |     4 | low      |
+| D31 | Windows 3.1 minimized applications render as text without their icon artwork                                    | src/nuts/overlap-scenarios/presets/win31.ts:51 (WIN31_CSS)                   |    14 |     1 | low      |
+| D32 | The XP preset bypasses viewport-aware cascade wrapping for all 200 windows                                      | src/nuts/overlap-scenarios/presets/xp-cascade.ts:56 (CASCADE_200)            |    15 |     2 | low      |
+| D33 | The Figma canvas preset offers scrolling but no canvas zoom                                                     | src/nuts/overlap-scenarios/presets/figma.ts:22 (FIGMA_CANVAS)                |    16 |     1 | low      |
+| D34 | The twm preset's visible minimize boxes extend into the window resize handles                                   | src/nuts/overlap-scenarios/presets/twm.ts:53 (TWM_ICON_MANAGER)              |    16 |     1 | medium   |
+| D35 | The overlap strategy registry accepts state that its strategies cannot read                                     | src/nuts/overlap-scenarios/strategies.ts:10 (OVERLAP_STRATEGIES)             |    17 |     1 | low      |
+| D36 | The 150-tab Chrome preset hides the labels users need to identify inactive tabs                                 | src/nuts/overlap-scenarios/presets/chrome.ts:4 (CHROME_CSS)                  |    17 |     2 | medium   |

@@ -264,6 +264,54 @@
    "at": "2026-12-28T00:35:05.093Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.3999819,
+   "minutes": 2.14415,
+   "at": "2026-12-29T04:20:30.956Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4403359,
+   "minutes": 1.92785,
+   "at": "2026-12-29T04:22:30.777Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.3955593,
+   "minutes": 2.1921999999999997,
+   "at": "2026-12-29T04:24:54.964Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.48188069999999994,
+   "minutes": 3.3141333333333334,
+   "at": "2026-12-29T04:28:38.711Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -878,12 +926,114 @@
      22
     ]
    }
+  },
+  {
+   "id": "D25",
+   "claim": "The initial-focus trial runs strategies missing from the React provider",
+   "where": "src/nuts/preset-initial.ts:279 (noteLayouts)",
+   "severity": "medium",
+   "scenario": "Render a preset with a two-child `stack` root and initial focus on the second child under a StrategyRegistryProvider that registers only `grid`. ZoneShell renders both children in flow because the provider has no `stack` entry. The trial falls back to the built-in stack, decides only the first child shows, and throws before mounting the visible focus target.",
+   "fix": [
+    "src/nuts/preset-initial.ts"
+   ],
+   "size": "design",
+   "cause": "partial registry lookup falls back to strategies the renderer does not use",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "The declared trial omits the initial state a new Zone receives at construction",
+   "where": "src/nuts/preset-initial.ts:42 (createPresetNode)",
+   "severity": "medium",
+   "scenario": "Give a declared nested Zone `state: { docked: true }` and `lock: { arrange: true }`. An outer stack zooms that Zone, but its collapse policy returns a zero extent when it sees `docked`, leaving the editor in front. Zone's factory passes the state to createNode, which stores it before registration even with the lock. The trial creates the Zone without state and its later reconcile skips the write under the lock, so it rejects initial focus on the editor that would actually show.",
+   "fix": [
+    "src/nuts/preset-initial.ts",
+    "src/nuts/preset.test.ts",
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "function",
+   "cause": "state applied as a later reconciliation only",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A registration listener can change the selected tab after the initial-focus check",
+   "where": "src/nuts/preset-initial.ts:376 (assertPresetInitialFocus)",
+   "severity": "medium",
+   "scenario": "Load a stack preset with tabs `a` and `b`, with `activeId: 'a'` and `initialFocus: 'a'`. A store listener restores the user's last tab by setting `activeId: 'b'` when the stack registers. The trial suppresses registration events and accepts `a`. The actual load delivers the event and ends with `b` in front, but the loader checks only that `a` still exists and focuses the unplaced tab. It should check the selection the live load leaves before focusing.",
+   "fix": [
+    "src/nuts/preset.ts"
+   ],
+   "size": "function",
+   "cause": "initial focus validated only on a trial that suppresses events",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Initial focus can raise its pane out of the preset viewport",
+   "where": "src/nuts/preset-initial.ts:377 (assertPresetInitialFocus)",
+   "severity": "medium",
+   "scenario": "Load a 300px-wide horizontal strip with `overflowMode: 'unplaced'`, `raise: 'focus'`, and two 200px-wide panes in order A, B. Set `initialFocus: 'A'`. The trial checks A before the focus operation and rolls back its viewport information with the trial tree. In the real load, raising A checks the reordered strip without a viewport, so the headless strip admits both panes and the raise moves A last. Rendering at 300px puts B on screen and leaves focused A unplaced. The focus check and its raise should use the same viewport so the initially visible pane stays enterable.",
+   "fix": [
+    "src/nuts/preset.ts"
+   ],
+   "size": "design",
+   "cause": "trial validates before focus and discards geometry used for admission",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "nuts",
  "lines": 1331,
- "reviewAt": "867bf4c52cba09c299e8e20ed56288a21ee0dddf",
+ "reviewAt": "f3d40b5eaa8693331069d0b161dac9ca4e482012",
  "fixMoves": [
   {
    "run": 34,
@@ -916,6 +1066,33 @@
    "from": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
    "to": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
    "changed": false
+  },
+  {
+   "id": "D18",
+   "run": 454,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "867bf4c52cba09c299e8e20ed56288a21ee0dddf",
+   "to": "240e1622b7be1eb9e0bf82690b75d3211bc2ac13",
+   "changed": true
+  },
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "240e1622b7be1eb9e0bf82690b75d3211bc2ac13",
+   "to": "240e1622b7be1eb9e0bf82690b75d3211bc2ac13",
+   "changed": false
+  },
+  {
+   "id": "D19",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "240e1622b7be1eb9e0bf82690b75d3211bc2ac13",
+   "to": "240e1622b7be1eb9e0bf82690b75d3211bc2ac13",
+   "changed": false
   }
  ],
  "drifts": [
@@ -938,6 +1115,12 @@
    "from": "56477809d2e833b26a3c3aeef05e8099a6f8e477",
    "to": "867bf4c52cba09c299e8e20ed56288a21ee0dddf",
    "kept": 1
+  },
+  {
+   "after": 23,
+   "from": "240e1622b7be1eb9e0bf82690b75d3211bc2ac13",
+   "to": "f3d40b5eaa8693331069d0b161dac9ca4e482012",
+   "kept": 0.971
   }
  ]
 }

@@ -1,0 +1,409 @@
+{
+ "run": 552,
+ "areas": [
+  {
+   "area": "nuts.strip-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+     "defects": [
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender-merge.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip.exotic.test.ts",
+        "src/nuts/strip-scenarios/presets/blender-merge.ts"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender-merge.ts"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip.exotic.test.ts",
+        "src/nuts/strip-scenarios/presets/blender-merge.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip.exotic.test.ts",
+        "src/nuts/strip-scenarios/presets/blender-merge.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender-merge.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip.exotic.test.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios/presets/blender-merge.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Source split survives an editor move (scour) | fixed 247548a2",
+       "sha": "247548a2"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] Flattening discards the promoted split’s zoom (scour) | fixed f15704bc",
+       "sha": "f15704bc"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Flattening shifts the outer seam (scour) | fixed ebf4b98f",
+       "sha": "ebf4b98f"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] Hidden editor takes share from its visible sibling (scour) | fixed ebf4b98f",
+       "sha": "ebf4b98f"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] Fixed editor shrinks the Timeline (scour) | fixed ebf4b98f",
+       "sha": "ebf4b98f"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Flattening loses the surviving editor’s header floor (scour) | fixed ebf4b98f",
+       "sha": "ebf4b98f"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] Floor-bound column shifts the Timeline seam (scour) | fixed ebf4b98f",
+       "sha": "ebf4b98f"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Fixed editors exceed the outgoing split’s extent (scour) | fixed ebf4b98f",
+       "sha": "ebf4b98f"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour552-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 255,
+       "total": 255
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6828876190476191,
+     "minutes": 6.065200000000001
+    }
+   ]
+  },
+  {
+   "area": "nuts.grid-invariants",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+     "defects": [
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset-initial.ts",
+        "src/nuts/preset.test.ts",
+        "src/react/stories/presetCode.test.tsx"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset-initial.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Declared trial omits locked zone starting state (scour) | fixed 0399883f",
+       "sha": "0399883f"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Trial uses a strategy absent from the provider (scour) | fixed 6fa7850f",
+       "sha": "6fa7850f"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Registration listener changes the selected tab before focus (scour) | fixed 5bfaba04",
+       "sha": "5bfaba04"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] Initial focus can raise its pane out of view (scour) | fixed 5bfaba04",
+       "sha": "5bfaba04"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour552-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 255,
+       "total": 255
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.34144380952380954,
+     "minutes": 3.0326000000000004
+    }
+   ]
+  },
+  {
+   "area": "nuts.overlap-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+     "defects": [
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/win31.ts",
+        "src/react/stories/ExoticDesktop.stories.tsx",
+        "src/react/stories/exotic-desktop.css"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop.exotic.test.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/chrome.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/twm.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Figma canvas lacks zoom (scour) | fixed 96a25ad7",
+       "sha": "96a25ad7"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Minimize glyph overlaps resize handles (scour) | fixed 49e27e84",
+       "sha": "49e27e84"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Collapsed desktop fixture masks cascade overflow (scour) | fixed f232ae32",
+       "sha": "f232ae32"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Inactive Chrome tab labels are clipped without a full title (scour) | fixed bba63e9c",
+       "sha": "bba63e9c"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] twm description overstates the icon manager list (scour) | fixed 6d531ec1",
+       "sha": "6d531ec1"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour552-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 255,
+       "total": 255
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.42680476190476196,
+     "minutes": 3.7907500000000005
+    }
+   ]
+  },
+  {
+   "area": "nuts.pack-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+     "defects": [
+      {
+       "id": "D28",
+       "recurrent": true,
+       "files": [
+        "src/nuts/pack-scenarios/strategies.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/strategies.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/pathological.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/feeds.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] Strategy switch retains ignored column options (scour) | fixed 3c633004",
+       "sha": "3c633004"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] Strategy switch can retain a rule that refuses every drop (scour) | fixed 3c633004",
+       "sha": "3c633004"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] Static Settings rows show disclosure chevrons (scour) | fixed f94d1fe3",
+       "sha": "f94d1fe3"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] Keep cards capture touch swipes (scour) | fixed c63f3e27",
+       "sha": "c63f3e27"
+      }
+     ],
+     "commits": 24,
+     "branch": "scour552-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 255,
+       "total": 255
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.34144380952380954,
+     "minutes": 3.0326000000000004
+    }
+   ]
+  }
+ ],
+ "commit": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T18:22:46.305Z"
+}

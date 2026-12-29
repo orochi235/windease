@@ -178,6 +178,78 @@
    "at": "2026-12-28T00:42:12.461Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4049005,
+   "minutes": 2.616766666666667,
+   "at": "2026-12-29T04:12:43.562Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3585135,
+   "minutes": 1.8263500000000001,
+   "at": "2026-12-29T04:14:41.379Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.43047620000000003,
+   "minutes": 2.349966666666667,
+   "at": "2026-12-29T04:17:16.075Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3943012,
+   "minutes": 1.7946666666666669,
+   "at": "2026-12-29T04:19:10.125Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.3690947,
+   "minutes": 1.5449333333333333,
+   "at": "2026-12-29T04:20:48.167Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.3276343,
+   "minutes": 1.5624166666666668,
+   "at": "2026-12-29T04:22:26.895Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -830,6 +902,119 @@
      14
     ]
    }
+  },
+  {
+   "id": "D28",
+   "claim": "Switching to column retains config the destination ignores",
+   "where": "src/nuts/pack-scenarios/strategies.ts:45 (withStrategy)",
+   "severity": "low",
+   "scenario": "Switch a grid preset with three fixed-width columns and `config: { cols: 3, cell: { w: 120 }, justify: 'center' }` to `column`. The switch correctly drops `cell`, but retains both `cols` and `justify`. Column stretches the three tracks across the full viewport and ignores centering in fixed-count mode. The resulting preset carries an ignored option and triggers the destination's config diagnostic. The switch should keep the fixed count and drop the now-inapplicable justification.",
+   "size": "function",
+   "cause": "isolated field validation misses destination config conflicts",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     18,
+     19,
+     20
+    ]
+   },
+   "fix": [
+    "src/nuts/pack-scenarios/strategies.ts"
+   ]
+  },
+  {
+   "id": "D29",
+   "claim": "Switching a strict cell-drop preset to a packer can refuse every drop",
+   "where": "src/nuts/pack-scenarios/strategies.ts:45 (withStrategy)",
+   "severity": "medium",
+   "scenario": "Switch the repository's `grafana-node-exporter` preset to shelf and render its root in a standard `Container` with a `DragProvider`. The switch retains `drop: { cell: 'displace', fit: 'refuse' }` because the checker accepts `drop` as a container-level key. On dragging a sized pane from another container onto that root, the host returns `undefined` for the cell probe because shelf has no `cellAt`. The default drop-intent handler then rejects the drop at every position. The switch should remove the cell-only rule and allow normal packer insertion while preserving any supported structural drop options.",
+   "size": "function",
+   "cause": "strategy-specific cell behavior retained as shared container config",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Importing the documented tree presets through the index's ALL_PRESETS re-export builds the 10,000-thumbnail fixture",
+   "where": "src/nuts/pack-scenarios/index.ts:1 (ALL_PRESETS re-export)",
+   "severity": "low",
+   "scenario": "Use the README's browser example that imports `TREE_PRESETS` and `presetToStore` from `windease/nuts` to render the i3 workspace with native ES modules. The nuts entry point loads the pack barrel, whose aggregate re-export loads `heavy.ts` and synchronously creates 10,000 boxes and preset nodes. This fixture is marked tests only and should be built when requested for timing.",
+   "fix": [
+    "src/nuts/pack-scenarios/all.ts",
+    "src/nuts/pack-scenarios/heavy.ts",
+    "src/nuts/index.ts"
+   ],
+   "size": "design",
+   "cause": "eager heavy fixture on the shared import path",
+   "confidence": "sure",
+   "recurs": "D16",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Google Keep cards capture touch swipes needed to scroll the notes",
+   "where": "src/nuts/pack-scenarios/presets/feeds.ts:69 (googleKeep)",
+   "severity": "medium",
+   "scenario": "Open the Google Keep preset on a touchscreen and swipe vertically with a finger starting on a note. The 4,000px checklist and later notes extend below the scroll viewport, but a swipe starting on a card starts a reorder gesture instead of scrolling to the rest of the feed. The preset should allow touch scrolling over notes while retaining a way to reorder them.",
+   "size": "line",
+   "cause": "whole-card reorder enabled without a touch scroll mode",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Settings rows display disclosure chevrons without a disclosure action",
+   "where": "src/nuts/pack-scenarios/pathological.ts:36 (SETTINGS_CSS)",
+   "severity": "low",
+   "scenario": "Select the Settings list preset and tap the visible chevron at the right of any row. The story renders a static pack box and the chevron is CSS-generated, so no settings page or details open. The row should omit the disclosure indicator unless it provides that action.",
+   "size": "line",
+   "cause": "decorative CSS presents a navigation affordance",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -874,7 +1059,7 @@
   "lines": 1768
  },
  "lines": 930,
- "reviewAt": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
+ "reviewAt": "4b2644350ae5a3859400438006d72ca0b81e8561",
  "fixMoves": [
   {
    "run": 188,
@@ -888,6 +1073,13 @@
    "after": 7,
    "from": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
    "to": "7a362bc9fed5d5e5c95eabe3aa9c419b75bc83c8",
+   "changed": true
+  },
+  {
+   "run": 481,
+   "after": 14,
+   "from": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
+   "to": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
    "changed": true
   }
  ],
@@ -909,6 +1101,41 @@
    "from": "7fc07fc231aa7df07b0c44ae22dba024f33bb765",
    "to": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
    "kept": 1
+  },
+  {
+   "after": 14,
+   "from": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "to": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "to": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "changed": false
+  },
+  {
+   "id": "D21",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "to": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "changed": false
+  },
+  {
+   "id": "D23",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "to": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "changed": false
   }
  ]
 }

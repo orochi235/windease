@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.grid-invariants` (3 files, 1331 lines) 
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D18 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr ledger report nuts.grid-invariants` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: the next defect would cost about $0.51, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.51. `skulkr ledger report nuts.grid-invariants` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -38,6 +38,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  21 | codex  |        5 |   1 |       21 |  10 |   3 |       36.9 |   15.9 |    22.6% | $0.41 |    $0.30 |     1.8 |
 |  22 | codex  |        4 |   1 |       22 |  11 |   3 |       41.3 |   19.3 |    22.8% | $0.37 |    $0.30 |     1.9 |
 |  23 | codex  |        3 |   0 |       22 |  11 |   3 |       41.3 |   19.3 |    21.5% | $0.34 |    $0.31 |     1.9 |
+|  24 | codex  |        3 |   3 |       25 |  14 |   3 |       56.3 |   31.3 |    25.9% | $0.40 |    $0.29 |     2.1 |
+|  25 | codex  |        2 |   1 |       26 |  14 |   4 |       49.5 |   23.5 |    24.9% | $0.44 |    $0.30 |     1.9 |
+|  26 | codex  |        2 |   0 |       26 |  13 |   4 |       46.3 |   20.3 |    22.3% | $0.40 |    $0.31 |     2.2 |
+|  27 | codex  |        3 |   0 |       26 |  12 |   4 |       43.3 |   17.3 |    19.5% | $0.48 |    $0.33 |     3.3 |
 
 ## Estimates
 
@@ -46,8 +50,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        7 |        9.5 |    2.5 |    10.4% |       – |
-| all sources | Chao2     |        23 |       22 |       23.0 |   19.3 |    21.5% |       – |
+| codex       | Chao2     |         4 |        4 |        4.0 |    0.0 |     6.0% |       – |
+| all sources | Chao2     |        27 |       26 |       27.0 |   17.3 |    19.5% |       – |
 
 ## Defects
 
@@ -79,3 +83,7 @@ Each source's column counts the occasions that found the defect.
 | D22 | Declarative focus preflight gives collapse policies state that the arrange lock prevents                                               | src/nuts/preset-initial.ts:186 (createCollapseCheck)          |    20 |     1 | low      |
 | D23 | Stack fallback collapse checks lose earlier sibling hides                                                                              | src/nuts/preset-initial.ts:148 (initialPresetStack)           |    21 |     1 | low      |
 | D24 | Adding initial focus to an already mounted preset validates it against the preset's original tab selection rather than the current one | src/nuts/preset-initial.ts:245 (assertPresetInitialFocus)     |    22 |     1 | medium   |
+| D25 | The initial-focus trial runs strategies missing from the React provider                                                                | src/nuts/preset-initial.ts:279 (noteLayouts)                  |    24 |     3 | medium   |
+| D26 | The declared trial omits the initial state a new Zone receives at construction                                                         | src/nuts/preset-initial.ts:42 (createPresetNode)              |    24 |     4 | medium   |
+| D27 | A registration listener can change the selected tab after the initial-focus check                                                      | src/nuts/preset-initial.ts:376 (assertPresetInitialFocus)     |    24 |     1 | medium   |
+| D28 | Initial focus can raise its pane out of the preset viewport                                                                            | src/nuts/preset-initial.ts:377 (assertPresetInitialFocus)     |    25 |     2 | medium   |

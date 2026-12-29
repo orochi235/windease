@@ -289,6 +289,66 @@
    "at": "2026-12-28T00:47:58.141Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4004603,
+   "minutes": 1.9492999999999998,
+   "at": "2026-12-29T04:17:24.774Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.3342978,
+   "minutes": 1.6823333333333332,
+   "at": "2026-12-29T04:19:13.980Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.3075454,
+   "minutes": 1.5504499999999999,
+   "at": "2026-12-29T04:20:56.210Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.45148410000000005,
+   "minutes": 2.5854,
+   "at": "2026-12-29T04:23:38.728Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.3474904,
+   "minutes": 2.5790166666666665,
+   "at": "2026-12-29T04:26:27.476Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1185,6 +1245,204 @@
      24
     ]
    }
+  },
+  {
+   "id": "D41",
+   "claim": "Flattening a Blender split with a fixed child shrinks the unrelated Timeline",
+   "where": "src/nuts/strip-scenarios/presets/blender-merge.ts:76 (flatten)",
+   "severity": "medium",
+   "scenario": "Load blender-layout-workspace, set bl-outliner's placement.size.h to 120 using patchPlacement as in the existing fixed-child tests, leave bl-main on its original share, then merge bl-viewport. The Outliner's 120px now comes out of the root's share pool, but Properties receives the entire old bl-main share. The Timeline shrinks from 96px to about 75px while Properties grows. The fixed child should consume space from the promoted split's former slot.",
+   "fix": [
+    "src/layout/strip.exotic.test.ts",
+    "src/nuts/strip-scenarios/presets/blender-merge.ts"
+   ],
+   "size": "design",
+   "cause": "fixed child moved into the outer pool without compensating the promoted share",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Flattening a zoomed Blender split discards its active zoom",
+   "where": "src/nuts/strip-scenarios/presets/blender-merge.ts:51 (settleSlot)",
+   "severity": "medium",
+   "scenario": "Load blender-layout-workspace with followBlenderMerges, set bl-right's zoom to bl-outliner through updateContainerConfig, then merge bl-viewport. bl-right takes bl-main's slot and is immediately flattened because its axis matches the root. Properties reappears even though the Outliner survived and its zoom was never cleared. The promoted split should retain its zoom until it is cleared.",
+   "fix": [
+    "src/layout/strip.exotic.test.ts",
+    "src/nuts/strip-scenarios/presets/blender-merge.ts"
+   ],
+   "size": "line",
+   "cause": "flatten guard checks parent zoom only",
+   "confidence": "sure",
+   "recurs": "D36",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Flattening a floor-bound Blender column moves the Timeline seam",
+   "where": "src/nuts/strip-scenarios/presets/blender-merge.ts:79 (flatten)",
+   "severity": "medium",
+   "scenario": "In the Blender Layout workspace, drag the main row's lower seam up to its 54px minimum, then merge the 3D Viewport into the right column. Before the merge, the two right editors each occupy their 26px minimum. Flattening splits the old outer share in the original 200-to-262.4 ratio, so Properties grows above 26px while the Outliner still clamps at 26px. The Timeline loses more height than the new divider accounts for. The two editors already fit their floors in the old slot and should retain those extents.",
+   "fix": [
+    "src/layout/strip.exotic.test.ts"
+   ],
+   "size": "design",
+   "cause": "raw inner weights substituted for floor-constrained extents",
+   "confidence": "likely",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A hidden Blender editor takes share away from its visible sibling during flattening",
+   "where": "src/nuts/strip-scenarios/presets/blender-merge.ts:71 (flatten)",
+   "severity": "low",
+   "scenario": "Load blender-layout-workspace, call hideNode on bl-properties, then merge bl-viewport while followBlenderMerges is active. The Outliner initially fills the entire right column. Flatten counts the hidden Properties editor in the weight total even though layout skips it, so the visible Outliner receives less than half the old split share and the Timeline grows to about 181px. The Outliner should keep the available extent of the old slot while Properties is hidden.",
+   "fix": [
+    "src/layout/strip.exotic.test.ts",
+    "src/nuts/strip-scenarios/presets/blender-merge.ts"
+   ],
+   "size": "function",
+   "cause": "hidden child included in the visible share denominator",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    28
+   ],
+   "sources": {
+    "codex": [
+     25,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Moving the last competing area out of a Blender split leaves a redundant split in the layout",
+   "where": "src/nuts/strip-scenarios/presets/blender-merge.ts:12 (followBlenderMerges)",
+   "severity": "low",
+   "scenario": "Load the Blender Layout preset, install the follower, and use the store's `moveNode` to move the Outliner into the root strip. The right column keeps just Properties, but no node is unregistered and no zoom is cleared. The column survives as a destroy-locked split, so the root and Main still treat it as containing several editors for merge purposes. Moving the editor out should settle the source split just as removing it does.",
+   "fix": [
+    "src/nuts/strip-scenarios/presets/blender-merge.ts"
+   ],
+   "size": "line",
+   "cause": "no listener for cross-parent moves",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Flattening a Blender split drops the fixed split's saved extent when every child has a pixel size",
+   "where": "src/nuts/strip-scenarios/presets/blender-merge.ts:84 (flatten)",
+   "severity": "medium",
+   "scenario": "Use the documented fixed-pixel placement API to set the main area's height to 400px and each right-column editor's height to 250px. Merge away the Viewport. Before flattening, the column fits both editors and a 2px gap inside the 400px main slot. After flattening, the 250px requests move unchanged into the root, where both fit at full height and together occupy 502px. The Timeline loses 102px. Flattening should continue to fit the two editors within the saved main slot.",
+   "fix": [
+    "src/nuts/strip-scenarios/presets/blender-merge.ts"
+   ],
+   "size": "function",
+   "cause": "only flexible children receive an extent from the outgoing split",
+   "confidence": "sure",
+   "recurs": "D37",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Flattening a Blender split can shrink a surviving editor below its header floor",
+   "where": "src/nuts/strip-scenarios/presets/blender-merge.ts:76 (flatten)",
+   "severity": "medium",
+   "scenario": "Give the main slot and the Outliner both a fixed height of 400px through the documented placement API. Keep Properties on its default share, then merge away the Viewport. The nested row would squeeze the Outliner to 372px to fit the seam and Properties' 26px header. Flattening subtracts the Outliner's raw 400px request and writes an explicit 0px height to Properties. Strip honors explicit sizes below the floor, so the surviving editor disappears instead of keeping its header.",
+   "fix": [
+    "src/nuts/strip-scenarios/presets/blender-merge.ts"
+   ],
+   "size": "function",
+   "cause": "raw pixel requests are deducted before the surviving editor's floor is reserved",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Flattening a share-sized Blender split moves its outer seam",
+   "where": "src/nuts/strip-scenarios/presets/blender-merge.ts:67 (flatten)",
+   "severity": "low",
+   "scenario": "In blender-layout-workspace, merge away 3D Viewport so the Outliner and Properties column is promoted into the root. The old main slot is 464.4px high and contains a 2px internal gap. Flattening gives its children shares totaling the original slot's full weight even though their gap now comes out of the root's share budget. The Timeline shrinks from 96px to about 95.66px. The two promoted panes plus their gap should occupy the original slot so the Timeline seam stays put.",
+   "size": "function",
+   "cause": "promoted shares do not account for the gap moving into the parent",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1229,7 +1487,7 @@
   "lines": 1244
  },
  "lines": 990,
- "reviewAt": "40765bcc1c699cac0a77dfe928066a6f4a1b7559",
+ "reviewAt": "f3d40b5eaa8693331069d0b161dac9ca4e482012",
  "fixMoves": [
   {
    "run": 26,
@@ -1251,6 +1509,13 @@
    "from": "7992e1320b3b6407c8dff5fdf6daae9c93df20ae",
    "to": "76437adbc84027dea0c6cabfaddbbf40db664f5d",
    "changed": false
+  },
+  {
+   "run": 492,
+   "after": 24,
+   "from": "40765bcc1c699cac0a77dfe928066a6f4a1b7559",
+   "to": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1277,6 +1542,12 @@
    "after": 23,
    "from": "f0cdfb0c43f29f1cdc0fb5d6043c3033d1da370a",
    "to": "40765bcc1c699cac0a77dfe928066a6f4a1b7559",
+   "kept": 1
+  },
+  {
+   "after": 24,
+   "from": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "to": "f3d40b5eaa8693331069d0b161dac9ca4e482012",
    "kept": 1
   }
  ],
@@ -1306,6 +1577,24 @@
    "after": 18,
    "from": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
    "to": "8dc991b4a7ab30ea670ad859bc86467e4a010f64",
+   "changed": false
+  },
+  {
+   "id": "D35",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "to": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "changed": false
+  },
+  {
+   "id": "D36",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "to": "ab26165d878c31ce15897955a43dffe961758ea0",
    "changed": false
   }
  ]
