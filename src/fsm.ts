@@ -44,7 +44,7 @@ interface Transition<S extends string, E extends string> {
   prev: S;
   event: E;
   subscribers: MachineSubscriber<S, E>[];
-  /** How many subscriber responses led to this one, within the delivery it joined. */
+  /** How many delivery responses led to this one, within the delivery it joined. */
   responses: number;
 }
 
@@ -247,7 +247,11 @@ export class Machine<S extends string, E extends string = string> {
     this.entering = transition;
     try {
       for (let i = 0; this.entering; i++) {
-        if (this.entering.responses > RESPONSE_LIMIT) throw loopError(this.entering);
+        if (this.entering.responses > RESPONSE_LIMIT) {
+          // If a subscriber started this chain, drain will report the loop outside that callback.
+          if (this.current) return;
+          throw loopError(this.entering);
+        }
         this.enter(this.entering);
         this.entering = this.entries[i];
       }
