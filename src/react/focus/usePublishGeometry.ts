@@ -39,11 +39,17 @@ import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
-import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { findInDomScope, isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
-import { createGeometryOwner } from './geometry-owner.js';
-import { placementScroll, placementSlotBox, type StickyDirection } from './placement-scroll.js';
+import { createGeometryOwner, updateGeometryViews } from './geometry-owner.js';
+import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
+import {
+  placementScroll,
+  placementSlotBox,
+  type StickyDirection,
+  stickyCorrection,
+} from './placement-scroll.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -104,9 +110,10 @@ function retainRefreshFrame(registry: GeometryRegistry, win: Window) {
 type VisibleSlot = {
   x: number;
   y: number;
+  basis?: NonNullable<ReturnType<typeof placementScroll>['basis']>;
   sticky?: { direction: StickyDirection; box: ScreenRect };
 };
-type SlotGeometry = { hidden: true } | VisibleSlot;
+type SlotGeometry = { hidden: true } | { boxless: true } | VisibleSlot;
 
 /** An intervening scroller can move a slot without changing its strategy rect. */
 function scrolledSlots(
@@ -117,50 +124,48 @@ function scrolledSlots(
   boundaries: Set<Node>,
 ): ReadonlyMap<string, SlotGeometry> {
   const offsets = new Map<string, SlotGeometry>();
-  const visit = (parent: Element) => {
-    const shadow = parent.shadowRoot;
-    if (shadow) boundaries.add(shadow);
-    const assigned =
-      parent.localName === 'slot'
-        ? (parent as HTMLSlotElement).assignedElements({ flatten: true })
-        : [];
-    for (const child of assigned) boundaries.add(child);
-    read(assigned.length > 0 ? assigned : (shadow?.children ?? parent.children));
-    // Light children no slot takes, and a filled slot's fallback, are in the
-    // document but not on screen. Reading them last lets a drawn copy win.
-    if (shadow || assigned.length > 0) {
-      read([...parent.children].filter((child) => !child.assignedSlot));
-    }
-  };
-  const read = (elements: Iterable<Element>) => {
-    for (const el of elements) {
+  if (childIds.size === 0) return offsets;
+  walkPaneTree(
+    shell,
+    (el) => {
       const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
-      if (id === null || !childIds.has(id)) {
-        visit(el);
-        continue;
-      }
-      if (!isRenderedFor(store, el)) continue;
+      if (id === null || !childIds.has(id)) return false;
+      if (!isRenderedFor(store, el)) return true;
       const previous = offsets.get(id);
-      if (previous && !('hidden' in previous)) continue;
+      if (previous && !('hidden' in previous) && !('boxless' in previous)) return true;
       const pane = el.hasAttribute('data-placement-box')
-        ? el.querySelector(`[data-node-container-root][data-node="${CSS.escape(id)}"]`)
+        ? findInDomScope(
+            el,
+            `[data-node-container-root][data-node="${CSS.escape(id)}"]`,
+            (element) => isRenderedFor(store, element),
+            undefined,
+            boundaries,
+          )
         : null;
-      if (!isVisibleFocusTarget(pane ?? el, true)) {
-        offsets.set(id, { hidden: true });
-        continue;
+      if (!isVisibleFocusTarget(pane ?? el)) {
+        if (previous && 'boxless' in previous) return true;
+        offsets.set(
+          id,
+          drawsPaneDescendant(pane ?? el, store, id, boundaries)
+            ? { boxless: true }
+            : { hidden: true },
+        );
+        return true;
       }
-      const { x, y, sticky } = placementScroll(el, shell, layoutScroller);
+      const { x, y, basis, sticky } = placementScroll(el, shell, layoutScroller);
       const box = sticky ? screenBox(el) : undefined;
       offsets.set(id, {
         x,
         y,
+        ...(basis ? { basis } : {}),
         ...(sticky && box && (box.w > 0 || box.h > 0)
           ? { sticky: { direction: sticky, box } }
           : {}),
       });
-    }
-  };
-  if (childIds.size > 0) visit(shell);
+      return true;
+    },
+    boundaries,
+  );
   return offsets;
 }
 
@@ -336,11 +341,8 @@ export function usePublishGeometry(
     if (!publishes || !registry) return;
     return () => {
       publish.current = NO_PUBLICATION;
-      const released = !sharesOwner && registry.owners.get(nodeId) === owner;
-      if (released) {
-        registry.owners.delete(nodeId);
-        registry.frames.delete(nodeId);
-      }
+      const released = !sharesOwner && registry.views.get(nodeId)?.has(owner) === true;
+      if (released) updateGeometryViews(registry, owner, false);
       eligible.current = false;
       lastRank.current = 0;
       const reranked = owner.share(publish, null);
@@ -384,9 +386,11 @@ export function usePublishGeometry(
       const measured = frame?.box;
       let changed = false;
       const previousOwner = registry.owners.get(nodeId);
-      const rendered = isVisibleFocusTarget(el, true) && el.isConnected;
+      const ownBox = isVisibleFocusTarget(el);
       const scroller = bindingElement(scrollRef);
       const shadowRoots = new Set<Node>();
+      const rendered =
+        !!el?.isConnected && (ownBox || drawsPaneDescendant(el, store, nodeId, shadowRoots));
       const slots =
         rendered && el
           ? scrolledSlots(
@@ -399,6 +403,7 @@ export function usePublishGeometry(
           : undefined;
       const shown = new Map<string, { placed: PlacedRect; slot: VisibleSlot | undefined }>();
       let hidden: NodeId[] | undefined;
+      const drawnIds = new Set<string>();
       if (rendered) {
         for (const [id, placed] of placedChildren) {
           const key = String(id);
@@ -408,32 +413,33 @@ export function usePublishGeometry(
             hidden.push(id);
             continue;
           }
+          drawnIds.add(key);
+          if (slot && 'boxless' in slot) continue;
           shown.set(key, { placed, slot });
         }
       }
       const reranked = owner.share(publish, {
-        drawn: new Set(shown.keys()),
+        drawn: drawnIds,
         unplaced: hidden
           ? [...(layout.unplaced ?? []), ...hidden]
           : rendered
             ? layout.unplaced
             : undefined,
         flow: rendered && layout.mode === 'flow' ? 'expected' : undefined,
+        frame: drawn,
       });
       const rank = owner.rank();
       const mayPublish =
         rendered &&
-        inheritedOwner?.owns() !== false &&
+        (sharesOwner || inheritedOwner?.supplies(nodeId) !== false) &&
         (isRoot || rank > 0 || layout.mode === 'flow');
       if (!sharesOwner) {
-        if (mayPublish && previousOwner !== owner) {
-          const rival = previousOwner?.rank() ?? -1;
-          const newest = rank > lastRank.current || !eligible.current;
-          if (rank > rival || (rank === rival && newest)) registry.owners.set(nodeId, owner);
-        } else if (!mayPublish && previousOwner === owner) {
-          registry.owners.delete(nodeId);
-          registry.frames.delete(nodeId);
-        }
+        updateGeometryViews(
+          registry,
+          owner,
+          mayPublish,
+          rank !== lastRank.current || !eligible.current,
+        );
       }
       // A fallen rank may hand the container to another view. A nested renderer
       // leaves that to the outermost one, which has to look again.
@@ -441,9 +447,9 @@ export function usePublishGeometry(
       lastRank.current = rank;
       eligible.current = mayPublish;
       const owns = mayPublish && owner.owns();
-      if (owns && drawn) registry.frames.set(nodeId, drawn);
       if (
         publishesRoot &&
+        ownBox &&
         measured &&
         owns &&
         (layout.mode !== 'flow' || (measured.w > 0 && measured.h > 0))
@@ -468,7 +474,8 @@ export function usePublishGeometry(
         }
         written.current = null;
       }
-      if (owner.publishExclusions()) changed = true;
+      const preferred = registry.owners.get(nodeId);
+      if ((preferred ?? owner).publishExclusions()) changed = true;
       const selfRect = getOrigin();
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
       const placedBox =
@@ -478,7 +485,7 @@ export function usePublishGeometry(
       // transition; keep its slot position and add the shell's actual inset.
       const { matrix, origin } = frame ?? UNMEASURED;
       let page: WindowScroll;
-      if (measured && (measured.w > 0 || measured.h > 0)) {
+      if (measured && (measured.w > 0 || measured.h > 0 || !ownBox)) {
         page =
           selfRect && placedBox
             ? { scrollX: selfRect.x - placedBox.x, scrollY: selfRect.y - placedBox.y }
@@ -503,13 +510,21 @@ export function usePublishGeometry(
       const shiftX = scrolled.x - (measuredScroll ? 0 : visible.x + view.x / view.scale);
       const shiftY = scrolled.y - (measuredScroll ? 0 : visible.y + view.y / view.scale);
       const owned = new Map<string, PagePane>();
-      if (owns && (!placedByParent || selfRect)) {
+      if (mayPublish && owner.available() && (!placedByParent || selfRect || !ownBox)) {
         for (const [key, { placed, slot }] of shown) {
+          if (!owns && !owner.supplies(key)) continue;
           const r = stuckRect(placed, layout.sticky?.get(key as NodeId), visible);
           const at = { ...r, x: r.x + shiftX, y: r.y + shiftY };
-          const projected = frame
-            ? frame.toScreen(at)
-            : onScreen({ ...transformedPlacementBounds(UNMEASURED.matrix, at), z: at.z });
+          const basis = slot?.basis;
+          const projected = basis
+            ? basis.frame.toScreen({
+                ...r,
+                x: at.x - scrolled.x + (basis.layoutScroll ? basis.frame.scroll.x : 0),
+                y: at.y - scrolled.y + (basis.layoutScroll ? basis.frame.scroll.y : 0),
+              })
+            : frame
+              ? frame.toScreen(at)
+              : onScreen({ ...transformedPlacementBounds(UNMEASURED.matrix, at), z: at.z });
           let x = projected.x - (slot?.x ?? 0);
           let y = projected.y - (slot?.y ?? 0);
           if (slot?.sticky) {
@@ -519,14 +534,9 @@ export function usePublishGeometry(
             const stickyPageY = placedBox ? page.scrollY : (win?.scrollY ?? 0);
             const dx = box.x + stickyPageX - page.scrollX - x;
             const dy = box.y + stickyPageY - page.scrollY - y;
-            if (direction === 'both') {
-              x += dx;
-              y += dy;
-            } else {
-              const distance = dx * direction.x + dy * direction.y;
-              x += distance * direction.x;
-              y += distance * direction.y;
-            }
+            const correction = stickyCorrection(direction, dx, dy);
+            x += correction.x;
+            y += correction.y;
           }
           const next: PagePane = {
             ...toPage(onScreen({ ...projected, x, y }), page),
@@ -535,8 +545,10 @@ export function usePublishGeometry(
           const previous = childrenWritten.current.get(key);
           const live = registry.rects.get(key);
           if (previous && live === previous && sameRect(previous, next)) {
+            if (registry.frameRect(key as NodeId, previous, drawn)) changed = true;
             owned.set(key, previous);
           } else {
+            registry.frameRect(key as NodeId, next, drawn);
             owned.set(key, next);
             registry.rects.set(key, next);
             changed = true;

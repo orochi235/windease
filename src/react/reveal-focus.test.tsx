@@ -2,9 +2,11 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, Store } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
+import { bindFocusRoot, markRenderer } from './focus/domFocusAdapter.js';
 import { Context } from './Provider.js';
 import { bindPress, containerBinding } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
+import { revealAndFocus } from './reveal-focus.js';
 import { Workspace, WorkspaceRoot } from './Workspace.js';
 
 const ROOT = asNodeId('root');
@@ -48,6 +50,34 @@ function mount() {
   fireEvent.keyDown(handle, { key: 'Enter' });
   expect(store.truth.getNode(PANE)?.lifecycle.state).toBe('visible');
   return { store, handle, scope: getByTestId('scope'), outside: getByTestId('outside') };
+}
+
+function revealRoot(bound = false) {
+  const store = new Store();
+  store.registerNode(
+    createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(createNode({ id: PANE, kind: 'panel', parentId: ROOT, focus: true }));
+  store.showNode(ROOT);
+  store.showNode(PANE);
+  store.hideNode(ROOT);
+  const { getByRole, getByTestId } = render(
+    <div className={bound ? 'windease-focus-root' : undefined} data-testid="binding">
+      <div className="windease-workspace">
+        <button type="button">Show root</button>
+        <div data-testid="root" data-workspace-root={ROOT} />
+      </div>
+      <div data-testid="portal" />
+    </div>,
+  );
+  const button = getByRole('button') as HTMLButtonElement;
+  const root = getByTestId('root');
+  const portal = getByTestId('portal').attachShadow({ mode: 'open' });
+  const unbind = bound ? bindFocusRoot(getByTestId('binding'), store) : () => {};
+  button.focus();
+  revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+  expect(document.activeElement).toBe(root);
+  return { store, root, portal, unbind };
 }
 
 function mountPane(parent: Node): HTMLElement {
@@ -106,6 +136,59 @@ describe('keyboard reveal focus handoff', () => {
     sheet.remove();
   });
 
+  it.each(['attribute', 'neighbor', 'transition'] as const)(
+    'retries when pane eligibility changes through a %s',
+    async (trigger) => {
+      const sheet = document.head.appendChild(document.createElement('style'));
+      const { store, scope, outside } = mount();
+      const marker = outside.insertBefore(document.createElement('div'), scope);
+      const shadow =
+        trigger === 'transition'
+          ? scope.appendChild(document.createElement('div')).attachShadow({ mode: 'open' })
+          : undefined;
+      const pane = mountPane(shadow ?? scope);
+      marker.className = 'loading';
+      scope.dataset.scope = '';
+      pane.dataset.loading = '';
+      const computed = window.getComputedStyle.bind(window);
+      const visibility = vi.spyOn(window, 'getComputedStyle');
+      let transitioned = false;
+      if (trigger === 'transition') {
+        visibility.mockImplementation((element, pseudo) => {
+          const style = computed(element, pseudo);
+          if (element !== pane) return style;
+          return new Proxy(style, {
+            get(target, key) {
+              if (key === 'visibility') return transitioned ? 'visible' : 'hidden';
+              return Reflect.get(target, key);
+            },
+          });
+        });
+      } else {
+        sheet.textContent =
+          trigger === 'attribute'
+            ? '[data-loading] { visibility: hidden }'
+            : '.loading + [data-scope] [data-node] { visibility: hidden }';
+      }
+      try {
+        await settle();
+        expect(store.truth.focusedId).toBeNull();
+        if (trigger === 'attribute') delete pane.dataset.loading;
+        if (trigger === 'neighbor') marker.className = '';
+        if (trigger === 'transition') {
+          transitioned = true;
+          pane.dispatchEvent(new Event('transitionend', { bubbles: true }));
+        }
+        await waitFor(() =>
+          expect(shadow ? shadow.activeElement : document.activeElement).toBe(pane),
+        );
+      } finally {
+        visibility.mockRestore();
+        sheet.remove();
+      }
+    },
+  );
+
   it('follows shadow trees that mount inside shadow trees, and drops removed ones', async () => {
     const { store, scope } = mount();
     const attach = (parent: Node) =>
@@ -123,6 +206,42 @@ describe('keyboard reveal focus handoff', () => {
     const pane = mountPane(inner);
     await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
     expect(inner.activeElement).toBe(pane);
+  });
+
+  it('keeps watching a binding’s portal after the provisional root takes focus', async () => {
+    const { store, portal, unbind } = revealRoot(true);
+    try {
+      await settle();
+      markRenderer(mountPane(portal), store);
+      await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+    } finally {
+      unbind();
+    }
+  });
+
+  it('does not end a workspace handoff on another store’s pane', async () => {
+    const { store, root } = revealRoot();
+    markRenderer(mountPane(root), new Store());
+    await settle();
+    expect(store.truth.focusedId).toBeNull();
+    const pane = mountPane(root);
+    markRenderer(pane, store);
+    await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+  });
+
+  it('moves the caret to the pane when a hidden provisional root lost focus', async () => {
+    const { store, root } = revealRoot();
+    await settle();
+    root.style.display = 'none';
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute('tabindex');
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    const pane = mountPane(root);
+    root.style.display = '';
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+    expect(store.truth.focusedId).toBe(PANE);
   });
 
   it('gives up when the shown pane never mounts', async () => {

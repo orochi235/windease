@@ -16,6 +16,7 @@ interface DrawnChild {
 
 /** The arrangement a container was drawn from, so its rects can be told from stale ones. */
 export interface DrawnFrame {
+  readonly parentId: NodeId;
   readonly strategyId: string;
   readonly config: unknown;
   readonly state: unknown;
@@ -53,11 +54,10 @@ function sameHints(a: Node['hints'], b: Node['hints']): boolean {
   );
 }
 
-function sameChild(frame: DrawnFrame, view: StoreView, id: NodeId): boolean {
-  const was = frame.children.get(id);
-  if (!was) return false;
-  const now = drawnChild(view, id);
+function sameChild(was: DrawnChild | undefined, now: DrawnChild | undefined): boolean {
+  if (was === now) return true;
   return (
+    was !== undefined &&
     now !== undefined &&
     was.kind === now.kind &&
     was.state === now.state &&
@@ -83,6 +83,7 @@ export function drawnFrame(
     if (child) children.set(id, child);
   }
   return {
+    parentId,
     strategyId,
     config,
     state,
@@ -96,20 +97,50 @@ export function drawnFrame(
 /**
  * Whether what `frame` drew of this child still answers for `view`. A sibling
  * coming, going, or changing leaves the boxes of drawn panes usable, but can
- * make room for one the frame left out.
+ * make room for one the frame left out, or one `excluded` from its rects.
  */
-export function describesChild(frame: DrawnFrame, view: StoreView, id: NodeId): boolean {
+export function describesChild(
+  frame: DrawnFrame,
+  view: StoreView,
+  id: NodeId,
+  excluded = false,
+): boolean {
   const parentId = view.getNode(id)?.membership?.parentId;
-  const parent = parentId === undefined ? undefined : view.getNode(parentId);
-  if (!parent?.container) return false;
+  if (parentId !== frame.parentId) return false;
+  const parent = view.getNode(parentId);
+  if (!parent?.container || !frame.children.has(id)) return false;
   const { strategyId, config, state, childOrder } = parent.container;
+  const same = (child: NodeId) => sameChild(frame.children.get(child), drawnChild(view, child));
   return (
     strategyId === frame.strategyId &&
     config === frame.config &&
     state === frame.state &&
     parent.hints?.render === frame.render &&
-    (frame.unplaced.has(id)
-      ? childOrder === frame.order && childOrder.every((child) => sameChild(frame, view, child))
-      : sameChild(frame, view, id))
+    (excluded || frame.unplaced.has(id)
+      ? childOrder === frame.order && childOrder.every(same)
+      : same(id))
+  );
+}
+
+/** Compare the arrangement inputs that govern a measurement's currency. */
+export function sameChildFrame(
+  a: DrawnFrame | undefined,
+  b: DrawnFrame | undefined,
+  id: NodeId,
+  excluded = false,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const unplaced = a.unplaced.has(id);
+  const same = (child: NodeId) => sameChild(a.children.get(child), b.children.get(child));
+  return (
+    a.parentId === b.parentId &&
+    a.strategyId === b.strategyId &&
+    a.config === b.config &&
+    a.state === b.state &&
+    a.render === b.render &&
+    unplaced === b.unplaced.has(id) &&
+    same(id) &&
+    ((!excluded && !unplaced) || (a.order === b.order && a.order.every(same)))
   );
 }

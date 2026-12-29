@@ -34,3 +34,64 @@ it('clips at the padding edge on the side a quarter turn draws the border', () =
   expect(clip.w).toBeCloseTo(100);
   expect(clip.h).toBeCloseTo(240);
 });
+
+it('keeps a shared quarter turn out of the resize scale and reflected clip', () => {
+  const workspace = box(
+    document.body,
+    'width: 600px; height: 400px; rotate: 90deg',
+    new DOMRect(0, 0, 400, 600),
+    { offsetWidth: 600, offsetHeight: 400, clientWidth: 600, clientHeight: 400 },
+  );
+  const frame = box(
+    workspace,
+    'box-sizing: border-box; width: 300px; height: 400px; border-left: 60px solid; scale: -1 1; overflow-x: hidden; overflow-y: hidden',
+    new DOMRect(0, 0, 400, 300),
+    { offsetWidth: 300, offsetHeight: 400, clientLeft: 60, clientWidth: 240, clientHeight: 400 },
+  );
+  const root = box(frame, 'width: 200px; height: 400px', new DOMRect(0, 0, 400, 200), {
+    offsetWidth: 200,
+    offsetHeight: 400,
+  });
+  const id = asNodeId('root');
+  const measured = measure(workspace, new Map([[id, root]])).get(id)!;
+  expect(measured.scaleX).toBe(1);
+  expect(measured.scaleY).toBe(1);
+  expect(measured.clip.x).toBeCloseTo(0);
+  expect(measured.clip.w).toBeCloseTo(240);
+});
+
+it('clips a root to zero when a scrollbar consumes the frame’s full height', () => {
+  const workspace = box(document.body, 'width: 300px; height: 200px', new DOMRect(0, 0, 300, 200), {
+    clientWidth: 300,
+    clientHeight: 200,
+  });
+  const frame = box(
+    workspace,
+    'width: 100px; height: 12px; overflow-x: scroll; overflow-y: scroll',
+    new DOMRect(0, 0, 100, 12),
+    { offsetWidth: 100, offsetHeight: 12, clientWidth: 88, clientHeight: 0, scrollHeight: 50 },
+  );
+  const root = box(frame, 'width: 100px; height: 50px', new DOMRect(0, 0, 100, 50));
+  const id = asNodeId('root');
+  expect(measure(workspace, new Map([[id, root]])).get(id)?.clip.h).toBe(0);
+});
+
+it.each([
+  ['circle(40px at 100px 100px)', 45, 80, 80],
+  ['polygon(0 0, 100px 0, 0 100px)', 30, (100 * (Math.sqrt(3) + 1)) / 2, (100 * Math.sqrt(3)) / 2],
+] as const)('bounds the transformed shape %s once', (clip, turn, width, height) => {
+  const workspace = box(document.body, 'width: 600px; height: 600px', new DOMRect(0, 0, 600, 600), {
+    clientWidth: 600,
+    clientHeight: 600,
+  });
+  const side = 200 * (Math.cos((turn * Math.PI) / 180) + Math.sin((turn * Math.PI) / 180));
+  const root = box(
+    workspace,
+    `width: 200px; height: 200px; rotate: ${turn}deg; clip-path: ${clip}`,
+    new DOMRect(100, 100, side, side),
+  );
+  const id = asNodeId('root');
+  const result = measure(workspace, new Map([[id, root]])).get(id)!.clip;
+  expect(result.w).toBeCloseTo(width);
+  expect(result.h).toBeCloseTo(height);
+});

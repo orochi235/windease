@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asNodeId, collapse, createNode, Store } from '../../index.js';
-import { describesChild, drawnFrame } from './drawn-frame.js';
+import { describesChild, drawnFrame, sameChildFrame } from './drawn-frame.js';
 
 const id = asNodeId;
 const ROOT = id('root');
@@ -14,7 +14,11 @@ function tree() {
     store.showNode(id(name));
   }
   const frame = drawnFrame(store.truth, ROOT, [id('late')])!;
-  return { store, describes: (name: string) => describesChild(frame, store.truth, id(name)) };
+  return {
+    store,
+    frame,
+    describes: (name: string) => describesChild(frame, store.truth, id(name)),
+  };
 }
 
 describe('whether a drawn frame still answers for a pane', () => {
@@ -55,9 +59,17 @@ describe('whether a drawn frame still answers for a pane', () => {
     ['given another kind', (s) => s.setKind(id('a'), 'chart')],
     ['given new meta', (s) => s.setMeta(id('a'), { title: 'Renamed' })],
   ])('doubts that pane and the ones it left out once a pane is %s', (_name, change) => {
-    const { store, describes } = tree();
+    const { store, frame, describes } = tree();
     change(store);
     expect(['a', 'b', 'late'].map(describes)).toEqual([false, true, false]);
+    expect(describesChild(frame, store.truth, id('b'), true)).toBe(false);
+    const next = drawnFrame(store.truth, ROOT, [id('late')])!;
+    expect(['a', 'b', 'late'].map((n) => sameChildFrame(frame, next, id(n)))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(sameChildFrame(frame, next, id('b'), true)).toBe(false);
   });
 
   it('doubts a pane it left out once its own size hints change', () => {
