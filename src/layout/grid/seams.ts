@@ -288,8 +288,12 @@ export function trackSeams(
       });
       return { projected, cross };
     });
+    const before = new Set(holding[i]);
+    const after = new Set(holding[i + 1]);
+    const neighbors: string[] = [];
     const affects: string[] = [];
     for (const [id, cell] of geom.cells) {
+      if (before.has(id) !== after.has(id)) neighbors.push(id);
       const from = axis === 'cols' ? cell.col : cell.row;
       const span = axis === 'cols' ? cell.cols : cell.rows;
       const current = along.length(from, span);
@@ -323,8 +327,6 @@ export function trackSeams(
     const valueNow = positionUnits ? seam.center : seam.now;
     const valueMin = positionUnits ? Math.min(...endpoints) : Math.min(seam.now, seam.min);
     const valueMax = positionUnits ? Math.max(...endpoints) : Math.max(seam.now, seam.max);
-    const before = new Set(holding[i]);
-    const after = new Set(holding[i + 1]);
     // A pixel seam can start resizing its following track once the grid
     // fits the frame. Both tracks identify the press across that switch.
     const participants =
@@ -338,7 +340,7 @@ export function trackSeams(
     );
     out.push({
       [GRID_SEAM_BANDS]: bands,
-      [GRID_SEAM_NEIGHBORS]: affects.filter((id) => before.has(id) !== after.has(id)),
+      [GRID_SEAM_NEIGHBORS]: neighbors,
       id: `track-${cols ? 'x' : 'y'}-${i}`,
       kind: cols ? 'resize-x' : 'resize-y',
       rect: cols
