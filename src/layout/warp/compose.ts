@@ -241,6 +241,7 @@ export function warp<TState, TMeta = unknown>(
       ]),
     );
     let moved = false;
+    let viewportOverflowChanged = false;
     // The last result whose overflow was stated outright; reach grows from there.
     let stated = inheritedContent?.base ?? base;
     const replays = inheritedContent !== undefined || !allContent;
@@ -256,6 +257,7 @@ export function warp<TState, TMeta = unknown>(
         for (const key of reused) collisions.add(key);
       }
       if (pass.affectsOverflow !== false) chain.push({ pass, args: passArgs });
+      else viewportOverflowChanged ||= reportsOverflow(result, mapped);
       if (!replays && reportsOverflow(result, mapped)) stated = mapped;
       if (pass.moves && result !== mapped) moved = true;
       result = mapped;
@@ -294,8 +296,7 @@ export function warp<TState, TMeta = unknown>(
         if (flat) floatFrames.set(shown, { id, flat });
       }
     }
-    if (!moved && !inheritedContent && (allContent || result.overflow === base.overflow))
-      return result;
+    if (!moved && !inheritedContent && !viewportOverflowChanged) return result;
     const flatBase = inheritedContent?.base ?? base;
     let content = replays ? flatBase : result;
     if (replays) {
