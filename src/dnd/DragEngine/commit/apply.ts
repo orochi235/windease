@@ -182,11 +182,12 @@ function commitOrder(
     if (parent === undefined || !keepsOwnedOrders(world, start, parties)) throw REFUSED;
     return parent;
   };
+  const waitsForHost = (parent: NodeId) => hostOwned && parent === source && parent !== settled;
   const attempt = () => {
     if (!storeOwned) return bare();
     try {
       return mutate(core, () => {
-        if (writeOwners() !== settled && hostOwned) throw NOT_MOVED;
+        if (waitsForHost(writeOwners())) throw NOT_MOVED;
         return admitted();
       });
     } catch (error) {
@@ -195,12 +196,15 @@ function commitOrder(
     }
   };
   if (core.trial) return attempt();
-  if (!hostOwned) return writeOwners() !== undefined && admitted();
+  if (!hostOwned) {
+    writeOwners();
+    return admitted();
+  }
 
   if (!trialResult(runTrial(store, attempt))) return false;
   if (storeOwned) {
     const parent = writeOwners();
-    if (parent === settled ? !admitted() : !trialResult(runTrial(store, bare))) return false;
+    if (waitsForHost(parent) ? !trialResult(runTrial(store, bare)) : !admitted()) return false;
   }
   calls(false);
   return true;

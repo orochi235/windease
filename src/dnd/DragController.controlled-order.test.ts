@@ -210,7 +210,7 @@ describe('controlled child order', () => {
     expect(s.getContainerState(Z1)).toEqual({ left: true });
   });
 
-  it.each(['unregister', 'unrelated', 'live'] as const)(
+  it.each(['unregister', 'mixed unregister', 'unrelated', 'live', 'store live'] as const)(
     'refuses a controlled callback that changes the transfer (%s)',
     (mode) => {
       const s = buildStore();
@@ -222,15 +222,17 @@ describe('controlled child order', () => {
       const engine = new DragEngine(s);
       const hostOwner = vi.fn();
       const destinationOwner = storeOrderCommit(() => {
-        if (mode === 'unregister') s.unregisterNode(moved);
+        if (mode === 'unregister' || mode === 'mixed unregister') s.unregisterNode(moved);
         else {
           s.moveNode(moved, Z2);
           if (mode === 'unrelated') s.moveNode(resident, Z2);
-          if (mode === 'live' && !coreOf(s).trial) s.patchPlacement(moved, { reject: true });
+          if ((mode === 'live' || mode === 'store live') && !coreOf(s).trial)
+            s.patchPlacement(moved, { reject: true });
         }
       });
       engine.registerOrderControl(unrelated, hostOwner);
-      if (mode === 'live') engine.registerOrderControl(Z1, hostOwner);
+      if (mode === 'live' || mode === 'mixed unregister')
+        engine.registerOrderControl(Z1, hostOwner);
       engine.registerOrderControl(Z2, destinationOwner);
       engine.addDropTarget(Z2, {
         bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
@@ -238,7 +240,7 @@ describe('controlled child order', () => {
       });
       expect(engine.tryBegin(moved)).toBe(true);
       engine.updateHoverByPoint(50, 50);
-      expect(engine.state()?.hover?.accepted).toBe(mode === 'live');
+      expect(engine.state()?.hover?.accepted).toBe(mode === 'live' || mode === 'store live');
       engine.drop();
       expect(s.truth.getParent(moved)?.id).toBe(Z1);
       expect(s.truth.getParent(resident)?.id).toBe(unrelated);
