@@ -1,5 +1,4 @@
 import type { CollapsePolicy } from '../collapse.js';
-import { runSynchronous } from '../errors.js';
 import type { TypedEmitter } from '../events.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
@@ -22,6 +21,7 @@ import { keepCore, type StoreCore, type SynchronousCallback } from './core.js';
 import { StoreEmitter, type StoreEvents } from './events.js';
 import * as focus from './focus/focus.js';
 import * as lifecycle from './lifecycle.js';
+import { withLocksSuspended } from './locks.js';
 import { moveNode } from './move/move-node.js';
 import { moveNodes } from './move/move-nodes.js';
 import { reorderInParent, setChildOrder } from './move/reorder.js';
@@ -503,12 +503,7 @@ export class Store {
   /** Run `fn` with every lock ignored. Used internally by `deserialize`'s
    *  in-place restore; a caller-side history restore should wrap itself the same way. */
   withLocksSuspended<T>(fn: SynchronousCallback<T>): T {
-    this.#c.locksSuspended += 1;
-    try {
-      return runSynchronous('withLocksSuspended', fn);
-    } finally {
-      this.#c.locksSuspended -= 1;
-    }
+    return withLocksSuspended(this.#c, fn);
   }
 
   /**

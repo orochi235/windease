@@ -7,6 +7,7 @@ import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.j
 import { trace } from '../trace.js';
 import { coreOf, type StoreCore, type SynchronousCallback } from './core.js';
 import type { StoreEvents } from './events.js';
+import { withLocksEnforced } from './locks.js';
 import type { Store } from './store.js';
 
 /** The `transaction.begin` / `transaction.end` pair a composite operation emits. */
@@ -333,22 +334,15 @@ export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => voi
   };
   c.delivery = session;
   let error: InvariantViolationError | undefined;
-  // A listener is not inside the callback whose locks were suspended.
-  const { locksSuspended } = c;
   try {
-    try {
-      fn(session);
-      c.locksSuspended = 0;
-      error = deliver(c, session);
-    } finally {
-      c.delivery = null;
-    }
-    const notification = notifications.get(c);
-    if (error && notification) notification.error ??= error;
-    if (session.notify) notifyAfterDelivery(c, session.notify, session.current?.responses, error);
+    fn(session);
+    error = withLocksEnforced(deliver, c, session);
   } finally {
-    c.locksSuspended = locksSuspended;
+    c.delivery = null;
   }
+  const notification = notifications.get(c);
+  if (error && notification) notification.error ??= error;
+  if (session.notify) notifyAfterDelivery(c, session.notify, session.current?.responses, error);
   if (error && !notifications.has(c)) throw error;
 }
 
@@ -446,22 +440,19 @@ export function notifyAfterDelivery(
   }
   if (!parent) notifications.set(c, chain);
   chain.depth++;
-  const { locksSuspended } = c;
-  c.locksSuspended = 0;
   try {
-    if (!chain.error) notify();
+    if (!chain.error) withLocksEnforced(notify, undefined, undefined);
     if (!parent && chain.owed) {
       chain.stopped = true;
       chain.responses = 0;
       const final = chain.owed;
       chain.owed = undefined;
-      final();
+      withLocksEnforced(final, undefined, undefined);
     }
   } finally {
     chain.depth--;
     chain.responses = previousResponses;
     if (!parent) notifications.delete(c);
-    c.locksSuspended = locksSuspended;
   }
   if (!parent && chain.error) throw chain.error;
 }
