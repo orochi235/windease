@@ -56,6 +56,7 @@ export function desktopGeometry<TInner>(
   const cfg = options as DesktopConfig;
   const arrival =
     preview?.insertItem && !preview.split && !resident.some(({ id }) => id === preview.insertId);
+  const reorder = preview?.reorder ?? !arrival;
   const items = arrival ? withPreviewItem(resident, preview) : resident;
   const hidden = arrival && originalHidden
     ? withPreviewHidden(originalHidden, resident, items, preview)
@@ -80,7 +81,7 @@ export function desktopGeometry<TInner>(
       ? {
           ...preview,
           insertIndex,
-          ...(arrival ? { reorder: preview.reorder ?? false } : {}),
+          reorder,
           cursor: carryPoint(preview.cursor, into),
         }
       : undefined;
@@ -94,8 +95,13 @@ export function desktopGeometry<TInner>(
   const projected = new Set(
     icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
   );
+  const refused =
+    preview && !reorder && projected.has(preview.insertId) &&
+    !result.placements.has(preview.insertId) && !result.withheld?.has(preview.insertId)
+      ? preview.insertId
+      : undefined;
   const shaded = new Set(
-    [...projected].filter((id) => !result.placements.has(id) && !result.withheld?.has(id)),
+    [...projected].filter((id) => id !== refused && !result.placements.has(id) && !result.withheld?.has(id)),
   );
   let windowItems = windows;
   if (shaded.size > 0) {
@@ -114,9 +120,9 @@ export function desktopGeometry<TInner>(
     !preview.split &&
     !preview.cell &&
     (!projected.has(preview.insertId) ||
-      (!arrival && preview.reorder === true && shaded.has(preview.insertId))) &&
+      (reorder && shaded.has(preview.insertId))) &&
     placed.windows.some(({ item }) => item.id === preview.insertId);
-  return { icons, result, projected, shaded, placed, windowPreview };
+  return { icons, result, projected, shaded, placed, windowPreview, refused };
 }
 
 /** Shades drawn since `shadesDrawn` began asking, by the desktop asked about. */
@@ -149,7 +155,7 @@ export function composeDesktop<TInner>(
   const { container, options } = input;
   const cfg = options as DesktopConfig;
   const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
-  const { icons, result, projected, shaded, placed, windowPreview } = desktopGeometry(inner, input);
+  const { icons, result, projected, shaded, placed, windowPreview, refused } = desktopGeometry(inner, input);
   if (asked?.desktop === desktop) for (const id of shaded) asked.ids.add(id);
   const placements = new Map(result.placements);
   const restorations = new Map<string, LayoutResult<string>['affordances'][number]>();
@@ -176,7 +182,7 @@ export function composeDesktop<TInner>(
     .map((a) => scopedAffordance(a, isOwnAffordance));
   affordances.push(...restorations.values());
   const windowLayer = layerBaseline(placements, affordances);
-  const unplaced = (result.unplaced ?? []).filter((id) => !shaded.has(id));
+  const unplaced = (result.unplaced ?? []).filter((id) => id !== refused && !shaded.has(id));
   if (!inner) for (const icon of icons) unplaced.push(icon.id);
 
   unplaced.push(...placed.unplaced);

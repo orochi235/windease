@@ -2458,20 +2458,24 @@ it('recognizes a resident shade reorder and refuses an arrival when the icon lay
   const preview = { insertId: shade.id, cursor: { x: 0, y: 0 }, insertIndex: 1 };
   const state = strategy.initialState([icon, open, shade], options);
   const input = { container: CONTAINER, options, state };
-  expect(
-    strategy.layout({
+  for (const reorder of [undefined, true] as const) {
+    expect(strategy.layout({
       ...input,
       items: [icon, shade, open],
-      preview: { ...preview, reorder: true },
-    }).isPreview,
-  ).toBe(true);
-  expect(
-    strategy.layout({
+      preview: { ...preview, ...(reorder === undefined ? {} : { reorder }) },
+    }).isPreview).toBe(true);
+  }
+  const baseline = strategy.layout({ ...input, items: [icon, open] });
+  for (const spliced of [false, true]) {
+    const result = strategy.layout({
       ...input,
-      items: [icon, open],
-      preview: { ...preview, insertItem: shade },
-    }).isPreview,
-  ).toBeFalsy();
+      items: spliced ? [icon, shade, open] : [icon, open],
+      preview: { ...preview, reorder: false, ...(spliced ? {} : { insertItem: shade }) },
+    });
+    expect(result.isPreview).toBeFalsy();
+    expect(result.placements).toEqual(baseline.placements);
+    expect(result.unplaced).toEqual(baseline.unplaced);
+  }
 });
 
 it.each([

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop previews keep resident fallback shades reorderable and omit incoming minimized windows that the icon layer rejects.
+
 - Desktop, page, floating, and grid arrival previews honor the supplied prospective child order.
 
 - An axis-constrained title drag keeps the saved coordinate on the inactive axis when it restores the window size.
