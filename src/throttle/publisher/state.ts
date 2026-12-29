@@ -45,6 +45,7 @@ export interface DirtyEntry {
 export type ScheduledFlush = {
   kind: 'notify' | 'dwell' | 'stagger';
   at: number;
+  responses: number;
   timer?: { handle: TimerHandle };
 };
 
@@ -96,6 +97,8 @@ export interface PublisherDeps {
   batchEvents?: (enqueue: () => void) => void;
   /** Run `notify` now, or after the events still being delivered. */
   afterTransaction?: (publish: () => void) => void;
+  publicationFeedback?: () => number;
+  runPublication?: (responses: number, run: () => void) => void;
   publicationStopped?: () => boolean;
   afterEvents?: (notify: () => void) => void;
 }
@@ -118,6 +121,8 @@ export interface PublisherState {
   readonly shown: ShownLookup | undefined;
   readonly notify: () => void;
   readonly afterTransaction: NonNullable<PublisherDeps['afterTransaction']>;
+  readonly publicationFeedback: NonNullable<PublisherDeps['publicationFeedback']>;
+  readonly runPublication: NonNullable<PublisherDeps['runPublication']>;
   readonly publicationStopped: NonNullable<PublisherDeps['publicationStopped']>;
   readonly afterEvents: (notify: () => void) => void;
   readonly onPending: PublisherDeps['onPending'];
@@ -143,6 +148,7 @@ export interface PublisherState {
   scheduled: ScheduledFlush | undefined;
   notifyAt: number | undefined;
   /** Depth of flushes in progress; a stagger policy defers marks made inside one. */
+  waveFeedback: number;
   flushing: number;
   notifying: boolean;
   readonly maxWaitMs: number;
@@ -220,6 +226,8 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     shown: deps.shown,
     notify: deps.notify,
     afterTransaction: deps.afterTransaction ?? ((publish) => publish()),
+    publicationFeedback: deps.publicationFeedback ?? (() => 0),
+    runPublication: deps.runPublication ?? ((_responses, run) => run()),
     publicationStopped: deps.publicationStopped ?? (() => false),
     afterEvents:
       deps.afterEvents ??
@@ -243,6 +251,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     globalsDirty: false,
     scheduled: undefined,
     notifyAt: undefined,
+    waveFeedback: 0,
     flushing: 0,
     notifying: false,
     maxWaitMs: policy?.maxWaitMs ?? largestDwell * 4,

@@ -36,6 +36,8 @@ import {
   MACHINE,
   mutate,
   deferStoppedNotification,
+  publicationFeedback,
+  withPublicationResponses,
   publicationStopped,
   notifyAfterDelivery,
   resetPublished,
@@ -175,6 +177,8 @@ export class Store {
           if (c.transaction) c.transaction.duePublication = publish;
           else publish();
         },
+        publicationFeedback: () => publicationFeedback(c),
+        runPublication: (responses, run) => withPublicationResponses(c, responses, run),
         publicationStopped: () => publicationStopped(c),
         afterEvents: (notify) => {
           if (!deferStoppedNotification(c, notify, (run) => {
@@ -182,6 +186,7 @@ export class Store {
           })) notifyAfterDelivery(c, notify);
         },
       }),
+      scheduledPublicationResponses: 0,
       locksSuspended: 0,
       turning,
       turnRanks,

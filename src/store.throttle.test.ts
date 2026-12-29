@@ -2844,6 +2844,52 @@ describe('publication boundaries', () => {
     expect(edges).toEqual(['pending', 'published']);
   });
 
+  it.each([false, true])('bounds publication microtasks with throttle=%s', (throttle) => {
+    const clock = new FakeClock();
+    const store = new Store(throttle ? { clock, throttle: {} } : { clock });
+    const id = nid('z');
+    store.registerNode(zone(id));
+    store.flushNow();
+    const scheduled: VoidFunction[] = [];
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((run) => {
+      scheduled.push(run);
+    });
+    let next = 0;
+    const off = store.subscribe(() => store.setMeta(id, { n: ++next }));
+    try {
+      store.setMeta(id, { n: 0 });
+      expect(() => {
+        for (let wave = 0; wave < 1010; wave++) scheduled.shift()?.();
+      }).toThrow(expect.objectContaining({ code: 'event-loop' }));
+      expect(scheduled).toEqual([]);
+      expect(next).toBe(1001);
+      off();
+      const timer = vi.fn();
+      clock.setTimeout(timer, 0);
+      clock.advance(0);
+      expect(timer).toHaveBeenCalledOnce();
+      expect(store.getNode(id)?.meta?.n).toBe(next);
+    } finally {
+      off();
+      queue.mockRestore();
+    }
+  });
+
+  it('lets a finite chain of publication microtasks settle', async () => {
+    const store = new Store();
+    const id = nid('z');
+    store.registerNode(zone(id));
+    store.flushNow();
+    let next = 0;
+    const off = store.subscribe(() => {
+      if (next < 300) store.setMeta(id, { n: ++next });
+    });
+    store.setMeta(id, { n: 0 });
+    for (let wave = 0; wave <= 300; wave++) await tick();
+    off();
+    expect(store.getNode(id)?.meta?.n).toBe(300);
+  });
+
   it('bounds synchronous publication feedback and recovers on the next flush', () => {
     const store = new Store();
     const id = nid('z');

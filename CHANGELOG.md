@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Bound subscriber feedback across publication microtasks and yield to a clock timer for writes from the final sweep.
+
 - Honor store-wide lock suspension when automatically pruning or unsplitting a group.
 
 - Enforce locks in event listeners and publication subscribers across stores while a lock suspension is open.

@@ -258,7 +258,7 @@ function commit(c: StoreCore, tx: Transaction): void {
   holdDelivery(c, (session) => {
     const responses = session.current
       ? session.current.responses + 1
-      : (notifications.get(c)?.responses ?? 0);
+      : (notifications.get(c)?.responses ?? c.scheduledPublicationResponses);
     for (const queued of tx.queue) queued.responses = responses;
     const { pair } = tx;
     // Within a pair already open, a listener's change shares its undo step.
@@ -306,7 +306,7 @@ function queue(
     name,
     run,
     dropped,
-    responses: current ? current.responses + 1 : (notifications.get(c)?.responses ?? 0),
+    responses: current ? current.responses + 1 : (notifications.get(c)?.responses ?? c.scheduledPublicationResponses),
   });
 }
 
@@ -424,7 +424,7 @@ export function notifyAfterDelivery(
   const parent = notifications.get(c);
   const chain = parent ?? { depth: 0, responses: 0 };
   const previousResponses = chain.responses;
-  chain.responses = Math.max(responses, previousResponses) + 1;
+  chain.responses = Math.max(responses, parent ? previousResponses : c.scheduledPublicationResponses) + 1;
   chain.error ??= deliveryError;
   if (chain.depth >= NOTIFICATION_LIMIT || chain.responses > RESPONSE_LIMIT) {
     chain.error ??= new InvariantViolationError(
@@ -455,6 +455,24 @@ export function notifyAfterDelivery(
     if (!parent) notifications.delete(c);
   }
   if (!parent && chain.error) throw chain.error;
+}
+
+/** Infinity requests a clock turn after a stopped chain's final sweep. */
+export function publicationFeedback(c: StoreCore): number {
+  const chain = notifications.get(c);
+  if (chain?.stopped) return Infinity;
+  const inherited = chain?.responses ?? c.scheduledPublicationResponses;
+  return inherited ? Math.max(inherited, c.delivery?.current?.responses ?? 0) : 0;
+}
+
+export function withPublicationResponses(c: StoreCore, responses: number, run: () => void): void {
+  const outer = c.scheduledPublicationResponses;
+  c.scheduledPublicationResponses = responses;
+  try {
+    run();
+  } finally {
+    c.scheduledPublicationResponses = outer;
+  }
 }
 
 /** A stopped notification chain leaves further writes to the scheduler. */
