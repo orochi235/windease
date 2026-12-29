@@ -1,0 +1,210 @@
+{
+ "run": 533,
+ "areas": [
+  {
+   "area": "container-host_1",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+     "defects": [
+      {
+       "id": "D191",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D192",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/container-host/ancestry.ts",
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D190",
+       "recurrent": false,
+       "files": [
+        "src/container-host/compute.ts",
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/container-host/compute.ts"
+       ]
+      },
+      {
+       "id": "D193",
+       "recurrent": false,
+       "files": [
+        "src/dnd/hand-preview.ts",
+        "src/dnd/DragEngine/accept/outcomes.ts"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/container-host/inputs.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D191",
+       "verdict": "fixed",
+       "line": "[D191] Incumbent split-slot sizing (scour) | fixed 554fcfcc",
+       "sha": "554fcfcc"
+      },
+      {
+       "id": "D192",
+       "verdict": "fixed",
+       "line": "[D192] Missing split placements (scour) | fixed 0212f4e9",
+       "sha": "0212f4e9"
+      },
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] Inactive tab bar geometry (scour) | fixed d8b17abf. Is the extra scan of nested channel entries acceptable?",
+       "sha": "d8b17abf"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] Synthetic wrapper metadata (scour) | fixed d8b17abf",
+       "sha": "d8b17abf"
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] Stacking order for overlapping previews (scour) | fixed 91f1cb90. Is the sibling overlap scan for flat wrappers acceptable?",
+       "sha": "91f1cb90"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] Inline chrome left after release (scour) | fixed 206feebe",
+       "sha": "206feebe"
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] Intrinsic width of slotted text (scour) | fixed 5bacbd94",
+       "sha": "5bacbd94"
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] Document scroll events (scour) | fixed c5754c14, with the pointer listener correction in 14cc26c6",
+       "sha": "c5754c14"
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] Scroll clip after padding changes (scour) | fixed 618ef10b",
+       "sha": "618ef10b"
+      },
+      {
+       "id": "D190",
+       "verdict": "fixed",
+       "line": "[D190] Refusal cached after destination becomes visible (scour) | fixed d72816fd. Is repeating preflight on cached refusal reads acceptable?",
+       "sha": "d72816fd"
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] Refusal cached after collapse makes a split fit (scour) | fixed d72816fd. Is checking the attempted rows during collapse revalidation acceptable?",
+       "sha": "d72816fd"
+      },
+      {
+       "id": "D193",
+       "verdict": "not a defect",
+       "line": "[D193] Reorder trial stale across lock suspension (scour) | not a defect (no longer applies). Same-parent drops use `moveNode`, which permits reordering under the parent’s `lock.arrange`, so there is no refusal to cache. The tentative fix was reverted.",
+       "sha": null
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] Stale live preview affordances (scour) | fixed 22421b15",
+       "sha": "22421b15"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour533-container-host_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 213,
+       "total": 213
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9315066000000001,
+     "minutes": 10.760633333333333
+    }
+   ]
+  }
+ ],
+ "commit": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+ "on": "main",
+ "started": "2026-12-29T16:20:39.319Z"
+}

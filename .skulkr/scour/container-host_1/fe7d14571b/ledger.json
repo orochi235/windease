@@ -379,6 +379,66 @@
    "at": "2026-12-26T07:46:12.643Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.5651643,
+   "minutes": 2.9382666666666664,
+   "at": "2026-12-29T06:49:43.651Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.5586827,
+   "minutes": 2.705616666666667,
+   "at": "2026-12-29T06:52:28.200Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.4724213,
+   "minutes": 1.8094833333333333,
+   "at": "2026-12-29T06:54:19.277Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.6559400000000001,
+   "minutes": 3.2316000000000003,
+   "at": "2026-12-29T06:57:35.475Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.5437200000000001,
+   "minutes": 2.5303166666666663,
+   "at": "2026-12-29T07:00:09.915Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -4932,6 +4992,307 @@
      33
     ]
    }
+  },
+  {
+   "id": "D181",
+   "claim": "Intrinsic (max-content) width stays stale when text assigned to a slot changes",
+   "where": "src/container-host/dom.ts:321 (watchIntrinsicWidth)",
+   "severity": "medium",
+   "scenario": "A content-sized pane measures an element inside an open shadow root that contains a slot. Its light-DOM child changes from a short to a long label while the measurement box keeps the same imposed width and line height. The subtree observer stops at the slot and the ancestor observer watches only the light host's direct child list and attributes. No resize or mutation callback remeasures the text, so the pane keeps its old unwrapped width.",
+   "fix": [
+    "src/container-host/ancestry.ts",
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "intrinsic observation follows DOM descendants without following slot assignments",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "Removing natural-size observation leaves its inline chrome sizes behind",
+   "where": "src/container-host/dom.ts:198 (observeNatural)",
+   "severity": "medium",
+   "scenario": "Measure an inner element against a shell with 12px of padding, then release the binding or rebind the same element without a shell. The inline chrome custom properties still contain the old padding, so a measurement box using those properties continues subtracting the former shell extent even after the shell changes or is removed.",
+   "size": "function",
+   "cause": "observer teardown does not restore CSS properties written by the binding",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     37,
+     38
+    ]
+   },
+   "fix": [
+    "src/container-host/dom.ts"
+   ]
+  },
+  {
+   "id": "D183",
+   "claim": "Observing the page scroller misses ordinary page scrolls",
+   "where": "src/container-host/dom.ts:382 (observeScroll)",
+   "severity": "medium",
+   "scenario": "Call `host.observeScroll(document.scrollingElement!)` and scroll the page with the wheel without a pointer binding. The viewport scroll event is dispatched to the document, while the adapter listens for scroll on the scrolling element and for resize on the window. The initial offset is published but subsequent offsets never reach `layout().visible`, leaving a headless sticky renderer or a visibility query at the old position.",
+   "size": "function",
+   "cause": "page scroll listener is registered on the scrolling element instead of the document",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     37,
+     38
+    ]
+   },
+   "fix": [
+    "src/container-host/dom.ts"
+   ]
+  },
+  {
+   "id": "D184",
+   "claim": "A rejected split preview stays rejected when drag-dependent collapse makes it fit",
+   "where": "src/container-host/inputs.ts:208 (recheck)",
+   "severity": "medium",
+   "scenario": "Set a vertical split preview with `overflowMode: 'unplaced'` for two panes that each prefer 70px in a 100px-tall slot. Make the target an empty container whose collapse policy gives it 20px only inside the prospective vertical split and only during a drag. The first layout rejects the preview when the second pane is unplaced. Then call `setDrag` with a drag the policy accepts. The live row's collapse answer is unchanged, and the rejected outcome was discarded, so the cache keeps returning the rejected layout even though the same split now fits.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "collapse invalidation tracks only outcomes that already rendered",
+   "confidence": "likely",
+   "recurs": "D114",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "A new stack preview drops the inactive tab's bar geometry",
+   "where": "src/container-host/outcome-preview.ts:353 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Hover a stack drop with `tabs: 'stacked'` over an existing pane and render the tab bars from the layout channels. The new stack's strategy returns a bar for both panes, including the inactive one, but the flattening code visits only the active pane's placement and copies only outer-row channels afterward. The preview reserves two bars and supplies geometry for one. The committed stack supplies both.",
+   "size": "function",
+   "cause": "nested channel projection iterates only placements",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A preview whose new wrapper adds an extra inner depth can paint over an outer sibling at the same depth",
+   "where": "src/container-host/outcome-preview.ts:478 (reservePreviewDepths)",
+   "severity": "medium",
+   "scenario": "An outer strategy gives two overlapping slots the same z and the render order places the second on top. The first becomes a new wrapper whose registered inner strategy emits two depths. The first wrapper’s highest inner pane and the later sibling get the same flattened z, so drawing the incoming preview pane after the existing panes puts it above that sibling. The corresponding committed wrapper stacks as a unit below the sibling.",
+   "size": "function",
+   "cause": "adjacent equal-depth slots share the last reserved depth",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    38
+   ],
+   "sources": {
+    "codex": [
+     35,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "Preview affordances keep a stale live target check after a collapse policy changes",
+   "where": "src/container-host/outcome-preview.ts:533 (livePreviewHandles)",
+   "severity": "medium",
+   "scenario": "A headless host uses a collapse policy backed by application state and a strategy that changes a seam’s affected panes when a child collapses. It shows a drop preview with the seam, then the app changes the policy’s answer and calls setDrag again with the same drag input. The host can detect the changed row and recompute the preview, but its live-affordance memo still has the same store version, input key, drag identity and measurements. The preview compares against the old affected panes, while dispatch lays out the live row with the new ones.",
+   "fix": [
+    "src/container-host/inputs.ts"
+   ],
+   "size": "function",
+   "cause": "memoized affordances omit a collapse policy dependency",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "Preview metadata can retain IDs of wrappers that have no rendered element",
+   "where": "src/container-host/outcome-preview.ts:429 (previewLayout)",
+   "severity": "low",
+   "scenario": "A drop trial inserts a wrapper in a stack or grid that supplies channels for the wrapper, but the wrapper is unplaced and has no flattened pane receiving those channels. If no other child supplies channels, the projected channel map is empty and the spread of the original layout preserves the original channel map keyed by the synthetic wrapper. A host inspecting channels sees an ID for which it has no element. The same fallback is possible for a sticky map whose only entries have no drawable ID.",
+   "size": "line",
+   "cause": "empty projected maps leave original maps in the result",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "Padding changes can leave the observed scroll clip stale",
+   "where": "src/container-host/dom.ts:384 (observeScroll)",
+   "severity": "medium",
+   "scenario": "Observe an overflow wrapper with a fixed CSS content width, then toggle a class that adds horizontal padding. Its client width increases while the observed content box and scroll offset stay fixed. With no scroll or resize callback, `layout().visible.w` still reports the old clip and trailing sticky panes use the old edge.",
+   "size": "function",
+   "cause": "clip is measured from the client box but only the content box is observed",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "A refused hand-set preview stays cached when its destination becomes visible",
+   "where": "src/container-host/compute.ts:89 (currentLayout)",
+   "severity": "medium",
+   "scenario": "Keep a host attached to a fixed-size child container in an ancestor shelf with overflowMode 'unplaced'. Set a hand preview on the child while the ancestor's viewport is too small to place it and read layout(). The branch visibility check refuses before a DropTrial is recorded. Enlarge only the ancestor so it places the child. The child host keeps returning the cached refusal for the same preview request, although the destination now passes the visibility check.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/dnd/hand-preview.ts"
+   ],
+   "size": "function",
+   "cause": "preview preflight dependencies omitted from cache validity",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "A split preview can size the incumbent's slot from the incoming pane",
+   "where": "src/container-host/outcome-preview.ts:253 (previewLayout)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip, split an 80px content-sized pane onto a 240px content-sized pane with drop.wrap configured to put the incoming pane in a new stack. On the start edge, borrow visits the new source stack first, obtains its 80px measurement from the incoming pane and treats it as the incumbent's measurement because the stack itself has a different ID. The prospective split slot then uses 80px. On the end edge, it visits the actual incumbent first and uses 240px. Both edges should seed the outer slot from the incumbent.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "source wrapper mistaken for incumbent",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "A split preview can omit the incumbent pane and still be shown as a successful split",
+   "where": "src/container-host/outcome-preview.ts:339 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Register a custom row strategy for the split wrapper that places the arriving pane but omits the incumbent from placements at a small viewport, without filling the optional unplaced field. The flattened preview draws the source and silently drops the incumbent. A new split that cannot draw every pane should fall back to the undisplaced layout.",
+   "size": "function",
+   "cause": "missing placements are detected only through the optional unplaced list",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "A hand-set preview reuses a cached reorder trial after locks are suspended or restored, so its answer can be stale",
+   "where": "src/container-host/compute.ts:125 (runHostPreview)",
+   "severity": "low",
+   "scenario": "Set a hand preview that reorders two siblings in a container with lock.arrange, then read layout() to cache the refused trial. Read again inside store.withLocksSuspended. currentLayout runs again, but sourceFree and targetOpen do not check arrange for a plain insertion, and the same DropTrials cache returns the earlier refusal. The now-permitted reorder still has no preview. Reading in the opposite order can reuse a successful trial after the lock returns.",
+   "fix": [
+    "src/dnd/hand-preview.ts",
+    "src/dnd/DragEngine/accept/outcomes.ts"
+   ],
+   "size": "line",
+   "cause": "the hand trial cache survives a change in lock enforcement",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5187,7 +5548,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "01de06f2cdc8dd933aa7ee58b363fa0206216300",
+ "reviewAt": "880a540ef9de8573a163724dcbea22199e51b753",
  "drifts": [
   {
    "after": 0,
@@ -5226,6 +5587,12 @@
    "to": "01de06f2cdc8dd933aa7ee58b363fa0206216300",
    "kept": 0.94,
    "gained": 1
+  },
+  {
+   "after": 33,
+   "from": "539d0226b44e92df21db66770429da64d44d9641",
+   "to": "880a540ef9de8573a163724dcbea22199e51b753",
+   "kept": 0.999
   }
  ],
  "lines": 997,
@@ -5263,6 +5630,13 @@
    "after": 20,
    "from": "55a65d111ff3352d6e4925778f024200dc731e67",
    "to": "b7e5d39a424923a8ff1e5b4918751117334ed253",
+   "changed": true
+  },
+  {
+   "run": 487,
+   "after": 33,
+   "from": "01de06f2cdc8dd933aa7ee58b363fa0206216300",
+   "to": "539d0226b44e92df21db66770429da64d44d9641",
    "changed": true
   }
  ],

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `container-host_1` (7 files, 997 lines) at th
 `fe7d14571b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.30. `skulkr ledger report container-host_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D181 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr ledger report container-host_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -48,6 +48,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  31 | codex  |        8 |   3 |       93 |  51 |  12 |      197.9 |  104.9 |    25.9% | $0.90 |    $0.17 |     4.3 |
 |  32 | codex  |        5 |   2 |       95 |  52 |  13 |      195.8 |  100.8 |    25.7% | $0.61 |    $0.18 |     2.9 |
 |  33 | codex  |        4 |   2 |       97 |  53 |  14 |      194.3 |   97.3 |    25.7% | $0.64 |    $0.18 |     3.4 |
+|  34 | codex  |        5 |   5 |      102 |  58 |  14 |      218.6 |  116.6 |    27.5% | $0.57 |    $0.18 |     2.9 |
+|  35 | codex  |        5 |   2 |      104 |  57 |  17 |      196.8 |   92.8 |    26.3% | $0.56 |    $0.18 |     2.7 |
+|  36 | codex  |        5 |   2 |      106 |  59 |  14 |      226.9 |  120.9 |    26.7% | $0.47 |    $0.18 |     1.8 |
+|  37 | codex  |        5 |   2 |      108 |  61 |  14 |      237.3 |  129.3 |    27.0% | $0.66 |    $0.18 |     3.2 |
+|  38 | codex  |        6 |   2 |      110 |  62 |  15 |      234.8 |  124.8 |    26.7% | $0.54 |    $0.18 |     2.5 |
 
 ## Estimates
 
@@ -56,8 +61,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       19 |       31.0 |   12.0 |    33.2% |       – |
-| all sources | Chao2     |        55 |      149 |       33.0 |  126.5 |    24.3% |       – |
+| codex       | Chao2     |         5 |       13 |       27.4 |   14.4 |    32.8% |       – |
+| all sources | Chao2     |        60 |      162 |       38.0 |  151.5 |    25.1% |       – |
 
 ## Defects
 
@@ -245,3 +250,16 @@ Each source's column counts the occasions that found the defect.
 | D178 | A newly split wrapper previews nested panes without the limits from the supplied strategy registry                                            | src/container-host/outcome-preview.ts:59 (layoutOutcome)             |    32 |     1 | medium   |
 | D179 | A preview exposes seams a host cannot dispatch                                                                                                | src/container-host/outcome-preview.ts:386 (previewLayout)            |    33 |     1 | low      |
 | D180 | An unplaced incoming pane can mark a grid preview as visible                                                                                  | src/container-host/compute.ts:62 (compute)                           |    33 |     1 | low      |
+| D181 | Intrinsic (max-content) width stays stale when text assigned to a slot changes                                                                | src/container-host/dom.ts:321 (watchIntrinsicWidth)                  |    34 |     5 | medium   |
+| D182 | Removing natural-size observation leaves its inline chrome sizes behind                                                                       | src/container-host/dom.ts:198 (observeNatural)                       |    34 |     5 | medium   |
+| D183 | Observing the page scroller misses ordinary page scrolls                                                                                      | src/container-host/dom.ts:382 (observeScroll)                        |    34 |     5 | medium   |
+| D184 | A rejected split preview stays rejected when drag-dependent collapse makes it fit                                                             | src/container-host/inputs.ts:208 (recheck)                           |    34 |     1 | medium   |
+| D185 | A new stack preview drops the inactive tab's bar geometry                                                                                     | src/container-host/outcome-preview.ts:353 (previewLayout)            |    34 |     1 | medium   |
+| D186 | A preview whose new wrapper adds an extra inner depth can paint over an outer sibling at the same depth                                       | src/container-host/outcome-preview.ts:478 (reservePreviewDepths)     |    35 |     2 | medium   |
+| D187 | Preview affordances keep a stale live target check after a collapse policy changes                                                            | src/container-host/outcome-preview.ts:533 (livePreviewHandles)       |    35 |     1 | medium   |
+| D188 | Preview metadata can retain IDs of wrappers that have no rendered element                                                                     | src/container-host/outcome-preview.ts:429 (previewLayout)            |    36 |     1 | low      |
+| D189 | Padding changes can leave the observed scroll clip stale                                                                                      | src/container-host/dom.ts:384 (observeScroll)                        |    36 |     1 | medium   |
+| D190 | A refused hand-set preview stays cached when its destination becomes visible                                                                  | src/container-host/compute.ts:89 (currentLayout)                     |    37 |     1 | medium   |
+| D191 | A split preview can size the incumbent's slot from the incoming pane                                                                          | src/container-host/outcome-preview.ts:253 (previewLayout)            |    37 |     1 | medium   |
+| D192 | A split preview can omit the incumbent pane and still be shown as a successful split                                                          | src/container-host/outcome-preview.ts:339 (previewLayout)            |    38 |     1 | medium   |
+| D193 | A hand-set preview reuses a cached reorder trial after locks are suspended or restored, so its answer can be stale                            | src/container-host/compute.ts:125 (runHostPreview)                   |    38 |     1 | low      |
