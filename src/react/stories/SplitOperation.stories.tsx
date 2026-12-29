@@ -1,7 +1,7 @@
 export default { title: 'Split operation' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
   createNode,
@@ -12,7 +12,13 @@ import {
   Store,
   stripStrategy,
 } from '../../index.js';
-import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
+import {
+  type ChromeMap,
+  Container,
+  type ContainerLayout,
+  Provider,
+  StrategyRegistryProvider,
+} from '../index.js';
 import './windease.css';
 
 const STRATEGIES = {
@@ -26,19 +32,22 @@ const FLOOR = 120;
 /** The same floor unchecked: a split that went through always shows its pane. */
 const VISIBLE_FLOOR = 24;
 
-/** What a strict split needs that the store has no way to know: how big the
- *  node is right now. A story is a DOM host, so it measures. */
-function strictFor(id: NodeId, floor: number): SplitStrict {
-  const box = document.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
-  return { size: { w: box?.width ?? 0, h: box?.height ?? 0 }, minSize: { w: floor, h: floor } };
-}
-
-/** The room the row holding `id` lays out in. */
-function rowSizeOf(parentId: NodeId | undefined): Pick<SplitStrict, 'rowSize'> {
-  const row = document.querySelector(
-    `[data-node-container="${parentId}"][data-node-container-root]`,
-  );
-  return row ? { rowSize: { w: row.clientWidth, h: row.clientHeight } } : {};
+function RecordLayout({
+  id,
+  layout,
+  layouts,
+}: {
+  id: NodeId;
+  layout: ContainerLayout;
+  layouts: Map<NodeId, ContainerLayout>;
+}) {
+  useLayoutEffect(() => {
+    layouts.set(id, layout);
+    return () => {
+      layouts.delete(id);
+    };
+  }, [id, layout, layouts]);
+  return null;
 }
 
 export const SplitAndUnsplit: Story = () => {
@@ -69,6 +78,7 @@ export const SplitAndUnsplit: Story = () => {
   // The store has no id generator, so a consumer mints its own. A counter is
   // all it takes; the ids just have to be unique and stable.
   const counter = useRef(1);
+  const layouts = useMemo(() => new Map<NodeId, ContainerLayout>(), []);
   const [groups, setGroups] = useState<NodeId[]>([]);
   const [autoUnsplit, setAutoUnsplit] = useState(false);
   const [strict, setStrict] = useState(false);
@@ -76,9 +86,15 @@ export const SplitAndUnsplit: Story = () => {
   const [refused, setRefused] = useState<string | null>(null);
   /** Runs one split of `id`, showing a refusal instead of throwing it at React. */
   const attempt = (id: NodeId, candidates: NodeId[], run: (strict: SplitStrict) => void) => {
-    const limit = {
-      ...strictFor(id, strict ? FLOOR : VISIBLE_FLOOR),
-      ...(wholeRow ? rowSizeOf(store.truth.getParent(id)?.id) : {}),
+    // Strict splits use the slot and viewport this board laid out, in layout pixels.
+    const parent = store.truth.getParent(id);
+    const layout = parent && layouts.get(parent.id);
+    const slot = layout?.placements.get(id);
+    const floor = strict ? FLOOR : VISIBLE_FLOOR;
+    const limit: SplitStrict = {
+      size: { w: slot?.w ?? 0, h: slot?.h ?? 0 },
+      minSize: { w: floor, h: floor },
+      ...(wholeRow && layout?.viewport ? { rowSize: layout.viewport } : {}),
     };
     try {
       store.transact(() => {
@@ -192,6 +208,7 @@ export const SplitAndUnsplit: Story = () => {
           className="windease-zone story-split-group"
           affordances
           settleMs={0}
+          overlay={(layout) => <RecordLayout id={node.id} layout={layout} layouts={layouts} />}
         />
       ),
       panel: ({ node }) => (
@@ -200,7 +217,7 @@ export const SplitAndUnsplit: Story = () => {
         </div>
       ),
     }),
-    [],
+    [layouts],
   );
 
   return (
@@ -272,6 +289,7 @@ export const SplitAndUnsplit: Story = () => {
             className="windease-zone"
             affordances
             settleMs={0}
+            overlay={(layout) => <RecordLayout id={ROOT} layout={layout} layouts={layouts} />}
           />
         </div>
       </StrategyRegistryProvider>
