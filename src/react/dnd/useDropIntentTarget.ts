@@ -1287,7 +1287,6 @@ export function useDropIntentTarget(
         const isPlacedGrid = arranged?.arranges === 'grid';
         const { matrix } = frame;
         const quarter =
-          (isRow || isFlow === true || isPlacedGrid) &&
           Math.abs(matrix.a) < 1e-7 &&
           Math.abs(matrix.d) < 1e-7 &&
           Math.abs(matrix.b) >= 1e-7 &&

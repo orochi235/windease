@@ -1946,43 +1946,64 @@ it('keeps a drop in the middle of a nested stack, however near the outer split b
   expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: outer });
 });
 
-it('reports the screen direction and seams of a quarter-turned strip to a custom resolver', async () => {
-  const store = storeWithNodes();
-  const seen = vi.fn<(ctx: DropIntentContext) => void>();
-  let controller!: DragController;
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(value) => {
-            controller = value;
-          }}
-          preview={false}
-          retarget={false}
-          observe={seen}
-          strategyId="strip"
-          resolve={({ rects, point, axis, descending }) =>
-            resolveDropIntent(rects, point, axis, { descending })
-          }
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  target.style.rotate = '90deg';
-  bounds(getByTestId('inner'), 0, 100, 200);
-  bounds(target, 0, 100, 200);
-  bounds(getByTestId('header'), 0, 100, 100);
-  bounds(getByTestId('body'), 100, 100, 100);
-  act(() => {
-    expect(controller.tryBegin(SOURCE)).toBe(true);
-  });
-  await sample(controller, 50, 20);
-  expect(seen.mock.lastCall?.[0]).toMatchObject({ axis: 'y', descending: false });
-  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
-  await sample(controller, 50, 185);
-  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
-});
+it.each(['strip', 'desktop'])(
+  'reports the screen direction of a quarter-turned %s',
+  async (strategyId) => {
+    const store = storeWithNodes();
+    store.setStrategy(Z, strategyId);
+    const seen = vi.fn<(ctx: DropIntentContext) => void>();
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={seen}
+            strategyId={strategyId}
+            resolve={({ rects, point, axis, descending }) =>
+              resolveDropIntent(rects, point, axis, { descending, split: true })
+            }
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    target.style.rotate = '90deg';
+    bounds(getByTestId('inner'), 0, 100, 200);
+    bounds(target, 0, 100, 200);
+    bounds(getByTestId('header'), 0, 100, 100);
+    bounds(getByTestId('body'), 100, 100, 100);
+    act(() => {
+      expect(controller.tryBegin(SOURCE)).toBe(true);
+    });
+    if (strategyId === 'desktop') {
+      await sample(controller, 50, 105);
+      expect(seen.mock.lastCall?.[0]).toMatchObject({ axis: 'x' });
+      expect(controller.state()?.hover?.intent).toMatchObject({
+        kind: 'split',
+        ontoId: BODY,
+        axis: 'x',
+        edge: 'before',
+      });
+      return;
+    }
+    await sample(controller, 50, 20);
+    expect(seen.mock.lastCall?.[0]).toMatchObject({ axis: 'y', descending: false });
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+    await sample(controller, 50, 185);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
+    await sample(controller, 5, 150);
+    expect(controller.state()?.hover?.intent).toMatchObject({
+      kind: 'split',
+      ontoId: BODY,
+      axis: 'y',
+    });
+  },
+);
 
 it('refreshes a stationary flow offer after the committed CSS order changes', async () => {
   const store = storeWithNodes();
