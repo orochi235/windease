@@ -14,12 +14,20 @@ interface Handoff {
   answer?: Readonly<Record<string, unknown>>;
 }
 
+/** A proposal's range in the write history, including repeated unanswered offers. */
+interface Offer {
+  handoff: Handoff;
+  first: number;
+  last: number;
+}
+
 /** One value a drag wrote: what to put back, and what the drag last left. */
 interface Written {
   from: unknown;
   to: unknown;
   /** Its owner puts the value in the store, possibly later, so the store can lag behind `to`. */
-  handoffs?: Handoff[] | undefined;
+  handoffs?: Offer[] | undefined;
+  latest?: Offer | undefined;
 }
 
 interface PaneLog {
@@ -123,9 +131,9 @@ function rebase(base: unknown, ours: unknown, theirs: unknown): unknown {
 }
 
 /** Which of the values handed to an owner `current` is, or -1. */
-function handedAt(handoffs: readonly Handoff[], key: string, current: unknown): number {
+function handedAt(handoffs: readonly Offer[], key: string, current: unknown): number {
   return handoffs.findIndex(
-    ({ patch, answer }) =>
+    ({ handoff: { patch, answer } }) =>
       samePlacementValue(patch[key], current) ||
       (answer !== undefined &&
         Object.hasOwn(answer, key) &&
@@ -166,23 +174,45 @@ function putBack(written: Written, key: string, current: unknown): unknown {
   const { from, to, handoffs } = written;
   if (!handoffs) return rebase(to, from, current);
   if (samePlacementValue(current, from) || handedAt(handoffs, key, current) >= 0) return from;
-  const answer = handoffs.at(-1)?.answer;
+  const answer = written.latest?.handoff.answer;
   return rebase(answer && Object.hasOwn(answer, key) ? answer[key] : to, from, current);
 }
 
 /** Add a write to those before it. One that started from an app's value is put back to that. */
 function chain(seen: Written | undefined, key: string, next: Written): Written {
-  if (!seen) return { ...next, handoffs: next.handoffs && [...next.handoffs] };
+  if (!seen) return next;
   const from = putBack(seen, key, next.from);
-  let { handoffs } = seen;
+  let { handoffs, latest } = seen;
   if (handoffs) {
-    // The store has got as far as this one, so no earlier one can still land.
     const at = handedAt(handoffs, key, next.from);
-    if (at > 0) handoffs.splice(0, at);
-    else if (at < 0 && !samePlacementValue(seen.from, next.from)) handoffs = undefined;
+    const landed = handoffs[at];
+    if (landed) {
+      // An earlier offer can still land if it was repeated after this one first appeared.
+      if (at > 0) handoffs = handoffs.filter((offer) => offer.last >= landed.first);
+    } else if (!samePlacementValue(seen.from, next.from)) {
+      handoffs = undefined;
+      latest = undefined;
+    }
   }
-  if (next.handoffs) handoffs = [...(handoffs ?? []), ...next.handoffs];
-  return { from, to: next.to, handoffs };
+  if (next.handoffs) {
+    handoffs = handoffs ? [...handoffs] : [];
+    const offset = (latest?.last ?? -1) + 1;
+    for (const { handoff, first, last } of next.handoffs) {
+      const offered = { handoff, first: first + offset, last: last + offset };
+      const duplicate = handoff.answer
+        ? -1
+        : handoffs.findIndex((offer) =>
+            !offer.handoff.answer && samePlacementValue(offer.handoff.patch[key], handoff.patch[key]),
+          );
+      if (duplicate < 0) handoffs.push(offered);
+      else {
+        const previous = handoffs[duplicate]!;
+        if (previous.last < offered.last) handoffs[duplicate] = { ...offered, first: previous.first };
+      }
+    }
+    latest = handoffs.reduce((last, offer) => last.last > offer.last ? last : offer);
+  }
+  return { from, to: next.to, handoffs, latest };
 }
 
 function note(into: Map<string, Written>, key: string, next: Written): void {
@@ -209,9 +239,10 @@ export function logPlacement(
   const pane = paneOf(log, id, lifecycle);
   pane.hold &&= how.hold;
   log[dragWrites]++;
-  const handoffs = how.handoff && [how.handoff];
+  const latest = how.handoff && { handoff: how.handoff, first: 0, last: 0 };
+  const handoffs = latest && [latest];
   for (const [key, to] of Object.entries(patch))
-    note(pane.placement, key, { from: before[key], to, handoffs });
+    note(pane.placement, key, { from: before[key], to, handoffs, latest });
 }
 
 export function logHint(

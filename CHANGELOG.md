@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- Repeated keyboard resize proposals declined by a placement owner reuse their history entries.
+
 - A flow preset preserves authored CSS order when a pane moved there in the store is still rendered by JSX elsewhere.
 
 - Keyboard moves announce the position accepted by a placement owner or written by a floating strategy, without attributing later app moves to a clamped key.
