@@ -202,6 +202,36 @@ describe('DragProvider overlay', () => {
     expect(controller.state()).toBeNull();
   });
 
+  it('accepts a child layout-effect drag when Suspense reveals the provider', () => {
+    const { store, source } = dragScene();
+    const pending = new Promise<never>(() => {});
+    const starts: boolean[] = [];
+
+    function Child({ suspend }: { suspend: boolean }) {
+      const controller = useDragController();
+      useLayoutEffect(() => {
+        starts.push(controller.tryBegin(source));
+      }, [controller]);
+      if (suspend) throw pending;
+      return null;
+    }
+
+    const tree = (suspend: boolean) => (
+      <Provider store={store}>
+        <Suspense fallback={<p>Waiting</p>}>
+          <DragProvider>
+            <Child suspend={suspend} />
+          </DragProvider>
+        </Suspense>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    expect(starts).toEqual([true]);
+    rerender(tree(true));
+    rerender(tree(false));
+    expect(starts).toEqual([true, true]);
+  });
+
   it.each(['open', 'closed'] as const)(
     'styles %s source and registered target shadow roots for the default mouse overlay',
     (mode) => {

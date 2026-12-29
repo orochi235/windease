@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Children can start drags from layout effects when Suspense reveals their drag provider.
+
 - Focus geometry reports placement and currency consistently while a pane moves between containers.
 
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.

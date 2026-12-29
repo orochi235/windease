@@ -103,15 +103,13 @@ export function DragProvider({
     useCallback(() => controller.state(), [controller]),
     () => null,
   );
-  useLayoutEffect(() => {
-    controller.revive();
-    return () => controller.retire();
-  }, [controller]);
+  useLayoutEffect(() => () => controller.retire(), [controller]);
 
   return (
     <DragContext.Provider value={controller}>
       <DragThresholdContext.Provider value={dragThreshold}>
         <DragTouchHoldContext.Provider value={holdTiming}>
+          <ReviveDragController controller={controller} />
           {children}
           {dragOverlay && state ? (
             <DragOverlayPortal controller={controller} state={state} render={dragOverlay} />
@@ -120,6 +118,12 @@ export function DragProvider({
       </DragThresholdContext.Provider>
     </DragContext.Provider>
   );
+}
+
+// This sibling's layout effect runs before the effects in the app's children.
+function ReviveDragController({ controller }: { controller: DragController }) {
+  useLayoutEffect(() => controller.revive(), [controller]);
+  return null;
 }
 
 function DragOverlayPortal({
