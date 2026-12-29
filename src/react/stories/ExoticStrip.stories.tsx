@@ -150,7 +150,10 @@ function PresetView({ preset }: { preset: Preset }) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const rootId = asNodeId(preset.mechanics.id);
   useEffect(
-    () => (BLENDER_PRESETS.includes(preset) ? followBlenderMerges(store, rootId) : undefined),
+    () =>
+      BLENDER_PRESETS.includes(preset)
+        ? followBlenderMerges(store, rootId, () => preset.viewport)
+        : undefined,
     [store, preset, rootId],
   );
   const zoomed = useSyncExternalStore(

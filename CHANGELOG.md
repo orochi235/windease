@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Flattened Blender splits preserve measured editor sizes and surrounding seams after merges.
+
 - Declared preset focus checks use the starting state of zones with arrange locks.
 
 - Desktop preset tabs expose their full titles on hover when their labels are clipped.
