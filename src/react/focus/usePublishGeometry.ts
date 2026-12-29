@@ -109,6 +109,7 @@ type VisibleSlot = {
   x: number;
   y: number;
   basis?: NonNullable<ReturnType<typeof placementScroll>['basis']>;
+  transform?: NonNullable<ReturnType<typeof placementScroll>['transform']>;
   sticky?: { direction: StickyDirection; box: ScreenRect };
 };
 type SlotGeometry = { hidden: true } | { boxless: true } | VisibleSlot;
@@ -117,17 +118,18 @@ type SlotGeometry = { hidden: true } | { boxless: true } | VisibleSlot;
 function scrolledSlots(
   store: Store,
   shell: Element,
-  childIds: ReadonlySet<string>,
+  placements: ReadonlyMap<NodeId, PlacedRect>,
   layoutScroller: Element | null | undefined,
   boundaries: Set<Node>,
 ): ReadonlyMap<string, SlotGeometry> {
   const offsets = new Map<string, SlotGeometry>();
-  if (childIds.size === 0) return offsets;
+  if (placements.size === 0) return offsets;
   walkPaneTree(
     shell,
     (el) => {
       const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
-      if (id === null || !childIds.has(id)) return false;
+      const placement = id !== null ? placements.get(id as NodeId) : undefined;
+      if (id === null || !placement) return false;
       if (!isRenderedFor(store, el)) return true;
       const previous = offsets.get(id);
       if (previous && !('hidden' in previous) && !('boxless' in previous)) return true;
@@ -137,12 +139,18 @@ function scrolledSlots(
           offsets.set(id, drawing === 'boxless' ? { boxless: true } : { hidden: true });
         return true;
       }
-      const { x, y, basis, sticky } = placementScroll(el, shell, layoutScroller);
+      const { x, y, basis, sticky, transform } = placementScroll(
+        el,
+        shell,
+        layoutScroller,
+        placement,
+      );
       const box = sticky ? screenBox(el) : undefined;
       offsets.set(id, {
         x,
         y,
         ...(basis ? { basis } : {}),
+        ...(transform ? { transform } : {}),
         ...(sticky && box && (box.w > 0 || box.h > 0)
           ? { sticky: { direction: sticky, box } }
           : {}),
@@ -277,12 +285,12 @@ export function usePublishGeometry(
 
   // Keep the same ownership the committed renderer drew, even if a
   // throttled move publishes while a viewport refresh is pending.
-  const placedChildren =
-    publishes && registry
-      ? [...layout.placements].filter(
-          ([id]) => store.published.getNode(id)?.membership?.parentId === nodeId,
-        )
-      : [];
+  const placedChildren = new Map<NodeId, PlacedRect>();
+  if (publishes && registry) {
+    for (const [id, placement] of layout.placements)
+      if (store.published.getNode(id)?.membership?.parentId === nodeId)
+        placedChildren.set(id, placement);
+  }
   const drawn =
     publishes && registry ? drawnFrame(store.published, nodeId, layout.unplaced) : undefined;
   useLayoutEffect(() => {
@@ -302,13 +310,7 @@ export function usePublishGeometry(
         !!el?.isConnected && (ownBox || drawsPaneDescendant(el, store, nodeId, shadowRoots));
       const slots =
         rendered && el
-          ? scrolledSlots(
-              store,
-              el,
-              new Set(placedChildren.map(([id]) => String(id))),
-              scroller,
-              shadowRoots,
-            )
+          ? scrolledSlots(store, el, placedChildren, scroller, shadowRoots)
           : undefined;
       const shown = new Map<string, { placed: PlacedRect; slot: VisibleSlot | undefined }>();
       let hidden: NodeId[] | undefined;
@@ -427,14 +429,20 @@ export function usePublishGeometry(
           const at = { ...r, x: r.x + shiftX, y: r.y + shiftY };
           const basis = slot?.basis;
           const projected = basis
-            ? basis.frame.toScreen({
-                ...r,
-                x: at.x - scrolled.x + (basis.layoutScroll ? basis.frame.scroll.x : 0),
-                y: at.y - scrolled.y + (basis.layoutScroll ? basis.frame.scroll.y : 0),
-              })
+            ? basis.frame.toScreen(
+                {
+                  ...r,
+                  x: basis.layoutScrollMeasured ? r.x : at.x - scrolled.x,
+                  y: basis.layoutScrollMeasured ? r.y : at.y - scrolled.y,
+                },
+                slot?.transform,
+              )
             : frame
-              ? frame.toScreen(at)
-              : onScreen({ ...transformedPlacementBounds(UNMEASURED.matrix, at), z: at.z });
+              ? frame.toScreen(at, slot?.transform)
+              : onScreen({
+                  ...transformedPlacementBounds(UNMEASURED.matrix, at, slot?.transform),
+                  z: at.z,
+                });
           let x = projected.x - (slot?.x ?? 0);
           let y = projected.y - (slot?.y ?? 0);
           if (slot?.sticky) {

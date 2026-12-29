@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Directional focus projects placed panes through their containing blocks and CSS transforms, with scroll and sticky offsets applied once.
+
 - Focus tab stops and pane geometry update when sibling attributes change CSS visibility.
 
 - Focus geometry follows ancestor animations, shadow content visibility, and shells moved into another document.

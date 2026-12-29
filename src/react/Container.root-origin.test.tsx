@@ -635,7 +635,7 @@ function PublishFixture({
 }: {
   id: NodeId;
   child: NodeId;
-  place?: Rect | undefined;
+  place?: PlacedRect | undefined;
   unplaced?: readonly NodeId[];
   children?: ReactNode;
   style?: CSSProperties;
@@ -1835,6 +1835,132 @@ it('projects a placement through a translated, scaled wrapper without sampling t
     </Provider>,
   );
   expect(geometry.rectOf(pane)).toMatchObject({ x: 120, y: 50, w: 40, h: 50 });
+});
+
+it('projects a fixed placement without adopting an escaped sticky wrapper’s position', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  stubRects({ root: { x: 20, y: 40, w: 300, h: 300 } });
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={makeStore([root])}>
+      <GeometryProvider>
+        <PublishFixture
+          id={root}
+          child={pane}
+          place={{ x: 10, y: 15, z: 0, w: 20, h: 25 }}
+          style={{ translate: '0px' }}
+        >
+          <div style={{ position: 'sticky', top: 0 }}>
+            <div
+              data-placement-box={pane}
+              style={{ position: 'fixed' }}
+              ref={(el) => {
+                if (el) el.getBoundingClientRect = () => new DOMRect(0, 100, 20, 25);
+              }}
+            />
+          </div>
+        </PublishFixture>
+        <Probe
+          onSource={(source) => {
+            geometry = source;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry.rectOf(pane)).toMatchObject({ x: 30, y: 55 });
+});
+
+it.each(['inset', 'scroller itself', 'inside scroller'] as const)(
+  'projects a positioning basis for %s through shadow chrome',
+  (surface) => {
+    const root = asNodeId('root');
+    const pane = asNodeId('root-a');
+    stubRects({ root: { x: 0, y: 0, w: 300, h: 300 } });
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const scroll = shadow.appendChild(document.createElement('div'));
+    const basis =
+      surface === 'scroller itself' ? scroll : scroll.appendChild(document.createElement('div'));
+    const scrolled = surface === 'inset' ? 0 : 30;
+    scroll.scrollTop = scrolled;
+    basis.style.position = 'relative';
+    if (surface !== 'inset') basis.style.translate = '0px';
+    basis.getBoundingClientRect = () =>
+      new DOMRect(100, surface === 'inside scroller' ? 60 - scrolled : 60, 100, 100);
+    const slot = basis.appendChild(document.createElement('div'));
+    slot.dataset.placementBox = pane;
+    slot.style.position = 'absolute';
+    let geometry!: GeometrySource;
+    function Layout() {
+      const ref = useRef<HTMLDivElement>(null);
+      usePublishGeometry(
+        root,
+        ref,
+        {
+          placements: new Map([[pane, { x: 10, y: 15, w: 20, h: 25, z: 0 }]]),
+          visible: { x: 0, y: scrolled, w: 100, h: 100 },
+        },
+        scroll,
+      );
+      return (
+        <div ref={ref} data-node-container={root}>
+          <div ref={(el) => el?.append(host)} />
+        </div>
+      );
+    }
+    render(
+      <Provider store={makeStore([root])}>
+        <GeometryProvider>
+          <Layout />
+          <Probe
+            onSource={(source) => {
+              geometry = source;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(geometry.rectOf(pane)).toMatchObject({ x: 110, y: 75 - scrolled });
+  },
+);
+
+it('applies a slot’s CSS scale and translation to its destination, including its turn', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  stubRects({ root: { x: 20, y: 40, w: 300, h: 300 } });
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={makeStore([root])}>
+      <GeometryProvider>
+        <PublishFixture
+          id={root}
+          child={pane}
+          place={{ x: 10, y: 15, z: 0, w: 30, h: 20, turn: { deg: 90, w: 20, h: 30 } }}
+        >
+          <div
+            data-placement-box={pane}
+            style={{
+              transform: 'matrix(0, 1, -1, 0, 12, -7)',
+              scale: '2',
+              translate: '50px 25px',
+              transformOrigin: '50% 50%',
+            }}
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(0, 100, 2, 5);
+            }}
+          />
+        </PublishFixture>
+        <Probe
+          onSource={(source) => {
+            geometry = source;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry.rectOf(pane)).toMatchObject({ x: 89, y: 56, w: 60, h: 40 });
 });
 
 it('composes a sticky pane against its moving container’s destination', () => {

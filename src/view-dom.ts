@@ -245,7 +245,21 @@ export function turnedMatrix({ a, b, c, d }: LinearTransform, deg: number): Line
 }
 
 /** Project the drawn pane, composing its turn before flattening to bounds. */
-export function transformedPlacementBounds(matrix: LinearTransform, rect: PlacedRect) {
+export function transformedPlacementBounds(
+  matrix: LinearTransform,
+  rect: PlacedRect,
+  own?: ElementTransform,
+) {
+  if (own) {
+    const w = rect.turn?.w ?? rect.w;
+    const h = rect.turn?.h ?? rect.h;
+    const x = rect.x + (rect.w - w) / 2 + own.x;
+    const y = rect.y + (rect.h - h) / 2 + own.y;
+    const bounds = transformedBounds(composed(matrix, own), { x: 0, y: 0, w, h });
+    bounds.x += matrix.a * x + matrix.c * y;
+    bounds.y += matrix.b * x + matrix.d * y;
+    return bounds;
+  }
   const turn = rect.turn;
   if (!turn) return transformedBounds(matrix, rect);
   const { a, b, c, d } = matrix;
@@ -421,6 +435,91 @@ function withOwnTransform(
     b: rotate.b * leftX + rotate.d * leftY,
     c: rotate.a * rightX + rotate.c * rightY,
     d: rotate.b * rightX + rotate.d * rightY,
+  };
+}
+
+function along(value: string | undefined, size: number): number {
+  const amount = Number.parseFloat(value ?? '') || 0;
+  return value?.endsWith('%') ? (amount / 100) * size : amount;
+}
+
+function originAlong(value: string | undefined, size: number): number {
+  if (value === 'left' || value === 'top') return 0;
+  if (value === 'right' || value === 'bottom') return size;
+  return !value || value === 'center' ? size / 2 : along(value, size);
+}
+
+/** The slot's CSS transform about the destination box's origin. */
+export function placementTransform(
+  slot: Element,
+  css: CSSStyleDeclaration | undefined,
+  rect: PlacedRect,
+): ElementTransform | undefined {
+  if (!css) return undefined;
+  const { transform, translate, scale, rotate } = css;
+  const active = (value: string) => value && value !== 'none';
+  if (!(active(transform) || active(translate) || active(scale) || active(rotate))) return;
+  const Matrix = slot.ownerDocument.defaultView?.DOMMatrixReadOnly;
+  const w = rect.turn?.w ?? rect.w;
+  const h = rect.turn?.h ?? rect.h;
+  let own: LinearTransform = rect.turn
+    ? turnedMatrix(IDENTITY_MATRIX, rect.turn.deg)
+    : IDENTITY_MATRIX;
+  let x = 0;
+  let y = 0;
+  if (active(transform)) {
+    if (Matrix) {
+      const native = new Matrix(transform);
+      own = native;
+      x = native.e;
+      y = native.f;
+    } else if (transform.startsWith('matrix(')) {
+      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = transform
+        .slice(7, -1)
+        .split(',')
+        .map(Number);
+      own = { a, b, c, d };
+      x = e;
+      y = f;
+    }
+  }
+
+  const [sx, sy = sx] = scale?.split(/\s+/) ?? [];
+  const scaleX = fraction(sx);
+  const scaleY = fraction(sy);
+  const rotation = individualRotation(rotate);
+  const matrix = composed(rotation, {
+    a: own.a * scaleX,
+    b: own.b * scaleY,
+    c: own.c * scaleX,
+    d: own.d * scaleY,
+  });
+  const result = slot as Element & {
+    computedStyleMap?(): { get(name: string): { toString(): string } | undefined };
+  };
+  const origin =
+    result.computedStyleMap?.().get('transform-origin')?.toString() || css.transformOrigin;
+  const [first, second] = origin?.split(/\s+/) ?? [];
+  const swapped = first === 'top' || first === 'bottom' || second === 'left' || second === 'right';
+  const ox = originAlong(swapped ? second : first, w);
+  const oy = originAlong(swapped ? first : second, h);
+  const [tx, ty] = translate?.split(/\s+/) ?? [];
+  return {
+    ...matrix,
+    x:
+      ox -
+      matrix.a * ox -
+      matrix.c * oy +
+      rotation.a * scaleX * x +
+      rotation.c * scaleY * y +
+      along(tx, w),
+    y:
+      oy -
+      matrix.b * ox -
+      matrix.d * oy +
+      rotation.b * scaleX * x +
+      rotation.d * scaleY * y +
+      along(ty, h),
   };
 }
 

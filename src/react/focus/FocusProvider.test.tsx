@@ -1626,7 +1626,12 @@ it('accounts for scrolling around a slotted absolute containing block', () => {
   scroller.scrollLeft = 37;
   document.body.append(shell);
   try {
-    expect(placementScroll(pane, shell)).toEqual({ x: 37, y: 0 });
+    vi.spyOn(containing, 'getBoundingClientRect').mockReturnValue(new DOMRect(-37, 0, 20, 20));
+    const projection = placementScroll(pane, shell);
+    expect(projection.basis?.frame.toScreen({ x: 0, y: 0, w: 10, h: 10, z: 0 })).toMatchObject({
+      x: -37,
+      y: 0,
+    });
   } finally {
     shell.remove();
   }
@@ -1641,9 +1646,18 @@ it('excludes scroll above a viewport-fixed placement frame', () => {
   shell.scrollLeft = 35;
   fixed.scrollTop = 12;
   try {
-    expect(placementScroll(pane, shell)).toEqual({ x: 0, y: 12 });
+    const place = { x: 0, y: 0, w: 10, h: 10, z: 0 };
+    const box = vi.spyOn(fixed, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 20, 20));
+    expect(placementScroll(pane, shell).basis?.frame.toScreen(place)).toMatchObject({
+      x: 0,
+      y: -12,
+    });
     shell.style.transform = 'translateX(10px)';
-    expect(placementScroll(pane, shell)).toEqual({ x: 35, y: 12 });
+    box.mockReturnValue(new DOMRect(-25, 0, 20, 20));
+    expect(placementScroll(pane, shell).basis?.frame.toScreen(place)).toMatchObject({
+      x: -25,
+      y: -12,
+    });
   } finally {
     shell.remove();
   }
