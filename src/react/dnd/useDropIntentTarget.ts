@@ -345,6 +345,8 @@ function resolveDirectedIntent(
 type DropChild = {
   id: string;
   rect: ScreenRect;
+  /** Separate painted boxes in the original measurement frame. */
+  pieces?: readonly ScreenRect[];
   /** Both margins on each axis, and the one at its low end. */
   margin?: { x: number; y: number; low: { x: number; y: number } };
   alignSelf?: string | undefined;
@@ -475,11 +477,13 @@ function drawnBox(
   pane: Element,
   nodes: readonly Node[],
   readDepth: boolean,
+  pieces?: ScreenRect[],
 ): ScreenRect | undefined {
   let bounds: ScreenRect | undefined;
   for (const node of nodes) {
     const box = node === pane ? measuredChild(pane, readDepth) : nodeBox(node);
     if (!box.w && !box.h && (node !== pane || pane.getClientRects().length === 0)) continue;
+    pieces?.push(box);
     if (!bounds) bounds = box;
     else {
       const x = Math.min(bounds.x, box.x);
@@ -496,8 +500,13 @@ function frontmostChild(
   children: readonly DropChild[],
   point: ScreenPoint,
   elements?: ReadonlyMap<string, Element>,
+  originalPoint = point,
 ): DropChild | undefined {
-  const hits = children.filter(({ rect }) => containsPoint(rect, point));
+  const hits = children.filter(
+    ({ rect, pieces }) =>
+      containsPoint(rect, point) &&
+      (!pieces || pieces.some((box) => containsPoint(box, originalPoint))),
+  );
   if (elements && hits.length > 1) {
     const top = topmostAt(
       hits.map(({ id }) => id as NodeId),
@@ -868,6 +877,7 @@ function flowDropResolver(
   frozen: ((id: string) => boolean) | undefined,
   inFrozenGutter: boolean,
   elements?: ReadonlyMap<string, Element>,
+  originalPoint = point,
 ): { resolve: (options: DropBands) => DropIntent; descending: boolean } {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
@@ -990,7 +1000,7 @@ function flowDropResolver(
       : start !== undefined && finish !== undefined && start > finish;
   const resolve = (options: DropBands): DropIntent => {
     if (options.stack || options.split) {
-      const front = frontmostChild(children, point, elements);
+      const front = frontmostChild(children, point, elements, originalPoint);
       if (front) {
         const hit = resolveDirectedIntent([front], point, axis, options, descending);
         if (hit.kind === 'stack' || hit.kind === 'split') return hit;
@@ -1124,8 +1134,9 @@ export function useDropIntentTarget(
               scrollElement() ?? el,
             )
           : elements.flatMap(({ id, element, nodes }) => {
-              const rect = drawnBox(element, nodes, true);
-              return rect ? [{ id, rect }] : [];
+              const pieces = nodes.length > 1 ? [] : undefined;
+              const rect = drawnBox(element, nodes, true, pieces);
+              return rect ? [{ id, rect, ...(pieces ? { pieces } : {}) }] : [];
             });
         const front = frontmostChild(
           children,
@@ -1222,9 +1233,17 @@ export function useDropIntentTarget(
               : elements.flatMap(({ id, element }, at) => {
                   const nodes = drawnBy.get(id);
                   const readDepth = stackOnDrop === true || splits || !!sticky?.size;
-                  const rect = nodes && drawnBox(element, nodes, readDepth);
+                  const pieces = nodes && nodes.length > 1 ? [] : undefined;
+                  const rect = nodes && drawnBox(element, nodes, readDepth, pieces);
                   if (!rect) return [];
-                  return [{ id, rect, ...(isFlex(css) ? flexItemStyle(element, nodes, at) : {}) }];
+                  return [
+                    {
+                      id,
+                      rect,
+                      ...(pieces ? { pieces } : {}),
+                      ...(isFlex(css) ? flexItemStyle(element, nodes, at) : {}),
+                    },
+                  ];
                 }),
           };
         }
@@ -1368,6 +1387,12 @@ export function useDropIntentTarget(
                   : undefined,
                 layer !== undefined && 'held' in layer && layer.held === heldAcross,
                 isFlow && !displaced ? painted : undefined,
+                transformed
+                  ? onScreen({
+                      x: baseline.x + (point.x - anchor.x) / scaleX,
+                      y: baseline.y + (point.y - anchor.y) / scaleY,
+                    })
+                  : point,
               )
             : undefined;
         const resolve = (bands?: DropBands): DropIntent => {
