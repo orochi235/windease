@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A workspace sidebar also honors resize locks on the other rows its seams serve when sharing or saving room.
+
 - Workspace separators beside stacked far-side roots report the flexible pane’s actual extent.
 
 - An unsaved stacked workspace root keeps its CSS size in the shared room calculation.

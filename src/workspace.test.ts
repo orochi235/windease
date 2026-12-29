@@ -59,6 +59,45 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('workspace seam visibility', () => {
+  it('keeps a sidebar frozen through the lock on another row it serves', () => {
+    const lower = asNodeId('lower');
+    const store = build({
+      side: { size: { w: 200 } },
+      dock: { size: { w: 200 } },
+      main: { minSize: { w: 100, h: 0 } },
+    });
+    store.registerNode(createNode({ id: lower, kind: 'zone' }));
+    store.showNode(lower);
+    store.setLock(lower, { resize: true });
+    const workspace = input(store, {
+      roots: [SIDE, MAIN, DOCK, lower],
+      seams: [
+        SIDE_SEAM,
+        { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' },
+        { before: lower, after: DOCK, axis: 'x', sizes: 'after' },
+      ],
+      rects: new Map([
+        [SIDE, rect(0, 0, 100, 100)],
+        [MAIN, rect(100, 0, 100, 100)],
+        [DOCK, rect(200, 0, 200, 200)],
+        [lower, rect(0, 100, 200, 100)],
+      ]),
+    });
+    const widths = () => {
+      const { roots } = arrangeWorkspace(workspace);
+      return [SIDE, DOCK].map((id) => roots.get(id)?.size?.w);
+    };
+    expect(widths()).toEqual([100, 200]);
+    expect(store.withLocksSuspended(widths)).toEqual([100, 200]);
+    dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', -10));
+    expect(widths()).toEqual([90, 200]);
+    expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(200);
+    store.withLocksSuspended(() =>
+      dispatchWorkspaceSeam(workspace, drag('workspace-seam-main-dock', 10)),
+    );
+    expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(190);
+  });
+
   it.each([undefined, 100])('reports the shared edge for a narrow after root saved at %s', (saved) => {
     const store = build(saved === undefined ? {} : { dock: { size: { w: saved } } });
     const workspace = input(store, {
