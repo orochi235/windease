@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Strip seams protect locked panes that could become visible when a resize changes an aspect-shaped container’s other axis.
+
 - Strip seams honor resize locks in each mounted rendering and use the headless layout’s own children during a headless pass.
 
 - Moving a floating pane into tear-enabled tabs by keyboard docks it, restores its preferred size, and selects it if it holds focus.

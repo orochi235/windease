@@ -849,6 +849,59 @@ describe('nested strip resize permissions', () => {
     filtered.destroy();
   });
 
+  it.each([
+    { crossAlign: 'start', deep: false, upright: false, held: true },
+    { crossAlign: 'stretch', deep: false, upright: false, held: false },
+    { crossAlign: 'start', deep: false, upright: true, held: true },
+    { crossAlign: 'start', deep: true, upright: false, held: true },
+  ])(
+    'checks cross-axis coupling with $crossAlign, deep=$deep, upright=$upright',
+    ({ crossAlign, deep, upright, held }) => {
+      const store = nested(new Store(), { overflowMode: 'unplaced' });
+      const nestedId = asNodeId('deeper');
+      const sized = deep ? nestedId : group;
+      store.setChildOrder(group, [clear, locked]);
+      for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { h: 60 } });
+      store.setLock(locked, { resize: true });
+      if (deep) {
+        store.registerNode(
+          createNode({
+            id: nestedId,
+            parentId: group,
+            container: {
+              strategyId: 'inner-strip',
+              config: { axis: 'y', fill: true, overflowMode: 'unplaced' },
+            },
+          }),
+        );
+        store.showNode(nestedId);
+        for (const pane of [clear, locked]) store.moveNode(pane, nestedId);
+        store.updateContainerConfig(group, { axis: 'x', crossAlign, overflowMode: 'overflow' });
+      } else {
+        store.updateContainerConfig(root, { crossAlign });
+      }
+      store.setHints(
+        sized,
+        upright ? { turn: 0, preferredSize: { w: 140, h: 140 } } : { aspect: 1 },
+      );
+      const hosts = [new ContainerHost(store, sized, registry)];
+      hosts[0]!.setViewport({ w: 100, h: 100 });
+      if (deep) {
+        const middle = new ContainerHost(store, group, registry);
+        middle.setViewport({ w: 100, h: 300 });
+        hosts.push(middle);
+      }
+      expect(hosts[0]!.layout().placements.has(locked)).toBe(false);
+      const host = new ContainerHost(store, root, registry);
+      host.setViewport({ w: 200, h: 300 });
+      const range = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+      expect(range).toBeDefined();
+      expect(range?.valueMin === range?.valueMax).toBe(held);
+      host.destroy();
+      for (const inner of hosts) inner.destroy();
+    },
+  );
+
   it('protects a descendant of a Warp-wrapped strip', () => {
     const store = nested();
     store.setLock(locked, { resize: true });

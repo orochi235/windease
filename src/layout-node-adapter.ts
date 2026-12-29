@@ -18,6 +18,7 @@ import { withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
 import type { StripConfig } from './layout/strip/config.js';
 import { placedOf } from './layout/strip/placed.js';
+import { shapedCross } from './layout/strip/shape.js';
 import { turns } from './layout/turn.js';
 import type {
   HiddenItem,
@@ -294,6 +295,7 @@ function entering(
 /** A row, whose seams must not resize a pane locked inside one of its panes. */
 interface StripAbove {
   tree: StoreView;
+  options: StripConfig;
   axis: 'x' | 'y';
   truthCollapse?: CollapseOf;
 }
@@ -325,6 +327,7 @@ function stripOver(
   return (
     selection && {
       tree: lockTree,
+      options: selection.options,
       axis: axisOf(selection.options),
       ...(lockTree === tree
         ? {}
@@ -351,7 +354,7 @@ function itemIn(
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
     // Admissions are checked against the drawn tree, so a walk of another one must not record its own.
     if (strip.tree !== tree) read.recordNestedAdmission = undefined;
-    if (root && hasLockedStripDescendant(strip.tree, root, inside, strip, read))
+    if (root?.container && hasLockedStripDescendant(strip.tree, root, item, inside, strip, read))
       item.lock = { ...item.lock, resize: true };
   }
   return item;
@@ -479,21 +482,32 @@ const headlessRendering = [null] as const;
 function hasLockedStripDescendant(
   tree: StoreView,
   root: Node,
+  rootItem: LayoutItem,
   around: Inside,
   strip: StripAbove,
   read: ItemReaders,
 ): boolean {
-  const pending = [{ node: root, around, turned: false }];
-  let visitedHosts: Set<NodeId> | undefined;
+  const pending = [
+    {
+      node: root,
+      around,
+      coupled:
+        turns(root.hints?.turn) ||
+        shapedCross(rootItem, strip.options, strip.axis, 1) !== undefined,
+    },
+  ];
+  let visitedHosts: Map<NodeId, boolean> | undefined;
   while (pending.length) {
     const next = pending.pop()!;
     const { node } = next;
     if (!node.container) continue;
     const hosts = next.around.headlessRegistry ? undefined : resizeLockHosts(tree.store, node.id);
     if (hosts) {
-      if (visitedHosts?.has(node.id)) continue;
-      visitedHosts?.add(node.id);
-      if (hosts.size > 1 && !visitedHosts) visitedHosts = new Set([node.id]);
+      const prior = visitedHosts?.get(node.id);
+      // A walk that reached this host with both axes movable covers a narrower walk too.
+      if (prior === true || (prior === false && !next.coupled)) continue;
+      if (hosts.size > 1) visitedHosts ??= new Map();
+      visitedHosts?.set(node.id, next.coupled);
     }
     for (const host of hosts ??
       (next.around.headlessRegistry ? headlessRendering : inheritedRendering)) {
@@ -501,7 +515,6 @@ function hasLockedStripDescendant(
       const { strategy, inside } = entered;
       const selection = stripSelection(tree, node, strategy, host);
       if (!selection) continue;
-      const turned = next.turned || turns(node.hints?.turn);
       const children = tree
         .getChildren(node.id)
         .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
@@ -524,7 +537,7 @@ function hasLockedStripDescendant(
         let unplaced: readonly string[] = [];
         // A pane with no room is out of reach only of a seam that leaves this strip's length alone.
         const viewport =
-          row.overflowMode === 'unplaced' && !turned && axis !== strip.axis
+          row.overflowMode === 'unplaced' && !next.coupled && axis !== strip.axis
             ? entered.viewport
             : undefined;
         if (viewport) {
@@ -540,9 +553,40 @@ function hasLockedStripDescendant(
           drawn = drawn.filter((child) => !withheld.has(child.id));
         }
       }
+      const layingAxis = axisOf(selection.options);
       for (const child of drawn) {
         if (child.lock?.resize) return true;
-        pending.push({ node: child, around: inside, turned });
+        if (!child.container) continue;
+        const entry: LayoutItem & (typeof pending)[number] = {
+          node: child,
+          around: inside,
+          coupled: next.coupled || turns(child.hints?.turn),
+          id: child.id,
+          ...(child.hints && { hints: child.hints }),
+        };
+        if (
+          !entry.coupled &&
+          layingAxis === strip.axis &&
+          selection.options.crossAlign !== undefined &&
+          selection.options.crossAlign !== 'stretch' &&
+          (child.hints?.aspect !== undefined || child.hints?.turn !== undefined)
+        ) {
+          if (child.hints.turn !== undefined) {
+            const held = read.collapse({
+              id: child.id,
+              parentId: node.id,
+              ...(drag ? { drag } : {}),
+            });
+            if (held) entry.collapse = held;
+            if (child.hints.sizing) {
+              const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
+              const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
+              if (natural) entry.natural = natural;
+            }
+          }
+          entry.coupled = shapedCross(entry, selection.options, layingAxis, 1) !== undefined;
+        }
+        pending.push(entry);
       }
     }
   }
