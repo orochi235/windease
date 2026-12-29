@@ -28,7 +28,7 @@ import {
   type StrategyLookup,
 } from './DragEngine/index.js';
 import type { DropTarget, DropTargetRegistration, TargetClip } from './DragEngine/types.js';
-import type { DropIntent } from './dropIntent.js';
+import type { DropIntent, SplitPreviewMode } from './dropIntent.js';
 import type { EdgeScrollOptions } from './edgeScroll.js';
 import { topmostAt } from './paint-stack.js';
 
@@ -786,6 +786,11 @@ export class DragController {
    *  `DragEngine.collapseDrag`. */
   collapseDrag(): CollapseDrag | null {
     return this.engine.collapseDrag();
+  }
+
+  /** @internal Register the preview policy of a mounted container. */
+  registerSplitPreview(id: NodeId, mode: SplitPreviewMode): () => void {
+    return this.engine.registerSplitPreview(id, mode);
   }
 
   /** Hand this container's child order to the host. See

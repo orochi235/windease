@@ -85,7 +85,12 @@ async function nestedSplit(mode: SplitPreviewMode = 'layout', hovered = H) {
     <Provider store={store}>
       <DragContext.Provider value={controller}>
         {[H, M, T, O].map((id) => (
-          <Probe key={id} id={id} seen={seen} mode={id === T ? mode : 'layout'} />
+          <Probe
+            key={id}
+            id={id}
+            seen={seen}
+            mode={id === hovered ? mode : mode === 'layout' ? 'none' : 'layout'}
+          />
         ))}
       </DragContext.Provider>
     </Provider>
@@ -110,15 +115,18 @@ it('hands the trial to every host from a nested split target up to the hovered o
   expect(seen.get(O)?.preview).toBeUndefined();
 });
 
-it('draws an element split preview in the nested pane’s own host', async () => {
-  const { seen } = await nestedSplit('element');
-  expect(seen.get(T)).toMatchObject({
-    sourceId: P,
-    drawSplit: { ontoId: A },
-    laidOut: false,
-    preview: undefined,
-  });
-});
+it.each(['element', 'none'] as const)(
+  'applies the hovered host’s %s mode to the whole split route',
+  async (mode) => {
+    const { seen } = await nestedSplit(mode);
+    expect(seen.get(T)).toMatchObject({
+      drawSplit: mode === 'element' ? { ontoId: A } : null,
+      laidOut: false,
+      preview: undefined,
+    });
+    for (const id of [H, M]) expect(seen.get(id)?.preview).toBeUndefined();
+  },
+);
 
 it.each(['layout', 'element'] as const)(
   'removes a %s split shade after a stationary trial refuses',

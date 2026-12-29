@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Custom nested splits preview in the hovered container’s mode along the entire route.
+
 - Drops in gaps between the boxes of a flow pane resolve as insertions.
 
 - A strategy switch keeps the new config out of the outgoing drop resolver.
