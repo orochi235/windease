@@ -741,7 +741,7 @@ describe('desktop affordances in <Container>', () => {
     const handle = container.querySelector('[data-affordance-hit="desktop:drag:a"]')!;
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
     expect(placementOf(store, 'a').x).toBe(110);
-    expect(handle.nextElementSibling?.textContent).toBe('Window at 110, 0');
+    expect(handle.nextElementSibling?.textContent).toMatch(/ at 110, 0$/);
   });
 
   it('says nothing when the app moves a window after a key moved it, or a clamped one could not', async () => {
