@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- In-place snapshot restore handles roots added or removed by departure hooks during teardown.
+
 - Snapshot restore and graft install saved child orders in bulk, avoiding repeated copies for wide containers.
 
 - Migrated strict splits reserve room for saved hidden panes while refusing incoming drops into a full pair.

@@ -1314,6 +1314,35 @@ describe('in-place restoration of focus', () => {
   });
 });
 
+describe('deserialize — in-place teardown', () => {
+  it.each(['removes a root', 'adds a root'])('finishes replacing the tree when a departure hook %s', (action) => {
+    const store = buildSampleStore();
+    const root = asNodeId('z');
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other }));
+    store.setContainerState(root, {});
+    const depart = vi.fn((_id, state: unknown) => {
+      if (action === 'removes a root') {
+        if (store.truth.getNode(other)) store.unregisterNode(other);
+      } else if (store.truth.getNode(other) && !store.truth.getNode(asNodeId('added'))) {
+        store.registerNode(createNode({ id: asNodeId('added') }));
+      }
+      return state;
+    });
+    const host = new ContainerHost(store, root, new Map([['stack', { ...stackStrategy, depart } as never]]));
+    const replacement = asNodeId('replacement');
+    deserialize(store, {
+      version: 6,
+      rootIds: [replacement],
+      focusedId: null,
+      nodes: [{ id: replacement, lifecycle: 'visible' }],
+    });
+    expect(depart).toHaveBeenCalled();
+    expect([...store.truth.nodes.keys()]).toEqual([replacement]);
+    host.destroy();
+  });
+});
+
 it('installs a wide restored child order with one append write', () => {
   const store = new Store();
   const parent = asNodeId('wide');

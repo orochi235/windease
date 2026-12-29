@@ -69,7 +69,8 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       // Suspend locks so a destroy-locked root doesn't abort the restore.
       target.withLocksSuspended(() => {
         target.blurAll();
-        for (const rootId of [...target.truth.rootIds]) {
+        while (target.truth.rootIds.length > 0) {
+          const rootId = target.truth.rootIds[0]!;
           target.unregisterNode(rootId);
         }
       });
