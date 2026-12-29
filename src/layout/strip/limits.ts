@@ -24,8 +24,7 @@ export function stripLimits({
   const selected = selectByCapacity(items, readCount(cfg.maxItems) ?? items.length);
   const placed = selected.placed.filter(participatesInRow);
   const open = placed.filter((item) => collapseOf(item) === undefined);
-  // A row with nothing open in it is held by whatever collapsed it, and has no panes to protect.
-  if (open.length === 0) return undefined;
+  if (placed.length === 0) return undefined;
   const axis = cfg.axis === 'y' ? 'y' : 'x';
   const [main, cross] = axis === 'x' ? (['w', 'h'] as const) : (['h', 'w'] as const);
   const padding = 2 * Math.max(0, cfg.padding ?? 0);
@@ -41,7 +40,7 @@ export function stripLimits({
   if ((cfg.overflowMode ?? 'squeeze') === 'squeeze') {
     const floor = (item: LayoutItem) =>
       cappedFloor(effectiveMinAxis(item, axis), effectiveMaxAxis(item, axis));
-    if (open.some((item) => floor(item) > 0)) min[main] = sum(floor);
+    if (placed.some((item) => floor(item) > 0)) min[main] = sum(floor);
     const capped = open.every((item) => effectiveMaxAxis(item, axis) !== undefined);
     // `justify` is a request for spare room, which a cap would take away.
     if (capped && (cfg.justify ?? 'start') === 'start') {
@@ -49,7 +48,7 @@ export function stripLimits({
       if (Number.isFinite(most)) max[main] = most;
     }
   }
-  const floor = Math.max(...open.map((item) => floorIn(item, cross)));
+  const floor = Math.max(0, ...open.map((item) => floorIn(item, cross)));
   if (floor > 0) min[cross] = floor + padding;
   // A hint for the other axis alone carries a zero here, and caps nothing.
   const caps = open.flatMap((item) => {

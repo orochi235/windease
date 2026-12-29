@@ -169,3 +169,13 @@ describe('stripStrategy with a collapsed child', () => {
     expect(widths([side, { id: 'a' }])).toEqual([305, 305]);
   });
 });
+
+it('derives the extent of a row made entirely of collapsed rails', () => {
+  const items = ['a', 'b'].map((id) => ({ id, collapse: { extent: 24 } }));
+  const options = { gap: 4 };
+  expect(stripStrategy.limits?.({ items, options })).toMatchObject({
+    min: { w: 52 },
+    max: { w: 52 },
+  });
+  expect(layout(items, options).placements.get('b')).toMatchObject({ x: 28, w: 24 });
+});

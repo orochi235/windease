@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- A nested squeeze strip made entirely of visible collapsed headers reserves room for those headers and their gaps.
+
 - Nested strip limits exclude zero-width collapsed panes, honor pane ceilings below floors, and allow cross-axis alignment space around capped shaped panes.
 
 - Justified strip seams report their position along the row in accessibility values, so the announced bounds match where Home and End land.
