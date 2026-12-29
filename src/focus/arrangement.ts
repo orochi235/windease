@@ -328,6 +328,10 @@ export function arrangementOf(
       );
     },
     members(children: readonly Node[]): Set<string> {
+      if (!pageScoped || host) {
+        const candidates = children.filter(admits).map(nodeToLayoutItem);
+        return new Set(items(candidates).map(({ id }) => id));
+      }
       return new Set(arrangedByViews(children).flatMap((group) => group.map(({ id }) => id)));
     },
     includes(child: Node): boolean {
