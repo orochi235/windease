@@ -147,7 +147,7 @@ describe('keyboard reveal focus handoff', () => {
       if (trigger === 'transition') {
         visibility.mockImplementation((element, pseudo) => {
           const style = computed(element, pseudo);
-          if (element === pane && !transitioned) style.visibility = 'hidden';
+          if (element === pane) style.visibility = transitioned ? 'visible' : 'hidden';
           return style;
         });
       } else {
@@ -205,7 +205,9 @@ describe('keyboard reveal focus handoff', () => {
   it('moves the caret to the pane when a hidden provisional root lost focus', async () => {
     const { store, root } = revealRoot();
     root.style.display = 'none';
-    root.blur();
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute('tabindex');
     await settle();
     expect(document.activeElement).toBe(document.body);
     const pane = mountPane(root);
