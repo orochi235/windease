@@ -787,18 +787,18 @@ export class DragController {
       const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
       if (parent !== undefined) {
         const layers = this.elements.get(parent);
-        const sourceLayer = layers?.findLast((layer) => {
+        let releaseTarget: (() => void) | undefined;
+        for (let index = (layers?.length ?? 0) - 1; index >= 0; index--) {
+          const layer = layers![index]!;
           try {
             const element = layer.element();
-            return element && containsElement(element, sourceElement);
+            if (!element || !containsElement(element, sourceElement)) continue;
+            releaseTarget = this.engine.preferSourceTarget(parent, () => layer.target);
+            break;
           } catch (error) {
             trace('dnd', `source drop target element for ${parent} failed: ${error}`);
-            return false;
           }
-        });
-        const releaseTarget = sourceLayer
-          ? this.engine.preferSourceTarget(parent, () => sourceLayer.target)
-          : undefined;
+        }
         let releaseMeasurements: (() => void) | undefined;
         const readers = this.naturalReaders.get(parent);
         for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
