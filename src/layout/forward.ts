@@ -95,7 +95,7 @@ export interface InnerView<TState, TInner> {
     ctx: ViewContext<TState> & { container: Size },
   ): LayoutViewport;
   /** Convert a hover point independently when hit-testing uses drawn geometry. */
-  pointer?(point: LayoutPoint, ctx: ViewContext<TState> & { container: Size }): LayoutPoint;
+  pointer?(point: LayoutPoint, ctx: ViewContext<TState>): LayoutPoint | undefined;
   /** Defaults to carrying absolute event points through `point`, deltas unchanged. */
   event?(event: LayoutEvent, ctx: ViewContext<TState> & { container: Size }): LayoutEvent;
   affordance?(affordance: Affordance, ctx: ViewContext<TState> & { container: Size }): Affordance;
@@ -222,6 +222,13 @@ export function forwardInner<TState, TInner>(
     const into = frame(ctx);
     return into ? carryPoint(p, into) : (view.point?.(p, ctx) ?? p);
   };
+  const hover = (p: LayoutPoint | undefined, ctx: ViewContext<TState>) =>
+    p &&
+    (view.pointer
+      ? view.pointer(p, ctx)
+      : ctx.container
+        ? point(p, { ...ctx, container: ctx.container })
+        : p);
   const event = (e: LayoutEvent, ctx: ViewContext<TState> & { container: Size }) => {
     const into = frame(ctx);
     if (into) return carryEvent(e, into);
@@ -365,8 +372,7 @@ export function forwardInner<TState, TInner>(
       const shown = items(ctx);
       const hidden =
         context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
-      const pointer =
-        context.pointer && (view.pointer?.(context.pointer, ctx) ?? point(context.pointer, ctx));
+      const pointer = hover(context.pointer, ctx);
       return rewrap(
         state,
         command.call(inner, unwrap(state), cmd, {
@@ -390,11 +396,7 @@ export function forwardInner<TState, TInner>(
       };
       const shown = items(ctx);
       const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
-      const localPointer =
-        pointer && outerSize
-          ? (view.pointer?.(pointer, { ...ctx, container: outerSize }) ??
-            point(pointer, { ...ctx, container: outerSize }))
-          : pointer;
+      const localPointer = hover(pointer, ctx);
       return rewrap(
         lctx.state,
         land.call(inner, {
@@ -417,8 +419,7 @@ export function forwardInner<TState, TInner>(
       const shown = items(ctx);
       const hidden =
         context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
-      const pointer =
-        context.pointer && (view.pointer?.(context.pointer, ctx) ?? point(context.pointer, ctx));
+      const pointer = hover(context.pointer, ctx);
       return rewrap(
         state,
         depart.call(inner, id, unwrap(state), {
@@ -472,13 +473,10 @@ export function forwardInner<TState, TInner>(
   }
   if (navigate && has('navigate')) {
     out.navigate = (input) => {
-      const frameInput = input.container && { ...input, container: input.container };
-      const pointer =
-        input.pointer && frameInput
-          ? (view.pointer?.(input.pointer, frameInput) ?? point(input.pointer, frameInput))
-          : input.pointer;
+      const { pointer: outerPointer, ...rest } = input;
+      const pointer = hover(outerPointer, input);
       return navigate.call(inner, {
-        ...input,
+        ...rest,
         items: items(input),
         options: options(input.options),
         direction: view.direction?.(input.direction, input.options) ?? input.direction,
@@ -490,11 +488,10 @@ export function forwardInner<TState, TInner>(
   }
   if (cellAt && has('cellAt')) {
     out.cellAt = (input) => {
-      const { hidden, ...rest } = input;
+      const { hidden, pointer: outerPointer, ...rest } = input;
       const shown = items(input);
       const localHidden = hidden && (view.hidden?.(hidden, input, shown) ?? hidden);
-      const pointer =
-        input.pointer && (view.pointer?.(input.pointer, input) ?? point(input.pointer, input));
+      const pointer = hover(outerPointer, input);
       return cellAt.call(inner, {
         ...rest,
         items: shown,

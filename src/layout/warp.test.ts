@@ -1434,7 +1434,11 @@ describe('warp preserves strategy geometry', () => {
     expect(nested.overflow).toEqual(paged.overflow);
   });
 
-  it('queries visibility with the same pointer that layout receives', () => {
+  it.each([
+    ['tilt', tilt({ tilt: 1 }), 'left', 'idle'],
+    ['bow', bow(0.4), 'right', 'right'],
+  ] as const)('queries every %s hook in the same pointer frame', (_, pass, drawn, unsized) => {
+    const seen: string[][] = [];
     const selected = (pointer?: LayoutPoint) => [
       pointer ? (pointer.x < 100 ? 'left' : 'right') : 'idle',
     ];
@@ -1442,13 +1446,38 @@ describe('warp preserves strategy geometry', () => {
       ...fixedStrategy({}),
       layout: ({ pointer }) => resultOf({ [selected(pointer)[0]!]: rect(0, 0, 100, 100) }),
       shownChildren: ({ pointer }) => selected(pointer),
+      navigate: ({ pointer }) => selected(pointer)[0],
+      command: (_, _command, { pointer }) => {
+        seen.push(selected(pointer));
+      },
+      land: ({ pointer }) => {
+        seen.push(selected(pointer));
+      },
+      depart: (_, _state, context) => {
+        seen.push(selected(context?.pointer));
+      },
     };
-    const strategy = warp(base, [tilt({ tilt: 1 })]);
+    const strategy = warp(base, [pass]);
     const input = { items: [], options: {}, state: undefined, pointer: { x: 120, y: 100 } };
     const sized = { ...input, container: { w: 400, h: 400 } };
-    expect([...strategy.layout(sized).placements.keys()]).toEqual(['left']);
-    expect(strategy.shownChildren?.(sized)).toEqual(['left']);
-    expect(strategy.shownChildren?.(input)).toEqual(['idle']);
+    expect([...strategy.layout(sized).placements.keys()]).toEqual([drawn]);
+    const navigate = { from: 'a', direction: 'right' } as const;
+    const landing = { ids: [], parentId: asNodeId('parent'), store: new Store() };
+    strategy.command?.(undefined, { type: 'next' }, sized);
+    strategy.depart?.('a', undefined, sized);
+    for (const [context, expected] of [
+      [sized, drawn],
+      [input, unsized],
+    ] as const) {
+      expect(strategy.shownChildren?.(context)).toEqual([expected]);
+      expect(strategy.navigate?.({ ...context, ...navigate })).toBe(expected);
+      strategy.land?.({
+        ...landing,
+        ...context,
+        container: 'container' in context ? sized.container : null,
+      });
+    }
+    expect(seen).toEqual([[drawn], [drawn], [drawn], [unsized]]);
   });
 
   it('swells slots a strategy draws through channels alone', () => {

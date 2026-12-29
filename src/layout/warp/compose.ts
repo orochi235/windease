@@ -164,6 +164,18 @@ export function warp<TState, TMeta = unknown>(
   const float: SizedFloatHook<TState> | undefined = strategy.float;
   const floatFrames = float && new WeakMap<LayoutPoint, { id: string; flat: PlacedRect }>();
 
+  const needsPointerFrame = passes.some((pass) => pass.invert !== undefined);
+  const basePointer = (
+    pointer: LayoutPoint | undefined,
+    input: Omit<PassArgs, 'container'> & { container?: Size },
+    frames?: (LayoutPoint | undefined)[],
+  ) => {
+    if (!pointer) return undefined;
+    const { container } = input;
+    if (!container) return needsPointerFrame ? undefined : pointer;
+    return (frames ?? pointersFor(passes, pointer, { ...input, container }))[0];
+  };
+
   const compose = (
     input: LayoutInput<TState>,
     seeFrame?: (placements: ReadonlyMap<string, PlacedRect>) => void,
@@ -183,7 +195,7 @@ export function warp<TState, TMeta = unknown>(
       strategy.cellAt
         ? pointOnCell(cursor, args, input.hidden).point
         : invertPoint(passes, cursor, args);
-    const inner = pointers[0];
+    const inner = basePointer(input.pointer, args, pointers);
     let result = strategy.layout({
       ...rest,
       ...(inner ? { pointer: inner } : {}),
@@ -462,8 +474,7 @@ export function warp<TState, TMeta = unknown>(
     composed.shownChildren = (input) => {
       if (!input.pointer) return strategy.shownChildren?.(input);
       const { pointer, ...rest } = input;
-      const { container } = rest;
-      const inner = container && pointersFor(passes, pointer, { ...input, container })[0];
+      const inner = basePointer(pointer, rest);
       return strategy.shownChildren?.(inner ? { ...rest, pointer: inner } : rest);
     };
   }
@@ -480,17 +491,18 @@ export function warp<TState, TMeta = unknown>(
       }),
       ...(float.release && { release: (input) => float.release!(input) }),
       place(input) {
-        if (!input.container) return float.place(input);
         const { pointer, ...rest } = input;
-        const args = {
+        const context = {
           items: input.items ?? [],
-          container: input.container,
+          ...(input.container ? { container: input.container } : {}),
           state: input.state,
           options: input.options,
           ...(pointer ? { pointer } : {}),
         };
-        const innerPointer = pointersFor(passes, pointer, args)[0];
+        const innerPointer = basePointer(pointer, context);
         const local = innerPointer ? { ...rest, pointer: innerPointer } : rest;
+        if (!input.container) return float.place(local);
+        const args = { ...context, container: input.container };
         // A position hold carries the previously drawn frame itself. Its
         // top-left was projected at the frame's depth, even after reordering.
         const held = floatFrames?.get(input.at);
@@ -631,6 +643,7 @@ export function warp<TState, TMeta = unknown>(
     forwardInner<TState, TState>(
       strategy,
       {
+        pointer: basePointer,
         event: (e, { items, container, state, options, affordance }) => {
           const mapped = (affordance as WarpedAffordance | undefined)?.[WARPED_AFFORDANCE];
           const event = mapped ? { ...e, affordanceId: mapped.original.id } : e;
@@ -718,7 +731,7 @@ export function warp<TState, TMeta = unknown>(
         { ...input, state: input.state },
         input.hidden,
       );
-      const pointer = pointersFor(passes, input.pointer, { ...input, state: input.state })[0];
+      const pointer = basePointer(input.pointer, { ...input, state: input.state });
       const { pointer: _viewportPointer, ...rest } = input;
       const cell = cellAt.call(strategy, { ...rest, point, ...(pointer ? { pointer } : {}) });
       return missedPane && cell !== null ? undefined : cell;
