@@ -97,7 +97,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
   let cedesWithResolver = false;
   for (const layer of layers) {
     // A bounds registration owns the geometry of its box.
-    if (layer.bounds) {
+    if (layer.bounds !== undefined) {
       delete merged.frame;
       delete merged.clips;
     }
