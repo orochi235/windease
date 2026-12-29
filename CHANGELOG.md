@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Move and reorder announcements count panes a host opens for a drag even without a geometry source.
+
 - Navigation honors current layout visibility for stale measurements and strategy-selected targets, and roving focus checks the entire branch.
 
 - Round-trip moves announce net reorders, and overlapping event batches announce the same position only once.

@@ -43,13 +43,13 @@ function shownBranch(
   geometry: GeometrySource | undefined,
   undrawn: UndrawnChanges,
 ): boolean {
-  const navigation = geometry && { drag: geometry.activeDrag?.() };
-  if (!isShownInAncestors(store.truth, id, navigation && { navigation })) return false;
+  const navigation = { drag: geometry?.activeDrag?.() };
+  if (!isShownInAncestors(store.truth, id, { navigation })) return false;
   if (!geometry) return true;
   const query = {
     view: store.truth,
     geometry: undrawnGeometry(store, geometry, undrawn),
-    drag: navigation?.drag,
+    drag: navigation.drag,
   };
   return store.truth
     .getAncestors(id)

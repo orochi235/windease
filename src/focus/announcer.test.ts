@@ -1455,7 +1455,7 @@ describe('a measurement a placement patch overtook', () => {
   });
 });
 
-it.each([undefined, null])(
+it.each([undefined, null, 'no geometry'])(
   'reads the drag of the host that opened a drawer when the source says %s',
   async (activeDrag) => {
     const store = row(
@@ -1479,10 +1479,16 @@ it.each([undefined, null])(
     host.setDrag({ ids: [id('editor')], accepts: (target) => target === drawer });
     store.focusNode(id('editor'));
     const adapter = spyAdapter();
-    bindAnnouncer(store, adapter, {
-      rectOf: (node) => (node === drawer ? { ...BOX, w: 0, collapsed: true } : BOX),
-      ...(activeDrag === undefined ? {} : { activeDrag: () => activeDrag }),
-    });
+    bindAnnouncer(
+      store,
+      adapter,
+      activeDrag === 'no geometry'
+        ? undefined
+        : {
+            rectOf: (node) => (node === drawer ? { ...BOX, w: 0, collapsed: true } : BOX),
+            ...(activeDrag === undefined ? {} : { activeDrag: () => activeDrag }),
+          },
+    );
     const total = activeDrag === null ? 2 : 3;
     store.moveNode(id('editor'), id('target'));
     await Promise.resolve();
