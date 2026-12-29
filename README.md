@@ -2015,9 +2015,9 @@ set there are no boxes, and `minimizable: true` is the older spelling of
 
 - **Minimize** flips the window's `placement.minimized`. A window iconified under
   `minimize: 'icon'` gets one over its icon, so pressing the icon restores it.
-  A clamped window can store a temporary shade position in
-  `placement.shadePosition`. Restoring an unmoved shade recovers the window's
-  saved position and clears the record.
+  A temporary shade hold is stored in `placement.shadePosition`. Restore
+  recovers each untouched saved coordinate and clears the record. An unmoved
+  cascade shade returns to the cascade, while a moved one keeps its new position.
 - **Close** does not remove anything: what closing means belongs to the app.
   It emits `node.closeRequested` with the window's `id` and `parentId`, and the
   host answers by hiding it, unregistering it, or asking first. The request

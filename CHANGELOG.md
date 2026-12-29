@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restoring a desktop shade recovers the saved coordinates or cascade slot, and Zoom remembers the original size through a shade hold.
+
 - Strict split cap checks use the caller’s content measurements for nested panes.
 
 - Strict wraps and splitInto roll back when a strategy hook moves or removes a pane from its intended container.

@@ -36,18 +36,34 @@ export const ZOOM_RECORD_KEY = 'zoomRecord';
 /** Placement key a shade held away from its saved position keeps that position under. */
 export const SHADE_POSITION_KEY = 'shadePosition';
 
-interface ShadePosition {
+export interface ShadePosition {
   wrote: Partial<Pick<Rect, 'x' | 'y'>>;
-  prior: Pick<Rect, 'x' | 'y'>;
+  prior: Partial<Pick<Rect, 'x' | 'y'>>;
+}
+
+function savedAxis(
+  placement: Record<string, unknown>,
+  record: ShadePosition | undefined,
+  axis: 'x' | 'y',
+) {
+  const current = placement[axis];
+  const held = record?.wrote?.[axis];
+  if (!record?.prior || !finite(held) || current !== held) return current;
+  const prior = record.prior[axis];
+  return finite(prior) ? prior : undefined;
 }
 
 function restoreShadePosition(placement: Record<string, unknown>) {
   const record = placement[SHADE_POSITION_KEY] as ShadePosition | undefined;
-  if (!record?.wrote || !finite(record.prior?.x) || !finite(record.prior?.y)) return undefined;
-  return (record.wrote.x ?? record.prior.x) === placement.x &&
-    (record.wrote.y ?? record.prior.y) === placement.y
-    ? record.prior
-    : undefined;
+  if (!record?.wrote || !record.prior) return undefined;
+  // A moved cascade shade now has an explicit position on both axes.
+  if (
+    (!finite(record.prior.x) || !finite(record.prior.y)) &&
+    (placement.x !== (record.wrote.x ?? record.prior.x) ||
+      placement.y !== (record.wrote.y ?? record.prior.y))
+  )
+    return undefined;
+  return { x: savedAxis(placement, record, 'x'), y: savedAxis(placement, record, 'y') };
 }
 
 /**
@@ -190,7 +206,13 @@ export function zoomOf(placement: Record<string, unknown> | undefined): ZoomReco
   )
     return undefined;
   const { x, y, size } = rec.wrote;
-  if (placement?.x !== x || placement?.y !== y || !sameSize(placement?.size, size))
+  const shade = placement?.[SHADE_POSITION_KEY] as ShadePosition | undefined;
+  if (
+    !placement ||
+    savedAxis(placement, shade, 'x') !== x ||
+    savedAxis(placement, shade, 'y') !== y ||
+    !sameSize(placement.size, size)
+  )
     return undefined;
   const { displayedSize } = rec;
   if (
@@ -380,6 +402,7 @@ export function dispatchControl(
       [ZOOM_RECORD_KEY]: undefined,
     };
     if (placement.minimized === true) patch.minimized = undefined;
+    if (placement[SHADE_POSITION_KEY] !== undefined) patch[SHADE_POSITION_KEY] = undefined;
     return [{ id, patch }];
   }
   const rect = shown(id);
@@ -467,7 +490,17 @@ export function unzoomForDrag(
           Math.min(handleSize, shadeHeight ?? size.h)
       : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
-  return { at: { x, y }, size, patch: { ...clear, size: prior ?? undefined } };
+  const shade = restoreShadePosition(placement);
+  return {
+    at: { x, y },
+    size,
+    patch: {
+      ...clear,
+      ...shade,
+      ...(placement[SHADE_POSITION_KEY] !== undefined ? { [SHADE_POSITION_KEY]: undefined } : {}),
+      size: prior ?? undefined,
+    },
+  };
 }
 
 /** The record of a window a drag moves without unzooming it, following it to
@@ -476,6 +509,17 @@ export function moveZoomRecord(
   item: LayoutItem,
   to: { x?: number; y?: number },
 ): Record<string, unknown> {
-  const zoomed = zoomOf(placementOf(item));
-  return zoomed ? { [ZOOM_RECORD_KEY]: { ...zoomed, wrote: { ...zoomed.wrote, ...to } } } : {};
+  const placement = placementOf(item);
+  const zoomed = zoomOf(placement);
+  if (!zoomed) return {};
+  return {
+    [ZOOM_RECORD_KEY]: {
+      ...zoomed,
+      wrote: {
+        ...zoomed.wrote,
+        ...(to.x !== undefined && to.x !== placement.x ? { x: to.x } : {}),
+        ...(to.y !== undefined && to.y !== placement.y ? { y: to.y } : {}),
+      },
+    },
+  };
 }

@@ -8,6 +8,7 @@ import {
   moveZoomRecord,
   parseControl,
   SHADE_POSITION_KEY,
+  type ShadePosition,
   unzoomForDrag,
   ZOOM_RECORD_KEY,
   zoomOf,
@@ -107,18 +108,21 @@ export function holdMinimizedWindows(
   if (!proposals) return proposals;
   const toggled = proposals.filter(({ patch }) => Object.hasOwn(patch, 'minimized'));
   if (toggled.length === 0) return proposals;
-  const stays = new Set(
-    toggled.filter(({ patch }) => !('x' in patch || 'y' in patch)).map(({ id }) => id),
+  const minimizing = new Set(
+    toggled.filter(({ patch }) => patch.minimized === true).map(({ id }) => id),
+  );
+  const restoring = new Set(
+    toggled.filter(({ patch }) => patch.minimized !== true).map(({ id }) => id),
   );
   const shown = geometry().placed.windows;
   const arrange = (held: WindowHolds) => geometry(proposals, held).placed.windows;
   // First pin the changed window. That alone can put a locked neighbor back
   // in its original cascade slot.
-  const holds = holdWindowPositions(shown, arrange, (_item, id) => stays.has(id));
+  const holds = holdWindowPositions(shown, arrange, (_item, id) => minimizing.has(id));
   holdWindowPositions(
     shown,
     arrange,
-    (item, id) => !itemWant(item) && ctx.store.truth.isLocked(id, 'move'),
+    (item, id) => !restoring.has(id) && !itemWant(item) && ctx.store.truth.isLocked(id, 'move'),
     holds,
   );
   if (holds.size === 0) return proposals;
@@ -126,15 +130,13 @@ export function holdMinimizedWindows(
     const position = holds.get(id);
     holds.delete(id);
     if (!position) return { id, patch };
-    const placement = ctx.store.truth.getNode(id)?.membership?.placement;
-    const prior = patch.minimized === true && placement ? itemWant({ id, placement }) : null;
-    const record =
-      prior &&
-      ((position.x !== undefined && position.x !== prior.x) ||
-        (position.y !== undefined && position.y !== prior.y))
-        ? { [SHADE_POSITION_KEY]: { wrote: position, prior } }
-        : {};
-    return { id, patch: { ...patch, ...position, ...record } };
+    if (!minimizing.has(id)) return { id, patch: { ...patch, ...position } };
+    const { x, y } = ctx.store.truth.getNode(id)?.membership?.placement ?? {};
+    const prior: ShadePosition['prior'] = {};
+    if (typeof x === 'number' && Number.isFinite(x)) prior.x = x;
+    if (typeof y === 'number' && Number.isFinite(y)) prior.y = y;
+    const record: ShadePosition = { wrote: position, prior };
+    return { id, patch: { ...patch, ...position, [SHADE_POSITION_KEY]: record } };
   });
   for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
   const existing: AtomicPlacementProposals = proposals;
@@ -395,7 +397,14 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
   };
   const patch = !unzoom
     ? { ...moved, ...moveZoomRecord(item, moved) }
-    : { ...unzoom.patch, ...(Object.hasOwn(unzoom.patch, 'size') ? next : moved) };
+    : {
+        ...unzoom.patch,
+        ...(Object.hasOwn(unzoom.patch, SHADE_POSITION_KEY)
+          ? moved
+          : Object.hasOwn(unzoom.patch, 'size')
+            ? next
+            : moved),
+      };
   return Object.assign(withCascadeHolds(ctx, windows, item, patch), {
     [REQUIRES_UNLOCKED_MOVE]: id,
   });

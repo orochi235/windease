@@ -2473,3 +2473,83 @@ it('recognizes a resident shade reorder and refuses an arrival when the icon lay
     }).isPreview,
   ).toBeFalsy();
 });
+
+it.each([
+  { options: { clamp: 'all' }, height: 300, placement: {} },
+  { options: { wrap: true }, height: 290, placement: { x: 17 } },
+])(
+  'restores the cascade after shading a move-locked window with $options',
+  ({ options, height, placement }) => {
+    const { strategy } = harness();
+    const s = desktop({ ...options, controls: ['minimize'] }, [
+      { id: 'first' },
+      { id: 'a', h: height, placement },
+      { id: 'last' },
+    ]);
+    s.setLock(asNodeId('a'), { move: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport({ w: 300, h: 300 });
+    const toggle = () =>
+      host.dispatchAffordance({ kind: 'click', affordanceId: 'desktop:minimize:a', payload: {} });
+    const before = host.layout().placements.get('a');
+    toggle();
+    expect(host.layout().placements.get('a')).toMatchObject({ x: before?.x, y: before?.y });
+    toggle();
+    expect(placementOf(s, 'a').x).toBe(placement.x);
+    expect(placementOf(s, 'a').y).toBeUndefined();
+    host.setViewport({ w: 300, h: 400 });
+    expect(host.layout().placements.get('a')).toMatchObject({ x: 24, y: 24 });
+    expect(host.layout().placements.get('last')).toMatchObject({ x: 48, y: 48 });
+    host.destroy();
+  },
+);
+
+it('restores an authored shade without saving its drawn position', () => {
+  const { click, layoutOf } = harness();
+  const s = desktop({ clamp: 'all', controls: ['minimize'] }, [
+    { id: 'a', h: 100, placement: { x: 0, y: 290, minimized: true } },
+  ]);
+  expect(layoutOf(s).placements.get('a')?.y).toBe(272);
+  click(s, 'desktop:minimize:a');
+  expect(placementOf(s, 'a').y).toBe(290);
+});
+
+it.each(['x', 'y'] as const)('restores the untouched shade coordinate after an %s drag', (axis) => {
+  const { click, drag } = harness();
+  const s = desktop({ clamp: 'all', drag: axis, controls: ['minimize'] }, [
+    { id: 'a', w: 100, h: 100, placement: { x: 370, y: 270 } },
+  ]);
+  click(s, 'desktop:minimize:a');
+  drag(s, 'desktop:drag:a', -20, -20);
+  click(s, 'desktop:minimize:a');
+  expect(placementOf(s, 'a')).toMatchObject(axis === 'x' ? { x: 280, y: 270 } : { x: 370, y: 180 });
+});
+
+it('can unzoom a shade held away from its saved zoom position', () => {
+  const { strategy } = harness();
+  const s = desktop({ clamp: 'all', drag: true, controls: ['zoom', 'minimize'] }, [
+    {
+      id: 'a',
+      h: 80,
+      maxSize: { w: 200, h: 100 },
+      placement: { x: 0, y: 0, size: { w: 100, h: 80 } },
+    },
+  ]);
+  const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+  host.setViewport(CONTAINER);
+  const click = (control: string) =>
+    host.dispatchAffordance({ kind: 'click', affordanceId: `desktop:${control}:a`, payload: {} });
+  click('zoom');
+  s.setLock(asNodeId('a'), { resize: true });
+  host.dispatchAffordance({ kind: 'drag', affordanceId: 'desktop:drag:a', payload: { dy: 200 } });
+  s.setLock(asNodeId('a'), { resize: false });
+  host.setViewport({ w: 400, h: 180 });
+  click('minimize');
+  expect(host.layout().affordances.find(({ id }) => id === 'desktop:zoom:a')?.label).toBe(
+    'restore size',
+  );
+  click('zoom');
+  expect(placementOf(s, 'a').size).toEqual({ w: 100, h: 80 });
+  expect(placementOf(s, 'a').shadePosition).toBeUndefined();
+  host.destroy();
+});
