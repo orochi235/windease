@@ -23,8 +23,8 @@ import {
 } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { LayoutScope } from './LayoutContext.js';
-import { registerPlacementHost } from './placement-hosts.js';
 import { Context, Provider } from './Provider.js';
+import { registerPlacementHost } from './placement-hosts.js';
 import { dropBag } from './presets/drop-bag.js';
 import { Panel, Zone } from './presets/index.js';
 import { usePresetReconciler } from './presets/reconcile.js';
@@ -283,7 +283,12 @@ describe('declarative presets', () => {
         <Zone strategyId="flow">
           <Panel id={foreign} />
         </Zone>
-        <Zone id={destination} hints={{ render: 'flow' }} style={{ display: 'flex' }} renderImperative={(node) => node.id}>
+        <Zone
+          id={destination}
+          hints={{ render: 'flow' }}
+          style={{ display: 'flex' }}
+          renderImperative={(node) => node.id}
+        >
           <Panel id={local} data-testid="local" style={{ order: 5 }} />
         </Zone>
       </Provider>,
@@ -316,7 +321,11 @@ describe('declarative presets', () => {
       const registry = new Map([['strip', stripStrategy as never]]);
       const from = new ContainerHost(store, source, registry);
       const to = new ContainerHost(store, target, registry);
-      const offFrom = registerPlacementHost(store, source, from.registerPlacementControl.bind(from));
+      const offFrom = registerPlacementHost(
+        store,
+        source,
+        from.registerPlacementControl.bind(from),
+      );
       const offTo = registerPlacementHost(store, target, to.registerPlacementControl.bind(to));
       try {
         const moveAndWrite = () => {
@@ -328,10 +337,11 @@ describe('declarative presets', () => {
           if (outcome === 'commit') store.transact(moveAndWrite);
           else if (outcome === 'rollback')
             expect(() => store.transact(moveAndWrite)).toThrow('rollback');
-          else store.transact(() => {
-            expect(() => store.transact(moveAndWrite)).toThrow('rollback');
-            from.writePlacement(pane, { size: { w: 95 } }, 'resize');
-          });
+          else
+            store.transact(() => {
+              expect(() => store.transact(moveAndWrite)).toThrow('rollback');
+              from.writePlacement(pane, { size: { w: 95 } }, 'resize');
+            });
         });
         expect(commit).toHaveBeenCalledTimes(outcome === 'savepoint' ? 2 : 1);
         expect(store.truth.getNode(pane)?.membership?.parentId).toBe(

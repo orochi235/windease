@@ -105,7 +105,9 @@ test.describe('navigationPolicy', () => {
   });
 
   for (const modal of [true, false]) {
-    test(`cycles out of a closed shadow widget only when its background is reachable (modal: ${modal})`, async ({ page }) => {
+    test(`cycles out of a closed shadow widget only when its background is reachable (modal: ${modal})`, async ({
+      page,
+    }) => {
       await openStory(page, NAVIGATION);
       const alpha = board(page, 'builtin').getByRole('group', { name: 'Alpha' });
       await alpha.click();
@@ -126,7 +128,11 @@ test.describe('navigationPolicy', () => {
       await expect(page.locator('#closed-widget')).toBeFocused();
       await page.keyboard.press('F6');
       await expect(focused(page, 'builtin')).toHaveText(modal ? 'Alpha' : 'Bravo');
-      await expect(modal ? page.locator('#closed-widget') : board(page, 'builtin').getByRole('group', { name: 'Bravo' })).toBeFocused();
+      await expect(
+        modal
+          ? page.locator('#closed-widget')
+          : board(page, 'builtin').getByRole('group', { name: 'Bravo' }),
+      ).toBeFocused();
     });
   }
 

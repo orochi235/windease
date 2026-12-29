@@ -443,8 +443,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (inFocusScope(root, pendingBlur.current) || !wrapper) return;
     adapter.present(request.id);
     const active = activeElementFor(root);
-    if (delegatesFocusTo(wrapper, active) ||
-      focusOwner(root, active, (id) => store.truth.canFocus(id)) === request.id) {
+    if (
+      delegatesFocusTo(wrapper, active) ||
+      focusOwner(root, active, (id) => store.truth.canFocus(id)) === request.id
+    ) {
       presentation.current = null;
     }
   }, [store, adapter]);
@@ -484,7 +486,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }
       const visible = navigableLeaves(store, visibleGeometry(root, geometry, modal));
       const current = store.published.focusedId;
-      const selected = current !== null ? visibleFocusWrapper(root, current, undefined, modal) : null;
+      const selected =
+        current !== null ? visibleFocusWrapper(root, current, undefined, modal) : null;
       const selectedRect = current === null ? null : geometry.rectOf(current);
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
@@ -722,7 +725,6 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     // Selecting the selected pane notifies nobody, so the caret moves here.
     if (to !== store.truth.focusedId) store.focusNode(to);
     else if (!probe) targetWrapper.focus();
-
   };
 
   return (

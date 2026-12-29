@@ -355,10 +355,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
               if (el.parentElement?.shadowRoot) roots.add(el.parentElement.shadowRoot);
             }
           }
-          if (
-            nextDrawn.size !== drawn.size ||
-            [...nextDrawn].some((id) => !drawn.has(id))
-          ) {
+          if (nextDrawn.size !== drawn.size || [...nextDrawn].some((id) => !drawn.has(id))) {
             drawn = nextDrawn;
             onChange();
           }

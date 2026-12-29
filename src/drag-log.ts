@@ -154,8 +154,12 @@ export function dragMoveStands(
     if (!state && placements.length === 0) return false;
     const node = store.truth.getNode(id);
     if (!node || node.membership?.parentId !== parentId) return false;
-    if (state && (parentId === undefined ||
-      !Object.is(store.truth.getNode(parentId)?.container?.state, state.to))) return false;
+    if (
+      state &&
+      (parentId === undefined ||
+        !Object.is(store.truth.getNode(parentId)?.container?.state, state.to))
+    )
+      return false;
     if (pane && node.lifecycle !== pane.lifecycle) return false;
     return placements.every(([key, { to, handoffs }]) => {
       const current = node.membership?.placement[key];
@@ -198,19 +202,22 @@ function chain(seen: Written | undefined, key: string, next: Written): Written {
     handoffs = handoffs ? [...handoffs] : [];
     const offset = (latest?.last ?? -1) + 1;
     for (const { handoff, first, last } of next.handoffs) {
-      const offered = { handoff, first: first + offset, last: last + offset };
       const duplicate = handoff.answer
         ? -1
-        : handoffs.findIndex((offer) =>
-            !offer.handoff.answer && samePlacementValue(offer.handoff.patch[key], handoff.patch[key]),
+        : handoffs.findIndex(
+            (offer) =>
+              !offer.handoff.answer &&
+              samePlacementValue(offer.handoff.patch[key], handoff.patch[key]),
           );
+      const offered = {
+        handoff,
+        first: duplicate < 0 ? first + offset : handoffs[duplicate]!.first,
+        last: last + offset,
+      };
       if (duplicate < 0) handoffs.push(offered);
-      else {
-        const previous = handoffs[duplicate]!;
-        if (previous.last < offered.last) handoffs[duplicate] = { ...offered, first: previous.first };
-      }
+      else handoffs[duplicate] = offered;
+      if (!latest || latest.last < offered.last) latest = offered;
     }
-    latest = handoffs.reduce((last, offer) => last.last > offer.last ? last : offer);
   }
   return { from, to: next.to, handoffs, latest };
 }

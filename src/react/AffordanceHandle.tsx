@@ -17,8 +17,8 @@ import {
   startOver,
   undoDrag,
 } from '../drag-log.js';
-import { changeStands } from '../errors.js';
 import { elementFrame } from '../element-frame.js';
+import { changeStands } from '../errors.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
   type Affordance,
@@ -384,7 +384,8 @@ export function AffordanceHandle({
       let strategyChanged = false;
       try {
         strategyChanged =
-          dispatchAffordance(event, stepWrites, held, permits, undefined, step ?? report.log) === true;
+          dispatchAffordance(event, stepWrites, held, permits, undefined, step ?? report.log) ===
+          true;
         if (strategyChanged && resizes) report.strategyChanged = true;
         for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
       } finally {
@@ -508,12 +509,17 @@ export function AffordanceHandle({
       if (sizes) sizes.settled = null;
       let accepted = false;
       try {
-        dispatch(event, delta, (live) => {
-          const press = keyboardPress.current;
-          accepted = Boolean(live && press && samePress(press, store, live, parentId, registry));
-          if (!accepted) endGesture(false, 'resize participants changed');
-          return accepted;
-        }, step);
+        dispatch(
+          event,
+          delta,
+          (live) => {
+            const press = keyboardPress.current;
+            accepted = Boolean(live && press && samePress(press, store, live, parentId, registry));
+            if (!accepted) endGesture(false, 'resize participants changed');
+            return accepted;
+          },
+          step,
+        );
       } catch (error) {
         endGesture(false, 'resize dispatch failed');
         throw error;
@@ -875,8 +881,15 @@ export function AffordanceHandle({
         e.preventDefault();
         stepKeys.current.add(keyOf(e));
         const log = movedId === undefined ? undefined : createDragLog();
-        if (stepKeyboard({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } }, 0, log) &&
-          log && movedId !== undefined) {
+        if (
+          stepKeyboard(
+            { affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } },
+            0,
+            log,
+          ) &&
+          log &&
+          movedId !== undefined
+        ) {
           setMoved({ x: atX, y: atY, stands: dragMoveStands(log, movedId, parentId) });
         }
         return;
@@ -949,9 +962,14 @@ export function AffordanceHandle({
       const keys = stepKeys.current;
       // Apple browsers may omit keyup while Command is down. On Meta release we
       // cannot distinguish an arrow still held from one whose keyup was lost.
-      const platform = e.currentTarget.ownerDocument.defaultView?.navigator.platform ?? '';
-      if (e.key === 'Meta' && /^(Mac|iPhone|iPad|iPod)/.test(platform)) keys.clear();
-      else if (!keys.delete(keyOf(e))) return;
+      if (
+        e.key === 'Meta' &&
+        /^(Mac|iPhone|iPad|iPod)/.test(
+          e.currentTarget.ownerDocument.defaultView?.navigator.platform ?? '',
+        )
+      ) {
+        keys.clear();
+      } else if (!keys.delete(keyOf(e))) return;
       if (keys.size === 0 && !pointer.current) reportResize();
     },
     [reportResize],

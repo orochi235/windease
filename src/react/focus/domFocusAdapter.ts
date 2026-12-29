@@ -241,7 +241,8 @@ export function activeElementFor(root: HTMLElement): Element | null {
 
 // Standard HTML elements that can host an author shadow root. Autonomous
 // custom elements can also host one.
-const shadowHosts = /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
+const shadowHosts =
+  /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
 
 export function isOpaqueFocusHost(target: Element | null): boolean {
   if (!target || target.shadowRoot || target.hasAttribute('data-node')) return false;
@@ -299,8 +300,11 @@ export function createDomFocusAdapter({
       lastPresented = id;
       if (id === null) {
         if (!active || !('blur' in active) || typeof active.blur !== 'function') return;
-        const owner = focusOwner(el, active, (candidate) =>
-          candidate === previous || candidate === caretOwner?.current || canFocus(candidate),
+        const owner = focusOwner(
+          el,
+          active,
+          (candidate) =>
+            candidate === previous || candidate === caretOwner?.current || canFocus(candidate),
         );
         if (owner === null) return;
         active.blur();
@@ -316,8 +320,14 @@ export function createDomFocusAdapter({
             if (applyingTarget) applyingTarget.current = wrapper;
             wrapper.focus({ preventScroll: true });
             const focused = activeElementFor(el);
-            if (focused !== active && focused && composedContains(wrapper, focused) &&
-              'blur' in focused && typeof focused.blur === 'function') focused.blur();
+            if (
+              focused !== active &&
+              focused &&
+              composedContains(wrapper, focused) &&
+              'blur' in focused &&
+              typeof focused.blur === 'function'
+            )
+              focused.blur();
           }
           if (activeElementFor(el) === active) {
             if (applyingTarget) applyingTarget.current = el;

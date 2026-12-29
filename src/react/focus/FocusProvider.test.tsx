@@ -1353,10 +1353,18 @@ describe('FocusProvider', () => {
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <GeometryProvider>
             <FocusProvider>
-              <Container parentId={asNodeId('z1')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
+              <Container
+                parentId={asNodeId('z1')}
+                chrome={() => null}
+                viewport={{ w: 200, h: 100 }}
+              />
               <dialog open>
                 <input data-testid="modal-editor" />
-                <Container parentId={asNodeId('z2')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
+                <Container
+                  parentId={asNodeId('z2')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />
               </dialog>
             </FocusProvider>
           </GeometryProvider>
@@ -1647,9 +1655,9 @@ it('keeps model focus on a wrapper that delegates focus into a nested pane', asy
   const { getByTestId } = render(
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-      <FocusProvider>
-        <div data-node="a" data-testid="delegating" tabIndex={-1} />
-      </FocusProvider>
+        <FocusProvider>
+          <div data-node="a" data-testid="delegating" tabIndex={-1} />
+        </FocusProvider>
       </StrategyRegistryProvider>
     </Provider>,
   );
@@ -1674,9 +1682,11 @@ it('clears the caret of an editor in a closed shadow root', async () => {
   const { getByTestId } = render(
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-      <FocusProvider>
-        <div data-node="a" tabIndex={-1}><div data-testid="host" /></div>
-      </FocusProvider>
+        <FocusProvider>
+          <div data-node="a" tabIndex={-1}>
+            <div data-testid="host" />
+          </div>
+        </FocusProvider>
       </StrategyRegistryProvider>
     </Provider>,
   );

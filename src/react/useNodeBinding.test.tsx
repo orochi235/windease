@@ -950,7 +950,11 @@ it('notifies the host when a drawn child disconnects its registration', () => {
   const off = registry.bind(host);
   try {
     const id = asNodeId('disconnected');
-    registry.report({ id, order: undefined, element: host.appendChild(document.createElement('div')) });
+    registry.report({
+      id,
+      order: undefined,
+      element: host.appendChild(document.createElement('div')),
+    });
     changed.mockClear();
     registry.forget(id);
     expect(registry.drawsHere(id)).toBe(false);

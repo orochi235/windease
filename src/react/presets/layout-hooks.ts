@@ -48,9 +48,7 @@ export function usePresetFlowLayout(
   const raises = readRaiseConfig(config) !== undefined;
   const ranked = isFlow && (raises || children.some((child) => paintRankOf(child) !== 0));
   const firstImperative = imperative?.size
-    ? children.findIndex(
-        (child) => imperative.has(child.id) && child.lifecycle.state === 'visible',
-      )
+    ? children.findIndex((child) => imperative.has(child.id) && child.lifecycle.state === 'visible')
     : -1;
   const mixedOrder =
     firstImperative >= 0 &&

@@ -1004,7 +1004,10 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
   const CONFIG = { ...STRIP_CONFIG, overshoot: 'hide' };
   const HINTS = { minSize: { w: 80, h: 0 } };
 
-  function mountControlled(onResize?: (id: string, width: number | undefined) => void, uncontrolled?: string) {
+  function mountControlled(
+    onResize?: (id: string, width: number | undefined) => void,
+    uncontrolled?: string,
+  ) {
     const store = new Store();
     const host: { sizes: Record<string, number> } = { sizes: { a: 200, b: 200, c: 200 } };
     function Host() {
@@ -1024,11 +1027,15 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
               id={asNodeId(id)}
               hints={HINTS}
               placement={id === uncontrolled ? undefined : { size: { w: sizes[id] } }}
-              onPlacementChange={id === uncontrolled ? undefined : (next) => {
-                const w = (next.size as { w?: number } | undefined)?.w;
-                onResize?.(id, w);
-                if (w !== undefined) setSizes((prev) => ({ ...prev, [id]: w }));
-              }}
+              onPlacementChange={
+                id === uncontrolled
+                  ? undefined
+                  : (next) => {
+                      const w = (next.size as { w?: number } | undefined)?.w;
+                      onResize?.(id, w);
+                      if (w !== undefined) setSizes((prev) => ({ ...prev, [id]: w }));
+                    }
+              }
             />
           ))}
         </Zone>
@@ -1036,9 +1043,10 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
     }
     const { container } = render(withProviders(store, <Host />));
     const seam = container.querySelector('[data-affordance-hit="resize-x-a"]') as HTMLElement;
-    if (uncontrolled) act(() => {
-      store.patchPlacement(asNodeId(uncontrolled), { size: { w: host.sizes[uncontrolled] } });
-    });
+    if (uncontrolled)
+      act(() => {
+        store.patchPlacement(asNodeId(uncontrolled), { size: { w: host.sizes[uncontrolled] } });
+      });
     return { store, host, seam };
   }
 
@@ -1080,9 +1088,11 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
       expect(errors).toEqual([failure]);
       expect(store.truth.getNode(asNodeId('b'))?.lifecycle.state).toBe('visible');
       expect(widthOf(store, 'a')).toBe(320);
-      expect(report).toHaveBeenCalledWith(expect.objectContaining({
-        resized: expect.arrayContaining([asNodeId('a')]),
-      }));
+      expect(report).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resized: expect.arrayContaining([asNodeId('a')]),
+        }),
+      );
     } finally {
       window.removeEventListener('error', onError);
     }

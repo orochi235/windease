@@ -403,10 +403,11 @@ describe('canceling a resize drag', () => {
       ['a', { floating: true }, { hints: { preferredSize: { w: 100, h: 80 } } }],
     ]);
     const handle = container.querySelector<HTMLElement>('[data-affordance-hit="floating:drag:a"]')!;
-    const place = (x: number) => act(async () => {
-      const state = store.truth.getContainerState(Z) as { inner: unknown };
-      store.setContainerState(Z, { ...state, at: { a: { x, y: 40, anchor: null } } });
-    });
+    const place = (x: number) =>
+      act(async () => {
+        const state = store.truth.getContainerState(Z) as { inner: unknown };
+        store.setContainerState(Z, { ...state, at: { a: { x, y: 40, anchor: null } } });
+      });
     const said = () => handle.nextElementSibling?.textContent;
     await place(0);
     await act(async () => fireEvent.keyDown(handle, { key: 'ArrowLeft' }));

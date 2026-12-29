@@ -720,7 +720,12 @@ describe('desktop affordances in <Container>', () => {
     function Desktop() {
       const [x, setX] = useState(100);
       return (
-        <Zone strategyId="desktop" config={{ drag: true }} viewport={{ w: 200, h: 100 }} affordances>
+        <Zone
+          strategyId="desktop"
+          config={{ drag: true }}
+          viewport={{ w: 200, h: 100 }}
+          affordances
+        >
           <Panel
             id={asNodeId('a')}
             title="Window"
