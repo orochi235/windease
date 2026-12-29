@@ -17,7 +17,6 @@ const TWM_CSS = `
   height: 10px;
   background: repeating-linear-gradient(#000 0 1px, #fff 1px 2px);
 }
-.xd-window__glyph { order: 1; }
 .xd-window__body { font: 12px 'DejaVu Sans Mono', monospace; color: #000; }
 .xd-icon, .xd-icon--window {
   justify-content: flex-start;

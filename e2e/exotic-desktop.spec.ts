@@ -304,6 +304,23 @@ test.describe('unplugged second monitor', () => {
   });
 });
 
+for (const [preset, desktop, window] of [
+  ['twm-icon-manager', 'twm-root', 'twm-xclock'],
+  ['win31-minimized-icons', 'win31-desktop', 'win31-filemgr'],
+  ['macos9-windowshade', 'mac-desktop', 'mac-finder'],
+] as const) {
+  test(`the painted right edge of the minimize box works in ${preset}`, async ({ page }) => {
+    await pick(page, preset, desktop);
+    const control = toggle(page, window);
+    await expect
+      .poll(() => control.evaluate((el) => getComputedStyle(el, '::before').content))
+      .toBe('"–"');
+    const box = await settledBox(control);
+    await page.mouse.click(box.x + box.w - 1, box.y + box.h / 2);
+    await expect(control).toHaveAttribute('aria-label', /^restore /);
+  });
+}
+
 test.describe('Figma canvas', () => {
   test('opens at the origin, and scrolls to the frames above and left of it', async ({ page }) => {
     await pick(page, 'figma-canvas', 'figma-canvas');

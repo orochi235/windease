@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Desktop preset minimize glyphs align with the clickable controls when resize handles are enabled.
+
 - Initial preset focus respects live layout changes during registration and keeps viewport limits in effect during a focus raise.
 
 - Declared preset focus checks respect the full strategy registry supplied by the React provider.

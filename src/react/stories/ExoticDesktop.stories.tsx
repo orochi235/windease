@@ -47,20 +47,17 @@ function isIcon(store: Store, node: Node): boolean {
 /** Draws a window's title bar and minimize glyph; dragging, raising and minimizing are the desktop's config. */
 function DesktopWindow({ node }: { node: Node }) {
   const store = useStore();
-  const minimized = placementOf(node).minimized === true;
   const config = parentOf(store, node)?.container?.config as { minimizable?: boolean } | undefined;
   if (isIcon(store, node)) {
     return <div className={withMetaClass('xd-icon xd-icon--window', node)}>{titleOf(node)}</div>;
   }
   return (
     <div className={withMetaClass('xd-window', node)}>
-      <header className="xd-window__bar" data-testid={`bar-${node.id}`}>
+      <header
+        className={`xd-window__bar${config?.minimizable ? ' xd-window__bar--controls' : ''}`}
+        data-testid={`bar-${node.id}`}
+      >
         <span className="xd-window__title">{titleOf(node)}</span>
-        {config?.minimizable ? (
-          <span className="xd-window__glyph" aria-hidden="true">
-            {minimized ? '▢' : '–'}
-          </span>
-        ) : null}
       </header>
       <div className="xd-window__body">{String(node.id)}</div>
     </div>

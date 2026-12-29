@@ -30,10 +30,7 @@ const WIN31_CSS = `
 }
 .xd-window__bar { background: #000080; color: #fff; border-bottom: 1px solid #000; }
 .xd-window__title { margin-inline: auto; }
-.xd-window__glyph {
-  align-self: stretch;
-  display: grid;
-  place-items: center;
+[data-affordance-hit^="desktop:minimize:"][aria-label^="minimize "]::before {
   background: #c0c0c0;
   color: #000;
   border-left: 1px solid #000;
