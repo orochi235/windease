@@ -417,7 +417,7 @@ function PresetView({ preset }: { preset: Preset }) {
                     <>
                       <ReportTopWindow
                         placements={placements}
-                        floatingOnly={preset.mechanics.strategy.startsWith('floating-')}
+                        floatingOnly={preset.mechanics.strategy?.startsWith('floating-') ?? false}
                         report={setFront}
                       />
                       {strip}

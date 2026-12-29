@@ -85,17 +85,22 @@ function ReportPackStats({
   report: (stats: typeof EMPTY_STATS) => void;
 }) {
   const root = useNode(rootId);
-  const fixed = root?.container?.config.overflowMode === 'unplaced';
+  const config = root?.container?.config as { overflowMode?: string } | undefined;
+  const fixed = config?.overflowMode === 'unplaced';
   const { area, right, bottom, turned } = useMemo(() => {
     let area = 0;
     let right = 0;
     let bottom = 0;
     let turned = 0;
-    for (const [id, rect] of placements) {
+    for (const rect of placements.values()) {
       area += rect.w * rect.h;
       right = Math.max(right, rect.x + rect.w);
       bottom = Math.max(bottom, rect.y + rect.h);
-      if (channels?.get(id)?.rotation === 90) turned++;
+    }
+    if (channels) {
+      for (const channel of channels.values()) {
+        if (channel.rotation === 90) turned++;
+      }
     }
     return { area, right, bottom, turned };
   }, [placements, channels]);

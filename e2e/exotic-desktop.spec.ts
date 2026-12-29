@@ -526,3 +526,26 @@ test('Photoshop leaves focus in place when a drag moves an unfocused tab', async
   await expect(page.getByTestId('chip-ps-layers')).toBeVisible();
   await expect(channels).toBeFocused();
 });
+
+test('Photoshop dock gaps cannot acquire a tab as a direct child', async ({ page }) => {
+  await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  const layers = await settledBox(node(page, 'ps-group-layers'));
+  const properties = await settledBox(node(page, 'ps-group-props'));
+  const gap = { x: layers.x + layers.w / 2, y: (layers.y + layers.h + properties.y) / 2 };
+  const dock = root(page, 'ps-dock');
+  for (const source of [page.getByTestId('tab-ps-layers'), page.getByTestId('chip-ps-color')]) {
+    await dragMouse(page, centerOf(await settledBox(source)), gap, 16);
+    await expect(dock.locator(':scope > [data-node]')).toHaveCount(2);
+  }
+});
+
+test('Photoshop clears the top window after docking its last floating panel', async ({ page }) => {
+  await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  const top = page.getByTestId('xd-top');
+  await expect(top).toHaveText('ps-color');
+  const from = centerOf(await settledBox(page.getByTestId('chip-ps-color')));
+  const to = centerOf(await settledBox(page.getByTestId('tab-ps-properties')));
+  await dragMouse(page, from, to, 16);
+  await expect(page.getByTestId('tab-ps-color')).toHaveAttribute('aria-selected', 'true');
+  await expect(top).toBeEmpty();
+});
