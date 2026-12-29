@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- In the Photoshop panel dock preset, tabs can dock into groups without becoming stranded between them.
+
 - Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
 
 - Restoring a clamped desktop shade recovers its original saved position if the shade has stayed put.
