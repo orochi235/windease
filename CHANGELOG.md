@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Drop previews refresh when a landing pointer or departure geometry changes.
+
 - Assigned pagers exclude residents visible only to hosts without the pager strategy.
 
 - Assigned pagers place arrivals on the shown page even with arrangement locked.

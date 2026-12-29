@@ -20,13 +20,14 @@ import type {
   LayoutEvent,
   LayoutResult,
   LayoutStrategy,
+  Size,
   StrategyCommand,
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
 import { afterCommit, mutate } from '../store/transaction.js';
-import { readTrialSize, recordTrialInput } from '../store/trial.js';
+import { capturingTrialInputs, readTrialSize, recordTrialInput } from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { visibleRect } from '../view.js';
@@ -107,7 +108,8 @@ export function holdRaisedPlacement(
   previousOrder: readonly NodeId[],
   force: boolean,
 ): void {
-  const { store, parentId, viewport } = s;
+  const { store, parentId } = s;
+  const { context: ctx, viewport, projection } = participantInputs(s);
   const parent = store.truth.getNode(parentId);
   const container = parent?.container;
   if (!viewport || !container || parent?.hints?.render === 'flow') return;
@@ -124,7 +126,7 @@ export function holdRaisedPlacement(
   const options = hostOptions(s, strategy, container.config);
   const hasImplicitPosition = (child: Node) => {
     if (float.hasImplicitPosition)
-      return float.hasImplicitPosition(layoutItem(store.truth, child, contextOf(s)), options);
+      return float.hasImplicitPosition(layoutItem(store.truth, child, ctx, projection), options);
     const placement = child.membership?.placement;
     return placement === undefined || !float.keys.some((key) => Object.hasOwn(placement, key));
   };
@@ -142,10 +144,9 @@ export function holdRaisedPlacement(
   const byId = new Map(children.map((child) => [child.id, child]));
   const previous = previousOrder.flatMap((id) => byId.get(id) ?? []);
   const project = (order: typeof children) =>
-    layoutRow(store.truth, parentId, contextOf(s), { children: order });
+    layoutRow(store.truth, parentId, ctx, { ...projection, children: order });
   const before = project(previous);
   const input = { container: viewport, options };
-  const ctx = contextOf(s);
   const previousLayout = strategy.layout(
     layoutInput(before, ctx, {
       ...input,
@@ -491,7 +492,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
   s.store.setContainerState(s.parentId, next);
 }
 
-function dragForLanding(s: HostState): CollapseDrag | undefined {
+function trialDrag(s: HostState): CollapseDrag | undefined {
   const drag = s.drag;
   if (!s.store.collapsePolicy) return drag ?? undefined;
   const ids = drag && [...drag.ids];
@@ -512,6 +513,20 @@ function dragForLanding(s: HostState): CollapseDrag | undefined {
   };
 }
 
+/** The host inputs read by a structural hook, including those outside the store snapshot. */
+function participantInputs(s: HostState) {
+  const context = contextOf(s);
+  if (!capturingTrialInputs(s.store)) return { context, viewport: s.viewport };
+  const { x, y } = context.pointer ?? {};
+  recordTrialInput(s.store, () => s.pointer?.x === x && s.pointer?.y === y);
+  context.drag = trialDrag(s);
+  return {
+    context,
+    viewport: readTrialSize(s.store, () => (s.destroyed ? undefined : s.viewport)),
+    projection: { readNatural: (read: () => Size | undefined) => readTrialSize(s.store, read) },
+  };
+}
+
 export function land(s: HostState, ids: NodeId[], promotedId: NodeId | undefined): void {
   if (s.destroyed) return;
   const parent = s.store.truth.getNode(s.parentId);
@@ -520,6 +535,7 @@ export function land(s: HostState, ids: NodeId[], promotedId: NodeId | undefined
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.land) return;
   const { isCurrent, orderIsCurrent, afterHook } = captureWritingHook(s, container, strategy);
+  const { context, viewport, projection } = participantInputs(s);
   const arriving = new Set(ids);
   const residents = s.store.truth
     .getChildren(s.parentId)
@@ -528,11 +544,10 @@ export function land(s: HostState, ids: NodeId[], promotedId: NodeId | undefined
     s.store.truth,
     s.parentId,
     {
-      ...contextOf(s),
+      ...context,
       includeChild: (child) => reachesLayout(s.store, parent, child),
-      drag: dragForLanding(s),
     },
-    { children: residents, readNatural: (read) => readTrialSize(s.store, read) },
+    { ...projection, children: residents },
   );
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
@@ -543,10 +558,10 @@ export function land(s: HostState, ids: NodeId[], promotedId: NodeId | undefined
     state: current as never,
     store: s.store,
     parentId: s.parentId,
-    container: readTrialSize(s.store, () => (s.destroyed ? undefined : s.viewport)) ?? null,
+    container: viewport ?? null,
     options,
     items,
-    ...(s.pointer ? { pointer: s.pointer } : {}),
+    ...(context.pointer ? { pointer: context.pointer } : {}),
     ...(hidden.length ? { hidden } : {}),
   });
   if (next === current || !afterHook()) return;
@@ -560,17 +575,17 @@ export function land(s: HostState, ids: NodeId[], promotedId: NodeId | undefined
 export function departureLayout(s: HostState): DepartureLayout | undefined {
   const parent = s.store.truth.getNode(s.parentId);
   const container = parent?.container;
-  const viewport = s.viewport;
-  if (!container || container.state === undefined || !viewport || parent.hints?.render === 'flow')
-    return;
+  if (!container || container.state === undefined || parent.hints?.render === 'flow') return;
+  const { context, viewport, projection } = participantInputs(s);
+  if (!viewport) return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.depart) return;
-  const { items, hidden } = hostRow(s, s.store.truth);
+  const { items, hidden } = layoutRow(s.store.truth, s.parentId, context, projection);
   return {
     container: viewport,
     options: hostOptions(s, strategy, container.config),
     items,
-    ...(s.pointer ? { pointer: s.pointer } : {}),
+    ...(context.pointer ? { pointer: context.pointer } : {}),
     ...(hidden.length ? { hidden } : {}),
   };
 }

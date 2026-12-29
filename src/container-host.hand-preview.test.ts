@@ -8,7 +8,7 @@ import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { HostPreview, StrategyRegistry } from './layout-types.js';
+import type { HostPreview, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
@@ -366,3 +366,83 @@ describe('a preview set by hand', () => {
     expect(shown).toEqual(run());
   });
 });
+
+it('invalidates a cached landing when its host pointer moves', () => {
+  const store = scene();
+  const land = vi.fn<NonNullable<LayoutStrategy['land']>>(({ ids, store, pointer, state }) => {
+    store.patchPlacement(ids[0]!, { x: pointer?.x });
+    return state;
+  });
+  const strategy: LayoutStrategy = {
+    name: 'pointer landing',
+    land,
+    layout: ({ items }) => ({
+      placements: new Map(
+        items.map(({ id, placement }) => [
+          id,
+          { x: Number(placement?.x ?? 0), y: 0, z: 0, w: 10, h: 10 },
+        ]),
+      ),
+      affordances: [],
+    }),
+  };
+  const h = new ContainerHost(store, Z, new Map([['strip', strategy as never]]));
+  h.setViewport(VIEWPORT);
+  const show = (x: number) => {
+    const point = { x, y: 10 };
+    h.setPointer(point);
+    h.setPreview({ insertId: P, insertIndex: 0, cursor: point });
+    return h.layout().placements.get(P)?.x;
+  };
+  expect(show(10)).toBe(10);
+  expect(show(10)).toBe(10);
+  expect(land).toHaveBeenCalledOnce();
+  expect(show(25)).toBe(25);
+  store.moveNode(P, Z, 0);
+  h.setPreview(null);
+  expect(h.layout().placements.get(P)?.x).toBe(25);
+  h.destroy();
+});
+
+it.each(['viewport', 'measurement'] as const)(
+  'invalidates a cached departure when its source %s changes',
+  (input) => {
+    const store = scene();
+    store.setHints(P, { sizing: { w: 'content' } });
+    store.setContainerState(OUT, {});
+    const depart = vi.fn<NonNullable<LayoutStrategy['depart']>>((id, state, context) => {
+      if (context)
+        store.patchPlacement(id as NodeId, {
+          size: {
+            w: input === 'viewport' ? context.container.w : (context.items[0]?.natural?.w ?? 10),
+          },
+        });
+      return state;
+    });
+    const registry = new Map(REGISTRY);
+    registry.set('source', { ...stripStrategy, depart } as never);
+    store.setStrategy(OUT, 'source');
+    store.setContainerState(OUT, {});
+    const source = new ContainerHost(store, OUT, registry);
+    source.setViewport({ w: 100, h: 100 });
+    source.setNaturalSize(P, { w: 100, h: 50 });
+    const destination = hostOn(store);
+    const preview = { insertId: P, insertIndex: 0, cursor };
+    const show = () => {
+      destination.setPreview(preview);
+      destination.layout();
+      return depart.mock.calls.length;
+    };
+    expect(show()).toBe(1);
+    expect(show()).toBe(1);
+    if (input === 'viewport') source.setViewport({ w: 200, h: 100 });
+    else source.setNaturalSize(P, { w: 200, h: 50 });
+    expect(show()).toBe(2);
+    const shownWidth = destination.layout().placements.get(P)?.w;
+    store.moveNode(P, Z, 0);
+    destination.setPreview(null);
+    expect(destination.layout().placements.get(P)?.w).toBe(shownWidth);
+    source.destroy();
+    destination.destroy();
+  },
+);
