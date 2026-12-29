@@ -32,7 +32,10 @@ export const DOCKVIEW_TAB_HEIGHT = 35;
 
 const isHidden = (node: DockviewGridNode) => node.type === 'leaf' && node.visible === false;
 
-function childShares(children: readonly DockviewGridNode[], extent: number): (number | undefined)[] {
+function childShares(
+  children: readonly DockviewGridNode[],
+  extent: number,
+): (number | undefined)[] {
   let known = 0;
   let missing = 0;
   let visible = 0;
