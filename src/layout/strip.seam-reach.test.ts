@@ -7,11 +7,14 @@ import { stripStrategy } from './strip/index.js';
 const lay = ({ items, options, container }: Row) =>
   stripStrategy.layout({ items, container, state: undefined, options });
 
-/** Where the seam after `id` sits, once the row is laid out. */
-function seamOf(row: Row, id: string): number | undefined {
-  const rect = lay(row).placements.get(id);
+/** Where the seam after `id` sits in a finished layout. */
+function edgeOf(placements: ReturnType<typeof lay>['placements'], id: string): number | undefined {
+  const rect = placements.get(id);
   return rect && rect.x + rect.w;
 }
+
+/** Where the seam after `id` sits, once the row is laid out. */
+const seamOf = (row: Row, id: string) => edgeOf(lay(row).placements, id);
 
 function drag(row: Row, seam: Affordance, dx: number): Row {
   const proposals =
@@ -119,11 +122,11 @@ describe('a strip seam reaches exactly what it advertises', () => {
     const misses: string[] = [];
     eachSeam((row, seam, seed) => {
       const before = lay(row).placements;
-      const from = seamOf(row, seam.childId!)!;
+      const from = edgeOf(before, seam.childId!)!;
       for (const dx of [-60, -7, 7, 60]) {
         const after = lay(drag(row, seam, dx)).placements;
-        const moved =
-          after.get(seam.childId!) && seamOf(drag(row, seam, dx), seam.childId!)! - from;
+        const landed = edgeOf(after, seam.childId!);
+        const moved = landed === undefined ? undefined : landed - from;
         const where = `seed ${seed} ${seam.id} ${dx}`;
         if ([...before.keys()].join() !== [...after.keys()].join())
           misses.push(`${where}: placed ${[...before.keys()]} became ${[...after.keys()]}`);
