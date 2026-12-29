@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Roll back drag ownership records with their size writes.
+
 - Solve independent workspace rows in separate resize budgets.
 
 - Grow zero-saved workspace roots after positive saved sizes.

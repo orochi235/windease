@@ -1,5 +1,12 @@
 import type { CollapseDrag } from '../collapse.js';
-import { createDragLog, type DragLog, logConfig, logState, mergeDragLog } from '../drag-log.js';
+import {
+  createDragLog,
+  type DragLog,
+  logConfig,
+  logState,
+  mergeDragLog,
+  noteDragWrite,
+} from '../drag-log.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { CELL_DROP_ORDER, type CellDropOrder } from '../layout/preview-items.js';
@@ -451,9 +458,9 @@ export function dispatchAffordance(
     );
     return configChanged || stateChanged;
   });
-  for (const id of currentWrites ?? []) written?.add(id);
-  for (const id of currentHolds ?? []) held?.add(id);
-  if (log && step) mergeDragLog(log, step);
+  if (written && currentWrites) for (const id of currentWrites) noteDragWrite(s.store, written, id);
+  if (held && currentHolds) for (const id of currentHolds) noteDragWrite(s.store, held, id);
+  if (log && step) mergeDragLog(log, step, s.store);
   if (handOff) afterCommit(c, 'node.placementChanged', handOff);
   onDispatched?.(aff);
   return changed;

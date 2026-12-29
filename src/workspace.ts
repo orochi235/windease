@@ -1,4 +1,4 @@
-import { type DragLog, logHint } from './drag-log.js';
+import { type DragLog, logHint, noteDragWrite } from './drag-log.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from './layout/placement-proposal.js';
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIBLINGS, SEAM_SIZE } from './layout/seam-bury.js';
 import { limitHints } from './layout-node-adapter.js';
@@ -995,8 +995,8 @@ export function dispatchWorkspaceSeam(
       `seam: ${event.affordanceId} ${id}.${key} ${prev?.[key] ?? 'auto'} → ${size}`,
     );
     input.store.setHints(id, { size: to });
-    written?.add(id);
-    if (log && root) logHint(log, root, to, hold);
+    if (written) noteDragWrite(input.store, written, id);
+    if (log && root) logHint(log, root, to, hold, input.store);
   };
   const siblings = sharedSiblings(input, seam, read, sizing);
   if (siblings.size === 0) write(id, size, false);

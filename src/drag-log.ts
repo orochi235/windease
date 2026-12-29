@@ -4,6 +4,7 @@ import {
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { isPlainRecord, isRecord, samePlacementValue } from './same-config.js';
+import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { trace } from './trace.js';
 
@@ -257,7 +258,13 @@ export function logHint(
   { id, lifecycle, hints }: Pick<Node, 'id' | 'lifecycle' | 'hints'>,
   to: NodeHints['size'],
   hold: boolean,
+  store: Store,
 ): void {
+  const journal = coreOf(store).journal;
+  if (journal.keeping) {
+    noteDragTotals(journal, log);
+    noteDragPane(journal, log, id);
+  }
   const pane = paneOf(log, id, lifecycle);
   pane.hold &&= hold;
   log[dragWrites]++;
@@ -276,8 +283,50 @@ export function logState(log: DragLog, from: unknown, to: unknown): void {
   log[dragState] = { from: state && Object.is(state.to, from) ? state.from : from, to };
 }
 
+type Journal = ReturnType<typeof coreOf>['journal'];
+
+/** A gesture's ownership records roll back with the values they describe. */
+export function noteDragWrite(store: Store, into: Set<NodeId>, id: NodeId): void {
+  if (into.has(id)) return;
+  const journal = coreOf(store).journal;
+  if (journal.keeping) journal.note(into, id, () => into.delete(id));
+  into.add(id);
+}
+
+function noteDragTotals(journal: Journal, log: DragLog): void {
+  const writes = log[dragWrites];
+  const config = log[dragConfig];
+  const state = log[dragState];
+  journal.note(log, dragWrites, () => {
+    log[dragWrites] = writes;
+    log[dragConfig] = config;
+    log[dragState] = state;
+  });
+}
+
+function noteDragPane(journal: Journal, log: DragLog, id: NodeId): void {
+  const panes = log[dragPanes];
+  const seen = panes.get(id);
+  const prior = seen && { ...seen, placement: new Map(seen.placement) };
+  const resized = log[dragResized].has(id);
+  journal.note(panes, id, () => {
+    if (prior) panes.set(id, prior);
+    else panes.delete(id);
+    if (resized) log[dragResized].add(id);
+    else log[dragResized].delete(id);
+  });
+}
+
 /** Add a step that landed to the drag it belongs to. */
-export function mergeDragLog(into: DragLog, step: DragLog): void {
+export function mergeDragLog(into: DragLog, step: DragLog, store?: Store): void {
+  const journal = store && coreOf(store).journal;
+  if (journal?.keeping) {
+    noteDragTotals(journal, into);
+    for (const id of step[dragPanes].keys()) noteDragPane(journal, into, id);
+    for (const id of step[dragResized]) {
+      if (!step[dragPanes].has(id)) noteDragPane(journal, into, id);
+    }
+  }
   // A pane replaced since the last step keeps nothing of what was written to the old one.
   for (const [id, { lifecycle }] of step[dragPanes]) {
     const seen = into[dragPanes].get(id);

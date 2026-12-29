@@ -917,6 +917,33 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it.each([false, true])('discards rolled-back workspace drag writes (nested: %s)', (nested) => {
+    const store = build({ side: { size: { w: 200 } } });
+    const log = createDragLog();
+    const written = new Set<NodeId>();
+    const dispatch = () => {
+      dispatchWorkspaceSeam(
+        input(store),
+        drag('workspace-seam-side-main', 20),
+        written,
+        undefined,
+        undefined,
+        log,
+      );
+      expect(written.has(SIDE)).toBe(true);
+      throw new Error('rollback');
+    };
+    const verifyRollback = () => {
+      expect(() => store.transact(dispatch)).toThrow('rollback');
+      expect(written.size).toBe(0);
+    };
+    if (nested) store.transact(verifyRollback);
+    else verifyRollback();
+    store.setHints(SIDE, { size: { w: 220 } });
+    expect(undoDrag(store, undefined, log)).toBe(true);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(220);
+  });
+
   it.each([false, true])(
     'keeps the same proportional split when an independent row joins (reverse: %s)',
     (reverse) => {
