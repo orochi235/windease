@@ -453,7 +453,8 @@ Two more optional hooks run through `ContainerHost` rather than a gesture.
 like `reduce`'s, and refused under `lock.arrange`. `land(ctx)` is handed the
 children that just arrived from another parent, at the end of the move, so a
 placement it writes joins the move's undo step. It runs only while a host is
-attached.
+attached, including under `lock.arrange`. The arrange lock prevents storing the
+state returned by the hook.
 
 `items` are `LayoutItem`s, projected from each child by `nodeToLayoutItem`.
 The whole `membership.placement` bag lands in `item.placement`, its reserved

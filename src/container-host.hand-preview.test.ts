@@ -5,10 +5,11 @@ import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
 import { DragEngine } from './dnd/DragEngine/index.js';
 import { tryHandPreview } from './dnd/hand-preview.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { HostPreview, StrategyRegistry } from './layout-types.js';
+import type { HostPreview, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
@@ -366,3 +367,103 @@ describe('a preview set by hand', () => {
     expect(shown).toEqual(run());
   });
 });
+
+it('invalidates a cached landing when its host pointer moves', () => {
+  const store = scene();
+  const land = vi.fn<NonNullable<LayoutStrategy['land']>>(({ ids, store, pointer, state }) => {
+    store.patchPlacement(ids[0]!, { x: pointer?.x });
+    return state;
+  });
+  const strategy: LayoutStrategy = {
+    name: 'pointer landing',
+    land,
+    layout: ({ items }) => ({
+      placements: new Map(
+        items.map(({ id, placement }) => [
+          id,
+          { x: Number(placement?.x ?? 0), y: 0, z: 0, w: 10, h: 10 },
+        ]),
+      ),
+      affordances: [],
+    }),
+  };
+  const h = new ContainerHost(store, Z, new Map([['strip', strategy as never]]));
+  h.setViewport(VIEWPORT);
+  const show = (x: number) => {
+    const point = { x, y: 10 };
+    h.setPointer(point);
+    h.setPreview({ insertId: P, insertIndex: 0, cursor: point });
+    return h.layout().placements.get(P)?.x;
+  };
+  expect(show(10)).toBe(10);
+  expect(show(10)).toBe(10);
+  expect(land).toHaveBeenCalledOnce();
+  expect(show(25)).toBe(25);
+  store.moveNode(P, Z, 0);
+  h.setPreview(null);
+  expect(h.layout().placements.get(P)?.x).toBe(25);
+  h.destroy();
+});
+
+it.each(['viewport', 'measurement'] as const)(
+  'refreshes a snapped window’s departure position after its source %s changes',
+  (input) => {
+    const store = scene();
+    const floater = asNodeId('floater');
+    store.setHints(P, { sizing: { w: 'content' } });
+    store.setStrategy(OUT, 'source');
+    store.updateContainerConfig(OUT, { snapToPanes: true, inset: 0 });
+    store.registerNode(
+      createNode({
+        id: floater,
+        parentId: OUT,
+        placement: { floating: true },
+        hints: { preferredSize: { w: 50, h: 50 } },
+      }),
+    );
+    store.showNode(floater);
+    const inner: LayoutStrategy = {
+      name: 'reflow',
+      layout: ({ items, container }) => ({
+        placements: new Map(
+          items.map(({ id, natural }) => [
+            id,
+            {
+              x: input === 'viewport' ? container.w / 2 : (natural?.w ?? 0),
+              y: 0,
+              z: 0,
+              w: 100,
+              h: 100,
+            },
+          ]),
+        ),
+        affordances: [],
+      }),
+    };
+    const registry = new Map(REGISTRY);
+    registry.set('source', floatingStrategy(inner) as never);
+    store.setContainerState(OUT, {
+      at: {
+        [floater]: { x: 100, y: 0, anchor: 'top-left', anchorTo: P, anchoredAt: { x: 100, y: 0 } },
+      },
+      inner: undefined,
+    });
+    const source = new ContainerHost(store, OUT, registry);
+    source.setViewport({ w: input === 'viewport' ? 200 : 400, h: 100 });
+    source.setNaturalSize(P, { w: 100, h: 50 });
+    const preview = { insertId: P, insertIndex: 0, cursor };
+    const trials = new DropTrials(store);
+    const drop = () => tryHandPreview(store, Z, preview, registry, trials);
+    const first = drop();
+    expect(first?.reader.getContainerState(OUT)).toMatchObject({ at: { [floater]: { x: 100 } } });
+    expect(drop()?.reader).toBe(first?.reader);
+    if (input === 'viewport') source.setViewport({ w: 400, h: 100 });
+    else source.setNaturalSize(P, { w: 200, h: 50 });
+    const predicted = drop()?.reader.getContainerState(OUT);
+    expect(predicted).toMatchObject({ at: { [floater]: { x: 200 } } });
+    store.moveNode(P, Z, 0);
+    expect(store.truth.getContainerState(OUT)).toEqual(predicted);
+    expect(source.layout().placements.get(floater)?.x).toBe(200);
+    source.destroy();
+  },
+);

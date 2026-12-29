@@ -17,7 +17,7 @@ import type {
   Size,
   StrategyRegistry,
 } from '../layout-types.js';
-import type { ContainerCap, Node, NodeId } from '../node.js';
+import type { ContainerCap, LifecycleCap, Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import type { ScrollOffset } from '../space.js';
@@ -27,6 +27,30 @@ import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View, visibleRect } from '../view.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
+
+/** Ownership can advance within the deadband without changing the projected size. */
+export class NaturalMeasurement {
+  #revision = 0;
+  #owner: LifecycleCap | undefined;
+
+  constructor(
+    readonly w: number,
+    readonly h: number,
+  ) {}
+
+  get revision(): number {
+    return this.#revision;
+  }
+
+  get owner(): LifecycleCap | undefined {
+    return this.#owner;
+  }
+
+  reported(owner: LifecycleCap | undefined): void {
+    this.#revision++;
+    this.#owner = owner;
+  }
+}
 
 export const NO_SCROLL = Object.freeze({ x: 0, y: 0 }) as ScrollOffset;
 
@@ -56,7 +80,7 @@ export interface HostState {
   inputs: object;
   unsubs: Array<() => void>;
   readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
-  readonly natural: Map<string, { w: number; h: number }>;
+  readonly natural: Map<string, NaturalMeasurement>;
   /** Per measured child key, how the adapter that measures it lets go. */
   readonly naturalReleases: Map<string, () => void>;
   viewport: { w: number; h: number } | null;
@@ -80,6 +104,7 @@ export interface HostState {
   laidOut: string | (() => string) | undefined;
   cache: ContainerLayout | null;
   cacheUnderSuspension: boolean;
+  collapseUnchecked: boolean;
   cachedChildren: ReadonlySet<NodeId>;
   dirty: boolean;
   /** A store change is being handled, so listeners are told when it settles. */
@@ -126,6 +151,7 @@ export function createHostState(
     laidOut: undefined,
     cache: null,
     cacheUnderSuspension: false,
+    collapseUnchecked: false,
     cachedChildren: new Set(),
     dirty: false,
     holdingNotices: false,

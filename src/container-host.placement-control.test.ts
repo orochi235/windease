@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { createDragLog, dragResized, undoDrag } from './drag-log.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
@@ -902,6 +903,25 @@ describe('nested strip resize permissions', () => {
     },
   );
 
+  it('applies new nested pane limits written by a seam permission callback', () => {
+    const run = (inPermits: boolean) => {
+      const store = nested();
+      const h = outerHost(store);
+      const tighten = () => store.setHints(locked, { minSize: { w: 225, h: 0 } });
+      // Shrink the nested strip so the raised minimum constrains this sample.
+      const shrink = { ...seam, payload: { dx: -35, dy: 0 } };
+      if (!inPermits) tighten();
+      h.dispatchAffordance(shrink, undefined, undefined, () => {
+        if (inPermits) tighten();
+        return true;
+      });
+      const result = store.getPlacement(group);
+      h.destroy();
+      return result;
+    };
+    expect(run(true)).toEqual(run(false));
+  });
+
   it('protects a descendant of a Warp-wrapped strip', () => {
     const store = nested();
     store.setLock(locked, { resize: true });
@@ -1015,4 +1035,202 @@ describe('nested strip resize permissions', () => {
     expect(free?.valueMin).toBeLessThan(200);
     expect(free?.valueMax).toBeGreaterThan(200);
   });
+});
+
+it.each([P1, P2])('dispatches a permitted seam against updated child limits on %s', (pane) => {
+  const run = (inPermits: boolean) => {
+    const store = build({ resizeMode: 'neighbor' });
+    const h = host(store);
+    const tighten = () => store.setHints(pane, { minSize: { w: 0, h: 190 } });
+    if (!inPermits) tighten();
+    h.dispatchAffordance(
+      { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: pane === P1 ? -60 : 60 } },
+      undefined,
+      undefined,
+      () => {
+        if (inPermits) tighten();
+        return true;
+      },
+    );
+    const sizes = [sizeOf(store, P1), sizeOf(store, P2)];
+    h.destroy();
+    return sizes;
+  };
+  expect(run(true)).toEqual(run(false));
+});
+
+it.each(['remove seam', 'unrelated write'] as const)(
+  'rechecks the live seam after the permission callback performs %s',
+  (action) => {
+    const store = build({ resizeMode: 'neighbor' });
+    const h = host(store);
+    const permits = vi.fn(() => {
+      if (action === 'remove seam') store.hideNode(P2);
+      else store.setMeta(Z, { title: 'unrelated to geometry' });
+      return true;
+    });
+    const callback = vi.fn();
+    h.dispatchAffordance(
+      { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: 20 } },
+      undefined,
+      undefined,
+      permits,
+      callback,
+    );
+    expect(permits).toHaveBeenCalledOnce();
+    expect(callback).toHaveBeenCalledTimes(action === 'remove seam' ? 0 : 1);
+    expect(sizeOf(store, P1)).toBe(action === 'remove seam' ? undefined : 220);
+    h.destroy();
+  },
+);
+
+it.each(['config', 'state'] as const)('rolls back a refused gutter’s %s write', (kind) => {
+  const store = build();
+  store.setLock(P2, { resize: true });
+  const strategy: LayoutStrategy = {
+    name: 'indirect resize',
+    layout: () => ({
+      placements: new Map(),
+      affordances: [
+        { id: 'resize', kind: 'gutter', affects: [P1], rect: { x: 0, y: 0, z: 0, w: 10, h: 10 } },
+      ],
+    }),
+    dispatchAffordance: () => {
+      if (kind === 'config') store.updateContainerConfig(Z, { marker: true });
+      else store.setContainerState(Z, { marker: true });
+      return [{ id: P2, patch: { size: { h: 30 } } }];
+    },
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+  h.setViewport({ w: 200, h: 400 });
+  const before = store.truth.getNode(Z)?.container;
+  const delivered = vi.fn();
+  const configChanged = vi.fn();
+  store.events.on('container.configChanged', configChanged);
+  const dispatch = () =>
+    h.dispatchAffordance(
+      { affordanceId: 'resize', kind: 'drag', payload: { dx: 0, dy: 10 } },
+      undefined,
+      undefined,
+      undefined,
+      delivered,
+    );
+  expect(dispatch()).toBe(false);
+  store.transact(() => {
+    expect(dispatch()).toBe(false);
+    store.setMeta(P1, { title: 'outer write' });
+  });
+  expect(store.truth.getNode(Z)?.container).toBe(before);
+  expect(store.truth.getNode(P1)?.meta?.title).toBe('outer write');
+  expect(delivered).not.toHaveBeenCalled();
+  expect(configChanged).not.toHaveBeenCalled();
+  h.destroy();
+});
+
+it.each(['outer rollback', 'inner rollback', 'commit'] as const)(
+  'reports dispatched steps after transaction settlement (%s)',
+  (outcome) => {
+    const store = build({ resizeMode: 'neighbor' });
+    const h = host(store);
+    const written = new Set<NodeId>([P1]);
+    const delivered = vi.fn();
+    const log = createDragLog();
+    const step = () => {
+      h.dispatchAffordance(
+        { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: 10 } },
+        written,
+        undefined,
+        undefined,
+        delivered,
+        log,
+      );
+      expect(written.has(P2)).toBe(true);
+      expect(delivered).not.toHaveBeenCalled();
+    };
+    const fail = () => {
+      step();
+      throw new Error('rollback');
+    };
+    if (outcome === 'outer rollback') expect(() => store.transact(fail)).toThrow('rollback');
+    else
+      store.transact(() => {
+        if (outcome === 'inner rollback') expect(() => store.transact(fail)).toThrow('rollback');
+        else {
+          step();
+          step();
+        }
+      });
+    expect(delivered).toHaveBeenCalledTimes(outcome === 'commit' ? 2 : 0);
+    expect([...written]).toEqual(outcome === 'commit' ? [P1, P2] : [P1]);
+    expect([...log[dragResized]]).toEqual(outcome === 'commit' ? [P1, P2] : []);
+    h.destroy();
+  },
+);
+
+it.each([
+  { controlled: false, locksHeld: true },
+  { controlled: true, locksHeld: true },
+  { controlled: false, locksHeld: false },
+])(
+  'cancels a seam only when its lock is on a held pane ($controlled, $locksHeld)',
+  ({ controlled, locksHeld }) => {
+    const store = build({ resizeMode: 'neighbor', overflowMode: 'scroll', fill: false });
+    const third = asNodeId('third');
+    store.registerNode(createNode({ id: third, parentId: Z }));
+    store.showNode(third);
+    store.setHints(P1, { preferredSize: { w: 200, h: 80 } });
+    store.setHints(P2, { preferredSize: { w: 200, h: 85 } });
+    store.setHints(third, { preferredSize: { w: 200, h: 90 } });
+    const h = host(store);
+    if (controlled)
+      h.registerPlacementControl(third, (placement) => store.patchPlacement(third, placement));
+    const log = createDragLog();
+    const before = h.layout().placements.get(third)?.h;
+    h.dispatchAffordance(
+      { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: 15 } },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      log,
+    );
+    expect(sizeOf(store, third)).toBeCloseTo(before!);
+    expect(sizeOf(store, P1)).toBe(95);
+    expect(sizeOf(store, P2)).toBe(70);
+    store.setLock(locksHeld ? third : P1, { resize: true });
+    expect(undoDrag(store, Z, log)).toBe(locksHeld);
+    expect([P1, P2, third].map((id) => sizeOf(store, id))).toEqual(
+      locksHeld ? [undefined, undefined, undefined] : [95, 70, 90],
+    );
+    h.destroy();
+  },
+);
+
+it.each([0, 0.3])('keeps the replacement’s measurement within the deadband (%s px)', (offset) => {
+  const store = build();
+  const h = host(store);
+  h.setNaturalSize(P1, { w: 30, h: 30 });
+  store.events.on('node.unregistered', ({ id }) => {
+    if (id !== P1) return;
+    store.registerNode(createNode({ id, parentId: Z }));
+    h.setNaturalSize(id, { w: 30 + offset, h: 30 });
+  });
+  store.unregisterNode(P1);
+  expect(h.naturalSize(P1)).toEqual({ w: 30, h: 30 });
+  h.destroy();
+});
+
+it('keeps a replacement measurement reported inside the removal transaction', () => {
+  const store = build();
+  const h = host(store);
+  h.setNaturalSize(P1, { w: 30, h: 30 });
+  store.transact(() => {
+    store.unregisterNode(P1);
+    store.registerNode(createNode({ id: P1, parentId: Z }));
+    h.setNaturalSize(P1, { w: 30, h: 30 });
+  });
+  expect(h.naturalSize(P1)).toEqual({ w: 30, h: 30 });
+  store.unregisterNode(P1);
+  expect(h.naturalSize(P1)).toBeUndefined();
+  h.destroy();
 });

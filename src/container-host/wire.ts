@@ -24,8 +24,7 @@ function participant(s: HostState): Participant {
     },
     captureDeparture: () => departureLayout(s),
     depart: (id, context) => depart(s, id, context),
-    includes: (child) => !s.destroyed && (s.includeChild?.(child) ?? true),
-    land: (ids, promotedId, includes) => land(s, ids, promotedId, includes),
+    land: (ids, promotedId) => land(s, ids, promotedId),
     raised: (previousOrder, force) => {
       if (!s.destroyed) holdRaisedPlacement(s, previousOrder, force);
     },
@@ -123,11 +122,15 @@ export function wire(s: HostState, identity: object): boolean {
       },
     }),
   );
-  const captureBinding = (id: NodeId) => ({
-    control: s.placementControls.get(id),
-    release: s.naturalReleases.get(id),
-    size: s.natural.get(id),
-  });
+  const captureBinding = (id: NodeId) => {
+    const size = s.natural.get(id);
+    return {
+      control: s.placementControls.get(id),
+      release: s.naturalReleases.get(id),
+      size,
+      revision: size?.revision,
+    };
+  };
   type Binding = ReturnType<typeof captureBinding>;
   const removals = new WeakMap<
     Extract<StoreChange, { name: 'node.unregistered' }>['payload'],
@@ -138,12 +141,12 @@ export function wire(s: HostState, identity: object): boolean {
     if (binding.release && s.naturalReleases.get(id) === binding.release) {
       s.naturalReleases.delete(id);
       binding.release();
-      writeNatural(s, id, null);
-    } else if (
-      !s.naturalReleases.has(id) &&
-      (publishedMove || s.natural.get(id) === binding.size)
-    ) {
-      writeNatural(s, id, null);
+    }
+    if (!s.naturalReleases.has(id)) {
+      const size = s.natural.get(id);
+      if (publishedMove || (size === binding.size && size?.revision === binding.revision)) {
+        writeNatural(s, id, null);
+      }
     }
     if (s.placementControls.get(id) === binding.control) s.placementControls.delete(id);
   };
@@ -174,7 +177,9 @@ export function wire(s: HostState, identity: object): boolean {
         invalidate(s);
       }
       finishPublishedMoves();
+      s.collapseUnchecked = false;
       recollapse(s);
+      payNotice(s);
     }),
   );
   // `store.subscribe` above notifies on a later tick, so on its own it
@@ -191,9 +196,13 @@ export function wire(s: HostState, identity: object): boolean {
   const concerns = (id: NodeId) => self(id) || child(id);
   // A child empties or fills through its own children and strategy, which the
   // checks on this container and its children miss.
-  const occupancyChanged = () => recollapse(s);
+  const occupancyChanged = () => {
+    s.collapseUnchecked = false;
+    recollapse(s);
+  };
 
   const changed = (change: StoreChange) => {
+    if (store.collapsePolicy) s.collapseUnchecked = true;
     // Any write leaves a trial's outcome behind the store, wherever it lands.
     if (s.preview && change.name !== 'throttle.published') invalidate(s);
     if (filterChanged(s)) invalidate(s);
@@ -202,9 +211,15 @@ export function wire(s: HostState, identity: object): boolean {
         // A truth event may have invalidated a layout that was read again while
         // publication was still held. Invalidate when that child actually lands.
         const { id } = change.payload;
-        // A previewed pane is drawn as the published tree has it, wherever its host is.
-        if (child(id) || formerChild(id) || previewParticipant(id) || nestedDependency(id))
+        if (self(id)) {
+          const published = store.published.getNode(s.parentId);
+          s.containerRef = published?.container;
+          renderMode = published?.hints?.render;
           invalidate(s);
+        } else if (child(id) || formerChild(id) || previewParticipant(id) || nestedDependency(id)) {
+          // A previewed pane is drawn as the published tree has it, wherever its host is.
+          invalidate(s);
+        }
         return;
       }
       case 'container.added':
@@ -223,7 +238,11 @@ export function wire(s: HostState, identity: object): boolean {
       }
       case 'node.unregistered': {
         const { id } = change.payload;
-        removals.set(change.payload, captureBinding(id));
+        const binding = captureBinding(id);
+        if (binding.size?.owner && binding.size.owner === store.truth.getNode(id)?.lifecycle) {
+          binding.size = undefined;
+        }
+        removals.set(change.payload, binding);
         const parent = parentBeforeRemoval(change.payload) ?? null;
         occupancyChanged();
         if (self(id) || formerChild(id) || nestedDependency(parent)) invalidate(s);
