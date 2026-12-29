@@ -3,7 +3,7 @@ import { type EndpointResize, RESIZE_ENDPOINT } from './layout/placement-proposa
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIBLINGS, SEAM_SIZE } from './layout/seam-bury.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { Affordance, AffordanceBury, LayoutEvent, Rect } from './layout-types.js';
-import type { NodeId } from './node.js';
+import type { Node, NodeId } from './node.js';
 import type { Store } from './store/index.js';
 import type { StoreView } from './store/view.js';
 import { trace } from './trace.js';
@@ -105,8 +105,8 @@ const dim = (axis: 'x' | 'y') => (axis === 'x' ? 'w' : 'h');
  *  store's publish window would each start from the same stale size. */
 type Read = StoreView;
 
-function isHidden(read: Read, id: NodeId): boolean {
-  const state = read.getNode(id)?.lifecycle.state;
+function isHidden(node: Node | undefined): boolean {
+  const state = node?.lifecycle.state;
   return state === 'hidden' || state === 'destroyed';
 }
 
@@ -335,9 +335,10 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     if (!hasEndpoints(input, seam)) continue;
     const before = read.getNode(seam.before);
     const after = read.getNode(seam.after);
-    if (!before || !after || before.membership || after.membership) continue;
+    if (before?.membership || after?.membership) continue;
     const id = sizedOf(seam);
-    if (read.getNode(id)?.lifecycle.state !== 'visible') continue;
+    const sized = seam.sizes === 'after' ? after : before;
+    if (sized?.lifecycle.state !== 'visible') continue;
     const other = seam.sizes === 'after' ? before : after;
     const root = limits.get(id) ?? {};
     limits.set(id, root);
@@ -350,7 +351,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
       liveLock: false,
     };
     root[seam.axis] = axis;
-    if (isHidden(read, other.id)) {
+    if (!other || isHidden(other)) {
       axis.hiddenNeighbor = true;
       continue;
     }
@@ -360,7 +361,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     // neighbor with no overlap. Hidden neighbors were handled above.
     if (g || !input.rects.has(seam.before) || !input.rects.has(seam.after)) {
       axis.visibleNeighbor = true;
-      if (before.lock?.resize || after.lock?.resize) {
+      if (sized.lock?.resize || other.lock?.resize) {
         axis.storedLock = true;
         axis.liveLock ||=
           read.isLocked(seam.before, 'resize') || read.isLocked(seam.after, 'resize');
@@ -811,7 +812,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   const roots = new Map<NodeId, WorkspaceRootLayout>();
   const zoomed = zoomedOf(input, read);
   for (const id of input.roots) {
-    const state = isHidden(read, id)
+    const state = isHidden(read.getNode(id))
       ? 'hidden'
       : zoomed === undefined
         ? 'placed'

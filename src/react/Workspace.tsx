@@ -287,10 +287,10 @@ export function Workspace({
     });
   }, []);
 
-  const roots = useMemo(() => [...els.keys()], [els]);
+  const mounted = useMemo(() => [...els.keys()], [els]);
   const watched = useMemo(
-    () => [...new Set([...roots, ...seams.flatMap((s) => [s.before, s.after])])],
-    [roots, seams],
+    () => [...new Set([...mounted, ...seams.flatMap((s) => [s.before, s.after])])],
+    [mounted, seams],
   );
   const getArrangementKey = () => arrangementKey(store, watched, rects);
   // The size limits come from the strategies of the attached hosts, which
@@ -305,6 +305,17 @@ export function Workspace({
     [store],
   );
   const key = useSyncExternalStore(subscribe, getArrangementKey, getArrangementKey);
+
+  // A mounted wrapper can precede its zone. Once its zone has registered,
+  // losing the record leaves the seam's neighbor with the room to itself.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a different store starts a new registration history.
+  const registered = useMemo(() => new WeakMap<HTMLElement, NodeId>(), [store]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key tracks registration in the published view.
+  const roots = useMemo(
+    () =>
+      mounted.filter((id) => store.published.getNode(id) || registered.get(els.get(id)!) === id),
+    [els, key, mounted, registered, store],
+  );
 
   const clips = useMemo(() => new Map([...rects].map(([id, { clip }]) => [id, clip])), [rects]);
   const buryThreshold = buryThresholdProp;
@@ -345,6 +356,7 @@ export function Workspace({
   const latest = useRef({ input, owner, endpoints, layout, pendingZoom });
   useLayoutEffect(() => {
     latest.current = { input, owner, endpoints, layout, pendingZoom };
+    for (const id of roots) registered.set(els.get(id)!, id);
   });
   const clipHitArea = (affordance: WorkspaceLayout['affordances'][number], hit: Rect): Rect => {
     const seam = affordance.meta as WorkspaceSeam | undefined;

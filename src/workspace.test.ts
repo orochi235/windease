@@ -916,6 +916,22 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it('keeps filling after the hidden neighbor unregisters', () => {
+    const store = build({ side: { size: { w: 260 } } });
+    const neighbor = store.truth.getNode(MAIN)!;
+    const workspace = input(store);
+    store.hideNode(MAIN);
+    expect(arrangeWorkspace(workspace).roots.get(SIDE)?.fill).toEqual({ w: true });
+    store.unregisterNode(MAIN);
+    expect(arrangeWorkspace(workspace).roots.get(SIDE)?.fill).toEqual({ w: true });
+    store.registerNode(createNode({ id: neighbor.id }));
+    store.showNode(MAIN);
+    expect(arrangeWorkspace(workspace).roots.get(SIDE)).toEqual({
+      state: 'placed',
+      size: { w: 260 },
+    });
+  });
+
   it.each([false, true])(
     'checks every row lock when revealing a shared sidebar (reverse: %s)',
     (reverse) => {

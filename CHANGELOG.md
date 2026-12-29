@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep workspace roots filling when a declared neighbor unregisters.
+
 - Honor locks on every row affected by a workspace reveal.
 
 - Release workspace size holds on cancel after a resize lock.
