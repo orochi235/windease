@@ -7,9 +7,7 @@
   "src/store/core.ts",
   "src/store/events.ts",
   "src/store/fallback.ts",
-  "src/store/focus/focus.ts",
-  "src/store/focus/succession.ts",
-  "src/store/index.ts"
+  "src/store/focus/focus.ts"
  ],
  "occasions": [
   {
@@ -693,6 +691,54 @@
    "at": "2026-12-18T21:44:50.372Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.4789523,
+   "minutes": 1.9452666666666665,
+   "at": "2026-12-26T07:48:33.070Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.45677059999999997,
+   "minutes": 1.8188666666666666,
+   "at": "2026-12-26T07:50:28.158Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 0.495156,
+   "minutes": 2.2962333333333333,
+   "at": "2026-12-26T07:52:50.556Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 0.4874503,
+   "minutes": 1.9034833333333334,
+   "at": "2026-12-26T07:54:50.542Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -5068,6 +5114,10 @@
     "sightings": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D206"
    }
   },
   {
@@ -5091,6 +5141,10 @@
     "sightings": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D207"
    }
   },
   {
@@ -5111,6 +5165,10 @@
     "sightings": [
      24
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D208"
    }
   },
   {
@@ -6206,6 +6264,135 @@
      61
     ]
    }
+  },
+  {
+   "id": "D225",
+   "claim": "Selecting a tab on another page loses the tab that was showing",
+   "where": "src/store/container.ts:274 (setActiveChild)",
+   "severity": "medium",
+   "scenario": "In an assigned pager wrapping a stack with `fallback: 'recent'`, page 0 shows A and page 1 contains B and C. Select B with `setActiveChild`, then select A again. The first switch calculates recent history against page 1 and can record an unseen tab such as C if C is first there. The return switch likewise calculates history against page 0 and fails to record B. The history should record the tab visible before each page switch.",
+   "size": "function",
+   "cause": "page state changes before the old active tab is resolved",
+   "confidence": "sure",
+   "recurs": "D213",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    64,
+    65,
+    66
+   ],
+   "sources": {
+    "codex": [
+     63,
+     64,
+     65,
+     66
+    ]
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "A zoomed tab is left out of recent-tab history",
+   "where": "src/store/container.ts:103 (recentTabs)",
+   "severity": "medium",
+   "scenario": "In a stack with `fallback: 'recent'`, configure A as active and zoom B, then patch both `zoom: undefined` and `activeId: C`. Hiding C can select A, although B was the tab displayed immediately before C. The departure path already resolves zoom when identifying the tab that was showing.",
+   "size": "function",
+   "cause": "prior selection lookup ignores zoom",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    64,
+    65,
+    66
+   ],
+   "sources": {
+    "codex": [
+     63,
+     64,
+     65,
+     66
+    ]
+   },
+   "fix": [
+    "src/store/fallback.ts"
+   ]
+  },
+  {
+   "id": "D227",
+   "claim": "The resize event contract gives callers the wrong cancellation behavior",
+   "where": "src/store/events.ts:90 (StoreEvents)",
+   "severity": "low",
+   "scenario": "Drag a strip seam and press Escape. The comment says a canceled drag keeps the last sizes and emits nothing. The ordinary Escape path restores the pre-drag sizes and is silent. If a resize lock acquired mid-drag prevents restoration, the sizes are kept and the event is emitted, as covered in `src/react/seam-cancel.test.tsx`.",
+   "size": "line",
+   "cause": "stale event documentation",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    64,
+    65,
+    66
+   ],
+   "sources": {
+    "codex": [
+     63,
+     64,
+     65,
+     66
+    ]
+   }
+  },
+  {
+   "id": "D228",
+   "claim": "Raising a desktop window that fell back to a shade can leave it behind another shade",
+   "where": "src/store/focus/focus.ts:151 (raisedRank)",
+   "severity": "medium",
+   "scenario": "Use a desktop with `minimize: 'icon'` and a grid icon layer limited to one item. Minimize three sized windows so two fall back to shades. Call `store.raise` on the lower of the two shades. Desktop layout sorts those shades by rank, but the raise code treats them as grid icons and returns before writing a rank. The lower shade should come above the other shade in its window layer.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/focus/arrangement.ts"
+   ],
+   "size": "design",
+   "cause": "raise uses the requested icon mode instead of the drawn layer",
+   "confidence": "sure",
+   "recurs": "D220",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    64,
+    66
+   ],
+   "sources": {
+    "codex": [
+     63,
+     64,
+     66
+    ]
+   }
+  },
+  {
+   "id": "D229",
+   "claim": "A pending arrival retains its store after the pane is unregistered",
+   "where": "src/store/container.ts:242 (selectArrival)",
+   "severity": "low",
+   "scenario": "In a stack with `show: 'dropped'`, use a host filter that only includes visible children. After initial population, register a mounted pane and unregister it before showing it. If the caller keeps the original pane or its lifecycle handle, the pending arrival entry stays live, and its selection closure retains the store and its remaining tree. Removing the pane should release its pending arrival even when it never becomes visible.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "pending selection is cleared only on show",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6251,7 +6438,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+ "reviewAt": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
  "fixMoves": [
   {
    "run": 36,
@@ -6384,6 +6571,13 @@
    "after": 56,
    "from": "55a65d111ff3352d6e4925778f024200dc731e67",
    "to": "c19138c84154f714a55d51daafc437b02fb4b22b",
+   "changed": true
+  },
+  {
+   "run": 348,
+   "after": 62,
+   "from": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+   "to": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
    "changed": true
   }
  ],
@@ -6576,6 +6770,15 @@
    "from": "c19138c84154f714a55d51daafc437b02fb4b22b",
    "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "changed": true
+  },
+  {
+   "id": "D217",
+   "run": null,
+   "verdict": "fixed",
+   "after": 62,
+   "from": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
+   "to": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
+   "changed": false
   }
  ],
  "drifts": [
@@ -6616,6 +6819,12 @@
    "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "to": "93feb0c8fe66c970eaec3330e773e0140b7363db",
    "kept": 0.996
+  },
+  {
+   "after": 62,
+   "from": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
+   "to": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
+   "kept": 0.973
   }
  ]
 }

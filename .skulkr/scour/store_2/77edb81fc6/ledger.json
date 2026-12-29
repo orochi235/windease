@@ -2,17 +2,14 @@
  "area": "store_2",
  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
  "files": [
+  "src/store/focus/succession.ts",
+  "src/store/index.ts",
   "src/store/lifecycle.ts",
   "src/store/move/arrival-config.ts",
   "src/store/move/move-node.ts",
   "src/store/move/move-nodes.ts",
   "src/store/move/order.ts",
-  "src/store/move/reorder.ts",
-  "src/store/move/settle.ts",
-  "src/store/move/transit.ts",
-  "src/store/options.ts",
-  "src/store/participants.ts",
-  "src/store/patches.ts"
+  "src/store/move/reorder.ts"
  ],
  "occasions": [
   {
@@ -387,6 +384,90 @@
    "minutes": 3.847933333333333,
    "at": "2026-12-18T21:40:45.904Z",
    "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.5289015,
+   "minutes": 2.6684666666666663,
+   "at": "2026-12-26T06:41:46.599Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.541272,
+   "minutes": 2.78905,
+   "at": "2026-12-26T06:44:39.754Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5385579,
+   "minutes": 2.7378500000000003,
+   "at": "2026-12-26T06:47:32.359Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.4019153,
+   "minutes": 1.8967500000000002,
+   "at": "2026-12-26T06:49:32.384Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.5406108000000001,
+   "minutes": 2.9659,
+   "at": "2026-12-26T06:52:37.610Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.4903252,
+   "minutes": 2.584783333333333,
+   "at": "2026-12-26T06:55:18.889Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.5651200000000001,
+   "minutes": 2.84515,
+   "at": "2026-12-26T06:58:14.534Z",
+   "matcher": "claude-opus-5-6",
    "findings": 4
   }
  ],
@@ -4148,6 +4229,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D163"
    }
   },
   {
@@ -4668,6 +4753,10 @@
      27,
      28
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D164"
    }
   },
   {
@@ -4715,6 +4804,10 @@
      24,
      29
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D165"
    }
   },
   {
@@ -4755,6 +4848,10 @@
     "sightings": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D166"
    }
   },
   {
@@ -4779,6 +4876,10 @@
     "sightings": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D167"
    }
   },
   {
@@ -4803,6 +4904,10 @@
     "sightings": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D168"
    }
   },
   {
@@ -4848,6 +4953,10 @@
     "sightings": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D169"
    }
   },
   {
@@ -4875,6 +4984,10 @@
      28,
      29
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D170"
    }
   },
   {
@@ -4915,6 +5028,10 @@
     "sightings": [
      27
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D171"
    }
   },
   {
@@ -4984,6 +5101,10 @@
     "sightings": [
      29
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D172"
    }
   },
   {
@@ -5297,6 +5418,10 @@
     "sightings": [
      24
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D173"
    }
   },
   {
@@ -5589,6 +5714,368 @@
      34
     ]
    }
+  },
+  {
+   "id": "D206",
+   "claim": "Reopening the departing pane during blur can suppress an actual focus handoff event",
+   "where": "src/store/focus/succession.ts:98 (succeedFocus)",
+   "severity": "low",
+   "scenario": "Hide focused pane A. Its blur listener shows A again and explicitly focuses visible pane B. The early restore branch returns because A is shown, the caller declines restoration because B already holds focus, and `focus.successor` is never emitted. If the blur listener focuses B without also reopening A, the same handoff is reported with `to: B`.",
+   "size": "line",
+   "cause": "restoration shortcut ignores the focus already chosen by a blur observer",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D176",
+    "sightings": [],
+    "from": {
+     "area": "store_2",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D132",
+     "sightings": [
+      20
+     ]
+    }
+   }
+  },
+  {
+   "id": "D207",
+   "claim": "A successor's raise can steal focus from the pane that just reopened",
+   "where": "src/store/focus/succession.ts:116 (succeedFocus)",
+   "severity": "low",
+   "scenario": "In a visible strip with raise set to focus, focus A, then set child order to A, B, C. On the successor's raise transaction.begin, show A again. Hiding A still focuses B and emits focus.successor for a hidden departure, even though A is visible and eligible again. Reopening A in the preceding blur notification already restores its focus and suppresses the handoff.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "departure is rechecked after blur but never at the successor's focus commit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D177",
+    "sightings": [],
+    "from": {
+     "area": "store_2",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D143",
+     "sightings": [
+      23
+     ]
+    }
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "A successor policy can leave focus on a pane it moves into a hidden container",
+   "where": "src/store/focus/succession.ts:81 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Hide a group whose child holds focus. The successor policy moves that child into a different, already hidden group and returns the ID of an available visible pane. The early return sees that the focused child left the original group and skips succession, leaving focus in the hidden destination. The corresponding path after a blur callback checks whether the moved pane can actually be shown before restoring it.",
+   "size": "function",
+   "cause": "leaving the original scope is treated as proof of visibility",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D178",
+    "sightings": [],
+    "from": {
+     "area": "store_2",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D148",
+     "sightings": [
+      24
+     ]
+    }
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "Removing a sibling shifts a pin even when its held slot still exists",
+   "where": "src/store.ts:1042 (clampPins)",
+   "severity": "medium",
+   "scenario": "A parent contains [A, B, C] with B pinned at index 1. Unregister A or move it out. The remaining order is [B, C] and B's pin is rewritten to 0 even though index 1 is still available and B can hold it in [C, B].",
+   "size": "function",
+   "cause": "pin repair records the shifted order without restoring available held slots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_4",
+    "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+    "id": "D111",
+    "sightings": [],
+    "from": {
+     "area": "store_2",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D150",
+     "sightings": [],
+     "from": {
+      "area": "store_3",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D88",
+      "sightings": [],
+      "from": {
+       "area": "store_2",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D14",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D24",
+        "sightings": [
+         3
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "Unregister skips coalescence in the parent that actually loses a rehomed group",
+   "where": "src/store/lifecycle.ts:252 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Rehome a group's panes into another container. Its departure hook moves the now-empty group into an autoPrune container where the group is the only child. The outer unregister removes the group from that new parent but only tries to coalesce the parent captured before rehome, leaving the new parent empty and registered.",
+   "size": "function",
+   "cause": "parent captured before rehome hooks can reparent the group",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36,
+    37,
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36,
+     37,
+     40,
+     41
+    ]
+   },
+   "fix": [
+    "src/store/lifecycle.ts"
+   ]
+  },
+  {
+   "id": "D211",
+   "claim": "A move can auto-prune a new source container registered by its departure hook",
+   "where": "src/store/move/move-node.ts:125 (moveOne), src/store/move/move-nodes.ts:195 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move the last pane out of a nested source. Its strategy departure hook unregisters that empty source and registers a new empty autoPrune container under the same ID. Settlement prunes the new container even though it has just been registered and has never lost a child.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "settlement tracks source IDs across hooks without checking record identity",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    37,
+    39
+   ],
+   "sources": {
+    "codex": [
+     35,
+     37,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "A pane returned by an earlier batch hook can retain duplicate source state",
+   "where": "src/store/move/move-nodes.ts:183 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Batch-move A and B out of a source whose strategy removes a pane from its held list on depart and appends it on land, as in src/store.participants.test.ts. In A's depart hook, move B back to the source. The source's land hook runs for B while its original held entry is still present, and the outer batch skips B's depart because B is back. With A's hook returning its original state after the nested move, the source can retain both entries for B.",
+   "size": "design",
+   "cause": "batch departure hooks run after all structural moves, interleaved with reentrant arrivals",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "Floating arrival placement can be applied after a departure hook redirects the pane",
+   "where": "src/store/move/move-node.ts:132 (moveOne)",
+   "severity": "medium",
+   "scenario": "Call floatNode to tear a pane into a floating container. Its old stack's departure hook moves that same pane onward into a different container. The pane still has the same lifecycle, so the original move calls PLACE_ARRIVAL and writes floating placement to a pane that now belongs elsewhere, and can write a stale entry to the original destination's float state.",
+   "size": "line",
+   "cause": "arrival callback checks record identity without checking current parent",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36,
+    38,
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36,
+     38,
+     40,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D214",
+   "claim": "Rehome can take back a pane that an earlier departure hook moved elsewhere",
+   "where": "src/store/lifecycle.ts:242 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "A React container unmounts with rehome configured. Its owned child is destroyed first and the source strategy's depart hook moves a remaining pane into a different container. The following rehome still moves that pane to the configured destination. If the hook removed the pane, the stale ID instead aborts and rolls back the teardown. Rehome should transfer the surviving records that still belong to the container being removed.",
+   "size": "function",
+   "cause": "rehome reuses pre-hook child IDs without checking identity or membership",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    38,
+    39,
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     36,
+     38,
+     39,
+     40,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "A cascade hands off focus from a pane that a departure hook rescues",
+   "where": "src/store/lifecycle.ts:367 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "A group contains panes A and B in that order, with B focused. A's strategy departure hook moves B to a visible container outside the group, as supported by the cascade rescue cases in src/store.participants.test.ts. The cascade skips B after it moves, but it already blurred B and reported a destroyed focus departure before running A's hook. B survives through an ordinary visible-to-visible move and should keep its focus.",
+   "fix": [
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "cascade chooses focus succession before it knows which descendants will be removed",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "Move fallback switches away from a tab that its departure hook returned to the source",
+   "where": "src/store/move/move-node.ts:124 (moveOne)",
+   "severity": "medium",
+   "scenario": "A stack has tabs A and B, with A selected, fallback set to next, and no arrival-selection policy. Its departure hook returns A to the stack when A is moved to another container. The nested move leaves A selected. The outer move still passes A as departed and selects B, although A is present and selected when the operation commits. The same stale departure is used by moveNodes.",
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "fallback consumes pre-hook departure records without rechecking source membership",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    41
+   ],
+   "sources": {
+    "codex": [
+     36,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D217",
+   "claim": "Cascade teardown can destroy a child that an earlier departure hook locked against destruction",
+   "where": "src/store/lifecycle.ts:374 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "Unregister a group containing two unlocked panes. In the strategy's depart callback for the first pane, use the store to set the remaining pane's destroy lock, for example when the departing pane leaves it responsible for pending work. The preflight already ran and the cascade destroys the newly locked pane anyway. A non-forced cascade should refuse and roll back when a descendant's destroy lock blocks its removal.",
+   "size": "function",
+   "cause": "destroy locks checked only before cascade callbacks",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    39
+   ],
+   "sources": {
+    "codex": [
+     38,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D218",
+   "claim": "Moving the cascade root from a departure hook makes teardown report and settle the wrong parent",
+   "where": "src/store/lifecycle.ts:383 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "Unregister a group in A whose child departure hook moves the group to B. The group is still visible and the move targets a parent outside the removal, so it can move. The final detach reads its live membership and removes it from B, but node.unregistered names A and the outer cleanup only settles A. B can be left empty despite autoPrune.",
+   "size": "function",
+   "cause": "removal event and coalescence use the parent captured before callbacks",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    39
+   ],
+   "sources": {
+    "codex": [
+     38,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "Reorder accepts a child under a destroyed parent that move refuses",
+   "where": "src/store/move/reorder.ts:45 (reorderInParent)",
+   "severity": "low",
+   "scenario": "Send destroy to a container's lifecycle machine while its children are still registered. reorderInParent on a live child still changes that destroyed container's order and can clear the child's grid cell, while moveNode and moveNodes targeting the same parent reject the placement as unavailable. The direct reorder should honor the same destination lifecycle check.",
+   "size": "line",
+   "cause": "destination validation omits the parent's lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5634,7 +6121,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+ "reviewAt": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
  "fixMoves": [
   {
    "run": 40,
@@ -5726,6 +6213,13 @@
    "from": "55a65d111ff3352d6e4925778f024200dc731e67",
    "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
    "changed": true
+  },
+  {
+   "run": 348,
+   "after": 34,
+   "from": "93feb0c8fe66c970eaec3330e773e0140b7363db",
+   "to": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -5791,6 +6285,15 @@
    "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "to": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "changed": false
+  },
+  {
+   "id": "D195",
+   "run": null,
+   "verdict": "fixed",
+   "after": 34,
+   "from": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
+   "to": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5821,6 +6324,12 @@
    "from": "acbcca691567dc1fa13fdc87002359caf3b738b3",
    "to": "93feb0c8fe66c970eaec3330e773e0140b7363db",
    "kept": 0.941
+  },
+  {
+   "after": 34,
+   "from": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
+   "to": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
+   "kept": 0.979
   }
  ]
 }
