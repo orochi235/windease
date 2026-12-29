@@ -148,9 +148,14 @@ function preserveFirstExplicitSize(
     !Number.isFinite(second[key])
   )
     return;
-  const { [key]: _ignored, ...crossSize } = second;
-  if (Object.keys(crossSize).length === 0) delete secondPlacement.size;
-  else secondPlacement.size = crossSize;
+  removeSplitAxisSize(secondPlacement, key);
+}
+
+function removeSplitAxisSize(placement: NonNullable<SerializedNode['membership']>['placement'], key: 'w' | 'h'): void {
+  if (!isRecord(placement.size) || !(key in placement.size)) return;
+  const { [key]: _ignored, ...crossSize } = placement.size;
+  if (Object.keys(crossSize).length === 0) delete placement.size;
+  else placement.size = crossSize;
 }
 
 function restoreSplitSizing(
@@ -240,6 +245,10 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     };
 
     const resolved = resolveSplitTree(savedState, originalChildOrder, savedChildren, defaultDirection, strict);
+    if (resolved?.state.kind === 'leaf') {
+      const placement = byId.get(resolved.state.id)?.membership?.placement;
+      if (placement) removeSplitAxisSize(placement, defaultDirection === 'horizontal' ? 'w' : 'h');
+    }
     if (!resolved || resolved.state.kind === 'leaf') {
       flatten('no usable split branches');
       continue;

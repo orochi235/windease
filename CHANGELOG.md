@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- A lone pane in a migrated legacy split fills the split axis as it did before migration.
+
 - Legacy split snapshots keep their nested layout when state was reset, panes are
   waiting to be shown, or children have joined or left the saved tree.
 
