@@ -312,6 +312,7 @@ function ancestorDepth(el: Element): number {
 }
 
 interface DropElementRegistration {
+  target?: DropTarget;
   readElement(): Element | null;
   element(): Element | null;
   scrollElement(): Element | null;
@@ -720,13 +721,15 @@ export class DragController {
         },
       },
     });
-    const off = this.engine.addDropTarget(id, target());
+    registration.target = target();
+    const off = this.engine.addDropTarget(id, registration.target);
     this.syncDragShadows();
     this.reflectHover(this.engine.state());
     const dispose = () => {
       const at = layers.indexOf(registration);
       if (at < 0) return;
       layers.splice(at, 1);
+      delete registration.target;
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
@@ -738,7 +741,8 @@ export class DragController {
       update: (next: DropTargetOptions | undefined) => {
         if (!layers.includes(registration)) return;
         options = next;
-        off.update(target());
+        registration.target = target();
+        off.update(registration.target);
         this.syncDragShadows();
         this.reflectHover(this.engine.state());
       },
@@ -782,17 +786,35 @@ export class DragController {
     if (sourceElement) {
       const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
       if (parent !== undefined) {
+        const layers = this.elements.get(parent);
+        const sourceLayer = layers?.findLast((layer) => {
+          try {
+            const element = layer.element();
+            return element && containsElement(element, sourceElement);
+          } catch (error) {
+            trace('dnd', `source drop target element for ${parent} failed: ${error}`);
+            return false;
+          }
+        });
+        const releaseTarget = sourceLayer
+          ? this.engine.preferSourceTarget(parent, () => sourceLayer.target)
+          : undefined;
+        let releaseMeasurements: (() => void) | undefined;
         const readers = this.naturalReaders.get(parent);
         for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
           const reader = readers?.[index];
           if (!reader?.contains?.(sourceElement)) continue;
-          this.clearSourceMeasurements = this.engine.preferSourceMeasurements({
+          releaseMeasurements = this.engine.preferSourceMeasurements({
             source: sourceId,
             parentId: parent,
             read: (id) => (reader.active ? reader.read(id) : undefined),
           });
           break;
         }
+        this.clearSourceMeasurements = () => {
+          releaseTarget?.();
+          releaseMeasurements?.();
+        };
       }
     }
     this.starting = options?.[observePointerDragStart];

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Tearing from one of several views of a stack preserves the initiating view’s tab body size.
+
 - Custom wrapper ID makers can account for the other wrapper’s reserved ID, and split drops recover when both makers return the same ID.
 
 - Tear placement uses the local viewport dimensions of rotated SVG targets.

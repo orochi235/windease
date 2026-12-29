@@ -63,6 +63,7 @@ export class DragEngine {
   private collapseCandidate: DropCandidate | undefined;
   private publishedCandidate: DropCandidate | undefined;
   private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
+  private sourceTarget: ((id: NodeId) => DropTarget | undefined) | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly previewModes = new Map<NodeId, { mode: SplitPreviewMode }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
@@ -119,6 +120,7 @@ export class DragEngine {
         return readSplitConfig();
       },
       readTearSize: () => this.readTearSize?.(),
+      readSourceTarget: (id) => this.sourceTarget?.(id),
       readCollapseDrag: () => this.inFlight,
       readWrapperId: (kind, other) => {
         const reserved = this.wrapperIds.get(kind);
@@ -138,6 +140,19 @@ export class DragEngine {
       makeStackId: options.makeStackId ?? createIdMaker(store, 'stack'),
       makeSplitId: options.makeSplitId ?? createIdMaker(store, 'split'),
       splitConfig: options.splitConfig,
+    };
+  }
+
+  /** @internal Use the initiating drop-target layer for tear body geometry. */
+  preferSourceTarget(parent: NodeId, read: () => DropTarget | undefined): () => void {
+    const fromSource = (id: NodeId) => {
+      if (id !== parent) return undefined;
+      const target = read();
+      return target?.present?.() === false ? undefined : target;
+    };
+    this.sourceTarget = fromSource;
+    return () => {
+      if (this.sourceTarget === fromSource) this.sourceTarget = undefined;
     };
   }
 
