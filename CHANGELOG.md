@@ -8,6 +8,9 @@ section below.
 
 ## Unreleased
 
+- Golden Layout imports restore tab-header placement and visibility, divider widths, and a maximised stack with its original split sizes available on restore.
+- Golden Layout imports reject open popouts, responsive arrangements, and conflicting maximisation. See [Golden Layout saves with popouts or responsive layouts](README.md#golden-layout-saves-with-popouts-or-responsive-layouts).
+
 - Custom headless tree strategies follow the shared registry state contract. See [Headless tree strategies](README.md#headless-tree-strategies).
 
 - The i3 development workspace starts with focus on nvim and follows model focus when the active window changes.

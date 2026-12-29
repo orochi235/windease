@@ -3122,6 +3122,13 @@ Strategies passed to `layoutTree` follow `StrategyRegistryEntry`. Provide
 `initialState` when a strategy requires state, or accept `undefined` in its
 state hooks.
 
+### Golden Layout saves with popouts or responsive layouts
+
+`fromGoldenLayout` requires a single layout tree. Dock any open popouts and
+save again before importing. Supply a fixed arrangement with
+`settings.responsiveMode` omitted or set to `'none'`. If a save has more than
+one stack flagged as maximised, clear the extra flags before importing.
+
 ### Golden Layout tab selection
 
 Set `activeItemIndex` only on a stack in a `GoldenItem`. Put each selection

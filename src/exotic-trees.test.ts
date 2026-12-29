@@ -754,6 +754,115 @@ it('requires stateful tree strategies to provide a seed', () => {
 });
 
 describe('Golden Layout configs', () => {
+  it.each([
+    ['top', { x: 0, y: 24, w: 600, h: 476 }, { w: 10, h: 34 }],
+    ['bottom', { x: 0, y: 0, w: 600, h: 476 }, { w: 10, h: 34 }],
+    ['left', { x: 24, y: 0, w: 576, h: 500 }, { w: 34, h: 10 }],
+    ['right', { x: 0, y: 0, w: 576, h: 500 }, { w: 34, h: 10 }],
+    [false, { x: 0, y: 0, w: 600, h: 500 }, { w: 10, h: 10 }],
+  ] as const)('restores the %s header and its minimum', (show, body, minimum) => {
+    const root = {
+      type: 'stack',
+      id: 'tools',
+      header: { show },
+      content: [{ type: 'component', id: 'log' }],
+    } as const;
+    const preset = fromGoldenLayout({ root, dimensions: { headerHeight: 24 } }, TEST_PRESET);
+    expect(rectOf(laidOut(preset).rects, 'log')).toMatchObject(body);
+    expect(find(preset.mechanics, 'tools')?.hints?.minSize).toEqual(minimum);
+  });
+
+  it('restores a nested maximised stack and preserves split shares and divider widths on restore', () => {
+    const stack = {
+      type: 'stack' as const,
+      id: 'editor',
+      maximised: true,
+      content: [{ type: 'component' as const, id: 'file' }],
+    };
+    const preset = fromGoldenLayout(
+      {
+        dimensions: { borderWidth: 12 },
+        root: {
+          type: 'row',
+          id: 'main',
+          content: [
+            { type: 'component', id: 'files' },
+            { type: 'column', id: 'work', content: [stack, { type: 'component', id: 'terminal' }] },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    const zoomed = laidOut(preset, store).rects;
+    expect(rectOf(zoomed, 'editor')).toMatchObject({ x: 0, y: 0, w: 600, h: 500 });
+    expect(zoomed.has('files')).toBe(false);
+    expect(zoomed.has('terminal')).toBe(false);
+    store.updateContainerConfig(id('main'), { zoom: undefined });
+    store.updateContainerConfig(id('work'), { zoom: undefined });
+    const restored = laidOut(preset, store).rects;
+    expect(rectOf(restored, 'work')).toMatchObject({ x: 306, w: 294 });
+    expect(rectOf(restored, 'stack-terminal')).toMatchObject({ y: 256, h: 244 });
+  });
+
+  it('reserves the saved divider width on an ordinary split', () => {
+    const config = {
+      dimensions: { headerHeight: 24, borderWidth: 12 },
+      root: {
+        type: 'row' as const,
+        content: [
+          { type: 'component' as const, id: 'a' },
+          { type: 'component' as const, id: 'b' },
+        ],
+      },
+    };
+    const rects = laidOut(fromGoldenLayout(config, TEST_PRESET)).rects;
+    expect(rectOf(rects, 'stack-a')).toMatchObject({ x: 0, w: 294 });
+    expect(rectOf(rects, 'stack-b')).toMatchObject({ x: 306, w: 294 });
+  });
+
+  it('inherits the layout header on a wrapped component', () => {
+    const preset = fromGoldenLayout(
+      {
+        root: { type: 'component', id: 'log' },
+        header: { show: 'right' },
+      },
+      TEST_PRESET,
+    );
+    expect(rectOf(laidOut(preset).rects, 'log')).toMatchObject({ x: 0, w: 580 });
+  });
+
+  it('rejects responsive rearrangement and conflicting maximisation', () => {
+    expect(() =>
+      fromGoldenLayout(
+        {
+          root: { type: 'component' },
+          settings: { responsiveMode: 'always' },
+        },
+        TEST_PRESET,
+      ),
+    ).toThrow(/settings.responsiveMode.*always/);
+    expect(() =>
+      fromGoldenLayout(
+        {
+          root: {
+            type: 'row',
+            content: [
+              { type: 'stack', id: 'first', maximised: true },
+              { type: 'stack', id: 'second', maximised: true },
+            ],
+          },
+        },
+        TEST_PRESET,
+      ),
+    ).toThrow(/maximised stacks.*first.*second/);
+  });
+
+  it('rejects open popouts before importing the root', () => {
+    const config = { root: { type: 'component' as const }, openPopouts: [{}, {}] };
+    expect(() => fromGoldenLayout(config, TEST_PRESET)).toThrow(/openPopouts.*2/);
+  });
+
   it.each([[100], [10, 20, 70], [10, 70, 20], [70, 20, 10], [57, 29, 14], [33.3, 33.3, 33.4]])(
     'budgets fifty points for flex at full commitment (%j)',
     (...args) => {

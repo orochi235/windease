@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { asNodeId, type Node, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
+  fromGoldenLayout,
   GOLDEN_PRESET,
   I3_PRESET,
   PRESETS,
@@ -82,22 +83,25 @@ function TabStrip({
   stacked,
   headerSize,
   tabSize,
+  side,
 }: {
   node: Node;
   stacked: boolean;
   headerSize: number;
   tabSize: number;
+  side?: string;
 }) {
   const stack = useStack(node.id);
   const { tabs, activeId, activate, band } = stack;
   const tabStop = tabStopOf(stack);
   const stripRef = useRef<HTMLDivElement>(null);
-  useRevealSelectedTab(stripRef, activeId, { axis: stacked ? 'y' : 'x' });
+  const vertical = stacked || side === 'left' || side === 'right';
+  useRevealSelectedTab(stripRef, activeId, { axis: vertical ? 'y' : 'x' });
   const height = stacked ? tabSize : headerSize;
   const navigate = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const previous = stacked ? 'ArrowUp' : 'ArrowLeft';
-    const next = stacked ? 'ArrowDown' : 'ArrowRight';
+    const previous = vertical ? 'ArrowUp' : 'ArrowLeft';
+    const next = vertical ? 'ArrowDown' : 'ArrowRight';
     const count = tabs.length;
     let destination: number;
     if (event.key === previous) destination = (index + count - 1) % count;
@@ -114,14 +118,19 @@ function TabStrip({
       ?.querySelector<HTMLButtonElement>(`[data-testid="xt-tab-${CSS.escape(tab.id)}"]`)
       ?.focus({ preventScroll: true });
   };
+  if (!stacked && headerSize === 0) return null;
   return (
     <div
       ref={stripRef}
-      className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
-      style={{ height: band?.h ?? (stacked ? undefined : height) }}
+      className={vertical ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
+      style={
+        band
+          ? { inset: 'auto', left: band.x, top: band.y, width: band.w, height: band.h }
+          : { height: vertical ? undefined : height }
+      }
       role="tablist"
       aria-label={tabListName(node.meta?.title, tabs)}
-      aria-orientation={stacked ? 'vertical' : 'horizontal'}
+      aria-orientation={vertical ? 'vertical' : 'horizontal'}
     >
       {tabs.map((tab, index) => (
         <TreeTab
@@ -131,7 +140,7 @@ function TabStrip({
           title={tab.title}
           active={tab.id === activeId}
           tabStop={tab.id === tabStop}
-          height={stacked ? height : (band?.h ?? height)}
+          height={vertical ? height : (band?.h ?? height)}
           onPick={() => activate(tab.id)}
           onNavigate={(event) => navigate(index, event)}
         />
@@ -179,7 +188,7 @@ function TreeGroup({ node }: { node: Node }) {
   useReportMapInsets(node.id, frameRef, frameRef);
   const [tabHost, setTabHost] = useState<HTMLDivElement | null>(null);
   const cfg = node.container?.config as
-    | { tabs?: string; headerSize?: number; tabSize?: number }
+    | { tabs?: string; headerSize?: number; tabSize?: number; side?: string }
     | undefined;
   if (node.container?.strategyId !== 'stack') {
     const axis = (node.container?.config as { axis?: string } | undefined)?.axis ?? 'x';
@@ -212,6 +221,7 @@ function TreeGroup({ node }: { node: Node }) {
                 <TabStrip
                   node={node}
                   stacked={cfg?.tabs === 'stacked'}
+                  side={cfg?.side}
                   headerSize={cfg?.headerSize ?? 20}
                   tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
                 />,
@@ -251,7 +261,7 @@ function TreeProperties({
   return <PresetCode preset={preset} viewport={savedWorkspace ? preset.viewport : measured} />;
 }
 
-function Tree({ preset }: { preset: Preset }) {
+function Tree({ preset, restoreSplits }: { preset: Preset; restoreSplits?: string[] }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const savedWorkspace = preset.id === 'trading-desk-4k';
@@ -262,6 +272,18 @@ function Tree({ preset }: { preset: Preset }) {
           <MapInsetsProvider>
             <PresetInfo preset={preset} />
             <PresetStyle preset={preset} />
+            {restoreSplits && (
+              <button
+                type="button"
+                onClick={() => {
+                  for (const split of restoreSplits) {
+                    store.updateContainerConfig(asNodeId(split), { zoom: undefined });
+                  }
+                }}
+              >
+                Restore splits
+              </button>
+            )}
             <div
               ref={frameRef}
               className={`xt-frame ${presetClass(preset)}${savedWorkspace ? ' xt-frame--saved' : ''}`}
@@ -307,6 +329,47 @@ export const SwayWorkspace: Story = () => <Tree preset={I3_PRESET} />;
 
 /** The Golden Layout IDE config, rows and columns of stacks with percentage sizes. */
 export const GoldenLayout: Story = () => <Tree preset={GOLDEN_PRESET} />;
+
+const savedGoldenLayout = fromGoldenLayout(
+  {
+    dimensions: { borderWidth: 12, headerHeight: 24 },
+    root: {
+      type: 'row',
+      id: 'saved-root',
+      content: [
+        { type: 'component', title: 'Files', header: { show: false } },
+        {
+          type: 'column',
+          id: 'saved-work',
+          content: [
+            {
+              type: 'stack',
+              maximised: true,
+              header: { show: 'bottom' },
+              content: [
+                { type: 'component', title: 'Editor' },
+                { type: 'component', title: 'Preview' },
+              ],
+            },
+            { type: 'component', title: 'Terminal' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'golden-layout-saved',
+    source: 'Golden Layout 2.x LayoutConfig',
+    stress: 'nested maximised stack, bottom and hidden headers, 12px dividers',
+    description:
+      'Switch between the editor and preview, then restore the surrounding splits to resize them.',
+    viewport: GOLDEN_PRESET.viewport,
+  },
+);
+
+export const GoldenLayoutSavedArrangement: Story = () => (
+  <Tree preset={savedGoldenLayout} restoreSplits={['saved-root', 'saved-work']} />
+);
 
 /** Every tree preset, from i3 and Golden Layout to Emacs side windows and the trading desk. */
 export const Presets: Story = () => {
