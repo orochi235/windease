@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Undo keeps transactions that change snapshot sharing, binary views, or a regular expression’s matching position, and preserves redo for unchanged Error snapshots.
+
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 
 - Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.

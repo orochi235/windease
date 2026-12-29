@@ -15,59 +15,74 @@ export interface HistoryControllerOptions<TSnapshot = unknown> {
 
 const DEFAULT_CAPACITY = 100;
 
-/** The bytes a buffer or a view over one holds, or undefined for anything else. */
-function bytesOf(value: object): Uint8Array | undefined {
-  if (value instanceof ArrayBuffer) return new Uint8Array(value);
-  if (ArrayBuffer.isView(value))
-    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-  return undefined;
-}
-
-function sameBytes(first: Uint8Array, second: Uint8Array): boolean {
-  return first.length === second.length && first.every((byte, i) => byte === second[i]);
-}
-
-/** Compares every kind of data `structuredClone` copies, since `serialize` clones each time. */
+/** A transaction is unchanged only when its snapshots have the same readable data
+ *  and the same sharing between objects. Opaque objects compare by identity. */
 function sameTransactionSnapshot(
   first: unknown,
   second: unknown,
-  seen = new WeakMap<object, WeakSet<object>>(),
+  forward = new WeakMap<object, object>(),
+  reverse = new WeakMap<object, object>(),
 ): boolean {
-  if (Object.is(first, second)) return true;
-  if (typeof first !== 'object' || !first || typeof second !== 'object' || !second) return false;
+  if (typeof first !== 'object' || !first || typeof second !== 'object' || !second)
+    return Object.is(first, second);
+  const paired = forward.get(first);
+  if (paired !== undefined) return paired === second;
+  if (reverse.has(second)) return false;
   const prototype = Object.getPrototypeOf(first);
   if (prototype !== Object.getPrototypeOf(second)) return false;
+  forward.set(first, second);
+  reverse.set(second, first);
+  if (first instanceof RegExp && second instanceof RegExp)
+    return sameLeaf(first, second) === true && Object.is(first.lastIndex, second.lastIndex);
   const leaf = sameLeaf(first, second);
   if (leaf !== undefined) return leaf;
-  const bytes = bytesOf(first);
-  if (bytes) {
-    const other = bytesOf(second);
-    return !!other && sameBytes(bytes, other);
+  if (ArrayBuffer.isView(first) && ArrayBuffer.isView(second))
+    return (
+      first.byteOffset === second.byteOffset &&
+      first.byteLength === second.byteLength &&
+      sameTransactionSnapshot(first.buffer, second.buffer, forward, reverse)
+    );
+  if (
+    (first instanceof ArrayBuffer && second instanceof ArrayBuffer) ||
+    (typeof SharedArrayBuffer !== 'undefined' &&
+      first instanceof SharedArrayBuffer &&
+      second instanceof SharedArrayBuffer)
+  ) {
+    if (first === second) return true;
+    if (first.byteLength !== second.byteLength) return false;
+    const bytes = new Uint8Array(second);
+    return new Uint8Array(first).every((byte, index) => byte === bytes[index]);
   }
-  const collection = first instanceof Map || first instanceof Set;
-  if (Array.isArray(first)) {
-    if (!Array.isArray(second) || first.length !== second.length) return false;
-  } else if (collection) {
-    if (!(second instanceof Map || second instanceof Set) || first.size !== second.size)
-      return false;
-  } else if (prototype !== Object.prototype && prototype !== null) {
-    return false;
-  }
-  let compared = seen.get(first);
-  if (compared?.has(second)) return true;
-  if (!compared) {
-    compared = new WeakSet();
-    seen.set(first, compared);
-  }
-  compared.add(second);
-  if (collection) return sameTransactionSnapshot([...first], [...(second as typeof first)], seen);
+  if (first instanceof Error && second instanceof Error)
+    return (
+      first.name === second.name &&
+      first.message === second.message &&
+      first.stack === second.stack &&
+      sameTransactionSnapshot(first.cause, second.cause, forward, reverse)
+    );
+  if (first instanceof Map && second instanceof Map)
+    return (
+      first.size === second.size &&
+      sameTransactionSnapshot([...first], [...second], forward, reverse)
+    );
+  if (first instanceof Set && second instanceof Set)
+    return (
+      first.size === second.size &&
+      sameTransactionSnapshot([...first], [...second], forward, reverse)
+    );
+  if (!Array.isArray(first) && prototype !== Object.prototype && prototype !== null)
+    return first === second;
   const keys = Reflect.ownKeys(first);
   if (keys.length !== Reflect.ownKeys(second).length) return false;
   return keys.every((key) => {
     const a = Object.getOwnPropertyDescriptor(first, key);
     const b = Object.getOwnPropertyDescriptor(second, key);
     return (
-      !!a && !!b && 'value' in a && 'value' in b && sameTransactionSnapshot(a.value, b.value, seen)
+      !!a &&
+      !!b &&
+      'value' in a &&
+      'value' in b &&
+      sameTransactionSnapshot(a.value, b.value, forward, reverse)
     );
   });
 }
