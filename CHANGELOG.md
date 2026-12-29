@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Stepped strip seams only arm overshoot at a pane’s own floor or its first valid step.
+
 - Negative-gap strips use the furthest pane edge for nested limits and alignment, including when admitting panes under the unplaced policy.
 
 - A nested squeeze strip made entirely of visible collapsed headers reserves room for those headers and their gaps.

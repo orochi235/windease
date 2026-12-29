@@ -13,7 +13,7 @@ import {
 import { effectiveMinAxis, fillsRow } from './extent.js';
 import { placedOf } from './placed.js';
 import { mainSizes, paneStart } from './row.js';
-import { stepOf } from './step.js';
+import { stepOf, stepUp } from './step.js';
 
 /** Farther than any row travels: a probe sent this far stops wherever the
  *  seam's own drag stops it. */
@@ -181,10 +181,10 @@ export function seamBounds(
   const atFloor = (sizes: Map<string, number> | undefined, id: string) => {
     const item = items.find((it) => it.id === id);
     const size = sizes?.get(id);
+    if (item === undefined || size === undefined) return false;
+    const floor = effectiveMinAxis(item, axis);
     return (
-      item !== undefined &&
-      size !== undefined &&
-      size < effectiveMinAxis(item, axis) + (step ?? 0) + STILL
+      size <= floor + STILL || (step !== undefined && Math.abs(size - stepUp(floor, step)) <= STILL)
     );
   };
   const locked = items.some(
