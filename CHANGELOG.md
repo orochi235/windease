@@ -26,7 +26,7 @@ section below.
 
 - Desktops refuse incoming icons if they have no icon layer and allow resident fallback shades to reorder when that layer is full.
 
-- Desktop previews keep resident fallback shades reorderable and omit incoming minimized windows that the icon layer rejects.
+- Desktop previews keep resident fallback shades reorderable and preserve the resident order when the icon layer rejects an incoming minimized window.
 
 - Desktop, page, floating, and grid arrival previews honor the supplied prospective child order.
 

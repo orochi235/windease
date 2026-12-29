@@ -38,6 +38,16 @@ export function dragAxes(item: LayoutItem, cfg: DesktopConfig): keyof typeof DRA
   return drag === 'x' || drag === 'y' ? drag : null;
 }
 
+interface DesktopGeometryResult {
+  icons: LayoutItem[];
+  result: LayoutResult<string>;
+  projected: Set<string>;
+  shaded: Set<string>;
+  placed: ReturnType<typeof placeWindows>;
+  windowPreview: boolean;
+  refused: string | undefined;
+}
+
 /** Resolve the visible icons and shaded fallback windows together. Dispatch
  *  uses this same arrangement, including the cascade slots used by shades. */
 export function desktopGeometry<TInner>(
@@ -51,7 +61,7 @@ export function desktopGeometry<TInner>(
     hidden: originalHidden,
     pointer,
   }: LayoutInput<DesktopState<TInner | undefined>>,
-) {
+): DesktopGeometryResult {
   const hasInner = inner !== undefined;
   const cfg = options as DesktopConfig;
   const arrival =
@@ -104,6 +114,18 @@ export function desktopGeometry<TInner>(
     !result.withheld?.has(preview.insertId)
       ? preview.insertId
       : undefined;
+  // A direct caller's pinned order can rearrange residents in either layer.
+  // On rejection, the original row is still available to lay out.
+  if (refused !== undefined && arrival && preview.insertOrder?.includes(refused)) {
+    return desktopGeometry(inner, {
+      items: resident,
+      options,
+      container,
+      state,
+      ...(originalHidden ? { hidden: originalHidden } : {}),
+      ...(pointer ? { pointer } : {}),
+    });
+  }
   const shaded = new Set(
     [...projected].filter(
       (id) => id !== refused && !result.placements.has(id) && !result.withheld?.has(id),

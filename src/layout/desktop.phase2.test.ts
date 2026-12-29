@@ -2506,6 +2506,19 @@ it('omits a refused projected arrival from the desktop preview', () => {
     expect(result.placements).toEqual(baseline.placements);
     expect(result.unplaced).toEqual(baseline.unplaced);
   }
+  const other = { ...open, id: 'other' };
+  const residents = [icon, open, other];
+  const pinned = strategy.layout({
+    ...input,
+    items: residents,
+    preview: {
+      ...preview,
+      reorder: false,
+      insertItem: shade,
+      insertOrder: [icon.id, shade.id, other.id, open.id],
+    },
+  });
+  expect(pinned.placements).toEqual(strategy.layout({ ...input, items: residents }).placements);
 });
 
 it.each([
