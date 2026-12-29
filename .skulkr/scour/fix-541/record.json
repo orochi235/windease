@@ -1,0 +1,161 @@
+{
+ "run": 541,
+ "areas": [
+  {
+   "area": "test-utils",
+   "ledgerCommit": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
+     "defects": [
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.test.ts",
+        "src/test-utils/copy-plain.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/Publisher.ts",
+        "src/test-utils/store-state.test.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/dispatch-strategy-affordance.test.ts",
+        "src/test-utils/dispatch-strategy-affordance.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/drop-outcome.test.ts",
+        "src/test-utils/drop-outcome.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts",
+        "src/test-utils/record-events.test.ts",
+        "src/test-utils/record-events.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/strip-rows.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] Bounded overflow depth (scour) | fixed `89ad8298`",
+       "sha": null
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Quarter turns with rotation disabled (scour) | fixed `89ad8298`",
+       "sha": null
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] Packing gap derived from production code (scour) | fixed `89ad8298`",
+       "sha": null
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] Null-prototype option snapshots (scour) | fixed `d2ca2795`",
+       "sha": null
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] Structural publication groups missing from snapshots (scour) | fixed `187ab6d0`",
+       "sha": null
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] Direct dispatch missing initialized state (scour) | fixed `78d26142`",
+       "sha": null
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Preflight rejection running landing hooks (scour) | fixed `84fed2fb`",
+       "sha": null
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] Mutable historical event context (scour) | fixed `43947f7a`",
+       "sha": null
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] Seeded strip rows missing fractional shares (scour) | fixed `37e04050`",
+       "sha": null
+      }
+     ],
+     "commits": 8,
+     "branch": "scour541-test-utils-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 274,
+       "total": 274
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7947120999999999,
+     "minutes": 8.573916666666667
+    }
+   ]
+  }
+ ],
+ "commit": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
+ "on": "main",
+ "started": "2026-12-29T17:35:56.674Z"
+}

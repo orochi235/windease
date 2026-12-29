@@ -1,11 +1,11 @@
 # test-utils: saturation
 
-Repeated blind reviews of the area `test-utils` (8 files, 858 lines) at the frozen commit
+Repeated blind reviews of the area `test-utils` (9 files, 858 lines) at the frozen commit
 `b04fe7a457`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D114 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.40. `skulkr ledger report test-utils` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D121 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.64. `skulkr ledger report test-utils` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,6 +32,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  15 | codex  |        4 |   1 |       44 |  27 |   9 |       81.8 |   37.8 |    33.5% | $0.48 |    $0.14 |     2.1 |
 |  16 | codex  |        4 |   0 |       44 |  26 |   9 |       79.2 |   35.2 |    30.7% | $0.48 |    $0.15 |     1.9 |
 |  17 | codex  |        3 |   1 |       45 |  27 |   9 |       83.1 |   38.1 |    30.9% | $0.41 |    $0.15 |     1.9 |
+|  18 | codex  |        6 |   6 |       51 |  33 |   9 |      108.1 |   57.1 |    35.5% | $0.51 |    $0.15 |     3.1 |
+|  19 | codex  |        6 |   2 |       53 |  31 |  13 |       88.0 |   35.0 |    30.9% | $0.46 |    $0.15 |     3.1 |
+|  20 | codex  |        4 |   1 |       54 |  32 |  10 |      102.6 |   48.6 |    31.0% | $0.56 |    $0.16 |     3.7 |
+|  21 | codex  |        4 |   0 |       54 |  32 |   9 |      108.2 |   54.2 |    29.9% | $0.58 |    $0.17 |     4.0 |
+|  22 | codex  |        5 |   0 |       54 |  31 |  10 |       99.9 |   45.9 |    27.6% | $0.52 |    $0.18 |     3.7 |
 
 ## Estimates
 
@@ -40,8 +45,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        9 |       12.2 |    3.2 |    15.2% |       – |
-| all sources | Chao2     |        47 |      108 |       17.0 |  116.5 |    36.6% |       – |
+| codex       | Chao2     |         5 |        9 |       11.4 |    2.4 |    14.2% |       – |
+| all sources | Chao2     |        52 |      117 |       22.0 |  124.4 |    34.2% |       – |
 
 ## Defects
 
@@ -169,3 +174,12 @@ Each source's column counts the occasions that found the defect.
 | D118 | Rollback snapshots miss replacement of a lifecycle subscription under the same ID                                                                         | src/test-utils/store-state.ts:50 (captureStoreState)                           |    14 |     2 | low      |
 | D119 | Store snapshots cannot detect a canceled publication timer                                                                                                | src/test-utils/store-state.ts:57 (captureStoreState)                           |    15 |     1 | low      |
 | D120 | A resize lock added during direct dispatch makes a valid size hold fail                                                                                   | src/test-utils/dispatch-strategy-affordance.ts:36 (dispatch)                   |    17 |     1 | low      |
+| D121 | A drop rejected by preflight still runs the move and its hooks                                                                                            | src/test-utils/drop-outcome.ts:37 (checksAt)                                   |    18 |     5 | medium   |
+| D122 | Direct dispatch lays out with initialized state but sends the hook undefined                                                                              | src/test-utils/dispatch-strategy-affordance.ts:54 (dispatch)                   |    18 |     5 | medium   |
+| D123 | Recorded events retain mutable historical placements by reference                                                                                         | src/test-utils/record-events.ts:34 (recordEvents)                              |    18 |     4 | low      |
+| D124 | Copying null-prototype option bags adds inherited keys                                                                                                    | src/test-utils/copy-plain.ts:13 (copyPlain)                                    |    18 |     5 | low      |
+| D125 | Store snapshots equate grouped and independent pending publications                                                                                       | src/test-utils/store-state.ts:71 (captureStoreState)                           |    18 |     1 | low      |
+| D126 | Bounded packing tests derive the required gap from the code under test                                                                                    | src/test-utils/pack-contract.ts:143 (describePackContract)                     |    18 |     2 | low      |
+| D127 | Seeded strip rows never exercise shares that leave space for unsized panes                                                                                | src/test-utils/strip-rows.ts:30 (rowFor)                                       |    19 |     1 | low      |
+| D128 | Bounded packing size checks allow quarter turns with rotation disabled                                                                                    | src/test-utils/pack-contract.ts:102 (expectBoundedLayout)                      |    19 |     1 | low      |
+| D129 | The packing contract misses incorrect depths on bounded overflow                                                                                          | src/test-utils/pack-contract.ts:79 (expectBoundedLayout)                       |    20 |     1 | low      |
