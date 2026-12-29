@@ -256,9 +256,10 @@ export function logHint(
   log: DragLog,
   { id, lifecycle, hints }: Pick<Node, 'id' | 'lifecycle' | 'hints'>,
   to: NodeHints['size'],
+  hold: boolean,
 ): void {
   const pane = paneOf(log, id, lifecycle);
-  pane.hold = false;
+  pane.hold &&= hold;
   log[dragWrites]++;
   pane.hint = chain(pane.hint, 'size', { from: hints?.size, to });
 }

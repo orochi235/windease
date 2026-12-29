@@ -928,7 +928,7 @@ export function dispatchWorkspaceSeam(
   const id = sizedOf(seam);
   const key = dim(seam.axis);
   const size = seam.sizes === 'after' ? g.total - next : next;
-  const write = (id: NodeId, size: number) => {
+  const write = (id: NodeId, size: number, hold: boolean) => {
     const root = read.getNode(id);
     const prev = root?.hints?.size;
     const to = { ...prev, [key]: size };
@@ -938,14 +938,14 @@ export function dispatchWorkspaceSeam(
     );
     input.store.setHints(id, { size: to });
     written?.add(id);
-    if (log && root) logHint(log, root, to);
+    if (log && root) logHint(log, root, to, hold);
   };
   const siblings = sharedSiblings(input, seam, read);
-  if (siblings.size === 0) write(id, size);
+  if (siblings.size === 0) write(id, size, false);
   else
     input.store.transact(() => {
-      for (const [sibling, drawn] of siblings) write(sibling, drawn);
-      write(id, size);
+      for (const [sibling, drawn] of siblings) write(sibling, drawn, true);
+      write(id, size, false);
     }, 'dispatchWorkspaceSeam');
   if (live) onDispatched?.(live);
 }

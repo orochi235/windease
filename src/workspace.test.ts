@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
-import { createDragLog } from './drag-log.js';
+import { createDragLog, undoDrag } from './drag-log.js';
 import { captureSeam, commitBury, commitReveal, restorableSeam } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
@@ -916,6 +916,36 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it('releases a held sidebar on cancel even if it acquired a resize lock', () => {
+    const store = build({
+      main: { minSize: { w: 100, h: 0 } },
+      side: { size: { w: 200 } },
+      dock: { size: { w: 200 } },
+    });
+    const workspace = input(store, {
+      seams: [SIDE_SEAM, { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' }],
+      rects: new Map([
+        [SIDE, rect(0, 0, 150, 100)],
+        [MAIN, rect(150, 0, 100, 100)],
+        [DOCK, rect(250, 0, 150, 100)],
+      ]),
+    });
+    const log = createDragLog();
+    dispatchWorkspaceSeam(
+      workspace,
+      drag('workspace-seam-side-main', -20),
+      undefined,
+      undefined,
+      undefined,
+      log,
+    );
+    expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(150);
+    store.setLock(DOCK, { resize: true });
+    expect(undoDrag(store, undefined, log)).toBe(true);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(200);
+    expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(200);
+  });
+
   it.each(['target', 'axis'])('refuses a write when the guard changes the seam %s', (change) => {
     const store = build();
     const seams = [SIDE_SEAM];
