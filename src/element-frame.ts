@@ -18,6 +18,7 @@ import {
   establishesPositionedBlock,
   fragmentBoxSizes,
   inverseFrame,
+  isTopLayer,
   type LinearTransform,
   linearTransform,
   measuredScale,
@@ -245,6 +246,8 @@ export interface HoldingAncestor {
    *  `absolute` box on the way up, which that box escapes, and for one that
    *  makes no box of its own. */
   readonly holds: boolean;
+  /** A descendant in the top layer escapes even explicit clips from this ancestor. */
+  readonly aboveTopLayer: boolean;
 }
 
 /** Every ancestor of `el`, nearest first. Empty without a document view. */
@@ -255,14 +258,16 @@ export function* holdingAncestors(
   const view = el.ownerDocument?.defaultView;
   if (!view) return;
   let position = (ownStyle ?? view.getComputedStyle(el)).position;
+  let aboveTopLayer = isTopLayer(el);
   for (let element = composedParent(el); element; element = composedParent(element)) {
     const style = view.getComputedStyle(element);
     const escapes =
       (position === 'fixed' || position === 'absolute') &&
       !establishesPositionedBlock(element, style) &&
       !(position === 'absolute' && style.position && style.position !== 'static');
-    const holds = style.display !== 'contents' && !escapes;
+    const holds = !aboveTopLayer && style.display !== 'contents' && !escapes;
     if (holds) position = style.position;
-    yield { element, style, holds };
+    yield { element, style, holds, aboveTopLayer };
+    aboveTopLayer ||= isTopLayer(element);
   }
 }

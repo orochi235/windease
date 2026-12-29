@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { elementFrame } from './element-frame.js';
+import { elementFrame, holdingAncestors } from './element-frame.js';
 import { onScreen } from './space.js';
 
 it('counts page scrolling once when converting through the document scroller', () => {
@@ -22,4 +22,18 @@ it('counts page scrolling once when converting through the document scroller', (
   expect(frame.scroll.y).toBe(200);
   expect(frame.toLayout(onScreen({ x: 0, y: 10 })).y).toBe(210);
   expect(frame.toScreen({ x: 0, y: 210, z: 0, w: 10, h: 10 }).y).toBe(10);
+});
+
+it.each(['dialog:modal', ':popover-open', ':fullscreen'])('stops holding above %s', (selector) => {
+  const wrapper = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => wrapper.remove());
+  const layer = wrapper.appendChild(
+    document.createElement(selector === 'dialog:modal' ? 'dialog' : 'div'),
+  );
+  vi.spyOn(layer, 'matches').mockImplementation((query) => query === selector);
+  const child = layer.appendChild(document.createElement('div'));
+  const ancestors = [...holdingAncestors(child)];
+  expect(ancestors[0]).toMatchObject({ element: layer, holds: true });
+  expect(ancestors[1]).toMatchObject({ element: wrapper, holds: false });
+  expect([...holdingAncestors(layer)][0]).toMatchObject({ element: wrapper, holds: false });
 });

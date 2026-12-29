@@ -293,8 +293,8 @@ export function measure(
     const ownClip = style?.clipPath;
     const ownShape = ownClip && ownClip !== 'none' ? contentOf(el).shape : undefined;
     if (ownShape) clip = clipBox(clip, ownShape);
-    for (const { element: parent, holds } of holdingAncestors(el)) {
-      if (parent === wrapper) break;
+    for (const { element: parent, holds, aboveTopLayer } of holdingAncestors(el)) {
+      if (parent === wrapper || aboveTopLayer) break;
       if (!view || !(parent instanceof view.HTMLElement)) continue;
       const bounds = contentOf(parent);
       clip = clipBox(

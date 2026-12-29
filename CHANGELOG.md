@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Native modal, popover, and fullscreen targets escape overflow and shape clips from ancestors outside their top layer.
+
 - Element frame conversions account for page scrolling once when measuring the document scroller.
 
 - A pointer session cancels when the document reports that a reparented grip lost pointer capture.

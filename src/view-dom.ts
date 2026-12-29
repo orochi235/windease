@@ -35,6 +35,27 @@ export function isNativeModal(el: Element): boolean {
   }
 }
 
+export function isFullscreen(element: Element): boolean {
+  try {
+    return element.matches(':fullscreen');
+  } catch {
+    return false;
+  }
+}
+
+function isOpenPopover(element: Element): boolean {
+  try {
+    return element.matches(':popover-open');
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the browser draws this element in its top layer. */
+export function isTopLayer(element: Element): boolean {
+  return isNativeModal(element) || isOpenPopover(element) || isFullscreen(element);
+}
+
 /** The native modal the browser hit at a viewport point, including its backdrop. */
 export function nativeModalAt(
   root: Document | ShadowRoot,
