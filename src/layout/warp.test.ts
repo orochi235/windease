@@ -139,6 +139,7 @@ it('delegates prototype float methods with their original receiver', () => {
 });
 
 const CONTAINER: Size = { w: 400, h: 200 };
+const layoutArgs = { items: [], container: CONTAINER, state: undefined, options: {} };
 
 const item = (id: string): LayoutItem => ({ id });
 
@@ -812,19 +813,24 @@ describe('warp uses the geometry that is drawn', () => {
   it('keeps seam bounds lazy across a moving pass', () => {
     let measured = 0;
     const base = fixedStrategy({ a: rect(0, 0, 100, 100) });
-    const flat = base.layout(args());
+    const flat = base.layout(layoutArgs);
     const bounds = {
       orientation: 'horizontal' as const,
       valueNow: 100,
       valueMin: 0,
       valueMax: 200,
+      atMin: false,
+      atMax: false,
     };
     const seam = withLazyBounds({ id: 'seam', kind: 'resize-x', rect: rect(98, 0, 4, 100) }, () => {
       measured++;
       return bounds;
     });
     base.layout = () => ({ ...flat, affordances: [seam] });
-    const shown = warp(base, [swell({ gain: 2 })]).layout(args({ pointer: { x: 50, y: 50 } }));
+    const shown = warp(base, [swell({ gain: 2 })]).layout({
+      ...layoutArgs,
+      pointer: { x: 50, y: 50 },
+    });
     expect(measured).toBe(0);
     expect(shown.affordances[0]?.bounds).toEqual(bounds);
     expect(shown.affordances[0]?.bounds).toEqual(bounds);
@@ -848,7 +854,7 @@ describe('warp uses the geometry that is drawn', () => {
       }),
     );
     for (const [step, pointer] of [undefined, { x: 50, y: 50 }, undefined].entries()) {
-      const options = store.truth.getNode(parentId)!.container!.config;
+      const options = store.truth.getNode(parentId)!.container!.config as Record<string, unknown>;
       const result = strategy.layout({ ...input, options, ...(pointer ? { pointer } : {}) });
       const affordance = result.affordances.find(({ id }) => id === 'track-y-0:col-0');
       expect(affordance).toBeDefined();
@@ -910,13 +916,13 @@ describe('warp uses the geometry that is drawn', () => {
     const trace = captureTrace('layout');
     for (const h of [key, 'badgeH']) {
       const base = fixedStrategy({ a: rect(0, 0, 100, 100), b: rect(100, 0, 100, 100) });
-      const flat = base.layout(args());
+      const flat = base.layout(layoutArgs);
       base.layout = () => ({
         ...flat,
         channelRects: [{ x: 'badgeX', y: 'badgeY', w: 'badgeW', h }],
         channels: new Map([['a', { badgeX: 5, badgeY: 5, badgeW: 20, [h]: 10 }]]),
       });
-      warp(base, [pass]).layout(args());
+      warp(base, [pass]).layout(layoutArgs);
     }
     expect(trace.matching(new RegExp(`pass channels reuse rectangle keys: ${key}`))).toHaveLength(
       1,
@@ -1546,9 +1552,9 @@ describe('warp preserves strategy geometry', () => {
       moves: false,
       apply: (result) => ({ ...result, overflow: { w: 40, h: 0 } }),
     };
-    expect(warp(base, [viewport]).layout(args()).overflow).toEqual({ w: 20, h: 0 });
-    expect(warp(base, [viewport, content]).layout(args()).overflow).toEqual({ w: 40, h: 0 });
-    expect(warp(base, [content, viewport]).layout(args()).overflow).toEqual({ w: 40, h: 0 });
+    expect(warp(base, [viewport]).layout(layoutArgs).overflow).toEqual({ w: 20, h: 0 });
+    expect(warp(base, [viewport, content]).layout(layoutArgs).overflow).toEqual({ w: 40, h: 0 });
+    expect(warp(base, [content, viewport]).layout(layoutArgs).overflow).toEqual({ w: 40, h: 0 });
   });
 
   it('preserves a content overflow statement when a viewport pass restores the original extent', () => {
@@ -1566,7 +1572,7 @@ describe('warp preserves strategy geometry', () => {
       moves: false,
       apply: ({ overflow: _overflow, ...result }) => result,
     };
-    expect(warp(base, [content, viewport]).layout(args()).overflow).toBeUndefined();
+    expect(warp(base, [content, viewport]).layout(layoutArgs).overflow).toBeUndefined();
   });
 
   it.each([0, 20])('keeps paged swell overflow under outer tilt (bar %s)', (bar) => {
@@ -3435,7 +3441,10 @@ describe('warp inverts the motion of an affordance', () => {
         },
       },
     });
-    const actualOptions = store.truth.getNode(parentId)!.container!.config;
+    const actualOptions = store.truth.getNode(parentId)!.container!.config as Record<
+      string,
+      unknown
+    >;
     const actual = strategy
       .layout({ ...input, options: actualOptions })
       .affordances.find((handle) => handle.id === id)!;
