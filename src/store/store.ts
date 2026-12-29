@@ -35,6 +35,8 @@ import {
   holdDelivery,
   MACHINE,
   mutate,
+  deferStoppedNotification,
+  publicationStopped,
   notifyAfterDelivery,
   resetPublished,
   transact,
@@ -173,7 +175,12 @@ export class Store {
           if (c.transaction) c.transaction.duePublication = publish;
           else publish();
         },
-        afterEvents: (notify) => notifyAfterDelivery(c, notify),
+        publicationStopped: () => publicationStopped(c),
+        afterEvents: (notify) => {
+          if (!deferStoppedNotification(c, notify, (run) => {
+            (options.clock ?? systemClock).setTimeout(run, 0);
+          })) notifyAfterDelivery(c, notify);
+        },
       }),
       locksSuspended: 0,
       turning,
@@ -602,6 +609,9 @@ export class Store {
    * dwell, and stagger alike. Inside a transaction it takes effect at commit,
    * and from a listener its subscribers hear once the events being delivered
    * are out. Otherwise subscribers are notified before this returns.
+   *
+   * In the final sweep after a feedback limit, writes stay pending for the
+   * ordinary scheduler even if a subscriber calls this method.
    *
    * Use at a synchronization point where pending latency is unwanted — an
    * explicit user gesture that must feel immediate, or a test assertion.

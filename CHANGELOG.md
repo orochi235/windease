@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Deliver a final subscriber notification when publication feedback reaches its limit. A flush requested during that sweep leaves writes scheduled.
+
 - Preserve transaction errors when a due publication also fails during rollback.
 
 - The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.

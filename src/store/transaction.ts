@@ -78,7 +78,13 @@ const NAMED_IN_LOOP_ERROR = 6;
 const NOTIFICATION_LIMIT = 32;
 const notifications = new WeakMap<
   StoreCore,
-  { depth: number; responses: number; error?: InvariantViolationError }
+  {
+    depth: number;
+    responses: number;
+    error?: InvariantViolationError;
+    owed?: () => void;
+    stopped?: boolean;
+  }
 >();
 const nothing = () => {};
 
@@ -332,7 +338,7 @@ export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => voi
     }
     const notification = notifications.get(c);
     if (error && notification) notification.error ??= error;
-    if (session.notify) notifyAfterDelivery(c, session.notify, session.current?.responses);
+    if (session.notify) notifyAfterDelivery(c, session.notify, session.current?.responses, error);
   } finally {
     c.locksSuspended = locksSuspended;
   }
@@ -399,22 +405,31 @@ function abandonLoop(
 }
 
 /** Tell subscribers, after any events still being delivered. */
-export function notifyAfterDelivery(c: StoreCore, notify: () => void, responses = 0): void {
+export function notifyAfterDelivery(
+  c: StoreCore,
+  notify: () => void,
+  responses = 0,
+  deliveryError?: InvariantViolationError,
+): void {
   if (c.delivery) {
     c.delivery.notify = notify;
     return;
   }
   const parent = notifications.get(c);
   const chain = parent ?? { depth: 0, responses: 0 };
-  if (chain.error) return;
   const previousResponses = chain.responses;
   chain.responses = Math.max(responses, previousResponses) + 1;
+  chain.error ??= deliveryError;
   if (chain.depth >= NOTIFICATION_LIMIT || chain.responses > RESPONSE_LIMIT) {
-    chain.error = new InvariantViolationError(
+    chain.error ??= new InvariantViolationError(
       'event-loop',
-      'listeners kept answering each other through synchronous publication',
+      'listeners kept answering each other through publication',
       {},
     );
+  }
+  if (chain.error) chain.owed = notify;
+  if (parent && chain.error) {
+    chain.responses = previousResponses;
     return;
   }
   if (!parent) notifications.set(c, chain);
@@ -422,7 +437,14 @@ export function notifyAfterDelivery(c: StoreCore, notify: () => void, responses 
   const { locksSuspended } = c;
   c.locksSuspended = 0;
   try {
-    notify();
+    if (!chain.error) notify();
+    if (!parent && chain.owed) {
+      chain.stopped = true;
+      chain.responses = 0;
+      const final = chain.owed;
+      chain.owed = undefined;
+      final();
+    }
   } finally {
     chain.depth--;
     chain.responses = previousResponses;
@@ -430,6 +452,26 @@ export function notifyAfterDelivery(c: StoreCore, notify: () => void, responses 
     c.locksSuspended = locksSuspended;
   }
   if (!parent && chain.error) throw chain.error;
+}
+
+/** A stopped notification chain leaves further writes to the scheduler. */
+export function publicationStopped(c: StoreCore): boolean {
+  return notifications.get(c)?.error !== undefined;
+}
+
+/** A reset in the final sweep resyncs immediately and reports it in a later turn. */
+export function deferStoppedNotification(
+  c: StoreCore,
+  notify: () => void,
+  defer: (run: () => void) => void,
+): boolean {
+  const chain = notifications.get(c);
+  if (!chain?.stopped) return false;
+  if (!chain.owed) defer(() => {
+    if (chain.owed) notifyAfterDelivery(c, chain.owed);
+  });
+  chain.owed = notify;
+  return true;
 }
 
 export interface DirtyOptions {

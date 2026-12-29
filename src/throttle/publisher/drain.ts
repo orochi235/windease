@@ -5,6 +5,7 @@ import { nodesOf, type PublisherState } from './state.js';
 
 /** Publish everything pending right now, bypassing every gate. */
 export function flushNow(s: PublisherState): void {
+  if (s.publicationStopped()) return;
   if (s.notifying && !(s.passthrough ? s.scheduled : s.dirty?.size || s.globalsDirty)) return;
   cancelScheduled(s);
   s.notifyAt = undefined;

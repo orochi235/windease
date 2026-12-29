@@ -96,6 +96,7 @@ export interface PublisherDeps {
   batchEvents?: (enqueue: () => void) => void;
   /** Run `notify` now, or after the events still being delivered. */
   afterTransaction?: (publish: () => void) => void;
+  publicationStopped?: () => boolean;
   afterEvents?: (notify: () => void) => void;
 }
 
@@ -117,6 +118,7 @@ export interface PublisherState {
   readonly shown: ShownLookup | undefined;
   readonly notify: () => void;
   readonly afterTransaction: NonNullable<PublisherDeps['afterTransaction']>;
+  readonly publicationStopped: NonNullable<PublisherDeps['publicationStopped']>;
   readonly afterEvents: (notify: () => void) => void;
   readonly onPending: PublisherDeps['onPending'];
   readonly onPublished: PublisherDeps['onPublished'];
@@ -218,6 +220,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     shown: deps.shown,
     notify: deps.notify,
     afterTransaction: deps.afterTransaction ?? ((publish) => publish()),
+    publicationStopped: deps.publicationStopped ?? (() => false),
     afterEvents:
       deps.afterEvents ??
       ((notify) => {

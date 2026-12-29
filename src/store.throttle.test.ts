@@ -2774,6 +2774,53 @@ describe('publication boundaries', () => {
     off();
   });
 
+  it('notifies subscribers when a forced wave starts an event loop', () => {
+    const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.flushNow();
+    const observed = vi.fn();
+    store.subscribe(observed);
+    const off = store.events.on('node.metaChanged', ({ id }) => {
+      const other = id === a ? b : a;
+      store.setMeta(other, { n: Number(store.truth.getNode(other)?.meta?.n ?? 0) + 1 });
+    });
+    const stop = store.events.on('throttle.published', () => {
+      stop();
+      store.setMeta(b, { n: 1 });
+    });
+    store.patchActivity(a, { count: 1 });
+    expect(() => store.flushNow()).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    off();
+    expect(observed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])('reports the last nested publication with throttle=%s', (throttle) => {
+    const clock = new FakeClock();
+    const store = new Store(throttle ? { clock, throttle: { notifyMs: 10 } } : { clock });
+    const id = nid('z');
+    store.registerNode(zone(id));
+    store.flushNow();
+    let seen: unknown;
+    store.subscribe(() => { seen = store.getNode(id)?.meta?.n; });
+    let next = 0;
+    const off = store.subscribe(() => {
+      store.setMeta(id, { n: ++next });
+      store.flushNow();
+    });
+    expect(() => store.flushNow()).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    off();
+    expect(seen).toBe(32);
+    expect(next).toBe(33);
+    if (throttle) {
+      expect(store.getNode(id)?.meta?.n).toBe(32);
+      clock.advance(10);
+      expect(seen).toBe(33);
+    }
+  });
+
   it('bounds synchronous publication feedback and recovers on the next flush', () => {
     const store = new Store();
     const id = nid('z');
