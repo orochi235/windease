@@ -303,6 +303,23 @@ describe('previewLayout', () => {
     source.destroy();
   });
 
+  it.each(['start', 'end'] as const)('sizes the %s split slot from the incumbent', (edge) => {
+    const { store, z, a, b, p } = sideBySide();
+    store.updateContainerConfig(z, { drop: { wrap: { strategyId: 'stack', config: {} } } });
+    for (const id of [a, p]) store.setHints(id, { sizing: { w: 'content' } });
+    const trial = runTrial(store, () => applyDrop(world(store), {
+      kind: 'split', draggingId: p, parentId: z, ontoId: a,
+      wrapperId: asNodeId('split'), sourceWrapperId: asNodeId('tabs'),
+      axis: 'y', edge, config: { fill: true },
+    }, admits));
+    const preview = previewLayout(store, trial, {
+      ...inputs, sourceId: p, parentId: z,
+      natural: new Map([[a, { w: 240, h: 30 }], [p, { w: 80, h: 30 }]]),
+    });
+    expect(preview?.placements.get(b)?.w).toBe(160);
+    expect(preview?.placements.get(a)?.w).toBe(240);
+  });
+
   it.each([
     ['missing', 0],
     ['different', 1],

@@ -244,6 +244,7 @@ export function previewLayout(
   const { created, drawnAs, includeChild } = createPreviewProjection(store, trial, inputs);
   // Each new wrapper borrows its incumbent's measurement, or the arriving pane's if alone.
   let seeded: Map<string, Size> | undefined;
+  let seededFromSource: Set<NodeId> | undefined;
   const borrow = (wrapper: Node): Size | undefined => {
     const known = (seeded ?? natural)?.get(wrapper.id);
     if (known || !wrapper.hints?.sizing) return known;
@@ -253,10 +254,13 @@ export function previewLayout(
         ? borrow(child)
         : measuredPreviewSize(tree, child, undefined, natural);
       if (!size) continue;
-      if (child.id === sourceId) source = { child, size };
+      if (child.id === sourceId || seededFromSource?.has(child.id)) source = { child, size };
       else return seed(wrapper, child, size);
     }
-    return source && seed(wrapper, source.child, source.size);
+    if (!source) return undefined;
+    const size = seed(wrapper, source.child, source.size);
+    if (size) (seededFromSource ??= new Set()).add(wrapper.id);
+    return size;
   };
   const seed = (wrapper: Node, child: Node, measurement: Size) => {
     const size = wrapperSlotNaturalSize(

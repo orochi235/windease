@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A wrapped incoming pane no longer changes the incumbent’s measured slot based on the split edge.
+
 - Preview seams are checked against the current live pane arrangement after a collapse change.
 
 - Refused previews retry when the destination becomes visible or the proposed split starts to fit.
