@@ -483,6 +483,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
   const { items, hidden } = hostRow(s, s.store.truth);
   const options = hostOptions(s, strategy, container.config);
   const current = currentState(s, strategy, items, options);
+  const installed = captureHostInstallation(s, container, strategy);
   const next = strategy.command(current as never, cmd, {
     container: viewport,
     options,
@@ -491,6 +492,10 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     ...(hidden.length ? { hidden } : {}),
   });
   if (next === current) return;
+  if (!installed()) {
+    trace('layout', `command ${cmd.type} on ${s.parentId}: strategy replaced`);
+    return;
+  }
   s.store.setContainerState(s.parentId, next);
 }
 
@@ -583,6 +588,12 @@ export function depart(s: HostState, id: NodeId, context?: DepartureLayout): voi
   if (container?.state === undefined || parent?.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.depart) return;
+  const installed = captureHostInstallation(s, container, strategy);
   const next = strategy.depart(id, container.state, context);
-  if (next !== container.state) s.store.setContainerState(s.parentId, next, { force: true });
+  if (next === container.state) return;
+  if (!installed()) {
+    trace('layout', `departure from ${s.parentId}: strategy replaced`);
+    return;
+  }
+  s.store.setContainerState(s.parentId, next, { force: true });
 }

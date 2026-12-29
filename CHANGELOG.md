@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Departure and command hooks cannot overwrite a replacement strategy’s state.
+
 - Strict split cap checks use the caller’s content measurements for nested panes.
 
 - Strict wraps and splitInto roll back when a strategy hook moves or removes a pane from its intended container.

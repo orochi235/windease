@@ -1309,3 +1309,30 @@ it('refreshes headless child limits after successful draws and rollbacks', () =>
   expect(width()).toBe(40);
   outer.destroy();
 });
+
+it.each(['depart', 'round trip', 'command'] as const)(
+  'discards state from a replaced installation after %s',
+  (action) => {
+    const store = build();
+    const target = asNodeId('target');
+    store.registerNode(createNode({ id: target, container: { strategyId: 'other', config: {} } }));
+    const replace = () => {
+      store.setStrategy(Z, 'other');
+      if (action === 'round trip') store.setStrategy(Z, 'stack');
+      return { outgoing: false };
+    };
+    const strategy: LayoutStrategy = {
+      name: 'outgoing',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      command: replace,
+      depart: replace,
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    store.setContainerState(Z, { outgoing: true });
+    if (action === 'command') h.command({ type: 'replace' });
+    else store.moveNode(asNodeId('p1'), target);
+    expect(store.truth.getContainerState(Z)).toBeUndefined();
+    h.destroy();
+  },
+);
