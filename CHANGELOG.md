@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Torn tabs land at the same local point in displaced and stationary targets.
+
 - A resting drag updates when a redirected destination’s policy layer appears or disappears.
 
 - Tearing an inactive tab preserves the drawn body size when another placement has zero area.

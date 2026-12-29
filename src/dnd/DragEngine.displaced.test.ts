@@ -284,3 +284,26 @@ describe('auto-scroll of a scroller a preview has moved', () => {
     expect(dyOf(inner)).toBe(-1);
   });
 });
+
+it.each([0, 80])('places a torn tab at the drawn point with displacement %i', (dy) => {
+  const place = vi.fn(({ at }: { at: { x: number; y: number } }) => ({ placement: { at } }));
+  const float = {
+    name: 'test-float',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    float: { keys: ['at'], place },
+  };
+  const { store, engine, hoverAt } = scene({
+    getStrategy: (id) => (id === float.name ? float : undefined),
+  });
+  store.setStrategy(MIDDLE, float.name);
+  store.setStrategy(INNER, 'stack');
+  store.updateContainerConfig(INNER, { tear: 'float' });
+  store.moveNode(MOVING, INNER);
+  engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 300), ...pushing(dy) });
+  engine.addDropTarget(MIDDLE, { bounds: () => box(0, dy, 100, 100), depth: () => 1 });
+  expect(engine.tryBegin(MOVING)).toBe(true);
+  expect(hoverAt(50, 40)).toBe(MIDDLE);
+  expect(place).toHaveBeenLastCalledWith(expect.objectContaining({ at: { x: 50, y: 40 } }));
+  engine.drop();
+  expect(store.getPlacement(MOVING).at).toEqual({ x: 50, y: 40 });
+});

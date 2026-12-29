@@ -338,7 +338,7 @@ function readIntent(
     : resolved && { ...resolved };
 }
 
-/** Where a drop on `hit` at `point` would land: a tear, or the intent and
+/** Where a drop on `hit` would land: a tear, or the intent and
  *  seam `target` (the hit's registration, read before any auto-scroll)
  *  reports before any admission trial adjusts the requested seam. */
 export function candidateFor(
@@ -346,13 +346,12 @@ export function candidateFor(
   draggingId: NodeId | undefined,
   hit: Hit,
   target: DropTarget | undefined,
-  point: ScreenPoint,
 ): DropCandidate {
   const intent = hit.resolution
     ? hit.resolution.intent
     : readIntent(world, hit.id, target, hit.point);
   if (intent?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
-    return { targetId: hit.id, tear: true, cursor: point };
+    return { targetId: hit.id, tear: true, cursor: hit.point };
   }
   // An intent that names a seam is the authority on the index too, so the
   // two answers cannot disagree about where the drop lands.

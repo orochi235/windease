@@ -418,12 +418,10 @@ export class DragEngine {
         ? this.world
         : { ...detachedWorld, readTearSize, readCollapseDrag: () => null };
       const cursor = current ? this.lastSample : null;
-      return checkAccept(world, sourceId, {
-        targetId,
-        ...(tearStrategyFor(world, sourceId, targetId)
-          ? { tear: true, ...(cursor ? { cursor } : {}) }
-          : {}),
-      });
+      if (!tearStrategyFor(world, sourceId, targetId))
+        return checkAccept(world, sourceId, { targetId });
+      const at = cursor && drawnPoints(world, cursor)(targetId);
+      return checkAccept(world, sourceId, { targetId, tear: true, ...(at ? { cursor: at } : {}) });
     };
     trace(
       'dnd',
@@ -538,7 +536,7 @@ export class DragEngine {
     }
     if (hit) {
       const target = this.dropTargets.get(hit.id);
-      const candidate = candidateFor(this.world, source, hit, target, cursor);
+      const candidate = candidateFor(this.world, source, hit, target);
       if (current()) {
         this.offeredTarget = target;
         this.setCollapseCandidate(candidate);
@@ -773,7 +771,7 @@ export class DragEngine {
     const checkPointer = (cursor: ScreenPoint) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
       if (hit?.id !== hover.targetId || !sameRelease()) return false;
-      const current = candidateFor(this.world, source, hit, offered, cursor);
+      const current = candidateFor(this.world, source, hit, offered);
       return sameCandidate(current, hover) && sameRelease();
     };
     const stillUnderPointer = () =>
