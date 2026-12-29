@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Assigned pagers place arrivals on the shown page even with arrangement locked.
+
 - Departure and command hooks cannot overwrite a replacement strategy’s state.
 
 - Strict split cap checks use the caller’s content measurements for nested panes.

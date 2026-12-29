@@ -87,17 +87,13 @@ function captureWritingHook(
   return {
     isCurrent: () => {
       const live = read();
-      return (
-        live !== undefined &&
-        Object.is(live.config, baseline.config) &&
-        !s.store.truth.isLocked(s.parentId, 'arrange')
-      );
+      return live !== undefined && Object.is(live.config, baseline.config);
     },
     orderIsCurrent: () =>
       s.store.truth.getNode(s.parentId)?.container?.childOrder === baseline.childOrder,
     afterHook: () => {
       const live = read();
-      if (!live || s.store.truth.isLocked(s.parentId, 'arrange')) return undefined;
+      if (!live) return undefined;
       baseline = live;
       return live;
     },
@@ -342,7 +338,10 @@ export function dispatchAffordance(
       ? { layoutViewport: visibleRect(s.scroll, s.view, viewport, s.clip) }
       : {}),
   };
-  const { isCurrent, orderIsCurrent, afterHook } = captureWritingHook(s, container, strategy);
+  const hook = captureWritingHook(s, container, strategy);
+  const arrangeLocked = () => s.store.truth.isLocked(s.parentId, 'arrange');
+  const isCurrent = () => hook.isCurrent() && !arrangeLocked();
+  const { orderIsCurrent } = hook;
   const { pointer, drag, view, scroll, clip } = s;
   const fresh = () =>
     s.viewport === viewport &&
@@ -363,15 +362,7 @@ export function dispatchAffordance(
     layoutInput({ items, hidden }, contextOf(s), { container: viewport, options, state: current }),
   ) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-  if (
-    !isCurrent() ||
-    (permits && !permits(aff)) ||
-    !aff ||
-    !isCurrent() ||
-    !fresh() ||
-    s.store.truth.isLocked(s.parentId, 'arrange')
-  )
-    return false;
+  if (!isCurrent() || (permits && !permits(aff)) || !aff || !isCurrent() || !fresh()) return false;
   if (aff.kind === 'click' && event.kind !== 'click') return false;
   if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return false;
   if (affectsResizeLocked(s.store, aff.affects)) {
@@ -409,7 +400,7 @@ export function dispatchAffordance(
     });
     // Track a synchronous strategy's own config and state writes separately from pane
     // placements. The placement log is also used to restore hidden panes.
-    const updated = afterHook();
+    const updated = !arrangeLocked() && hook.afterHook();
     if (!updated) return false;
     const { config, state } = updated;
     const configChanged = !Object.is(config, container.config);
@@ -418,7 +409,7 @@ export function dispatchAffordance(
     let stateChanged = !Object.is(state, container.state);
     if (step && stateChanged) logState(step, container.state, state);
     const prepareState = () => {
-      if (!reduce || !isCurrent() || s.store.truth.isLocked(s.parentId, 'arrange')) return;
+      if (!reduce || !isCurrent()) return;
       const read = () => s.store.truth.getContainerState(s.parentId);
       const reduceWith = (state: unknown) =>
         reduce(state, event, {
@@ -559,6 +550,10 @@ export function land(
     ...(hidden.length ? { hidden } : {}),
   });
   if (next === current || !afterHook()) return;
+  if (s.store.truth.isLocked(s.parentId, 'arrange')) {
+    trace('layout', `landing in ${s.parentId}: state ignored (lock.arrange)`);
+    return;
+  }
   s.store.setContainerState(s.parentId, next);
 }
 
