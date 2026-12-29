@@ -1,5 +1,8 @@
+import { type LinearTransform, transformedBounds } from '../view-dom.js';
 import { components, cssLength, listItems } from './css-length.js';
 import { pathBounds } from './path-bounds.js';
+
+const IDENTITY = { a: 1, b: 0, c: 0, d: 1 };
 
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -47,7 +50,7 @@ function center(position: string, w: number, h: number): [number, number] {
   return [axis(x, w, 'right', 'left'), axis(y, h, 'bottom', 'top')];
 }
 
-function oval(kind: string, value: string, w: number, h: number): Box {
+function oval(kind: string, value: string, w: number, h: number, { a, b, c, d }: LinearTransform): Box {
   const [sizes = '', position = 'center'] = value.trim().split(/(?:^|\s+)at\s+/);
   const [x, y] = center(position, w, h);
   const [horizontal = 'closest-side', vertical = 'closest-side'] = components(sizes);
@@ -64,28 +67,42 @@ function oval(kind: string, value: string, w: number, h: number): Box {
     circle ? Math.hypot(w, h) / Math.SQRT2 : w,
   );
   const ry = circle ? rx : radius(vertical, [y, h - y], h);
-  return fromEdges(x - rx, y - ry, x + rx, y + ry);
+  const cx = a * x + c * y;
+  const cy = b * x + d * y;
+  const dx = Math.hypot(a * rx, c * ry);
+  const dy = Math.hypot(b * rx, d * ry);
+  return fromEdges(cx - dx, cy - dy, cx + dx, cy + dy);
 }
 
-function polygon(value: string, w: number, h: number): Box {
+function polygon(value: string, w: number, h: number, { a, b, c, d }: LinearTransform): Box {
   const points = listItems(value).filter((s) => !/^(?:evenodd|nonzero)$/.test(s));
   const x: number[] = [];
   const y: number[] = [];
   for (const point of points) {
     const [left = '', top = ''] = components(point);
-    x.push(cssLength(left, w));
-    y.push(cssLength(top, h));
+    const px = cssLength(left, w);
+    const py = cssLength(top, h);
+    x.push(a * px + c * py);
+    y.push(b * px + d * py);
   }
   return fromEdges(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y));
 }
 
-/** Bounds of a computed CSS basic shape or path within its reference box. */
-export function clipPathBounds(clip: string, reference: (name: string) => Box): Box | undefined {
+/**
+ * Seam clipping uses a rectangle enclosing the transformed CSS shape, so
+ * rounded, concave and slanted clips can leave excess seam. The caller traces
+ * and skips unresolved clips, including url() references.
+ */
+export function clipPathBounds(
+  clip: string,
+  reference: (name: string) => Box,
+  matrix: LinearTransform = IDENTITY,
+): Box | undefined {
   const value = clip.trim();
   const shape = /^(?:([\w-]+)\s+)?([a-z]+)\((.*)\)(?:\s+([\w-]+))?$/.exec(value);
   if (!shape)
     return /^(?:margin|border|padding|content|fill|stroke|view)-box$/.test(value)
-      ? reference(value)
+      ? transformedBounds(matrix, reference(value))
       : undefined;
   const [, first, kind, args = '', last] = shape;
   const base = reference(first ?? last ?? 'border-box');
@@ -93,17 +110,17 @@ export function clipPathBounds(clip: string, reference: (name: string) => Box): 
   let box: Box;
   switch (kind) {
     case 'inset':
-      box = inset(args, w, h);
+      box = transformedBounds(matrix, inset(args, w, h));
       break;
     case 'circle':
     case 'ellipse':
-      box = oval(kind, args, w, h);
+      box = oval(kind, args, w, h, matrix);
       break;
     case 'polygon':
-      box = polygon(args, w, h);
+      box = polygon(args, w, h, matrix);
       break;
     case 'path': {
-      const drawn = pathBounds(/"([^"]*)"/.exec(args)?.[1] ?? '?');
+      const drawn = pathBounds(/"([^"]*)"/.exec(args)?.[1] ?? '?', matrix);
       if (!drawn) return;
       box = drawn;
       break;
@@ -118,11 +135,12 @@ export function clipPathBounds(clip: string, reference: (name: string) => Box): 
         kind === 'rect'
           ? fromEdges(edge(3, w, 0), edge(0, h, 0), edge(1, w, w), edge(2, h, h))
           : { x: edge(0, w, 0), y: edge(1, h, 0), w: edge(2, w, w), h: edge(3, h, h) };
+      box = transformedBounds(matrix, box);
       break;
     }
     default:
       return;
   }
   if (!Object.values(box).every(Number.isFinite)) return;
-  return { ...box, x: box.x + base.x, y: box.y + base.y };
+  return { ...box, x: box.x + matrix.a * base.x + matrix.c * base.y, y: box.y + matrix.b * base.x + matrix.d * base.y };
 }

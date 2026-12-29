@@ -215,8 +215,8 @@ export function measure(
           h: Math.max(0, borderHeight - y - borderBottom - (content ? bottom : 0)),
         };
       };
-      const box = clipPathBounds(clipPath, reference);
-      if (box) shape = project(box);
+      const box = clipPathBounds(clipPath, reference, relative);
+      if (box) shape = { ...box, x: box.x + origin.x, y: box.y + origin.y };
       else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }
     const clips = {

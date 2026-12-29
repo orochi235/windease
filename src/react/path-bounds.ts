@@ -1,3 +1,7 @@
+import type { LinearTransform } from '../view-dom.js';
+
+const IDENTITY = { a: 1, b: 0, c: 0, d: 1 };
+
 type Point = [x: number, y: number];
 
 /** How many numbers each path command takes. */
@@ -48,7 +52,7 @@ function turns(p0: number, p1: number, p2: number, p3: number): number[] {
 }
 
 /** The farthest points of an SVG elliptical arc between its ends. */
-function arcExtremes([x0, y0]: Point, numbers: readonly number[]): Point[] {
+function arcExtremes([x0, y0]: Point, numbers: readonly number[], { a, b, c, d }: LinearTransform): Point[] {
   const [rawX = 0, rawY = 0, turn = 0, large = 0, sweep = 0, x1 = 0, y1 = 0] = numbers;
   let rx = Math.abs(rawX);
   let ry = Math.abs(rawY);
@@ -75,8 +79,8 @@ function arcExtremes([x0, y0]: Point, numbers: readonly number[]): Point[] {
   const end = Math.atan2((-v - cv) / ry, (-u - cu) / rx);
   const around = (angle: number) => ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   const [from, length] = sweep ? [start, around(end - start)] : [end, around(start - end)];
-  const across = Math.atan2(-ry * sin, rx * cos);
-  const down = Math.atan2(ry * cos, rx * sin);
+  const across = Math.atan2(ry * (c * cos - a * sin), rx * (a * cos + c * sin));
+  const down = Math.atan2(ry * (d * cos - b * sin), rx * (b * cos + d * sin));
   return [across, across + Math.PI, down, down + Math.PI]
     .filter((angle) => around(angle - from) <= length)
     .map((angle) => {
@@ -91,7 +95,10 @@ const NOWHERE = [Infinity, Infinity, -Infinity, -Infinity] as const;
 /** Bounds of the area an SVG path fills, or undefined when its data cannot be read. */
 export function pathBounds(
   data: string,
+  matrix: LinearTransform = IDENTITY,
 ): { x: number; y: number; w: number; h: number } | undefined {
+  const { a, b, c, d } = matrix;
+  const map = ([x, y]: Point): Point => [a * x + c * y, b * x + d * y];
   let [left, top, right, bottom] = NOWHERE;
   /** The subpath being read. One with no width or no height fills nothing. */
   let [subLeft, subTop, subRight, subBottom] = NOWHERE;
@@ -115,12 +122,16 @@ export function pathBounds(
   /** The last control point, which a smooth curve mirrors, and the curve it belongs to. */
   let control: Point = at;
   let curve = '';
-  const cubic = (c1: Point, c2: Point, end: Point) => {
+  const cubic = (first: Point, second: Point, last: Point) => {
+    const from = map(at);
+    const c1 = map(first);
+    const c2 = map(second);
+    const end = map(last);
     for (const axis of [0, 1] as const) {
-      for (const t of turns(at[axis], c1[axis], c2[axis], end[axis])) {
+      for (const t of turns(from[axis], c1[axis], c2[axis], end[axis])) {
         const s = 1 - t;
         const on = (i: 0 | 1) =>
-          s ** 3 * at[i] + 3 * s * s * t * c1[i] + 3 * s * t * t * c2[i] + t ** 3 * end[i];
+          s ** 3 * from[i] + 3 * s * s * t * c1[i] + 3 * s * t * t * c2[i] + t ** 3 * end[i];
         add([on(0), on(1)]);
       }
     }
@@ -158,8 +169,8 @@ export function pathBounds(
         command = 'L';
         continue;
       }
-      add(at);
-      add(end);
+      add(map(at));
+      add(map(end));
       if (command === 'C' || command === 'S') {
         const first = command === 'C' ? point(0) : mirrored('cubic');
         control = point(arity - 4);
@@ -176,7 +187,7 @@ export function pathBounds(
         curve = 'quadratic';
       } else {
         if (command === 'A')
-          for (const extreme of arcExtremes(at, [...n.slice(0, 5), ...end])) add(extreme);
+          for (const extreme of arcExtremes(at, [...n.slice(0, 5), ...end], matrix)) add(map(extreme));
         curve = '';
       }
       at = end;

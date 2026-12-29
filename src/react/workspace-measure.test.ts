@@ -72,3 +72,23 @@ it('clips a root to zero when a scrollbar consumes the frame’s full height', (
   const id = asNodeId('root');
   expect(measure(workspace, new Map([[id, root]])).get(id)?.clip.h).toBe(0);
 });
+
+it.each([
+  ['circle(40px at 100px 100px)', 45, 80, 80],
+  ['polygon(0 0, 100px 0, 0 100px)', 30, 100 * (Math.sqrt(3) + 1) / 2, 100 * Math.sqrt(3) / 2],
+] as const)('bounds the transformed shape %s once', (clip, turn, width, height) => {
+  const workspace = box(document.body, 'width: 600px; height: 600px', new DOMRect(0, 0, 600, 600), {
+    clientWidth: 600,
+    clientHeight: 600,
+  });
+  const side = 200 * (Math.cos(turn * Math.PI / 180) + Math.sin(turn * Math.PI / 180));
+  const root = box(
+    workspace,
+    `width: 200px; height: 200px; rotate: ${turn}deg; clip-path: ${clip}`,
+    new DOMRect(100, 100, side, side),
+  );
+  const id = asNodeId('root');
+  const result = measure(workspace, new Map([[id, root]])).get(id)!.clip;
+  expect(result.w).toBeCloseTo(width);
+  expect(result.h).toBeCloseTo(height);
+});
