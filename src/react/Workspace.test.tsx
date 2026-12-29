@@ -117,6 +117,24 @@ afterEach(() => {
 });
 
 describe('<Workspace>', () => {
+  it('waits for a wrapped root to register before treating its absence as fill', async () => {
+    const store = build();
+    store.unregisterNode(MAIN);
+    store.setHints(SIDE, { size: { w: 260 } });
+    const { container } = mount(store);
+    const side = rootEl(container, SIDE);
+    expect(side.getAttribute('data-workspace-fill')).toBeNull();
+    await act(async () => {
+      store.registerNode(createNode({ id: MAIN, kind: 'zone' }));
+      store.showNode(MAIN);
+    });
+    expect(side.style.width).toBe('260px');
+    await act(async () => store.hideNode(MAIN));
+    expect(side.getAttribute('data-workspace-fill')).toBe('w');
+    await act(async () => store.unregisterNode(MAIN));
+    expect(side.getAttribute('data-workspace-fill')).toBe('w');
+  });
+
   it('follows a shadow frame’s scroll and observes clips across its host', async () => {
     const store = build();
     const observed = new Set<Element>();

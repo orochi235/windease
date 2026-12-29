@@ -18,6 +18,10 @@ export type ZoomFrame = {
 type Box = Omit<Rect, 'z'>;
 export type MeasuredRoot = Rect & {
   scaleX: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
   scaleY: number;
   clip: Box;
   /** What its padding and border add to a CSS `width` or `height`: nothing when they are inside it. */
@@ -303,7 +307,31 @@ export function measure(
     }
     const outset = sizeOutset(style);
     const vertical = /^(vertical|sideways)-/.test(style?.writingMode ?? '');
-    out.set(id, { ...rect, z: 0, scaleX, scaleY, clip, outset, vertical });
+    let left = (Number.parseFloat(style?.marginLeft ?? '') || 0) * scaleX;
+    let right = (Number.parseFloat(style?.marginRight ?? '') || 0) * scaleX;
+    let top = (Number.parseFloat(style?.marginTop ?? '') || 0) * scaleY;
+    let bottom = (Number.parseFloat(style?.marginBottom ?? '') || 0) * scaleY;
+    // Typed OM preserves auto when the resolved style reports its used pixels.
+    if ((left || right || top || bottom) && el.computedStyleMap) {
+      const computed = el.computedStyleMap();
+      if (left && computed.get('margin-left')?.toString() === 'auto') left = 0;
+      if (right && computed.get('margin-right')?.toString() === 'auto') right = 0;
+      if (top && computed.get('margin-top')?.toString() === 'auto') top = 0;
+      if (bottom && computed.get('margin-bottom')?.toString() === 'auto') bottom = 0;
+    }
+    out.set(id, {
+      ...rect,
+      z: 0,
+      scaleX,
+      scaleY,
+      left,
+      right,
+      top,
+      bottom,
+      clip,
+      outset,
+      vertical,
+    });
   }
   return out;
 }
@@ -321,6 +349,10 @@ export function sameRects(
       o.y !== r.y ||
       o.w !== r.w ||
       o.h !== r.h ||
+      o.left !== r.left ||
+      o.right !== r.right ||
+      o.top !== r.top ||
+      o.bottom !== r.bottom ||
       o.scaleX !== r.scaleX ||
       o.scaleY !== r.scaleY ||
       o.outset.w !== r.outset.w ||

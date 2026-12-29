@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { asNodeId } from '../index.js';
-import { measure } from './workspace-measure.js';
+import { measure, sameRects } from './workspace-measure.js';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -94,4 +94,20 @@ it.each([
   const result = measure(workspace, new Map([[id, root]])).get(id)!.clip;
   expect(result.w).toBeCloseTo(width);
   expect(result.h).toBeCloseTo(height);
+});
+
+it('measures fixed margins at workspace scale and tracks changes to them', () => {
+  const workspace = box(document.body, 'width: 600px; height: 400px', new DOMRect(0, 0, 600, 400));
+  const root = box(
+    workspace,
+    'width: 100px; height: 100px; margin-left: auto; margin-right: 20px; margin-top: 5px',
+    new DOMRect(0, 0, 200, 100),
+    { offsetWidth: 100, offsetHeight: 100 },
+  );
+  const id = asNodeId('root');
+  const roots = new Map([[id, root]]);
+  const first = measure(workspace, roots);
+  expect(first.get(id)).toMatchObject({ left: 0, right: 40, top: 5, bottom: 0 });
+  root.style.marginRight = '10px';
+  expect(sameRects(first, measure(workspace, roots))).toBe(false);
 });

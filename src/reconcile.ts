@@ -1,6 +1,7 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
 import { CONTAINER_CONFIG_KEYS } from './container-config.js';
 import { effectiveStack } from './focus/arrangement.js';
+import { containerStrategy } from './focus/strategy-visibility.js';
 import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
 import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
@@ -157,11 +158,17 @@ export function reconcileContainerConfig(
     trace('layout', `config reconcile skipped for ${id}: locked (arrange)`);
     return prev;
   }
-  const current = store.truth.getNode(id)?.container?.config;
+  const node = store.truth.getNode(id);
+  const current = node?.container?.config;
   const update =
     isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
-      : reconcileOptions(next, prev, current, innerOptions);
+      : reconcileOptions(
+          next,
+          prev,
+          current,
+          innerOptions ?? (node && reconciliationOptionsFor(containerStrategy(store, node))),
+        );
   const opts: ConfigWriteOptions = {
     [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
   };
@@ -274,15 +281,23 @@ const cleared = (bag: OptionBag): OptionBag =>
 function reachedOptions(
   declared: OptionBag,
   live: OptionBag,
-  reached: (declared: unknown, live: unknown) => boolean,
+  dormant: OptionBag,
+  byValue: boolean,
+  shared?: ReadonlySet<string>,
 ): OptionBag {
   return Object.fromEntries(
     Object.entries(declared).flatMap(([key, value]) => {
       if (!Object.hasOwn(live, key)) return [];
       const at = live[key];
-      if (isOptionGroup(key) && isRecord(value) && isRecord(at))
-        return [[key, reachedOptions(value, at, reached)]];
-      return reached(value, at) ? [[key, value]] : [];
+      const flat = dormant[key];
+      const needsMatch = byValue && (shared?.has(key) === true || Object.hasOwn(dormant, key));
+      if (isOptionGroup(key) && isRecord(value) && isRecord(at)) {
+        // A shared bag can be live in both scopes. Match its values even
+        // when the outer bag has no corresponding subkey.
+        const shadow = shared?.has(key) ? value : isRecord(flat) ? flat : {};
+        return [[key, reachedOptions(value, at, shadow, needsMatch)]];
+      }
+      return !needsMatch || sameConfig(value, at) ? [[key, value]] : [];
     }),
   );
 }
@@ -321,12 +336,12 @@ function scopedConfigPatch(
 
   const isShared = (key: string) => scope.shared?.has(key) === true;
   // The last declaration is a baseline only for the bag it was written in.
-  // Elsewhere an option counts as declared once it is there: by name while the
-  // declaration stays flat, and by value when it moves.
+  // When a flat declaration moves into a nested bag, flat keys still present
+  // in the live outer bag may be dormant. Shared keys can live in both bags.
   let baseline =
     prev.nested === live.nested || (prev.nested && next.nested)
       ? prev.inner
-      : reachedOptions(prev.inner, live.inner, next.nested ? sameConfig : () => true);
+      : reachedOptions(prev.inner, live.inner, live.forwarded, next.nested, scope.shared);
   // A setting both scopes read stays declared for the inner one while the outer keeps it.
   if (next.nested && !prev.nested)
     baseline = omitOptions(
@@ -344,25 +359,32 @@ function scopedConfigPatch(
     const moved = live.nested ? {} : omitOptions(live.forwarded, (k) => Object.hasOwn(nextFlat, k));
     return { ...configPatch(nextFlat, prevFlat, current), ...cleared(moved), inner };
   }
-  // A flat bag cannot hold a bag nested below the inner strategy: `inner` there
-  // would be read as this wrapper's own.
-  const keepsNested = !replaced && (!prev.nested || Object.hasOwn(inner, 'inner'));
-  if (keepsNested)
-    return {
-      ...cleared(live.forwarded),
-      ...configPatch(next.outer, prev.outer, current),
-      inner,
-    };
-  // A setting both scopes read stays with the outer one where that scope has it.
+  const outerPatch = configPatch(next.outer, prev.outer, current);
+  // Shared values that belong to the outer scope take precedence when flattening.
   const outerOwns = (key: string) =>
     isShared(key) && (Object.hasOwn(live.outer, key) || Object.hasOwn(prev.outer, key));
+  // Keep separate bags if one flat key cannot represent both live values, or
+  // if flattening would move a deeper inner bag to the wrong wrapper.
+  const keepsNested =
+    !replaced &&
+    (!prev.nested ||
+      Object.hasOwn(inner, 'inner') ||
+      Object.keys(inner).some(
+        (key) =>
+          outerOwns(key) &&
+          !Object.hasOwn(prev.inner, key) &&
+          !Object.hasOwn(next.outer, key) &&
+          !Object.hasOwn(next.inner, key) &&
+          !sameConfig(
+            inner[key],
+            Object.hasOwn(outerPatch, key) ? outerPatch[key] : live.outer[key],
+          ),
+      ));
+  if (keepsNested) return { ...cleared(live.forwarded), ...outerPatch, inner };
   return {
     ...cleared(live.forwarded),
     inner: undefined,
-    ...omitOptions(
-      configPatch(next.outer, prev.outer, current),
-      (key) => isShared(key) && !outerOwns(key),
-    ),
+    ...omitOptions(outerPatch, (key) => isShared(key) && !outerOwns(key)),
     ...omitOptions(forwardedOptions(inner, scope, true), outerOwns),
   };
 }

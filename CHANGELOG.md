@@ -27,6 +27,33 @@ section below.
 - Observed scroll clips update when padding changes the client size.
 
 - Hosts observing the page scroller follow document scroll events.
+- Include fixed margins in shared workspace track budgets.
+
+- Roll back drag ownership records with their size writes.
+
+- Solve independent workspace rows in separate resize budgets.
+
+- Grow zero-saved workspace roots after positive saved sizes.
+
+- Give staggered workspace tracks their own resize budgets.
+
+- Keep workspace seams at the floor when a ceiling conflicts.
+
+- Resolve duplicate workspace seams consistently.
+
+- Keep workspace roots filling when a declared neighbor unregisters.
+
+- Honor locks on every row affected by a workspace reveal.
+
+- Release workspace size holds on cancel after a resize lock.
+
+- Revalidate the approved resize dimension after a workspace guard.
+
+- Keep live option edits when a declaration moves into its applied scope.
+
+- Preserve distinct live wrapper options when flattening configs.
+
+- Infer wrapper option scope when reconciling container configs.
 
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.
 

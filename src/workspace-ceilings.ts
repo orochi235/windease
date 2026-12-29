@@ -5,7 +5,7 @@ const EPSILON = 1e-6;
 
 interface Extent {
   base: number;
-  variable?: number;
+  variable?: number | undefined;
 }
 
 interface Column {
@@ -46,7 +46,7 @@ export function fitCeilings(
     const extents = new Map<NodeId, Extent>();
     for (const [id, root] of orderedRoots) {
       const size = floored.get(id)!;
-      const priority = Number(root.locked) * 2 + Number(root.size <= EPSILON);
+      const priority = Number(root.locked) * 2 + Number(root.savedAtZero);
       const base = priority <= tier ? root.min : size;
       const extent: Extent = { base };
       if (priority <= tier && root.max - base > EPSILON) {
@@ -66,11 +66,20 @@ export function fitCeilings(
 
     const rows: Row[] = groups.map((group) => {
       const columns = group.columns.map((column): Column => {
-        const members = column.map(({ id, measured }) => extents.get(id) ?? { base: measured });
-        const base = Math.max(...members.map((member) => member.base));
+        const members = column.map(({ id, measured, outside }) => {
+          const extent = extents.get(id);
+          if (!extent) return { base: measured + outside };
+          return outside === 0
+            ? extent
+            : { base: extent.base + outside, variable: extent.variable };
+        });
+        const base = Math.max(0, ...members.map((member) => member.base));
         const possible = members.filter((member) => member.variable !== undefined);
         if (possible.length === 0) return { cap: { base }, members: [{ base }] };
-        if (members.some((member) => member.variable === undefined && member.base === base))
+        if (
+          base === 0 ||
+          members.some((member) => member.variable === undefined && member.base === base)
+        )
           possible.push({ base });
         if (possible.length === 1) return { cap: possible[0]!, members: possible };
         const variable = program.variable();
