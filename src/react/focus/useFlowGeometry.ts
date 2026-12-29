@@ -79,7 +79,7 @@ export function useFlowGeometry(
   const viewScale = view?.scale ?? 1;
 
   const clear = useCallback(
-    (restoreNow = false) => {
+    (restoreNow = false, exclusionsChanged = false) => {
       if (!registry) return;
       let removed = false;
       for (const [id, rect] of published.current) {
@@ -90,9 +90,9 @@ export function useFlowGeometry(
       published.current.clear();
       if (removed) {
         if (restoreNow) registry.refreshFlowGeometry();
-        registry.commit();
         if (!restoreNow) queueMicrotask(() => registry.refreshFlowGeometry());
       }
+      if (removed || exclusionsChanged) registry.commit();
     },
     [registry],
   );
@@ -102,8 +102,7 @@ export function useFlowGeometry(
     if (!publishes || !el || !registry) return;
     if (!el.isConnected) {
       shared?.share(published, null);
-      shared?.publishExclusions();
-      clear();
+      clear(false, shared?.publishExclusions());
       return;
     }
     const panes: { id: string; box: ScreenRect }[] = [];
@@ -282,8 +281,7 @@ export function useFlowGeometry(
           tree.removeEventListener('slotchange', measureChildren);
         }
         shared?.share(published, null);
-        shared?.publishExclusions();
-        clear(true);
+        clear(true, shared?.publishExclusions());
       };
     };
   }, [publishes, registry, store, nodeId, measure, shared, clear]);

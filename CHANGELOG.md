@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Geometry subscribers are notified when a flow renderer withdraws its last pane exclusion, even with no rectangles to withdraw.
+
 - Placed geometry tracks the visibility of pane shells rendered inside an open shadow tree.
 
 - Workspace seams use the bounds of the transformed CSS clip shape, including rotated circles, polygons and paths.
