@@ -1646,3 +1646,32 @@ it('does not announce a reorder for a replacement pane', () => {
   });
   expect(adapter.spoken.filter((text) => text.includes('moved'))).toEqual([]);
 });
+
+it('announces a round trip from the order before the first reorder', async () => {
+  const s = row('z', ['editor', 'a']);
+  row('target', [], s);
+  const adapter = spyAdapter();
+  s.setMeta(id('editor'), { title: 'Editor' });
+  bindAnnouncer(s, adapter);
+  s.focusNode(id('editor'));
+  s.transact(() => {
+    s.reorderInParent(id('editor'), 1);
+    s.moveNode(id('editor'), id('target'));
+    s.moveNode(id('editor'), id('z'));
+  });
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([expect.stringContaining('position 2 of 2')]);
+});
+
+it('announces the final order once when a transaction-end listener moves a pane again', () => {
+  const s = row('z', ['editor', 'a', 'b']);
+  const off = s.events.on('transaction.end', () => {
+    off();
+    s.reorderInParent(id('editor'), 2);
+  });
+  const adapter = spyAdapter();
+  bindAnnouncer(s, adapter);
+  s.focusNode(id('editor'));
+  s.transact(() => s.reorderInParent(id('editor'), 1));
+  expect(adapter.spoken).toEqual([expect.stringContaining('position 3 of 3')]);
+});

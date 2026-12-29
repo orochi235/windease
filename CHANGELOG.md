@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Round-trip moves announce net reorders, and overlapping event batches announce the same position only once.
+
 - Replacement panes no longer inherit a reorder announcement from a pane that used the same ID.
 
 - Reorder announcements exclude arriving peers the geometry source marks unplaced when the layout cannot settle their placement.

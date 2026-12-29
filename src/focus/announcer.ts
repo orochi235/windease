@@ -224,16 +224,22 @@ export function bindAnnouncer(
     }
     if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
     const lifecycle = store.truth.getNode(id)?.lifecycle;
-    if (lifecycle)
+    if (lifecycle) {
+      const reorder = fromParentId === null ? undefined : reorders?.get(fromParentId);
+      const earlier =
+        reorder && matchesReorder(store.truth.getNode(id), reorder)
+          ? previousOrderOfReorder(reorder)
+          : undefined;
       moved.set(id, {
         parent: fromParentId,
         lifecycle,
-        before,
+        before: earlier ? { ...before, order: earlier } : before,
       });
+    }
   });
 
-  // A bulk reorder describes the same previous order in several sibling events.
-  const announcedOrders = new WeakSet<readonly NodeId[]>();
+  // Each replacement order is judged once for the pane it describes.
+  const judgedOrders = new WeakMap<readonly NodeId[], object>();
   type Reordered = StoreEvents['node.reordered'];
   /** The first reorder of each container in the open transaction. */
   let reorders: Map<NodeId, Reordered> | undefined;
@@ -249,10 +255,13 @@ export function bindAnnouncer(
     const { parentId } = event;
     if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
-    const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
-    if (!parent || id === undefined || !matchesReorder(store.truth.getNode(id), event)) return;
+    const finalOrder = parent?.container?.childOrder;
+    const id = finalOrder?.find((child) => isFocusInside(store, child));
+    const node = id === undefined ? undefined : store.truth.getNode(id);
+    if (!parent || !finalOrder || !matchesReorder(node, event)) return;
+    const identity = machineIdentity(node.lifecycle);
     const previous = previousOrderOfReorder(event);
-    if (previous ? announcedOrders.has(previous) : event.id !== id) return;
+    if (judgedOrders.get(finalOrder) === identity || (!previous && event.id !== node.id)) return;
     // The announcement waiting on its move gives the position it settles at.
     if (moved.has(id)) return;
 
@@ -268,10 +277,11 @@ export function bindAnnouncer(
       geometry,
       before?.parent,
     );
-    const index = order.indexOf(id);
-    if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(id) === index)) return;
-    if (previous) announcedOrders.add(previous);
-    say(`${accessibleName(store.truth, id)} moved to ${describePosition(order, id)}`);
+    judgedOrders.set(finalOrder, identity);
+    const index = order.indexOf(node.id);
+    if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(node.id) === index))
+      return;
+    say(`${accessibleName(store.truth, node.id)} moved to ${describePosition(order, node.id)}`);
   };
   const offReorderBegin = store.events.on('transaction.begin', () => {
     reorders = new Map();
