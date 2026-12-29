@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Workspace separators beside stacked far-side roots report the flexible pane’s actual extent.
+
 - An unsaved stacked workspace root keeps its CSS size in the shared room calculation.
 
 - Workspace seams stop accepting drags when either facing edge scrolls out of its clip.

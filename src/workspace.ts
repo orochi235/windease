@@ -215,6 +215,8 @@ interface SeamGeometry {
   total: number;
   /** The seam's position: the extent of `before`. */
   pos: number;
+  /** The extent of the other roots stacked beside the sized root. */
+  beside?: number;
   hasVisibleEndpoints: boolean;
   min: number;
   max: number;
@@ -373,7 +375,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
       } else total -= columnExtent(column, drawn);
     }
     const pos = seam.sizes === 'after' ? total - (g.total - g.pos) : g.pos;
-    const projected = { ...g, total, pos, ...pairBounds(seam, total, read, beside) };
+    const projected = { ...g, total, pos, beside, ...pairBounds(seam, total, read, beside) };
     geometries.set(seam, projected);
     addLimits(limits.get(id)![seam.axis]!, projected);
   }
@@ -640,6 +642,7 @@ function seamAffordance(input: WorkspaceInput, g: SeamGeometry, read: Read): Aff
   const { seam } = g;
   const x = seam.axis === 'x';
   const bury = buryFor(input, g, read);
+  const reportMax = seam.sizes === 'after' ? g.total - (g.beside ?? 0) : Infinity;
   return {
     id: seamId(seam),
     kind: x ? 'resize-x' : 'resize-y',
@@ -650,13 +653,20 @@ function seamAffordance(input: WorkspaceInput, g: SeamGeometry, read: Read): Aff
     affects: [seam.before, seam.after],
     bounds: {
       orientation: x ? 'horizontal' : 'vertical',
-      valueNow: g.pos,
-      valueMin: Math.min(g.min, g.pos),
-      valueMax: Math.max(g.max, g.pos),
+      valueNow: Math.min(reportMax, g.pos),
+      valueMin: Math.min(reportMax, g.min, g.pos),
+      valueMax: Math.min(reportMax, Math.max(g.max, g.pos)),
       atMin: g.pos <= g.min + EPSILON,
       atMax: g.pos >= g.max - EPSILON,
     },
-    ...(bury ? { bury } : {}),
+    ...(bury
+      ? {
+          bury,
+          ...(Math.max(g.pos, g.max) > reportMax
+            ? { buryTravel: { min: Math.max(0, g.pos - g.min), max: Math.max(0, g.max - g.pos) } }
+            : {}),
+        }
+      : {}),
   };
 }
 

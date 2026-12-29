@@ -536,8 +536,10 @@ export function AffordanceHandle({
       if (!bury || !b) return;
       const press = byPointer ? pointer.current : keyboardPress.current;
       if (press) press.buryAction ??= buryActionOf(affordance);
-      const travel = byPointer ? affordance.buryTravel : undefined;
+      const travel = byPointer || tracksWorkspaceTravel ? affordance.buryTravel : undefined;
       const trackWorkspace = byPointer && tracksWorkspaceTravel;
+      const min = trackWorkspace && travel ? b.valueNow - travel.min : b.valueMin;
+      const max = trackWorkspace && travel ? b.valueNow + travel.max : b.valueMax;
       const pending = trackWorkspace ? workspaceTravel.current : null;
       const position = pending?.bounds === b ? pending.position : b.valueNow;
       if (trackWorkspace && wrote) {
@@ -545,7 +547,7 @@ export function AffordanceHandle({
         // value may still be waiting for the Store's notification window.
         workspaceTravel.current = {
           bounds: b,
-          position: Math.max(b.valueMin, Math.min(b.valueMax, position + delta)),
+          position: Math.max(min, Math.min(max, position + delta)),
         };
       }
       // The lock check is the gesture's, asked only of a candidate past the
@@ -554,13 +556,13 @@ export function AffordanceHandle({
         bury,
         overshoot: overshoot.current ?? 0,
         delta,
-        atMin: position === b.valueNow ? b.atMin : position <= b.valueMin,
-        atMax: position === b.valueNow ? b.atMax : position >= b.valueMax,
+        atMin: position === b.valueNow ? b.atMin : position <= min,
+        atMax: position === b.valueNow ? b.atMax : position >= max,
         travelToEnd: Math.max(
           0,
           delta > 0
-            ? (travel?.max ?? b.valueMax - position)
-            : (travel?.min ?? position - b.valueMin),
+            ? (trackWorkspace ? max - position : (travel?.max ?? b.valueMax - position))
+            : (trackWorkspace ? position - min : (travel?.min ?? position - b.valueMin)),
         ),
         canDestroy: () => true,
       });

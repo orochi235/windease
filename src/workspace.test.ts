@@ -59,6 +59,25 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('workspace seam visibility', () => {
+  it.each([undefined, 100])('reports the shared edge for a narrow after root saved at %s', (saved) => {
+    const store = build(saved === undefined ? {} : { dock: { size: { w: saved } } });
+    const workspace = input(store, {
+      seams: [
+        { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' },
+        { before: MAIN, after: SIDE, axis: 'x', sizes: 'after' },
+      ],
+      rects: new Map([
+        [MAIN, rect(0, 0, 300, 100)],
+        [DOCK, rect(300, 0, 100, 50)],
+        [SIDE, rect(300, 50, 200, 50)],
+      ]),
+    });
+    const handles = arrangeWorkspace(workspace).affordances;
+    expect(handles.map(({ bounds }) => bounds?.valueNow)).toEqual([300, 300]);
+    expect(handles[0]?.bounds?.valueMax).toBe(300);
+    dispatchWorkspaceSeam(workspace, drag(handles[0]!.id, -10));
+    expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(110);
+  });
   it('keeps a CSS-sized stacked root in the budget across measurements and drags', () => {
     const fixed = asNodeId('fixed');
     const member = (id: NodeId, measured: number) => ({ id, measured, after: false, start: 0, end: 100 });
