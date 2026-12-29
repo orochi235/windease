@@ -36,21 +36,15 @@ export function watchGeometryShell(
   const schedule = () => scheduled?.schedule();
   const onMove = (event: Event) => {
     const target = event.composedPath()[0] ?? event.target;
-    if (
-      scrollAncestors &&
-      event.type === 'scroll' &&
-      target instanceof (window?.Element ?? Element) &&
-      ancestors.has(target)
-    )
-      return;
-    if (
-      target === window ||
-      target === document ||
-      (window &&
-        target instanceof window.Element &&
-        (composedContains(shell, target) || composedContains(target, shell)))
-    )
+    if (target === window || target === document) {
       schedule();
+      return;
+    }
+    if (!target || !('nodeType' in target) || target.nodeType !== 1) return;
+    // An adopted node keeps the prototype from its original window.
+    const element = target as Element;
+    if (scrollAncestors && event.type === 'scroll' && ancestors.has(element)) return;
+    if (composedContains(shell, element) || composedContains(element, shell)) schedule();
   };
   const unbind = () => {
     mutations?.disconnect();
@@ -135,8 +129,9 @@ export function watchGeometryShell(
     schedule();
   };
   const onMutations = (records: MutationRecord[]) => {
-    ancestry.sync();
-    follow(changesSurroundings(records));
+    const surroundingsChanged = changesSurroundings(records);
+    if (ancestry.sync() || surroundingsChanged || document !== shell.ownerDocument)
+      follow(surroundingsChanged);
     schedule();
   };
   const ancestry = watchAncestry(shell, onDomChange);

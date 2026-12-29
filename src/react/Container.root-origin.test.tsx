@@ -2489,6 +2489,10 @@ it.each(['flow', 'placed'] as const)(
       await inFrame(() => target.dispatchEvent(new Event('resize')));
       await inFrame(() => {});
       expect(source.rectOf(pane)?.x).toBe((before ?? NaN) + 100);
+      x += 25;
+      await inFrame(() => shell.dispatchEvent(new Event('scroll')));
+      await inFrame(() => {});
+      expect(source.rectOf(pane)?.x).toBe((before ?? NaN) + 125);
     } finally {
       host.append(shell);
       frame.remove();
