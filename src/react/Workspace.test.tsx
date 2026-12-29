@@ -666,8 +666,8 @@ describe('<Workspace>', () => {
       { x: 10, y: 20, w: 240, h: 400 },
       {
         ...BOXES,
-        side: { x: 30, y: 20, w: 220, h: 400 },
-        main: { x: 234, y: 20, w: 540, h: 400 },
+        side: { x: 22, y: 20, w: 220, h: 400 },
+        main: { x: 240, y: 20, w: 540, h: 400 },
       },
     );
     for (const [prop, value] of [
@@ -699,8 +699,8 @@ describe('<Workspace>', () => {
       </Provider>,
     );
     const seam = getByRole('separator');
-    expect(seam.style.left).toBe('230px');
-    expect(seam.style.width).toBe('2px');
+    expect(seam.style.left).toBe('229px');
+    expect(seam.style.width).toBe('3px');
     expect(seam.getAttribute('aria-valuenow')).toBe('220');
   });
 
