@@ -26,15 +26,11 @@ const LOG_CSS = `
 const SETTINGS_CSS = `
 .windease-zone { border: 0; border-radius: 0; background: #f2f2f7; }
 .exotic-pack__box {
-  display: flex;
-  align-items: center;
   border: 0;
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 12%);
 }
-.exotic-pack__box::after { content: '›'; margin: 0 12px 0 auto; color: #c7c7cc; font: 20px system-ui; }
-.exotic-pack__label { padding: 0 12px; color: #000; font: 13px -apple-system, system-ui, sans-serif; }
 `;
 
 const BOOTSTRAP_CSS = `
