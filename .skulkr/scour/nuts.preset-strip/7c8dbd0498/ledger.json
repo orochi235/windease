@@ -2,7 +2,8 @@
  "area": "nuts.preset-strip",
  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
  "files": [
-  "src/nuts/preset.ts"
+  "src/nuts/preset.ts",
+  "src/nuts/turned-frame.ts"
  ],
  "occasions": [
   {
@@ -201,6 +202,66 @@
    "at": "2026-12-18T18:40:34.639Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4116,
+   "minutes": 1.9092,
+   "at": "2026-12-26T09:36:31.386Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.40100859999999994,
+   "minutes": 1.5817999999999999,
+   "at": "2026-12-26T09:38:07.989Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.4377125,
+   "minutes": 2.00535,
+   "at": "2026-12-26T09:40:14.181Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4397873,
+   "minutes": 2.0180666666666665,
+   "at": "2026-12-26T09:42:20.868Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.4693954,
+   "minutes": 2.0613166666666665,
+   "at": "2026-12-26T09:44:28.880Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1461,12 +1522,166 @@
      18
     ]
    }
+  },
+  {
+   "id": "D53",
+   "claim": "Preset loading can give initial focus to a grid pane that is never drawn",
+   "where": "src/nuts/preset.ts:300 (presetToStore)",
+   "severity": "medium",
+   "scenario": "Load a preset with a grid root configured as `{ cols: 1, rows: 1 }`, two ordinary panes in order A then B, and `data.initialFocus: 'B'`. The preset's preflight checks lifecycle, stack selection, and strip capacity, so it accepts B. The loader then calls `focusNode`, which checks lifecycle and gives B focus, while the grid places A and leaves B unplaced. Initial focus should reject B before the store is changed, as it does for the same situation in a capped strip.",
+   "fix": [
+    "src/nuts/preset-initial.ts",
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "design",
+   "cause": "initial focus preflight skips grid placement",
+   "confidence": "sure",
+   "recurs": "D36",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Properties merges distinct fractional config values into a single displayed value",
+   "where": "src/nuts/preset.ts:496 (formatValue)",
+   "severity": "low",
+   "scenario": "Give two strips gaps of 0.125 and 0.13 pixels, for example in a preset with fractional CSS pixel spacing. The property row shows only `gap 0.13` because the code rounds both values before putting them in a set. The layout uses different gaps, so the row should show both values.",
+   "size": "line",
+   "cause": "deduplication after lossy rounding",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Stack properties report an activeId the loaded store never wrote",
+   "where": "src/nuts/preset.ts:492 (loadedConfig)",
+   "severity": "low",
+   "scenario": "A stack declares `activeId: 'a'` with hidden pane `a`, visible pane `b`, and no fallback policy. The loader keeps `activeId: 'a'` so the stack can return to that selection when `a` is shown. The Properties row says `activeId b`, presenting the display fallback as the persisted config.",
+   "size": "line",
+   "cause": "effective display selection substituted for stored config",
+   "confidence": "sure",
+   "recurs": "D45",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    23
+   ],
+   "sources": {
+    "codex": [
+     20,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Preset mechanics accepts placement on a root that the loader rejects",
+   "where": "src/nuts/preset.ts:128 (Preset)",
+   "severity": "low",
+   "scenario": "Reuse a strip group with `placement: { share: 0.5 }` as the root of a standalone preset. It still typechecks as `Preset.mechanics`, but `presetTree` throws because a root has no parent. The root type should reject the parent-relative placement when the preset is authored, as `CreateNodeInput` already does for a parentless node.",
+   "size": "design",
+   "cause": "root and nested nodes share a type that permits placement",
+   "confidence": "sure",
+   "recurs": "D43",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "A destroyed pane still passes the preset loader's live-record check",
+   "where": "src/nuts/preset.ts:320 (presetToStore)",
+   "severity": "medium",
+   "scenario": "A supplied store's `node.registered` listener sends `destroy` to a newly registered leaf's lifecycle machine. Raw lifecycle transitions from store observers are supported and exercised by src/store.structural-observers.test.ts. The transition commits and keeps the record with its original lifecycle machine. The preset loader then calls `showNode` on that destroyed leaf and throws `illegal-transition`. This is distinct from the ruled-out ID collision because the listener neither registers nor unregisters a node and throws no error of its own. The preset loader should skip the destroyed record just as it skips an unregistered one.",
+   "size": "line",
+   "cause": "lifecycle identity checked without lifecycle state",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "A hidden container still produces a populated preset scenario",
+   "where": "src/nuts/preset.ts:374 (presetScenario)",
+   "severity": "low",
+   "scenario": "A preset has a hidden nested strip with a child that has no hidden flag. Calling `presetScenario(preset, nestedId)` returns that child in `items` and lets a scenario test lay it out. The React path returns before mounting the nested container's layout, as does `layoutTree`, so the flat scenario should refuse a container that cannot produce a visible pass. A container below a hidden ancestor has the same mismatch.",
+   "size": "function",
+   "cause": "scenario checks child visibility without checking the container branch",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "A replacement container can inherit saved state from the installation it replaced",
+   "where": "src/nuts/preset.ts:331 (presetToStore)",
+   "severity": "low",
+   "scenario": "Load a preset with saved state on its root. A node.registered listener replaces the newly registered root's empty container with a fresh one under the same strategy ID using removeContainer and ensureContainer, then initializes its state. The root keeps its lifecycle machine, so the loader's lifecycle and strategy ID checks pass and overwrite the replacement's state with the old saved state. The saved state should apply only to the installation created by the preset. The listener completes successfully and introduces no node ID collision.",
+   "size": "function",
+   "cause": "strategy ID compared instead of installation identity",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "nuts",
  "lines": 1244,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "05e893d394d83c12d763ba01d1ddbeb25223c26c",
  "fixMoves": [
   {
    "run": 26,
@@ -1494,6 +1709,13 @@
    "after": 14,
    "from": "5d54ed41d85374f9c4fdf60404a0b843748a3098",
    "to": "797d35604177c6a718c2a4feeb287ce4f70da0c4",
+   "changed": true
+  },
+  {
+   "run": 343,
+   "after": 18,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "e59e84b212167c83e3c6c4862b35c84d9637e028",
    "changed": true
   }
  ],
@@ -1533,6 +1755,15 @@
    "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": false
+  },
+  {
+   "id": "D53",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 23,
+   "from": "05e893d394d83c12d763ba01d1ddbeb25223c26c",
+   "to": "05e893d394d83c12d763ba01d1ddbeb25223c26c",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1548,6 +1779,12 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 0.982
+  },
+  {
+   "after": 18,
+   "from": "e59e84b212167c83e3c6c4862b35c84d9637e028",
+   "to": "05e893d394d83c12d763ba01d1ddbeb25223c26c",
+   "kept": 0.998
   }
  ]
 }

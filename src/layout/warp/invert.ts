@@ -96,6 +96,7 @@ export function invertFloatPoint(
   size: Size | undefined,
   id: string,
   ratio: LayoutPoint = { x: 0, y: 0 },
+  panes?: WarpFrames['panes'],
 ): LayoutPoint {
   const pointers = pointersFor(passes, args.pointer, args);
   const passArgs = passes.map((_, i) => ({ ...args, pointer: pointers[i] }));
@@ -104,8 +105,10 @@ export function invertFloatPoint(
     for (let i = passes.length - 1; i >= 0; i--) {
       const pass = passes[i] as Partial<FloatGrabPass>;
       const extent = extents?.[i] ?? size;
+      const flat = panes?.[i];
+      const drawn = panes?.[i + 1];
       at =
-        (extent && pass[INVERT_FLOAT_GRAB]?.(at, extent, ratio, passArgs[i]!)) ??
+        (extent && pass[INVERT_FLOAT_GRAB]?.(at, extent, ratio, passArgs[i]!, flat, drawn)) ??
         pass.invert?.(at, passArgs[i]!) ??
         at;
     }
@@ -137,14 +140,14 @@ export function invertFloatPoint(
 /** Where the pointer would be had a desktop handle kept up with it, which is
  *  what a drag past a bound is measured from. */
 function desktopGrip(
-  { payload: { grabOffset, grabRatio, edgeGrabOffset } }: LayoutEvent,
+  { payload: { grabOffset, grabRatio, edgeGrabOffset, handleGrabRatioY } }: LayoutEvent,
   affordance: Affordance | undefined,
   mapped: WarpFrames | undefined,
 ): LayoutPoint | undefined {
   if (!affordance || !mapped) return undefined;
   const edge = desktopResizeEdge(affordance);
   if (edge !== undefined && edgeGrabOffset) {
-    const anchor = desktopResizeAnchor(edge, affordance.rect);
+    const anchor = desktopResizeAnchor(edge, affordance.rect, mapped.panes?.at(-1));
     return { x: anchor.x + edgeGrabOffset.x, y: anchor.y + edgeGrabOffset.y };
   }
   if (!grabOffset) return undefined;
@@ -154,7 +157,8 @@ function desktopGrip(
   const pane = moves ? mapped.panes?.at(-1) : undefined;
   return {
     x: pane && grabRatio ? pane.x + grabRatio.x * pane.w : x + w / 2 + grabOffset.x,
-    y: y + h / 2 + grabOffset.y,
+    y:
+      moves && handleGrabRatioY !== undefined ? y + h * handleGrabRatioY : y + h / 2 + grabOffset.y,
   };
 }
 
@@ -196,7 +200,20 @@ export function invertEvent(
     (dx !== undefined || dy !== undefined
       ? { x: point.x - (dx ?? 0), y: point.y - (dy ?? 0) }
       : undefined);
+  const gesturePointer = rawPoint ?? point;
+  const followsGesture = at.pointer?.x === gesturePointer.x && at.pointer.y === gesturePointer.y;
   const panes = mapped?.panes;
+  const edge = desktopResizeEdge(affordance);
+  if (
+    grip &&
+    edge &&
+    event.payload.edgeGrabOffset &&
+    (edge === 'n' || edge === 's' || Math.abs(point.x - grip.x) <= 1e-9) &&
+    (edge === 'e' || edge === 'w' || Math.abs(point.y - grip.y) <= 1e-9)
+  ) {
+    const { point: _point, ...rest } = event.payload;
+    return { ...forwarded, payload: { ...rest, dx: 0, dy: 0 } };
+  }
   const to = invertPoint(
     passes,
     point,
@@ -204,12 +221,16 @@ export function invertEvent(
     frames,
     affordance,
     previous && panes
-      ? { previous, panes, ratio: grabRatio, resize: desktopResizeEdge(affordance) !== undefined }
+      ? { previous, panes, ratio: grabRatio, resize: edge !== undefined }
       : undefined,
   );
   const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
   if (press) {
-    payload.press = { ...press, point: invertPoint(passes, press.point, at, frames, affordance) };
+    const pressedAt = followsGesture ? { ...at, pointer: press.point } : at;
+    payload.press = {
+      ...press,
+      point: invertPoint(passes, press.point, pressedAt, frames, affordance),
+    };
   }
   if (grabOffset) {
     const center = invertPoint(
@@ -223,22 +244,22 @@ export function invertEvent(
   }
   if (previous) {
     const isResize = affordance?.kind.startsWith('resize-');
-    const gesturePointer = rawPoint ?? point;
-    const followsGesture = at.pointer?.x === gesturePointer.x && at.pointer.y === gesturePointer.y;
-    const oldPointer =
-      at.pointer && isResize && followsGesture
-        ? { x: at.pointer.x - (dx ?? 0), y: at.pointer.y - (dy ?? 0) }
-        : at.pointer;
-    const from = invertPoint(passes, previous, { ...at, pointer: oldPointer }, frames, affordance);
+    const previousAt =
+      !grip && isResize && followsGesture
+        ? {
+            ...at,
+            pointer: rawPoint ? { x: rawPoint.x - (dx ?? 0), y: rawPoint.y - (dy ?? 0) } : previous,
+          }
+        : at;
+    const from = invertPoint(passes, previous, previousAt, frames, affordance);
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
     if (grip && mapped) {
       // `to` follows the pane, so the grip is measured the same way.
       const at = mapped.original.rect;
       payload.grabOffset = { x: from.x - at.x - at.w / 2, y: from.y - at.y - at.h / 2 };
-      const edge = desktopResizeEdge(affordance);
       if (edge !== undefined && event.payload.edgeGrabOffset) {
-        const anchor = desktopResizeAnchor(edge, at);
+        const anchor = desktopResizeAnchor(edge, mapped.panes?.[0] ?? at);
         payload.edgeGrabOffset = { x: from.x - anchor.x, y: from.y - anchor.y };
       }
     }

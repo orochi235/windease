@@ -23,7 +23,10 @@ export type TrialOutcome<T> =
 const TAKE_BACK = Symbol('take back');
 
 type TrialInput = () => boolean;
-const observedInputs = new WeakMap<Store, Set<TrialInput>>();
+/** What each open capture has recorded, by key where one input is read more than once. */
+const observedInputs = new WeakMap<Store, Map<unknown, TrialInput>>();
+/** How many captures are open on any store, so that a lookup outside one pays nothing to ask. */
+let captures = 0;
 const checkedInputs = new WeakMap<Store, Map<TrialInput, boolean>>();
 
 /** Keep dependency checks local to one admission or cache validation. */
@@ -51,14 +54,16 @@ export function trialInputCurrent(store: Store, check: TrialInput): boolean {
 /** Capture external measurements read during a drop trial. */
 export function captureTrialInputs<T>(store: Store, run: () => T) {
   const previous = observedInputs.get(store);
-  const inputs = new Set<TrialInput>();
+  const inputs = new Map<unknown, TrialInput>();
   observedInputs.set(store, inputs);
+  captures++;
   try {
-    return { outcome: withTrialInputChecks(store, run), inputs: [...inputs] };
+    return { outcome: withTrialInputChecks(store, run), inputs: [...inputs.values()] };
   } finally {
+    captures--;
     if (previous) {
       observedInputs.set(store, previous);
-      for (const input of inputs) previous.add(input);
+      for (const input of inputs.values()) previous.set(input, input);
     } else observedInputs.delete(store);
   }
 }
@@ -68,23 +73,33 @@ export function trialInputsCurrent(store: Store, inputs: readonly TrialInput[]):
   if (!withTrialInputChecks(store, () => inputs.every((check) => trialInputCurrent(store, check))))
     return false;
   const observed = observedInputs.get(store);
-  if (observed) for (const input of inputs) observed.add(input);
+  if (observed) for (const input of inputs) observed.set(input, input);
   return true;
 }
 
 /** Track an external dependency of the current trial, including a stale input. */
 export function recordTrialInput(store: Store, isCurrent: TrialInput): void {
-  observedInputs.get(store)?.add(isCurrent);
+  observedInputs.get(store)?.set(isCurrent, isCurrent);
+}
+
+/** Whether what a trial reads is being recorded, for a caller about to build a check. */
+export function capturingTrialInputs(store: Store): boolean {
+  return captures > 0 && observedInputs.has(store);
+}
+
+/** {@link recordTrialInput} the first read of what `key` names. Later ones in the capture add nothing. */
+export function recordTrialInputOnce(store: Store, key: string, check: () => TrialInput): void {
+  const inputs = observedInputs.get(store);
+  if (inputs && !inputs.has(key)) inputs.set(key, check());
 }
 
 /** Read a size and track its value while a cached drop trial is being recorded. */
 export function readTrialSize<T extends Size | null | undefined>(store: Store, read: () => T): T {
   const size = read();
-  const inputs = observedInputs.get(store);
-  if (inputs) {
+  if (capturingTrialInputs(store)) {
     const w = size?.w;
     const h = size?.h;
-    inputs.add(() => {
+    recordTrialInput(store, () => {
       const current = read();
       return current == null || size == null
         ? current === size

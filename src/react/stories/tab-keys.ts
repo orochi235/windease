@@ -11,10 +11,14 @@ export function moveTab(event: KeyboardEvent<HTMLElement>, vertical = false): vo
   const from = tabs.indexOf(event.target as HTMLElement);
   if (from === -1) return;
   let to: number;
-  if (event.key === (vertical ? 'ArrowDown' : 'ArrowRight')) to = (from + 1) % tabs.length;
-  else if (event.key === (vertical ? 'ArrowUp' : 'ArrowLeft'))
-    to = (from - 1 + tabs.length) % tabs.length;
-  else if (event.key === 'Home') to = 0;
+  const forward = event.key === (vertical ? 'ArrowDown' : 'ArrowRight');
+  if (forward || event.key === (vertical ? 'ArrowUp' : 'ArrowLeft')) {
+    const reversed =
+      !vertical &&
+      tabs[tabs.length - 1]!.getBoundingClientRect().left < tabs[0]!.getBoundingClientRect().left;
+    const step = forward !== reversed ? 1 : -1;
+    to = (from + step + tabs.length) % tabs.length;
+  } else if (event.key === 'Home') to = 0;
   else if (event.key === 'End') to = tabs.length - 1;
   else return;
   event.preventDefault();
@@ -22,5 +26,5 @@ export function moveTab(event: KeyboardEvent<HTMLElement>, vertical = false): vo
   tab?.click();
   tab?.focus();
   // Focus alone leaves a tab that is partly in view where it is.
-  tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  tab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }

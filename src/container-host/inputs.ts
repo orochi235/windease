@@ -1,7 +1,12 @@
 import type { CollapseDrag } from '../collapse.js';
+import { nestedHostChanged } from '../focus/strategy-visibility.js';
 import { sameCell } from '../layout/same-cell.js';
-import { layoutRow } from '../layout-node-adapter.js';
-import type { HostPreview } from '../layout-types.js';
+import {
+  layoutRow,
+  limitsReadViewport,
+  type RecordNestedAdmission,
+} from '../layout-node-adapter.js';
+import type { HostPreview, LayoutItem } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
 import type { ScrollOffset } from '../space.js';
@@ -9,7 +14,14 @@ import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
 import { createPreviewProjection } from './outcome-preview.js';
-import { contextOf, type HostState, inputsChanged, invalidate, republish } from './state.js';
+import {
+  contextOf,
+  type HostState,
+  inputsChanged,
+  invalidate,
+  recordNestedAdmissions,
+  republish,
+} from './state.js';
 
 export function writeNatural(
   s: HostState,
@@ -22,6 +34,7 @@ export function writeNatural(
     s.natural.delete(key);
     inputsChanged(s);
     notifyNaturalSizeChange(s.store, s.parentId, key);
+    nestedHostChanged(s.store, s.parentId);
     return;
   }
   if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
@@ -29,6 +42,7 @@ export function writeNatural(
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
   inputsChanged(s);
   notifyNaturalSizeChange(s.store, s.parentId, key);
+  nestedHostChanged(s.store, s.parentId);
 }
 
 export function forgetNatural(s: HostState, key: string): void {
@@ -44,12 +58,21 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
   if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
   s.viewport = v && { ...v };
   inputsChanged(s);
+  if (limitsReadViewport(s.store.truth, s.parentId)) nestedHostChanged(s.store, s.parentId);
 }
 
-export function setScroll(s: HostState, next: { x: number; y: number }): void {
-  if (s.scroll.x === next.x && s.scroll.y === next.y) return;
-  s.scroll = { x: next.x, y: next.y } as ScrollOffset;
-  trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}`);
+export function setScroll(
+  s: HostState,
+  next: { x: number; y: number },
+  clip?: { w: number; h: number } | null,
+): void {
+  const moved = s.scroll.x !== next.x || s.scroll.y !== next.y;
+  const resized = s.clip?.w !== clip?.w || s.clip?.h !== clip?.h;
+  if (!moved && !resized) return;
+  if (moved) s.scroll = { x: next.x, y: next.y } as ScrollOffset;
+  if (resized) s.clip = clip ? { w: clip.w, h: clip.h } : null;
+  const within = clip ? ` in ${Math.round(clip.w)}×${Math.round(clip.h)}` : '';
+  trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}${within}`);
   republish(s);
 }
 
@@ -100,6 +123,7 @@ export function setPreview(s: HostState, p: HostPreview | null): void {
   };
   if (!p) {
     s.handTrials = undefined;
+    s.handTrial = undefined;
     s.shownOutcome = undefined;
   }
   invalidate(s);
@@ -130,12 +154,23 @@ export function setPointer(s: HostState, p: { x: number; y: number } | null): bo
 export function setDrag(s: HostState, drag: CollapseDrag | null): void {
   s.drag = drag;
   recollapse(s);
+  // Hosts hear of a drag one at a time, so one above may have looked before this one had it.
+  if (s.store.collapsePolicy) nestedHostChanged(s.store, s.parentId);
 }
 
-/** Which drawn preview panes the collapse policy holds, and at what extent. */
-export function collapseKey(s: HostState): string {
+/** What a row's items hold that other containers decide: the extent the collapse policy keeps a
+ *  pane at, and the size limits and resize lock its own children put on it. */
+export function rowKey(items: readonly LayoutItem[]): unknown[] {
+  return items.flatMap(({ id, collapse, lock, hints }) => {
+    const resize = lock?.resize === true;
+    if (!collapse && !resize && !hints?.minSize && !hints?.maxSize) return [];
+    return [[id, collapse?.extent, resize, hints?.minSize, hints?.maxSize]];
+  });
+}
+
+/** `rowKey` of every row the last layout drew, a preview's among them. */
+export function projectedRows(s: HostState, recordNestedAdmission?: RecordNestedAdmission): string {
   const { store, parentId } = s;
-  if (!store.collapsePolicy) return '';
   const tree = store.published;
   // Only the extents are compared, so a measurement isn't asked for.
   const ctx = { ...contextOf(s), natural: undefined };
@@ -143,11 +178,8 @@ export function collapseKey(s: HostState): string {
     view: typeof tree | NonNullable<HostState['shownOutcome']>['reader'],
     id: NodeId,
     includeChild = ctx.includeChild,
-  ) =>
-    layoutRow(view, id, { ...ctx, includeChild }).items.flatMap(({ id, collapse, lock }) =>
-      collapse || lock?.resize ? [[id, collapse?.extent, lock?.resize === true]] : [],
-    );
-  const rows = [row(tree, parentId)];
+  ) => rowKey(layoutRow(view, id, { ...ctx, includeChild }).items);
+  const rows = [rowKey(layoutRow(tree, parentId, ctx, { recordNestedAdmission }).items)];
   // Use the trial the last layout showed, including wrappers the host flattens.
   const outcome = s.shownOutcome;
   if (outcome && s.preview) {
@@ -169,6 +201,15 @@ export function collapseKey(s: HostState): string {
 /** Invalidate when the collapse policy's answers have moved since the last
  *  layout. Cheap to call often: with no policy it does nothing. */
 export function recollapse(s: HostState): void {
-  if (!s.store.collapsePolicy || s.dirty) return;
-  if (collapseKey(s) !== s.collapsed) invalidate(s);
+  if (s.store.collapsePolicy) recheck(s);
+}
+
+/** Invalidate when what other containers put on the row has moved since the last layout. */
+export function recheck(s: HostState): void {
+  if (!s.cache || s.dirty) return;
+  const laidOut = typeof s.laidOut === 'function' ? s.laidOut() : s.laidOut;
+  if (laidOut === undefined) {
+    // A preview laid out with no policy keeps no row to compare.
+    if (s.shownOutcome) invalidate(s);
+  } else if (projectedRows(s, recordNestedAdmissions(s)) !== laidOut) invalidate(s);
 }

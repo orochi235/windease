@@ -112,6 +112,7 @@ export function useStack(containerId: NodeId): StackModel {
         natural: inputs?.natural,
         includeChild: inputs?.includeChild,
         pointer: inputs?.pointer,
+        registry: inputs?.registry,
         drag: undefined,
       },
       { children: visible },
@@ -125,6 +126,7 @@ export function useStack(containerId: NodeId): StackModel {
     options,
     ...(viewport ? { container: viewport } : {}),
     ...(pointer ? { pointer } : {}),
+    ...(row.hidden.length > 0 ? { hidden: row.hidden } : {}),
   };
   const projected =
     project && row && query

@@ -350,7 +350,8 @@ Every mutation runs in one: the open `transact`, or one of its own. A raw
 - **A listener's change** is its own transaction. It commits at once, and its
   events join the end of the queue, inside a pair that is still open. So an event
   describes a change, not the current state.
-- **Loops** stop after 1,000 responses with `event-loop`.
+- **Loops** stop after 1,000 responses with `event-loop`, as do the subscribers of a
+  machine no store owns.
 
 Some code runs inside the transaction and its writes belong to it: a strategy's
 `land` and `depart`, the raise step, and controlled placement and order
@@ -576,7 +577,9 @@ Built-ins:
   page assignment.
   In flowed mode, once a prefix fits and a longer prefix is refused, the
   inner strategy must refuse every longer prefix. It may refuse short
-  prefixes before the first fit, as justified layout does.
+  prefixes before the first fit, as justified layout does. A packer's `sort`
+  can make a longer prefix fit after a shorter one was refused, so the pager
+  may stop early. Order the children directly to avoid this sort effect.
 - **`shelfStrategy`**, **`columnStrategy`**, **`skylineStrategy`** — pack items
   at their own size (`natural`, else `hints.preferredSize`) into the container's
   width, in rows, masonry columns, or the lowest free spot. They grow downward;
@@ -658,8 +661,14 @@ Supply `size` for an ordinary tab that has no usable fixed, preferred, or
 measured size. Use the stack body's dimensions to keep the same extent as a
 dragged tear.
 
-`sizeRecord` is reserved for float records with a finite `wrote` size and a
-`prior` size or `null`. A caller's existing value with another shape survives
+A `placement.size` belongs to the pane unless the hook wrote it. When `place`
+returns a `size` and `keys` lists it, `sizeRecord` keeps that size
+(`strategyPlacementSize`) and the one it replaced (`priorPlacementSize`), so
+leaving the container takes back the first and restores the second. A size the
+hook did not write stays, even when `keys` lists `size`.
+
+`sizeRecord` is reserved for float records: a finite `wrote` size with a
+`prior` size or `null`, either of the two fixed sizes above, or both. A caller's existing value with another shape survives
 floating and docking. Windease uses the reserved `__windeaseFloatSizeRecord`
 key to track the size it replaced in that case.
 

@@ -7,7 +7,16 @@ import {
   useState,
 } from 'react';
 import { affectsResizeLocked } from '../container-host/placement.js';
-import { createDragLog, type DragLog, mergeDragLog, undoDrag } from '../drag-log.js';
+import {
+  createDragLog,
+  type DragLog,
+  dragPanes,
+  dragResized,
+  dragWrites,
+  mergeDragLog,
+  startOver,
+  undoDrag,
+} from '../drag-log.js';
 import { elementFrame } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
@@ -26,14 +35,16 @@ import {
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { coordinatedSeamWriter, restorableSeam } from '../layout/seam-bury.js';
+import type { LifecycleCap } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
 import { captureContainerStrategy } from '../store/container.js';
-import type { Store } from '../store/index.js';
+import { type Store, whenTransactionSettles } from '../store/index.js';
+import { RESIZE_PLACEMENT_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
-import { resolvedStrategy } from './press-binding.js';
+import { affectedPanes, resolvedStrategy, samePane } from './press-binding.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { useGesture } from './useGesture.js';
@@ -68,7 +79,7 @@ interface ResizeParticipants {
   strategy: number | undefined;
   /** What a push past the clamp does. Unset until the seam first offers one. */
   buryAction: BuryAction | undefined;
-  affected: readonly AffectedPane[];
+  affected: ReturnType<typeof affectedPanes>;
 }
 
 interface AffordancePress extends ResizeParticipants {
@@ -78,23 +89,6 @@ interface AffordancePress extends ResizeParticipants {
   target: HTMLDivElement;
   origin?: LayoutEvent['payload']['press'];
 }
-
-export function affectedPanes(store: Store, affordance: Affordance) {
-  const ids =
-    affordance.resizeParticipants ??
-    affordance.affects ??
-    (affordance.childId !== undefined ? [affordance.childId] : []);
-  return ids.map((id) => {
-    const node = store.truth.getNode(id as NodeId);
-    return {
-      id,
-      lifecycle: node?.lifecycle,
-      state: node?.lifecycle.state,
-      parentId: node?.membership?.parentId,
-    };
-  });
-}
-type AffectedPane = ReturnType<typeof affectedPanes>[number];
 
 const alwaysInstalled = () => true;
 
@@ -122,14 +116,14 @@ interface ResizeReport {
 }
 
 function emitResize({ store, parentId, affordanceId, log, wrote }: ResizeReport): void {
-  const { resized } = log;
+  const resized = log[dragResized];
   // A pane registered again under the same id is not the one the gesture wrote.
   const here = (id: NodeId) => {
     const node = store.truth.getNode(id);
     return (
       node !== undefined &&
       node.membership?.parentId === parentId &&
-      node.lifecycle === log.panes.get(id)?.lifecycle
+      node.lifecycle === log[dragPanes].get(id)?.lifecycle
     );
   };
   const changed = [...resized].filter(here);
@@ -154,7 +148,7 @@ interface KeyMove {
 }
 
 function writeStands(log: DragLog, id: NodeId): KeyMove['stands'] {
-  const written = [...(log.panes.get(id)?.placement ?? [])].map(
+  const written = [...(log[dragPanes].get(id)?.placement ?? [])].map(
     ([key, { to }]) => [key, to] as const,
   );
   return (store) => {
@@ -164,8 +158,12 @@ function writeStands(log: DragLog, id: NodeId): KeyMove['stands'] {
 }
 
 function sameSize(a: SeamCapture, b: SeamCapture, id: NodeId): boolean {
-  const [was, now] = [a.get(id), b.get(id)];
-  return JSON.stringify([was?.size, was?.share]) === JSON.stringify([now?.size, now?.share]);
+  const was = a.get(id);
+  const now = b.get(id);
+  for (const key of RESIZE_PLACEMENT_KEYS) {
+    if (!samePlacementValue(was?.[key], now?.[key])) return false;
+  }
+  return true;
 }
 
 /** Tracks whether a write may still be waiting for the browser to paint it. */
@@ -211,7 +209,7 @@ function resizeParticipants(
       parentId === undefined ? alwaysInstalled : captureContainerStrategy(store, parentId),
     strategy: resolvedStrategy(store, parentId, registry),
     buryAction: buryActionOf(affordance),
-    affected: affectedPanes(store, affordance),
+    affected: affectedPanes(store.truth, affordance),
   };
 }
 
@@ -233,18 +231,10 @@ function samePress(
     (held.buryAction !== undefined && action !== undefined && held.buryAction !== action)
   )
     return false;
-  const live = affectedPanes(store, affordance);
+  const live = affectedPanes(store.truth, affordance);
   return (
     live.length === held.affected.length &&
-    live.every((pane, index) => {
-      const old = held.affected[index]!;
-      return (
-        pane.id === old.id &&
-        pane.lifecycle === old.lifecycle &&
-        pane.state === old.state &&
-        pane.parentId === old.parentId
-      );
-    })
+    live.every((pane, index) => samePane(held.affected[index]!, pane))
   );
 }
 
@@ -267,6 +257,8 @@ export interface AffordanceHandleProps {
   writePlacement: WritePlacement | undefined;
   childRect?: Rect | undefined;
   clipHitArea?: ((hit: Rect) => Rect) | undefined;
+  /** Whether the store still holds what this handle was rendered from. */
+  isLive: () => boolean;
 }
 
 export function AffordanceHandle({
@@ -287,6 +279,7 @@ export function AffordanceHandle({
   writePlacement,
   childRect,
   clipHitArea,
+  isLive,
 }: AffordanceHandleProps) {
   const registry = useOptionalStrategyRegistry();
   const { padX, padY, outerStyle, innerStyle } = hitArea(
@@ -298,6 +291,8 @@ export function AffordanceHandle({
   const last = useRef<ScreenPoint | null>(null);
   const edgeGrabOffset = useRef<LayoutEvent['payload']['edgeGrabOffset']>(undefined);
   const grabOffset = useRef({ x: 0, y: 0 });
+  // Only for a handle that moves its pane: a seam's grip is an offset from its line.
+  const handleGrabRatioY = useRef<number | undefined>(undefined);
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
@@ -327,7 +322,7 @@ export function AffordanceHandle({
     }
     const report = unreported.current;
     unreported.current = null;
-    if (!report || (report.log.resized.size === 0 && !report.strategyChanged)) return;
+    if (!report || (report.log[dragResized].size === 0 && !report.strategyChanged)) return;
     if (keyboardPress.current) {
       const before = reportedKeys.current;
       if (before) mergeDragLog(before.log, report.log);
@@ -341,7 +336,7 @@ export function AffordanceHandle({
   const keyboardArm = useRef<{
     store: Store;
     id: NodeId;
-    lifecycle: AffectedPane['lifecycle'];
+    lifecycle: LifecycleCap | undefined;
   } | null>(null);
   const keyboardPress = useRef<ResizeParticipants | null>(null);
   const isCurrentKeyboardArm = useCallback(
@@ -365,6 +360,8 @@ export function AffordanceHandle({
         handedOff: new Set(),
         settled: null,
       };
+      // Keys pressed before an Escape are not reported yet, and hiding restores none of them.
+      if (unreported.current) startOver(unreported.current.log);
     }
   }, [store, affordance]);
   const dispatch = useCallback(
@@ -382,7 +379,7 @@ export function AffordanceHandle({
       };
       unreported.current = report;
       const held = captured.current?.held;
-      const { writes } = report.log;
+      const writes = report.log[dragWrites];
       stepLog.current = null;
       const nested = landing.current !== 'no';
       if (!nested) landing.current = 'landing';
@@ -392,7 +389,7 @@ export function AffordanceHandle({
           dispatchAffordance(event, stepWrites, held, permits, undefined, report.log) === true;
         if (strategyChanged) report.strategyChanged = true;
         for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
-        if (report.log.writes !== writes) stepLog.current = report.log;
+        if (report.log[dragWrites] !== writes) stepLog.current = report.log;
       } finally {
         if (!nested) {
           const due = (landing.current as string) === 'report due';
@@ -454,6 +451,7 @@ export function AffordanceHandle({
         capture?.held,
       );
     },
+    settle: (done) => whenTransactionSettles(store, done),
     describe: (victim) =>
       `${accessibleName(store.published, victim)} will ${hides ? 'hide' : 'close'}. ${pointer.current ? 'Release' : 'Press Enter'} to confirm, Escape to cancel.`,
     onArm: onBuryArmChange,
@@ -690,6 +688,9 @@ export function AffordanceHandle({
               ...(grab.origin ? { press: grab.origin } : {}),
               grabOffset: grabOffset.current,
               ...(edgeGrabOffset.current ? { edgeGrabOffset: edgeGrabOffset.current } : {}),
+              ...(handleGrabRatioY.current !== undefined
+                ? { handleGrabRatioY: handleGrabRatioY.current }
+                : {}),
               ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
             },
           },
@@ -732,7 +733,7 @@ export function AffordanceHandle({
   }, []);
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (e.button > 0 || pointer.current !== null) return;
+      if (e.button > 0 || pointer.current !== null || !isLive()) return;
       const session = startPointerSession(e, {
         targetWindow: e.currentTarget.ownerDocument.defaultView,
         move: (move) => latestMove.current(move),
@@ -780,6 +781,10 @@ export function AffordanceHandle({
       edgeGrabOffset.current = anchor
         ? { x: point.x - anchor.x, y: point.y - anchor.y }
         : undefined;
+      handleGrabRatioY.current =
+        affordance.kind.startsWith('drag') && trackRect.h > 0
+          ? (point.y - trackRect.y) / trackRect.h
+          : undefined;
       grabRatio.current =
         childRect && childRect.w > 0 && childRect.h > 0
           ? { x: (point.x - childRect.x) / childRect.w, y: (point.y - childRect.y) / childRect.h }
@@ -812,6 +817,7 @@ export function AffordanceHandle({
       gesture,
       release,
       reportResize,
+      isLive,
     ],
   );
   // Unmounted mid-drag — the seam left the layout, or the host stopped
@@ -849,6 +855,8 @@ export function AffordanceHandle({
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
       if (pointer.current) return;
+      // A gesture already under way ends below, with its reason.
+      if (!keyboardPress.current && !isLive()) return;
       if (!revalidateKeyboardPress() && e.key === 'Enter') {
         e.preventDefault();
         return;
@@ -928,6 +936,7 @@ export function AffordanceHandle({
       isCurrentKeyboardArm,
       hides,
       reportResize,
+      isLive,
     ],
   );
   const onKeyUp = useCallback(

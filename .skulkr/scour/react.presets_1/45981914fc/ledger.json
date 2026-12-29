@@ -122,6 +122,54 @@
    "at": "2026-12-18T23:00:44.095Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5178755,
+   "minutes": 2.20025,
+   "at": "2026-12-26T07:57:20.823Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.51297,
+   "minutes": 2.6500333333333335,
+   "at": "2026-12-26T08:00:05.348Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5198844,
+   "minutes": 2.839933333333333,
+   "at": "2026-12-26T08:03:03.598Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.42514209999999997,
+   "minutes": 2.3635,
+   "at": "2026-12-26T08:05:36.444Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -3190,6 +3238,136 @@
      9
     ]
    }
+  },
+  {
+   "id": "D115",
+   "claim": "A Panel cannot relinquish an empty container it adopted from the store",
+   "where": "src/react/presets/panel/Panel.tsx:129 (Panel)",
+   "severity": "medium",
+   "scenario": "Mount a leaf Panel, promote it with store.ensureContainer, then pass a container prop and later remove it while it is empty. The previous ruling is implemented for initially declared containers and JSX promotions, but this adoption takes the existing-container path, which never records that JSX declared it. Removal skips the existing removeContainer call, leaving the tray able to accept children.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx"
+   ],
+   "size": "function",
+   "cause": "missing declaration tracking on adoption",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "An unattached scroll ref disables preset viewport measurement",
+   "where": "src/react/presets/layout-hooks.ts:19 (presetViewportTarget)",
+   "severity": "medium",
+   "scenario": "Keep a container Panel mounted with a scrollRef created by useRef and render the element that owns the ref only when scrolling is enabled. While that element is absent, the Panel has a sized shell but no layout viewport. The helper returns the ref object whose current is null, and useDropContainerLayout clears the viewport. The helper's documented fallback would measure the shell and keep placing children.",
+   "fix": [
+    "src/react/presets/panel/PanelShell.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/container-layout/layout.ts",
+    "src/react/container-layout/binding.ts"
+   ],
+   "size": "design",
+   "cause": "ref presence mistaken for element presence",
+   "confidence": "sure",
+   "recurs": "D111",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "A batched move can bypass a Panel's placement control",
+   "where": "src/react/presets/layout-hooks.ts:117 (usePlacementControl)",
+   "severity": "medium",
+   "scenario": "Mount a Panel with onPlacementChange and keep layout hosts for both containers. In store.transact, move the Panel to the second container and then call that ContainerHost's writePlacement to size it there. The destination host accepts the write because membership already changed in truth, but the move event that attaches the control is still queued. The sizing write mutates store placement and never calls onPlacementChange.",
+   "fix": [
+    "src/react/placement-hosts.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "placement ownership follows post-commit events",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A metadata listener that removes the node during reconcile can make the preset reconcile hints against a removed node",
+   "where": "src/react/presets/reconcile.ts:78 (usePresetReconciler)",
+   "severity": "medium",
+   "scenario": "Update the title in a mounted Panel's `meta` while it declares `hints={{ minSize: { w: 100 } }}`. A `node.metaChanged` listener unregisters the panel in response to that update. The metadata operation commits, the listener removes the node, and the same React layout effect then calls `setHints` on the missing ID and throws. If the listener registers a replacement under that ID, the old binding writes its hints onto the replacement. Reconciliation should stop once the original lifecycle is gone.",
+   "size": "function",
+   "cause": "node identity not checked across event-emitting writes",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "An undrawn moved pane overrides authored CSS order in a flow preset",
+   "where": "src/react/presets/layout-hooks.ts:45 (usePresetFlowLayout)",
+   "severity": "low",
+   "scenario": "A flex Panel uses renderImperative and gives two JSX children CSS order values, with no sort, reorder, raise, or pin declarations. Move a visible JSX-owned pane from another container into the first store slot of that Panel. The pane stays owned by its original JSX and renderImperative skips it, but its missing registry entry marks it as an imperative pane here. The apparent mixed order makes the Panel overwrite both local children's CSS order with slot indices even though its rendered children are still all JSX.",
+   "fix": [
+    "src/react/presets/panel/PanelShell.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "function",
+   "cause": "imperative detection ignores JSX ownership",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3510,7 +3688,7 @@
   "after": 28,
   "lines": 1248
  },
- "reviewAt": "cf52e7b100e48e044a5f845164578039a23e40ae",
+ "reviewAt": "b0883028f83f6a5f9bcc61a5b108c30e869a92a3",
  "drifts": [
   {
    "after": 0,
@@ -3523,6 +3701,12 @@
    "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "to": "cf52e7b100e48e044a5f845164578039a23e40ae",
    "kept": 0.969
+  },
+  {
+   "after": 10,
+   "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "to": "b0883028f83f6a5f9bcc61a5b108c30e869a92a3",
+   "kept": 0.987
   }
  ],
  "lines": 1009,
@@ -3544,6 +3728,24 @@
    "from": "c19138c84154f714a55d51daafc437b02fb4b22b",
    "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "changed": false
+  },
+  {
+   "id": "D111",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "to": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "changed": false
+  },
+  {
+   "id": "D112",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "to": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "changed": false
   }
  ],
  "fixMoves": [
@@ -3559,6 +3761,13 @@
    "after": 5,
    "from": "188568873668a371634d42716363ca360ca95314",
    "to": "c19138c84154f714a55d51daafc437b02fb4b22b",
+   "changed": true
+  },
+  {
+   "run": 360,
+   "after": 10,
+   "from": "cf52e7b100e48e044a5f845164578039a23e40ae",
+   "to": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
    "changed": true
   }
  ]

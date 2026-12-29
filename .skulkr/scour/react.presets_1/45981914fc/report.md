@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.presets_1` (9 files, 1009 lines) at th
 `45981914fc`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: D111 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.63. `skulkr scour report react.presets_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: the next defect would cost about $0.43, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.43. `skulkr ledger report react.presets_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        2 |   0 |       16 |   9 |   4 |       24.9 |    8.9 |    28.5% | $0.48 |    $0.27 |     2.1 |
 |   9 | codex  |        4 |   0 |       16 |   8 |   5 |       21.7 |    5.7 |    22.3% | $0.44 |    $0.30 |     2.1 |
 |  10 | codex  |        3 |   0 |       16 |   8 |   5 |       21.8 |    5.8 |    21.3% | $0.35 |    $0.32 |     1.6 |
+|  11 | codex  |        3 |   3 |       19 |  11 |   5 |       30.0 |   11.0 |    28.0% | $0.52 |    $0.29 |     2.2 |
+|  12 | codex  |        4 |   1 |       20 |   9 |   8 |       24.6 |    4.6 |    19.4% | $0.51 |    $0.31 |     2.7 |
+|  13 | codex  |        3 |   1 |       21 |  10 |   6 |       28.7 |    7.7 |    21.1% | $0.52 |    $0.32 |     2.8 |
+|  14 | codex  |        3 |   0 |       21 |  10 |   5 |       30.3 |    9.3 |    20.2% | $0.43 |    $0.34 |     2.4 |
 
 ## Estimates
 
@@ -33,8 +37,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        4 |        4.0 |    0.0 |     0.0% |       – |
-| all sources | Chao2     |        38 |       66 |       10.0 |   38.3 |    22.1% |       – |
+| codex       | Chao2     |         4 |        5 |        5.8 |    0.8 |     9.2% |       – |
+| all sources | Chao2     |        42 |       71 |       14.0 |   43.4 |    21.5% |       – |
 
 ## Defects
 
@@ -156,3 +160,8 @@ Each source's column counts the occasions that found the defect.
 | D112 | Panel config reconciliation uses the previous declarative strategy after an imperative strategy swap                                      | src/react/presets/panel/Panel.tsx:135 (Panel)                                             |     6 |     5 | medium   |
 | D113 | Panel focus geometry omits children the shell withholds by placement                                                                      | src/react/presets/panel/PanelShell.tsx:87 (PanelShell)                                    |     6 |     2 | medium   |
 | D114 | The rehome prop documentation says empty destinations are ignored, which does not match the code                                          | src/react/presets/props.ts:23 (CommonBindingProps)                                        |     7 |     2 | low      |
+| D115 | A Panel cannot relinquish an empty container it adopted from the store                                                                    | src/react/presets/panel/Panel.tsx:129 (Panel)                                             |    11 |     4 | medium   |
+| D116 | An unattached scroll ref disables preset viewport measurement                                                                             | src/react/presets/layout-hooks.ts:19 (presetViewportTarget)                               |    11 |     4 | medium   |
+| D117 | A batched move can bypass a Panel's placement control                                                                                     | src/react/presets/layout-hooks.ts:117 (usePlacementControl)                               |    11 |     3 | medium   |
+| D118 | A metadata listener that removes the node during reconcile can make the preset reconcile hints against a removed node                     | src/react/presets/reconcile.ts:78 (usePresetReconciler)                                   |    12 |     1 | medium   |
+| D119 | An undrawn moved pane overrides authored CSS order in a flow preset                                                                       | src/react/presets/layout-hooks.ts:45 (usePresetFlowLayout)                                |    13 |     1 | low      |

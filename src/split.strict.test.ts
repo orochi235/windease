@@ -1382,6 +1382,31 @@ describe('strict splits with rotated, collapsed, or floating panes', () => {
     ).toBe(60);
   });
 
+  it.each(['mounted', 'headless'])('keeps a measured turned pane’s slot, %s', (how) => {
+    const viewport = { w: 800, h: 400 };
+    const natural = new Map([[id('b'), { w: 120, h: 60 }]]);
+    for (const strict of [undefined, { size: { w: 60, h: 120 }, naturalSizes: natural }]) {
+      const s = seeded({ axis: 'x', fill: false, crossAlign: 'center', gap: 0 });
+      s.setHints(id('b'), { sizing: { w: 'content', h: 'content' }, turn: 90 });
+      s.patchPlacement(id('b'), { size: { w: 60 } });
+      const draw = (sizes?: ReadonlyMap<string, { w: number; h: number }>) =>
+        runStrategyForContainer(s, id('z'), viewport, stripStrategy, undefined, undefined, sizes)
+          .placements;
+      let host: ContainerHost | undefined;
+      if (how === 'mounted') {
+        host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
+        host.setViewport(viewport);
+        host.setNaturalSize(id('b'), natural.get(id('b'))!);
+      }
+      const before = draw(natural).get(id('b'));
+      expect(before).toMatchObject({ w: 60, h: 120 });
+      s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
+      const { x, y, w, h } = before!;
+      expect(draw().get(id('g'))).toMatchObject({ x, y, w, h });
+      host?.destroy();
+    }
+  });
+
   it.each([
     { aspect: 2, minWidth: 0, expected: 100 },
     { aspect: undefined, minWidth: 0, expected: 100 },

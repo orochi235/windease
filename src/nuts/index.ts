@@ -50,6 +50,7 @@ export {
   presetScenario,
   presetToStore,
   presetTree,
+  type RootPresetNode,
   styled,
   titles,
   withReorder,

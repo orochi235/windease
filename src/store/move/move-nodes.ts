@@ -18,13 +18,13 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
 } from '../options.js';
-import { departBatch, landOn } from '../participants.js';
+import { captureDeparture, departBatch, landOn } from '../participants.js';
 import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { assertMoveTarget } from './move-node.js';
 import { arrange } from './order.js';
-import { captureDeparture, type Departure, fallback, settle, showArrival } from './settle.js';
+import { captureStandings, type Departure, fallback, settle, showArrival } from './settle.js';
 import { assertMoveSource, release } from './transit.js';
 
 /** See `Store.moveNodes`. */
@@ -106,7 +106,7 @@ export function moveNodes(
     }
     const departures = new Map<NodeId, Departure>();
     for (const [p, leaving] of leavingFrom) {
-      departures.set(p, captureDeparture(c.store.truth, sourceRecords.get(p)!, leaving));
+      departures.set(p, captureStandings(c.store.truth, sourceRecords.get(p)!, leaving));
     }
     const fromIndexOf = new Map<NodeId, number>();
     for (const id of run) {
@@ -133,6 +133,7 @@ export function moveNodes(
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
     const from = [...sources].filter((p) => p !== toParentId);
+    const beforeDeparture = new Map(from.map((parent) => [parent, captureDeparture(c, parent)]));
     // While the slots they report are still the ones they held.
     if (!c.nodes.get(toParentId)?.container?.allowsPinning) {
       for (const id of crossing) releasePin(c, id);
@@ -191,6 +192,7 @@ export function moveNodes(
     departBatch(
       c,
       crossing.map((id) => ({ source: sourceRecords.get(sourceOf.get(id)!)!, id })),
+      beforeDeparture,
     );
 
     for (const node of departed.values()) node.membership!.transit.send('settle');

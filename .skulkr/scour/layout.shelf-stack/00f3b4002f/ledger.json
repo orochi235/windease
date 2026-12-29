@@ -249,6 +249,78 @@
    "at": "2026-12-18T17:56:36.999Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.423143,
+   "minutes": 2.61495,
+   "at": "2026-12-26T08:27:11.179Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4163295,
+   "minutes": 2.2101499999999996,
+   "at": "2026-12-26T08:29:26.762Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4355112,
+   "minutes": 2.246983333333333,
+   "at": "2026-12-26T08:31:43.242Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.3541915,
+   "minutes": 1.8554,
+   "at": "2026-12-26T08:33:36.781Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.38843849999999996,
+   "minutes": 1.96065,
+   "at": "2026-12-26T08:35:36.698Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.4072305,
+   "minutes": 2.102883333333333,
+   "at": "2026-12-26T08:37:44.553Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -1470,12 +1542,322 @@
      21
     ]
    }
+  },
+  {
+   "id": "D51",
+   "claim": "Shelf underreports overflow when padding exceeds a narrow viewport",
+   "where": "src/layout/shelf.ts:88 (shelfStrategy.layout)",
+   "severity": "medium",
+   "scenario": "A scrolling shelf with 24 px padding is resized to 16 px tall by an outer seam. A 40 px tall item is still placed at y=24 and ends at y=64, but the returned vertical overflow is only 40 px because the inner height was clamped to zero. The item alone extends 48 px beyond the viewport, even before accounting for trailing padding.",
+   "size": "function",
+   "cause": "inner overflow returned after translating placements",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/layout/shelf.ts"
+   ]
+  },
+  {
+   "id": "D52",
+   "claim": "Width-sorted shelf packing can cause flowed pagination to split a fitting page",
+   "where": "src/layout/shelf.ts:100 (shelfStrategy.layout)",
+   "severity": "medium",
+   "scenario": "Wrap a shelf configured with sort 'width' and overflowMode 'unplaced' in a flowed pager with a 100×100 body. Give it items of sizes 55×10, 40×70, 40×70, 10×10, and 45×10 in that order. The first two fit, but the first four leave the second 40×70 item unplaced because the first tall item shares the 55×10 item's row. The pager probes four, rejects it, and settles on two. With all five the 45×10 item sorts into the first row beside the 55×10 item, and both tall items fit in the second row. All five can fit on one page. The sorted shelf violates the documented prefix assumption the flowed pager uses.",
+   "fix": [
+    "src/layout/page/paginate.ts",
+    "src/layout/shelf.ts"
+   ],
+   "size": "design",
+   "cause": "sorted packing changes earlier rows when the prefix grows",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Stack limits drop the tab band when no tab sets a floor on that axis",
+   "where": "src/layout/stack.ts:182 (stackStrategy.limits)",
+   "severity": "medium",
+   "scenario": "A stack with a 32 px top tab band and tabs without height hints sits in a vertical strip. Its reported minimum has no height, so the outer strip can resize it below 32 px and shrink the tab band itself. The derived stack minimum is the largest tab floor plus the tab band, so a zero tab floor still leaves a 32 px minimum.",
+   "size": "line",
+   "cause": "checks the child floor before adding the tab band",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    28
+   ],
+   "sources": {
+    "codex": [
+     23,
+     28
+    ]
+   },
+   "fix": [
+    "src/layout/stack.ts"
+   ]
+  },
+  {
+   "id": "D54",
+   "claim": "Stack layout and stack limits disagree over a collapsed tab's floor",
+   "where": "src/layout/stack.ts:180 (stackStrategy.limits)",
+   "severity": "medium",
+   "scenario": "A stack holds an empty nested container whose own minSize.h is 80, with a collapse policy returning a 24 px extent for it. The stack layout ignores collapse and places this tab in the regular body, but the limits hook drops its 80 px floor entirely. An outer vertical strip can shrink the body below the tab's minimum. Even a strategy that honored the collapse extent would reserve 24 px rather than zero.",
+   "size": "line",
+   "cause": "collapsed tabs are omitted only in the limits calculation",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    28
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     28
+    ]
+   },
+   "fix": [
+    "src/layout/stack.ts"
+   ]
+  },
+  {
+   "id": "D55",
+   "claim": "Canceling a custom seam can erase an unrelated size update",
+   "where": "src/layout/seam-bury.ts:254 (restoreSeam)",
+   "severity": "medium",
+   "scenario": "Use the custom seam pattern in CustomSeam.stories.tsx, which captures the whole strip on pointer down and calls restoreSeam on cancellation. While dragging the seam between A and B, a host calls patchPlacement to resize a third pane C on the far side of the row. Escape restores C's size from the press snapshot even if the gesture never wrote C. The built-in handle uses its drag log and leaves writes it did not make alone, which the README says the custom cancellation path also does.",
+   "fix": [
+    "src/react/stories/CustomSeam.stories.tsx",
+    "README.md",
+    "src/layout/seam-bury.ts"
+   ],
+   "size": "design",
+   "cause": "cancellation restores a row snapshot without tracking gesture writes",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A newly locked, untouched workspace root can block custom seam cancellation",
+   "where": "src/layout/seam-bury.ts:261 (restoreSeam)",
+   "severity": "medium",
+   "scenario": "In a workspace with a fixed sidebar and a flexible main root, a custom horizontal seam captures both roots and drags the sidebar wider. During the drag the host locks main against resizing. Main's hints.size is unchanged, so restoring the gesture needs to write only the sidebar. restoreSeam nevertheless returns false and leaves the sidebar widened, because it checks the main root's changed lock even when it queued no restoration for that root.",
+   "size": "line",
+   "cause": "root lock check also runs on unchanged roots",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    25,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     23,
+     25,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/layout/seam-bury.ts"
+   ]
+  },
+  {
+   "id": "D57",
+   "claim": "A stale reveal handle can show a pane that moved to another container",
+   "where": "src/layout/seam-bury.ts:436 (commitReveal)",
+   "severity": "medium",
+   "scenario": "A headless host follows the README's trackReveal and commitReveal sequence. It arms a handle for a hidden pane in strip A, then the app moves the still-hidden pane into unlocked strip B before release. commitReveal reads B as the expected parent and reveals the pane there. The handle from A should no longer commit. The same gap lets the old handle reveal a replacement hidden pane that reuses the ID.",
+   "fix": [
+    "src/layout/seam-bury.ts",
+    "src/layout/strip/handles.ts",
+    "src/layout-types.ts",
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "release resolves ownership from the current target",
+   "confidence": "sure",
+   "recurs": "D33",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "A custom seam writer can restore a captured size onto a replacement pane",
+   "where": "src/layout/seam-bury.ts:268 (restoreSeam)",
+   "severity": "medium",
+   "scenario": "A host passes its placement writer to restoreSeam for a captured row containing A and B. A's controlled placement callback synchronously removes B and registers a different pane with B's ID in the same row. The restore loop already queued B's patch, so its next writer call applies the old pane's size to the new one. Recheck the captured lifecycle and parent immediately before handing each patch to the writer.",
+   "size": "function",
+   "cause": "identity checked during preflight only",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Changing an unrelated lock prevents a seam cancel from undoing a size hold",
+   "where": "src/layout/seam-bury.ts:261 (restoreSeam)",
+   "severity": "low",
+   "scenario": "A custom strip seam temporarily pins a resize-locked neighboring pane to its rendered width, as in the existing restoreSeam test for held panes. While the gesture is active, the app adds a hide lock to that pane and keeps its resize lock. The lock object changes, so cancel now refuses the entire restoration. A resize lock that was already present should still allow undoing the size hold.",
+   "size": "line",
+   "cause": "comparing the whole lock record instead of the resize permission",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A nested stack loses the size cap shared by all its tabs",
+   "where": "src/layout/stack.ts:175 (stackStrategy.limits)",
+   "severity": "medium",
+   "scenario": "Put a stack with two 240 px max-width tabs in a horizontal strip, with a tab band on top and no padding. The stack's limits report no width cap, so a strip that assigns the stack 400 px gives the active tab a 400 px body. The documented derived-limit behavior should carry the tabs' shared 240 px cap into the parent layout.",
+   "size": "function",
+   "cause": "stack derives child floors but omits child caps",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Padded shelf reports overflow even when the placed content fits",
+   "where": "src/layout/shelf.ts:88 (shelfStrategy.layout)",
+   "severity": "low",
+   "scenario": "Lay out one 100×90 item in a 120×100 shelf with padding 10 and default scroll mode. The inner pass reports 10px of vertical overflow against its 80px height. The outer pass moves the item to y=10, where its bottom is exactly 100, but forwards the 10px overflow. The public result describes overflow of the placed content and should omit it when the placed rect fits.",
+   "size": "function",
+   "cause": "inner overflow reused after translating placements",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A frozen pane hides a seam as soon as it overlaps one edge of it",
+   "where": "src/layout/sticky.ts:157 (clipUnderBands)",
+   "severity": "low",
+   "scenario": "In a scrolling horizontal strip, a 4 px wide non-sticky resize seam occupies x=198 through x=202. A full-height frozen pane ends at x=199 after scrolling. The 3 px to the right of the pane are still exposed, but the overlap test treats the pane as covering the full seam width and the helper returns a zero-height handle. The exposed part should remain available for pointer resizing until the pane actually covers it.",
+   "size": "function",
+   "cause": "cross-axis intersection treated as full-width occlusion",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "A controlled seam cancel can restore a captured size onto a pane that another placement owner just moved during the restore",
+   "where": "src/layout/seam-bury.ts:268 (restoreSeam)",
+   "severity": "medium",
+   "scenario": "A custom seam host captures a strip, resizes A and B, and calls restoreSeam with a synchronous placement writer. A's placement owner moves B to another strip during A's restoration. A writer that calls store.patchPlacement then restores B's old size in its new strip. restoreSeam promises to leave a moved pane alone. Placement owners may mutate the store inside the transaction, so the preflight check does not cover this sequence.",
+   "fix": [
+    "src/layout/seam-bury.ts"
+   ],
+   "size": "function",
+   "cause": "pane identity and membership checked before invoking writers",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 768,
- "reviewAt": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+ "reviewAt": "f4427c79bec291ed197c693fd775de05880ed5c9",
  "fixMoves": [
   {
    "run": 31,
@@ -1524,6 +1906,13 @@
    "after": 15,
    "from": "383f94f39678933929e2691019dedce61472e220",
    "to": "b427c2b48ed6f4fbcec8a8d9bf744460c2e5bfd3",
+   "changed": true
+  },
+  {
+   "run": 317,
+   "after": 22,
+   "from": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+   "to": "a4a67a3ca8052f0c9a5650ddd1df7744b0ce6509",
    "changed": true
   }
  ],
@@ -1581,6 +1970,15 @@
    "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
    "changed": false
+  },
+  {
+   "id": "D41",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "a4a67a3ca8052f0c9a5650ddd1df7744b0ce6509",
+   "to": "640284e56dc71acb1db59ee837c6866eac84424a",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1602,6 +2000,12 @@
    "from": "b7e5d39a424923a8ff1e5b4918751117334ed253",
    "to": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
    "kept": 0.994
+  },
+  {
+   "after": 22,
+   "from": "640284e56dc71acb1db59ee837c6866eac84424a",
+   "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "kept": 0.884
   }
  ]
 }

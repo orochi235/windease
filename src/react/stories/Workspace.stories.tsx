@@ -282,6 +282,53 @@ export const ASizedRootLeftAlone: Story = () => {
   );
 };
 
+const STACKED_SEAMS: WorkspaceSeam[] = [SIDE, DOCK].map((before) => ({
+  before,
+  after: MAIN,
+  axis: 'x',
+  overshoot: 'hide',
+}));
+
+/**
+ * Two sidebars stacked beside one main area. Hide both and the main area's edge
+ * is split between their handles, so each can be dragged back by itself.
+ */
+export const TwoHiddenRootsOnOneEdge: Story = () => {
+  const store = useMemo(() => {
+    const s = makeStore();
+    s.setHints(DOCK, { minSize: { w: 120, h: 0 }, maxSize: { w: 360, h: 0 } });
+    return s;
+  }, []);
+  const root = (id: NodeId, className: string) => (
+    <WorkspaceRoot id={id} className={className}>
+      <Container parentId={id} chrome={CHROME} className="ws-zone" />
+    </WorkspaceRoot>
+  );
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <DragProvider>
+          <div className="ws-controls">
+            <Toggle store={store} id={SIDE} label="upper sidebar" />
+            <Toggle store={store} id={DOCK} label="lower sidebar" />
+          </div>
+          <Workspace className="ws-shell ws-row" seams={STACKED_SEAMS}>
+            <div className="ws-stack">
+              {root(SIDE, 'ws-stacked')}
+              {root(DOCK, 'ws-stacked')}
+            </div>
+            {root(MAIN, 'ws-main')}
+          </Workspace>
+          <p className="ws-prose">
+            Hide both sidebars, then drag either half of the main area's left edge to bring back the
+            one it belongs to.
+          </p>
+        </DragProvider>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
 const HOME = asNodeId('wz-main');
 
 function zoneNode(id: NodeId, title: string) {

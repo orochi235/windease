@@ -455,6 +455,66 @@
    "at": "2026-12-18T21:35:27.022Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.6929581,
+   "minutes": 4.398516666666667,
+   "at": "2026-12-26T06:41:32.529Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 12
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.4863406,
+   "minutes": 3.0246833333333334,
+   "at": "2026-12-26T06:44:40.228Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.45993510000000004,
+   "minutes": 2.59795,
+   "at": "2026-12-26T06:47:24.356Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.5505867,
+   "minutes": 3.3584500000000004,
+   "at": "2026-12-26T06:50:52.029Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.4744966,
+   "minutes": 2.9105166666666666,
+   "at": "2026-12-26T06:53:55.306Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
   }
  ],
  "defects": [
@@ -3714,11 +3774,13 @@
    "recurs": "D121",
    "firstOccasion": 35,
    "sightings": [
-    35
+    35,
+    42
    ],
    "sources": {
     "codex": [
-     35
+     35,
+     42
     ]
    }
   },
@@ -4065,12 +4127,621 @@
      40
     ]
    }
+  },
+  {
+   "id": "D157",
+   "claim": "A workspace without a focus binding can end the reveal handoff on another store's pane",
+   "where": "src/react/reveal-focus.ts:243 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "A revealed workspace root contains an embedded Provider whose visible pane uses the same ID as a pane in the workspace's store. If the embedded pane comes first in DOM order while the workspace's own wrapper is loading, the raw selector accepts the embedded pane as evidence that the target mounted. The handoff focuses the ID in the outer store and stops waiting before its actual wrapper mounts.",
+   "fix": [
+    "src/react/reveal-focus.ts"
+   ],
+   "size": "function",
+   "cause": "unbound wrapper lookup omits the renderer ownership check",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    42,
+    43,
+    44
+   ],
+   "sources": {
+    "codex": [
+     41,
+     42,
+     43,
+     44
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "Computed-style tracking keeps watching the old ancestor after a slot reassignment",
+   "where": "src/react/stylesheet-watch.ts:103 (watchComputedStyle)",
+   "severity": "low",
+   "scenario": "A zoomed Zone's host frame is reassigned from one named slot to another in the same custom element. Its DOM element stays mounted. The attribute observer is attached only to the original composed ancestors, so a later class change on the new slot's frame can change the Zone's computed margins without causing a footprint refresh when the observed box sizes stay fixed.",
+   "fix": [
+    "src/react/stylesheet-watch.ts"
+   ],
+   "size": "function",
+   "cause": "composed ancestry is captured once",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    43,
+    45
+   ],
+   "sources": {
+    "codex": [
+     41,
+     43,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "A workspace handoff assumes its fallback still has DOM focus after the fallback has been hidden",
+   "where": "src/react/reveal-focus.ts:250 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "In a workspace without a focus binding, keyboard-reveal a root whose pane is loading. Its root wrapper takes provisional focus, then a loading class temporarily hides that same wrapper and the browser drops focus to the body. The wrapper becomes visible again with the pane before expiry. The handoff focuses the store node but skips moving the DOM caret because the fallback element still exists.",
+   "fix": [
+    "src/react/reveal-focus.ts"
+   ],
+   "size": "function",
+   "cause": "fallback existence is used as proof of caret ownership",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    45
+   ],
+   "sources": {
+    "codex": [
+     41,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "A scrollbar with no remaining client area is treated as visible clip space",
+   "where": "src/react/workspace-measure.ts:206 (measure)",
+   "severity": "low",
+   "scenario": "A nested overflow frame is reduced to a short strip while a non-overlay horizontal scrollbar occupies all of its inner height. The root's border box still has height and `clientHeight` is zero, but the fallback substitutes the frame's border-adjusted height, including the scrollbar. A seam can be drawn and receive input where the frame shows no root content.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "a valid zero client size is confused with unavailable metrics",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "A clip-path can leave an operable seam in a fully clipped region",
+   "where": "src/react/workspace-measure.ts:247 (measure)",
+   "severity": "medium",
+   "scenario": "A host applies a triangular `polygon()` clip to an intermediate frame holding both roots. Put the seam near the far right of the triangle's bounding box and the adjacent roots in the bottom half, where the taper removes both edges. The measured clip is still the entire bounding rectangle, so the separator and hit target remain operable over the clipped-out roots.",
+   "fix": [
+    "src/react/workspace-measure.ts",
+    "src/react/workspace-clip-path.ts",
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "clip-path bounds are treated as the visible region",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D162",
+   "claim": "A snapshot restored from a registration listener can orphan the new preset node",
+   "where": "src/react/useNodeBinding.ts:363 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "A one-shot `node.registered` listener snapshots the newly mounted preset and restores the snapshot into the same store before `registerNode` returns. The restore callback still sees no mounted owner. After the call returns, the binding records the original lifecycle, declines to claim the restored node, and skips removing it on JSX unmount.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "function",
+   "cause": "ownership becomes visible only after synchronous registration event delivery",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "A zoomed scroll footprint disables unrelated transitions until zoom is reset",
+   "where": "src/react/zoomed-footprint.ts:213 (Footprint.holdTransitions)",
+   "severity": "medium",
+   "scenario": "A scroll-bound Zone has `transition: all 150ms ease` to animate hover color. Zoom out and hover the Zone. The footprint's important inline transition property is now `transform` and stays in force for the entire zoom, so the color snaps even after measurement settles.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "function",
+   "cause": "global transition suppression persists past measurement",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    42,
+    43,
+    44,
+    45
+   ],
+   "sources": {
+    "codex": [
+     41,
+     42,
+     43,
+     44,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "Correcting flex height can discard an unchanged flex width",
+   "where": "src/react/zoomed-footprint.ts:197 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "A scroll-bound Zone is a stretched item in a horizontal flex row and has `width: 100px; flex: 0 0 200px`. Zooming out adjusts the bottom margin and changes the stretched height while width is still 200px. The footprint freezes only height and then sets flex basis to auto, making the layout width 100px and moving the adjacent item.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "function",
+   "cause": "flex basis is overwritten after deciding which dimensions to preserve",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "Releasing a zoom footprint can overwrite a newly authored margin",
+   "where": "src/react/zoomed-footprint.ts:55 (StyleOverlay.strip)",
+   "severity": "medium",
+   "scenario": "A Zone starts with inline `margin: var(--zone-gap)`. While it is zoomed out, React adds an explicit `marginLeft` and the zoom is reset in the same commit. An unchanged footprint longhand still has the original shorthand in its restoration entry. Reapplying that shorthand overwrites the new left margin even though the left overlay itself detects React's update and leaves it alone.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "function",
+   "cause": "shorthand restoration overwrites independently changed longhands",
+   "confidence": "likely",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "An asynchronously revealed pane can become eligible without waking the focus handoff",
+   "where": "src/react/reveal-focus.ts:21 (ELIGIBILITY)",
+   "severity": "medium",
+   "scenario": "A revealed pane is mounted with a wrapper hidden by a rule such as `[data-loading=\"true\"] { visibility: hidden }`. The load completes and React changes only `data-loading` on the wrapper. The handoff never retries and expires, leaving focus on the fallback or body even though the pane became eligible within the deadline.",
+   "fix": [
+    "src/react/reveal-focus.ts"
+   ],
+   "size": "line",
+   "cause": "attribute allowlist excludes attributes used by host visibility rules",
+   "confidence": "sure",
+   "recurs": "D145",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    44
+   ],
+   "sources": {
+    "codex": [
+     41,
+     44
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "A reflected clip frame uses the wrong border edge under a common rotation",
+   "where": "src/react/workspace-measure.ts:169 (measure)",
+   "severity": "medium",
+   "scenario": "Put a workspace inside a 90-degree rotated host and apply `scaleX(-1)` to an internal overflow frame with a wide left border. In workspace coordinates the frame is reflected but axis-aligned. Both screen-space scales are reported positive for the rotation, so the clip insets the unreflected left edge. The seam can disappear at an exposed edge or extend into the clipped part.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "reflection signs come from screen-space scales instead of the relative transform",
+   "confidence": "sure",
+   "recurs": "D156",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "Overflow clipping of the workspace ignores its overflow clip margin",
+   "where": "src/react/workspace-measure.ts:300 (measure)",
+   "severity": "low",
+   "scenario": "Give the workspace `overflow: clip; overflow-clip-margin: 20px` and lay out two roots whose seam is 10px beyond the workspace's content edge. The roots can still paint there, but their measured rectangles and seam clip are cut back to the content box. The user loses the separator while both sides are still visible.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "the workspace is clipped to its budget instead of its resolved overflow edge",
+   "confidence": "sure",
+   "recurs": "D144",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "Reveal can stop watching shadow trees that still contain its target search",
+   "where": "src/react/reveal-focus.ts:170 (revealAndFocus)",
+   "severity": "low",
+   "scenario": "A workspace under a FocusBinding reveals a root and first gives its wrapper the caret. A descendant pane mounts in an existing open shadow tree elsewhere under that same binding, for example a pane rendered via a portal. The bound wrapper lookup searches the whole binding, but after the fallback exists the shadow-tree watch is narrowed to the fallback. The mount emits no mutation in the watched document light tree, so if store registration already happened the handoff expires even though the wrapper is now visible.",
+   "size": "function",
+   "cause": "observation scope narrower than lookup scope",
+   "confidence": "likely",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "A reveal misses visibility changes driven by attributes on neighboring elements",
+   "where": "src/react/reveal-focus.ts:186 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "A strip's revealed pane is initially hidden by host CSS such as `.loading + .strip [data-node=\"pane\"] { visibility: hidden }`, with the loading marker outside the strip and no FocusBinding. The host removes the marker's loading class in place. The marker is neither an ancestor nor a descendant of the tracked strip, no child list or stylesheet changes, and the caret handoff can expire with the pane visible.",
+   "size": "function",
+   "cause": "document watch omits selector-relevant attributes outside the scope",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43
+   ],
+   "sources": {
+    "codex": [
+     42,
+     43
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "A keyed replacement can throw a duplicate-ID error while the old preset is leaving",
+   "where": "src/react/useNodeBinding.ts:555 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Replace a keyed Zone with a fresh Zone using the same node ID. The old Zone has a valid rehome target and a separately mounted Panel attached to it via explicit parentId, so rehomeWaitsForDeletion postpones teardown to a microtask. The replacement finds the departing owner and waits, but its layout effect runs before that microtask and throws the duplicate-ID error. It should register after the departing owner clears the slot.",
+   "size": "design",
+   "cause": "owner wait treats deferred teardown as a live duplicate",
+   "confidence": "sure",
+   "recurs": "D32",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43,
+    44,
+    45
+   ],
+   "sources": {
+    "codex": [
+     42,
+     43,
+     44,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "Repeated transition prop changes accumulate saved declarations while zoomed out",
+   "where": "src/react/zoomed-footprint.ts:220 (Footprint.holdTransitions)",
+   "severity": "low",
+   "scenario": "While a scroll-bound Container remains zoomed out, the host repeatedly sets its inline transitionProperty to lists that include width, for example toggling between width plus opacity and width plus color on interaction. React replaces the override, and each settle pushes a new saved declaration into the transitions overlay. Unlike the margin overlay, that stack is only drained when the footprint is released, so a long-lived zoomed view retains every overwritten value.",
+   "size": "function",
+   "cause": "superseded transition overlay entries retained until release",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    44
+   ],
+   "sources": {
+    "codex": [
+     42,
+     44
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "A zoomed footprint can miss inline size changes to siblings behind its display-contents wrapper",
+   "where": "src/react/zoomed-footprint.ts:223 (Footprint.watch)",
+   "severity": "low",
+   "scenario": "A zoomed Container sits in a flex row. A sibling sits behind its own display:contents wrapper and its real flex box changes size without resizing that wrapper or the row. The direct child ResizeObserver observes the boxless wrapper. If the footprint previously fixed the Container's width and flex basis, the Container also does not resize, so its saved share of the row stays stale.",
+   "size": "function",
+   "cause": "observes DOM children instead of layout siblings",
+   "confidence": "likely",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "A stylesheet link's title can change eligibility without notifying workspace or reveal",
+   "where": "src/react/stylesheet-watch.ts:3 (watchStylesheets)",
+   "severity": "low",
+   "scenario": "A host adds a title to a loaded persistent stylesheet link to turn it into a named sheet that is outside the selected stylesheet set. The sheet's applicability changes without a new load, but the watcher excludes title mutations. A clip or focus visibility rule from the sheet can change with no other observed change.",
+   "size": "line",
+   "cause": "incomplete stylesheet attribute filter",
+   "confidence": "likely",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "Rotating a circular clip can leave a workspace seam active outside the circle's bounds",
+   "where": "src/react/workspace-measure.ts:248 (measure)",
+   "severity": "medium",
+   "scenario": "A root or intervening frame has a circular clip and is rotated 45 degrees relative to the workspace. The measurement projects the corners of the circle's enclosing square, producing bounds about 41 percent wider and taller than the circle on each axis. A seam can extend into the extra region even though the root is clipped away there.",
+   "size": "design",
+   "cause": "transforms shape bounding box instead of bounding transformed shape",
+   "confidence": "sure",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43
+   ],
+   "sources": {
+    "codex": [
+     42,
+     43
+    ]
+   },
+   "fix": [
+    "src/react/workspace-clip-path.ts"
+   ]
+  },
+  {
+   "id": "D176",
+   "claim": "A pin listener can make a preset apply visibility to a replacement node",
+   "where": "src/react/useNodeBinding.ts:568 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "A mounted Panel changes to pinned with hidden set to false. Its node.pinnedChanged listener unregisters the panel and registers a hidden replacement at the same ID. The pin operation delivers the listener before returning, then the old binding runs lifecycleFor on the replacement ID and shows that replacement. The old binding should stop once the registered lifecycle changes.",
+   "size": "function",
+   "cause": "ownership checked before pin but not after its committed events",
+   "confidence": "sure",
+   "recurs": "D127",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A slanted overflow clip is ignored for workspace seams",
+   "where": "src/react/workspace-measure.ts:269 (measure)",
+   "severity": "medium",
+   "scenario": "Place a workspace root inside a frame rotated 30 degrees with `overflow-x: clip; overflow-y: visible`. The frame clips the root to a diagonal strip, but with only one axis clipped the code clears both clip flags. The workspace seam and its click target can remain over an area where the root is clipped away.",
+   "size": "design",
+   "cause": "projecting only axis-aligned overflow constraints",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "Zooming out shifts a container in a reversed flex row",
+   "where": "src/react/zoomed-footprint.ts:189 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "A horizontal scroller is an 800px-wide `display: flex; flex-direction: row-reverse` parent with an 800px container at its start. At scale 0.5 with zero translation the footprint adds a -400px right margin. In this row the right margin is on the starting edge, so the container moves 400px right before it is scaled about its top-left corner. The content pans right even though the view changed only scale.",
+   "size": "function",
+   "cause": "a physical right margin can be the flex main-start margin",
+   "confidence": "likely",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "Sibling-driven CSS changes leave a fitted pane's footprint stale",
+   "where": "src/react/stylesheet-watch.ts:96 (watchComputedStyle)",
+   "severity": "medium",
+   "scenario": "Give a fitted pane in a fixed-size flex row a different margin through an adjacent sibling's class. Toggle that class without changing either sibling's border-box size or the row's size. The observer sees neither an ancestor attribute change nor a stylesheet change, so the inline footprint keeps overriding the pane's new margin.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "design",
+   "cause": "computed-style invalidation misses sibling attributes",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    45
+   ],
+   "sources": {
+    "codex": [
+     44,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "A workspace seam stays interactive outside a rounded clipping shape",
+   "where": "src/react/workspace-measure.ts:315 (measure)",
+   "severity": "medium",
+   "scenario": "In a 400px by 300px frame containing two adjacent workspace roots, set clip-path to circle(100px at 200px 150px) and put the seam at x=280. The circle exposes the seam only around y=90 through 210, but the separately rendered handle and its hit area extend from y=50 through 250 because the code intersects the circle's bounding rectangle.",
+   "fix": [
+    "src/react/workspace-clip-path.ts",
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "rectangular clip bounds discard the shape at the seam",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "A workspace seam ignores an SVG clip-path reference",
+   "where": "src/react/workspace-clip-path.ts:123 (clipPathBounds)",
+   "severity": "low",
+   "scenario": "Clip a frame around both workspace roots to its top 90px using clip-path: url(#frame-clip) and an inline SVG clipPath with a rectangle. The roots are visibly clipped, but their workspace seam outside the frame remains drawn and draggable at full height because the URL is discarded and no shape reaches measurement.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "design",
+   "cause": "clip-path URL references have no geometry resolver",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    45
+   ],
+   "sources": {
+    "codex": [
+     44,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "Keyboard reveal expires while waiting for a CSS visibility transition",
+   "where": "src/react/reveal-focus.ts:174 (track)",
+   "severity": "medium",
+   "scenario": "Keep a newly revealed pane mounted at its final size and use a class change with a short transition delay on visibility to show it. The class mutation retries while visibility is still hidden. When the delay elapses, the pane becomes visible without a further mutation or resize, so the focus handoff expires.",
+   "size": "function",
+   "cause": "focus handoff does not observe CSS transition progress or completion",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "A shared rotation introduces a spurious workspace resize multiplier",
+   "where": "src/react/workspace-measure.ts:295 (measure)",
+   "severity": "medium",
+   "scenario": "Put a 200 × 400 root in a 600 × 400 workspace rotated 90 degrees, with no additional transform on the root. Both boxes are unscaled relative to each other, but the measured X gains are 400/200 and 400/600 from their screen bounding boxes. A horizontal seam size is divided by 3 when WorkspaceRoot writes its width, instead of applying the workspace-relative width directly.",
+   "size": "function",
+   "cause": "screen-aligned bounding-box ratios are compared across rotated boxes",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "3397311e11d6506f8b47b818a435b2a6a08245bc",
+ "reviewAt": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
  "fixMoves": [
   {
    "run": 15,
@@ -4182,6 +4853,13 @@
    "after": 40,
    "from": "93feb0c8fe66c970eaec3330e773e0140b7363db",
    "to": "3397311e11d6506f8b47b818a435b2a6a08245bc",
+   "changed": true
+  },
+  {
+   "run": 360,
+   "after": 40,
+   "from": "3397311e11d6506f8b47b818a435b2a6a08245bc",
+   "to": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
    "changed": true
   }
  ],
@@ -4335,6 +5013,12 @@
    "to": "93feb0c8fe66c970eaec3330e773e0140b7363db",
    "kept": 0.78,
    "gained": 3
+  },
+  {
+   "after": 40,
+   "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "to": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
+   "kept": 0.988
   }
  ]
 }

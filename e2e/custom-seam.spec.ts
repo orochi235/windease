@@ -331,3 +331,103 @@ test('a primary drag replaces the keyboard gesture while a secondary press does 
   await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBeGreaterThan(before);
   await expect(handle).not.toHaveAttribute('data-grip-active', '');
 });
+
+test('canceling a grip preserves the width another grip wrote', async ({ page }) => {
+  await openStory(page, STORY);
+  const files = page.locator('[data-node="cs-files"]');
+  const editor = page.locator('[data-node="cs-editor"]');
+  const before = (await settledBox(files)).w;
+  const start = centerOf(await settledBox(grip(page, 'files')));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 30, start.y);
+  await expect.poll(async () => (await settledBox(files)).w).toBeCloseTo(before + 30, 0);
+  await grip(page, 'editor').press('ArrowRight');
+  const kept = (await settledBox(editor)).w;
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect.poll(async () => (await settledBox(files)).w).toBeCloseTo(before, 0);
+  await expect.poll(async () => (await settledBox(editor)).w).toBeCloseTo(kept, 0);
+});
+
+test('custom seam reports release and keys, and stays silent on restored cancellation', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const report = page.getByTestId('cs-resize-report');
+  const handle = grip(page, 'files');
+  const start = centerOf(await settledBox(handle));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 30, start.y);
+  await expect(report).toHaveText('0');
+  await page.mouse.up();
+  await expect(report).toHaveText(/^1/);
+  await handle.press('ArrowRight');
+  await expect(report).toHaveText(/^2/);
+  await handle.press('Home');
+  await expect(report).toHaveText(/^3/);
+  const next = centerOf(await settledBox(handle));
+  await page.mouse.move(next.x, next.y);
+  await page.mouse.down();
+  await page.mouse.move(next.x + 20, next.y);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(report).toHaveText(/^3/);
+});
+
+test('a custom seam samples travel at half scale', async ({ page }) => {
+  await openStory(page, STORY);
+  await page.locator('.cs-seam-frame').evaluate((el) => {
+    el.style.transform = 'scale(0.5)';
+    el.style.transformOrigin = 'top left';
+  });
+  const handle = grip(page, 'files');
+  const from = centerOf(await settledBox(handle));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y);
+  await expect.poll(async () => centerOf(await settledBox(handle)).x).toBeCloseTo(from.x + 40, 0);
+  await page.mouse.move(from.x + 95, from.y);
+  await expect(handle).toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
+test('a held custom seam tracks the pointer after a horizontal scroll', async ({ page }) => {
+  await openStory(page, STORY);
+  const frame = page.locator('.cs-seam-frame');
+  await frame.evaluate((el) => {
+    el.style.width = '550px';
+    el.style.overflowX = 'auto';
+  });
+  const handle = grip(page, 'files');
+  const from = centerOf(await settledBox(handle));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await frame.evaluate((el) => {
+    el.scrollLeft = 70;
+  });
+  await page.mouse.move(from.x + 10, from.y);
+  await expect.poll(async () => centerOf(await settledBox(handle)).x).toBeCloseTo(from.x + 10, 0);
+  await page.mouse.up();
+});
+
+test('a held grip reports its surviving resize when another grip removes the seam', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const first = grip(page, 'files');
+  const from = centerOf(await settledBox(first));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y);
+  const other = grip(page, 'editor');
+  await other.focus();
+  for (let step = 0; step < 24; step++) await page.keyboard.press('ArrowLeft');
+  await expect(other).toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('Enter');
+  await expect(readout(page)).toHaveText('Files, Terminal');
+  await expect(page.getByTestId('cs-resize-report')).toContainText('Files');
+  await page.mouse.up();
+});

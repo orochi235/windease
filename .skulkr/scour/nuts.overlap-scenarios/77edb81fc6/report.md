@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.overlap-scenarios` (16 files, 961 lines
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.16. `skulkr scour report nuts.overlap-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D22 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.37. `skulkr ledger report nuts.overlap-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        5 |   2 |       16 |  13 |   3 |       34.8 |   18.8 |    55.6% | $0.27 |    $0.06 |     3.3 |
 |   4 | codex  |        3 |   1 |       17 |  14 |   1 |       51.1 |   34.1 |    60.7% | $0.27 |    $0.07 |     4.6 |
 |   5 | codex  |        3 |   1 |       18 |  14 |   2 |       57.2 |   39.2 |    52.3% | $0.24 |    $0.08 |     4.0 |
+|   6 | codex  |        2 |   2 |       20 |  16 |   2 |       73.3 |   53.3 |    56.4% | $0.39 |    $0.09 |     2.0 |
+|   7 | codex  |        1 |   0 |       20 |  15 |   3 |       52.1 |   32.1 |    50.2% | $0.34 |    $0.11 |     1.6 |
+|   8 | codex  |        3 |   2 |       22 |  17 |   2 |       85.2 |   63.2 |    53.1% | $0.35 |    $0.11 |     1.4 |
+|   9 | codex  |        3 |   0 |       22 |  15 |   4 |       47.0 |   25.0 |    41.4% | $0.35 |    $0.13 |     1.6 |
+|  10 | codex  |        2 |   1 |       23 |  16 |   4 |       51.8 |   28.8 |    42.1% | $0.30 |    $0.14 |     1.2 |
+|  11 | codex  |        1 |   0 |       23 |  16 |   4 |       52.1 |   29.1 |    41.2% | $0.31 |    $0.15 |     2.2 |
 
 ## Estimates
 
@@ -28,8 +34,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |        7 |        8.7 |    1.7 |    14.8% |       – |
-| all sources | Chao2     |         8 |       20 |        5.0 |    3.1 |    10.1% |       – |
+| codex       | Chao2     |         6 |        5 |        5.8 |    0.8 |    11.9% |       – |
+| all sources | Chao2     |        14 |       25 |       11.0 |    4.2 |    11.8% |       – |
 
 ## Defects
 
@@ -57,3 +63,8 @@ Each source's column counts the occasions that found the defect.
 | D18 | The FancyZones preset seeds both draggable windows in the same corner                                           | src/nuts/overlap-scenarios/presets/fancyzones.ts:54 (FANCYZONES)             |     3 |     2 | low      |
 | D19 | The FancyZones preset omits the wider center column of its priority grid                                        | src/nuts/overlap-scenarios/presets/fancyzones.ts:40 (FANCYZONES)             |     4 |     1 | low      |
 | D20 | The FancyZones preset shows three window controls that start a window drag instead of acting as controls        | src/nuts/overlap-scenarios/presets/fancyzones.ts:23 (WIN11_ZONES_CSS)        |     5 |     1 | low      |
+| D21 | Fitted desktop presets let a drag strand windows offscreen                                                      | src/nuts/overlap-scenarios/presets/macos9.ts:57 (MACOS9_WINDOWSHADE)         |     6 |     2 | medium   |
+| D22 | An ordinary window can cover the entire twm icon manager                                                        | src/nuts/overlap-scenarios/presets/twm.ts:45 (TWM_ICON_MANAGER)              |     6 |     6 | medium   |
+| D23 | Raising the recovered Xcode window covers every other window on the laptop                                      | src/nuts/overlap-scenarios/presets/macos-unplugged.ts:36 (UNPLUGGED_MONITOR) |     8 |     2 | medium   |
+| D24 | The zero-size floating fixture exercises only one corner                                                        | src/nuts/overlap-scenarios/pathological.ts:67 (FLOATING_PATHOLOGY)           |     8 |     1 | low      |
+| D25 | Dragging one Explorer window shifts untouched windows in the XP cascade                                         | src/nuts/overlap-scenarios/presets/xp-cascade.ts:45 (CASCADE_200)            |    10 |     1 | medium   |

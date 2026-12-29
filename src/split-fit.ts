@@ -44,19 +44,19 @@ export function wrapperSlotNaturalSize(
 }
 
 /** The sizing hints that describe a replacement's outer slot. Its limits are not among them: a
- *  container takes those from the panes inside it. `slotSize` lays the slot out where nothing
- *  passed its size. */
+ *  container takes those from the panes inside it. `slot` is what the parent's row knows, for
+ *  what `strict` leaves out: the pane's own measurement, and the slot laid out. */
 export function replacementSizingHints(
   store: Store,
   node: Node | undefined,
   strict?: SplitStrict,
-  slotSize?: () => Size | undefined,
+  slot?: { natural: Size | undefined; size: () => Size | undefined },
 ): NodeHints | undefined {
   const { preferredSize, minSize, aspect, sizing } = node?.hints ?? {};
   const strip = rowOf(store, node);
   const declaredTurn = node?.hints?.turn;
   const turn = strip && Number.isFinite(declaredTurn) ? declaredTurn : undefined;
-  const measured = node && strict?.naturalSizes?.get(node.id);
+  const measured = node && (strict?.naturalSizes?.get(node.id) ?? slot?.natural);
   const outerMin = strict?.minSize ? floorOf(minSize, strict.minSize) : minSize;
   const outerPreferred =
     node && turn !== undefined && measured
@@ -91,7 +91,7 @@ export function replacementSizingHints(
         id: node.id,
         ...(node.membership && { parentId: node.membership.parentId }),
       }) !== null;
-    const drawn = reshaped ? undefined : (strict?.size ?? slotSize?.())?.[key];
+    const drawn = reshaped ? undefined : (strict?.size ?? slot?.size())?.[key];
     const asked = () => {
       const fixed = explicitAxis(
         { id: node.id, placement: node.membership?.placement ?? {} },

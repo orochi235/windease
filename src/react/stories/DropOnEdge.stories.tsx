@@ -18,7 +18,6 @@ import './drop-on-edge.css';
 const STRATEGIES = { strip: stripStrategy as never };
 
 const ROOT = asNodeId('workbench');
-const VIEWPORT = { w: 660, h: 300 };
 /** The strip a split creates. `resizable` is strip's own default, so the new
  *  seam drags without asking; `gap` just makes the seam visible. */
 const SPLIT_CONFIG = { gap: 6 };
@@ -138,7 +137,6 @@ export const SplitOnDrop: Story = () => {
             <Container
               parentId={ROOT}
               chrome={chrome}
-              viewport={VIEWPORT}
               splitOnDrop
               splitPreview={mode}
               affordances

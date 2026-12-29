@@ -26,9 +26,26 @@ export function paintDepthsFor(
   return new Map(paintOrderFor(order, rankOf).map((id, depth) => [id, depth]));
 }
 
-/** The strategy depth a control paints at. */
+/** The pane a control must paint beside. Shared seam and reveal handles use their own layer. */
+export function childAffordanceOwner(affordance: Affordance): NodeId | undefined {
+  const id = affordance.childId as NodeId | undefined;
+  return !affordance.reveal && affordance.affects?.some((affected) => affected !== id) !== true
+    ? id
+    : undefined;
+}
+
+/** Whether a control paints at the depth of the one pane it belongs to. */
+export function paintsWithOwner(affordance: Affordance): boolean {
+  return !affordance.sharedPaint && childAffordanceOwner(affordance) !== undefined;
+}
+
+/** The strategy depth a control paints at. One pane's own handle sits at that pane's depth.
+ *  A control no single pane owns takes layer 1 when its strategy gave it no depth above 0,
+ *  so a seam paints over the panes it lies between; a depth it did give is kept. */
 export function controlLayer(affordance: Affordance): number {
-  return affordance.paintDepth ?? affordance.rect.z;
+  if (affordance.paintDepth !== undefined) return affordance.paintDepth;
+  const { z } = affordance.rect;
+  return z > 0 || paintsWithOwner(affordance) ? z : 1;
 }
 
 /** CSS cannot paint fractional z-index values. Keep the order and ties of

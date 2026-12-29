@@ -54,6 +54,22 @@ function engineWith(s: Store, extra: Partial<DragEngineOptions> = {}): DragEngin
   });
 }
 
+it.each(['a', 'p'])('refuses a split that would clear the fill of a resize-locked %s', (locked) => {
+  const store = buildStore();
+  store.patchPlacement(asNodeId(locked), { fill: true });
+  store.setLock(asNodeId(locked), { resize: true });
+  const engine = engineWith(store);
+  engine.addDropTarget(
+    asNodeId('z'),
+    target({ kind: 'split', ontoId: 'a', axis: 'x', edge: 'end' }),
+  );
+  engine.tryBegin(asNodeId('p'));
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(false);
+  engine.drop();
+  expect(store.getPlacement(asNodeId(locked)).fill).toBe(true);
+});
+
 it('uses built-in capacity limits in a headless engine', () => {
   const store = buildStore();
   const zone = asNodeId('z');
@@ -373,6 +389,7 @@ describe('DragEngine — drop intent', () => {
           items: [
             {
               id: 'g1',
+              kind: 'group',
               hints,
               natural: { w: 10, h: 20 },
               placement: { cell: { col: 2, row: 1 } },

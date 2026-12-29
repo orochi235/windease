@@ -32,7 +32,6 @@ const ROOT = asNodeId('workspace');
 const SIDE = asNodeId('sidebar');
 const MAIN = asNodeId('main');
 
-const VIEWPORT = { w: 720, h: 320 };
 const SIDE_WIDTH = 220;
 /** Held by an empty group too, so a seam drag leaves room to drop on. A
  *  collapse still goes under it. */
@@ -93,7 +92,7 @@ function StoredWidth() {
   );
 }
 
-function Workspace() {
+function Workspace({ chosen }: { chosen: string }) {
   const store = useStore();
   useEffect(() => {
     if (!store.getNode(SIDE) || !store.getNode(MAIN)) return;
@@ -112,9 +111,10 @@ function Workspace() {
   return (
     <>
       <div className="cp-frame">
-        <Zone id={ROOT} strategyId="strip" config={ROW} viewport={VIEWPORT} affordances>
+        <Zone id={ROOT} strategyId="strip" config={ROW} affordances>
           <Zone
             id={SIDE}
+            meta={{ policy: chosen }}
             kind="group"
             strategyId="strip"
             config={COLUMN}
@@ -146,10 +146,16 @@ function Workspace() {
 
 export const SidebarThatShuts: Story = () => {
   const [chosen, setChosen] = useState('reopen');
-  // The policy is a constructor option, so choosing another builds a new store.
+  // The sidebar records the policy so changing it invalidates the existing layout.
   const store = useMemo(
-    () => new Store({ collapsePolicy: (POLICIES[chosen] ?? POLICIES.reopen!).policy }),
-    [chosen],
+    () =>
+      new Store({
+        collapsePolicy: (input) => {
+          const policy = input.getNode(SIDE)?.meta?.policy;
+          return (POLICIES[String(policy)] ?? POLICIES.reopen!).policy(input);
+        },
+      }),
+    [],
   );
 
   return (
@@ -164,10 +170,10 @@ export const SidebarThatShuts: Story = () => {
           ))}
         </select>
       </label>
-      <Provider store={store} key={chosen}>
+      <Provider store={store}>
         <StrategyRegistryProvider strategies={STRATEGIES}>
           <DragProvider>
-            <Workspace />
+            <Workspace chosen={chosen} />
             <div className="ap-prose">
               <p>
                 Drag Files out of the sidebar and into the main column. The sidebar is now an empty
@@ -215,7 +221,7 @@ function Board() {
 
   return (
     <div className="cp-frame">
-      <Zone id={GRID} strategyId="grid" config={{ cols: 3, gap: 8 }} viewport={VIEWPORT}>
+      <Zone id={GRID} strategyId="grid" config={{ cols: 3, gap: 8 }}>
         {GRID_GROUPS.map((id) => (
           <Zone
             key={id}

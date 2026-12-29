@@ -278,24 +278,31 @@ function PanelStackTabs({
     const source = (event.target as HTMLElement).closest<HTMLElement>('[data-tab]');
     const at = tabs.findIndex((tab) => tab.id === source?.dataset.tab);
     const current = tabs[at];
-    if (!current) return;
+    if (!current || !source) return;
     if (event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
+      if (event.repeat) return;
       const config = store.truth.getNode(id)?.container?.config as { tearSize?: Size } | undefined;
       const size =
         config?.tearSize ?? (viewport ? { w: viewport.w, h: viewport.h - HEADER } : undefined);
       const studio = event.currentTarget.closest<HTMLElement>(`[data-node-container="${STUDIO}"]`);
       if (!size || !studio) return;
       const tabsRemain = tabs.length > 1;
-      const at = openSpotFor(size, VIEWPORT, {
-        avoid: boxesIn(studio, tabsRemain ? '.to-palette, .to-stack' : '.to-palette'),
-        controls: boxesIn(studio, tabsRemain ? '.to-dock, .to-tabs' : '.to-dock'),
-      });
+      const box = openSpotFor(
+        size,
+        VIEWPORT,
+        {
+          avoid: boxesIn(studio, tabsRemain ? '.to-palette, .to-stack' : '.to-palette'),
+          controls: boxesIn(studio, tabsRemain ? '.to-dock, .to-tabs' : '.to-dock'),
+        },
+        { w: source.offsetWidth + 52, h: 51 },
+      );
+      if (!box) return;
       moveFocus.current = { id: current.id, target: 'dock' };
       floatNode(store, FLOATING as never, current.id, STUDIO, {
-        at,
+        at: { x: box.x, y: box.y },
         container: VIEWPORT,
-        size,
+        size: { w: box.w, h: box.h },
       });
       return;
     }
@@ -382,6 +389,9 @@ function Palette({ node, moveFocus }: { node: Node; moveFocus: MoveFocus }) {
           type="button"
           className="to-dock"
           aria-label={`Dock ${titleOf(node)}`}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && event.repeat) event.preventDefault();
+          }}
           onClick={() => {
             moveFocus.current = { id: node.id, target: 'tab' };
             dockNode(store, node.id, PANELS, { from: FLOATING as never });
@@ -461,8 +471,9 @@ export const TearOut: Story<{ size: TearSizeMode }> = ({ size }) => {
                 ? 'at the size of the tab body'
                 : 'at the stack’s configured tearSize of 240×200'}
               . Move it by its top band or drag its tab chip back onto the stack to dock it. With a
-              tab focused, press <kbd>Shift</kbd>+<kbd>Enter</kbd> to float it. Choose Dock to
-              return it to the stack.
+              tab focused, press <kbd>Shift</kbd>+<kbd>Enter</kbd> to float it. The keyboard
+              shortcut can open a smaller palette to keep existing Dock buttons reachable. Choose
+              Dock to return it to the stack.
             </p>
           </div>
         </DragProvider>

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   ContainerHost,
@@ -242,7 +242,36 @@ describe('floatNode', () => {
     host.destroy();
 
     expect(s.truth.getNode(ROOT)?.container?.strategyId).toBe('strip');
-    expect(floatContext(s, a)).toBeUndefined();
+    expect(floatContext(s.truth, a)).toBeUndefined();
+  });
+
+  it('fails whole when leaving the source replaces the strategy it was planned for', () => {
+    const s = makeStore('custom');
+    const a = id('a');
+    const place = vi.fn(() => ({ placement: { x: 25 }, state: { mine: true } }));
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'custom',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: { keys: ['x'], place },
+    };
+    const tabs = {
+      ...stackStrategy,
+      depart: (_id: string, state: unknown) => {
+        s.setStrategy(ROOT, 'strip');
+        return state;
+      },
+    };
+    const source = new ContainerHost(s, STACK, new Map([['stack', tabs as never]]));
+    source.setViewport({ w: 600, h: 400 });
+    s.setContainerState(STACK, { drawn: true });
+    const before = serialize(s);
+
+    expect(() => floatNode(s, strategy, a, ROOT, { at: { x: 25, y: 10 } })).toThrow(
+      expect.objectContaining({ code: 'float-strategy-replaced' }),
+    );
+    source.destroy();
+    expect(place).not.toHaveBeenCalled();
+    expect(serialize(s)).toEqual(before);
   });
 
   it('publishes matching floating placement and state to a placement listener', () => {
@@ -867,6 +896,29 @@ describe('dockNode', () => {
     expect(() => s.patchPlacement(a, { size: { w: 120 } })).toThrow(LockedError);
   });
 
+  it('refuses to give back a preferred size under a resize lock, however the pane docks', () => {
+    const s = makeStore('desktop');
+    const a = id('a');
+    const size = { w: 200, h: 140 };
+    const wrapper = { id: id('wrapper') };
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 10, y: 20 }, size });
+    s.setLock(a, { resize: true });
+    const held = s.getPlacement(a);
+    const before = serialize(s);
+
+    expect(() => dockNode(s, a, STACK, { from: desktop as never })).toThrow(LockedError);
+    expect(() => s.stackNodes(id('b'), a, wrapper)).toThrow(LockedError);
+    expect(() => s.stackNodes(a, STACK, wrapper)).toThrow(LockedError);
+    expect(() => s.splitInto(id('b'), a, { ...wrapper, axis: 'x', edge: 'end' })).toThrow(
+      LockedError,
+    );
+    expect(serialize(s)).toEqual(before);
+    expect(s.getPlacement(a)).toEqual(held);
+
+    dockNode(s, a, STACK, { from: desktop as never }, { force: true });
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toBeUndefined();
+  });
+
   it('uses a seeded source state and runs the release before a dock mutates the Store', () => {
     const s = makeStore('desktop');
     const a = id('a');
@@ -1016,6 +1068,33 @@ describe('dockNode', () => {
     expect(s.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 90, h: 90 });
   });
 
+  it('docks a pane into the stack its own container tiles', () => {
+    const s = makeStore('tabs');
+    const tabs = floatingStrategy(stackStrategy) as LayoutStrategy<unknown>;
+    const a = id('a');
+    const b = id('b');
+    const prior = { w: 120, h: 90 };
+    s.setHints(a, { preferredSize: prior });
+    for (const pane of [a, b]) s.moveNode(pane, ROOT);
+    const at = { x: 40, y: 50 };
+    floatNode(s, tabs, a, ROOT, { at, size: { w: 200, h: 140 } });
+
+    dockNode(s, a, ROOT, { at: 0 });
+    expect(s.getPlacement(a).floating).toBe(true);
+
+    dockNode(s, a, ROOT, { at: 1, from: tabs });
+    expect(s.getPlacement(a)).toEqual({});
+    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(prior);
+    expect((s.getContainerState(ROOT) as FloatingState).at).not.toHaveProperty(a);
+    expect(s.truth.getNode(ROOT)?.container).toMatchObject({
+      childOrder: [STACK, a, b],
+      config: { activeId: a },
+    });
+
+    dockNode(s, a, ROOT, { at: 2, from: tabs });
+    expect(s.truth.getNode(ROOT)?.container?.childOrder).toEqual([STACK, b, a]);
+  });
+
   it('is a plain move without a strategy to clear for', () => {
     const s = makeStore();
     floatNode(s, floating as never, id('a'), ROOT, { at: { x: 10, y: 10 } });
@@ -1091,6 +1170,32 @@ describe('float and dock planning across synchronous edits', () => {
     expect(s.getContainerState(ROOT)).toEqual({ [STACK]: 0, [b]: 200 });
     expect(s.truth.getParent(a)?.id).toBe(STACK);
     host.destroy();
+  });
+
+  it('seeds a release from the host that draws the container, as a float into it does', () => {
+    const kept: LayoutStrategy<unknown> = {
+      ...custom,
+      float: { ...custom.float!, place: ({ state }) => ({ placement: {}, state }) },
+    };
+    const registry = new Map([['custom', kept]]);
+    const seeded = [STACK, null].map((docksTo) => {
+      const s = makeStore('custom');
+      s.moveNode(b, ROOT);
+      if (docksTo) s.moveNode(a, ROOT);
+      s.setHints(b, { sizing: { w: 'content' }, preferredSize: { w: 60, h: 40 } });
+      const drawing = new ContainerHost(s, ROOT, registry);
+      drawing.setNaturalSize(b, { w: 210, h: 40 });
+      drawing.setViewport({ w: 600, h: 400 });
+      const undrawn = new ContainerHost(s, ROOT, registry);
+      undrawn.setNaturalSize(b, { w: 55, h: 40 });
+      if (docksTo) dockNode(s, a, docksTo, { from: kept });
+      else floatNode(s, kept, a, ROOT, { at: { x: 0, y: 0 } });
+      const state = s.getContainerState(ROOT) as Record<string, number>;
+      drawing.destroy();
+      undrawn.destroy();
+      return state[b];
+    });
+    expect(seeded).toEqual([210, 210]);
   });
 
   it.each([
@@ -1786,6 +1891,38 @@ describe('Restore pane sizes when refloating and docking', () => {
     floatNode(s, strategy as never, a, ROOT, { at });
     dockNode(s, a, STACK, { from: strategy as never });
     expect(s.getPlacement(a)).toEqual({ size: prior });
+  });
+
+  it('restores the survivor size after promoting it into a floated slot', () => {
+    const s = makeStore('custom');
+    const strategy = {
+      ...desktop,
+      float: { keys: ['size'], place: () => ({ placement: { size } }) },
+    };
+    const group = id('group');
+    const b = id('b');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: ROOT,
+        container: { strategyId: 'custom', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.showNode(group);
+    s.moveNode(a, group);
+    s.moveNode(b, group);
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
+    host.setViewport(container);
+    const prior = { w: 120, h: 90 };
+    s.patchPlacement(a, { size: prior });
+    floatNode(s, strategy as never, a, group, { at, size });
+    floatNode(s, strategy as never, a, group, { at });
+    floatNode(s, strategy as never, group, ROOT, { at, size });
+    s.unregisterNode(b);
+    expect(s.truth.getParent(a)?.id).toBe(ROOT);
+    dockNode(s, a, STACK, { from: strategy as never });
+    expect(s.getPlacement(a)).toEqual({ size: prior });
+    host.destroy();
   });
 
   it.each(['refloat', 'dock'])(

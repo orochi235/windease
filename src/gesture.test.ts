@@ -3,12 +3,12 @@ import { createNode } from './constructors.js';
 import { Gesture, type GestureOptions } from './gesture.js';
 import { HistoryController } from './history.js';
 import { asNodeId } from './node.js';
-import { Store } from './store/index.js';
+import { Store, whenTransactionSettles } from './store/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 
 function make<T = string>(over: Partial<GestureOptions<T>> = {}) {
   const commit = vi.fn<(target: T) => void>();
-  const g = new Gesture<T>({ name: 'test', commit, ...over });
+  const g = new Gesture<T>({ name: 'test', commit: (target) => commit(target), ...over });
   return { g, commit };
 }
 
@@ -111,6 +111,123 @@ describe('Gesture — arming', () => {
     expect(g.release()).toBe(true);
     expect(commit).toHaveBeenCalledOnce();
     expect(onEnd).toHaveBeenCalledExactlyOnceWith('commit');
+  });
+
+  it('keeps an admitted commit when a listener cancels while hearing of the write', () => {
+    const store = new Store();
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id }));
+    const onEnd = vi.fn();
+    const g = new Gesture<string>({
+      name: 'rename',
+      interruptibleCommit: true,
+      commit: (title, admit) => {
+        if (!admit()) return false;
+        store.setMeta(id, { title });
+      },
+      onEnd,
+    });
+    store.events.on('node.metaChanged', () => g.cancel('surface closed'));
+    g.begin();
+    g.offer('new');
+    expect(g.release()).toBe(true);
+    expect(onEnd.mock.calls).toEqual([['commit']]);
+  });
+
+  it('writes nothing when canceled before an interruptible commit is admitted', () => {
+    const write = vi.fn();
+    const onEnd = vi.fn();
+    const g = new Gesture<string>({
+      name: 'rename',
+      interruptibleCommit: true,
+      commit: (title, admit) => {
+        g.cancel('check failed');
+        if (!admit()) return false;
+        write(title);
+      },
+      onEnd,
+    });
+    g.begin();
+    g.offer('new');
+    expect(g.release()).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+    expect(onEnd.mock.calls).toEqual([['cancel']]);
+  });
+
+  describe('inside an outer transaction', () => {
+    const setup = (label?: string) => {
+      const store = new Store();
+      const id = asNodeId('pane');
+      store.registerNode(createNode({ id, meta: { title: 'old' } }));
+      const onEnd = vi.fn();
+      const g = new Gesture<string>({
+        name: 'rename',
+        commit: (title) => store.setMeta(id, { title }),
+        undo: {
+          transact: (fn, l) => {
+            store.transact(fn, l);
+          },
+          label: () => label,
+        },
+        settle: (done) => whenTransactionSettles(store, done),
+        onEnd,
+      });
+      const release = () => {
+        g.begin();
+        g.offer('new');
+        expect(g.release()).toBe(true);
+        expect(onEnd).not.toHaveBeenCalled();
+      };
+      return { store, id, g, onEnd, release };
+    };
+
+    it.each([undefined, 'rename pane'])('ends as a commit once it commits (%s)', (label) => {
+      const { store, g, onEnd, release } = setup(label);
+      store.transact(() => {
+        release();
+        g.cancel('escape');
+        expect([g.begin(), g.offer('other'), g.release()]).toEqual([false, false, false]);
+      });
+      expect(onEnd.mock.calls).toEqual([['commit']]);
+      expect(g.begin()).toBe(true);
+    });
+
+    it.each([undefined, 'rename pane'])('ends as a cancel if it rolls back (%s)', (label) => {
+      const { store, id, g, onEnd, release } = setup(label);
+      expect(() =>
+        store.transact(() => {
+          release();
+          throw new Error('refused');
+        }),
+      ).toThrow('refused');
+      expect(store.truth.getNode(id)?.meta?.title).toBe('old');
+      expect(onEnd.mock.calls).toEqual([['cancel']]);
+      expect(g.state().active).toBe(false);
+    });
+
+    it('ends as a cancel if a nested call around it rolled back', () => {
+      const { store, onEnd, release } = setup();
+      store.transact(() => {
+        try {
+          store.transact(() => {
+            release();
+            throw new Error('refused');
+          });
+        } catch {}
+        expect(onEnd).not.toHaveBeenCalled();
+      });
+      expect(onEnd.mock.calls).toEqual([['cancel']]);
+    });
+
+    it('ends as a commit when delivering the outer commit loops', () => {
+      const { store, id, onEnd, release } = setup();
+      let step = 0;
+      store.events.on('node.metaChanged', () => store.setMeta(id, { step: step++ }));
+      expect(() => store.transact(() => release())).toThrow(
+        expect.objectContaining({ code: 'event-loop' }),
+      );
+      expect(onEnd.mock.calls).toEqual([['commit']]);
+    });
   });
 
   it('honors cancellation by the undo wrapper before committing', () => {
@@ -306,7 +423,7 @@ describe('Gesture — release', () => {
     expect(gesture.begin()).toBe(true);
     expect(gesture.offer(undefined)).toBe(true);
     expect(gesture.release()).toBe(true);
-    expect(commit).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(undefined, expect.any(Function));
   });
 
   it('commits the armed target and ends', () => {
@@ -438,9 +555,39 @@ describe('Gesture — release', () => {
     });
     g.begin();
     g.offer('a');
-    expect(() => g.release()).toThrow('disarm failed');
+    const traces = captureTrace('dnd');
+    expect(g.release()).toBe(true);
+    traces.stop();
+    expect(traces.matching(/onArm threw/)).toHaveLength(1);
     expect(g.state().active).toBe(false);
     expect(onEnd.mock.calls).toEqual([['commit']]);
+  });
+
+  it.each([false, true])('carries out a target it cannot print (traced: %s)', (traced) => {
+    const traces = traced ? captureTrace('dnd') : undefined;
+    const target = Object.create(null) as object;
+    const { g, commit } = make<object>();
+    g.begin();
+    expect(g.offer(target)).toBe(true);
+    expect(g.release()).toBe(true);
+    expect(commit.mock.calls[0]?.[0]).toBe(target);
+    if (traces) expect(traces.matching(/unprintable/)).toHaveLength(2);
+  });
+
+  it('arms a target whose announcement throws', () => {
+    const { g, commit } = make({
+      onArm: () => {
+        throw new Error('live region detached');
+      },
+      onEnd: () => {
+        throw new Error('owner gone');
+      },
+    });
+    g.begin();
+    expect(g.offer('a')).toBe(true);
+    expect(g.release()).toBe(true);
+    expect(commit).toHaveBeenCalledExactlyOnceWith('a');
+    expect(g.begin()).toBe(true);
   });
 
   it('reports the end as a commit to onEnd', () => {
@@ -656,7 +803,7 @@ describe('Gesture — undo', () => {
     g.begin();
     g.offer('pane');
     expect(g.release()).toBe(false);
-    expect(commit).toHaveBeenCalledExactlyOnceWith('pane');
+    expect(commit).toHaveBeenCalledExactlyOnceWith('pane', expect.any(Function));
     expect(onEnd).toHaveBeenCalledExactlyOnceWith('cancel');
   });
 

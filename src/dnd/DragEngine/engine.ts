@@ -7,7 +7,8 @@ import { sameConfig } from '../../same-config.js';
 import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
-import { registrationPending } from '../../store/transaction.js';
+import { registrationPending, whenTransactionSettles } from '../../store/transaction.js';
+import { type DragMeasurements, preferDragMeasurements } from '../../tear/hosts.js';
 import { measuredSize } from '../../tear.js';
 import { trace, traceChanges } from '../../trace.js';
 import { type ChildOrderCommit, isStoreOrderCommit, storeOrderCommit } from '../controlledOrder.js';
@@ -21,7 +22,15 @@ import { tearSizeReader } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
 import { landingPreviewFor } from './landing.js';
 import { immediate, SampleQueue } from './samples.js';
-import { candidateFor, hitTargetAt, mergedTarget, scrollStepFor } from './targets.js';
+import {
+  candidateFor,
+  drawnPoints,
+  hitTargetAt,
+  mergedTarget,
+  type PointIn,
+  scrollPoint,
+  scrollStepFor,
+} from './targets.js';
 import { tearStrategyFor } from './tree.js';
 import type {
   DragCancelReason,
@@ -51,9 +60,7 @@ export class DragEngine {
   private offeredTarget: DropTarget | undefined;
   private collapseCandidate: DropCandidate | undefined;
   private publishedCandidate: DropCandidate | undefined;
-  private releaseSample:
-    | { gesture: Gesture<DropCandidate>; revision: number; admitted: boolean }
-    | undefined;
+  private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
@@ -64,6 +71,7 @@ export class DragEngine {
   private verdictVersion = -1;
   private verdicts: AcceptVerdicts | undefined;
   private autoScrolling = false;
+  private committing = false;
   private lastSample: ScreenPoint | null = null;
   private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
   private emission = 0;
@@ -72,6 +80,8 @@ export class DragEngine {
   private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
   private unbindSource: (() => void) | undefined;
+  /** The view this engine's own drag left, whatever other drags are in flight on the store. */
+  private sourceView: DragMeasurements | undefined;
 
   private stackConfig: Record<string, unknown> | undefined;
 
@@ -91,7 +101,9 @@ export class DragEngine {
       trials: this.trials,
       store,
       getStrategy: options.getStrategy,
-      naturalSizeOf: (parent, id) => measuredSize(store, parent, id, options.naturalSizeOf),
+      naturalSizeOf: (parent, id) =>
+        (this.sourceView?.parentId === parent ? this.sourceView.read(id) : undefined) ??
+        measuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
       get newStackConfig() {
@@ -123,6 +135,16 @@ export class DragEngine {
       makeStackId: options.makeStackId ?? createIdMaker(store, 'stack'),
       makeSplitId: options.makeSplitId ?? createIdMaker(store, 'split'),
       splitConfig: options.splitConfig,
+    };
+  }
+
+  /** @internal Measure a drag's siblings in the view it leaves, until released. */
+  preferSourceMeasurements(view: DragMeasurements): () => void {
+    this.sourceView = view;
+    const release = preferDragMeasurements(this.store, view);
+    return () => {
+      if (this.sourceView === view) this.sourceView = undefined;
+      release();
     };
   }
 
@@ -317,7 +339,7 @@ export class DragEngine {
         );
       },
       interruptibleCommit: true,
-      commit: (c) => this.commitDrop(c, node?.lifecycle),
+      commit: (c, admit) => this.commitDrop(c, node?.lifecycle, admit),
       undo: {
         transact: (fn, label) => {
           this.store.transact(fn, label);
@@ -326,6 +348,7 @@ export class DragEngine {
         // store call that is its own undo step already.
         label: (c) => (c.intent?.kind === 'cell' ? 'drop to cell' : undefined),
       },
+      settle: (done) => whenTransactionSettles(this.store, done),
       same: sameCandidate,
       show: (c) => `${c.targetId}@${c.insertIndex ?? c.intent?.kind ?? (c.tear ? 'tear' : '-')}`,
       onEnd: () => this.clear(),
@@ -356,10 +379,7 @@ export class DragEngine {
     };
     const verdicts = new AcceptVerdicts(
       this.store,
-      () => {
-        const core = coreOf(this.store);
-        return isCurrent() ? core.transaction !== null : core.trial;
-      },
+      () => (isCurrent() ? this.inOwnOperation() : coreOf(this.store).trial),
       accepts,
       () => {
         if (isCurrent()) this.trials.clear();
@@ -471,13 +491,18 @@ export class DragEngine {
     this.lastSample = cursor;
     const current = () => this.gesture === gesture && this.lastSample === cursor;
     const source = this.active.draggingId;
-    const hitAtPoint = () => hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
+    let pointIn = drawnPoints(this.world, cursor);
+    const hitAtPoint = () =>
+      hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds), pointIn);
     let hit = hitAtPoint();
     if (!current()) return;
-    const scrolled = scrolling && this.autoScroll(hit?.id, cursor, current);
+    const scrolled = scrolling && this.autoScroll(hit?.id, cursor, pointIn, current);
     if (!current()) return;
     // A scroll step can move both the target edge and the seam inside it.
-    if (scrolled) hit = hitAtPoint();
+    if (scrolled) {
+      pointIn = drawnPoints(this.world, cursor);
+      hit = hitAtPoint();
+    }
     if (!current()) return;
     const before = this.emission;
     const previousTarget = this.active?.hover?.targetId;
@@ -547,7 +572,12 @@ export class DragEngine {
   }
 
   /** Take one scroll step and report whether fresh geometry is needed. */
-  private autoScroll(hit: NodeId | undefined, point: ScreenPoint, current: () => boolean): boolean {
+  private autoScroll(
+    hit: NodeId | undefined,
+    point: ScreenPoint,
+    pointIn: PointIn,
+    current: () => boolean,
+  ): boolean {
     if (this.autoScrolling) return false;
     const previous = this.scrollTarget;
     const first = hit ?? previous?.id;
@@ -564,7 +594,11 @@ export class DragEngine {
         const registered = this.dropTargets.get(id);
         if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
         const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;
-        const step = scrollStepFor(target, point, hit === undefined);
+        const step = scrollStepFor(
+          target,
+          scrollPoint(id, target, point, pointIn),
+          hit === undefined,
+        );
         if (!current()) return false;
         const scroll = step?.scroll ?? target?.scroll;
         if (this.scrollTarget === undefined && scroll && (step || scroll.bounds()) && current()) {
@@ -589,9 +623,20 @@ export class DragEngine {
     }
   }
 
+  /**
+   * Whether the store is inside a trial, or the writes of this drag's own drop.
+   * A transaction the host has open is neither: its writes so far are the tree
+   * the drag is asked about, and a trial runs on top of them.
+   */
+  private inOwnOperation(): boolean {
+    const { trial, transaction } = coreOf(this.store);
+    return trial || (this.committing && transaction !== null);
+  }
+
+  // A rolled-back transaction leaves answers under a version no later write takes.
   private checkVerdictVersion(): void {
-    const { transaction, version } = coreOf(this.store);
-    if (transaction || version === this.verdictVersion) return;
+    const { version } = coreOf(this.store);
+    if (version === this.verdictVersion || this.inOwnOperation()) return;
     this.verdictVersion = version;
     this.verdicts?.invalidate();
   }
@@ -656,7 +701,7 @@ export class DragEngine {
       this.cancel('rejected');
       return;
     }
-    const sample = { gesture, revision, admitted: false };
+    const sample = { gesture, revision };
     this.releaseSample = sample;
     try {
       gesture.release();
@@ -668,7 +713,11 @@ export class DragEngine {
     }
   }
 
-  private commitDrop(hover: DropCandidate, lifecycle: Node['lifecycle'] | undefined): boolean {
+  private commitDrop(
+    hover: DropCandidate,
+    lifecycle: Node['lifecycle'] | undefined,
+    admit: () => boolean,
+  ): boolean {
     if (!this.active) return false;
     const gesture = this.gesture;
     const release = this.releaseSample;
@@ -701,26 +750,16 @@ export class DragEngine {
       const current = candidateFor(this.world, source, hit, offered, cursor);
       return sameCandidate(current, hover) && sameRelease();
     };
-    const committed = commitDrop(
-      this.world,
-      this.makers,
-      source,
-      hover,
-      live,
-      stillUnderPointer,
-      () => {
-        release.admitted = true;
-      },
-    );
-    if (!committed) release.admitted = false;
-    return committed;
+    this.committing = true;
+    try {
+      return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer, admit);
+    } finally {
+      this.committing = false;
+    }
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {
-    const release = this.releaseSample;
-    if (!this.active || (release?.admitted && release.gesture === this.gesture)) return;
-    this.samples.clear();
-    this.gesture?.cancel(reason);
+    if (this.active) this.gesture?.cancel(reason);
   }
 
   private clear(): void {

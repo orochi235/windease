@@ -45,6 +45,8 @@ export type DropPlan =
       readonly clearCell: boolean;
       /** Dock into a tear-enabled stack, releasing the source's float record. */
       readonly dock?: Strategy;
+      /** Select the pane in the stack it lands in, whatever the stack's `show` says. */
+      readonly select?: boolean;
     }
   | {
       readonly kind: 'cell';

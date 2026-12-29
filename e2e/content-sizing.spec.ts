@@ -4,6 +4,18 @@ import { boxOf, openStory, settledBox } from './fixtures.js';
 const STORY = 'content-sizing--content-sized-dock';
 
 test.describe('content-driven sizing', () => {
+  for (const change of ['attribute', 'detached', 'query', 'shadow'] as const) {
+    test(`remeasures intrinsic width after a ${change} change`, async ({ page }) => {
+      await page.goto(`/?story=content-sizing--intrinsic-width-observation&change=${change}`);
+      const row = page.locator(`[data-intrinsic="${change}"]`);
+      const width = () => row.locator('output').textContent().then(Number);
+      await expect.poll(width).toBeGreaterThan(0);
+      const initial = await width();
+      await row.getByRole('button', { name: 'Widen text' }).click();
+      await expect.poll(width).toBeGreaterThan(initial);
+    });
+  }
+
   test('keeps panes in a row inside a content-sized flow Zone', async ({ page }) => {
     await openStory(page, 'content-sizing--content-sized-flow-zone');
     const zone = page.locator('[data-node="flow-palette"]');
@@ -273,5 +285,62 @@ test.describe('gutter keyboard operation', () => {
         return Math.abs(now - h);
       })
       .toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe('the measurement box', () => {
+  test('a pane sized by its width alone gives its content the height it was placed at', async ({
+    page,
+  }) => {
+    await openStory(page, 'content-sizing--width-only-fill');
+    // The Panel's own border takes two of its 120 pixels.
+    for (const [id, height] of [
+      ['fill-chrome', 120],
+      ['fill-panel', 118],
+      ['fill-imperative', 120],
+    ] as const) {
+      await expect.poll(async () => (await boxOf(page.getByTestId(id))).h).toBe(height);
+    }
+  });
+
+  test('a withheld card is measured without scroll range or paint', async ({ page }) => {
+    await openStory(page, 'content-sizing--withheld-card');
+    const hosts = ['container', 'zone'].map((kind) => page.locator(`.cs-hand-${kind}`));
+    const cards = ['withheld-chrome', 'withheld-panel'].map((id) => page.getByTestId(id));
+    const laidOutWidth = (el: HTMLElement) => el.offsetWidth;
+    for (const rtl of [false, true]) {
+      if (rtl) await page.getByTestId('toggle-rtl').click();
+      // The Panel's own border takes two of its 400 pixels.
+      await expect.poll(() => cards[0]!.evaluate(laidOutWidth)).toBe(400);
+      await expect.poll(() => cards[1]!.evaluate(laidOutWidth)).toBe(398);
+      for (const host of hosts) {
+        expect(await host.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+        const reach = await host.evaluate((el) => {
+          el.scrollLeft = -1000;
+          const low = el.scrollLeft;
+          el.scrollLeft = 1000;
+          return [low, el.scrollLeft].map(Math.abs);
+        });
+        expect(reach).toEqual([0, 0]);
+      }
+      for (const card of cards) {
+        const badge = card.locator('.cs-badge');
+        expect(await badge.evaluate((el) => el.getBoundingClientRect().width)).toBe(0);
+      }
+    }
+    await page.getByTestId('toggle-wide').click();
+    for (const card of cards) {
+      await expect.poll(async () => (await boxOf(card.locator('.cs-badge'))).w).toBe(80);
+    }
+  });
+
+  test('a turned panel keeps its size when its border is measured again', async ({ page }) => {
+    await openStory(page, 'content-sizing--turned-panel');
+    const panel = page.locator('[data-node="turned"]');
+    await expect.poll(() => boxOf(panel)).toMatchObject({ w: 38, h: 200 });
+    await page.getByTestId('toggle-border').click();
+    await expect.poll(() => boxOf(panel)).toMatchObject({ w: 46, h: 200 });
+    await page.getByTestId('toggle-border').click();
+    await expect.poll(() => boxOf(panel)).toMatchObject({ w: 38, h: 200 });
   });
 });

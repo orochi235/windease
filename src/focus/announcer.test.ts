@@ -4,12 +4,14 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
+import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { bindAnnouncer } from './announcer.js';
-import type { FocusAdapter } from './types.js';
+import type { FocusAdapter, GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
   return asNodeId(s);
@@ -1320,3 +1322,247 @@ it.each([false, true])('counts a sibling expanded during the reorder: %s', (curr
   expect(adapter.spoken).toEqual(['Editor moved to position 2 of 3']);
   host.destroy();
 });
+
+it.each(['unregisterNode', 'hideNode'] as const)(
+  'does not claim nothing is left when %s is followed by a focused replacement',
+  (close) => {
+    const store = row('z', ['editor']);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.transact(() => {
+      store[close](id('editor'));
+      store.registerNode(createNode({ id: id('next'), parentId: id('z'), focus: true }));
+      store.showNode(id('next'));
+      store.focusNode(id('next'));
+    });
+    expect(adapter.spoken).toEqual([close === 'hideNode' ? 'Editor hidden' : 'Editor closed']);
+  },
+);
+
+it('stays silent when a round trip only crosses a hidden sibling', async () => {
+  const store = row('source', ['editor', 'hidden', 'logs']);
+  row('other', [], store);
+  store.hideNode(id('hidden'));
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.transact(() => {
+    store.moveNode(id('editor'), id('other'));
+    store.moveNode(id('editor'), id('source'), 1);
+  });
+  await Promise.resolve();
+  expect(store.truth.getNode(id('source'))?.container?.childOrder[1]).toBe('editor');
+  expect(adapter.spoken).toEqual([]);
+});
+
+it('compares a reorder against the placement held before several patches', () => {
+  const store = row('z', ['rail', 'editor', 'notes', 'logs']);
+  store.patchPlacement(id('rail'), { size: { w: 0 } });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 800, h: 100 });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.transact(() => {
+    store.patchPlacement(id('rail'), { note: 1 });
+    store.patchPlacement(id('rail'), { size: { w: 80 } });
+    store.reorderInParent(id('logs'), 2);
+  });
+  expect(adapter.spoken).toEqual(['Editor moved to position 2 of 4']);
+  host.destroy();
+});
+
+it.each(['before', 'after'])(
+  'keeps the cell a reorder cleared when a patch comes %s it',
+  (when) => {
+    const store = row('z', ['overflow', 'editor', 'notes']);
+    const overflow = id('overflow');
+    store.setStrategy(id('z'), 'grid');
+    store.updateContainerConfig(id('z'), { cols: 3, maxRows: 1 });
+    store.patchPlacement(overflow, { cell: { col: 3, row: 0 } });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    const host = new ContainerHost(store, id('z'), new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.transact(() => {
+      if (when === 'before') store.patchPlacement(overflow, { note: 1 });
+      store.reorderInParent(id('notes'), 1);
+      store.reorderInParent(overflow, 2);
+      if (when === 'after') store.patchPlacement(overflow, { note: 1 });
+    });
+    expect(adapter.spoken).toEqual(['Editor moved to position 2 of 3']);
+    host.destroy();
+  },
+);
+
+describe('a measurement a placement patch overtook', () => {
+  const scene = () => {
+    const store = row('source', ['editor']);
+    row('root', ['dock'], store);
+    store.ensureContainer(id('dock'), 'strip', {});
+    store.registerNode(createNode({ id: id('peer'), parentId: id('dock'), focus: true }));
+    store.showNode(id('peer'));
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('dock'), { title: 'Dock' });
+    store.focusNode(id('editor'));
+    return store;
+  };
+  const flat = (pane: string, current?: boolean): GeometrySource => ({
+    rectOf: (node) => ({ ...BOX, w: node === pane ? 0 : 100 }),
+    ...(current === undefined ? {} : { isCurrent: () => current }),
+  });
+  const enter = async (store: Store, geometry: GeometrySource, patch: () => void) => {
+    await Promise.resolve();
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, geometry);
+    store.transact(() => {
+      patch();
+      store.moveNode(id('editor'), id('dock'));
+    });
+    await Promise.resolve();
+    return adapter.spoken;
+  };
+
+  it.each(['dock', 'peer'])('counts the %s it expanded', async (pane) => {
+    const store = scene();
+    store.patchPlacement(id(pane), { size: { w: 0 } });
+    const expand = () => store.patchPlacement(id(pane), { size: { w: 80 } });
+    expect(await enter(store, flat(pane), expand)).toEqual([
+      'Editor moved to Dock, position 2 of 2',
+    ]);
+  });
+
+  it('still believes a source that calls it current', async () => {
+    const store = scene();
+    store.patchPlacement(id('peer'), { size: { w: 0 } });
+    const expand = () => store.patchPlacement(id('peer'), { size: { w: 80 } });
+    expect(await enter(store, flat('peer', true), expand)).toEqual([
+      'Editor moved to Dock, position 1 of 1',
+    ]);
+  });
+
+  it('believes it when the patch changes nothing on screen', async () => {
+    const store = scene();
+    const patch = () => store.patchPlacement(id('peer'), { note: 1 });
+    expect(await enter(store, flat('peer'), patch)).toEqual([
+      'Editor moved to Dock, position 1 of 1',
+    ]);
+  });
+});
+
+it.each([undefined, null])(
+  'reads the drag of the host that opened a drawer when the source says %s',
+  async (activeDrag) => {
+    const store = row(
+      'source',
+      ['editor'],
+      new Store({ collapsePolicy: collapse({ to: 0, dragTo: 80 }) }),
+    );
+    row('target', ['drawer', 'notes'], store);
+    const drawer = id('drawer');
+    store.ensureContainer(drawer, 'strip', {});
+    store.updateContainerConfig(id('target'), { fill: true });
+    store.setMeta(id('target'), { title: 'Target' });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(drawer, { title: 'Drawer' });
+    const host = new ContainerHost(
+      store,
+      id('target'),
+      new Map([['strip', stripStrategy as never]]),
+    );
+    host.setViewport({ w: 400, h: 100 });
+    host.setDrag({ ids: [id('editor')], accepts: (target) => target === drawer });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node === drawer ? { ...BOX, w: 0, collapsed: true } : BOX),
+      ...(activeDrag === undefined ? {} : { activeDrag: () => activeDrag }),
+    });
+    const total = activeDrag === null ? 2 : 3;
+    store.moveNode(id('editor'), id('target'));
+    await Promise.resolve();
+    store.reorderInParent(id('editor'), 1);
+    store.moveNode(id('editor'), drawer);
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([
+      `Editor moved to Target, position ${total} of ${total}`,
+      `Editor moved to position ${total - 1} of ${total}`,
+      'Editor moved to Drawer, position 1 of 1',
+    ]);
+    host.destroy();
+  },
+);
+
+it('keeps a peer both orders show when its zero width is marked stale', () => {
+  const store = row('z', ['editor', 'rail', 'logs']);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => ({ ...BOX, w: node === id('rail') ? 0 : 100 }),
+    isCurrent: () => false,
+  });
+  store.reorderInParent(id('editor'), 1);
+  expect(adapter.spoken).toEqual(['Editor moved to position 2 of 3']);
+});
+
+it('leaves out an admitted peer that current geometry says has no place', () => {
+  const store = row('z', ['editor', 'notes', 'preview']);
+  store.updateContainerConfig(id('z'), { maxItems: 2 });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isPlaced: (node) => node !== id('preview'),
+    isCurrent: (_node, view) => view === store.truth,
+  });
+  store.reorderInParent(id('preview'), 0);
+  expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
+});
+
+it.each([
+  ['stack', stackStrategy, {}, 'move'],
+  ['stack', stackStrategy, {}, 'reorder'],
+  ['viewport-bound grid', gridStrategy, { cell: { w: 80 }, maxRows: 1 }, 'move'],
+] as const)(
+  'compares against the %s last drawn headless under an app id',
+  async (_name, strategy, config, how) => {
+    const store = row('source', ['editor', 'notes', 'logs']);
+    row('other', [], store);
+    const source = id('source');
+    store.setStrategy(source, 'custom');
+    store.updateContainerConfig(source, config);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(source, { title: 'Source' });
+    store.focusNode(id('editor'));
+    const { placements } = runStrategyForContainer(
+      store,
+      source,
+      { w: 100, h: 100 },
+      strategy as typeof stackStrategy,
+      undefined as never,
+    );
+    expect([...placements.keys()]).toEqual(['editor']);
+    await Promise.resolve();
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.transact(() => {
+      if (how === 'move') store.moveNode(id('editor'), id('other'));
+      store.setStrategy(source, 'strip');
+      if (how === 'move') store.moveNode(id('editor'), source, 0);
+      else store.reorderInParent(id('logs'), 1);
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([
+      how === 'move'
+        ? 'Editor moved to Source, position 1 of 3'
+        : 'Editor moved to position 1 of 3',
+    ]);
+  },
+);

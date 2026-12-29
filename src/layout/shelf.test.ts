@@ -122,3 +122,12 @@ describe('shelfStrategy', () => {
     });
   });
 });
+
+it.each([
+  [{ w: 16, h: 100 }, { w: 72 }],
+  [{ w: 100, h: 16 }, { h: 72 }],
+  [{ w: 100, h: 60 }, { h: 28 }],
+])('reports both paddings in the overflow for %j', (viewport, overflow) => {
+  const result = runPack(shelfStrategy, [sized('a', 40, 40)], viewport, { padding: 24 });
+  expect(result.overflow).toMatchObject(overflow);
+});

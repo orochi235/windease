@@ -247,3 +247,22 @@ it('slices sticky seams that meet only once both are stuck', () => {
   );
   for (const [i, edge] of [100, 200, 200].entries()) expect(origins[i]).toBeCloseTo(edge);
 });
+
+it.each(['x', 'y'] as const)('preserves the exposed thickness along %s', (axis) => {
+  const along = axis === 'x' ? 'y' : 'x';
+  const span = axis === 'x' ? 'w' : 'h';
+  const length = axis === 'x' ? 'h' : 'w';
+  const seam = { x: 0, y: 0, z: 0, w: 4, h: 4, [length]: 100 };
+  const left = { ...seam, [axis]: -3, [span]: 4 };
+  const right = { ...seam, [axis]: 3, [span]: 4 };
+  expect(clipUnderBands(seam, axis, [left])).toEqual({ ...seam, [axis]: 1, [span]: 3 });
+  expect(clipUnderBands(seam, axis, [right])).toEqual({ ...seam, [span]: 3 });
+  expect(clipUnderBands(seam, axis, [left, right])).toEqual({ ...seam, [axis]: 1, [span]: 2 });
+  const full = { ...seam, [along]: 40, [length]: 20 };
+  expect(clipUnderBands(seam, axis, [left, right, full])).toEqual({
+    ...seam,
+    [axis]: 1,
+    [span]: 2,
+    [length]: 40,
+  });
+});

@@ -104,6 +104,26 @@ test.describe('blender layout workspace', () => {
     await expect(pane(page, 'bl-main')).toHaveCount(1);
   });
 
+  test('merging the viewport while zoomed keeps the editors zoomed until unzoom', async ({
+    page,
+  }) => {
+    await openPreset(page, 'blender-layout-workspace');
+    await page.getByTestId('xs-zoom').selectOption('bl-main');
+    const id = 'resize-x-bl-viewport';
+    const travel =
+      (await valueAttr(page, id, 'aria-valuemin')) - (await valueAttr(page, id, 'aria-valuenow'));
+    const at = await dragSeam(page, id, travel, 'x', false);
+    await page.mouse.move(at.x - 40, at.y, { steps: 5 });
+    await expect(pane(page, 'bl-viewport')).toHaveAttribute('data-bury-armed', 'true');
+    await page.mouse.up();
+    await expect(page.getByTestId('xs-frame')).toHaveAttribute('data-xs-zoomed', '');
+    await expect(pane(page, 'bl-outliner')).toHaveCount(1);
+    await expect(pane(page, 'bl-timeline')).toHaveCount(0);
+    await page.getByTestId('xs-zoom').selectOption('');
+    await expect(pane(page, 'bl-timeline')).toHaveCount(1);
+    await expect(pane(page, 'bl-right')).toHaveCount(0);
+  });
+
   test('a nested outliner seam resizes inside its own column', async ({ page }) => {
     await openPreset(page, 'blender-layout-workspace');
     const before = await settledBox(pane(page, 'bl-outliner'));
@@ -223,6 +243,20 @@ test('the Properties map includes the scrollable extent of the Firefox tabs', as
       });
     }),
   ).toBe(true);
+});
+
+test('tmux marks the active window when a pane in the 40-pane layout is zoomed', async ({
+  page,
+}) => {
+  await openPreset(page, 'tmux-even-horizontal-40');
+  const zoom = page.getByTestId('xs-zoom');
+  const status = () =>
+    page.getByTestId('xs-frame').evaluate((el) => getComputedStyle(el, '::after').content);
+  await expect.poll(status).toContain('0:bash*  1:vim-  2:htop');
+  await zoom.selectOption('pane-0');
+  await expect.poll(status).toContain('0:bash*Z  1:vim-  2:htop');
+  await zoom.selectOption('');
+  await expect.poll(status).toContain('0:bash*  1:vim-  2:htop');
 });
 
 test.describe('tmux, one pane zoomed', () => {
@@ -624,20 +658,62 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
     await expect.poll(async () => (await boxOf(pane(page, 'dat.h'))).y).toBeGreaterThan(target.y);
   });
 
-  test('acme: every divider can be grabbed at its center, beside slivers too', async ({ page }) => {
+  test('acme: every divider owns its grab band, including both sides of +Errors', async ({
+    page,
+  }) => {
     await openPreset(page, 'acme-column');
     await settledBox(pane(page, 'mail'));
-    const missed = await page.locator('[data-affordance-hit^="resize-y-"]').evaluateAll((seams) =>
+    const dividers = page.locator('[data-affordance-hit^="resize-y-"]');
+    for (const id of ['resize-y-util.c', 'resize-y-+Errors']) {
+      await expect(seam(page, id)).toHaveCount(1);
+    }
+    const missed = await dividers.evaluateAll((seams) =>
       seams.flatMap((seam) => {
         seam.scrollIntoView({ block: 'center' });
         const box = seam.getBoundingClientRect();
-        const hit = document
-          .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
-          ?.closest('[data-affordance-hit]');
-        return hit === seam ? [] : [seam.getAttribute('data-affordance-hit')];
+        const hit = (x: number, offset: number) =>
+          document
+            .elementFromPoint(box.x + x, box.y + box.height / 2 + offset)
+            ?.closest('[data-affordance-hit]');
+        const id = seam.getAttribute('data-affordance-hit');
+        const overlapping = [-1, 1].some(
+          (offset) =>
+            document
+              .elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2 + offset)
+              .filter((el) => el.hasAttribute('data-affordance-hit')).length > 1,
+        );
+        return [
+          ...(overlapping ? [`${id} overlaps a neighbor`] : []),
+          ...[-0.25, 0, 0.25].flatMap((offset) => [
+            ...(hit(box.width / 2, offset) === seam ? [] : [`${id} at ${offset}`]),
+            ...(hit(10, offset) ? [`${id} covers the layout box at ${offset}`] : []),
+          ]),
+        ];
       }),
     );
     expect(missed).toEqual([]);
+  });
+
+  test('acme: a divider reached by keyboard paints an unclipped focus outline', async ({
+    page,
+  }) => {
+    await openPreset(page, 'acme-column');
+    const divider = seam(page, 'resize-y-mkfile');
+    await expect(divider).toBeVisible();
+    for (let i = 0; i < 60 && !(await divider.evaluate((el) => el === document.activeElement)); i++)
+      await page.keyboard.press('Tab');
+    await expect(divider).toBeFocused();
+    expect(
+      await divider.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [
+          el.matches(':focus-visible'),
+          style.outlineStyle,
+          style.outlineWidth,
+          style.clipPath,
+        ];
+      }),
+    ).toEqual([true, 'solid', '2px', 'none']);
   });
 
   test('acme: dragging down from a tag-line window never shrinks it', async ({ page }) => {

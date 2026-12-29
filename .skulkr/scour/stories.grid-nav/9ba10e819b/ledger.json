@@ -7,7 +7,10 @@
   "src/react/stories/Justified.stories.tsx",
   "src/react/stories/KeyboardMove.stories.tsx",
   "src/react/stories/MoveNodes.stories.tsx",
-  "src/react/stories/NavigationPolicy.stories.tsx"
+  "src/react/stories/NavigationPolicy.stories.tsx",
+  "src/react/stories/Pack.stories.tsx",
+  "src/react/stories/PageDots.tsx",
+  "src/react/stories/PagedGrid.stories.tsx"
  ],
  "occasions": [
   {
@@ -151,6 +154,78 @@
    "at": "2026-12-18T19:07:26.228Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3665403,
+   "minutes": 1.5310000000000001,
+   "at": "2026-12-26T09:24:50.461Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4296529,
+   "minutes": 2.0890999999999997,
+   "at": "2026-12-26T09:26:59.455Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4111613,
+   "minutes": 1.9598833333333332,
+   "at": "2026-12-26T09:28:59.022Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.49836980000000003,
+   "minutes": 2.3561833333333335,
+   "at": "2026-12-26T09:31:23.554Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5871251,
+   "minutes": 2.9197,
+   "at": "2026-12-26T09:34:22.967Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4592004,
+   "minutes": 2.4939833333333334,
+   "at": "2026-12-28T00:50:43.492Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -1052,12 +1127,444 @@
      3
     ]
    }
+  },
+  {
+   "id": "D40",
+   "claim": "Paged Grid loses its second drop row when the last card in that row leaves",
+   "where": "src/react/stories/PagedGrid.stories.tsx:47 (makeBoard)",
+   "severity": "medium",
+   "scenario": "Switch to page 2 and drag room-2 into the inbox. With only room-1 in row 0, the alleged 3×2 board becomes a one-row board. Drop new-1 in the lower right where row 1 used to be and the cell resolver can only return row 0. The demo should preserve both rows even when one is empty.",
+   "size": "line",
+   "cause": "fixed cols makes grid ignore rows, and maxItems only limits count",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D10",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A drop on an occupied cell or a gutter silently inserts the card into a different cell",
+   "where": "src/react/stories/PagedGrid.stories.tsx:46 (makeBoard)",
+   "severity": "medium",
+   "scenario": "On page 2, drag new-1 from the inbox onto room-1's occupied top-left cell. Grid cell targeting returns no cell, but the board falls back to ordinary insertion and capacity accepts the third card. Grid flow then places it in another cell. A cell-drop board should refuse an incoming drop that cannot use the pointed cell.",
+   "size": "line",
+   "cause": "cell targeting without the refuse fallback policy",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D26",
+    "sightings": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "On a narrow touch screen the paged-grid demo cannot drag a card from the inbox to the rightmost column",
+   "where": "src/react/stories/PagedGrid.stories.tsx:102 (CellDrop)",
+   "severity": "medium",
+   "scenario": "On a 360 CSS-pixel phone, switch to page 2 and try to drag new-1 from the inbox to the empty top-right cell. The shared pages-row is 760 px wide. The inbox ends at roughly x=202 and the rightmost board track starts past x=580, so no horizontal scroll position puts a drag origin and that cell in the viewport together. The drag handle disables touch scrolling and the story supplies no edge-scroll surface. The user can reach the cell by scrolling with no drag active, but cannot perform the advertised inbox-to-cell drop there.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "design",
+   "cause": "fixed-width side-by-side demo without drag scrolling",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D29",
+    "sightings": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "The paged grid accepts a card dropped on the page switcher",
+   "where": "src/react/stories/PagedGrid.stories.tsx:46 (makeBoard)",
+   "severity": "medium",
+   "scenario": "Switch to page 2, then drag new-1 from the inbox and release over a page-number button. The page strategy returns no cell for the switcher band, but the story enables cell targeting without requiring a cell. The drag falls back to an index insertion and the card lands in the first available cell on page 2, even though the pointer never selected a cell.",
+   "size": "line",
+   "cause": "cell targeting configured without drop.fit refusal",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D34",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "On mobile, the paged grid squeezes inbox cards so narrow that their labels disappear",
+   "where": "src/react/stories/PagedGrid.stories.tsx:57 (makeBoard)",
+   "severity": "medium",
+   "scenario": "At the story's phone layout, drag the board cards back to the inbox, switching pages to collect the last two. The inbox accepts all ten cards, but its 144px section has only about 5px per card after strip padding and gaps. The clipped 24px title bars no longer show the card names. The inbox needs enough space to keep the accepted cards identifiable and operable.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "function",
+   "cause": "unbounded admission into a fixed-height squeezing strip",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D36",
+    "sightings": [
+     12,
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "On phones, cards returned to the inbox overflow and spill over the board",
+   "where": "src/react/stories/PagedGrid.stories.tsx:102 (CellDrop)",
+   "severity": "medium",
+   "scenario": "At a 375px viewport, switch to Page 2 and drag room-2 into the inbox. The responsive inbox stays 144px high. The 60px cards start at y=8, 76 and 144 within it, so the third card paints outside the inbox and into the board's top row. The inbox needs to grow or contain the overflow so every returned card stays reachable in its own zone.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "function",
+   "cause": "fixed inbox height with capacity for only the seeded cards",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D45",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "The paged grid can put its rightmost drop cells outside the Ladle story pane, so they cannot be reached as drop targets",
+   "where": "src/react/stories/PagedGrid.stories.tsx:102 (CellDrop)",
+   "severity": "medium",
+   "scenario": "Open the story with Ladle's navigation visible at a browser width above 760px and a story pane narrower than 760px. The row stays 760px wide and can put the rightmost drop cells outside the visible pane. The inbox and board should stack when their available width runs out.",
+   "fix": [
+    "src/react/stories/pages.css"
+   ],
+   "size": "function",
+   "cause": "viewport breakpoint ignores width consumed by the story host",
+   "confidence": "likely",
+   "recurs": "D29",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D50",
+    "sightings": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Cell Drop keeps saying Page 1 refuses drops after the page has a vacancy",
+   "where": "src/react/stories/PagedGrid.stories.tsx:129 (CellDrop)",
+   "severity": "low",
+   "scenario": "Drag a starter card from Page 1 to the inbox, then drag it back to the vacated cell. The drop can succeed while the story still says Page 1 is full and a card dragged onto it is refused. The hint should describe the initial state or reflect the current capacity.",
+   "fix": [
+    "src/react/stories/PagedGrid.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "static hint describes mutable board state",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D58",
+    "sightings": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Cell Drop can commit a held drag against a different page than the one it was aimed at",
+   "where": "src/react/stories/PagedGrid.stories.tsx:119 (CellDrop)",
+   "severity": "low",
+   "scenario": "Hold an inbox card over a cell on the full first page, reach the second page button with the keyboard and activate it while still holding the pointer, then release over an empty cell. The drop is resolved against Page 2 and can move the card despite the last hover having been refused on Page 1. The Pages stories cancel the active drag before switching pages from a page button.",
+   "fix": [
+    "src/react/stories/PagedGrid.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "page activation leaves an existing pointer drag live",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.zones-stack",
+    "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+    "id": "D59",
+    "sightings": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The periodic table keeps showing a cell refusal after the user edits the request",
+   "where": "src/react/stories/Grid.stories.tsx:437 (PeriodicTable)",
+   "severity": "low",
+   "scenario": "Drag Oxygen into flow, then submit Hydrogen at column 1, row 0 to trigger the refusal. Change the column field to an empty cell. The form still says that cell contains a flowing element because the message tracks the previous coordinates. Clear the message when the request is edited or identify the rejected coordinates in the message.",
+   "fix": [
+    "src/react/stories/Grid.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "refusal status outlives the form values it describes",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "The move comparison keeps a stale lock error after the selection changes",
+   "where": "src/react/stories/MoveNodes.stories.tsx:134 (Board)",
+   "severity": "low",
+   "scenario": "Lock Charlie and press both Move buttons. Then uncheck Charlie in either board. Both boards accept the new shared selection, which contains only unlocked Alpha and Bravo, but both still display Charlie's lock error until each board is run again. The selection change should clear the obsolete errors or the errors should identify the previous attempt.",
+   "fix": [
+    "src/react/stories/MoveNodes.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "errors are reset on execution only",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Changing the tile count recreates a fitted grid with the wrong orientation",
+   "where": "src/react/stories/Grid.stories.tsx:825 (FittedGrid)",
+   "severity": "low",
+   "scenario": "Select wide, leave the viewport at its default narrow shape, then change the tile count. The new keyed Container starts with fit in its store while the picker and tiling readout still show wide. The effect at line 846 corrects the store after render, allowing an intermediate layout that disagrees with the picker. The new grid should start with the selected orientation.",
+   "size": "function",
+   "cause": "replacement store hardcodes the initial orientation",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     17
+    ]
+   },
+   "fix": [
+    "src/react/stories/Grid.stories.tsx"
+   ]
+  },
+  {
+   "id": "D52",
+   "claim": "A pane added by the Split Row story cannot itself be split",
+   "where": "src/react/stories/PagedGrid.stories.tsx:254 (SplitRow)",
+   "severity": "low",
+   "scenario": "Click Split left. The new-1 pane appears between left and right, but it has no Split control or alternative split action. The story invites the user to split a pane, and the same action should be available on the panes it creates.",
+   "size": "function",
+   "cause": "generated panels use noninteractive chrome",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "The fixed spreadsheet clips its last column behind the zone border",
+   "where": "src/react/stories/Grid.stories.tsx:649 (Spreadsheet)",
+   "severity": "low",
+   "scenario": "Open Spreadsheet at its default size. The fixed 640px layout spends the entire width on the six tracks and their gaps, so column E ends at layout x=640. The 640px border-box zone has a 638px inner width and clips overflow, cutting off the trailing edge of E. The whole fixed layout should fit inside the border.",
+   "size": "line",
+   "cause": "fixed viewport includes the border",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "The packing story silently drops the secondary sort when the primary sort is none",
+   "where": "src/react/stories/Pack.stories.tsx:196 (PackedBoxes)",
+   "severity": "low",
+   "scenario": "Leave Sort at its default of none and set Then By to height. The story passes only none, so the boxes keep their input order. The packers accept a sort list and ignore the none entry, so passing both selections would apply height when there is no primary key. The control should either apply the selected key or make it unavailable in this mode.",
+   "size": "line",
+   "cause": "primary sort guard discards secondary key",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "The frozen spreadsheet has no keyboard entry point for scrolling",
+   "where": "src/react/stories/Grid.stories.tsx:947 (FrozenHeaders)",
+   "severity": "low",
+   "scenario": "On a browser that does not automatically make overflow boxes focusable, tab through the frozen spreadsheet story. The scroll box is skipped and its headings and cells have no focusable descendants, so a keyboard user cannot target the sheet to scroll to the remaining rows and columns.",
+   "fix": [
+    "src/react/stories/Grid.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "scroller has no tab stop",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Selecting only Echo consumes both move comparisons without moving a pane",
+   "where": "src/react/stories/MoveNodes.stories.tsx:157 (Board)",
+   "severity": "low",
+   "scenario": "Deselect Alpha, Bravo, and Charlie, then select Echo, which is already first in Dock. Either move button accepts the selection, runs a move to Echo's existing slot, and calls onMoved. The first no-op locks the selection on both boards and the second disables the remaining move button. The action should require a selection that can change Dock's order.",
+   "fix": [
+    "src/react/stories/MoveNodes.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "action availability and success track selected IDs without checking for an effective move",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The custom wrapAround navigation policy stops wrapping when the first pane is hidden by CSS",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:63 (wrapAround)",
+   "severity": "low",
+   "scenario": "Apply the responsive visibility rule used by the navigation browser test to Alpha in the custom board. Press Right on Delta while Alpha is hidden. The policy still picks Alpha from the store's visible children, the resolver rejects its missing navigation rectangle, and built-in Right finds nobody past Delta. The custom row should wrap to Bravo, the first displayed pane.",
+   "fix": [
+    "src/react/stories/NavigationPolicy.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "policy ignores navigation geometry",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "PageDots crashes on a click affordance named like a page but carrying no metadata",
+   "where": "src/react/stories/PageDots.tsx:13 (PageDots)",
+   "severity": "low",
+   "scenario": "Use the overlay with a custom pager emitting a click affordance with id `page:2` and label `Page 2`, using the exact metadata-free affordance supplied by the childless page-click test in src/react/presets-affordances.test.tsx. The id passes the prefix filter, then reading `meta.current` throws during render. The overlay should handle or skip an affordance that lacks usable page metadata.",
+   "fix": [
+    "src/react/stories/PageDots.tsx"
+   ],
+   "size": "function",
+   "cause": "id prefix treated as validation of metadata",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1567,
- "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "reviewAt": "d6c22ec92e6e5b45a552e972699f2c4bb51ab2d1",
  "fixMoves": [
   {
    "run": 30,
@@ -1086,6 +1593,13 @@
    "from": "320a5f0d276aeb779babfd0bf2292aac796342ed",
    "to": "6e11f3e6a315b3782a3ed421056c2f1db7a1ce35",
    "changed": true
+  },
+  {
+   "run": 342,
+   "after": 13,
+   "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "to": "e59e84b212167c83e3c6c4862b35c84d9637e028",
+   "changed": true
   }
  ],
  "drifts": [
@@ -1095,6 +1609,19 @@
    "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 0.93,
    "gained": 1
+  },
+  {
+   "after": 13,
+   "from": "e59e84b212167c83e3c6c4862b35c84d9637e028",
+   "to": "4e9747d16babbe634a6546dddbee2f61d91591f2",
+   "kept": 1,
+   "gained": 1
+  },
+  {
+   "after": 18,
+   "from": "4e9747d16babbe634a6546dddbee2f61d91591f2",
+   "to": "d6c22ec92e6e5b45a552e972699f2c4bb51ab2d1",
+   "kept": 1
   }
  ]
 }

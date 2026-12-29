@@ -172,13 +172,13 @@ describe('gridStrategy — overflowMode', () => {
     expect(out.overflow).toEqual({ w: 0, h: 0, left: 30 });
   });
 
-  it('does not trim a sparse collapsed grid one row at a time', () => {
+  it.each([0, -4])('culls a sparse collapsed grid with gap %s', (gap) => {
     const out = run(
       [
         { id: 'rail', collapse: { extent: 24 } },
         { id: 'distant', placement: { cell: { col: 0, row: 10000 } } },
       ],
-      { cols: 1, cell: { h: 24 }, overflowMode: 'unplaced' },
+      { cols: 1, cell: { h: 24 }, gap, overflowMode: 'unplaced' },
       100,
       240,
     );

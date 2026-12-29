@@ -245,7 +245,7 @@ describe('packing quality against the literature', () => {
     );
   });
 
-  it('skyline wastes under 3% of a power-of-two sheet', () => {
+  it('skyline leaves under 3% empty within the placed sprites’ bounds', () => {
     expect(density(run(preset('texturepacker-pow2-sheet'), 'skyline').result)).toBeGreaterThan(
       0.97,
     );

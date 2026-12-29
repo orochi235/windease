@@ -39,14 +39,10 @@ const blenderSplit = (
 });
 
 function blenderSplits(depth: number, level = 0): PresetNode {
-  const { placement, ...split } = blenderSplit(`split-${level}`, level % 2 === 0 ? 'x' : 'y', 1, [
+  return blenderSplit(`split-${level}`, level % 2 === 0 ? 'x' : 'y', 1, [
     blenderArea(`area-${level}`),
     level + 1 < depth ? blenderSplits(depth, level + 1) : blenderArea(`area-${level + 1}`),
   ]);
-  return {
-    ...split,
-    ...(level === 0 ? {} : { placement }),
-  } as PresetNode;
 }
 
 /** Each area of {@link blenderSplits} titled with its own id. */
@@ -74,6 +70,8 @@ const BLENDER_CSS = `
 }
 .bl-view .xs-pane__title::before { content: '◆ '; color: #ff8c1a; }
 `;
+
+const { placement: _placement, ...deepSplit } = blenderSplits(10);
 
 export const BLENDER_PRESETS: Preset[] = [
   styled(
@@ -133,7 +131,7 @@ export const BLENDER_PRESETS: Preset[] = [
       description:
         "Blender lets a user split any area in two, side by side or one above the other, from the View > Area menu or by dragging from the area's corner, and each half is a full editor that can be split again. Splitting the same corner over and over, alternating direction, halves the space each time. Blender refuses a split that would leave an area below its minimum size, so the deepest areas are little more than a header.",
       viewport: DPR_125_LAPTOP,
-      mechanics: blenderSplits(10),
+      mechanics: deepSplit,
       data: { nodes: blenderSplitTitles(10) },
     },
     BLENDER_CSS,

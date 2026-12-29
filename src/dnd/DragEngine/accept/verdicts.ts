@@ -19,8 +19,9 @@ const MAX_KEPT = 32;
 /**
  * What `drag.accepts` has answered for each target this drag. A collapse
  * policy asks it during layout, which a trial of the drag runs; a trial cannot
- * start another trial of the same drag, so inside an operation the kept answer
- * is used, and a target with none is noted and answered once the trial is over.
+ * start another trial of the same drag, and neither can the drop once it writes,
+ * so there the kept answer is used, and a target with none is noted and answered
+ * once the trial is over. A release answers what its commit needs beforehand.
  */
 export class AcceptVerdicts {
   readonly #kept = new Map<NodeId, KeptVerdict>();
@@ -32,7 +33,7 @@ export class AcceptVerdicts {
 
   constructor(
     private readonly store: Store,
-    /** Whether an operation is open, so no trial may start. */
+    /** Whether a trial or this drag's own commit is open, so no trial may start. */
     private readonly inOperation: () => boolean,
     /** Answer `drag.accepts` for a target, keeping the answer. */
     private readonly fill: (id: NodeId) => void,
@@ -43,7 +44,13 @@ export class AcceptVerdicts {
   /** The answer for `targetId`: the kept one inside an operation, else `ask`'s. */
   answer(targetId: NodeId, ask: () => boolean): boolean {
     const kept = this.#kept.get(targetId);
-    if (this.#asking.has(targetId)) return kept?.verdict ?? false;
+    if (this.#asking.has(targetId)) {
+      // Asked about itself, by way of another target: that target's answer
+      // holds only while this one settles as it is assumed to here.
+      const assumed = kept?.verdict ?? false;
+      recordTrialInput(this.store, kept?.isCurrent ?? (() => this.current(targetId, assumed)));
+      return assumed;
+    }
     if (this.inOperation()) {
       if (kept) recordTrialInput(this.store, kept.isCurrent);
       if (kept?.generation !== this.#generation || !trialInputCurrent(this.store, kept.isCurrent))

@@ -4,7 +4,11 @@
  "files": [
   "src/react/stories/presetCode.tsx",
   "src/react/stories/rect-vars.ts",
-  "src/react/stories/share-label.ts"
+  "src/react/stories/share-label.ts",
+  "src/react/stories/tab-keys.ts",
+  "src/react/stories/tab-stops.ts",
+  "src/react/stories/tear-spot.ts",
+  "src/react/stories/usePageSwitch.ts"
  ],
  "occasions": [
   {
@@ -170,6 +174,54 @@
    "at": "2026-12-18T18:48:08.352Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.30063570000000006,
+   "minutes": 1.2039,
+   "at": "2026-12-26T09:17:31.201Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.46217759999999997,
+   "minutes": 2.6016166666666667,
+   "at": "2026-12-26T09:20:15.255Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3702571,
+   "minutes": 1.85325,
+   "at": "2026-12-26T09:22:08.351Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.3939207,
+   "minutes": 1.8592666666666668,
+   "at": "2026-12-26T09:24:01.445Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1367,12 +1419,14 @@
    "firstOccasion": 8,
    "sightings": [
     8,
-    11
+    11,
+    19
    ],
    "sources": {
     "codex": [
      8,
-     11
+     11,
+     19
     ]
    }
   },
@@ -1859,12 +1913,95 @@
      15
     ]
    }
+  },
+  {
+   "id": "D70",
+   "claim": "Keyboard tear-out places the torn-out pane overlapping a palette even though there is room along the studio edge",
+   "where": "src/react/stories/tear-spot.ts:43 (openSpotFor)",
+   "severity": "medium",
+   "scenario": "In the default 900 × 480 Tear Out story, drag one 280 × 450 body-sized tab onto the canvas at about (300, 30), then press Shift+Enter on a remaining tab. A second body fits at (0, 30), clear of both the floating palette and the stack. The search starts at x=40, so every tested x overlaps either the palette or the stack. Its controls-only pass accepts (40, 30), covering about 20 pixels of the first palette.",
+   "fix": [
+    "src/react/stories/tear-spot.ts"
+   ],
+   "size": "function",
+   "cause": "candidate positions exclude the near edges",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Preset detail tabs intercept modified browser navigation keys instead of leaving them to the browser",
+   "where": "src/react/stories/presetCode.tsx:314 (PresetCode)",
+   "severity": "medium",
+   "scenario": "With the JSX tab focused, press Ctrl+Home to go to the top of the story in a browser that uses that shortcut. The key handler prevents the browser action and moves focus and selection to Properties. Modified navigation keys should pass through, as they do in the sibling tab helper.",
+   "fix": [
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "line",
+   "cause": "missing modifier check",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Horizontal tab arrow keys move in the wrong direction in RTL",
+   "where": "src/react/stories/tab-keys.ts:14 (moveTab), src/react/stories/presetCode.tsx:317 (PresetCode)",
+   "severity": "medium",
+   "scenario": "Set an ancestor of the stack story's horizontal strip or the preset details to `dir=\"rtl\"`. The flex row puts the next DOM tab to the left. From a middle tab, ArrowRight selects and focuses the tab on the left instead of the one on the right. Stack strips with absolutely positioned title bars still need to follow those bars' actual visual order.",
+   "fix": [
+    "src/react/stories/TabStack.stories.tsx",
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "function",
+   "cause": "horizontal arrows assume increasing DOM order goes right",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1246,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "f0cdfb0c43f29f1cdc0fb5d6043c3033d1da370a",
  "fixMoves": [
   {
    "run": 12,
@@ -1899,6 +2036,13 @@
    "after": 11,
    "from": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
    "to": "b427c2b48ed6f4fbcec8a8d9bf744460c2e5bfd3",
+   "changed": true
+  },
+  {
+   "run": 363,
+   "after": 15,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
    "changed": true
   }
  ],
@@ -1946,6 +2090,12 @@
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 0.978,
    "gained": 1
+  },
+  {
+   "after": 15,
+   "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "to": "f0cdfb0c43f29f1cdc0fb5d6043c3033d1da370a",
+   "kept": 1
   }
  ]
 }

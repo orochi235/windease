@@ -1,6 +1,6 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { type ReactNode, StrictMode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, Store, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
@@ -39,6 +39,32 @@ describe('presets under StrictMode', () => {
       expect(store.getNode(asNodeId(id))?.membership?.parentId).toBe(zone);
     }
     expect(store.getContainerView(zone)?.childOrder).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps a panel placement owner registered through effect replay', () => {
+    const store = new Store();
+    const parentId = asNodeId('z');
+    const pane = asNodeId('a');
+    const commit = vi.fn();
+    const { getByRole } = renderStrict(
+      store,
+      <Zone
+        id={parentId}
+        strategyId="strip"
+        config={{ axis: 'y', fill: true, resizable: true, resizeMode: 'neighbor' }}
+        viewport={{ w: 200, h: 400 }}
+        affordances
+      >
+        <Panel id={pane} onPlacementChange={commit} placement={{ size: { h: 100 } }} />
+        <Panel id={asNodeId('b')} />
+      </Zone>,
+    );
+
+    fireEvent.keyDown(getByRole('separator'), { key: 'ArrowDown' });
+    expect(commit).toHaveBeenCalledWith(
+      { size: { h: 108 } },
+      { affordanceId: 'resize-y-a', parentId },
+    );
   });
 
   it('restores a nested container before the panel inside it', () => {

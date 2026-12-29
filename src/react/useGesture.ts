@@ -42,13 +42,16 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
           return mounted.current ? refusal : 'unmounted';
         },
         permits: (target) => latest.current.permits?.(target) ?? true,
-        commit: (target) => latest.current.commit(target),
+        commit: (target, admit) => latest.current.commit(target, admit),
         get undo() {
           return latest.current.undo;
         },
+        settle: (done) => latest.current.settle?.(done) ?? false,
         describe: (target) => latest.current.describe?.(target) ?? '',
         same: (a, b) => (latest.current.same ?? Object.is)(a, b),
-        show: (target) => latest.current.show?.(target) ?? String(target),
+        get show() {
+          return latest.current.show;
+        },
         onArm: (target) => latest.current.onArm?.(target),
         onEnd: (how) => latest.current.onEnd?.(how),
       }),

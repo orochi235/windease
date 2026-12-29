@@ -180,19 +180,18 @@ describe('a strategy that resets its state when its selected child is replaced',
     ['in a page', pageStrategy(selecting) as Any, { page: 0, inner: 'b' }],
   ] as const;
 
-  it.each(wraps.flatMap(([name, ...rest]) => Object.keys(REPLACE).map((op) => [op, name, ...rest])))(
-    '%s drops the selection, %s',
-    (op, _name, strategy, state) => {
-      const { s, host } = build({ strategy: strategy as Any, state, children: ROW });
-      expect([...host.layout().placements.keys()]).toEqual(['b']);
+  it.each(
+    wraps.flatMap(([name, ...rest]) => Object.keys(REPLACE).map((op) => [op, name, ...rest])),
+  )('%s drops the selection, %s', (op, _name, strategy, state) => {
+    const { s, host } = build({ strategy: strategy as Any, state, children: ROW });
+    expect([...host.layout().placements.keys()]).toEqual(['b']);
 
-      REPLACE[op as string]!(s, id('b'));
+    REPLACE[op as string]!(s, id('b'));
 
-      expect(JSON.stringify(s.truth.getContainerState(Z)) ?? '').not.toContain('"b"');
-      expect([...host.layout().placements.keys()]).toEqual(['a']);
-      host.destroy();
-    },
-  );
+    expect(JSON.stringify(s.truth.getContainerState(Z)) ?? '').not.toContain('"b"');
+    expect([...host.layout().placements.keys()]).toEqual(['a']);
+    host.destroy();
+  });
 });
 
 describe('a hidden child', () => {

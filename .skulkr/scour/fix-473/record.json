@@ -1,0 +1,142 @@
+{
+ "run": 473,
+ "areas": [
+  {
+   "area": "test-utils",
+   "ledgerCommit": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
+     "defects": [
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/dispatch-strategy-affordance.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/dispatch-strategy-affordance.test.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": true,
+       "files": [
+        "src/test-utils/record-events.test.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": true,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.test.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/store/trial.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] a resize lock added by the hook makes a valid size hold fail (scour): fixed 876344f0",
+       "sha": "876344f0"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] direct dispatch applies the old strategy's patches after the hook swaps strategy (scour): fixed 876344f0",
+       "sha": "876344f0"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] a reused size object rewrites a recorded placement event (scour): fixed c10345ce",
+       "sha": "c10345ce"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] a captured store state changes when a retired value is reused (scour): fixed c10345ce",
+       "sha": "c10345ce"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] bounded rotation checks pass when rejected boxes disappear (scour): fixed 57e6dfa6",
+       "sha": "57e6dfa6"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] recorded reorder payloads lose their previous order (scour): fixed d3f10ba0",
+       "sha": "d3f10ba0"
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] snapshots miss a replaced lifecycle subscription under the same id (scour): fixed bfdc0ebb",
+       "sha": "bfdc0ebb"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] store snapshots cannot detect a canceled publication timer (scour): fixed 7363b671",
+       "sha": "7363b671"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour473-test-utils-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "testFiles": {
+       "failed": 0,
+       "passed": 247,
+       "total": 247
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6071144000000004,
+     "minutes": 22.111983333333335
+    }
+   ]
+  }
+ ],
+ "commit": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
+ "on": "main",
+ "started": "2026-12-28T04:08:58.468Z"
+}

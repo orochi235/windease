@@ -37,6 +37,9 @@ async function dragInto(
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 14 });
   await expect(frame(page, zoneId)).toHaveClass(new RegExp(`ap-frame--${verdict}`));
+  await expect(
+    frame(page, zoneId).getByText(verdict === 'accept' ? 'Accepts' : 'Refuses', { exact: true }),
+  ).toBeVisible();
   await whileHovering?.();
   await page.mouse.up();
 }

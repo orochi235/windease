@@ -13,6 +13,15 @@ const widthOf = async (page: Page, id: string) =>
   (await boxOf(page.locator(`[data-node="${id}"]`))).w;
 
 test.describe('split resize', () => {
+  test('all nested gutters fit a narrow preview', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openStory(page, `${STORY}&mode=preview`);
+    for (const gutter of [ROOT_GUTTER, MID_GUTTER, '[data-affordance-hit="resize-x-c"]']) {
+      const box = await settledBox(page.locator(gutter));
+      expect(box.x + box.w).toBeLessThanOrEqual(361);
+    }
+  });
+
   test('dragging the root gutter right widens the left pane', async ({ page }) => {
     await openStory(page, STORY);
     const before = await settledBox(page.locator('[data-node="a"]'));

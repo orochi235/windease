@@ -69,6 +69,21 @@ export class Publisher {
     return pending;
   }
 
+  /** @internal What decides when the next flush runs, or undefined for a store that never withholds. */
+  pendingSchedule() {
+    const { passthrough, scheduled, notifyAt, globalsDirty } = this.state;
+    if (passthrough) return undefined;
+    return {
+      scheduled: scheduled && {
+        kind: scheduled.kind,
+        at: scheduled.at,
+        hasTimer: scheduled.timer !== undefined,
+      },
+      notifyAt,
+      globalsDirty,
+    };
+  }
+
   // ===== Dirty marking =====
 
   /** Marks `id` for the next publish; see `mark.ts` for when the debounce restarts. */

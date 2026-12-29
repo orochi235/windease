@@ -1,0 +1,1184 @@
+{
+ "area": "core.part1_4",
+ "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+ "files": [
+  "src/layout-types.ts",
+  "src/lock.ts",
+  "src/machines/focus.ts",
+  "src/machines/lifecycle.ts",
+  "src/machines/transit.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3044747,
+   "minutes": 1.7382333333333333,
+   "at": "2026-12-26T05:28:05.377Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.3032308,
+   "minutes": 1.9135,
+   "at": "2026-12-26T05:30:03.392Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.36569429999999997,
+   "minutes": 1.9021,
+   "at": "2026-12-26T05:32:03.124Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3504727,
+   "minutes": 1.92115,
+   "at": "2026-12-26T05:34:01.956Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3306193,
+   "minutes": 1.8356166666666667,
+   "at": "2026-12-26T05:35:54.712Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2791695,
+   "minutes": 1.2792833333333333,
+   "at": "2026-12-26T05:37:13.425Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3211243,
+   "minutes": 1.39415,
+   "at": "2026-12-26T05:38:38.457Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Rect documentation promises a depth field can be omitted when the type requires it",
+   "where": "src/layout-types.ts:14 (Rect)",
+   "severity": "low",
+   "scenario": "A custom layout author follows the exported type's JSDoc and supplies hand-built x/y/w/h rectangles with no z. TypeScript rejects them. The v2 README explicitly requires z, and the type documentation should tell the author to use z: 0 for a planar layout.",
+   "size": "line",
+   "cause": "outdated optional-depth documentation",
+   "confidence": "sure",
+   "fix": [
+    "README.md",
+    "src/layout-types.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D6",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Preview results discard the strategy's declared affordance metadata type",
+   "where": "src/layout-types.ts:630 (LayoutStrategy.getDropPreview)",
+   "severity": "low",
+   "scenario": "A custom strategy declares LayoutStrategy<State, string, SeamMeta> and emits handles with typed metadata in layout. Its fast preview can return the same handle with an incompatible meta payload and still typecheck, because DropPreview defaults its metadata to unknown. ContainerHost passes those handles through to the normal affordance path. The preview signature should enforce the same metadata type as layout.",
+   "size": "line",
+   "cause": "strategy metadata type parameter omitted from DropPreview",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-types.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "The placement contract says a strip gutter clears the fixed size it writes",
+   "where": "src/layout-types.ts:87 (LayoutItem.placement)",
+   "severity": "low",
+   "scenario": "Set a fixed width on a strip pane and drag its gutter. The strip writes the adjusted pixel width back into placement.size, so the pane keeps a fixed width on the next container resize. The public placement docs say that gutter clears the size and therefore imply a return to automatic sizing.",
+   "size": "line",
+   "cause": "split's size-clearing behavior attributed to strip",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D15",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The LayoutNode type hides sizing hints that its adapter returns, so strategies cannot see them",
+   "where": "src/layout-types.ts:135 (LayoutNode)",
+   "severity": "low",
+   "scenario": "Create a child with hints.maxSize and hints.aspect, show it, and read it through getLayoutNodes. The adapter spreads both fields into hints, but the result type rejects access to either. A typed consumer of the exported projection cannot read the sizing values present in the returned object.",
+   "size": "line",
+   "cause": "projection type duplicates an outdated subset of NodeHints",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D19",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "The LayoutNode contract sends strategy authors to the wrong input shape",
+   "where": "src/layout-types.ts:127 (LayoutNode)",
+   "severity": "low",
+   "scenario": "Write a strategy for store-backed children and follow the type comment to use LayoutNode.isContainer or intrinsic meta. LayoutStrategy.layout supplies LayoutItem instead. A container child has no isContainer field in that input and item.meta reads placement state, so the proposed distinction cannot be made with that field and the metadata has a different meaning.",
+   "size": "line",
+   "cause": "public type comment describes a selector projection as strategy input",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D20",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Transit machine subscribers see idle state while a cross-parent move is between parents",
+   "where": "src/machines/transit.ts:16 (createTransitMachine)",
+   "severity": "medium",
+   "scenario": "Subscribe to a pane's membership.transit and move it to another container. The store removes it from the old childOrder, sends settle to get out of releasing, then sends beginClaim. The subscriber sees an idle transition while membership still points to the old parent and the pane is absent from both child orders. The documented move sequence goes directly from releasing to claiming and reports idle only after attachment.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "claiming requires an intermediate settle",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D27",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Split preview inputs can request a cell that the host then discards",
+   "where": "src/layout-types.ts:331 (LayoutPreview)",
+   "severity": "low",
+   "scenario": "A host constructs a split preview with an existing insertion preview as its base, carrying over its cell along with the new split descriptor. This typechecks, and a custom strategy reading the type can expect the cell to be meaningful, but the layout adapter explicitly strips it for split previews. A split variant should reject cell and insertIndex, since it replaces the target's slot and neither field describes that operation.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout-types.ts",
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "design",
+   "cause": "split and insertion share one permissive input shape",
+   "confidence": "sure",
+   "late": [
+    9
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D30",
+    "sightings": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A fast drop preview cannot lay out handles for hidden children",
+   "where": "src/layout-types.ts:671 (LayoutStrategy.getDropPreview)",
+   "severity": "low",
+   "scenario": "A strategy uses the hidden input to draw a reveal handle and provides its own fast preview. When a host displays a drop preview, the fast hook receives only visible children and cannot identify the hidden child or its slot, so it cannot preserve the reveal handle without giving up the fast path. The regular layout preview receives hidden children and can keep the same handle.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/layout/forward.ts"
+   ],
+   "size": "design",
+   "cause": "preview input omits the layout's hidden children",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D32",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A stateful strategy can receive undefined where its type promises state",
+   "where": "src/layout-types.ts:524 (LayoutStrategy)",
+   "severity": "medium",
+   "scenario": "Register a custom LayoutStrategy<{ selected: string }> whose layout reads state.selected and that leaves optional initialState out. Mount an ordinary container for that strategy without state. ContainerHost supplies undefined on its first layout and the strategy throws despite following the layout signature. The host and strategy types should agree on how an unseeded strategy receives its first state.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/container-host/state.ts",
+    "src/layout-node-adapter.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "optional initializer paired with required state",
+   "confidence": "sure",
+   "late": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D33",
+    "sightings": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "LayoutStrategy.reduce drops the strategy's declared affordance metadata type",
+   "where": "src/layout-types.ts:591 (LayoutStrategy.reduce)",
+   "severity": "low",
+   "scenario": "A custom LayoutStrategy parameterizes TMeta as { side: 'start' | 'end' }, emits a handle carrying that field, and reads context.affordance?.meta?.side in its reducer → TypeScript rejects the read because reduce widens the metadata to unknown, although ContainerHost passes that strategy's own handle and dispatchAffordance retains TMeta.",
+   "size": "line",
+   "cause": "reducer context omits the affordance generic",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D55",
+    "sightings": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "LayoutItem.natural documentation describes valid direct measurements as unavailable",
+   "where": "src/layout-types.ts:86 (LayoutItem.natural)",
+   "severity": "low",
+   "scenario": "A headless caller passes shelf, column, or justified items with measured dimensions and no sizing hint, as the direct strategy APIs allow → the strategies use those measurements, while the type documentation says natural is present only when hints.sizing asked for it. A custom strategy following that restriction would ignore valid measured input.",
+   "size": "line",
+   "cause": "adapter measurement rules stated as the strategy input contract",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D58",
+    "sightings": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Split previews accept insertion fields that the split path then discards",
+   "where": "src/layout-types.ts:343 (LayoutPreview)",
+   "severity": "low",
+   "scenario": "A custom host builds a LayoutPreview with split and a cell or insertIndex, for example by spreading an existing insert preview when the pointer moves onto a split edge. Both requests typecheck together. The split preview uses the target pane's slot and ignores the cell and insertion index. Separate variants could flag the stale fields when the host constructs the request.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/dnd/hand-preview.ts",
+    "src/container-host/inputs.ts"
+   ],
+   "size": "design",
+   "cause": "mutually exclusive preview modes share optional fields",
+   "confidence": "sure",
+   "recurs": "D30",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D60",
+    "sightings": [
+     15,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Strategy documentation promises a container flag that the LayoutItem input type does not have",
+   "where": "src/layout-types.ts:68 (LayoutItem)",
+   "severity": "low",
+   "scenario": "A consumer implements a custom strategy that follows docs/concepts.md and checks item.isContainer to recognize a nested group → TypeScript rejects the property, and the normal adapter never emits it. Only the separately documented selector projection LayoutNode carries the flag.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "concepts text describes the selector flag as strategy input",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D63",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "The documented transit state graph leaves out the transition that every reparent goes through",
+   "where": "src/machines/transit.ts:16 (createTransitMachine)",
+   "severity": "low",
+   "scenario": "A consumer uses the README's transit graph to handle a move in a transition subscriber → moveNode emits claiming with previous state releasing, an edge missing from the graph. The diagram should include beginClaim from releasing so consumers can handle the actual sequence.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "transit diagram omits the release-to-claim edge",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D64",
+    "sightings": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Overflow documentation gives conflicting units for the right and bottom",
+   "where": "src/layout-types.ts:370 (Overflow)",
+   "severity": "low",
+   "scenario": "A custom strategy lays out 540 pixels of content in a 500-pixel viewport and follows the type comment that calls `w` the right edge, returning `w: 540`. The React host adds 540 to the 500-pixel viewport and creates a 1040-pixel scroll frame. The documented value should be the 40 pixels beyond the viewport.",
+   "size": "line",
+   "cause": "the type comment calls excess extents edge coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D68",
+    "sightings": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A strategy can declare required state with no initializer, so it receives undefined state and crashes at its first layout",
+   "where": "src/layout-types.ts:538 (LayoutStrategy)",
+   "severity": "medium",
+   "scenario": "A custom LayoutStrategy with state { offset: number } reads state.offset and omits the optional initialState hook. It typechecks, but a freshly created container passes undefined at first layout and throws. The interface should require an initializer for state types excluding undefined, or expose the absence in the hook input.",
+   "size": "design",
+   "cause": "optional initializer with unconditionally typed state",
+   "confidence": "sure",
+   "recurs": "D33",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/index.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D71",
+    "sightings": [
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Layout hooks are typed to receive an options record, but the public node config can pass a scalar",
+   "where": "src/layout-types.ts:554 (LayoutStrategy.layout)",
+   "severity": "low",
+   "scenario": "A headless app stores a legitimate string mode in a container's config, then switches its strategy to a custom strategy that uses 'gap' in options, which typechecks against Record<string, unknown>. setStrategy leaves config in place and ContainerHost casts it to a record, so the layout throws on the string. Either the host needs to supply a record or the hook type needs to require narrowing.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "unchecked config cast at strategy boundary",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.node-machines",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D72",
+    "sightings": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "The strategy registry rejects the documented strip registration",
+   "where": "src/layout-types.ts:177 (StrategyRegistry)",
+   "severity": "medium",
+   "scenario": "Register the built-in strip with the documented `<StrategyRegistryProvider strategies={{ strip: stripStrategy }}>`, or give its equivalent map to `ContainerHost`. The registry and provider require `LayoutStrategy<unknown, string, unknown>`, but `stripStrategy` is `LayoutStrategy<void, string>`. Its function-property `layout` cannot receive arbitrary unknown state under strict function checking, so registration needs an unsafe cast. The registry should accept the built-in strategy while keeping each strategy's state paired with its hooks.",
+   "fix": [
+    "src/react/strategies.tsx"
+   ],
+   "size": "design",
+   "cause": "heterogeneous strategy state represented as unknown input",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "The preview contract tells custom strategies to insert a pane the host has already inserted",
+   "where": "src/layout-types.ts:677 (LayoutStrategyHooks.layout)",
+   "severity": "medium",
+   "scenario": "A custom equal-width row copies `items` and splices the preview ID at `insertIndex` for a cross-container arrival, following the layout hook's instructions and the `LayoutPreview` comment that only describes pre-splicing for reorders. Drag C between A and B. The host's trial already passes [A, C, B] with `reorder: false`, so the custom strategy lays out four slots and one C entry overwrites the other in its placement map. The actual drop has three slots. The public contract should explain that host previews already contain the arrival and distinguish them from unprojected direct-call previews.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "trial-projected input shares the legacy insertion contract",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The placement cell type accepts a drop-only flow instruction that reserves a cell when stored",
+   "where": "src/layout-types.ts:88 (LayoutPlacement.cell)",
+   "severity": "medium",
+   "scenario": "A grid integration reuses the cell returned by `cellAt` when building a pane's placement, as the shared `LayoutCell` type permits. For a compact grid's flowed occupant B, the result can be `{ col: 0, row: 1, flowBefore: 'b' }`. The drop planner inserts before B and clears the explicit cell, but passing that same value through `LayoutItem.placement.cell` reserves column 0, row 1 instead and ignores `flowBefore`. The stored-cell type should exclude the instruction used for an ordinary insertion.",
+   "fix": [
+    "src/layout/grid/strategy.ts",
+    "src/dnd/DragEngine/commit/plan.ts",
+    "src/layout/grid/cells.ts",
+    "src/layout/grid/drop.ts",
+    "src/layout/preview-items.ts"
+   ],
+   "size": "design",
+   "cause": "stored coordinates and transient drop intents share a type",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4,
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4,
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "The cell type lets one drop request both flow insertion and cell reservation, which contradict each other",
+   "where": "src/layout-types.ts:72 (LayoutCell)",
+   "severity": "low",
+   "scenario": "A custom grid's cellAt returns { col: 1, row: 0, before: 'fixed', flowBefore: 'flowed' }. Both ordering fields typecheck. The drop planner follows flowBefore, commits an ordinary insertion with clearCell, and silently discards the explicit cell and its before target. The return type should require the strategy to choose one drop action.",
+   "fix": [
+    "src/layout/grid/strategy.ts",
+    "src/layout/grid/drop.ts",
+    "src/layout/preview-items.ts",
+    "src/dnd/DragEngine/commit/plan.ts"
+   ],
+   "size": "design",
+   "cause": "one shape represents two mutually exclusive drop actions",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A strategy can declare narrower hook input IDs than the host actually passes",
+   "where": "src/layout-types.ts:761 (LayoutStrategyHooks.depart)",
+   "severity": "low",
+   "scenario": "A strategy declares LayoutStrategy<State, 'left' | 'right'> because those are the only placements it returns. Its layout omits other children and its depart hook calls a cleanup handler from a table keyed by its two declared IDs. The registry accepts the strategy. Once its state is persisted, moving an omitted child named 'notes' out invokes depart('notes', state), which calls an undefined handler. The hook needs to accept every child ID the host can send. The same type parameter narrows host-supplied IDs in renameChild, navigate and canAccept.",
+   "size": "design",
+   "cause": "placement result IDs also narrow host-supplied inputs",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "The insert-preview contract omits the required item splice for direct strip calls",
+   "where": "src/layout-types.ts:372 (LayoutPreview)",
+   "severity": "low",
+   "scenario": "A headless caller lays out a 300 px strip with items a and b and passes insertId \"ghost\", insertIndex 1 and an insertItem for the incoming pane. The documented splice requirement only mentions reorders. The strip places a and b, returns no ghost and sets isPreview to false. The direct caller must also splice an incoming pane into items to get the documented between-pane preview, as the strip preview test does.",
+   "size": "function",
+   "cause": "host-side splice documented only for reorders",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    6
+   ],
+   "sources": {
+    "codex": [
+     3,
+     6
+    ]
+   },
+   "fix": [
+    "src/layout/preview-items.ts"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "Affordance.childId incorrectly promises a single-child size write",
+   "where": "src/layout-types.ts:291 (Affordance)",
+   "severity": "low",
+   "scenario": "A headless host uses the field to identify which pane size to capture before dragging a strip seam with resizeMode \"neighbor\". The seam reports its leading pane as childId while the drag can write both panes' sizes. Desktop click controls also carry childId, including Close, which requests a close without writing a size. The field should describe the associated child, without promising a particular write set.",
+   "size": "line",
+   "cause": "associated child documented as sole placement writer",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Registering a strategy can bypass its required initial state",
+   "where": "src/layout-types.ts:177 (StrategyRegistry)",
+   "severity": "medium",
+   "scenario": "A caller writes a custom strategy with a layout method that takes the usual layout fields and a concrete state such as { widths: number[] }, and registers the object directly without explicitly annotating it as LayoutStrategy for that state. Method parameter bivariance lets it satisfy LayoutStrategy<unknown, string, unknown>, where SeedsState requires no hook. In a fresh container strategyStateFor returns undefined, and the first layout throws when it reads state.widths. The registration boundary should enforce the seed requirement before erasing the concrete state type.",
+   "fix": [
+    "src/react/strategies.tsx",
+    "src/throttle/policy.ts"
+   ],
+   "size": "design",
+   "cause": "seed requirement is checked after state type erasure",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "The float placement hook accepts a screen point where it needs a layout point",
+   "where": "src/layout-types.ts:852 (FloatHook.place)",
+   "severity": "low",
+   "scenario": "A host implementing its own desktop drop calls desktopStrategy().float.place with the result of screenPoint(event) and persists the returned placement. The call typechecks because at only asks for x and y. A drop at screen x=300 over a container starting at screen x=200 and scaled to 2 should write local x=50. The desktop hook copies 300 into placement.x. The hook should use LayoutPoint so a branded screen point requires conversion first.",
+   "size": "design",
+   "cause": "float target coordinates lack the layout space brand",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "The destroy-lock helper accepts a store whose reads describe different trees",
+   "where": "src/lock.ts:73 (destroyBlockedBy)",
+   "severity": "medium",
+   "scenario": "A host passes its throttled Store directly to destroyBlockedBy before enabling a group’s Close action. A locked pane has just moved into the group while publication is held. The call typechecks, but getNode walks the group's published child order and isLocked checks truth. The helper returns null even though unregisterNode rejects the same close because of that pane.",
+   "size": "design",
+   "cause": "structural parameter omits the view discriminator",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "core.part1",
+ "carried": {
+  "area": "core.node-machines",
+  "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+  "reviewAt": "bbdb3b6653698d4440a772db6a216cb2bfb6871a",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.22617279999999998,
+    "minutes": 1.6570833333333332,
+    "at": "2026-12-14T01:41:14.074Z",
+    "findings": 11
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.4490424,
+    "minutes": 2.1931,
+    "at": "2026-12-14T01:43:25.778Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.44992279999999996,
+    "minutes": 2.034616666666667,
+    "at": "2026-12-14T01:45:27.951Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.4397694,
+    "minutes": 2.8020833333333335,
+    "at": "2026-12-14T21:22:45.150Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.39086350000000003,
+    "minutes": 2.276383333333333,
+    "at": "2026-12-14T21:25:02.642Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.3392104,
+    "minutes": 2.040983333333333,
+    "at": "2026-12-14T23:28:43.530Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.39637050000000007,
+    "minutes": 2.25635,
+    "at": "2026-12-14T23:30:59.152Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.39121680000000003,
+    "minutes": 2.0957833333333333,
+    "at": "2026-12-14T23:33:05.211Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.5575469,
+    "minutes": 3.1120666666666668,
+    "at": "2026-12-15T03:57:19.297Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.41623469999999996,
+    "minutes": 2.2570833333333336,
+    "at": "2026-12-15T03:59:36.138Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.32886039999999994,
+    "minutes": 1.75195,
+    "at": "2026-12-15T04:01:21.859Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.4923086000000001,
+    "minutes": 2.710166666666667,
+    "at": "2026-12-15T05:04:22.710Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.4168149,
+    "minutes": 2.226566666666667,
+    "at": "2026-12-15T15:00:29.980Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.5675085,
+    "minutes": 3.241416666666667,
+    "at": "2026-12-15T15:03:45.949Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 15,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/15-codex.md",
+    "costUsd": 0.5158187,
+    "minutes": 2.76355,
+    "at": "2026-12-15T15:06:33.006Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 16,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/16-codex.md",
+    "costUsd": 0.4969383,
+    "minutes": 2.8007999999999997,
+    "at": "2026-12-15T15:09:21.550Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 17,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/17-codex.md",
+    "costUsd": 0.4238569,
+    "minutes": 2.1587833333333335,
+    "at": "2026-12-15T15:11:31.540Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 18,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/18-codex.md",
+    "costUsd": 0.4722956,
+    "minutes": 2.3437833333333336,
+    "at": "2026-12-15T16:31:50.699Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 19,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/19-codex.md",
+    "costUsd": 0.4641497,
+    "minutes": 2.4175666666666666,
+    "at": "2026-12-15T16:34:16.319Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 20,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/20-codex.md",
+    "costUsd": 0.4977467,
+    "minutes": 2.2851,
+    "at": "2026-12-15T23:50:19.018Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 21,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/21-codex.md",
+    "costUsd": 0.5074282,
+    "minutes": 2.522466666666667,
+    "at": "2026-12-15T23:52:51.591Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 22,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/22-codex.md",
+    "costUsd": 0.4914137,
+    "minutes": 2.4467,
+    "at": "2026-12-15T23:55:19.055Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 23,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/23-codex.md",
+    "costUsd": 0.44909839999999995,
+    "minutes": 2.2044333333333332,
+    "at": "2026-12-15T23:57:31.760Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 24,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/24-codex.md",
+    "costUsd": 0.4325175,
+    "minutes": 3.6008666666666667,
+    "at": "2026-12-16T05:36:59.410Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 25,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/25-codex.md",
+    "costUsd": 0.5562403,
+    "minutes": 6.213583333333333,
+    "at": "2026-12-16T05:43:54.500Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 26,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/26-codex.md",
+    "costUsd": 0.3909942,
+    "minutes": 4.0233,
+    "at": "2026-12-16T05:48:16.741Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 27,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/27-codex.md",
+    "costUsd": 0.4498565,
+    "minutes": 3.51415,
+    "at": "2026-12-16T05:52:01.414Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 28,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/28-codex.md",
+    "costUsd": 0.5886546,
+    "minutes": 3.73365,
+    "at": "2026-12-16T05:55:49.147Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 29,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/29-codex.md",
+    "costUsd": 0.5797469000000001,
+    "minutes": 3.230716666666667,
+    "at": "2026-12-17T20:27:09.693Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 30,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/30-codex.md",
+    "costUsd": 0.5991054,
+    "minutes": 2.9606833333333333,
+    "at": "2026-12-17T20:30:07.941Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 31,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/31-codex.md",
+    "costUsd": 0.6767525,
+    "minutes": 3.6622,
+    "at": "2026-12-17T20:33:49.145Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 32,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/32-codex.md",
+    "costUsd": 0.46622719999999995,
+    "minutes": 2.413666666666667,
+    "at": "2026-12-17T20:36:14.866Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 33,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/33-codex.md",
+    "costUsd": 0.5984666000000001,
+    "minutes": 2.92845,
+    "at": "2026-12-17T20:39:11.287Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 34,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/34-codex.md",
+    "costUsd": 0.5030076,
+    "minutes": 3.8515166666666665,
+    "at": "2026-12-18T21:13:25.755Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 35,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/35-codex.md",
+    "costUsd": 0.44896339999999996,
+    "minutes": 3.522333333333333,
+    "at": "2026-12-18T21:17:48.065Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 36,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/36-codex.md",
+    "costUsd": 0.4899199000000001,
+    "minutes": 4.68975,
+    "at": "2026-12-18T21:22:46.049Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 37,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/37-codex.md",
+    "costUsd": 0.5138590000000001,
+    "minutes": 2.3987833333333333,
+    "at": "2026-12-18T21:25:12.661Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 38,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/38-codex.md",
+    "costUsd": 0.4128835,
+    "minutes": 3.5461666666666667,
+    "at": "2026-12-18T21:28:53.348Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   }
+  ],
+  "after": 38,
+  "lines": 1470
+ },
+ "reviewAt": "070495b9deedadb40082d7dd8a6e5cd1448cfbb0",
+ "drifts": [
+  {
+   "after": 0,
+   "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "to": "070495b9deedadb40082d7dd8a6e5cd1448cfbb0",
+   "kept": 1
+  }
+ ],
+ "lines": 1012
+}

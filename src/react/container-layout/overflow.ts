@@ -11,6 +11,8 @@ import { bindingElement, type ElementInput } from '../../view-dom.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import type { ContainerLayout } from './layout.js';
+import { hasLogicalEdges, physicalEdges, type WritingAxes } from './logical.js';
+import { splitFrameStyles } from './styles.js';
 
 /**
  * The box size a layout needs to hold content that exceeds its viewport, for
@@ -44,21 +46,9 @@ export function scrollExtentStyle(
   return out;
 }
 
-/** Resolve authored logical margins to the physical sides that the layout owns. */
-export function useOverflowExtent(
-  layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
-  ref: RefObject<Element | null>,
-  fit?: FitMode,
-  style?: CSSProperties,
-): CSSProperties | undefined {
-  const hasLogicalMargins =
-    style?.marginInline !== undefined ||
-    style?.marginInlineStart !== undefined ||
-    style?.marginInlineEnd !== undefined ||
-    style?.marginBlock !== undefined ||
-    style?.marginBlockStart !== undefined ||
-    style?.marginBlockEnd !== undefined;
-  const [axes, setAxes] = useState<{ direction: string; writingMode: string } | null>(null);
+/** The direction and writing mode CSS resolves for the box, once read, while `enabled`. */
+function useWritingAxes(ref: RefObject<Element | null>, enabled: boolean): WritingAxes | null {
+  const [axes, setAxes] = useState<WritingAxes | null>(null);
   const readAxes = useCallback((el: Element) => {
     const css = el.ownerDocument.defaultView?.getComputedStyle(el);
     const direction = css?.direction || 'ltr';
@@ -73,31 +63,101 @@ export function useOverflowExtent(
     (el: Element) => watchComputedStyle(el, () => readAxes(el)).stop,
     [readAxes],
   );
-  useElementBinding(ref, hasLogicalMargins ? observeAxes : null);
+  useElementBinding(ref, enabled ? observeAxes : null);
   useLayoutEffect(() => {
-    if (hasLogicalMargins && ref.current) readAxes(ref.current);
+    if (enabled && ref.current) readAxes(ref.current);
   });
-  if (!hasLogicalMargins) return scrollExtentStyle(layout, fit, style);
+  return axes;
+}
 
+/**
+ * A fitted container's authored style, divided between its frame and its box. Logical
+ * edges go to the frame as physical ones, resolved in the box's own writing direction:
+ * a class that sets it is on the box, and the frame above cannot see it.
+ */
+export function useFittedStyle(
+  ref: RefObject<Element | null>,
+  fitted: boolean,
+  style: CSSProperties | undefined,
+): ReturnType<typeof splitFrameStyles> | undefined {
+  const axes = useWritingAxes(ref, fitted && hasLogicalEdges(style));
+  return fitted ? splitFrameStyles(style, axes) : undefined;
+}
+
+/**
+ * {@link scrollExtentStyle}, less a leading margin the consumer declares: as a logical
+ * margin in `style`, resolved to its physical side, or in a stylesheet.
+ */
+export function useOverflowExtent(
+  layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
+  ref: RefObject<Element | null>,
+  fit?: FitMode,
+  style?: CSSProperties,
+): CSSProperties | undefined {
+  const hasLogicalMargins = !fit && hasLogicalEdges(style);
+  const axes = useWritingAxes(ref, hasLogicalMargins);
+  const extent = scrollExtentStyle(
+    layout,
+    fit,
+    hasLogicalMargins ? physicalMargins(style, axes) : style,
+  );
+  const [sheet, setSheet] = useState<{ left: boolean; top: boolean } | null>(null);
+  const observeSheet = useCallback((el: Element) => {
+    const read = () => {
+      const next = stylesheetMargins(el as HTMLElement);
+      setSheet((previous) =>
+        previous?.left === next.left && previous.top === next.top ? previous : next,
+      );
+    };
+    read();
+    return watchComputedStyle(el, read, { ownStyle: false }).stop;
+  }, []);
+  const generates = extent?.marginLeft !== undefined || extent?.marginTop !== undefined;
+  useElementBinding(ref, generates ? observeSheet : null);
+  if (!extent || !generates) return extent;
+  // As with an authored `style` margin, one from a stylesheet stands. Until CSS has
+  // been read, before the first paint, neither side is taken.
+  const { marginLeft, marginTop, ...size } = extent;
+  return {
+    ...size,
+    ...(marginLeft !== undefined && sheet?.left === false ? { marginLeft } : {}),
+    ...(marginTop !== undefined && sheet?.top === false ? { marginTop } : {}),
+  };
+}
+
+/** Which leading sides of `el` a stylesheet gives a margin of its own. */
+function stylesheetMargins(el: HTMLElement): { left: boolean; top: boolean } {
+  const read = () => {
+    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+    return {
+      left: (Number.parseFloat(css?.marginLeft ?? '') || 0) !== 0,
+      top: (Number.parseFloat(css?.marginTop ?? '') || 0) !== 0,
+    };
+  };
+  const { style } = el;
+  if (!style.marginLeft && !style.marginTop) return read();
+  // An inline margin hides the stylesheet's. A transition would report, then animate, the swap.
+  // Put back whole: the zoomed footprint knows its own declarations by their priority.
+  const inline = style.cssText;
+  style.setProperty('transition', 'none', 'important');
+  style.marginLeft = '';
+  style.marginTop = '';
+  const margins = read();
+  style.cssText = inline;
+  style.setProperty('transition', 'none', 'important');
+  read();
+  style.cssText = inline;
+  return margins;
+}
+
+/** The physical margins `style`'s logical ones land on. */
+function physicalMargins(
+  style: CSSProperties | undefined,
+  axes: WritingAxes | null,
+): Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'> {
   // Until CSS has resolved inherited values, leave both possible origin
   // margins alone instead of scrolling against a guessed writing direction.
-  if (!axes) return scrollExtentStyle(layout, fit, { margin: 0 });
-  const writing = axes.writingMode;
-  const rtl = axes.direction === 'rtl';
-  const vertical = /^(vertical|sideways)-/.test(writing);
-  const inlineStartsNear = rtl === (writing === 'sideways-lr');
-  const inlineNear =
-    style?.marginInline !== undefined ||
-    (inlineStartsNear ? style?.marginInlineStart : style?.marginInlineEnd) !== undefined;
-  const blockNear =
-    style?.marginBlock !== undefined ||
-    (!vertical || writing.endsWith('-lr') ? style?.marginBlockStart : style?.marginBlockEnd) !==
-      undefined;
-  return scrollExtentStyle(layout, fit, {
-    margin: style?.margin,
-    marginLeft: (vertical ? blockNear : inlineNear) ? 0 : style?.marginLeft,
-    marginTop: (vertical ? inlineNear : blockNear) ? 0 : style?.marginTop,
-  });
+  return axes && style ? physicalEdges(style, axes) : { margin: 0 };
 }
 
 /**
@@ -157,19 +217,14 @@ export function useOverflowOrigin(
     applied.current.set(el, { left, top, rangeX, rangeY });
     if (dx === 0 && dy === 0) return;
     const k = known.current.get(el);
-    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
-    const writingMode = css?.writingMode ?? '';
-    const vertical = /^(vertical|sideways)-/.test(writingMode);
-    const rtl = css?.direction === 'rtl';
-    const reverseX = vertical ? writingMode.endsWith('-rl') : rtl;
-    const reverseY = vertical && rtl !== (writingMode === 'sideways-lr');
+    const reversed = reversedAxes(el);
     const nextLeft = compensatedScroll(
       el.scrollLeft,
       k?.left,
       rangeX,
       previous?.rangeX ?? Math.max(0, rangeX - left),
       dx,
-      reverseX,
+      reversed.x,
     );
     const nextTop = compensatedScroll(
       el.scrollTop,
@@ -177,22 +232,36 @@ export function useOverflowOrigin(
       rangeY,
       previous?.rangeY ?? Math.max(0, rangeY - top),
       dy,
-      reverseY,
+      reversed.y,
     );
-    // The layout margin already changed in this frame, even on a smooth
-    // scroller. Keep both axes in sync with a single immediate correction.
-    if (typeof el.scrollTo === 'function') {
-      el.scrollTo({ left: nextLeft, top: nextTop, behavior: 'instant' });
-    } else {
-      if (nextLeft !== el.scrollLeft) el.scrollLeft = nextLeft;
-      if (nextTop !== el.scrollTop) el.scrollTop = nextTop;
-    }
+    scrollAtOnce(el, nextLeft, nextTop);
     const offset = { left: el.scrollLeft, top: el.scrollTop };
     known.current.set(el, offset);
     trace(
       'container',
       `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${offset.left}, ${offset.top})`,
     );
+  }, []);
+
+  /** Give back what the margin added to the scroll, for content that outlives the margin's box. */
+  const release = useCallback((el: Element) => {
+    const previous = applied.current.get(el);
+    const k = known.current.get(el);
+    applied.current.delete(el);
+    known.current.delete(el);
+    if (!previous || (previous.left === 0 && previous.top === 0)) return;
+    // The far end stays put on a reversed axis, so only a forward one was ever moved.
+    const reversed = reversedAxes(el);
+    const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
+    const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
+    const left = reversed.x
+      ? el.scrollLeft
+      : unclamped(el.scrollLeft, k?.left, rangeX, previous.rangeX) - previous.left;
+    const top = reversed.y
+      ? el.scrollTop
+      : unclamped(el.scrollTop, k?.top, rangeY, previous.rangeY) - previous.top;
+    scrollAtOnce(el, left, top);
+    trace('container', `overflow origin: released → scroll (${el.scrollLeft}, ${el.scrollTop})`);
   }, []);
 
   const trackScroll = useCallback(
@@ -236,16 +305,41 @@ export function useOverflowOrigin(
         changes?.disconnect();
         el.removeEventListener('scroll', note);
         el.removeEventListener('load', note, true);
-        known.current.delete(el);
+        release(el);
       };
     },
-    [compensate],
+    [compensate, release],
   );
   useElementBinding(scrollRef ?? null, trackScroll);
   useLayoutEffect(() => {
     const el = bindingElement(scrollRef);
     if (el) compensate(el);
   });
+}
+
+/** The layout margin already changed in this frame, even on a smooth
+ *  scroller. Keep both axes in sync with a single immediate correction. */
+function scrollAtOnce(el: Element, left: number, top: number): void {
+  if (typeof el.scrollTo === 'function') {
+    el.scrollTo({ left, top, behavior: 'instant' });
+  } else {
+    if (left !== el.scrollLeft) el.scrollLeft = left;
+    if (top !== el.scrollTop) el.scrollTop = top;
+  }
+}
+
+/** The physical axes `el` scrolls backwards on, from 0 to a negative offset: where its
+ *  content starts at the right or bottom edge. */
+function reversedAxes(el: Element): { x: boolean; y: boolean } {
+  const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const writingMode = css?.writingMode ?? '';
+  const vertical = /^(vertical|sideways)-/.test(writingMode);
+  // A flex container's content starts at its main-start edge.
+  const flex = css?.display === 'flex' || css?.display === 'inline-flex' ? css.flexDirection : '';
+  const inline =
+    ((css?.direction === 'rtl') !== (writingMode === 'sideways-lr')) !== (flex === 'row-reverse');
+  const block = writingMode.endsWith('-rl') !== (flex === 'column-reverse');
+  return vertical ? { x: block, y: inline } : { x: inline, y: block };
 }
 
 function compensatedScroll(

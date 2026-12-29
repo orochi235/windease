@@ -11,7 +11,7 @@ import {
   stripStrategy,
 } from '../index.js';
 import { readFloatSizeRecord } from '../layout/float-size-record.js';
-import type { LayoutItem } from '../layout-types.js';
+import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
@@ -215,9 +215,11 @@ describe('live drop admission', () => {
     },
   );
 
-  it.each(['accept', 'policy', 'strategy', 'capacity'] as const)(
+  it.each(['accept', 'policy', 'strategy', 'kinds', 'replaced slot'] as const)(
     'uses the original keyboard insert admission after dissolution (%s)',
     (verdict) => {
+      // The pane takes the slot of the group it empties, so a full destination still has room.
+      const admitted = verdict === 'accept' || verdict === 'replaced slot';
       const store = setup();
       const destination = asNodeId('destination');
       const source = asNodeId('source');
@@ -227,7 +229,12 @@ describe('live drop admission', () => {
           parentId: zone,
           container: {
             strategyId: 'probe',
-            config: { accepts: { max: verdict === 'capacity' ? 0 : 1 } },
+            config: {
+              accepts: {
+                max: verdict === 'replaced slot' ? 0 : 1,
+                ...(verdict === 'kinds' ? { kinds: ['other'] } : {}),
+              },
+            },
             autoUnsplit: true,
           },
         }),
@@ -261,10 +268,11 @@ describe('live drop admission', () => {
         store,
         getStrategy: (id: string) => strategies.get(id),
         naturalSizeOf: undefined,
+        orderControlFor: () => undefined,
       };
 
-      expect(checkReparentPolicy(world, pane, destination, 0, acceptPolicy)).toBe(
-        verdict === 'accept',
+      expect(checkReparentPolicy(world, pane, destination, 0, () => acceptPolicy)).toBe(
+        admitted ? 1 : undefined,
       );
       applyMove(
         store,
@@ -278,9 +286,9 @@ describe('live drop admission', () => {
         { strategies, acceptPolicyFor: () => acceptPolicy },
       );
 
-      expect(store.truth.getParent(pane)?.id).toBe(verdict === 'accept' ? zone : source);
+      expect(store.truth.getParent(pane)?.id).toBe(admitted ? zone : source);
       expect(verdict === 'policy' ? policy : canAccept).toHaveBeenCalledTimes(
-        verdict === 'capacity' ? 0 : 2,
+        verdict === 'kinds' ? 0 : 2,
       );
     },
   );
@@ -426,6 +434,23 @@ describe('live drop admission', () => {
     expect(store.truth.getParent(nested)?.id).toBe(zone);
   });
 
+  it.each([
+    ['filtered out', true],
+    ['laid out', false],
+  ])('counts a resident %s toward accepts.max as the layout does', (_name, filtered) => {
+    const store = setup();
+    store.updateContainerConfig(zone, { accepts: { max: 1 } });
+    const host = new ContainerHost(store, zone, new Map([['strip', stripStrategy as never]]), {
+      includeChild: ({ id }) => !(filtered && id === onto),
+    });
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.tryBegin(pane);
+    engine.drop({ x: 50, y: 50 });
+    expect(store.truth.getParent(pane)?.id).toBe(filtered ? zone : other);
+    host.destroy();
+  });
+
   it('runs the strategy of a destination dissolved by an insert', () => {
     const store = setup();
     const destination = asNodeId('destination');
@@ -531,6 +556,80 @@ describe('live drop admission', () => {
     }
   });
 
+  it('asks again after a headless redraw changes what is in the row, and only then', () => {
+    const store = setup();
+    const utility = asNodeId('utility');
+    store.registerNode(createNode({ id: utility, parentId: zone }));
+    store.showNode(utility);
+    const canAccept = vi.fn((items: readonly LayoutItem[]) => items.length <= 2);
+    const strategy = { ...stripStrategy, canAccept };
+    const draw = (hidden: NodeId | undefined, x: number) =>
+      runStrategyForContainer(
+        store,
+        zone,
+        { w: 500, h: 300 },
+        strategy as LayoutStrategy<unknown, string, unknown>,
+        { drawn: true },
+        undefined,
+        undefined,
+        { x, y: 0 },
+        undefined,
+        ({ id }) => id !== hidden,
+      );
+    draw(undefined, 0);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.tryBegin(pane);
+    const accepted = () => {
+      engine.updateHoverByPoint(100, 50);
+      return engine.state()?.hover?.accepted;
+    };
+    expect(accepted()).toBe(false);
+    draw(utility, 0);
+    expect(accepted()).toBe(true);
+
+    canAccept.mockClear();
+    for (const x of [10, 20]) {
+      draw(utility, x);
+      expect(accepted()).toBe(true);
+    }
+    expect(canAccept).not.toHaveBeenCalled();
+    engine.drop();
+    expect(store.truth.getParent(pane)?.id).toBe(zone);
+  });
+
+  it('asks again after a group inside the destination mounts with other limits', () => {
+    const store = setup();
+    const group = asNodeId('group');
+    store.registerNode(
+      createNode({ id: group, parentId: zone, container: { strategyId: 'sized', config: {} } }),
+    );
+    store.showNode(group);
+    const mount = (w: number) =>
+      new ContainerHost(
+        store,
+        group,
+        new Map([['sized', { ...stripStrategy, limits: () => ({ min: { w } }) } as never]]),
+      );
+    let host = mount(100);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      acceptPolicy: ({ items }) =>
+        items.reduce((sum, { hints }) => sum + ((hints?.minSize as { w?: number })?.w ?? 0), 0) <=
+        200,
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+
+    host.destroy();
+    host = mount(300);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    host.destroy();
+  });
+
   it('measures the survivor of a keyboard departure in its original host', () => {
     const store = setup();
     const source = asNodeId('source');
@@ -551,13 +650,15 @@ describe('live drop admission', () => {
       const naturalSizeOf = (parent: NodeId, id: NodeId) => naturalSizeFromHosts(store, parent, id);
       expect(
         checkReparentPolicy(
-          { store, naturalSizeOf, getStrategy: undefined },
+          { store, naturalSizeOf, getStrategy: undefined, orderControlFor: () => undefined },
           pane,
           zone,
           1,
-          ({ items }) => items.find((item) => item.id === onto)?.natural?.w === 50,
+          () =>
+            ({ items }) =>
+              items.find((item) => item.id === onto)?.natural?.w === 50,
         ),
-      ).toBe(true);
+      ).toBe(1);
     } finally {
       host.destroy();
     }
@@ -864,7 +965,7 @@ describe('float wrapper admission', () => {
               (item) =>
                 item.id === wrapperId &&
                 item.hints?.preferredSize?.w === 130 &&
-                readFloatSizeRecord(item.placement ?? {})?.record.wrote.w === 130,
+                readFloatSizeRecord(item.placement ?? {})?.record.wrote?.w === 130,
             ),
         });
         engine.tryBegin(pane);
@@ -1164,8 +1265,13 @@ it('checks the same released cell for a keyboard reorder and a pointer insert', 
     }) as never;
   const engine = new DragEngine(store, { getStrategy });
   expect(
-    checkReparentPolicy({ store, getStrategy, naturalSizeOf: undefined }, pane, zone, 0, undefined),
-  ).toBe(false);
+    checkReparentPolicy(
+      { store, getStrategy, naturalSizeOf: undefined, orderControlFor: () => undefined },
+      pane,
+      zone,
+      0,
+    ),
+  ).toBeUndefined();
   engine.addDropTarget(zone, { bounds: () => bounds, getInsertionIndex: () => 0 });
   engine.tryBegin(pane);
   engine.updateHoverByPoint(50, 50);

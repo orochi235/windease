@@ -1,6 +1,22 @@
 const NUMBER = /[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?/;
 const LENGTH = new RegExp(`^(${NUMBER.source})(%|px)?$`);
-const TERM = new RegExp(`^\\s*(${NUMBER.source})(%|px)?`);
+const TERM = new RegExp(`^\\s*(${NUMBER.source})(%|px|deg|grad|rad|turn)?`);
+const CONSTANT = /^\s*([-+]?)(pi|e|infinity|nan)(?![\w-]|\()/i;
+
+/** What one of a unit is worth, in pixels or radians. A percentage depends on its span. */
+const UNITS: Record<string, number> = {
+  px: 1,
+  deg: Math.PI / 180,
+  grad: Math.PI / 200,
+  rad: 1,
+  turn: 2 * Math.PI,
+};
+const CONSTANTS: Record<string, number> = {
+  pi: Math.PI,
+  e: Math.E,
+  infinity: Number.POSITIVE_INFINITY,
+  nan: Number.NaN,
+};
 
 /** Split at a separator outside every parenthesis. */
 function splitOutside(value: string, separates: (char: string) => boolean): string[] {
@@ -46,6 +62,19 @@ const MATH: Record<string, (...values: number[]) => number> = {
   round: (value = Number.NaN, step = 1) => nearest(value, Math.abs(step)),
   mod: (value = Number.NaN, by = Number.NaN) => value - by * Math.floor(value / by),
   rem: (value = Number.NaN, by = Number.NaN) => value % by,
+  // An angle is held in radians, which is also what a plain number means here.
+  sin: Math.sin,
+  cos: Math.cos,
+  tan: Math.tan,
+  asin: Math.asin,
+  acos: Math.acos,
+  atan: Math.atan,
+  atan2: Math.atan2,
+  pow: Math.pow,
+  sqrt: Math.sqrt,
+  log: (value = Number.NaN, base = Math.E) =>
+    base === Math.E ? Math.log(value) : Math.log(value) / Math.log(base),
+  exp: Math.exp,
 };
 
 /** Evaluate a computed math function, whose percentages are of `span`. */
@@ -58,8 +87,12 @@ function evaluate(expression: string, span: number): number {
   };
   const factor = (): number => {
     const term = take(TERM);
-    if (term) return Number(term[1]) * (term[2] === '%' ? span / 100 : 1);
-    const open = take(/^\s*([a-z][a-z-]*)?\(/);
+    if (term) return Number(term[1]) * (term[2] === '%' ? span / 100 : (UNITS[term[2]!] ?? 1));
+    const constant = take(CONSTANT);
+    if (constant) {
+      return (constant[1] === '-' ? -1 : 1) * CONSTANTS[constant[2]!.toLowerCase()]!;
+    }
+    const open = take(/^\s*([a-z][a-z\d-]*)?\(/);
     if (!open) return Number.NaN;
     const name = open[1] ?? 'calc';
     const strategy = name === 'round' ? take(/^\s*(nearest|up|down|to-zero)\s*,/)?.[1] : undefined;
@@ -91,5 +124,6 @@ function evaluate(expression: string, span: number): number {
 export function cssLength(value: string, span: number): number {
   const match = LENGTH.exec(value);
   if (match) return Number(match[1]) * (match[2] === '%' ? span / 100 : 1);
-  return evaluate(value, span);
+  // An angle or a constant is no length by itself.
+  return value.includes('(') ? evaluate(value, span) : Number.NaN;
 }

@@ -1,6 +1,5 @@
 import type { Affordance, ContainerLayout, Node, NodeId } from '../../../index.js';
-import { controlLayer, type placedPaint } from '../../../paint-rank.js';
-import { childAffordanceOwner } from '../../affordance-hit.js';
+import { childAffordanceOwner, controlLayer, type placedPaint } from '../../../paint-rank.js';
 import {
   type DropPreviewState,
   splitPreviewPane,

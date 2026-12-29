@@ -200,6 +200,12 @@ test.describe('duel board', () => {
     await expect(page.getByTestId('xb-pile-graveyard')).toBeVisible();
   });
 
+  test('the hand dock starts below the land row', async ({ page }) => {
+    const lands = await settledBox(band(page, 'your-land'));
+    const dock = await settledBox(page.getByTestId('xb-hand-dock'));
+    expect(dock.y).toBeGreaterThanOrEqual(lands.y + lands.h - 0.5);
+  });
+
   test('the library retains every card not dealt to an opening band', async ({ page }) => {
     const library = page.getByTestId('xb-pile-library');
     await expect(library).toContainText('299');
@@ -585,7 +591,9 @@ test.describe('duel board', () => {
     await expect(auraSlot).toHaveCount(1);
     const currentHost = centerOf(await settledBox(auraSlot));
     await page.mouse.move(currentHost.x + 2, currentHost.y, { steps: 2 });
-    const incoming = auraSlot.locator(`[data-node="${auraId}"][data-preview-source="true"]`);
+    const incoming = card(page, hostId)
+      .locator('xpath=..')
+      .locator(`[data-node="${auraId}"][data-preview-source="true"]`);
     await expect(incoming).toHaveCSS('width', '20px');
     await expect(incoming).toHaveCSS('height', '26px');
     await page.mouse.up();
@@ -617,6 +625,14 @@ test.describe('duel board', () => {
 
     const tab = centerOf(await settledBox(page.getByTestId(`xb-aura-${auraId}`)));
     const dock = centerOf(await settledBox(page.getByTestId('xb-hand-dock')));
+    await page.mouse.move(tab.x, tab.y);
+    await page.mouse.down();
+    await page.mouse.move(dock.x, dock.y, { steps: 8 });
+    await expect(auraTab).toBeFocused();
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(auraTab).toBeFocused();
+
     await page.mouse.move(tab.x, tab.y);
     await page.mouse.down();
     await page.mouse.move(dock.x, dock.y, { steps: 8 });
@@ -655,7 +671,8 @@ test.describe('duel board', () => {
     await hoverCard(page, other.replace('xb-card-', ''));
     await page.mouse.down();
     await page.mouse.move(4, 4, { steps: 4 });
-    await expect(row).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+    expect(await row.evaluate((el) => el.scrollLeft)).toBe(9);
     await page.keyboard.press('Escape');
     await page.mouse.up();
     await expect(row).toHaveCount(1);

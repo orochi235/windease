@@ -13,7 +13,7 @@ export function texturePackerPow2(): Preset {
     source:
       'TexturePacker "Size constraints: POT" 1024×1024 sheet, rotation allowed, 320 power-of-two sprites 8–256px in file order',
     stress:
-      'power-of-two sizes nest closely, though these 320 cannot exactly fill any rectangle inside the sheet: skyline should waste under 3% and beat shelf',
+      'power-of-two sizes nest closely, though these 320 cannot exactly fill any rectangle inside the sheet: skyline should leave under 3% empty within the bounds of the placed sprites and beat shelf on that measure',
     description:
       'TexturePacker is a tool game developers use to combine hundreds of small images (sprites: icons, particles, interface pieces) into one large texture called a sprite sheet, so the game can load and draw them together. Here every sprite has power-of-two sides (8, 16, 32 pixels and so on), and the "POT" size constraint makes the sheet a power of two as well, which older graphics hardware required. The tool arranges the sprites to waste as little of the sheet as it can.',
     viewport: { w: 1024, h: 1024 },

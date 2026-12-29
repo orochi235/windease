@@ -2,7 +2,7 @@ import type { CollapsePolicy } from '../collapse.js';
 import { InvalidThrottlePolicyError } from '../errors.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
-import type { LayoutStrategy, StrategyRegistry } from '../layout-types.js';
+import type { StrategyRegistry, StrategyRegistryEntry } from '../layout-types.js';
 import type { Clock } from './clock.js';
 
 /** The FSM machines a node can carry; dwell is configured per machine. */
@@ -114,7 +114,5 @@ export interface StoreOptions {
    * wins for the container it draws. Give the same strategies a
    * `StrategyRegistryProvider` does, so both name one thing by each id.
    */
-  strategies?:
-    | StrategyRegistry
-    | Readonly<Record<string, LayoutStrategy<unknown, string, unknown>>>;
+  strategies?: StrategyRegistry | Readonly<Record<string, StrategyRegistryEntry>>;
 }

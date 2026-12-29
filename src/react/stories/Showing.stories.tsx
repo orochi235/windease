@@ -184,3 +184,57 @@ export const StackPagesAndDock: Story = () => {
     </Provider>
   );
 };
+
+const HALL = asNodeId('hall');
+const ROOM = asNodeId('room');
+
+/**
+ * A container query hides one pane when its neighbour takes the room. The panes
+ * and the containers around them keep their sizes, so only the query container's
+ * own resize says the tab stop has to move.
+ */
+export const HiddenByContainerQuery: Story = () => {
+  const store = useMemo(() => {
+    const s = new Store();
+    const container = { strategyId: 'strip', config: { axis: 'x', fill: true, gap: 8 } };
+    s.registerNode(createNode({ id: HALL, container }));
+    s.registerNode(createNode({ kind: 'group', id: ROOM, parentId: HALL, container }));
+    s.showNode(ROOM);
+    for (const name of ['roomy', 'always']) {
+      const id = asNodeId(name);
+      s.registerNode(createNode({ kind: 'panel', id, parentId: ROOM, focus: true }));
+      s.showNode(id);
+    }
+    return s;
+  }, []);
+  const chrome: ChromeMap = useMemo(() => {
+    const panel: ChromeMap = {
+      panel: ({ node }) => <div className="cap-pane">{String(node.id)}</div>,
+    };
+    return {
+      group: () => (
+        <div className="cap-query-row">
+          <div className="cap-query">
+            <div className="cap-query__shell">
+              <Container parentId={ROOM} chrome={panel} viewport={{ w: 240, h: 120 }} />
+            </div>
+          </div>
+          <div className="cap-query__neighbour" data-testid="neighbour">
+            Point here to take the room
+          </div>
+        </div>
+      ),
+    };
+  }, []);
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <GeometryProvider>
+          <FocusProvider>
+            <Container parentId={HALL} chrome={chrome} viewport={{ w: 640, h: 140 }} />
+          </FocusProvider>
+        </GeometryProvider>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};

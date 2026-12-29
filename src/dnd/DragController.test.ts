@@ -5,9 +5,12 @@ import {
   createNode,
   desktopStrategy,
   type LayoutStrategy,
+  type NodeId,
   Store,
   stackStrategy,
 } from '../index.js';
+import { onScreen } from '../space.js';
+import { measuredSize } from '../tear.js';
 import { DragController, pointerDragSource } from './DragController.js';
 
 /** Refuses anything but exactly 2 items — enough to exercise
@@ -393,6 +396,51 @@ describe('DragController', () => {
     }
   });
 
+  it.each(['first', 'second'] as const)(
+    'measures each of two drags in its own view when the %s ends sooner',
+    async (sooner) => {
+      const s = buildStore();
+      const source = asNodeId('z1');
+      const dest = asNodeId('z2');
+      const [p, q, r] = ['p', 'q', 'r'].map(asNodeId) as [NodeId, NodeId, NodeId];
+      for (const pane of [q, r]) s.registerNode(createNode({ id: pane, parentId: source }));
+      for (const pane of [p, q, r]) {
+        s.setHints(pane, { sizing: { h: 'content' } });
+        s.showNode(pane);
+      }
+      const drags = ([p, q] as const).map((pane, view) => {
+        const size = { w: 100 + view, h: 40 };
+        const grip = makeFakeElement(0, 0, 80, 40);
+        const controller = new DragController(s);
+        controller.registerNaturalSizeReader(
+          source,
+          () => size,
+          (el) => el === grip,
+        );
+        controller.registerNaturalSizeReader(source, () => ({ w: 1, h: 1 }));
+        const admitted = vi.fn((_natural: unknown) => true);
+        controller.registerDropTarget(dest, makeFakeElement(0, 0, 200, 200), {
+          acceptPolicy: ({ items }) => admitted(items.find(({ id }) => id === pane)?.natural),
+        });
+        expect(controller.tryBegin(pane, { [pointerDragSource]: grip })).toBe(true);
+        return { controller, admitted, size, pane };
+      });
+      const [first, second] = drags as [(typeof drags)[0], (typeof drags)[0]];
+      for (const { controller, admitted, size, pane } of [first, second]) {
+        controller.updateHoverByPoint(50, 50);
+        await vi.waitFor(() => expect(admitted).toHaveBeenLastCalledWith(size));
+        expect(measuredSize(s, source, pane)).toEqual(size);
+      }
+      expect(measuredSize(s, source, r)).toEqual(second.size);
+
+      const [ended, left] = sooner === 'first' ? [first, second] : [second, first];
+      ended.controller.cancel();
+      expect(measuredSize(s, source, r)).toEqual(left.size);
+      left.controller.cancel();
+      expect(measuredSize(s, source, r)).toBeUndefined();
+    },
+  );
+
   it('leaves a newer natural size registration with the same reader intact', () => {
     const s = buildStore();
     const source = asNodeId('z1');
@@ -767,6 +815,136 @@ describe('DragController', () => {
     expect(seen).toEqual(['source true', 'target true']);
     controller.cancel();
   });
+
+  it('does not tell a later shadow observer of a root the drag has already left', () => {
+    const controller = new DragController(buildStore());
+    const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    controller.watchDragShadows((_root, present) => {
+      if (present) controller.cancel();
+    });
+    let bound = false;
+    controller.watchDragShadows((_root, present) => {
+      bound = present;
+    });
+    controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+
+    expect(controller.state()).toBeNull();
+    expect(bound).toBe(false);
+  });
+
+  it('runs one frame loop after a shadow observer replaces the drag that found the root', () => {
+    const frames = new Map<number, () => void>();
+    let handle = 0;
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => {
+      frames.set(++handle, frame);
+      return handle;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const controller = new DragController(buildStore());
+    const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    let step = 0;
+    controller.watchDragShadows((_root, present) => {
+      if (present && step === 0) {
+        step = 1;
+        controller.cancel();
+      } else if (!present && step === 1) {
+        step = 2;
+        controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+      }
+    });
+    controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+
+    expect(controller.state()).not.toBeNull();
+    expect(frames.size).toBe(1);
+    controller.cancel();
+    expect(frames.size).toBe(0);
+  });
+
+  it('keeps sampling a resting pointer after an element reader throws', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const store = buildStore();
+    const controller = new DragController(store);
+    let left = 0;
+    let failing = false;
+    const element = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      getBoundingClientRect: () => makeFakeElement(left, 0, 100, 100).getBoundingClientRect(),
+    });
+    controller.registerDropTarget(asNodeId('z2'), element);
+    // Never under the pointer, so only the search for shadow roots reads its scroller.
+    controller.registerDropTarget(asNodeId('z1'), makeFakeElement(500, 0, 100, 100), {
+      scrollEl: () => {
+        if (failing) throw new Error('host is tearing down');
+        return null;
+      },
+    });
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(50, 50);
+    runFrame(frames);
+    expect(controller.state()?.hover?.targetId).toBe(asNodeId('z2'));
+
+    failing = true;
+    expect(() => runFrame(frames)).not.toThrow();
+    left = 200;
+    runFrame(frames);
+    expect(controller.state()?.hover).toBeNull();
+    controller.cancel();
+  });
+
+  it.each([
+    ['pulled into view', 100, 50, 125, null],
+    ['pushed out of view', 50, 130, 75, 'inner'],
+  ])(
+    'clips a pane a preview has %s where the pane belongs',
+    (_, rest, drawn, pointer, expected) => {
+      const store = buildStore();
+      const inner = asNodeId('inner');
+      store.registerNode(
+        createNode({
+          id: inner,
+          parentId: asNodeId('z2'),
+          container: { strategyId: 'stack', config: {} },
+        }),
+      );
+      for (const id of ['z2', 'inner']) store.showNode(asNodeId(id));
+      const controller = new DragController(store);
+      const outerEl = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        clientWidth: 100,
+        clientHeight: 100,
+      });
+      const pane = Object.assign(makeFakeElement(0, drawn, 100, 50), {
+        getAttribute: (name: string) => (name === 'data-placement-box' ? 'inner' : null),
+        parentElement: outerEl,
+      });
+      // The target sits in the pane, which cuts off its lower half and moves with it.
+      const innerEl = Object.assign(makeFakeElement(0, drawn, 100, 100), {
+        parentElement: Object.assign(pane, { clientWidth: 100, clientHeight: 50 }),
+        ownerDocument: {
+          defaultView: { getComputedStyle: () => ({ overflow: 'hidden' }) },
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), outerEl, {
+        childPoints:
+          () =>
+          (_id, { x, y }) =>
+            onScreen({ x, y: y + drawn - rest }),
+      });
+      controller.registerDropTarget(inner, innerEl);
+      const hoverAt = (y: number) => {
+        controller.tryBegin(asNodeId('p'));
+        controller.drop({ x: 50, y });
+        const parent = store.truth.getParent(asNodeId('p'))?.id;
+        store.moveNode(asNodeId('p'), asNodeId('z1'));
+        return parent === 'z1' ? null : parent;
+      };
+      expect(hoverAt(pointer)).toBe(expected);
+      // Past the bottom of the pane, and still over the uncut target.
+      expect(hoverAt(rest + 60)).toBeNull();
+    },
+  );
 
   it('keeps the painted overflow clip margin available for drops', () => {
     const store = buildStore();
@@ -1642,16 +1820,22 @@ function stubWindow(): EventTarget {
   return win;
 }
 
-function pointer(type: string, pointerId: number): Event {
-  return Object.assign(new Event(type), { pointerId, clientX: 50, clientY: 50 });
+function pointer(type: string, pointerId: number, pointerType = ''): Event {
+  return Object.assign(new Event(type), { pointerId, pointerType, clientX: 50, clientY: 50 });
 }
 
 /** p in z1, dragged over z2 and hovering it, accepted. */
-async function hoveringZ2(pointerId?: number): Promise<{ s: Store; c: DragController }> {
+async function hoveringZ2(
+  pointerId?: number,
+  pointerType?: string,
+): Promise<{ s: Store; c: DragController }> {
   const s = buildStore();
   const c = new DragController(s);
   c.registerDropTarget(asNodeId('z2'), makeFakeElement(0, 0, 100, 100));
-  c.tryBegin(asNodeId('p'), pointerId === undefined ? undefined : { pointerId });
+  c.tryBegin(asNodeId('p'), {
+    ...(pointerId === undefined ? {} : { pointerId }),
+    ...(pointerType === undefined ? {} : { pointerType }),
+  });
   c.updateHoverByPoint(50, 50);
   await new Promise((r) => setTimeout(r, 20));
   expect(c.state()?.hover?.accepted).toBe(true);
@@ -1742,6 +1926,16 @@ describe('DragController — window safety net', () => {
     win.dispatchEvent(pointer('pointercancel', 2));
     expect(c.state()?.draggingId).toBe('p');
     expect(s.getContainerView(asNodeId('z1'))?.childOrder).toEqual(['p']);
+  });
+
+  it('drops only on a release of the pointer type that began the drag', async () => {
+    const win = stubWindow();
+    const { s, c } = await hoveringZ2(undefined, 'mouse');
+    win.dispatchEvent(pointer('pointerup', 2, 'touch'));
+    expect(c.state()?.draggingId).toBe('p');
+    win.dispatchEvent(pointer('pointerup', 1, 'mouse'));
+    expect(c.state()).toBeNull();
+    expect(s.getContainerView(asNodeId('z2'))?.childOrder).toEqual(['p']);
   });
 
   it('takes any pointer when the drag began without one', async () => {

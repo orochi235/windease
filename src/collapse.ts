@@ -1,16 +1,16 @@
-import type { DepartureReplacement } from './drop-departure.js';
+import { beforePromotion, type DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { containerStrategy, reachesLayout } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
-import { layoutContextOf, layoutItem, layoutRow } from './layout-node-adapter.js';
+import type { LayoutStrategy } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
-import { captureDeparture, departureSelection } from './store/move/settle.js';
-import { renamedChild } from './store/replace-slot.js';
+import { captureStandings, departureSelection } from './store/move/settle.js';
+import { type CapturedRow, captureRow } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
-import type { StoreView } from './store/view.js';
+import { ProjectedView, type StoreView } from './store/view.js';
 import { trace } from './trace.js';
 
 /** The main-axis extent an empty container is laid out at, in pixels. */
@@ -94,6 +94,8 @@ function emptyContainer(
 
 /** Guard recursive lookups of the same node while allowing nested lookups. */
 const consulting = new WeakMap<Store, Set<NodeId>>();
+/** Stores being asked about the tree before a replacement, whose lookups are guarded apart. */
+const beforeReplacement = new WeakSet<Store>();
 
 /**
  * The extent `input.id` collapses to in `view`, or `null` when it keeps the
@@ -198,13 +200,26 @@ function projectCollapseNodes(
     let config = container.config;
     if (removed && departing) {
       const leaving = container.childOrder.filter(leaves).flatMap((child) => read(child) ?? []);
-      const departed = captureDeparture(view, node, leaving);
+      const departed = captureStandings(view, node, leaving);
       const selected = departureSelection(view, node, departed, container.childOrder, departing);
       if (selected) config = mergeConfigRecord(strategyOptions(config), selected.patch);
     }
     let state = container.state;
     if (replacement && replacement.group.membership?.parentId === id) {
-      const renamed = replacementRename(view, read, node, config, leaves, departing, replacement);
+      const renamed = projectedRename(
+        view,
+        read,
+        {
+          ...node,
+          container: {
+            ...container,
+            config,
+            childOrder: container.childOrder.filter((child) => !leaves(child)),
+          },
+        },
+        departing,
+        replacement,
+      );
       if (renamed.options) config = mergeConfigRecord(strategyOptions(config), renamed.options);
       if ('state' in renamed) state = renamed.state;
     }
@@ -230,49 +245,46 @@ function projectCollapseNodes(
   };
 }
 
-/** What `parent`'s strategy renames once the survivor has the group's slot,
- *  asked as `captureSlot` asks it: the source gone, the survivor still inside. */
-function replacementRename(
+/**
+ * What `parent`'s strategy renames once the survivor has the group's slot, asked as the unsplit
+ * asks it. `parent` is as the unsplit finds it, its config settled after the departure.
+ * `supplied` is the strategy a caller laid it out with, for a parent nothing else names one for.
+ */
+export function projectedRename(
   view: StoreView,
   read: (id: NodeId) => Node | undefined,
   parent: Node,
-  config: unknown,
-  leaves: (child: NodeId) => boolean | undefined,
   departing: ReadonlySet<NodeId> | undefined,
-  { group, survivor }: DepartureReplacement,
-): ReturnType<typeof renamedChild> {
+  replacement: DepartureReplacement,
+  supplied?: LayoutStrategy<unknown, string, unknown>,
+): ReturnType<CapturedRow['rename']> {
   const { store } = view;
-  const container = parent.container;
-  const strategy = containerStrategy(store, parent);
-  if (!container || !group.container || !strategy?.renameChild) return {};
-  const left: Node = {
-    ...group,
-    container: { ...group.container, childOrder: [survivor.id] },
-  };
-  // The survivor may be the source itself, arriving in the group it dissolves.
-  const gone = new Set(departing);
-  gone.delete(survivor.id);
-  const collapse = collapseProjection(view, (id) => (id === group.id ? left : read(id)), gone);
-  const childOrder = container.childOrder.filter((child) => !leaves(child));
-  const ctx = layoutContextOf(store, parent);
-  const projection = {
-    // Renaming asks only whether the outgoing slot is held collapsed.
-    collapse: (input: CollapseQuery) => (input.id === group.id ? collapse(input) : null),
-  };
-  const row = layoutRow(view, parent.id, ctx, {
-    ...projection,
-    children: childOrder.flatMap((id) => (id === group.id ? left : read(id)) ?? []),
-  });
-  const options = strategyOptions(config);
-  return renamedChild(strategy, {
-    from: group.id,
-    to: survivor.id,
-    childOrder,
-    row,
-    outgoing: () => layoutItem(view, left, ctx, projection),
-    state: container.state ?? strategy.initialState?.(row.items, options),
-    options,
-  });
+  const { group, survivor } = replacement;
+  const lookup = supplied && { supplied: () => supplied };
+  // The position a float hook keeps in the state stands unless renaming carries it.
+  const placed =
+    replacement.parentState === undefined ? undefined : { state: replacement.parentState };
+  if (!containerStrategy(store, parent, lookup)?.renameChild) return { ...placed };
+  const readBefore = beforePromotion(read, departing, replacement);
+  const before = new ProjectedView(view, (id) => (id === parent.id ? parent : readBefore(id)));
+  // This tree holds no replacement, so asking about a pane in it cannot come back here. A pane
+  // whose collapse is being resolved in the tree after the unsplit still gets its answer in this one.
+  // A policy that itself asks for another such projection stays under the guard, and ends there.
+  const outer = consulting.get(store);
+  const apart = !beforeReplacement.has(store);
+  if (apart) {
+    beforeReplacement.add(store);
+    consulting.delete(store);
+  }
+  try {
+    return { ...placed, ...captureRow(before, parent, group.id, survivor.id, lookup)?.rename() };
+  } finally {
+    if (apart) {
+      beforeReplacement.delete(store);
+      if (outer) consulting.set(store, outer);
+      else consulting.delete(store);
+    }
+  }
 }
 
 /** The tabs a stack goes back to, once the departed have left it, the survivor

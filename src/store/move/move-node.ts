@@ -21,13 +21,13 @@ import {
   STACK_ARRIVAL,
   type WrapperMoveOptions,
 } from '../options.js';
-import { departFrom, landOn } from '../participants.js';
+import { captureDeparture, departFrom, landOn } from '../participants.js';
 import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { captureDeparture, fallback, settle, showArrival } from './settle.js';
+import { captureStandings, fallback, settle, showArrival } from './settle.js';
 import { assertMoveSource, assertParentLives, release } from './transit.js';
 
 export function moveNode(
@@ -99,7 +99,8 @@ function moveOne(
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
-  const departed = captureDeparture(c.store.truth, source, [node]);
+  const departed = captureStandings(c.store.truth, source, [node]);
+  const beforeDeparture = captureDeparture(c, fromParentId);
   // While the slot it reports is still the one it held.
   if (!newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
@@ -118,7 +119,7 @@ function moveOne(
     { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
     { order: sourceOrder, placements: new Map([[id, placement]]), containedFocus },
   );
-  departFrom(c, fromParentId, id);
+  departFrom(c, fromParentId, id, beforeDeparture);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 

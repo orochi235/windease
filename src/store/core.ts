@@ -70,10 +70,20 @@ export interface StoreCore {
   readonly successorPolicy: SuccessorPolicy | undefined;
 }
 
-const cores = new WeakMap<Store, StoreCore>();
+const cores = new WeakMap<object, StoreCore>();
 
 export function keepCore(store: Store, c: StoreCore): void {
   cores.set(store, c);
+}
+
+/** A scoped strategy store uses the same backing data as its source. */
+export function aliasStore(scoped: object, source: object): void {
+  const core = cores.get(source);
+  if (core) cores.set(scoped, core);
+}
+
+export function backingStore(store: Store): Store {
+  return cores.get(store)?.store ?? store;
 }
 
 /** A store's private state, for the library's own tests. */

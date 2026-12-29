@@ -1,4 +1,4 @@
-import { type RefObject, useContext, useMemo } from 'react';
+import { type RefObject, useContext, useLayoutEffect, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { ChildPoints } from '../../dnd/DragEngine/types.js';
@@ -19,6 +19,7 @@ import {
   elementFrame,
   nodeBox,
   screenBox,
+  scrollClip,
   scrollOffset,
 } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
@@ -32,7 +33,7 @@ import {
   shownRect,
   type VisibleRect,
 } from '../../index.js';
-import type { LayoutCell } from '../../layout-types.js';
+import type { LayoutDropCell } from '../../layout-types.js';
 import { type LayoutPoint, onScreen, type ScreenPoint, type ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
 import { type AxisScale, visibleRect } from '../../view.js';
@@ -42,6 +43,7 @@ import {
   type ElementInput,
   renderedChildren,
 } from '../../view-dom.js';
+import { registerContainerControls } from '../container-controls.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { DragContext } from './DragContext.js';
@@ -80,7 +82,7 @@ export interface DropIntentContext {
    *  and `null` where it drops by ordinary insertion, which is always the
    *  answer in a container without `drop.cell`. Return `{ kind: 'cell', cell }`
    *  to keep a cell drop; `fit: 'refuse'` is the callback's to apply. */
-  cell: LayoutCell | null | undefined;
+  cell: LayoutDropCell | null | undefined;
 }
 
 export interface DropIntentTargetOptions {
@@ -103,7 +105,9 @@ export interface DropIntentTargetOptions {
   dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
   /** The cell under a point in the container's layout pixels, for `drop.cell`.
    *  A valid cell wins over an index. */
-  cellAt?: ((point: LayoutPoint, sourceId: NodeId) => LayoutCell | null | undefined) | undefined;
+  cellAt?:
+    | ((point: LayoutPoint, sourceId: NodeId) => LayoutDropCell | null | undefined)
+    | undefined;
   /** Require a valid cell for arrivals, or for all moves including in-parent reorders. */
   requireCell?: boolean | 'all' | undefined;
   /** The element that scrolls this container's content, or a ref to it. */
@@ -136,7 +140,7 @@ function unshiftedChildren(
 
 /** What is in view now. The layout's own answer waits for the scroll event. */
 function liveVisible(layout: ContainerLayout, scroller: Element): VisibleRect {
-  return visibleRect(scrollOffset(scroller), layout.view, layout.viewport);
+  return visibleRect(scrollOffset(scroller), layout.view, layout.viewport, scrollClip(scroller));
 }
 
 /** The element windease positions for direct child `id`, whatever is drawn inside it. */
@@ -178,7 +182,7 @@ function childPointsIn(el: Element, base: ContainerLayout, scroller: Element): C
     if (!element) return point;
     const placed = shownRect({ placements, sticky, visible: liveVisible(base, scroller) }, id);
     if (!placed) {
-      // Drawn by the preview alone. An overlay's own panes have no placements to miss.
+      // Drawn by the preview alone. An empty map says the panes were not matched to placements.
       return placements.size > 0 && el.getAttribute('data-preview') === 'true' ? undefined : point;
     }
     const { turn } = placed;
@@ -1173,7 +1177,7 @@ export function useDropIntentTarget(
         // panes are still sliding back, and a sample taken from where they are
         // drawn would bring it straight up again.
         const freshBase = isFlow ? undefined : readBaseLayout?.();
-        let cell: LayoutCell | null | undefined = null;
+        let cell: LayoutDropCell | null | undefined = null;
         if (cellAt && sourceId) {
           const local = frame.toLayout(point);
           const probe = freshBase
@@ -1412,4 +1416,11 @@ export function useDropIntentTarget(
     };
   }, [controller, store, parentId, splitOnDrop, splits, hasPolicy, hasScroll, latest, liveRef]);
   useDropRegistration(controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
+  // A keyboard move asks the same policy, with or without a drag controller.
+  useLayoutEffect(() => {
+    if (enabled === false || !hasPolicy) return;
+    return registerContainerControls(store, parentId, {
+      acceptPolicy: () => latest.current.acceptPolicy,
+    });
+  }, [store, parentId, enabled, hasPolicy, latest]);
 }

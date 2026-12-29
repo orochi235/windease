@@ -40,7 +40,8 @@ export interface GridConfig {
    * 'fit' chooses the count that makes the *cells* biggest and squarest for
    * the container it is given, which is the one to reach for whenever the
    * container is not roughly square or changes shape. It needs a container;
-   * without one it falls back to 'wide'.
+   * without one it falls back to 'wide'. With `cell.h`, it scores the fixed
+   * height and breaks ties toward the squarest cell.
    */
   orientation?: 'wide' | 'tall' | 'fit';
   /**

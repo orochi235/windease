@@ -1,4 +1,4 @@
-import type { ItemId, LayoutCell } from '../layout-types.js';
+import type { ItemId, LayoutDropCell } from '../layout-types.js';
 import type { ScreenPointInput, ScreenRectInput } from '../space.js';
 import { insertionIndexByMidpoint } from './insertionIndex.js';
 
@@ -23,7 +23,7 @@ export type DropIntent =
       [SPLIT_PREVIEW]?: SplitPreviewMode;
     }
   /** Place the child in this grid cell, as `placement.cell`. */
-  | { kind: 'cell'; cell: LayoutCell }
+  | { kind: 'cell'; cell: LayoutDropCell }
   /** The target rejects this point. */
   | { kind: 'reject' };
 

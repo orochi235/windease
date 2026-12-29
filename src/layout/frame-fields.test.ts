@@ -85,6 +85,7 @@ const event: Required<Omit<LayoutEvent, 'payload'>> & {
     grabOffset: { x: 2, y: -2 },
     edgeGrabOffset: { x: -6, y: 3 },
     grabRatio: { x: 0.25, y: 0.75 },
+    handleGrabRatioY: 0.75,
   },
   layoutPointer: { x: 70, y: 80 },
   layoutViewport: { x: 10, y: 15, w: 200, h: 120 },
@@ -161,3 +162,13 @@ it.each([...FRAMES, ['identity', { inner }] as [string, FrameSpec]])(
     }
   },
 );
+
+it.each([
+  ['e-resize', { flipX: true }, 'w-resize'],
+  ['n-resize', { flipY: true }, 's-resize'],
+  ['ne-resize', { flipX: true, flipY: true }, 'sw-resize'],
+  ['nwse-resize', { flipX: true }, 'nesw-resize'],
+  ['ew-resize', { flipX: true }, 'ew-resize'],
+] as const)('reflects the %s cursor in %j', (cursor, flips, shown) => {
+  expect(carryAffordance({ ...seam, cursor }, outward({ inner, ...flips })).cursor).toBe(shown);
+});

@@ -113,8 +113,8 @@ export function assertDrawn(
 export function strictContext(store: Store, parentId: NodeId | undefined): LayoutContext {
   let parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
   while (parent) {
-    const { host, noted, drag } = focusLayoutInputs(store, parent);
-    if (host || noted) return { ...UNHOSTED, drag };
+    const { host, noted, drag, registry } = focusLayoutInputs(store, parent);
+    if (host || noted) return { ...UNHOSTED, drag, registry };
     parent = store.truth.getParent(parent.id);
   }
   return UNHOSTED;

@@ -75,6 +75,78 @@
    "at": "2026-12-22T02:19:59.796Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4570781,
+   "minutes": 2.5661666666666667,
+   "at": "2026-12-26T06:25:54.948Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4972992,
+   "minutes": 2.9448333333333334,
+   "at": "2026-12-26T06:28:54.780Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.42578630000000006,
+   "minutes": 2.1900833333333334,
+   "at": "2026-12-26T06:31:08.738Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.685481,
+   "minutes": 3.8502,
+   "at": "2026-12-26T06:35:02.821Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.6002194000000001,
+   "minutes": 3.5377,
+   "at": "2026-12-26T06:38:36.475Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5531479,
+   "minutes": 3.442266666666667,
+   "at": "2026-12-28T00:56:01.653Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -261,18 +333,21 @@
    "fix": [
     "src/layout/page.ts",
     "src/tear/float.ts",
-    "src/tear/dock.ts"
+    "src/tear/dock.ts",
+    "src/layout/page/strategy.ts"
    ],
    "size": "design",
    "cause": "static cleanup keys include conditional writes",
-   "confidence": "likely",
+   "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    7
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     7
     ]
    }
   },
@@ -433,17 +508,413 @@
      6
     ]
    }
+  },
+  {
+   "id": "D16",
+   "claim": "A tear can write the old strategy's state into its replacement",
+   "where": "src/tear/float.ts:117 (floatNode)",
+   "severity": "medium",
+   "scenario": "Float a tab into a desktop ancestor while the source host's synchronous strategy depart hook calls setStrategy on that ancestor. The move runs depart before PLACE_ARRIVAL. The arrival callback still invokes the former desktop float hook and writes its placement, or writes an incompatible state if the former strategy was floatingStrategy. The captured installation check only protects the bookkeeping after moveNode. The tear should fail atomically once the strategy it was planned for is gone.",
+   "size": "function",
+   "cause": "installation check runs after the float hook and its writes",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "An unsized transfer into Warp uses the zoomed size to position an unzoomed pane",
+   "where": "src/tear/float.ts:204 (evaluateFloatPlacement)",
+   "severity": "medium",
+   "scenario": "Zoom a window on a plain desktop, then call floatNode to transfer it into a desktop wrapped with tilt, passing the source strategy in from, an at point, and no size. Warp inverts the requested corner using the incoming window's zoom-sized placement. The cleanup later restores the pre-zoom size, so Warp draws a different corner from the one requested. Positioning should use the size the window will have after unzooming.",
+   "size": "design",
+   "cause": "float hook sees the item before desktop zoom cleanup",
+   "confidence": "sure",
+   "recurs": "D3",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/tear/float.ts",
+    "src/layout-types.ts",
+    "src/layout/warp/compose.ts",
+    "src/layout/page/strategy.ts",
+    "src/tear/wrap.ts"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "Wrapping a floating pane can change the width of its slot",
+   "where": "src/tear/wrap.ts:27 (wrapSize)",
+   "severity": "medium",
+   "scenario": "A pane has fixed placement size 120 by 80 and a preferred size of 240 by 160, then is floated without an explicit tear size into floatingStrategy. That strategy draws it at 240 by 160. Stack another pane onto it. wrapSize chooses the fixed 120 by 80 through itemSize despite the floating strategy drawing a larger slot, and captureSlot installs that smaller size as the wrapper's preferred size. The wrapper should retain the floating slot's extent.",
+   "size": "function",
+   "cause": "generic item size takes precedence over the floating strategy's own size",
+   "confidence": "sure",
+   "recurs": "D6",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/tear/wrap.ts"
+   ]
+  },
+  {
+   "id": "D19",
+   "claim": "Pruning a source can discard a caller-supplied incoming measurement",
+   "where": "src/tear/hosts.ts:114 (holdMeasured)",
+   "severity": "medium",
+   "scenario": "A headless host supplies naturalSizeOf by looking up the source container's measurement data through store.truth. Float its sole child out of an auto-pruning stack. The callback is first queried for placement after the stack is removed, so it cannot find the data, and holdMeasured has no fallback unless an earlier headless layout noted the size. A float hook that uses the incoming extent, such as Warp's inverse placement, should receive the measurement from before the prune.",
+   "fix": [
+    "src/tear/float.ts"
+   ],
+   "size": "function",
+   "cause": "caller measurements are read lazily across source teardown",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Docking out of a wrapped desktop leaves the zoom size on the tab",
+   "where": "src/tear/metadata.ts:37 (dockPlacementFor)",
+   "severity": "medium",
+   "scenario": "Put desktopStrategy behind pageStrategy or Warp, zoom a floating pane with the desktop controls, then dock the pane into a stack with the wrapped strategy supplied as from. The float keys clear x and y, but hasDesktopLayout only recognizes the unwrapped desktop marker. The tab keeps the zoomRecord and the desktop-sized placement.size, which can also prevent restoring its former fixed size. Direct desktop docking restores the old size and removes the zoom record. Refloating has the same wrapper check.",
+   "fix": [
+    "src/tear/float.ts",
+    "src/layout/desktop/strategy.ts",
+    "src/layout/page/strategy.ts",
+    "src/layout/warp/compose.ts"
+   ],
+   "size": "design",
+   "cause": "desktop zoom ownership is checked only on the outer strategy object",
+   "confidence": "sure",
+   "recurs": "D4",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A dock that restores only preferred size bypasses the pane's resize lock",
+   "where": "src/tear/dock.ts:57 (prepareDock)",
+   "severity": "medium",
+   "scenario": "Float a tab with a supplied size and no fixed placement size, then set its resize lock while it is floating and dock it. The patch clears bookkeeping keys only, so the resize check passes and docking changes preferredSize. If the same tab originally had a fixed placement size to restore, docking throws LockedError. Both docks restore the pane’s extent, and floatNode already checks that lock when changing preferredSize alone.",
+   "fix": [
+    "src/tear/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "resize permission only checked through placement keys",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A second drag discards the measurement preference of a drag that is still active",
+   "where": "src/tear/hosts.ts:79 (preferDragMeasurements)",
+   "severity": "low",
+   "scenario": "Mount two drag controllers on one store, with different host measurements for a source pane. Start a drag in the first controller, then start and cancel an independent drag in the second. The first drag can remain active, but measuredSize now falls back to the newest measured host instead of the first drag’s source view. Starting a drag in a different parent also immediately suppresses the first parent’s preference.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "design",
+   "cause": "single per-store drag measurement slot",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Programmatic docking cannot put a floating pane back into the stack in its own container",
+   "where": "src/tear/dock.ts:46 (prepareDock)",
+   "severity": "medium",
+   "scenario": "Use floatingStrategy(stackStrategy), float one of its tabs in place with floatNode, then call dockNode with the same parent ID and the floating strategy as from. The common-parent shortcut drops the cleanup, so the pane reorders while remaining in the floating layer with its saved position and tear sizing. The internal stack-arrival path already supports docking in place.",
+   "size": "function",
+   "cause": "in-place docking requires an internal stack-arrival flag",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Docking can seed float state with measurements from a host that has never drawn the container",
+   "where": "src/tear/hosts.ts:32 (containerStateFor)",
+   "severity": "low",
+   "scenario": "Attach two ContainerHosts for the same float strategy, with an older host drawing a content-sized resident at 210px and a newer host that has a 55px natural measurement but no viewport. Use a strategy whose initialState records resident sizes and whose release removes the departed entry, as in src/tear.test.ts. With no persisted state, dock a sibling out. The release persists 55px for the remaining resident because containerStateFor seeds from layoutContextOf's newest attached host. Floating into the same container, and float slot capture, select the measured host and seed with 210px.",
+   "fix": [
+    "src/tear/hosts.ts",
+    "src/tear/departure.ts"
+   ],
+   "size": "function",
+   "cause": "release seeding selects host inputs differently from float placement",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Headless float transfers leave other panes attached to a departed snap target",
+   "where": "src/tear/departure.ts:21 (prepareRelease)",
+   "severity": "medium",
+   "scenario": "In floating(strip) with snap set to fill, snap a floating pane to a tiled child, then detach the source layout host. Use floatNode with from to float the tiled child into a desktop. The headless release only calls floating's forgetPosition, so the remaining floating pane keeps its fill reference. Moving the tiled child back makes the pane fill it again. With a source host attached, depart clears the reference when the child leaves, so the pane stays at its free position after the child returns.",
+   "fix": [
+    "src/layout/floating.ts"
+   ],
+   "size": "function",
+   "cause": "float release omits dependent snap cleanup",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Wrapping an authored desktop icon erases its stored window coordinates",
+   "where": "src/tear/wrap.ts:184 (wrapDock)",
+   "severity": "medium",
+   "scenario": "Give a desktop icon placement { icon: true, x: 80, y: 60 } with no float size record and no minimized flag, then wrap it using store.stackNodes or store.splitInto. Desktop's float predicate says the icon is tiled, but holdsFloat treats the coordinates as evidence that it floated and the wrapper move clears them on the child. The drag engine's sourceFloatStrategy explicitly recognizes this same authored-icon case and preserves its coordinates.",
+   "fix": [
+    "src/tear/metadata.ts",
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper cleanup treats authored icon coordinates as float metadata",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Slot replacement discards the result of a float hook that returns only a placement",
+   "where": "src/tear/wrap.ts:108 (placeFloatSlot)",
+   "severity": "medium",
+   "scenario": "Mount a custom floating strategy whose place hook writes a placement token containing the child ID, whose layout uses that token to locate the child, and which needs no release because it stores no container state. Float a pane and stack another pane onto it. The hook computes the wrapper's new token, but the wrapper keeps the original pane's token and loses its floating slot.",
+   "size": "line",
+   "cause": "the state-only fallback also applies to hooks with explicit placement keys",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Refloating a zoomed window out of a desktop inside a layout wrapper carries its desktop zoom size along",
+   "where": "src/tear/float.ts:224 (evaluateFloatPlacement)",
+   "severity": "medium",
+   "scenario": "Put a desktop under pageStrategy or Warp, zoom a window using its desktop control, then dock it into a stack. The dock removes the desktop coordinates but leaves zoomRecord and the fixed size written by zoom. The old user size should be restored and the desktop zoom record cleared, as happens when docking from a bare desktop. An unsized refloat through the same wrapper likewise retains the zoom size, even though it writes new coordinates.",
+   "fix": [
+    "src/tear/float.ts",
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "desktop detection sees only the outer strategy object",
+   "confidence": "sure",
+   "recurs": "D3",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A float hook can erase a fixed size it never wrote",
+   "where": "src/tear/metadata.ts:18 (floatWrittenKeys)",
+   "severity": "medium",
+   "scenario": "A custom hybrid layout declares size among its float keys because some windows get a fixed extent, and returns only its floating flag and coordinates for windows that already have a fixed extent. Float an existing pane with placement.size set to { w: 240, h: 160 } without passing input.size, then dock it. No size record was written and the dock clears the pane's original fixed size. An explicit same-parent float of a tiled pane in this layout has the related problem that it omits the original fixed size from the restoration record.",
+   "fix": [
+    "src/tear/float.ts",
+    "src/layout/float-size-record.ts"
+   ],
+   "size": "design",
+   "cause": "advertised keys are treated as ownership of existing values",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Mounting a host before its first measurement hides usable headless measurements during a tear",
+   "where": "src/tear/hosts.ts:95 (measuredSize)",
+   "severity": "medium",
+   "scenario": "Lay out a content-sized tab headlessly with a natural size of 240 × 160, then attach a ContainerHost for its stack and float the tab before the host registers its first measurement. With no explicit tear size, the float hook sees no incoming natural size. The host's empty map misses and notedNaturalSizes suppresses the headless reading merely because a host is attached. The same float just before attachment receives the measurement.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "headless measurements are suppressed on attachment before a replacement measurement exists",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Stacking onto a zoomed desktop window makes the wrapper stay large after unzooming",
+   "where": "src/tear/wrap.ts:153 (prepareFloatSlot)",
+   "severity": "medium",
+   "scenario": "On a bare desktop, start with a window whose only size is a 240 × 160 preferredSize. Zoom it to fill an 800 × 600 viewport and stack a second pane onto it. The new wrapper inherits the zoom record and the 800 × 600 fixed size, but also gets 800 × 600 as its preferred size from wrapSize. Pressing the wrapper's zoom control restores the old position and removes the fixed size. The wrapper still draws at 800 × 600 because its preferred size now holds the zoom extent.",
+   "size": "function",
+   "cause": "temporary zoom size becomes the wrapper's unzoomed sizing hint",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 928,
- "reviewAt": "bb14439dd117f738eaae1d55bf4c5651bb70ce6e",
+ "reviewAt": "f048af86d33c2e2e6ca3308fd29dae9bdcea9b92",
  "fixMoves": [
   {
    "run": 368,
    "after": 6,
    "from": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
    "to": "bb14439dd117f738eaae1d55bf4c5651bb70ce6e",
+   "changed": true
+  },
+  {
+   "run": 369,
+   "after": 6,
+   "from": "bb14439dd117f738eaae1d55bf4c5651bb70ce6e",
+   "to": "881b756aa37e9993034df2d8649cb990d39a670c",
    "changed": true
   }
  ],
@@ -456,6 +927,20 @@
    "from": "bb14439dd117f738eaae1d55bf4c5651bb70ce6e",
    "to": "bb14439dd117f738eaae1d55bf4c5651bb70ce6e",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 6,
+   "from": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "to": "c84a1809785c6e03ea641729b0fbddf6dad70028",
+   "kept": 0.972
+  },
+  {
+   "after": 11,
+   "from": "c84a1809785c6e03ea641729b0fbddf6dad70028",
+   "to": "f048af86d33c2e2e6ca3308fd29dae9bdcea9b92",
+   "kept": 1
   }
  ]
 }

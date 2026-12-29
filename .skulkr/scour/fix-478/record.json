@@ -1,0 +1,285 @@
+{
+ "run": 478,
+ "areas": [
+  {
+   "area": "focus",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "342c6af7611d461849d2279123584291fcc990d3",
+     "defects": [
+      {
+       "id": "D251",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D257",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D252",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D245",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D256",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D246",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D258",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D255",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D253",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D243",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D250",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D244",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D249",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts",
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D242",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts",
+        "src/store/patches.ts"
+       ]
+      },
+      {
+       "id": "D247",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D248",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D251",
+       "verdict": "fixed",
+       "line": "[D251] (scour): fixed 0ccb2031db (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "0ccb2031db"
+      },
+      {
+       "id": "D257",
+       "verdict": "fixed",
+       "line": "[D257] (scour): fixed ce9323bb20 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "ce9323bb20"
+      },
+      {
+       "id": "D252",
+       "verdict": "fixed",
+       "line": "[D252] (scour): fixed 623099f697 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "623099f697"
+      },
+      {
+       "id": "D245",
+       "verdict": "fixed",
+       "line": "[D245] (scour): fixed 205522fb28 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "205522fb28"
+      },
+      {
+       "id": "D256",
+       "verdict": "fixed",
+       "line": "[D256] (scour): fixed 205522fb28 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "205522fb28"
+      },
+      {
+       "id": "D246",
+       "verdict": "fixed",
+       "line": "[D246] (scour): fixed 140e058fb6 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "140e058fb6"
+      },
+      {
+       "id": "D258",
+       "verdict": "fixed",
+       "line": "[D258] (scour): fixed 140e058fb6 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "140e058fb6"
+      },
+      {
+       "id": "D255",
+       "verdict": "fixed",
+       "line": "[D255] (scour): fixed ec236fcaa4 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "ec236fcaa4"
+      },
+      {
+       "id": "D253",
+       "verdict": "fixed",
+       "line": "[D253] (scour): fixed 72d2fcba13 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "72d2fcba13"
+      },
+      {
+       "id": "D243",
+       "verdict": "fixed",
+       "line": "[D243] (scour): fixed 33101b4ea3 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "33101b4ea3"
+      },
+      {
+       "id": "D250",
+       "verdict": "fixed",
+       "line": "[D250] (scour): fixed 33101b4ea3 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "33101b4ea3"
+      },
+      {
+       "id": "D244",
+       "verdict": "fixed",
+       "line": "[D244] (scour): fixed 7f16615ee6 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "7f16615ee6"
+      },
+      {
+       "id": "D249",
+       "verdict": "fixed",
+       "line": "[D249] (scour): fixed 74ef575960 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "74ef575960"
+      },
+      {
+       "id": "D242",
+       "verdict": "fixed",
+       "line": "[D242] (scour): fixed b0b329cf9e (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "b0b329cf9e"
+      },
+      {
+       "id": "D247",
+       "verdict": "fixed",
+       "line": "[D247] (scour): fixed 3e7c427939 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "3e7c427939"
+      },
+      {
+       "id": "D248",
+       "verdict": "fixed",
+       "line": "[D248] (scour): fixed eb233d45b7 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "eb233d45b7"
+      }
+     ],
+     "commits": 13,
+     "branch": "scour478-focus-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 247,
+       "total": 247
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 45.27015
+    },
+    {
+     "n": 2,
+     "on": "10603bc90fab0330c9c7e2be265da46e18871db2",
+     "defects": [
+      {
+       "id": "D254",
+       "recurrent": false,
+       "files": [
+        "src/focus/successor.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D254",
+       "verdict": "fixed",
+       "line": "[D254] Focus skips the survivor of a never-shown split (scour) | fixed 40e15771",
+       "sha": "40e15771"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour478-focus-b2",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 247,
+       "total": 247
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.3754336,
+     "minutes": 10.420066666666667
+    }
+   ]
+  }
+ ],
+ "commit": "342c6af7611d461849d2279123584291fcc990d3",
+ "on": "main",
+ "started": "2026-12-28T05:53:39.473Z"
+}

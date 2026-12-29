@@ -129,6 +129,78 @@
    "at": "2026-12-22T17:39:32.548Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5667233,
+   "minutes": 2.7446333333333333,
+   "at": "2026-12-26T08:44:03.617Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4946683,
+   "minutes": 2.53675,
+   "at": "2026-12-26T08:46:39.919Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4812344,
+   "minutes": 2.3611166666666668,
+   "at": "2026-12-26T08:49:05.271Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5610598000000001,
+   "minutes": 3.2048666666666668,
+   "at": "2026-12-26T08:52:21.115Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.6158945,
+   "minutes": 3.7584333333333335,
+   "at": "2026-12-26T08:56:10.515Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5395099000000001,
+   "minutes": 2.8747,
+   "at": "2026-12-26T08:59:03.970Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -2471,7 +2543,8 @@
    "scenario": "Call gridStrategy.layout with a three-column grid, items [A, B, C], and preview { insertId: 'C', insertIndex: 0, reorder: true, cursor: { x: 0, y: 0 } }. The grid sets isPreview true but still shows A, B, C because projectGridDrop assumes the source was already spliced whenever its id exists. The public layout contract says an honored preview places C at index 0.",
    "fix": [
     "src/layout/grid/drop.ts",
-    "src/layout-types.ts"
+    "src/layout-types.ts",
+    "src/layout-node-adapter.ts"
    ],
    "size": "design",
    "cause": "existing source mistaken for an already spliced preview",
@@ -2479,12 +2552,14 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    11
+    11,
+    16
    ],
    "sources": {
     "codex": [
      6,
-     11
+     11,
+     16
     ]
    }
   },
@@ -2515,7 +2590,8 @@
    "severity": "medium",
    "scenario": "Use a 200×120 viewport, two columns, row tracks [100, 40, 40] and overflowMode 'unplaced'. Put a resize-locked open pane at (0,0), a pane collapsed to 30px at (1,1), and an open pane at (1,2). Initially only the first row fits and the locked pane is 100px wide. Shrinking row 0 to 70px restores row 1 only, holding column 1 to 30px and widening the locked pane to 170px. At the seam's minimum both rows return and column 1 opens again, restoring the original width. The endpoint checks omit the locked pane from affects, so the seam permits the intermediate resize.",
    "fix": [
-    "src/layout/grid/geometry.ts"
+    "src/layout/grid/geometry.ts",
+    "src/layout/grid/seams.ts"
    ],
    "size": "design",
    "cause": "endpoint sampling misses intermediate row prefixes",
@@ -2524,12 +2600,16 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    9
+    9,
+    15,
+    17
    ],
    "sources": {
     "codex": [
      7,
-     9
+     9,
+     15,
+     17
     ]
    }
   },
@@ -2692,6 +2772,299 @@
    "sources": {
     "codex": [
      11
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Share seams are offered when neither side can be resized",
+   "where": "src/layout/grid/seams.ts:196 (seamAt)",
+   "severity": "low",
+   "scenario": "In a 150px resizable grid with column tracks [135, { share: 1 }, { share: 4 }], the shares get 3px and 12px. The seam between them advertises a movable range because its projections include 3px through 7px. Every drag and keyboard resize is discarded because its writable range is 8px through 7px. The inert seam should be omitted.",
+   "size": "function",
+   "cause": "affordance range includes unwritable extents",
+   "confidence": "sure",
+   "recurs": "D56",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A projected seam band detaches from a sticky span when tracks overlap in reverse order",
+   "where": "src/layout/grid/sticky.ts:144 (stickCells)",
+   "severity": "low",
+   "scenario": "Put a two-column x-sticky pane over pixel tracks [20, 100] with a -40px gap and project a row seam through those columns with a perspective pass. The pane's flat left edge is -20px, so scrolling the pane to the viewport edge translates both column bands by the same amount. The band starting at x=0 should remain 20px inside the pane. Instead both bands get inset 0 and stick at the same x, compressing the seam relative to the pane.",
+   "size": "function",
+   "cause": "band inset ignores the sticky pane's translation",
+   "confidence": "sure",
+   "recurs": "D90",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A vacant-cell drop can displace an occupied cell in a compact grid",
+   "where": "src/layout/grid/strategy.ts:165 (gridStrategy.cellAt)",
+   "severity": "medium",
+   "scenario": "Set cols: 2, compact: 'up', and drop: { cell: true, fit: 'refuse' }. Put a one-cell resident at (1, 0) and drag a two-column pane onto the vacant (0, 0). The hit test checks only the origin in compact mode and the trial puts the arrival first in gravity order, pushing the resident down to row 1. The trial accepts because both panes still fit. Vacant-cell mode should refuse the cell target whose span covers the resident.",
+   "size": "function",
+   "cause": "compact hit test checks the origin instead of the footprint",
+   "confidence": "sure",
+   "recurs": "D37",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A separator between frozen cells overlays a spanning frozen pane in another row",
+   "where": "src/layout/grid/sticky.ts:135 (stickCells)",
+   "severity": "medium",
+   "scenario": "In a resizable grid with two 80px pixel columns, make the two cells in row 0 sticky on both axes and make a pane spanning both columns in row 1 sticky on both axes. The seam after column 0 needs to sit above the two corner cells at their shared boundary. The joined boundary raises the entire seam to z=5, so the handle also draws and intercepts input through the middle of the z=4 spanning pane. The raised part should be limited to the band where two frozen cells meet.",
+   "fix": [
+    "src/layout/grid/seams.ts",
+    "src/layout/warp/map-result.ts",
+    "src/layout/grid/sticky.ts"
+   ],
+   "size": "design",
+   "cause": "a per-band sticky boundary becomes a whole-seam paint depth",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "A track seam advertises leftward keyboard travel when it is already at its leftmost rendered position",
+   "where": "src/layout/grid/seams.ts:337 (trackSeams)",
+   "severity": "low",
+   "scenario": "In a 500px-wide scrolling grid with three occupied columns sized [{ share: 1 }, 100, 100], the seam after the middle track is at x=400. Moving the middle width anywhere from 8 to 400 leaves the seam at x=400 because the leading share absorbs the change. The handle nevertheless reports valueNow 100, valueMin 8 and atMin false. Home and Left dispatch negative deltas that draggedTracks cannot realize, leaving a handle that reports it can move left even though x=400 is its leftmost position.",
+   "size": "function",
+   "cause": "track widths used as bounds for rendered motion with a plateau",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Grid renders a pixel seam whose entire resize range is unwritable",
+   "where": "src/layout/grid/seams.ts:181 (seamAt)",
+   "severity": "medium",
+   "scenario": "In a 300px-wide resizable grid with occupied pixel columns [4, 294], the seam after the first track advertises 4–6px of width. Drawing tests the projected move from 4 to 6, but dispatch requires at least 8px and refuses the range for every pointer and keyboard input. A narrow track beside a large fixed track therefore exposes a dead resize handle.",
+   "size": "function",
+   "cause": "seam emission tests projected limits before applying writable limits",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/layout/grid/seams.ts"
+   ]
+  },
+  {
+   "id": "D115",
+   "claim": "Dragging a compacted pane down onto another celled pane can refuse a valid reorder",
+   "where": "src/layout/grid/strategy.ts:210 (gridStrategy.cellAt)",
+   "severity": "medium",
+   "scenario": "In a one-column compact grid with drop.cell set to 'displace', place A, B and C explicitly at rows 0, 1 and 2. Drag A onto C. The trial gives B row 0, A row 1 and C row 2, so all residents fit and A is immediately before C. The hit test insists A must occupy C's old row 2, rejects both trials, and returns no cell. It needs to account for gravity closing the gap left by A above the target.",
+   "size": "function",
+   "cause": "trial compares the new placement with the target's pre-removal row",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Fit orientation lets a rejected span force narrow columns",
+   "where": "src/layout/grid/tiling.ts:67 (resolveTiling)",
+   "severity": "medium",
+   "scenario": "In a 300×300 grid with orientation 'fit', put a unit pane at (0, 0) and a later pane with a 12-column span at the same cell. The later pane loses the reservation, but fittedCols already made its reach the minimum candidate width. The narrowing pass treats that result as a lower bound, so the sole visible pane is 25px wide. Sizing from the admitted pane gives one column and a 300px cell.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "function",
+   "cause": "fit width uses rejected explicit reservations",
+   "confidence": "sure",
+   "recurs": "D103",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "A flowed cell drop trials an insertion that the target's pin prevents",
+   "where": "src/layout/grid/strategy.ts:199 (gridStrategy.cellAt)",
+   "severity": "low",
+   "scenario": "In a one-column compact grid with drop.cell 'displace', pin its first flowed pane at index 0 and drag a unit pane from another parent onto it. The hit test trials the incoming pane before the pinned one and returns flowBefore for that cell. The commit turns this into an insert at index 0, but store pin routing retains the occupant at index 0 and places the arrival below it. The hit test should account for the held slot before offering to displace that occupant.",
+   "size": "function",
+   "cause": "flowed displacement trial bypasses pin routing",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Grid visibility reports panes in zero-width pixel tracks as shown",
+   "where": "src/layout/grid/strategy.ts:110 (gridStrategy.shownChildren)",
+   "severity": "low",
+   "scenario": "Put two focusable panes in a grid with tracks.cols [0, 100]. Grid layout gives the first pane zero width at every viewport, but shownChildren returns both IDs because both own cells. A headless focus query without a measured viewport uses those IDs and can give focus to the invisible first pane. The grid can exclude that pane using its declared track size.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "reserved cells treated as enterable regardless of track extent",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Following the content-height recipe can change the orientation the tiling was measured with, so the resulting layout differs from the one measured",
+   "where": "src/layout/grid/tiling.ts:145 (gridTiling)",
+   "severity": "low",
+   "scenario": "Follow the documented content-sizing recipe with four unit panes, orientation fit, 400 px of width, an initial 400 px viewport height, and a chosen row height of 50 px. The helper reports two rows, so the host sets its height to 100 px. Layout at 400×100 now fits all four panes in one row, making that row 100 px high. This host has no fixed height and uses ordinary squeeze mode. The recipe needs to account for the fact that fitting compares viewport height as well as width.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "content-sizing documentation assumes row counts are independent of the derived viewport height",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Grid admission accepts drops that evict a pane when the width determines the column count",
+   "where": "src/layout/grid/strategy.ts:95 (gridStrategy.canAccept)",
+   "severity": "medium",
+   "scenario": "Use a 200px-wide grid with cell.w = 100 and maxRows = 1, containing two ordinary panes. Drop a third pane without cell targeting. Admission has no known column cap and returns true, although layout fits exactly two columns. An append leaves the arrival invisible, and an insertion at the start makes an existing pane unplaced. This measured full grid should refuse the arrival just as an equivalent explicit two-column grid does.",
+   "fix": [
+    "src/layout/grid/admission.ts",
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "admission omits measured columns",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Moving a pane within a capped compact grid can silently unplace another pane",
+   "where": "src/layout/grid/strategy.ts:176 (gridStrategy.cellAt)",
+   "severity": "medium",
+   "scenario": "Set cols = 2, maxRows = 2, compact = 'up' and drop.cell = 'displace'. Place A at (0,0), B at (0,1) and the dragged pane at (1,0). Drop the dragged pane on A. The trial puts the source first at (0,0), pushes A to (0,1) and drops B beyond the row cap. The cell is accepted because the source landed and the local-drop trial skips checking that residents survived. Reject the cell when displacement would send an existing pane out of the grid, as the same trial does for an external source.",
+   "size": "line",
+   "cause": "resident preservation applied only to external arrivals",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
     ]
    }
   }
@@ -2936,10 +3309,86 @@
    }
   ],
   "after": 21,
-  "lines": 1200
+  "lines": 1200,
+  "earlier": [
+   {
+    "area": "layout.grid",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "occasions": [
+     {
+      "n": 1,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/01-codex.md",
+      "costUsd": 0.22345279999999998,
+      "minutes": 1.9841833333333334,
+      "at": "2026-12-14T02:55:05.711Z",
+      "findings": 19
+     },
+     {
+      "n": 2,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/02-codex.md",
+      "costUsd": 0.4958804,
+      "minutes": 2.7149,
+      "at": "2026-12-14T02:57:48.741Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 18
+     },
+     {
+      "n": 3,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/03-codex.md",
+      "costUsd": 0.63495,
+      "minutes": 3.955983333333333,
+      "at": "2026-12-14T03:01:46.267Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 25
+     },
+     {
+      "n": 4,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/04-codex.md",
+      "costUsd": 0.5453344,
+      "minutes": 3.006816666666667,
+      "at": "2026-12-14T18:37:07.506Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 11
+     },
+     {
+      "n": 5,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/05-codex.md",
+      "costUsd": 0.5399644,
+      "minutes": 3.0054833333333333,
+      "at": "2026-12-14T18:40:08.244Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 13
+     },
+     {
+      "n": 6,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/06-codex.md",
+      "costUsd": 0.5518936,
+      "minutes": 3.6060333333333334,
+      "at": "2026-12-14T18:43:44.834Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 13
+     }
+    ],
+    "after": 6,
+    "lines": 1386,
+    "kept": 0.956
+   }
+  ]
  },
  "lines": 1149,
- "reviewAt": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+ "reviewAt": "81fd3a92f6d6d7610e86425036dc78d9d55c7af3",
  "fixMoves": [
   {
    "run": 377,
@@ -2954,6 +3403,13 @@
    "from": "372b829adbe5685483fff4ecb580b347adabdbd2",
    "to": "99f4b67a2527c673a907bb7e34c7e4d25b6cb226",
    "changed": true
+  },
+  {
+   "run": 384,
+   "after": 11,
+   "from": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+   "to": "af2591e9846b5c5b25806d8bd9f638e98198042b",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2965,6 +3421,14 @@
    "from": "99f4b67a2527c673a907bb7e34c7e4d25b6cb226",
    "to": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 11,
+   "from": "af2591e9846b5c5b25806d8bd9f638e98198042b",
+   "to": "81fd3a92f6d6d7610e86425036dc78d9d55c7af3",
+   "kept": 1
   }
  ]
 }

@@ -104,7 +104,13 @@ function makeStore(): Store {
     config: { gap: ZONE_GAP },
   });
   s.setHints(MAIN_DOCK_GROUP, { minSize: { w: MAIN_MIN_WIDTH, h: 0 } });
-  s.ensureContainer(DOCK, 'strip', { axis: 'x', gap: 6, padding: 6, fill: true });
+  s.ensureContainer(DOCK, 'strip', {
+    axis: 'x',
+    gap: 6,
+    padding: 6,
+    fill: true,
+    overflowMode: 'scroll',
+  });
   s.setHints(DOCK, { minSize: { w: 0, h: DOCK_MIN_HEIGHT } });
   s.setMeta(DOCK, { title: 'Dock' });
 
@@ -178,7 +184,7 @@ function PlaygroundPanel({ node, store }: { node: Node; store: Store }) {
   const pinned = node.membership?.placement?.pinned !== undefined;
 
   return (
-    <DragHandle nodeId={node.id} className="pg-drag">
+    <DragHandle nodeId={node.id} className="pg-drag" touchScroll="hold">
       <div className="windease-panel">
         <header className="windease-panel__title">
           <span className="pg-panel-name">{String(node.meta?.title ?? node.id)}</span>
@@ -344,7 +350,13 @@ export const Playground: Story = () => {
                   to rehydrate.
                 </p>
                 {snapText && (
-                  <textarea className="pg-snap" readOnly value={snapText} spellCheck={false} />
+                  <textarea
+                    className="pg-snap"
+                    aria-label="Serialized store snapshot"
+                    readOnly
+                    value={snapText}
+                    spellCheck={false}
+                  />
                 )}
               </div>
             </DragProvider>
@@ -368,6 +380,7 @@ function ZoneControls({
 }) {
   // Subscribe to changes on this zone so checkboxes/inputs reflect current state.
   const [, force] = useState(0);
+  const [draft, setDraft] = useState<{ key: string; value: string } | null>(null);
   useEffect(() => {
     const offs = [
       store.events.on('node.lockChanged', (e) => {
@@ -401,8 +414,13 @@ function ZoneControls({
   const onNum =
     (key: 'cols' | 'rows' | 'maxCols' | 'maxRows' | 'maxItems') =>
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const value = e.target.valueAsNumber;
-      const next = Number.isInteger(value) && value > 0 ? value : undefined;
+      const { value, valueAsNumber, validity } = e.currentTarget;
+      const next = Number.isInteger(valueAsNumber) && valueAsNumber > 0 ? valueAsNumber : undefined;
+      if (next === undefined && (value !== '' || validity.badInput)) {
+        setDraft({ key, value });
+        return;
+      }
+      setDraft(null);
       const patch: Record<string, number | undefined> = { [key]: next };
       if (variant === 'grid' && next !== undefined) {
         switch (key) {
@@ -431,8 +449,17 @@ function ZoneControls({
       store.updateContainerConfig(zoneId, patch);
     };
 
+  const numberInput = (key: keyof typeof cfg) => ({
+    type: 'number',
+    min: 1,
+    value: draft?.key === key ? draft.value : (cfg[key] ?? ''),
+    onChange: onNum(key),
+    onBlur: () => setDraft(null),
+  });
+
   return (
-    <div className="pg-zone-controls">
+    // biome-ignore lint/a11y/useSemanticElements: The card heading stays inside the styled controls.
+    <div className="pg-zone-controls" role="group" aria-label={title}>
       <header className="pg-zone-controls__title">{title}</header>
       <label>
         <input
@@ -462,23 +489,23 @@ function ZoneControls({
         <div className="pg-zone-controls__grid">
           <label>
             cols
-            <input type="number" min={1} value={cfg.cols ?? ''} onChange={onNum('cols')} />
+            <input {...numberInput('cols')} />
           </label>
           <label>
             rows
-            <input type="number" min={1} value={cfg.rows ?? ''} onChange={onNum('rows')} />
+            <input {...numberInput('rows')} />
           </label>
           <label>
             maxCols
-            <input type="number" min={1} value={cfg.maxCols ?? ''} onChange={onNum('maxCols')} />
+            <input {...numberInput('maxCols')} />
           </label>
           <label>
             maxRows
-            <input type="number" min={1} value={cfg.maxRows ?? ''} onChange={onNum('maxRows')} />
+            <input {...numberInput('maxRows')} />
           </label>
           <label>
             maxItems
-            <input type="number" min={1} value={cfg.maxItems ?? ''} onChange={onNum('maxItems')} />
+            <input {...numberInput('maxItems')} />
           </label>
         </div>
       )}
@@ -486,7 +513,7 @@ function ZoneControls({
         <div className="pg-zone-controls__grid">
           <label>
             maxItems
-            <input type="number" min={1} value={cfg.maxItems ?? ''} onChange={onNum('maxItems')} />
+            <input {...numberInput('maxItems')} />
           </label>
         </div>
       )}

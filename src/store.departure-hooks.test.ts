@@ -7,8 +7,8 @@ import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { type ContainerCap, asNodeId, type NodeId } from './node.js';
-import { Store } from './store/index.js';
 import { parentBeforeRemoval } from './store/events.js';
+import { Store } from './store/index.js';
 import {
   type BindingRehomeOptions,
   DEFER_PARENT_COALESCENCE,
@@ -222,17 +222,20 @@ describe('a cascade whose departure hook changes what is left in the branch', ()
     expect(store.focusedId).toBe('x');
   });
 
-  it.each(['b', 'c', 'inner', 'group'])('refuses once a hook has locked %s, and undoes it', (locked) => {
-    const lock = (s: Store) => s.setLock(id(locked), { destroy: true });
-    const { store } = cascade('beside', lock);
+  it.each(['b', 'c', 'inner', 'group'])(
+    'refuses once a hook has locked %s, and undoes it',
+    (locked) => {
+      const lock = (s: Store) => s.setLock(id(locked), { destroy: true });
+      const { store } = cascade('beside', lock);
 
-    expect(() => store.unregisterNode(id('group'))).toThrow(LockedError);
-    expect(childrenOf(store, 'group')).toEqual(['a', 'b', 'inner']);
-    expect(store.truth.getNode(id('a'))?.lifecycle.state).toBe('visible');
+      expect(() => store.unregisterNode(id('group'))).toThrow(LockedError);
+      expect(childrenOf(store, 'group')).toEqual(['a', 'b', 'inner']);
+      expect(store.truth.getNode(id('a'))?.lifecycle.state).toBe('visible');
 
-    store.withLocksSuspended(() => store.unregisterNode(id('group')));
-    expect(store.truth.getNode(id('group'))).toBeUndefined();
-  });
+      store.withLocksSuspended(() => store.unregisterNode(id('group')));
+      expect(store.truth.getNode(id('group'))).toBeUndefined();
+    },
+  );
 
   it('takes a branch whose locked pane a hook moved out, and any branch by force', () => {
     const { store } = cascade('beside', (s) => {
@@ -290,18 +293,21 @@ describe.each(moves)('a %s whose departure hook changes the tree', (_name, move)
 });
 
 describe('a coalescence whose hook changes the tree', () => {
-  it.each(moves)('prunes a container emptied after a hook moved its child in, by %s', (_n, move) => {
-    const store = new Store();
-    for (const name of ['main', 'away']) box(store, name);
-    for (const name of ['q', 'g']) box(store, name, 'main', { autoPrune: true });
-    box(store, 'p', 'g', { autoPrune: true });
-    pane(store, 'a', 'p');
-    onDepart(store, 'g', 'p', () => store.moveNode(id('g'), id('q')));
+  it.each(moves)(
+    'prunes a container emptied after a hook moved its child in, by %s',
+    (_n, move) => {
+      const store = new Store();
+      for (const name of ['main', 'away']) box(store, name);
+      for (const name of ['q', 'g']) box(store, name, 'main', { autoPrune: true });
+      box(store, 'p', 'g', { autoPrune: true });
+      pane(store, 'a', 'p');
+      onDepart(store, 'g', 'p', () => store.moveNode(id('g'), id('q')));
 
-    move(store, 'a', 'away');
+      move(store, 'a', 'away');
 
-    expect(childrenOf(store, 'main')).toEqual([]);
-  });
+      expect(childrenOf(store, 'main')).toEqual([]);
+    },
+  );
 
   /** `p` holds the pane `y` and the group `g`, which holds `a` and `b`. */
   function nested(onLand: (store: Store) => void) {

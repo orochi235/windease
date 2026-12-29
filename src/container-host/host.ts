@@ -3,7 +3,7 @@ import type { DragLog } from '../drag-log.js';
 import type {
   Affordance,
   HostPreview,
-  LayoutCell,
+  LayoutDropCell,
   LayoutEvent,
   Size,
   StrategyCommand,
@@ -92,7 +92,8 @@ export class ContainerHost {
   attach(): void {
     if (!this.#s.destroyed) return;
     this.#s.destroyed = false;
-    wire(this.#s, this);
+    this.#s.placementControlsClosed = false;
+    if (!wire(this.#s, this)) return;
     const wasDirty = this.#s.dirty;
     invalidate(this.#s);
     if (wasDirty) for (const listener of this.#s.listeners) listener();
@@ -136,7 +137,9 @@ export class ContainerHost {
    * the extent just written and the two never converge — pass an inner element
    * whose height is its content's. A child sized by its content's width passes
    * `{ width: 'max-content' }`, so `el` can wrap at the width it is given while
-   * the report stays the unwrapped width.
+   * the report stays the unwrapped width. Open shadow roots are followed on
+   * refresh. A root attached without an observable mutation is found on the
+   * next refresh. Closed roots are inaccessible.
    * Rebind to measure after a stylesheet-only change that keeps the same box,
    * or supply the new extent through `setNaturalSize`.
    */
@@ -157,13 +160,17 @@ export class ContainerHost {
    * Does not re-run the strategy. Scroll moves where placements are shown, not
    * what they are, and a scroll event arrives per frame; the cached result is
    * republished with the new offset instead.
+   *
+   * `clip` is the size of the frame the content scrolls in, in the pixels the
+   * offset is in, so a zoomed container knows how much of its layout shows.
+   * Each call states it: left out, the viewport is taken to be all in view.
    */
-  setScroll(s: { x: number; y: number }): void {
-    setScroll(this.#s, s);
+  setScroll(s: { x: number; y: number }, clip?: { w: number; h: number }): void {
+    setScroll(this.#s, s, clip);
   }
 
   /**
-   * Track `el`'s scroll offset and keep tracking it. Returns a teardown.
+   * Track `el`'s scroll offset and client size and keep tracking it. Returns a teardown.
    *
    * `el` is whichever element actually scrolls for this container — usually
    * the wrapper the consumer put `overflow: auto` on, not the container box
@@ -291,7 +298,7 @@ export class ContainerHost {
    * can return a displacement priority for an occupied cell. Undefined before
    * measurement, without a cell hook, or where the strategy offers no cell.
    */
-  cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutCell | null | undefined {
+  cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutDropCell | null | undefined {
     return cellAt(this.#s, point, sourceId);
   }
 
@@ -331,21 +338,25 @@ export class ContainerHost {
   #detach(keepListeners: boolean): void {
     const s = this.#s;
     s.destroyed = true;
+    s.placementControlsClosed ||= !keepListeners;
     s.preview = null;
     s.handTrials = undefined;
+    s.handTrial = undefined;
     s.shownOutcome = undefined;
     s.drag = null;
     s.pointer = null;
     destroyDom(this.#dom);
     s.scroll = NO_SCROLL;
+    s.clip = null;
     s.naturalReleases.clear();
     const measured = [...s.natural.keys()];
     s.natural.clear();
     invalidate(s);
     s.placementControls.clear();
-    for (const un of s.unsubs) un();
-    s.unsubs.length = 0;
+    const { unsubs } = s;
+    s.unsubs = [];
     if (!keepListeners) s.listeners.clear();
+    for (const un of unsubs) un();
     for (const key of measured) notifyNaturalSizeChange(s.store, s.parentId, key);
   }
 }

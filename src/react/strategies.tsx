@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useInsertionEffect, useRef } from 'react';
-import type { LayoutStrategy, StrategyRegistry } from '../index.js';
+import type { StrategyRegistry, StrategyRegistryEntry } from '../index.js';
 
 export type { StrategyRegistry };
 
@@ -7,13 +7,13 @@ const StrategyRegistryContext = createContext<StrategyRegistry | null>(null);
 
 /** Props for {@link StrategyRegistryProvider}. */
 export interface StrategyRegistryProviderProps {
-  strategies: Record<string, LayoutStrategy<unknown, string, unknown>>;
+  strategies: Record<string, StrategyRegistryEntry>;
   children: ReactNode;
 }
 
 function sameEntries(
   registry: StrategyRegistry,
-  strategies: Record<string, LayoutStrategy<unknown, string, unknown>>,
+  strategies: Record<string, StrategyRegistryEntry>,
 ): boolean {
   const keys = Object.keys(strategies);
   if (keys.length !== registry.size) return false;

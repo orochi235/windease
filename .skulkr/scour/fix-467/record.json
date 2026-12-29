@@ -1,0 +1,618 @@
+{
+ "run": 467,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5ca84049581fb9b1867bf799bcf5ed338a50ac44",
+     "defects": [
+      {
+       "id": "D307",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D309",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D289",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D303",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D285",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D316",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx",
+        "src/react/presets/zone/ZoneShell.tsx",
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D283",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D296",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D319",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D313",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/layout.ts"
+       ]
+      },
+      {
+       "id": "D315",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/layout.ts"
+       ]
+      },
+      {
+       "id": "D293",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx",
+        "src/react/container-layout/binding.ts",
+        "src/react/container-layout/layout.ts"
+       ]
+      },
+      {
+       "id": "D322",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D317",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D321",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D314",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/props.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D307",
+       "verdict": "fixed",
+       "line": "- [D307] A held custom reveal can switch to another hidden pane (scour): `fixed 4f7abaff`",
+       "sha": "4f7abaff"
+      },
+      {
+       "id": "D309",
+       "verdict": "fixed",
+       "line": "- [D309] A Space press can do the opposite desktop action (scour): `fixed 4f7abaff`. The live layout's action is also checked at dispatch, so a throttled store is covered. Page buttons now carry `label: 'show'`, so a changed page count doesn't cancel a press.",
+       "sha": "4f7abaff"
+      },
+      {
+       "id": "D289",
+       "verdict": "fixed",
+       "line": "- [D289] A desktop button can act on a replacement pane (scour): `fixed 4f7abaff`",
+       "sha": "4f7abaff"
+      },
+      {
+       "id": "D303",
+       "verdict": "fixed",
+       "line": "- [D303] A stale keyboard reveal can show a replacement pane (scour): `fixed 4f7abaff`",
+       "sha": "4f7abaff"
+      },
+      {
+       "id": "D285",
+       "verdict": "fixed",
+       "line": "- [D285] A held reveal can commit across a strategy replacement (scour): `fixed 4f7abaff`. A strategy rebuilt inline with the same definition still keeps the press.",
+       "sha": "4f7abaff"
+      },
+      {
+       "id": "D316",
+       "verdict": "fixed",
+       "line": "- [D316] A sticky icon can erase a resize handle on a window above it (scour): `fixed 779acb47`",
+       "sha": "779acb47"
+      },
+      {
+       "id": "D283",
+       "verdict": "fixed",
+       "line": "- [D283] An empty frozen reveal slice can block the next reveal (scour): `fixed 779acb47`",
+       "sha": "779acb47"
+      },
+      {
+       "id": "D296",
+       "verdict": "fixed",
+       "line": "- [D296] Holding Enter repeatedly activates the same click affordance (scour): `fixed 396ca858`",
+       "sha": "396ca858"
+      },
+      {
+       "id": "D319",
+       "verdict": "fixed",
+       "line": "- [D319] The Space key timer can clear a new activation's binding (scour): `fixed 396ca858`",
+       "sha": "396ca858"
+      },
+      {
+       "id": "D313",
+       "verdict": "fixed",
+       "line": "- [D313] A fresh ref wrapper tears down a live layout binding (scour): `fixed ef1d7706`",
+       "sha": "ef1d7706"
+      },
+      {
+       "id": "D315",
+       "verdict": "fixed",
+       "line": "- [D315] The layout hook misdocuments dispatch-only strategies (scour): `fixed 8b8a0433`",
+       "sha": "8b8a0433"
+      },
+      {
+       "id": "D293",
+       "verdict": "fixed",
+       "line": "- [D293] Keyboard navigation uses the wrong layout when two views share a scroller (scour): `fixed 246140b8`. Two direct `useContainerLayout` calls that pass the same element for the same parent still can't be told apart.",
+       "sha": "246140b8"
+      },
+      {
+       "id": "D322",
+       "verdict": "fixed",
+       "line": "- [D322] Overflow compensation overwrites a stylesheet's leading margin (scour): `fixed 8acfea1f`",
+       "sha": "8acfea1f"
+      },
+      {
+       "id": "D317",
+       "verdict": "fixed",
+       "line": "- [D317] Wrong scroll coordinates in a reversed flex scroller (scour): `fixed 73137898`. This covers `row-reverse` and `column-reverse`; `wrap-reverse` is not handled.",
+       "sha": "73137898"
+      },
+      {
+       "id": "D321",
+       "verdict": "fixed",
+       "line": "- [D321] Removing a container leaves its compensation on the scroller (scour): `fixed 8e1bcdf2`",
+       "sha": "8e1bcdf2"
+      },
+      {
+       "id": "D314",
+       "verdict": "fixed",
+       "line": "- [D314] The tab-stop prop documents too narrow a scope (scour): `fixed bb9ab581`. The README and the guide say it too.",
+       "sha": "bb9ab581"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour467-react.gesture-binding-b1",
+     "verify": {
+      "ok": true,
+      "files": 44,
+      "testFiles": {
+       "failed": 0,
+       "passed": 248,
+       "total": 248
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 5.4627568,
+     "minutes": 44.42766666666667
+    },
+    {
+     "n": 2,
+     "on": "6ca245a235e03c15aec670e45b45b88c25988d70",
+     "defects": [
+      {
+       "id": "D298",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/layout.ts"
+       ]
+      },
+      {
+       "id": "D320",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts"
+       ]
+      },
+      {
+       "id": "D300",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts"
+       ]
+      },
+      {
+       "id": "D288",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts"
+       ]
+      },
+      {
+       "id": "D304",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts",
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D286",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/layout.ts",
+        "src/react/container-layout/binding.ts"
+       ]
+      },
+      {
+       "id": "D295",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D297",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D305",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D310",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D284",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D299",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D311",
+       "recurrent": false,
+       "files": [
+        "src/react/container/props.ts"
+       ]
+      },
+      {
+       "id": "D287",
+       "recurrent": false,
+       "files": [
+        "src/react/container/props.ts"
+       ]
+      },
+      {
+       "id": "D302",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D323",
+       "recurrent": false,
+       "files": [
+        "src/react/css-length.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D298",
+       "verdict": "fixed",
+       "line": "[D298] A held screen preview stays at its old position when a render moves the pointer surface (scour): fixed 4c87af58. It adds one surface measurement when a container under a held preview re-renders with an unchanged layout and preview. A commit that both draws a new layout and moves the surface waits for the drag controller's next frame, so a strategy that moves its own surface cannot loop.",
+       "sha": "4c87af58"
+      },
+      {
+       "id": "D320",
+       "verdict": "fixed",
+       "line": "[D320] Turning on `fit` drops `float` and `clear` (scour): fixed 05409817",
+       "sha": "05409817"
+      },
+      {
+       "id": "D300",
+       "verdict": "fixed",
+       "line": "[D300] A fitted container resolves class-directed logical margins on the wrong element (scour): fixed 05409817. The frame now carries physical sides, so I updated the expected property names in an existing Zone test (adf6a2c2).",
+       "sha": "05409817"
+      },
+      {
+       "id": "D288",
+       "verdict": "fixed",
+       "line": "[D288] An authored transform replaces the fitted scale (scour): fixed 05409817. The plain `view` path now composes the two as well. I compared the composed transform with the nested equivalent in Chromium, and the bounds matched in three cases.",
+       "sha": "05409817"
+      },
+      {
+       "id": "D304",
+       "verdict": "fixed",
+       "line": "[D304] A fitted container with `display: none` still takes space (scour): fixed 05409817",
+       "sha": "05409817"
+      },
+      {
+       "id": "D286",
+       "verdict": "fixed",
+       "line": "[D286] Detaching the scroller leaves the container without a viewport (scour): fixed 084ddeaf. `Zone` and `Panel` decided this the same way and are fixed too.",
+       "sha": "084ddeaf"
+      },
+      {
+       "id": "D295",
+       "verdict": "fixed",
+       "line": "[D295] A null `scrollRef` makes the container grow by its own overflow (scour): fixed 084ddeaf",
+       "sha": "084ddeaf"
+      },
+      {
+       "id": "D297",
+       "verdict": "fixed",
+       "line": "[D297] Overlay-drawn panes are missing from placed drop hit-testing (scour): fixed 2e011098. This applies only when the overlay marks its panes with `data-node`. For unmarked panes the base layout stays empty, so hit-testing cannot alternate between two answers. Containers without `chrome` make one extra DOM query per read of the base layout. Published focus geometry is unchanged.",
+       "sha": "2e011098"
+      },
+      {
+       "id": "D305",
+       "verdict": "fixed",
+       "line": "[D305] The split shade is missing over overlay-drawn panes (scour): fixed 2e011098",
+       "sha": "2e011098"
+      },
+      {
+       "id": "D310",
+       "verdict": "fixed",
+       "line": "[D310] A sticky pane that is not drawn clips a visible seam (scour): fixed 2e011098, in `Zone` and `Panel` too.",
+       "sha": "2e011098"
+      },
+      {
+       "id": "D284",
+       "verdict": "fixed",
+       "line": "[D284] An undefined authored margin erases the generated one (scour): fixed 15e98589, for every style key, and in `Zone` and `Panel` too.",
+       "sha": "15e98589"
+      },
+      {
+       "id": "D299",
+       "verdict": "fixed",
+       "line": "[D299] Reveal travel uses the zoom captured at pointerdown (scour): fixed da328101. It is the same rule as D74. It now takes one element measurement per pointer move, as the resize handle does. An older test pinned \"keeps the press scale\" for a covered handle; I rewrote it to check that a covered handle still reads the view's scale.",
+       "sha": "da328101"
+      },
+      {
+       "id": "D311",
+       "verdict": "fixed",
+       "line": "[D311] A scroller ref attached after child layout effects is never bound (scour): fixed 439453be. I could not reproduce the missing layout in a mounted `Container`, because attaching its layout host happens to force a second render. The hook itself did miss the ref, and the test covers the hook. It adds one ref check per binding per commit.",
+       "sha": "439453be"
+      },
+      {
+       "id": "D287",
+       "verdict": "fixed",
+       "line": "[D287] The custom-affordance guide omits `onActive` (scour): fixed cd532d5f",
+       "sha": "cd532d5f"
+      },
+      {
+       "id": "D302",
+       "verdict": "fixed",
+       "line": "[D302] Keyboard moves bypass the order owner without a `DragProvider` (scour): fixed 78da8922. `acceptPolicy` takes the same path. When both exist, the drag controller's answer comes first.",
+       "sha": "78da8922"
+      },
+      {
+       "id": "D323",
+       "verdict": "fixed",
+       "line": "[D323] Clip lengths cannot read `atan2` and other CSS math functions (scour): fixed 1d07f233",
+       "sha": "1d07f233"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour467-react.gesture-binding-b2",
+     "verify": {
+      "ok": true,
+      "files": 44,
+      "testFiles": {
+       "failed": 0,
+       "passed": 248,
+       "total": 248
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 7.243105000000001,
+     "minutes": 42.45771666666667
+    },
+    {
+     "n": 3,
+     "on": "dcba95b7d4316dca782efcc789ec7576ce12e81b",
+     "defects": [
+      {
+       "id": "D301",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D291",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D318",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D290",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D306",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D312",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D308",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D301",
+       "verdict": "fixed",
+       "line": "- [D301] A workspace seam keeps the previous strategy's size limits (scour): fixed 72f34b5e. The test swaps the registry of a container nested inside a root. c206588e is a type fix to that test.",
+       "sha": "72f34b5e"
+      },
+      {
+       "id": "D291",
+       "verdict": "fixed",
+       "line": "- [D291] A zoomed workspace reuses the previous store's dimensions (scour): fixed beeb8f8f. The footprint is tagged with each root's element and node identity. I left out the separate store tag the ruling asked for, because a node's identity is already unique across stores and a mutation check showed the tag did nothing.",
+       "sha": "beeb8f8f"
+      },
+      {
+       "id": "D318",
+       "verdict": "fixed",
+       "line": "- [D318] A hidden workspace caches a zero footprint and collapses when shown in zoom (scour; recurs after D272): fixed beeb8f8f. One validity check now decides every case, D272's included. A workspace zoomed while it has no box stays in flow until it gets one.",
+       "sha": "beeb8f8f"
+      },
+      {
+       "id": "D290",
+       "verdict": "fixed",
+       "line": "- [D290] An animated inset clip leaves the seam active in the clipped region (scour): fixed 98ea6350. Mid-transition geometry stays approximate, as the ruling allows.",
+       "sha": "98ea6350"
+      },
+      {
+       "id": "D306",
+       "verdict": "fixed",
+       "line": "- [D306] Handles keep stale clipping after an attribute-driven inset changes (scour): fixed 98ea6350. Any attribute change on a watched ancestor now costs one measuring pass.",
+       "sha": "98ea6350"
+      },
+      {
+       "id": "D312",
+       "verdict": "fixed",
+       "line": "- [D312] A workspace seam saves a size that its root never draws (scour): fixed 00546a57.",
+       "sha": "00546a57"
+      },
+      {
+       "id": "D308",
+       "verdict": "fixed",
+       "line": "- [D308] Resizing a workspace root horizontally shrinks its height (scour): fixed 00546a57. A padded content-box root rendered on the server with a saved size is now too large by its padding and border until it is measured in the browser, because `box-sizing` stays as authored.",
+       "sha": "00546a57"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour467-react.gesture-binding-b3",
+     "verify": {
+      "ok": true,
+      "files": 44,
+      "testFiles": {
+       "failed": 0,
+       "passed": 248,
+       "total": 248
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 2.257251,
+     "minutes": 24.8731
+    }
+   ]
+  }
+ ],
+ "commit": "5ca84049581fb9b1867bf799bcf5ed338a50ac44",
+ "on": "main",
+ "started": "2026-12-28T01:26:06.747Z",
+ "landing": "left out: scour467-react.gesture-binding-b3 is not in main; red: batch/2026-12-28-scour467 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-28-scour467; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-467",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 46,
+    "testFiles": {
+     "failed": 0,
+     "passed": 248,
+     "total": 248
+    }
+   },
+   "costUsd": 0.8975346000000001,
+   "at": "2026-12-28T03:56:11.857Z"
+  }
+ ]
+}

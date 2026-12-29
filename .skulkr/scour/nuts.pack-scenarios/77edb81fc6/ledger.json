@@ -2,7 +2,9 @@
  "area": "nuts.pack-scenarios",
  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
  "files": [
+  "src/nuts/pack-scenarios/all.ts",
   "src/nuts/pack-scenarios/catalog.ts",
+  "src/nuts/pack-scenarios/heavy.ts",
   "src/nuts/pack-scenarios/helpers.ts",
   "src/nuts/pack-scenarios/index.ts",
   "src/nuts/pack-scenarios/pathological.ts",
@@ -91,6 +93,90 @@
    "minutes": 1.4804166666666667,
    "at": "2026-12-18T18:06:32.450Z",
    "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3308629,
+   "minutes": 1.6512333333333333,
+   "at": "2026-12-26T09:20:17.030Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.37686050000000004,
+   "minutes": 1.9294833333333332,
+   "at": "2026-12-26T09:22:14.904Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3418704,
+   "minutes": 1.6259333333333332,
+   "at": "2026-12-26T09:23:56.151Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3493098,
+   "minutes": 1.5312333333333332,
+   "at": "2026-12-26T09:25:30.803Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3422161,
+   "minutes": 1.77725,
+   "at": "2026-12-26T09:27:20.995Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.27323679999999995,
+   "minutes": 1.0411333333333335,
+   "at": "2026-12-26T09:28:25.262Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3817625,
+   "minutes": 3.4429833333333333,
+   "at": "2026-12-28T00:42:12.461Z",
+   "matcher": "claude-opus-5-6",
    "findings": 4
   }
  ],
@@ -551,6 +637,199 @@
      7
     ]
    }
+  },
+  {
+   "id": "D20",
+   "claim": "Strategy overrides carry the outgoing strategy's state into the new scenario",
+   "where": "src/nuts/pack-scenarios/strategies.ts:41 (withStrategy)",
+   "severity": "low",
+   "scenario": "Pass a valid preset whose root has saved strategy state, such as a desktop with a pager's selected page, to the exported packScenario(preset, 'shelf'). withStrategy changes the root strategy and filters its config but copies mechanics.state. presetScenario then returns the outgoing strategy's state as the shelf scenario's state even though the built-in packers have void state. Store.setStrategy drops outgoing state when making the same strategy change.",
+   "size": "line",
+   "cause": "shallow copy preserves strategy-owned state",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "The van story describes a shelf disadvantage its preset does not demonstrate",
+   "where": "src/nuts/pack-scenarios/presets/cargo.ts:62 (vanLoad)",
+   "severity": "low",
+   "scenario": "Open flat-pack-van-floor at its default width and compare Shelf with Skyline. The preset's stress text says shelf wastes space the skyline fills and describes a five-box turned outcome. The story's browser test expects both strategies to load seven, and the skyline test expects all seven to remain upright. The five-box result belongs to a candidate the packer rejects. The scenario should describe the visible seven-box result and identify the five-box case as the discarded candidate.",
+   "size": "line",
+   "cause": "stress text describes the discarded rotation pass",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     11,
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/nuts/pack-scenarios/presets/cargo.ts"
+   ]
+  },
+  {
+   "id": "D22",
+   "claim": "The 10,000-thumbnail fixture advertises a frame budget its regression check does not enforce",
+   "where": "src/nuts/pack-scenarios/heavy.ts:10 (tenThousand)",
+   "severity": "low",
+   "scenario": "Run the documented scale case with a packer that takes 100 ms → the 2,000 ms limit in src/layout/pack.exotic.test.ts:558 passes even though the run misses an ordinary 60 Hz frame by several frames. The preset should describe the scale check it actually uses.",
+   "size": "line",
+   "cause": "fixture description and timing threshold disagree",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "The TexturePacker preset calls occupied-bounds density sheet utilization",
+   "where": "src/nuts/pack-scenarios/presets/atlases.ts:16 (texturePackerPow2)",
+   "severity": "low",
+   "scenario": "Open the 1024×1024 power-of-two sheet → the stress text says skyline should waste under 3%, but the seeded sprites total 767,040 px², so even placing every sprite leaves at least 26.8% of that sheet empty. The comparison in src/layout/pack.exotic.test.ts uses the bounds of placed sprites. The preset should identify those bounds as the denominator.",
+   "size": "line",
+   "cause": "the density metric's denominator is omitted",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     12,
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/layout/pack.exotic.test.ts"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "The Pinterest spotlight is wider than the full-bleed module described by the preset",
+   "where": "src/nuts/pack-scenarios/presets/feeds.ts:13 (pinterestFeed)",
+   "severity": "low",
+   "scenario": "Open the feed at its default 1020 px width → the 1200 px spotlight spans all four columns from x=0, but column layout retains its 1200 px width and reports 180 px of horizontal overflow. A full-bleed module would end at the feed edge. If the oversized module is intentional for the span stress case, the description should identify the overflow.",
+   "size": "line",
+   "cause": "a fixed oversized footprint is described as full bleed",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Strategy overrides carry across config values the destination strategy rejects",
+   "where": "src/nuts/pack-scenarios/strategies.ts:46 (withStrategy)",
+   "severity": "low",
+   "scenario": "Convert a grid preset using the documented `justify: 'between'` to column with `withStrategy`. The key survives because both strategies have a `justify` field. Column only accepts start, center and end, so the converted preset still advertises an unsupported setting and the layout silently puts the columns at the start. The converted config should omit the grid-only value.",
+   "size": "function",
+   "cause": "config filtering checks key names only",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   },
+   "fix": [
+    "src/layout/config-check.ts"
+   ]
+  },
+  {
+   "id": "D26",
+   "claim": "The justified override changes the physical size of cargo",
+   "where": "src/nuts/pack-scenarios/strategies.ts:38 (withStrategy)",
+   "severity": "medium",
+   "scenario": "Select the 20ft EUR pallet preset and change the story's strategy to Justified. The override preserves the 235×590 bin limit, but justified interprets each 80×120 pallet as an aspect ratio and scales the footprints. For example a full row of three pallets gets a height of 117.5 and a width of about 78.33 per pallet. The result is presented as a load of standard pallets, where changing packers should only change positions and orientations. The same override allows texture atlas sprites to be resized.",
+   "fix": [
+    "src/react/stories/ExoticPack.stories.tsx",
+    "src/nuts/pack-scenarios/presets/cargo.ts",
+    "src/nuts/pack-scenarios/presets/atlases.ts"
+   ],
+   "size": "design",
+   "cause": "strategy selection does not distinguish fixed footprints from resizable aspect ratios",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "packItemCount counts hidden children that the packer never receives",
+   "where": "src/nuts/pack-scenarios/strategies.ts:54 (packItemCount)",
+   "severity": "low",
+   "scenario": "Give a shelf preset one visible child and one child declared with the supported hidden: true field. The public packItemCount helper returns two for the same preset whose packScenario has one item. The helper describes the number of items the preset packs into its root, so it should agree with that projection or explicitly expose a count of declared children.",
+   "size": "function",
+   "cause": "raw child count includes hidden entries",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -595,13 +874,20 @@
   "lines": 1768
  },
  "lines": 930,
- "reviewAt": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+ "reviewAt": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
  "fixMoves": [
   {
    "run": 188,
    "after": 1,
    "from": "77edb81fc61138432414a376b43f93d82123aabf",
    "to": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "changed": true
+  },
+  {
+   "run": 341,
+   "after": 7,
+   "from": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+   "to": "7a362bc9fed5d5e5c95eabe3aa9c419b75bc83c8",
    "changed": true
   }
  ],
@@ -610,6 +896,18 @@
    "after": 1,
    "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "to": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
+   "kept": 1
+  },
+  {
+   "after": 7,
+   "from": "7a362bc9fed5d5e5c95eabe3aa9c419b75bc83c8",
+   "to": "7fc07fc231aa7df07b0c44ae22dba024f33bb765",
+   "kept": 0.999
+  },
+  {
+   "after": 13,
+   "from": "7fc07fc231aa7df07b0c44ae22dba024f33bb765",
+   "to": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
    "kept": 1
   }
  ]

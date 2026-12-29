@@ -9,6 +9,10 @@
   "src/layout/limits.ts",
   "src/layout/pack.ts",
   "src/layout/page.ts",
+  "src/layout/page/config.ts",
+  "src/layout/page/paginate.ts",
+  "src/layout/page/state.ts",
+  "src/layout/page/strategy.ts",
   "src/layout/placement-of.ts",
   "src/layout/placement-proposal.ts",
   "src/layout/preview-items.ts",
@@ -301,6 +305,66 @@
    "at": "2026-12-18T20:05:47.222Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6504455,
+   "minutes": 3.4590166666666664,
+   "at": "2026-12-26T08:41:25.077Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.44587009999999994,
+   "minutes": 2.508183333333333,
+   "at": "2026-12-26T08:43:58.122Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4659514,
+   "minutes": 2.2630166666666667,
+   "at": "2026-12-26T08:46:18.350Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.49482040000000005,
+   "minutes": 3.120433333333333,
+   "at": "2026-12-26T08:49:27.661Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.5650865,
+   "minutes": 2.8027166666666665,
+   "at": "2026-12-26T08:52:19.051Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
   }
  ],
  "defects": [
@@ -2608,12 +2672,349 @@
      26
     ]
    }
+  },
+  {
+   "id": "D100",
+   "claim": "Flowed pagination cuts a masonry page before trying a longer prefix that fits",
+   "where": "src/layout/page/paginate.ts:175 (flowedPageLength)",
+   "severity": "medium",
+   "scenario": "Wrap default columnStrategy in a flowed pager sized 100×70 and give it 60×60, 40×60 and 20×10 cards in that order. Two cards use 40px columns, so the first reserves both columns and the second is refused. Three cards use 20px columns, so the first two fit side by side and the third fits below. The pager settles on one card after the two-card probe and never tries the three-card layout, even though this documented built-in combination can fit all three.",
+   "fix": [
+    "src/layout/column.ts",
+    "src/layout/page/paginate.ts"
+   ],
+   "size": "design",
+   "cause": "prefix search assumes column geometry is independent of prefix length",
+   "confidence": "sure",
+   "recurs": "D91",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    30
+   ],
+   "sources": {
+    "codex": [
+     27,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A flowed pager misses a custom strategy's only fitting prefix",
+   "where": "src/layout/page/paginate.ts:195 (flowedPageLength)",
+   "severity": "medium",
+   "scenario": "A custom justified-style strategy for a single row accepts exactly three children at the measured size and reports the rest of the prefix lengths unplaced. Give the pager four children. It tries lengths 1, 2 and 4, gives the first child a singleton page on which it cannot render, and only then finds the row of three. The strategy satisfies the documented flowed rule because every length after the three-child fit is refused.",
+   "size": "function",
+   "cause": "exponential probes skip lengths before the first fit",
+   "confidence": "sure",
+   "recurs": "D81",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     29,
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/layout/page/paginate.ts"
+   ]
+  },
+  {
+   "id": "D102",
+   "claim": "Page switchers paint below overlapping inner controls that have an explicit paint depth",
+   "where": "src/layout/page/state.ts:67 (switchers)",
+   "severity": "medium",
+   "scenario": "Wrap a strategy with a bottom-edge click control whose rect overlaps the pager's bottom bar, whose rect.z is 0, and whose paintDepth is 5. The page switcher gets z=1, so the inner control wins pointer input in that area. The switcher computes a depth above overlapping controls but uses their rect.z instead of their effective depth.",
+   "size": "line",
+   "cause": "ignores affordance paintDepth",
+   "confidence": "sure",
+   "recurs": "D47",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     29,
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/layout/page/state.ts"
+   ]
+  },
+  {
+   "id": "D103",
+   "claim": "An off-page desktop window is measured using its icon packer's size rule",
+   "where": "src/layout/page/strategy.ts:266 (compose)",
+   "severity": "medium",
+   "scenario": "Use an assigned pager around desktopStrategy(shelfStrategy), with a regular window on page 1 that has an 80px placement width, a 120px preferred width, and content-sized height. While page 0 is shown, the pager gives the window a 120px measurement width because the desktop's icon strategy is a packer. When page 1 shows, desktop uses the window's 80px placement width. The hidden content is measured at the wrong wrapping width.",
+   "size": "function",
+   "cause": "the innermost packer's sizing rule is applied to children handled by its wrapper",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     29,
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/layout/page/paginate.ts",
+    "src/layout/page/strategy.ts"
+   ]
+  },
+  {
+   "id": "D104",
+   "claim": "Bounded justified rows can fit a longer prefix after they refuse a shorter one",
+   "where": "src/layout/justified.ts:283 (layout)",
+   "severity": "medium",
+   "scenario": "Give a flowed justified pager six square photos in a 600×350 body with rowHeight 200 and gap 200. Three photos fit in a row of height 66⅔. Four or five require a second row of height at least 200 or cannot make a valid break, so they do not fit. Six fit in two three-photo rows with total height 333⅓. The pager stops after the four-photo probe and shows three photos, even though its documented inner strategy can fit all six.",
+   "fix": [
+    "src/layout/page/paginate.ts",
+    "src/layout/justified.ts"
+   ],
+   "size": "design",
+   "cause": "fitting a dense new row can reduce the height of a longer prefix",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    30
+   ],
+   "sources": {
+    "codex": [
+     27,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "A child-derived cap can reduce a container below its own minimum",
+   "where": "src/layout/limits.ts:50 (withDerivedLimits)",
+   "severity": "medium",
+   "scenario": "Put an auto-sized nested strip with minSize.w=150 in a horizontal strip. Give the nested strip one child with maxSize.w=100 and no minimum. The nested strip derives max.w=100 with no min.w, and the merge leaves the crossed bounds at min.w=150 and max.w=100. The parent's sizing code resolves these to 100, although the documented merge resolves crossed bounds to the floor.",
+   "size": "line",
+   "cause": "the cap is raised only on axes with a derived minimum",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28,
+     29,
+     30,
+     31
+    ]
+   },
+   "fix": [
+    "src/layout/limits.ts"
+   ]
+  },
+  {
+   "id": "D106",
+   "claim": "An incoming direct preview can create a phantom page",
+   "where": "src/layout/page/strategy.ts:197 (compose)",
+   "severity": "low",
+   "scenario": "Preview an arrival via insertItem, omit the optional reorder flag, and give the incoming item placement.page=4 from its old parent. The destination's current page is 0 and it otherwise has one page. The preview splices the child into the destination without marking it as an arrival, so assignedPages creates five pages before the child is moved into page 0. A committed arrival would be assigned to page 0 and leave only one page.",
+   "size": "line",
+   "cause": "a synthesized arrival retains an unspecified reorder flag",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "Rejecting an incoming preview leaves reveal handles at shifted slots",
+   "where": "src/layout/page/strategy.ts:243 (compose)",
+   "severity": "low",
+   "scenario": "In an assigned pager around a two-item strip with neighbor resize and overshoot set to hide, show pinned panes A and B with hidden pane H between them. Directly preview an unpinned arrival at index 0 using insertItem and reorder:false. The splice moves H's before index from 1 to 2. The strip refuses the arrival because both slots are pinned, and the fallback removes the arrival while keeping the shifted index. H's reveal affordance moves from the seam near B to the trailing edge even though the preview was rejected.",
+   "size": "function",
+   "cause": "rejected preview restores visible items without restoring hidden slot indices",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    29,
+    31
+   ],
+   "sources": {
+    "codex": [
+     27,
+     29,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "A flowed justified gallery probes the whole remainder for each unsized photo",
+   "where": "src/layout/page/paginate.ts:152 (lengthAfterRefusal)",
+   "severity": "medium",
+   "scenario": "Mount a flowed justified gallery with hundreds of content-measured photos that have neither an aspect hint nor their first natural measurement yet. The justified packing rule returns 0 as soon as it sees the first unsized item. The pager turns that answer into a probe of length 2 and then retries progressively larger prefixes up to the whole remainder. It repeats on every singleton page, performing quadratic item work while every trial is known to fail because it contains its unsized first item.",
+   "fix": [
+    "src/layout/justified.ts"
+   ],
+   "size": "function",
+   "cause": "the pager treats a definitive refusal as the absence of a useful packing rule",
+   "confidence": "sure",
+   "recurs": "D78",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Assigned pages lose their grid wrapping width while offscreen",
+   "where": "src/layout/page/strategy.ts:266 (compose)",
+   "severity": "medium",
+   "scenario": "An assigned pager wraps a grid with fixed cell width 120 and a text card with height-by-content on page 2. With page 1 shown, assigned pagination supplies no trial for page 2, so the pager gives the unplaced card no measurement width. On first mount with a 400px viewport the React fallback measures it at 400px. The grid gives that same card 120px when page 2 opens, so wrapped text height must be corrected as it comes into view.",
+   "fix": [
+    "src/layout/page/paginate.ts"
+   ],
+   "size": "function",
+   "cause": "assigned off-page measurement has neither a page layout nor a width query",
+   "confidence": "sure",
+   "recurs": "D95",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    31
+   ],
+   "sources": {
+    "codex": [
+     28,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Oversized cards cause quadratic suffix copying in flowed pagination",
+   "where": "src/layout/page/paginate.ts:240 (paginate)",
+   "severity": "medium",
+   "scenario": "Open a long flowed shelf gallery in a narrow viewport where every card is wider than the page. The shelf rejects every singleton and its own-size rule needs no more item data, yet each rejection first copies the entire remaining suffix. A 10,000-card list copies roughly 50 million item references during one layout, undermining the single-trial-per-card shortcut.",
+   "fix": [
+    "src/layout/page/paginate.ts"
+   ],
+   "size": "function",
+   "cause": "eager remaining-items slice before checking the packing rule",
+   "confidence": "sure",
+   "recurs": "D92",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A flowed pager drops its inner strategy's keyboard navigation rule",
+   "where": "src/layout/page/strategy.ts:432 (navigate)",
+   "severity": "medium",
+   "scenario": "Wrap a custom grid that returns null for upward navigation from a designated tile in a flowed pager. With both that tile and a tile above it on the same page, pressing Up uses geometric fallback and selects the upper tile. The inner hook's explicit refusal works in the same grid by itself and in assigned mode. It should also apply within a flowed page.",
+   "fix": [
+    "src/layout/page/strategy.ts",
+    "src/layout-types.ts",
+    "src/focus/resolve.ts"
+   ],
+   "size": "design",
+   "cause": "flowed navigation exits before consulting the wrapped hook",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A flowed grid rejects every drag when the container requests strict cell drops",
+   "where": "src/layout/page/strategy.ts:409 (cellAt)",
+   "severity": "medium",
+   "scenario": "Take the PagedGrid story's drop config, { cell: true, fit: 'refuse' }, and switch the pager to mode 'flowed'. The pager returns undefined from cellAt for every point. The React drop target treats that as an invalid required cell and rejects every drag, even onto an empty page, while the pager's canAccept returns true. Returning the ordinary insertion signal, null, would let flowed drops use child order as documented.",
+   "fix": [
+    "src/layout/page.test.ts"
+   ],
+   "size": "line",
+   "cause": "invalid-cell sentinel used for ordinary insertion",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1408,
- "reviewAt": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+ "reviewAt": "361e1a1b7fc1dfa4b0b43424f11f05d35237feec",
  "fixMoves": [
   {
    "run": 5,
@@ -2691,6 +3092,13 @@
    "from": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
    "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
    "changed": true
+  },
+  {
+   "run": 371,
+   "after": 26,
+   "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "to": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "changed": false
   }
  ],
  "spotFixes": [
@@ -2771,6 +3179,13 @@
    "from": "58a6cc765936f929ba8fa68c68e19cf864030f69",
    "to": "947be0817cd2fa917bd8b996e50579e09bdc1fdf",
    "kept": 0.974
+  },
+  {
+   "after": 26,
+   "from": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "to": "361e1a1b7fc1dfa4b0b43424f11f05d35237feec",
+   "kept": 0.587,
+   "gained": 4
   }
  ]
 }

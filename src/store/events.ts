@@ -214,6 +214,25 @@ export function parentBeforeRemoval(payload: Unregistered): NodeId | undefined {
   return removalParents.get(payload);
 }
 
+type PlacementChanged = StoreEvents['node.placementChanged'];
+const placementsBefore = new WeakMap<PlacementChanged, Readonly<Record<string, unknown>>>();
+
+/** Report a placement patch with the whole placement it was applied to. */
+export function emitPlacementChanged(
+  events: TypedEmitter<StoreEvents>,
+  event: PlacementChanged,
+  before: Readonly<Record<string, unknown>>,
+): void {
+  placementsBefore.set(event, before);
+  events.emit('node.placementChanged', event);
+}
+
+export function placementBefore(
+  event: PlacementChanged,
+): Readonly<Record<string, unknown>> | undefined {
+  return placementsBefore.get(event);
+}
+
 type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
@@ -253,6 +272,20 @@ export function emitSuccessor(
 
 export function departedNameOf(event: Succession): string | undefined {
   return departedNames.get(event);
+}
+
+/** @internal Let a copy of an event answer for its context as the event itself does. */
+export function carryEventContext(from: object, to: object): void {
+  const contexts: readonly WeakMap<object, unknown>[] = [
+    reorderContext,
+    removalParents,
+    placementsBefore,
+    moveOrigins,
+    departedNames,
+  ];
+  for (const context of contexts) {
+    if (context.has(from)) context.set(to, context.get(from));
+  }
 }
 
 type StoreEmissionTap = (name: keyof StoreEvents, payload: StoreEvents[keyof StoreEvents]) => void;

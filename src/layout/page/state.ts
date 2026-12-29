@@ -64,8 +64,10 @@ export function switchers(
   }
   for (const affordance of affordances) {
     if (overlapsBar(affordance.rect)) {
-      const depth = Math.ceil(affordance.rect.z);
-      z = Math.max(z, (affordance.kind === 'click' ? depth : Math.max(1, depth)) + 1);
+      const depth =
+        affordance.paintDepth ??
+        (affordance.kind === 'click' ? affordance.rect.z : Math.max(1, affordance.rect.z));
+      z = Math.max(z, Math.ceil(depth) + 1);
     }
   }
   return Array.from({ length: count }, (_, page) => {
@@ -74,6 +76,7 @@ export function switchers(
       id: `${PAGE_PREFIX}${page}`,
       kind: 'click',
       rect: { x: page * w, y, z, w, h: bar },
+      label: 'show',
       name: `Page ${page + 1} of ${count}`,
       ...(meta.current ? { current: 'page' as const } : {}),
       meta,

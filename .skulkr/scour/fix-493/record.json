@@ -1,0 +1,332 @@
+{
+ "run": 493,
+ "areas": [
+  {
+   "area": "stories.zones-stack",
+   "ledgerCommit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dd718c9daa091cc3c246fc0743af4feac24ebed8",
+     "defects": [
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Playground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pages.stories.tsx"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/pages.css"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/pages.css"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ParallelZonesDnd.stories.tsx"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/RecursiveSplit.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] Dock overflow clips Sidebar (scour) | fixed 2b06e5f1",
+       "sha": "2b06e5f1"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] Pane grips block touch scrolling (scour) | fixed bc63325e",
+       "sha": "bc63325e"
+      },
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] Snapshot field lacks an accessible name (scour) | fixed abc7388a",
+       "sha": "abc7388a"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] Invalid edits remove capacity limits (scour) | fixed efe85f25",
+       "sha": "efe85f25"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] Repeated controls lack zone names (scour) | fixed 5b24f201",
+       "sha": "5b24f201"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] Desktop title bars cannot move windows (scour) | fixed 9ba5bbd7",
+       "sha": "9ba5bbd7"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] Desktop page buttons accept window drops (scour) | fixed 5a8cea2d. The shared hit test reads up to four button bounds per drag sample. Is that cost acceptable?",
+       "sha": "5a8cea2d"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] Row gaps lose the target column (scour) | fixed 17f2af04",
+       "sha": "17f2af04"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] Flowed tiles lack keyboard entry (scour) | fixed 51940e1e",
+       "sha": "51940e1e"
+      },
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "[D62] Desktop and inbox overflow narrow previews (scour) | fixed 6e848a73",
+       "sha": "6e848a73"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] Flowed tiles clip on narrow previews (scour) | fixed 6e848a73",
+       "sha": "6e848a73"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] Transfer hint omits arrow direction (scour) | fixed d5ebc073",
+       "sha": "d5ebc073"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] Nested gutters extend beyond narrow previews (scour) | fixed 5c4e5812",
+       "sha": "5c4e5812"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour493-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7732748523809524,
+     "minutes": 7.548635714285713
+    }
+   ]
+  },
+  {
+   "area": "stories.grid-nav",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dd718c9daa091cc3c246fc0743af4feac24ebed8",
+     "defects": [
+      {
+       "id": "D49",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/Grid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Grid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Grid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/MoveNodes.stories.tsx"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/MoveNodes.stories.tsx"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/NavigationPolicy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Pack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/PagedGrid.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] Cell refusal survives request edits (scour) | fixed 0a7084f4",
+       "sha": "0a7084f4"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Replacement grids start with the wrong orientation (scour) | fixed f3ba8237",
+       "sha": "f3ba8237"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "[D55] Frozen sheet lacks keyboard scroll entry (scour) | fixed 7936c301",
+       "sha": "7936c301"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Lock errors survive selection changes (scour) | fixed ee0250e3",
+       "sha": "ee0250e3"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] Selecting only Echo consumes a comparison (scour) | fixed 79743794",
+       "sha": "79743794"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] Hidden panes break navigation wrap (scour) | fixed c531f3cf",
+       "sha": "c531f3cf"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Packing ignores the secondary sort (scour) | fixed a2487767",
+       "sha": "a2487767"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Generated panes lack the split action (scour) | fixed 5fe79bae",
+       "sha": "5fe79bae"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour493-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4758614476190476,
+     "minutes": 4.645314285714285
+    }
+   ]
+  }
+ ],
+ "commit": "dd718c9daa091cc3c246fc0743af4feac24ebed8",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T09:08:50.233Z"
+}

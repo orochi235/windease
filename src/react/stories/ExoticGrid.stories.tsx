@@ -22,7 +22,7 @@ import {
 import '../styles.css';
 import './exotic-grid.css';
 import { MapInsetsProvider, useReportMapInsets } from './map-insets.js';
-import { nearestInsertIntent } from './nearestDropRect.js';
+import { dockInsertIntent, nearestInsertIntent } from './nearestDropRect.js';
 import { PageDots } from './PageDots.js';
 import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
@@ -47,28 +47,8 @@ function useVerdictClass(id: NodeId, base: string): string {
 const paged = (node: { container?: { strategyId: string } | undefined }) =>
   node.container?.strategyId.startsWith('page-') === true;
 
-function dockDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
-  const seam = rects.findIndex(({ rect }) => point.x < rect.x + rect.w / 2);
-  return { kind: 'insert' as const, index: visibleIndex(seam === -1 ? rects.length : seam) };
-}
-
 const homeScreenDropIntent = (context: DropIntentContext) => nearestInsertIntent(context, 'x');
-
-function columnDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
-  let seam = 0;
-  let across = Infinity;
-  let along = Infinity;
-  for (const [index, { rect }] of rects.entries()) {
-    const x = Math.max(rect.x - point.x, point.x - (rect.x + rect.w), 0);
-    const y = Math.max(rect.y - point.y, point.y - (rect.y + rect.h), 0);
-    if (x < across || (x === across && y < along)) {
-      across = x;
-      along = y;
-      seam = index + (point.y < rect.y + rect.h / 2 ? 0 : 1);
-    }
-  }
-  return { kind: 'insert' as const, index: visibleIndex(seam) };
-}
+const columnDropIntent = (context: DropIntentContext) => nearestInsertIntent(context, 'y', true);
 
 function GroupFrame({ node }: { node: Node }) {
   const className = useVerdictClass(node.id, withMetaClass('xg-group xg-frame', node));
@@ -86,7 +66,7 @@ function GroupFrame({ node }: { node: Node }) {
     : node.id === 'ios-page'
       ? homeScreenDropIntent
       : node.id === 'ios-dock' || node.id === 'mac-dock'
-        ? dockDropIntent
+        ? dockInsertIntent
         : undefined;
   return (
     <section ref={frameRef} className={className} data-testid={`frame-${node.id}`}>

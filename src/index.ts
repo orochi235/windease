@@ -70,6 +70,7 @@ export {
   type TouchHoldPhase,
 } from './dnd/touchHold.js';
 export { claimTouchMoves, retainTouchMoveGuard } from './dnd/touchHold-dom.js';
+export { createDragLog, type DragLog } from './drag-log.js';
 export { type ElementFrame, elementFrame } from './element-frame.js';
 export {
   CapabilityMissingError,
@@ -244,11 +245,13 @@ export type {
   AffordanceReveal,
   Arrangement,
   BuiltinAffordanceKind,
+  DepartureLayout,
   FloatHook,
   HiddenItem,
   HostPreview,
   ItemId,
   LayoutCell,
+  LayoutDropCell,
   LayoutEvent,
   LayoutItem,
   LayoutLimits,
@@ -268,6 +271,7 @@ export type {
   StickyInset,
   StrategyCommand,
   StrategyRegistry,
+  StrategyRegistryEntry,
   Turn,
   VisibleRect,
 } from './layout-types.js';
@@ -362,6 +366,7 @@ export {
   type TruthView,
   type TurnOptions,
   type UnregisterOptions,
+  whenTransactionSettles,
 } from './store/index.js';
 export { dockNode, type FloatInput, floatAncestor, floatNode } from './tear.js';
 export {

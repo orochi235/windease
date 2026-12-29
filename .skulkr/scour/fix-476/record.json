@@ -1,0 +1,470 @@
+{
+ "run": 476,
+ "areas": [
+  {
+   "area": "core.part1_1",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+     "defects": [
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts",
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts",
+        "src/tear/wrap.ts"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/tear/wrap.ts",
+        "src/tear/hosts.ts",
+        "src/drop-departure.ts"
+       ]
+      },
+      {
+       "id": "D61",
+       "recurrent": true,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": true,
+       "files": [
+        "src/container-host/placement.ts",
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/resize.ts"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "docs/concepts.md",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] projected rename hides collapsed siblings from `renameChild`, scour: fixed 7332561c",
+       "sha": "7332561c"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] projection reseeds strategy state over a stored null, scour: fixed 7332561c",
+       "sha": "7332561c"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] projected unsplit skips the parent's float placement hook, scour: fixed fde45599. The reported desktop numbers do not reproduce: when the hook's layout does not name the child, the commit also keeps the copied `x`. The mismatch was real for a hook whose layout does name it, and the test covers that case.",
+       "sha": "fde45599"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] published departure looks up its float strategy in newer truth, scour: fixed fde45599",
+       "sha": "fde45599"
+      },
+      {
+       "id": "D61",
+       "verdict": "fixed",
+       "line": "[D61] canceled drag loses track of whose value it is undoing, scour: fixed 2749e4d8",
+       "sha": "2749e4d8"
+      },
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "[D62] canceled drag skips the ownership check for handed-off panes, scour: fixed 2749e4d8",
+       "sha": "2749e4d8"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] canceled drag and values changed during the drag, scour: fixed 2749e4d8",
+       "sha": "2749e4d8"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] canceled drag and values changed during the drag, scour: fixed 2749e4d8",
+       "sha": "2749e4d8"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] client box measured at rounded precision, scour: fixed 89fcc981",
+       "sha": "89fcc981"
+      },
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] SVG frame scaled by a different transform than it converts with, scour: fixed 75d0c280",
+       "sha": "75d0c280"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] pieces of a turned block sized without their shared inline size, scour: fixed 16a634e5",
+       "sha": "16a634e5"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] nested SVG viewport measured in the wrong units, scour: fixed 1a40a9bf",
+       "sha": "1a40a9bf"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] collapse policy sees the departed active tab during focus projection, scour: fixed b4cea41e. The D39 fix covered only callers that pass an unprojected parent; focus succession now passes one too.",
+       "sha": "b4cea41e"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] documented `accepts.max` count excludes host-filtered children, scour: fixed 399fb4e8",
+       "sha": "399fb4e8"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] cancel leaves state an affordance handler wrote itself, scour: fixed 7a47ceec",
+       "sha": "7a47ceec"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour476-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 55,
+      "testFiles": {
+       "failed": 0,
+       "passed": 282,
+       "total": 282
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 4.377577399999999,
+     "minutes": 22.000816666666665
+    }
+   ]
+  },
+  {
+   "area": "core.part1_3",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+     "defects": [
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts",
+        "src/run-strategy.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": true,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/container-host/inputs.ts",
+        "src/tear/hosts.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/container-host/inputs.ts"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D132",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/placed.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] headless drop preview drops the supplied registry for nested limits, scour: fixed 1a38c880",
+       "sha": "1a38c880"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] nested `limits` gets no measured content sizes, scour: fixed 1a38c880",
+       "sha": "1a38c880"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] nested limits ignore the intermediate host's registry, scour: fixed 1a38c880",
+       "sha": "1a38c880"
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] outer strip misses a lock in a strip only a nearer host names, scour: fixed 1a38c880",
+       "sha": "1a38c880"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] nested zoom lock check uses the outer drag, scour: fixed 1a38c880",
+       "sha": "1a38c880"
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] strip dispatch refuses a resize lock while locks are suspended, scour: fixed 03f2c0ed",
+       "sha": "03f2c0ed"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] attaching a filtered nested host leaves ancestors' limits stale, scour: fixed f7abb33a",
+       "sha": "f7abb33a"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] nested collapse change leaves limits stale through a drag, scour: fixed f7abb33a",
+       "sha": "f7abb33a"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] attaching a nested host leaves the outer seam's lock stale, scour: fixed f7abb33a",
+       "sha": "f7abb33a"
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] a throwing host notification ends the gesture, scour: fixed 85e98a85",
+       "sha": "85e98a85"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] an interruptible commit is not sealed before it writes, scour: fixed 23c1dae4. A gesture's `commit` now always receives a second argument, `admit`, so a host test that pins its exact arguments would notice.",
+       "sha": "23c1dae4"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] gesture target is formatted with tracing off, and formatting can throw, scour: fixed 279c8bd7",
+       "sha": "279c8bd7"
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] gesture does not end with the transaction around its release, scour: fixed 64d4a107. This adds public API to review: the `settle` option and the `whenTransactionSettles` export.",
+       "sha": "64d4a107"
+      },
+      {
+       "id": "D132",
+       "verdict": "fixed",
+       "line": "[D132] changes inside copied values such as Map, Set and bytes are missed when a transaction ends, scour: fixed 85ad3853",
+       "sha": "85ad3853"
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] lock on a pane withheld by overflow freezes the outer seam, scour: fixed 989642ca. D123 repeated the strip's selection rules by hand; the check now asks the strip's own `placedOf`.",
+       "sha": "989642ca"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour476-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 55,
+      "testFiles": {
+       "failed": 0,
+       "passed": 282,
+       "total": 282
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 4.377577399999999,
+     "minutes": 22.000816666666665
+    }
+   ]
+  }
+ ],
+ "commit": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T05:18:47.475Z"
+}

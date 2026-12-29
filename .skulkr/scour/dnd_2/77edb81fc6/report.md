@@ -4,8 +4,8 @@ Repeated blind reviews of the area `dnd_2` (18 files, 1131 lines) at the frozen 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.47. `skulkr scour report dnd_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
+Stopped: D172 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.42. `skulkr ledger report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -78,6 +78,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  61 | codex  |        2 |   0 |      155 |  82 |  32 |      258.3 |  103.3 |    27.3% | $0.62 |    $0.22 |     3.2 |
 |  62 | codex  |        3 |   2 |      157 |  84 |  32 |      265.5 |  108.5 |    27.8% | $0.50 |    $0.22 |     2.2 |
 |  63 | codex  |        2 |   0 |      157 |  83 |  32 |      262.9 |  105.9 |    27.3% | $0.51 |    $0.22 |     2.1 |
+|  64 | codex  |        3 |   3 |      160 |  86 |  32 |      273.8 |  113.8 |    28.1% | $0.45 |    $0.22 |     1.4 |
+|  65 | codex  |        7 |   5 |      165 |  89 |  34 |      279.7 |  114.7 |    28.4% | $0.72 |    $0.22 |     4.6 |
+|  66 | codex  |        4 |   1 |      166 |  89 |  33 |      284.2 |  118.2 |    28.0% | $0.62 |    $0.22 |     3.0 |
+|  67 | codex  |        5 |   1 |      167 |  89 |  33 |      285.2 |  118.2 |    27.6% | $0.52 |    $0.22 |     2.4 |
+|  68 | codex  |        3 |   1 |      168 |  89 |  34 |      282.8 |  114.8 |    27.3% | $0.61 |    $0.22 |     3.4 |
 
 ## Estimates
 
@@ -86,7 +91,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        66 |      164 |       63.0 |  101.7 |    26.6% |       – |
+| codex       | Chao2     |         5 |       11 |       18.2 |    7.2 |    23.4% |       – |
+| all sources | Chao2     |        71 |      175 |       68.0 |  110.3 |    26.7% |       – |
 
 ## Defects
 
@@ -264,3 +270,14 @@ Each source's column counts the occasions that found the defect.
 | D168 | A controlled drop loses the actual destination when a land hook redirects the pane                                                                 | src/dnd/controlledOrder.ts:87 (commitControlled)                      |    60 |     2 | medium   |
 | D169 | A pending incumbent is counted in the settled seam before it is drawn                                                                              | src/dnd/DragEngine/landing.ts:103 (renderedSeam)                      |    62 |     1 | medium   |
 | D170 | Headless drops can treat a custom drawing strategy as a built-in stack                                                                             | src/dnd/DragEngine/tree.ts:71 (stackArrangementFor)                   |    62 |     1 | medium   |
+| D171 | Preview displacement lets an unrelated target mask the paint-stack winner                                                                          | src/dnd/DragEngine/targets.ts:239 (hitTargetAt)                       |    64 |     3 | medium   |
+| D172 | A controlled reorder can publish a different seam from the drop it commits                                                                         | src/dnd/DragEngine/landing.ts:35 (landingPreviewFor)                  |    64 |     5 | medium   |
+| D173 | A preview can make a clipped child claim the pointer outside its ancestor                                                                          | src/dnd/DragEngine/targets.ts:176 (under)                             |    64 |     4 | medium   |
+| D174 | A preview can make a visible nested drop target disappear from hit testing                                                                         | src/dnd/DragEngine/targets.ts:217 (hitTargetAt)                       |    65 |     2 | medium   |
+| D175 | Returning from outside suppresses a repeated paint-order or split-handoff trace                                                                    | src/dnd/DragEngine/targets.ts:227 (hitTargetAt)                       |    65 |     1 | low      |
+| D176 | A wrap can be refused by a child-count cap without adding a child                                                                                  | src/dnd/acceptsConfig.ts:57 (acceptsConfigAdmits)                     |    65 |     1 | medium   |
+| D177 | A landing hook can change which kinds the drag filter admits                                                                                       | src/dnd/acceptsConfig.ts:46 (acceptsConfigAdmits)                     |    65 |     1 | medium   |
+| D178 | Auto-scroll can follow the opposite edge of a displaced target                                                                                     | src/dnd/DragEngine/targets.ts:330 (scrollStepFor)                     |    65 |     1 | medium   |
+| D179 | Split wrapping docks a floating pane even when the new wrapper will draw it as a window                                                            | src/dnd/DragEngine/tree.ts:173 (splitDockingFrom)                     |    66 |     2 | medium   |
+| D180 | An insertion onto a floating pane's own tab strip skips docking and leaves the pane floating                                                       | src/dnd/DragEngine/tree.ts:133 (dockingFromFor)                       |    67 |     1 | medium   |
+| D181 | A stack drop can strip a pane's floating coordinates even when the stack cannot take the pane as a tab                                             | src/dnd/DragEngine/tree.ts:134 (dockingFromFor)                       |    68 |     1 | medium   |

@@ -1,0 +1,282 @@
+import { describe, expect, it } from 'vitest';
+import type { CollapseDrag, CollapsePolicy } from './collapse.js';
+import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
+import { stripStrategy } from './layout/strip/index.js';
+import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
+import { asNodeId, type NodeHints, type NodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
+import { Store } from './store/index.js';
+
+type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+const strip = stripStrategy as unknown as AnyStrategy;
+const registry = (...ids: string[]): StrategyRegistry => new Map(ids.map((id) => [id, strip]));
+const [ROOT, GROUP, INNER, SIDE, A, B] = ['root', 'group', 'inner', 'side', 'a', 'b'].map(
+  asNodeId,
+) as [NodeId, NodeId, NodeId, NodeId, NodeId, NodeId];
+const BOX = { w: 600, h: 300 };
+const min = (w: number): NodeHints => ({ minSize: { w, h: 0 } });
+const DRAG = { ids: [SIDE], accepts: () => true } as unknown as CollapseDrag;
+
+interface Row {
+  id: NodeId;
+  in?: NodeId;
+  as?: string;
+  config?: Record<string, unknown>;
+  hints?: NodeHints;
+  locked?: boolean;
+}
+function tree(rows: Row[], options: ConstructorParameters<typeof Store>[0] = {}) {
+  const store = new Store(options);
+  for (const { id, in: parentId, as, config = {}, hints, locked } of rows) {
+    store.registerNode(
+      createNode({
+        id,
+        ...(parentId ? { parentId } : {}),
+        ...(hints ? { hints } : {}),
+        ...(as ? { container: { strategyId: as, config } } : {}),
+      }),
+    );
+    store.showNode(id);
+    if (locked) store.setLock(id, { resize: true });
+  }
+  return store;
+}
+const root: Row = { id: ROOT, as: 'strip', config: { axis: 'x', fill: true } };
+const side: Row = { id: SIDE, in: ROOT };
+
+function mount(
+  store: Store,
+  id: NodeId,
+  strategies: StrategyRegistry,
+  viewport: { w: number; h: number } | null = BOX,
+  includeChild?: (node: { id: NodeId }) => boolean,
+) {
+  const host = new ContainerHost(store, id, strategies, includeChild ? { includeChild } : {});
+  host.setViewport(viewport);
+  return host;
+}
+/** How far the seam after `group` can take it, or null for a seam that is held. */
+function reach(host: ContainerHost) {
+  const bounds = host.layout().affordances.find(({ affects }) => affects?.includes(GROUP))?.bounds;
+  return bounds && bounds.valueMin !== bounds.valueMax ? bounds : null;
+}
+
+describe('what a nested container is asked with', () => {
+  const nested = (strategyId: string, a: Partial<Row> = {}): Row[] => [
+    root,
+    { id: GROUP, in: ROOT, as: 'strip' },
+    side,
+    { id: INNER, in: GROUP, as: strategyId },
+    { id: A, in: INNER, ...a },
+    { id: B, in: INNER },
+  ];
+
+  it('finds a strategy only the caller of a headless layout names', () => {
+    const store = tree(nested('mine', { hints: min(450) }));
+    const layout = (strategies?: StrategyRegistry) =>
+      runStrategyForContainer(
+        store,
+        ROOT,
+        BOX,
+        strip,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        strategies,
+      ).placements.get(GROUP)?.w;
+    expect(layout()).toBe(300);
+    expect(layout(registry('mine'))).toBe(450);
+  });
+
+  it('takes the strategies below a mounted container from its host', () => {
+    const store = tree(nested('mine', { hints: min(450) }));
+    const outer = mount(store, ROOT, registry('strip'));
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(300);
+    mount(store, GROUP, registry('strip', 'mine'));
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(450);
+    // A change that deep reaches the outer layout by the same strategies.
+    store.setHints(A, min(500));
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(500);
+  });
+
+  it('holds a seam for a lock in a strip only a nearer host names', () => {
+    const store = tree(nested('mine', { locked: true }));
+    const outer = mount(store, ROOT, registry('strip'));
+    expect(reach(outer)).not.toBeNull();
+    mount(store, GROUP, registry('strip', 'mine'));
+    expect(reach(outer)).toBeNull();
+  });
+
+  it('hands `limits` the sizes measured for the panes it asks about', () => {
+    const measuring: AnyStrategy = {
+      ...strip,
+      limits: ({ items }: { items: LayoutItem[] }) => ({
+        min: { w: items.reduce((sum, item) => sum + (item.natural?.w ?? 0), 0), h: 0 },
+      }),
+    };
+    const store = tree([
+      root,
+      { id: GROUP, in: ROOT, as: 'measuring' },
+      side,
+      { id: A, in: GROUP, hints: { sizing: { w: 'content' } } as NodeHints },
+    ]);
+    const strategies = new Map([
+      ...registry('strip'),
+      ['measuring', measuring],
+    ]) as StrategyRegistry;
+    const outer = mount(store, ROOT, strategies);
+    const inner = mount(store, GROUP, strategies);
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(300);
+    inner.setNaturalSize(A, { w: 420, h: 20 });
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(420);
+  });
+
+  const openForDrag: CollapsePolicy = ({ drag }) => (drag ? null : { extent: 0 });
+
+  it('asks about a zoomed pane under the drag its own layout was drawn with', () => {
+    const store = tree(
+      [
+        root,
+        { id: GROUP, in: ROOT, as: 'strip', config: { zoom: B } },
+        side,
+        { id: A, in: GROUP, locked: true },
+        { id: B, in: GROUP, as: 'strip' },
+      ],
+      { collapsePolicy: openForDrag },
+    );
+    const draw = (id: NodeId, drag?: CollapseDrag) =>
+      runStrategyForContainer(
+        store,
+        id,
+        BOX,
+        strip,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        drag,
+      );
+    const seams = () =>
+      draw(ROOT, DRAG).affordances.filter(({ bounds }) => bounds?.valueMin !== bounds?.valueMax);
+    // Nothing has drawn the group, so it opens under the drag around it.
+    expect(seams()).toHaveLength(1);
+    draw(GROUP);
+    expect(seams()).toHaveLength(0);
+  });
+
+  it.each([
+    ['outer', [ROOT, GROUP]],
+    ['inner', [GROUP, ROOT]],
+  ])('makes room for a pane a drag opens, told the %s host first', (_name, order) => {
+    const store = tree(
+      [
+        root,
+        { id: GROUP, in: ROOT, as: 'strip' },
+        side,
+        { id: A, in: GROUP, hints: min(250) },
+        { id: B, in: GROUP, as: 'strip', hints: min(200) },
+      ],
+      { collapsePolicy: openForDrag },
+    );
+    const hosts = new Map([ROOT, GROUP].map((id) => [id, mount(store, id, registry('strip'))]));
+    const width = () => hosts.get(ROOT)!.layout().placements.get(GROUP)?.w;
+    expect(width()).toBe(300);
+    for (const id of order) hosts.get(id)!.setDrag(DRAG);
+    expect(width()).toBe(450);
+    for (const id of order) hosts.get(id)!.setDrag(null);
+    expect(width()).toBe(300);
+  });
+});
+
+describe('a host attached below a layout already drawn', () => {
+  const rows = (a: Partial<Row>): Row[] => [
+    root,
+    { id: GROUP, in: ROOT, as: 'strip' },
+    side,
+    { id: INNER, in: GROUP, as: 'strip' },
+    { id: A, in: INNER, ...a },
+    { id: B, in: INNER },
+  ];
+
+  it('drops the floor of a pane its filter leaves out, two levels down', () => {
+    const store = tree(rows({ hints: min(450) }));
+    const outer = mount(store, ROOT, registry('strip'));
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(450);
+    let told = 0;
+    outer.subscribe(() => told++);
+    mount(store, INNER, registry('strip'), BOX, ({ id }) => id !== A);
+    expect(told).toBe(1);
+    expect(outer.layout().placements.get(GROUP)?.w).toBe(300);
+  });
+
+  it('frees the seam of a locked pane its filter leaves out', () => {
+    const store = tree(rows({ locked: true }));
+    const outer = mount(store, ROOT, registry('strip'));
+    expect(reach(outer)).toBeNull();
+    mount(store, INNER, registry('strip'), BOX, ({ id }) => id !== A);
+    expect(reach(outer)).not.toBeNull();
+  });
+
+  it('leaves a layout it does not change alone', () => {
+    const store = tree(rows({ hints: min(450), locked: true }));
+    const outer = mount(store, ROOT, registry('strip'));
+    const before = outer.layout();
+    mount(store, INNER, registry('strip'));
+    expect(outer.layout()).toBe(before);
+  });
+});
+
+describe('a locked pane a nested strip has no room for', () => {
+  const store = (axis: 'x' | 'y', hints: NodeHints = {}) =>
+    tree([
+      root,
+      { id: GROUP, in: ROOT, as: 'strip', config: { axis, overflowMode: 'unplaced' }, hints },
+      side,
+      { id: A, in: GROUP, hints: { preferredSize: { w: 150, h: 150 } } },
+      { id: B, in: GROUP, hints: { preferredSize: { w: 150, h: 150 } }, locked: true },
+    ]);
+  const SMALL = { w: 200, h: 200 };
+
+  it('leaves a seam across that strip free, and holds it once there is room', () => {
+    const s = store('y');
+    const outer = mount(s, ROOT, registry('strip'));
+    const inner = mount(s, GROUP, registry('strip'), SMALL);
+    expect(inner.layout().unplaced).toEqual([B]);
+    expect(reach(outer)).not.toBeNull();
+    inner.setViewport({ w: 200, h: 400 });
+    expect(inner.layout().unplaced).toEqual([]);
+    expect(reach(outer)).toBeNull();
+  });
+
+  it.each<[string, 'x' | 'y', NodeHints, boolean]>([
+    ['runs along it, and could bring the pane in', 'x', {}, true],
+    ['has never been measured', 'y', {}, false],
+    ['is turned', 'y', { turn: 90 }, true],
+  ])('holds the seam where the strip %s', (_name, axis, hints, measured) => {
+    const s = store(axis, hints);
+    const outer = mount(s, ROOT, registry('strip'));
+    if (measured) mount(s, GROUP, registry('strip'), SMALL);
+    expect(reach(outer)).toBeNull();
+  });
+});
+
+describe('a resize lock while locks are suspended', () => {
+  it('lets a seam write the size, and refuses it before and after', () => {
+    const store = tree([root, { id: A, in: ROOT, locked: true }, side]);
+    const host = mount(store, ROOT, registry('strip'));
+    const width = () => host.layout().placements.get(A)?.w;
+    const seam = store.withLocksSuspended(() => host.layout().affordances[0]!.id);
+    const drag = (dx: number) =>
+      host.dispatchAffordance({ affordanceId: seam, kind: 'drag', payload: { dx } });
+    drag(40);
+    expect(width()).toBe(300);
+    store.withLocksSuspended(() => drag(40));
+    expect(width()).toBe(340);
+    drag(40);
+    expect(width()).toBe(340);
+  });
+});

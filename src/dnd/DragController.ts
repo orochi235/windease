@@ -1,3 +1,4 @@
+import { bodyClips, overflowOf } from '../clip-box.js';
 import type { CollapseDrag } from '../collapse.js';
 import { elementFrame, holdingAncestors, screenBox } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
@@ -14,9 +15,8 @@ import {
   screenPoint,
 } from '../space.js';
 import type { Store } from '../store/index.js';
-import { preferDragMeasurements } from '../tear/hosts.js';
 import { trace } from '../trace.js';
-import { composedParent, contentBoxSize, elementScale, transformedBounds } from '../view-dom.js';
+import { composedParent, contentBoxSize, transformedBounds } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -27,7 +27,7 @@ import {
   type FrameScheduler,
   type StrategyLookup,
 } from './DragEngine/index.js';
-import type { DropTarget, DropTargetRegistration } from './DragEngine/types.js';
+import type { DropTarget, DropTargetRegistration, TargetClip } from './DragEngine/types.js';
 import type { DropIntent } from './dropIntent.js';
 import type { EdgeScrollOptions } from './edgeScroll.js';
 import { topmostAt } from './paint-stack.js';
@@ -92,25 +92,6 @@ function clientViewport(el: Element): ScreenRect {
   return elementFrame(el).client;
 }
 
-function overflowOf(style: CSSStyleDeclaration, axis: 'x' | 'y'): string {
-  return (axis === 'x' ? style.overflowX : style.overflowY) || style.overflow || 'visible';
-}
-
-/** CSS propagates body overflow to the viewport when the root leaves it visible. */
-function bodyClips(element: Element, bodyStyle: CSSStyleDeclaration, view: Window): boolean {
-  const root = element.ownerDocument.documentElement;
-  if (!root) return true;
-  const rootStyle = view.getComputedStyle(root);
-  const contained = (style: CSSStyleDeclaration) =>
-    Boolean(style.contain && style.contain !== 'none');
-  return (
-    contained(rootStyle) ||
-    contained(bodyStyle) ||
-    overflowOf(rootStyle, 'x') !== 'visible' ||
-    overflowOf(rootStyle, 'y') !== 'visible'
-  );
-}
-
 function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
   const tokens = (style.getPropertyValue?.('overflow-clip-margin') ?? '').split(/\s+/);
   const { box, matrix, origin } = elementFrame(parent);
@@ -157,16 +138,47 @@ function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
 
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   const bounds = { ...screenBox(el) };
-  const clip = (axis: 'x' | 'y', viewport: Pick<ScreenRect, 'x' | 'y' | 'w' | 'h'>) => {
+  const drawn = eachClip(el, scrollEl, (axis, viewport) => {
     const size = axis === 'x' ? 'w' : 'h';
     const start = Math.max(bounds[axis], viewport[axis]);
     bounds[size] = Math.min(bounds[axis] + bounds[size], viewport[axis] + viewport[size]) - start;
     bounds[axis] = start;
-  };
+  });
+  return drawn && bounds.w > 0 && bounds.h > 0 ? bounds : null;
+}
+
+/** The clips `targetBounds` applies, each with the pane whose movement carries its box. */
+function targetClips(el: Element, scrollEl: Element | null | undefined): TargetClip[] | null {
+  const clips: TargetClip[] = [];
+  const drawn = eachClip(el, scrollEl, (axis, viewport, box) => {
+    const start = viewport[axis];
+    const end = start + viewport[axis === 'x' ? 'w' : 'h'];
+    clips.push({ axis, start, end, within: box && paneHolding(box) });
+  });
+  return drawn ? clips : null;
+}
+
+/** The nearest pane `el` is drawn in, or is. */
+function paneHolding(el: Element): NodeId | undefined {
+  for (let node: Element | null = el; node; node = composedParent(node)) {
+    const id =
+      node.getAttribute?.('data-placement-box') ?? node.getAttribute?.('data-node') ?? undefined;
+    if (id !== undefined) return id as NodeId;
+  }
+  return undefined;
+}
+
+/** Hand `clip` everything that cuts `el` off, with the box that does it, or none
+ *  for the page. False when an ancestor leaves `el` undrawn. */
+function eachClip(
+  el: Element,
+  scrollEl: Element | null | undefined,
+  clip: (axis: 'x' | 'y', viewport: Pick<ScreenRect, 'x' | 'y' | 'w' | 'h'>, box?: Element) => void,
+): boolean {
   const clipViewport = (parent: Element) => {
     const viewport = clientViewport(parent);
-    clip('x', viewport);
-    clip('y', viewport);
+    clip('x', viewport, parent);
+    clip('y', viewport, parent);
   };
   const view = el.ownerDocument?.defaultView;
   const page = documentViewport(el.ownerDocument);
@@ -177,7 +189,7 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
     clipViewport(scrollEl);
   for (const { element: parent, style, holds } of holdingAncestors(el)) {
-    if (style.display === 'none' || style.contentVisibility === 'hidden') return null;
+    if (style.display === 'none' || style.contentVisibility === 'hidden') return false;
     if (parent === scrollEl) {
       clipViewport(parent);
       continue;
@@ -203,10 +215,10 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
         : undefined;
     const horizontal = x === 'clip' ? edge : x !== 'visible' || paint ? viewport : undefined;
     const vertical = y === 'clip' ? edge : y !== 'visible' || paint ? viewport : undefined;
-    if (horizontal) clip('x', horizontal);
-    if (vertical) clip('y', vertical);
+    if (horizontal) clip('x', horizontal, parent);
+    if (vertical) clip('y', vertical, parent);
   }
-  return bounds.w > 0 && bounds.h > 0 ? bounds : null;
+  return true;
 }
 
 function containsElement(parent: Element, el: Element): boolean {
@@ -333,7 +345,8 @@ export class DragController {
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
-  private readonly dragShadows = new Set<ShadowRoot>();
+  /** The roots followed now, each with a token for the notification that added it. */
+  private readonly dragShadows = new Map<ShadowRoot, object>();
   private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
   private sourceElement: Element | undefined;
   /** The pointer that began the drag, when the host said which. The safety
@@ -377,8 +390,9 @@ export class DragController {
         if (this.engine.state() !== state) return;
         this.followPointer();
         if (this.frame === undefined) {
-          this.syncDragShadows();
+          // Scheduled first: an observer can end this drag and start one with a loop of its own.
           this.requestFrame();
+          this.syncDragShadows();
         }
       } else {
         if (this.frame !== undefined) rafScheduler.cancel(this.frame);
@@ -395,15 +409,10 @@ export class DragController {
         this.clearSourceMeasurements = undefined;
         this.targetWindow = undefined;
         pointerSession?.end();
-        const removed = [...this.dragShadows];
+        const removed = [...this.dragShadows.keys()];
         this.dragShadows.clear();
         this.reflectHover(state);
-        for (const root of removed) {
-          for (const listener of this.dragShadowListeners) {
-            if (this.dragShadows.has(root)) break;
-            this.notifyDragShadow(listener, root, false);
-          }
-        }
+        for (const root of removed) this.announceDragShadow(root, undefined);
       }
     });
   }
@@ -422,14 +431,24 @@ export class DragController {
   /** @internal Watch shadow roots used by the source and registered drop layers. */
   watchDragShadows(listener: (root: ShadowRoot, present: boolean) => void): () => void {
     this.dragShadowListeners.add(listener);
-    for (const root of this.dragShadows) this.notifyDragShadow(listener, root, true);
+    for (const root of this.dragShadows.keys()) this.notifyDragShadow(listener, root, true);
     return () => this.dragShadowListeners.delete(listener);
   }
 
   private publishDragShadow(root: ShadowRoot, present: boolean): void {
-    if (present) this.dragShadows.add(root);
+    const token = present ? {} : undefined;
+    if (token) this.dragShadows.set(root, token);
     else this.dragShadows.delete(root);
-    for (const listener of this.dragShadowListeners) this.notifyDragShadow(listener, root, present);
+    this.announceDragShadow(root, token);
+  }
+
+  /** Tell every observer, until one of them changes whether the root is followed: that change
+   *  has already been announced to all of them. */
+  private announceDragShadow(root: ShadowRoot, token: object | undefined): void {
+    for (const listener of this.dragShadowListeners) {
+      if (this.dragShadows.get(root) !== token) return;
+      this.notifyDragShadow(listener, root, token !== undefined);
+    }
   }
 
   private notifyDragShadow(
@@ -482,9 +501,13 @@ export class DragController {
   private requestFrame(): void {
     this.frame = rafScheduler.request(() => {
       this.frame = undefined;
-      this.engine.sampleFrame();
-      this.syncDragShadows();
-      this.reflectHover(this.engine.state(), true);
+      try {
+        this.engine.sampleFrame();
+        this.syncDragShadows();
+        this.reflectHover(this.engine.state(), true);
+      } catch (error) {
+        trace('dnd', `drag frame failed: ${error}`);
+      }
       if (this.engine.state() && this.frame === undefined) this.requestFrame();
     });
   }
@@ -601,8 +624,14 @@ export class DragController {
         const el = registration.element();
         return el ? screenBox(el) : null;
       },
+      clips: () => {
+        const el = registration.element();
+        return el ? targetClips(el, scrollingLayer(el)?.box) : null;
+      },
       layoutExtent: () => {
         const el = registration.element();
+        // An outer SVG's CSS box is not in the viewBox units `contentPoint` answers in.
+        if (el?.localName === 'svg') return null;
         return el && (el.clientWidth || el.clientHeight) ? contentBoxSize(el) : null;
       },
       contentPoint: (point) => {
@@ -611,7 +640,7 @@ export class DragController {
       },
       scale: () => {
         const el = registration.element();
-        return el ? elementScale(el) : { x: 1, y: 1 };
+        return el ? elementFrame(el).scale : { x: 1, y: 1 };
       },
       depth: () => {
         const el = registration.element();
@@ -629,6 +658,10 @@ export class DragController {
         bounds: () => {
           const box = scrollingLayer()?.box;
           return box ? clientViewport(box) : null;
+        },
+        within: () => {
+          const box = scrollingLayer()?.box;
+          return box && paneHolding(box);
         },
         // The rate is in screen pixels; the scroller moves in layout pixels.
         by: (dx, dy) => {
@@ -718,9 +751,11 @@ export class DragController {
         for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
           const reader = readers?.[index];
           if (!reader?.contains?.(sourceElement)) continue;
-          this.clearSourceMeasurements = preferDragMeasurements(this.store, parent, (id) =>
-            reader.active ? reader.read(id) : undefined,
-          );
+          this.clearSourceMeasurements = this.engine.preferSourceMeasurements({
+            source: sourceId,
+            parentId: parent,
+            read: (id) => (reader.active ? reader.read(id) : undefined),
+          });
           break;
         }
       }
@@ -851,16 +886,24 @@ export class DragController {
         }
       }
     };
+    // A layer that cannot be read must not hide the roots of the others.
+    const addRootsOf = (read: () => Element | null) => {
+      try {
+        addRoots(read());
+      } catch (error) {
+        trace('dnd', `drop layer could not be read for its shadow roots: ${error}`);
+      }
+    };
     addRoots(this.sourceElement);
     for (const layers of this.elements.values()) {
       for (const layer of layers) {
-        addRoots(layer.readElement());
+        addRootsOf(layer.readElement);
         if (!current()) return;
-        addRoots(layer.scrollElement());
+        addRootsOf(layer.scrollElement);
         if (!current()) return;
       }
     }
-    for (const root of this.dragShadows) {
+    for (const root of this.dragShadows.keys()) {
       if (!current()) return;
       if (!wanted.has(root)) this.publishDragShadow(root, false);
     }

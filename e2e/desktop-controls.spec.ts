@@ -81,6 +81,16 @@ test.describe('desktop window controls', () => {
   });
 
   for (const onClose of ['hide', 'unregister']) {
+    test(`closing with focus on the move control hands off after ${onClose}`, async ({ page }) => {
+      await openStory(page, `${STORY}&arg-onClose=${onClose}`);
+      const move = page.locator('[data-affordance-hit="desktop:drag:notes"]');
+      const close = page.getByRole('button', { name: 'close notes' });
+      await move.focus();
+      await expect(move).toBeFocused();
+      await close.evaluate((el: HTMLButtonElement) => el.click());
+      await expect(page.getByTestId('reopen-notes')).toBeFocused();
+    });
+
     test(`reopening after ${onClose} brings the window in front of a zoomed sibling`, async ({
       page,
     }) => {

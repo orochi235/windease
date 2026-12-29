@@ -754,6 +754,66 @@
    "at": "2026-12-22T17:31:03.472Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 68,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/68-codex.md",
+   "costUsd": 0.9298884000000001,
+   "minutes": 3.8478999999999997,
+   "at": "2026-12-26T04:59:18.559Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 69,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/69-codex.md",
+   "costUsd": 0.7318325,
+   "minutes": 2.965116666666667,
+   "at": "2026-12-26T05:02:19.918Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 70,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/70-codex.md",
+   "costUsd": 0.7563815,
+   "minutes": 2.990283333333333,
+   "at": "2026-12-26T05:05:23.510Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 71,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/71-codex.md",
+   "costUsd": 0.9935781000000001,
+   "minutes": 4.340949999999999,
+   "at": "2026-12-26T05:09:47.725Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 72,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/72-codex.md",
+   "costUsd": 0.8820953,
+   "minutes": 3.6633666666666667,
+   "at": "2026-12-26T05:13:31.112Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1071,12 +1131,14 @@
    "confidence": "sure",
    "sightings": [
     23,
-    31
+    31,
+    68
    ],
    "sources": {
     "codex": [
      23,
-     31
+     31,
+     68
     ]
    },
    "carried": {
@@ -7964,7 +8026,7 @@
    "id": "D308",
    "claim": "Identical hover and preview requests miss the drop trial cache, so the same trial is run again",
    "where": "src/dnd/DragEngine/accept/trial.ts:127 (trialFor)",
-   "severity": "medium",
+   "severity": "high",
    "scenario": "Drag a panel along one insertion lane without changing its index or the store. Each call creates a fresh naturalSizeOf closure, and reuseOrRun adds that closure's identity to the key. Every sample runs the speculative move and admission hooks again, and a preview for that same sample runs another trial. The measured-input validators never get to validate a cache hit on this path.",
    "fix": [
     "src/dnd/DragEngine/accept/trial.ts",
@@ -7978,14 +8040,16 @@
     60,
     62,
     63,
-    64
+    64,
+    69
    ],
    "sources": {
     "codex": [
      60,
      62,
      63,
-     64
+     64,
+     69
     ]
    }
   },
@@ -8149,18 +8213,21 @@
    "scenario": "Begin dragging a pane from the current page of an assigned pager, switch the pager to another page through a host command, then release over another visible container. The pane is now unplaced, but sourceFree takes the lifecycle-only branch of dropBranchVisible and still admits the move. The source check should honor the page that now shows while continuing to allow drags from visible tab handles.",
    "fix": [
     "src/dnd/DragEngine/accept/site.ts",
-    "src/dnd/DragEngine/branch.ts"
+    "src/dnd/DragEngine/branch.ts",
+    "src/dnd/DragEngine/engine.ts"
    ],
    "size": "function",
    "cause": "source visibility checks only lifecycle",
    "confidence": "likely",
    "firstOccasion": 63,
    "sightings": [
-    63
+    63,
+    70
    ],
    "sources": {
     "codex": [
-     63
+     63,
+     70
     ]
    }
   },
@@ -8328,6 +8395,386 @@
      67
     ]
    }
+  },
+  {
+   "id": "D325",
+   "claim": "A tear can be accepted on hover and refused on release at the same point",
+   "where": "src/dnd/DragEngine/commit/drop.ts:25 (commitDrop)",
+   "severity": "medium",
+   "scenario": "Drag a tab out onto its floating ancestor while an enclosing live layout preview displaces the ancestor. Put the pointer at a spot whose corrected point is over the tear surface but whose raw screen point is over a region the ancestor's resolver rejects. The release sample resolves the intent at the corrected point and accepts the tear. Commit asks the same resolver at the raw point and refuses before the corrected hit-test can run.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "line",
+   "cause": "duplicate intent check uses uncorrected coordinates",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68,
+    69,
+    70,
+    71,
+    72
+   ],
+   "sources": {
+    "codex": [
+     68,
+     69,
+     70,
+     71,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D326",
+   "claim": "Admission checks the proposed order before a store-backed order controller changes it, so the order that commits was never admitted",
+   "where": "src/dnd/DragEngine/commit/apply.ts:117 (applyDrop)",
+   "severity": "medium",
+   "scenario": "Use the reversing `storeOrderCommit` pattern demonstrated in `src/dnd/DragController.controlled-order.test.ts`. In a parent ordered A, B, C, drag C to the front and use an accept policy that allows the drop only if C will be first. Admission sees the proposed C, A, B and accepts. The controlled callback writes B, A, C, which is what the preview shows and what release commits. Admission should judge the order the callback actually leaves.",
+   "fix": [
+    "src/dnd/controlledOrder.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "function",
+   "cause": "final controlled write runs after admission",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68,
+    69,
+    71,
+    72
+   ],
+   "sources": {
+    "codex": [
+     68,
+     69,
+     71,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D327",
+   "claim": "An over-capacity target rejects a cross-parent wrap even though the wrap adds no slot",
+   "where": "src/dnd/DragEngine/accept/check.ts:286 (admitsTarget)",
+   "severity": "medium",
+   "scenario": "Set `accepts: { max: 1 }` on a container that already holds two visible panes, then split or stack a pane from another container onto one of them to replace its slot with a wrapper. The trial leaves two direct children, but `withinParent` is false and the count of two rejects the wrap. The standing decision in `docs/decisions.md` applies the limit to stack and split drops only where they add a child.",
+   "fix": [
+    "src/dnd/acceptsConfig.ts"
+   ],
+   "size": "function",
+   "cause": "capacity exemption uses source parent instead of the change in slot count",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D328",
+   "claim": "A new headless child filter leaves the previous admission verdict cached, so drops are judged against the old filter",
+   "where": "src/dnd/DragEngine/accept/trial.ts:130 (trialFor)",
+   "severity": "medium",
+   "scenario": "A headless renderer uses `runStrategyForContainer` to lay out a destination with an `includeChild` filter and a strategy that accepts at most two items. Hover an arrival while two residents are included, then draw the destination again with one resident filtered out. Keep the same strategy, target registration, and pointer seam, and use panes without natural measurements. The store version, strategy, and host identity stay the same, so hover keeps the refusal for three items despite the new layout admitting two. Release clears the cache and can commit a drop the hover just showed as rejected.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "trial dependencies omit the headless layout's child filter",
+   "confidence": "sure",
+   "recurs": "D303",
+   "firstOccasion": 68,
+   "sightings": [
+    68,
+    70
+   ],
+   "sources": {
+    "codex": [
+     68,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D329",
+   "claim": "A stack plan can commit into a different parent after its wrapper ID callback moves the incumbent pane",
+   "where": "src/dnd/DragEngine/commit/drop.ts:28 (commitDrop)",
+   "severity": "medium",
+   "scenario": "At release a needed new stack ID calls the host maker, which moves the onto-child from one descendant container of the hovered zone into another. checks.ready accepts the new site because the child remains in the hovered branch, but the plan still names the old parent. The stack writer uses the old parent for strategy registration and docking, while dropStack discovers the new parent and wraps there. A stack plan whose destination changes should be discarded or rebuilt, as the hover trial already does.",
+   "fix": [
+    "src/dnd/DragEngine/commit/plan.ts",
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "function",
+   "cause": "refreshed drop site is never compared with planned parent",
+   "confidence": "sure",
+   "recurs": "D205",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D330",
+   "claim": "Starting another drag from inside a shadow notification can leave two frame loops running",
+   "where": "src/dnd/DragController.ts:377 (DragController constructor subscriber)",
+   "severity": "medium",
+   "scenario": "A drag-shadow observer cancels the drag when its source root is added, and the teardown notification starts a replacement drag, the same re-entry pattern exercised by the shadow-teardown test. The replacement drag schedules its frame, then the first drag's subscriber returns from syncDragShadows and schedules another frame, overwriting the tracked handle. Both callbacks can keep rescheduling while the replacement drag is active.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "line",
+   "cause": "frame scheduling resumes after a reentrant shadow callback",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D331",
+   "claim": "A shadow observer can be told of a shadow root addition after the drag has already ended",
+   "where": "src/dnd/DragController.ts:427 (publishDragShadow)",
+   "severity": "medium",
+   "scenario": "Register two shadow observers. While publishing an added root to the first observer, it cancels the drag. The nested teardown withdraws the root from both observers, then the original loop tells the second observer to add the root. Consumers that install listeners for present roots can keep them after teardown because the final notification incorrectly says the root is present.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "shadow notification loop ignores reentrant session changes",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D332",
+   "claim": "Admission checks the requested container even though a landing hook then moves the pane to a different one, so the actual destination is never admitted",
+   "where": "src/dnd/DragEngine/commit/apply.ts:76 (applyDrop)",
+   "severity": "medium",
+   "scenario": "Drop into an uncontrolled inbox whose strategy land hook routes arriving panes to an uncontrolled destination using store.moveNode. The routed destination has `config.accepts: false`. The store move permits this config because it is drag-only. applyDrop detects the changed parent but refuses it only when that parent has an order control. Admission then asks the inbox about its remaining children, and the gesture commits the pane into the destination that refuses drops.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "final parent is checked for control ownership only",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D333",
+   "claim": "A rendered target reader can stop the controller's permanent frame loop",
+   "where": "src/dnd/DragController.ts:480 (requestFrame)",
+   "severity": "medium",
+   "scenario": "A registered element reader returns its element during hover sampling but throws when the controller enumerates shadow roots, such as when its host is tearing down. The exception escapes the frame callback after the handle is cleared. With the drag still active and the cursor stationary, subsequent frames never resample the target.",
+   "size": "function",
+   "cause": "frame continuation is outside exception handling",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D334",
+   "claim": "Splitting clears a resize-locked pane's fill setting",
+   "where": "src/dnd/DragEngine/accept/intent.ts:54 (checkIntent)",
+   "severity": "medium",
+   "scenario": "In a strip, give a pane placement.fill=true and lock.resize=true, with no explicit size or share. Split it onto another pane. Preflight and the store's split guard both permit the drop, then the split's forced arrival patch clears fill, a reserved extent key the resize lock guards.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "line",
+   "cause": "resize validation omits fill",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D335",
+   "claim": "An empty drawn-placement map suppresses the stack-size fallback, so tear sizing does not use the stack's size",
+   "where": "src/dnd/DragEngine/commit/tear.ts:104 (tearSizeReader)",
+   "severity": "low",
+   "scenario": "A headless host with a known stack frame supplies an empty drawn-placement map before laying out its first frame. The source tab has no explicit or measured size. The empty map produces a truthy pair of undefined sizes, so the engine skips the stack layout and fails to supply the body dimensions for the tear.",
+   "size": "line",
+   "cause": "map presence is treated as a usable measurement",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D336",
+   "claim": "A stack join can rewrite an unrelated controlled order through a landing hook",
+   "where": "src/dnd/DragEngine/commit/apply.ts:76 (applyDrop)",
+   "severity": "medium",
+   "scenario": "Join an existing uncontrolled stack whose strategy has a land hook that moves a pane into another container with registered order control. The structural-safety tests already exercise such store-writing hooks on ordinary inserts. On a stack join, the plan bypasses the controlled-order snapshot and comparison, so the hook changes the controlled order without offering it to the owner or rolling the drop back.",
+   "size": "function",
+   "cause": "order protection is scoped to insert and cell plans",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70,
+    72
+   ],
+   "sources": {
+    "codex": [
+     70,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D337",
+   "claim": "A host-backed order owner suppresses preview writes from the other, store-backed order owner",
+   "where": "src/dnd/DragEngine/commit/apply.ts:116 (applyDrop)",
+   "severity": "medium",
+   "scenario": "Drag from a React container with host-owned child order into a grid using the Pixel preset's storeOrderCommit callback. Only the destination callback is safe to try. Because the source callback is host-backed, the trial skips both callbacks and previews the raw move. The release calls both owners, so the grid's saved-cell and reading-order updates can appear only after release. Trials should run the store-backed callback and skip the host-backed callback.",
+   "size": "function",
+   "cause": "trial eligibility is checked for both owners together",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D338",
+   "claim": "A collapse check can keep a provisional refusal after the verdict it depends on turns to accept",
+   "where": "src/dnd/DragEngine/accept/verdicts.ts:46 (AcceptVerdicts.answer)",
+   "severity": "medium",
+   "scenario": "Two trays contain empty children whose collapse policies read drag.accepts for the other tray. The first tray accepts regardless of collapse, while the second accepts only when its child expands in response to the first accepting. When the host first reads drag.accepts for the first tray, settling asks the second while the first is still being asked. The second records false from the recursion fallback without recording a dependency. The first then records true and clears the drop trials, but a later admission that asks about the second inside a trial still reads its kept false as current, leaving the child shut until a direct check or another invalidation refreshes the verdict.",
+   "size": "function",
+   "cause": "recursive fallback verdict is returned without tracking the answer it depends on",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D339",
+   "claim": "Releasing inside a store transaction discards the collapse verdicts needed to admit the drop",
+   "where": "src/dnd/DragEngine/engine.ts:626 (DragEngine.drop)",
+   "severity": "medium",
+   "scenario": "Hover an accepting destination whose policy requires a neighboring empty tray to expand for this drag. The tray's collapse policy opens it when drag.accepts(tray) is true, and the hover has already settled that answer. Call engine.drop() inside store.transact to group the drop with another edit. Release clears the kept answers and samples inside the open operation, where AcceptVerdicts is barred from filling missing answers. The tray reads as closed and the same policy refuses a drop that succeeds outside the transaction.",
+   "fix": [
+    "src/dnd/DragEngine/accept/verdicts.ts"
+   ],
+   "size": "design",
+   "cause": "release invalidation discards all fallbacks before an operation that cannot settle replacements",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D340",
+   "claim": "A drop that committed is reported as a cancellation after a listener loop",
+   "where": "src/dnd/DragEngine/commit/drop.ts:42 (commitDrop)",
+   "severity": "low",
+   "scenario": "An ordinary insert triggers node.moved and the application's listeners enter a placement update loop. The store commits the move before delivering the events, then throws event-loop when it breaks the loop. commitDrop converts that error to false, so Gesture reports that the armed action was declined even though the pane moved. Gesture already recognizes the store's committed-with-error case when the error reaches it.",
+   "size": "line",
+   "cause": "catch converts a post-commit delivery error into a drop refusal",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D341",
+   "claim": "A nested layout host can change drop capacity without invalidating the cached hover admission, so drops are judged against the old capacity",
+   "where": "src/dnd/DragEngine/accept/trial.ts:129 (trialFor)",
+   "severity": "medium",
+   "scenario": "A destination contains a group with a mounted strategy that supplies limits. Its acceptPolicy checks the proposed children's minimum widths against a fixed width budget. Keep the pointer on the same insertion seam and remount the group's host with a registry that supplies a larger minimum, keeping the group record and destination host unchanged. The cached trial retains the old derived limits and still shows an accepted hover, but the same drop is now refused on release when the trial is rebuilt.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "trial validation omits hosts used to derive descendant limits",
+   "confidence": "sure",
+   "recurs": "D283",
+   "firstOccasion": 72,
+   "sightings": [
+    72
+   ],
+   "sources": {
+    "codex": [
+     72
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -8373,7 +8820,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+ "reviewAt": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "fixMoves": [
   {
    "run": 38,
@@ -8527,6 +8974,13 @@
    "after": 67,
    "from": "881b756aa37e9993034df2d8649cb990d39a670c",
    "to": "fcd011ea0aa9d7d1b76dc0948c13a7a2d272c4b8",
+   "changed": true
+  },
+  {
+   "run": 385,
+   "after": 67,
+   "from": "2e44a6fa5352f97713fc9b497bfcf2b86578facd",
+   "to": "55ad459a63c6d8802743079ee787568947d2254a",
    "changed": true
   }
  ],
@@ -8749,6 +9203,12 @@
    "from": "7f74ead8a12f3d55fcbeb51469bc64e908229d74",
    "to": "881b756aa37e9993034df2d8649cb990d39a670c",
    "kept": 0.998
+  },
+  {
+   "after": 67,
+   "from": "55ad459a63c6d8802743079ee787568947d2254a",
+   "to": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "kept": 0.941
   }
  ]
 }

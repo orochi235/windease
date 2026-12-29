@@ -1,11 +1,12 @@
-import type { CollapseDrag } from '../collapse.js';
-import type { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
+import { type CollapseDrag, resolveCollapse } from '../collapse.js';
+import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   guardChildFilter,
   type LayoutContext,
   layoutItem,
   layoutRow,
+  type RecordNestedAdmission,
   runStrategyWithOptions,
 } from '../layout-node-adapter.js';
 import type {
@@ -39,18 +40,29 @@ export interface HostState {
   readonly parentId: NodeId;
   readonly registry: StrategyRegistry;
   admittedChildren?: NodeId[];
+  nestedAdmissions?:
+    | Map<
+        NodeId,
+        {
+          include: (node: Node) => boolean;
+          admitted: readonly NodeId[];
+        }
+      >
+    | undefined;
   readonly includeChild: ((node: Node) => boolean) | undefined;
   readonly listeners: Set<() => void>;
   readonly inputListeners: Set<() => void>;
   /** Replaced by `inputsChanged`, so a reader outside the host can tell its copy is old. */
   inputs: object;
-  readonly unsubs: Array<() => void>;
+  unsubs: Array<() => void>;
   readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
   readonly natural: Map<string, { w: number; h: number }>;
   /** Per measured child key, how the adapter that measures it lets go. */
   readonly naturalReleases: Map<string, () => void>;
   viewport: { w: number; h: number } | null;
   scroll: ScrollOffset;
+  /** The frame the content scrolls in, in the space `scroll` is in. */
+  clip: Size | null;
   view: View;
   checkedConfig:
     | { strategy: LayoutStrategy<unknown>; config: unknown; options: Record<string, unknown> }
@@ -58,11 +70,12 @@ export interface HostState {
   preview: HostPreview | null;
   /** Trials of a hand-set preview's drop, made on first use. */
   handTrials: DropTrials | undefined;
+  handTrial: DropTrial | undefined;
   /** The trial the last layout showed its preview from, if it showed one. */
   shownOutcome: PreviewOutcome | undefined;
   pointer: { x: number; y: number } | null;
   drag: CollapseDrag | null;
-  collapsed: string;
+  laidOut: string | (() => string) | undefined;
   cache: ContainerLayout | null;
   cacheUnderSuspension: boolean;
   cachedChildren: ReadonlySet<NodeId>;
@@ -73,6 +86,7 @@ export interface HostState {
   noticeOwed: boolean;
   containerRef: ContainerCap | undefined;
   destroyed: boolean;
+  placementControlsClosed: boolean;
 }
 
 export function createHostState(
@@ -96,14 +110,16 @@ export function createHostState(
     naturalReleases: new Map(),
     viewport: null,
     scroll: NO_SCROLL,
+    clip: null,
     view: IDENTITY_VIEW,
     checkedConfig: undefined,
     preview: null,
     handTrials: undefined,
+    handTrial: undefined,
     shownOutcome: undefined,
     pointer: null,
     drag: null,
-    collapsed: '',
+    laidOut: undefined,
     cache: null,
     cacheUnderSuspension: false,
     cachedChildren: new Set(),
@@ -112,6 +128,7 @@ export function createHostState(
     noticeOwed: false,
     containerRef: undefined,
     destroyed,
+    placementControlsClosed: false,
   };
 }
 
@@ -159,8 +176,8 @@ export function payNotice(s: HostState): void {
  *  re-running the strategy — neither moves a placement. */
 export function republish(s: HostState): void {
   if (s.cache && !s.dirty) {
-    const { scroll, view, viewport } = s;
-    s.cache = { ...s.cache, visible: visibleRect(scroll, view, viewport), view };
+    const { scroll, view, viewport, clip } = s;
+    s.cache = { ...s.cache, visible: visibleRect(scroll, view, viewport, clip), view };
     if (s.holdingNotices) s.noticeOwed = true;
     else if (!s.destroyed) for (const fn of s.listeners) fn();
     return;
@@ -175,11 +192,25 @@ export function contextOf(s: HostState): LayoutContext {
     drag: s.drag ?? undefined,
     includeChild: s.includeChild,
     pointer: s.pointer ?? undefined,
+    registry: s.registry,
   };
 }
 
-export function hostRow(s: HostState, view: StoreView) {
-  return layoutRow(view, s.parentId, contextOf(s));
+export function hostRow(
+  s: HostState,
+  view: StoreView,
+  recordNestedAdmission?: RecordNestedAdmission,
+) {
+  return layoutRow(view, s.parentId, contextOf(s), { recordNestedAdmission });
+}
+
+/** Record the filters that actually supply limits to this layout. */
+export function recordNestedAdmissions(s: HostState): RecordNestedAdmission {
+  s.nestedAdmissions = undefined;
+  return (id, include, admitted) => {
+    s.nestedAdmissions ??= new Map();
+    s.nestedAdmissions.set(id, { include, admitted });
+  };
 }
 
 export function currentState(
@@ -216,11 +247,24 @@ export function hostOptions(
   return options;
 }
 
-export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
-  const { truth } = s.store;
-  const node = truth.getNode(id);
+export function incomingLayoutItem(
+  s: HostState,
+  view: StoreView,
+  id: NodeId,
+): LayoutItem | undefined {
+  const source = view.getNode(id);
+  const node = source ?? s.store.truth.getNode(id);
   if (!node) return undefined;
-  const item = layoutItem(truth, node, contextOf(s), { parentId: s.parentId });
+  const projection = source ? view : s.store.truth;
+  const item = layoutItem(projection, node, contextOf(s), {
+    parentId: s.parentId,
+    // A prospective arrival needs live occupancy, even while its geometry is held.
+    ...(source && s.store.collapsePolicy
+      ? {
+          collapse: (input) => resolveCollapse(input.id === id ? s.store.truth : projection, input),
+        }
+      : {}),
+  });
   if (item.placement) delete item.placement.cell;
   return item;
 }
@@ -244,11 +288,29 @@ export function runStrategy(
 }
 
 export function filterChanged(s: HostState): boolean {
-  const { includeChild, admittedChildren } = s;
-  if (s.dirty || !includeChild || !admittedChildren) return false;
-  let index = 0;
-  for (const child of s.store.published.getChildren(s.parentId)) {
-    if (includeChild(child) && admittedChildren[index++] !== child.id) return true;
+  if (s.dirty) return false;
+  const { includeChild, admittedChildren, nestedAdmissions } = s;
+  const view = s.store.published;
+  if (includeChild && admittedChildren) {
+    let index = 0;
+    for (const child of view.getChildren(s.parentId)) {
+      if (includeChild(child) && admittedChildren[index++] !== child.id) return true;
+    }
+    if (index !== admittedChildren.length) return true;
   }
-  return index !== admittedChildren.length;
+  if (nestedAdmissions) {
+    for (const [id, { include, admitted }] of nestedAdmissions) {
+      let index = 0;
+      for (const child of view.getChildren(id)) {
+        if (
+          include(child) &&
+          view.stateOf(child.lifecycle) === 'visible' &&
+          admitted[index++] !== child.id
+        )
+          return true;
+      }
+      if (index !== admitted.length) return true;
+    }
+  }
+  return false;
 }

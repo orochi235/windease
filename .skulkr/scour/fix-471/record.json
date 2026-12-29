@@ -1,0 +1,412 @@
+{
+ "run": 471,
+ "areas": [
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e92b14ed166a515885a7896cf5c95c8514f43aaa",
+     "defects": [
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D157",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-clip-path.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D166",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D169",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D182",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D170",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D174",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D179",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D158",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D157",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D159",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D165",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D164",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D163",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D172",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D173",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D175",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] (scour): fixed 3f81eef0bf (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "3f81eef0bf"
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] (scour): fixed 3f81eef0bf (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "3f81eef0bf"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] (scour): fixed e972e1ae08 (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "e972e1ae08"
+      },
+      {
+       "id": "D167",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D183",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D160",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      }
+     ],
+     "commits": 2,
+     "branch": "scour471-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 4,
+      "testFiles": {
+       "failed": 0,
+       "passed": 69,
+       "total": 69
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 22.935541666666666
+    }
+   ]
+  },
+  {
+   "area": "react.presets_1",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e92b14ed166a515885a7896cf5c95c8514f43aaa",
+     "defects": [
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx",
+        "src/react/presets/zone/ZoneShell.tsx",
+        "src/react/container-layout/layout.ts",
+        "src/react/container-layout/binding.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx",
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/react/placement-hosts.ts",
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/reconcile.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D116",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D119",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D117",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D115",
+       "verdict": null,
+       "line": null,
+       "sha": null
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] (scour): fixed 3f81eef0bf (read from its commit's Defect trailer; the report gave no line)",
+       "sha": "3f81eef0bf"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour471-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 4,
+      "testFiles": {
+       "failed": 0,
+       "passed": 69,
+       "total": 69
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0,
+     "minutes": 22.935541666666666
+    }
+   ]
+  }
+ ],
+ "commit": "e92b14ed166a515885a7896cf5c95c8514f43aaa",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-28T03:21:43.152Z"
+}

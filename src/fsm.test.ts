@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { Machine, observeTransitions } from './fsm.js';
 import { Store } from './index.js';
-import { asNodeId } from './node.js';
+import type { LifecycleEvent, LifecycleState } from './machines/lifecycle.js';
+import { asNodeId, type Node } from './node.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 
 describe('Machine', () => {
@@ -213,5 +214,178 @@ describe('Machine', () => {
     const m = new Machine<S, E>({ ...def, onEnter: { b: onB } });
     m.send('back');
     expect(onB).not.toHaveBeenCalled();
+  });
+});
+
+describe('machine deliveries', () => {
+  type Shown = 'hidden' | 'visible';
+  const shownDef = {
+    initial: 'hidden' as Shown,
+    transitions: {
+      hidden: { show: 'visible' as const, toggle: 'visible' as const },
+      visible: { hide: 'hidden' as const, toggle: 'hidden' as const },
+    },
+  };
+
+  const focusPair = () => {
+    const store = new Store();
+    const heard: string[] = [];
+    const [a, b] = ['a', 'b'].map((name) => {
+      const node = createNode({ id: asNodeId(name), focus: true });
+      store.registerNode(node);
+      store.showNode(node.id);
+      return node;
+    }) as [Node, Node];
+    store.focusNode(a.id);
+    for (const { id, focus } of [a, b]) focus!.subscribe((next) => heard.push(`${id} ${next}`));
+    store.events.on('node.transitioned', ({ id, to }) => heard.push(`event ${id} ${to}`));
+    return { store, heard, a, b };
+  };
+  const inOrder = ['event b focused', 'b focused', 'event a blurred', 'a blurred'];
+
+  it('tells the pane that took focus before the one that lost it', () => {
+    const { store, heard, b } = focusPair();
+    b.focus!.send('focus');
+    expect(heard).toEqual(inOrder);
+    store.focusNode(asNodeId('a'));
+    heard.length = 0;
+    store.transact(() => b.focus!.send('focus'));
+    expect(heard).toEqual(inOrder);
+  });
+
+  it('tells nobody of a focus change that is rolled back, and the next in order', () => {
+    const { store, heard, a, b } = focusPair();
+    expect(() =>
+      store.transact(() => {
+        b.focus!.send('focus');
+        throw new Error('undo');
+      }),
+    ).toThrow('undo');
+    expect([heard, a.focus!.state, b.focus!.state]).toEqual([[], 'focused', 'blurred']);
+    store.transact(() => {
+      expect(() =>
+        store.transact(() => {
+          b.focus!.send('focus');
+          throw new Error('undo');
+        }),
+      ).toThrow('undo');
+      b.focus!.send('focus');
+    });
+    expect(heard).toEqual(inOrder);
+  });
+
+  const paneWith = (lifecycle: Machine<LifecycleState, LifecycleEvent>) =>
+    ({ ...createNode({ id: asNodeId('pane') }), lifecycle }) as Node;
+  const lifecycleDef = {
+    initial: 'mounted' as LifecycleState,
+    transitions: {
+      mounted: { show: 'visible' as const },
+      visible: { hide: 'hidden' as const, destroy: 'destroyed' as const },
+      hidden: { show: 'visible' as const, destroy: 'destroyed' as const },
+    },
+  };
+
+  it.each(['entry callback', 'subscriber'])(
+    'keeps the order when a store takes the machine over in its %s',
+    (where) => {
+      const store = new Store();
+      const states: string[] = [];
+      const takeOver = () => {
+        store.registerNode(paneWith(lifecycle));
+        store.hideNode(asNodeId('pane'));
+        states.push('returned');
+      };
+      const lifecycle = new Machine<LifecycleState, LifecycleEvent>({
+        ...lifecycleDef,
+        ...(where === 'entry callback' ? { onEnter: { visible: takeOver } } : {}),
+      });
+      if (where === 'subscriber')
+        lifecycle.subscribe((next) => {
+          if (next === 'visible') takeOver();
+        });
+      lifecycle.subscribe((next) => states.push(next));
+      lifecycle.send('show');
+      expect(states).toEqual(['returned', 'visible', 'hidden']);
+      expect(lifecycle.state).toBe('hidden');
+    },
+  );
+
+  it.each(['entry callback', 'subscriber'])(
+    'keeps the order when a store lets the machine go in its %s',
+    (where) => {
+      const store = new Store();
+      const pane = createNode({ id: asNodeId('pane') });
+      const letGo = () => {
+        store.unregisterNode(pane.id);
+        focus.send('blur');
+      };
+      const focus = new Machine<'blurred' | 'focused', 'focus' | 'blur'>({
+        initial: 'blurred',
+        transitions: { blurred: { focus: 'focused' }, focused: { blur: 'blurred' } },
+        ...(where === 'entry callback' ? { onEnter: { focused: letGo } } : {}),
+      });
+      if (where === 'subscriber')
+        focus.subscribe((next) => {
+          if (next === 'focused') letGo();
+        });
+      const states: string[] = [];
+      focus.subscribe((next) => states.push(next));
+      store.registerNode({ ...pane, focus } as Node);
+      store.showNode(pane.id);
+      focus.send('focus');
+      expect(states).toEqual(['focused', 'blurred']);
+      focus.send('focus');
+      expect(states).toEqual(['focused', 'blurred', 'focused']);
+    },
+  );
+
+  it('stops subscribers that keep answering each other, and still works after', () => {
+    const machine = new Machine<Shown, 'show' | 'hide' | 'toggle'>(shownDef);
+    let echo = true;
+    let heard = 0;
+    machine.subscribe((next) => {
+      heard += 1;
+      if (echo) machine.send(next === 'visible' ? 'hide' : 'show');
+    });
+    expect(() => machine.send('show')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    expect(heard).toBe(1001);
+    const stopped = machine.state;
+    echo = false;
+    machine.send('toggle');
+    expect(machine.state).not.toBe(stopped);
+    expect(heard).toBe(1002);
+  });
+
+  it('closes the open transaction when a machine the store let go keeps answering itself', () => {
+    const store = new Store();
+    const pane = createNode({ id: asNodeId('pane'), focus: true });
+    store.registerNode(pane);
+    store.showNode(pane.id);
+    const ended = vi.fn();
+    store.events.on('transaction.end', ended);
+    const focus = pane.focus!;
+    focus.subscribe((next) => {
+      if (store.truth.getNode(pane.id)) store.unregisterNode(pane.id);
+      focus.send(next === 'focused' ? 'blur' : 'focus');
+    });
+    expect(() => store.transact(() => focus.send('focus'), 'focus')).toThrow(
+      expect.objectContaining({ code: 'event-loop' }),
+    );
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it('counts responses along a chain, not every change a subscriber makes', () => {
+    const machine = new Machine<Shown, 'show' | 'hide' | 'toggle'>(shownDef);
+    let first = true;
+    let heard = 0;
+    machine.subscribe(() => {
+      heard += 1;
+      if (first) {
+        first = false;
+        for (let i = 0; i < 1500; i++) machine.send('toggle');
+      }
+    });
+    machine.send('show');
+    expect(heard).toBe(1501);
   });
 });

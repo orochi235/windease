@@ -4,6 +4,8 @@ import { asNodeId, type Node, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { writePopulating, writeSubscription } from '../store/write.js';
+import { cancelScheduled } from '../throttle/publisher/flush.js';
+import type { PublisherState } from '../throttle/publisher/state.js';
 import { FakeClock } from './fake-clock.js';
 import {
   captureStoreContents,
@@ -33,6 +35,27 @@ describe('captureStoreState', () => {
     store.unregisterNode(B);
     store.registerNode(createNode({ kind: 'panel', id: B, parentId: Z, focus: true }));
     store.showNode(B);
+    expect(captureStoreMachineIdentities(store)).not.toEqual(before);
+  });
+
+  it.each([
+    ['a registered pane', A],
+    ['an absent node', asNodeId('absent')],
+  ])('distinguishes a replaced attachment for %s, and matches once it is rolled back', (_, id) => {
+    const store = build();
+    const core = coreOf(store);
+    const attach = () => () => {};
+    if (id !== A) writeSubscription(core, id, attach);
+    const before = captureStoreMachineIdentities(store);
+    expect(() =>
+      store.transact(() => {
+        writeSubscription(core, id, attach);
+        expect(captureStoreMachineIdentities(store)).not.toEqual(before);
+        throw new Error('roll back');
+      }),
+    ).toThrow('roll back');
+    expect(captureStoreMachineIdentities(store)).toEqual(before);
+    writeSubscription(core, id, attach);
     expect(captureStoreMachineIdentities(store)).not.toEqual(before);
   });
 
@@ -97,6 +120,26 @@ describe('captureStoreState', () => {
       }),
     ).toThrow('undo token');
     expect(captureStoreState(store)).toEqual(before);
+  });
+
+  it('keeps the values it captured when their objects are reused', () => {
+    const store = build();
+    const size = { w: 100 };
+    const tags = ['draft'];
+    store.patchPlacement(A, { size });
+    store.setMeta(A, { info: { tags } });
+    const before = captureStoreState(store);
+    store.patchPlacement(A, { size: { w: 50 } });
+    store.setMeta(A, { info: undefined });
+    size.w = 200;
+    tags.push('final');
+    const record = expect.objectContaining({
+      id: A,
+      meta: { info: { tags: ['draft'] } },
+      membership: expect.objectContaining({ placement: { size: { w: 100 } } }),
+    });
+    expect(before.nodes).toContainEqual(record);
+    expect(before.published.nodes).toContainEqual(record);
   });
 
   it('captures in-memory metadata containing a callback', () => {
@@ -166,5 +209,23 @@ describe('captureStoreState', () => {
     expect(captureStoreState(store)).toMatchObject({
       published: { pending: expect.arrayContaining([[B, pending]]) },
     });
+  });
+
+  it('distinguishes a canceled flush from a scheduled one with the same nodes pending', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ clock, throttle: { notifyMs: 100 } }));
+    store.flushNow();
+    store.setMeta(A, { title: 'pending' });
+    const before = captureStoreState(store);
+    expect(before.published.schedule?.scheduled).toEqual({
+      kind: 'notify',
+      at: 100,
+      hasTimer: true,
+    });
+    // Nothing cancels a flush and keeps its episodes, so reach past the publisher's own methods.
+    cancelScheduled((coreOf(store).publisher as unknown as { state: PublisherState }).state);
+    const after = captureStoreState(store);
+    expect(after.published.pending).toEqual(before.published.pending);
+    expect(after).not.toEqual(before);
   });
 });

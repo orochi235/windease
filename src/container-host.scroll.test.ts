@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { asNodeId, Store } from './index.js';
+import { stuckRect } from './layout/sticky.js';
 import { stripStrategy } from './layout/strip/index.js';
 
 const Z = asNodeId('z');
@@ -74,6 +75,31 @@ describe('ContainerHost — scroll', () => {
     expect(host.layout().visible).toEqual({ x: 60, y: 200, w: 200, h: 100 });
     host.setView({ x: 0, y: 0, scale: 1 });
     expect(host.layout().visible).toEqual({ x: 30, y: 120, w: 200, h: 100 });
+  });
+
+  it.each([
+    [2, { x: 30, y: 20, w: 100, h: 50 }, 10],
+    [0.5, { x: 120, y: 80, w: 400, h: 200 }, 220],
+  ])(
+    'ends the visible rect where a reported frame does at scale %d',
+    (scale, visible, trailing) => {
+      const { host } = seeded();
+      host.setView({ x: 0, y: 0, scale });
+      host.setScroll({ x: 60, y: 40 }, { w: 200, h: 100 });
+      const { visible: shown } = host.layout();
+      expect(shown).toEqual(visible);
+      const placed = { x: 1000, y: 1000, z: 0, w: 60, h: 60 };
+      // A 60px pane held at the trailing edge stops against the frame's own.
+      expect(stuckRect(placed, { y: 0, trailingY: true }, shown).y).toBe(trailing);
+    },
+  );
+
+  it('drops a frame the next report leaves out', () => {
+    const { host } = seeded();
+    host.setScroll({ x: 0, y: 0 }, { w: 50, h: 40 });
+    expect(host.layout().visible).toEqual({ x: 0, y: 0, w: 50, h: 40 });
+    host.setScroll({ x: 0, y: 0 });
+    expect(host.layout().visible).toEqual({ x: 0, y: 0, w: 200, h: 100 });
   });
 
   it('retains scroll measured before the first layout without a strategy', () => {
@@ -169,6 +195,40 @@ describe('ContainerHost — observeScroll', () => {
     expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 64 }));
     off();
     expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 0 }));
+  });
+
+  it('reports the size of the frame the element scrolls in, until torn down', () => {
+    const { host } = seeded();
+    let resized = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(report: () => void) {
+          resized = report;
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    try {
+      host.setView({ x: 0, y: 0, scale: 2 });
+      const el = Object.assign(fakeScroller(), { clientWidth: 200, clientHeight: 80 });
+      const off = host.observeScroll(el as unknown as Element);
+      const { placements, visible } = host.layout();
+      expect(visible).toEqual({ x: 0, y: 0, w: 100, h: 40 });
+
+      el.clientWidth = 120;
+      resized();
+      expect(host.layout().visible).toEqual({ x: 0, y: 0, w: 60, h: 40 });
+      expect(host.layout().placements).toBe(placements);
+
+      off();
+      expect(disconnect).toHaveBeenCalledOnce();
+      expect(host.layout().visible).toEqual({ x: 0, y: 0, w: 200, h: 100 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('detaches on teardown and on destroy', () => {

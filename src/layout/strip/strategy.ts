@@ -1,6 +1,7 @@
 import { MIN_NAVIGABLE_PX } from '../../focus/minimum-extent.js';
 import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
 import { readCount, selectByCapacity } from '../capacity.js';
+import { type GeometryHooks, STRIP_PROPOSALS } from '../geometry-hooks.js';
 import { renamedZoom, zoomedOf } from '../zoom.js';
 import type { StripConfig } from './config.js';
 import { awaitsMeasure, collapseOf, effectiveMaxAxis, requestedAxis } from './extent.js';
@@ -21,7 +22,8 @@ import { crossOf } from './shape.js';
  * pair. `store.split` builds nested strips, which is how binary splits are made.
  * @group Strategies
  */
-export const stripStrategy: LayoutStrategy<void, string> = {
+export const stripStrategy: LayoutStrategy<void, string> & GeometryHooks<void> = {
+  [STRIP_PROPOSALS]: dispatchStrip,
   name: 'strip',
   arranges: 'row',
   configSpec: {

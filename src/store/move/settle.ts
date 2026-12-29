@@ -216,7 +216,7 @@ export interface Departure {
 
 /** What `leaving` stood for in `parent`, read before a pane loses its placement. A host can filter
  *  its children by whether they are visible, so it is asked about each as shown. */
-export function captureDeparture(
+export function captureStandings(
   view: StoreView,
   parent: Node,
   leaving: readonly Node[],

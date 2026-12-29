@@ -8,6 +8,7 @@ import {
   parseControl,
   withControlConflicts,
 } from '../desktop-controls.js';
+import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../floating.js';
 import { forwardInner, innerHidden } from '../forward.js';
 import {
   compositeSpec,
@@ -15,6 +16,7 @@ import {
   innerConfigPatch,
   withInnerStrategy,
 } from '../inner-config.js';
+import { itemSize } from '../item-place.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import {
   DESKTOP_CLAMP,
@@ -29,7 +31,7 @@ import {
 import { type DesktopGeometry, dispatchDesktop, holdMinimizedWindows } from './dispatch.js';
 import { composeDesktop, desktopGeometry, shadesDrawn } from './layout.js';
 import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
-import { isIcon, layers } from './place.js';
+import { isIcon, layers, windowHeight } from './place.js';
 import { EDGES } from './resize.js';
 
 const DESKTOP_LAYOUT = Symbol('desktopLayout');
@@ -60,6 +62,11 @@ export function desktopStrategy<TInner>(
   inner?: LayoutStrategy<TInner, string, unknown>,
 ): LayoutStrategy<DesktopState<TInner | undefined>, string> {
   const hasInner = inner !== undefined;
+  const clearsMinimized = (
+    placement: LayoutItem['placement'],
+    options: Record<string, unknown>,
+    incoming: boolean,
+  ) => incoming || isIcon(placement, options, hasInner);
   const iconsOf = (items: LayoutItem[], options: Record<string, unknown>) =>
     layers(items, options, hasInner).icons;
   const fwd = forwardInner<DesktopState<TInner | undefined>, TInner>(inner, {
@@ -91,6 +98,7 @@ export function desktopStrategy<TInner>(
   const mark = {};
   const strategy: LayoutStrategy<DesktopState<TInner | undefined>, string> & {
     [DESKTOP_LAYOUT]: object;
+    float: SizedFloatHook<DesktopState<TInner | undefined>>;
   } = {
     [DESKTOP_LAYOUT]: mark,
     name: inner ? `desktop(${inner.name})` : 'desktop',
@@ -178,6 +186,14 @@ export function desktopStrategy<TInner>(
 
     float: {
       keys: ['x', 'y'],
+      [FLOAT_DRAWN_SIZE](item, options, override, incoming) {
+        const size = override ?? itemSize(item);
+        if (!size || !options) return size;
+        const placement = placementOf(item);
+        const shaded =
+          placement.minimized === true && !clearsMinimized(placement, options, incoming ?? false);
+        return { w: size.w, h: windowHeight(size.h, shaded, options) };
+      },
       floats: (item, options) => !isIcon(item.placement, options, hasInner),
       hasImplicitPosition(item, options) {
         const placement = placementOf(item);
@@ -193,7 +209,7 @@ export function desktopStrategy<TInner>(
             x: at.x,
             y: at.y,
             ...(current?.icon === true ? { icon: undefined } : {}),
-            ...(current?.minimized === true && (incoming || isIcon(current, options, hasInner))
+            ...(current?.minimized === true && clearsMinimized(current, options, !!incoming)
               ? { minimized: undefined }
               : {}),
           },

@@ -1,5 +1,6 @@
-import type { LayoutStrategy } from '../layout-types.js';
+import type { DepartureLayout, LayoutStrategy } from '../layout-types.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
+import { trace } from '../trace.js';
 import { isSameRecord, type RecordRef, type StoreCore } from './core.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
@@ -19,7 +20,8 @@ export interface Participant {
   /** The strategy that would answer `hook`. Hosts sharing one that threw are skipped. */
   answers(hook: Hook): AnyStrategy | undefined;
   /** Drop what the container's state holds for `id`, which is leaving. */
-  depart(id: NodeId): void;
+  captureDeparture?(): DepartureLayout | undefined;
+  depart(id: NodeId, context?: DepartureLayout): void;
   /** Whether this view shows the child. */
   includes?(child: Node): boolean;
   /** Place `ids`, which have arrived, among children shown by any view. */
@@ -30,6 +32,28 @@ export interface Participant {
 
 const participants = new WeakMap<Store, Map<NodeId, Set<Participant>>>();
 const revisions = new WeakMap<Set<Participant>, object>();
+
+const watchers = new WeakMap<Store, Set<() => void>>();
+
+export function watchParticipants(store: Store, listener: () => void): () => void {
+  const listeners = watchers.get(store) ?? new Set();
+  watchers.set(store, listeners);
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function participantsChanged(store: Store): void {
+  const listeners = watchers.get(store);
+  if (!listeners?.size) return;
+  for (const listener of [...listeners]) {
+    if (!listeners.has(listener)) continue;
+    try {
+      listener();
+    } catch (error) {
+      trace('layout', 'participant change listener threw', error);
+    }
+  }
+}
 
 /** @internal */
 export function registerParticipant(
@@ -44,10 +68,13 @@ export function registerParticipant(
   if (!hosts.has(participant)) {
     hosts.add(participant);
     revisions.set(hosts, {});
+    participantsChanged(store);
   }
   return () => {
-    if (hosts.delete(participant)) revisions.set(hosts, {});
+    if (!hosts.delete(participant)) return;
+    revisions.set(hosts, {});
     if (hosts.size === 0 && parents.get(parentId) === hosts) parents.delete(parentId);
+    participantsChanged(store);
   };
 }
 
@@ -102,8 +129,32 @@ function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participan
   }
 }
 
-export function departFrom(c: StoreCore, parentId: NodeId | undefined, id: NodeId): void {
-  if (parentId !== undefined) ask(c, parentId, 'depart', (host) => host.depart(id));
+/** What each host of a container was laid out with, read before a child leaves it. */
+type DepartureLayouts = ReadonlyMap<Participant, DepartureLayout>;
+
+export function captureDeparture(c: StoreCore, parentId: NodeId): DepartureLayouts | undefined {
+  const hosts = hostsOf(c, parentId);
+  if (!hosts) return;
+  const before = new Map<Participant, DepartureLayout>();
+  for (const host of hosts) {
+    try {
+      const context = host.answers('depart') && host.captureDeparture?.();
+      if (context) before.set(host, context);
+    } catch (error) {
+      report(error);
+    }
+  }
+  return before;
+}
+
+export function departFrom(
+  c: StoreCore,
+  parentId: NodeId | undefined,
+  id: NodeId,
+  before?: DepartureLayouts,
+): void {
+  if (parentId !== undefined)
+    ask(c, parentId, 'depart', (host) => host.depart(id, before?.get(host)));
 }
 
 /** Children a batch has taken from a container whose host has yet to hear of each. A batch
@@ -111,6 +162,8 @@ export function departFrom(c: StoreCore, parentId: NodeId | undefined, id: NodeI
 interface OwedDepartures {
   /** One token for each child, marked in `delivered` once its host has been told. */
   readonly children: ReadonlyMap<NodeId, object>;
+  /** What each host was laid out with before any of them left. */
+  readonly before: DepartureLayouts | undefined;
   readonly outer: OwedDepartures | undefined;
 }
 
@@ -124,6 +177,7 @@ const delivered = new WeakMap<object, object>();
 export function departBatch(
   c: StoreCore,
   leaving: readonly { readonly source: RecordRef; readonly id: NodeId }[],
+  before: ReadonlyMap<NodeId, DepartureLayouts | undefined>,
 ): void {
   const owed = new Map<RecordRef, Map<NodeId, object>>();
   for (const { source, id } of leaving) {
@@ -131,9 +185,9 @@ export function departBatch(
     if (children) children.set(id, {});
     else owed.set(source, new Map([[id, {}]]));
   }
-  for (const [{ lifecycle }, children] of owed) {
+  for (const [{ id, lifecycle }, children] of owed) {
     const outer = owedDepartures.get(lifecycle);
-    writeIdentity(c, owedDepartures, lifecycle, { children, outer });
+    writeIdentity(c, owedDepartures, lifecycle, { children, before: before.get(id), outer });
   }
   for (const { source, id } of leaving) {
     if (isSameRecord(c, source.id, source.lifecycle)) departOwed(c, source.id, id);
@@ -152,7 +206,7 @@ export function departOwed(c: StoreCore, parentId: NodeId, id: NodeId): void {
     const departure = owed.children.get(id);
     if (!departure || delivered.has(departure)) continue;
     writeIdentity(c, delivered, departure, departure);
-    departFrom(c, parentId, id);
+    departFrom(c, parentId, id, owed.before);
   }
 }
 

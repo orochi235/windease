@@ -2,12 +2,13 @@
  "area": "react.presets-hooks",
  "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
  "files": [
-  "src/react/focus/usePublishGeometry.ts",
   "src/react/hooks.ts",
   "src/react/index.ts",
   "src/react/measure.tsx",
   "src/react/node-registration-key.ts",
-  "src/react/placement-hosts.ts"
+  "src/react/path-bounds.ts",
+  "src/react/placement-hosts.ts",
+  "src/react/press-binding.ts"
  ],
  "occasions": [
   {
@@ -701,6 +702,66 @@
    "at": "2026-12-18T19:44:17.365Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.3406652,
+   "minutes": 1.5252999999999999,
+   "at": "2026-12-26T07:09:32.810Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 0.4437365,
+   "minutes": 2.3837333333333333,
+   "at": "2026-12-26T07:12:02.207Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 0.3481082,
+   "minutes": 1.9167666666666667,
+   "at": "2026-12-26T07:14:02.714Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 0.4622622,
+   "minutes": 2.09085,
+   "at": "2026-12-26T07:16:14.708Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 68,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/68-codex.md",
+   "costUsd": 0.3757403,
+   "minutes": 1.7981666666666667,
+   "at": "2026-12-26T07:18:08.107Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -4501,12 +4562,250 @@
      63
     ]
    }
+  },
+  {
+   "id": "D159",
+   "claim": "Compact SVG arc flags cause the workspace to discard the clip bounds",
+   "where": "src/react/path-bounds.ts:102 (pathBounds)",
+   "severity": "medium",
+   "scenario": "A workspace root uses a CSS path such as path(\"M0 0 A50 50 0 0150 50 L0 50 Z\"). SVG reads the adjacent flags as 0 and 1 and the endpoint as (50, 50). The generic number matcher consumes 0150 as one number, rejects the arc's argument count, and the workspace falls back to bounds that ignore the clip.",
+   "size": "function",
+   "cause": "generic numeric tokenizer for single-character arc flags",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65,
+    66,
+    67,
+    68
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65,
+     66,
+     67,
+     68
+    ]
+   },
+   "fix": [
+    "src/react/path-bounds.ts"
+   ]
+  },
+  {
+   "id": "D160",
+   "claim": "An omitted SVG arc can enlarge the workspace clip bounds",
+   "where": "src/react/path-bounds.ts:127 (pathBounds)",
+   "severity": "low",
+   "scenario": "A generated clip path contains a visible rectangle at the top and a second subpath such as M20 350 A10 10 0 0 0 20 350. SVG omits that arc because its endpoints coincide. The bounds include (20, 350) anyway, so the workspace can extend its separator below the visible rectangle.",
+   "size": "line",
+   "cause": "endpoints added before checking whether an arc draws",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65,
+    66,
+    67,
+    68
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65,
+     66,
+     67,
+     68
+    ]
+   },
+   "fix": [
+    "src/react/path-bounds.ts"
+   ]
+  },
+  {
+   "id": "D161",
+   "claim": "Replacing a strategy with different captured behavior can carry a held press into the replacement",
+   "where": "src/react/press-binding.ts:30 (strategyDefinition)",
+   "severity": "medium",
+   "scenario": "A StrategyRegistryProvider switches the implementation under the same strategy ID between pointer down and up. Both implementations come from the same custom factory, keep the same strategy name and click affordance ID, and capture different page targets for their reduce hook. The hook source strings match, so the button accepts the old press and dispatches to the replacement's page target. The press should be invalidated when the implementation changes.",
+   "size": "design",
+   "cause": "function source cannot identify captured behavior",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65,
+    66,
+    67,
+    68
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65,
+     66,
+     67,
+     68
+    ]
+   },
+   "fix": [
+    "src/react/press-binding.ts",
+    "src/layout/warp/compose.ts",
+    "src/layout/warp/tilt.ts",
+    "src/react/AffordanceHandle.tsx",
+    "src/react/affordances.tsx"
+   ]
+  },
+  {
+   "id": "D162",
+   "claim": "Distinct dynamic strategy definitions remain in memory after their providers unmount",
+   "where": "src/react/press-binding.ts:38 (strategyDefinition)",
+   "severity": "low",
+   "scenario": "A long-lived app opens and closes editing views whose custom strategy names include their document IDs. Using their click affordances or custom handles leaves a definition string in the module-wide map for every document. Closing the views and releasing their strategies and stores cannot reclaim those entries.",
+   "size": "design",
+   "cause": "strong process-wide interning without eviction",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65,
+    66,
+    67,
+    68
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65,
+     66,
+     67,
+     68
+    ]
+   },
+   "fix": [
+    "src/react/press-binding.ts"
+   ]
+  },
+  {
+   "id": "D163",
+   "claim": "Reordering a strategy object's fields invalidates an otherwise unchanged press",
+   "where": "src/react/press-binding.ts:32 (strategyDefinition)",
+   "severity": "low",
+   "scenario": "During a pointer resize, re-render the strategy registry with an equivalent strategy object assembled from the same name and the same layout and reduce functions, but with layout and reduce inserted in the opposite order. The serialized entries change, so samePress cancels the gesture even though the strategy's behavior and its affordance stayed the same.",
+   "size": "line",
+   "cause": "definition serialization depends on property insertion order",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    66,
+    67,
+    68
+   ],
+   "sources": {
+    "codex": [
+     65,
+     66,
+     67,
+     68
+    ]
+   },
+   "fix": [
+    "src/react/press-binding.ts"
+   ]
+  },
+  {
+   "id": "D164",
+   "claim": "A withheld measurement box can add horizontal scroll to a bounded container",
+   "where": "src/react/measure.tsx:123 (unplacedMeasureStyle)",
+   "severity": "medium",
+   "scenario": "Render a 300px-wide store-driven Container with `overflow: auto`, a bounded shelf strategy, and a height-by-content card whose preferred size is 400px by 100px. The shelf withholds the card and supplies 400px as its measurement width. The invisible probe still has a 400px box starting at the container's left edge. Its zero height and `overflow: clip` clip the contents, but the box itself extends the scrollable width, allowing the user to scroll into empty space.",
+   "size": "function",
+   "cause": "the probe's own box participates in scrollable overflow",
+   "confidence": "likely",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "An unplaced measured pane can still paint its fixed-position descendants",
+   "where": "src/react/measure.tsx:125 (unplacedMeasureStyle)",
+   "severity": "low",
+   "scenario": "A content-sized pane contains inline fixed-position chrome with `visibility: visible`, such as an open overlay. When pagination unplaces the pane, it remains mounted for measurement. The descendant overrides inherited visibility and, with a viewport containing block, escapes the zero-height wrapper's overflow clip. Its overlay stays visible after the pane leaves the page.",
+   "fix": [
+    "src/react/measure.tsx"
+   ],
+   "size": "function",
+   "cause": "concealment relies on inherited visibility and overflow clipping",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "Measuring a turned preset pane feeds its border back into its width",
+   "where": "src/react/measure.tsx:65 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Put a bordered preset Panel with `hints.sizing.h: 'content'` in a shelf that can fit it only by turning it 90 degrees. If the upright measured width is 200px, the rotated placement's height is 200px. The measurement box takes that full width as its own content width, then the chrome observer adds the panel's two 1px borders and reports 202px. Shelf uses that measurement as the next upright width, so successive measurements can keep growing the pane or make it fail a bounded fit. The width used for wrapping should account for chrome already included in the placement.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "outer placement extent reused as content-box width",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "Measuring only a placed pane's width changes how its children size vertically",
+   "where": "src/react/measure.tsx:79 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "A horizontal strip places a panel with `hints={{ sizing: { w: 'content' } }}` at a fixed cross-axis height. A child with `height: '100%'` normally fills the panel, but the measurement div in the placed path has `height: max-content` from the stylesheet. The child's percentage height loses its definite containing height and the child's layout falls back to its content height even though the panel still has its assigned height.",
+   "fix": [
+    "src/react/measure.tsx"
+   ],
+   "size": "function",
+   "cause": "heightByContent is applied only to the inherited-layout branch",
+   "confidence": "sure",
+   "recurs": "D134",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+ "reviewAt": "3aa07037232983d5c67deee8004166a54e379c73",
  "fixMoves": [
   {
    "run": 4,
@@ -4612,6 +4911,13 @@
    "from": "55a65d111ff3352d6e4925778f024200dc731e67",
    "to": "81759959ea485d820dda8dfa6909fe0f7f5834e8",
    "changed": true
+  },
+  {
+   "run": 319,
+   "after": 63,
+   "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
+   "to": "ab555ef59ac2b4f83aeaebfd3062d8f408a9efa8",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -4659,6 +4965,24 @@
    "from": "81759959ea485d820dda8dfa6909fe0f7f5834e8",
    "to": "29244cc8c8ff9a0fa922a1c45a342e7d681876f4",
    "changed": false
+  },
+  {
+   "id": "D149",
+   "run": null,
+   "verdict": "fixed",
+   "after": 63,
+   "from": "ab555ef59ac2b4f83aeaebfd3062d8f408a9efa8",
+   "to": "ab555ef59ac2b4f83aeaebfd3062d8f408a9efa8",
+   "changed": false
+  },
+  {
+   "id": "D153",
+   "run": null,
+   "verdict": "fixed",
+   "after": 63,
+   "from": "ab555ef59ac2b4f83aeaebfd3062d8f408a9efa8",
+   "to": "ab555ef59ac2b4f83aeaebfd3062d8f408a9efa8",
+   "changed": false
   }
  ],
  "drifts": [
@@ -4686,6 +5010,13 @@
    "to": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "kept": 0.985,
    "gained": 1
+  },
+  {
+   "after": 63,
+   "from": "ab555ef59ac2b4f83aeaebfd3062d8f408a9efa8",
+   "to": "3aa07037232983d5c67deee8004166a54e379c73",
+   "kept": 0.658,
+   "gained": 2
   }
  ]
 }

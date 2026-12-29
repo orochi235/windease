@@ -12,6 +12,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { dragResized } from '../drag-log.js';
+import { watchHosts } from '../focus/strategy-visibility.js';
 import { machineIdentity } from '../fsm.js';
 import {
   arrangeWorkspace,
@@ -34,6 +36,7 @@ import {
 } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
+import { ignoreMoves, listenForMoves } from './focus/geometry-moves.js';
 import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
@@ -191,6 +194,37 @@ function arrangementKey(store: Store, ids: readonly NodeId[]): string {
   return key;
 }
 
+/** The workspace's size with its roots in the flow, and what it was measured from. */
+interface Footprint extends Size {
+  contain: string | undefined;
+  autoMinWidth: boolean;
+  autoMinHeight: boolean;
+  /** The roots that were in the flow, and so shaped this size. */
+  placed: ReadonlyMap<NodeId, FootprintRoot>;
+}
+
+interface FootprintRoot {
+  el: HTMLElement | undefined;
+  /** Its node's {@link rootIdentity}, which no node of another store shares. */
+  identity: number | undefined;
+}
+
+/** Whether `root` was in the flow, as the same element and node, when `footprint` was measured. */
+function shapedBy(footprint: Footprint | null, root: FootprintRoot & { id: NodeId }): boolean {
+  const held = footprint?.placed.get(root.id);
+  return held !== undefined && held.el === root.el && held.identity === root.identity;
+}
+
+/** Whether `el` is laid out at all. Only one without a size is walked for the reason. */
+function isLaidOut(el: HTMLElement, { w, h }: Size): boolean {
+  if (w > 0 || h > 0) return true;
+  if (!el.isConnected) return false;
+  const view = el.ownerDocument.defaultView;
+  for (let at: Element | null = el; at; at = composedParent(at))
+    if (view?.getComputedStyle(at).display === 'none') return false;
+  return true;
+}
+
 let nextWorkspaceBinding = 0;
 
 /**
@@ -236,16 +270,7 @@ export function Workspace({
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
   const armedId = arm?.owner === owner.key ? arm.id : null;
-  const unzoomedSize = useRef<
-    | (Size & {
-        contain: string | undefined;
-        autoMinWidth: boolean;
-        autoMinHeight: boolean;
-        /** The roots that were in the flow, and so shaped this size. */
-        placed: ReadonlySet<NodeId>;
-      })
-    | null
-  >(null);
+  const unzoomedSize = useRef<Footprint | null>(null);
   const [, settleMeasuring] = useReducer((passes: number) => passes + 1, 0);
 
   const register = useCallback<Register>((id, el) => {
@@ -264,11 +289,18 @@ export function Workspace({
     [roots, seams],
   );
   const getArrangementKey = () => arrangementKey(store, watched);
-  const key = useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    getArrangementKey,
-    getArrangementKey,
+  // The size limits come from the strategies of the attached hosts, which
+  // attach without a store publication.
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const releases = [store.subscribe(listener), watchHosts(store, listener)];
+      return () => {
+        for (const release of releases) release();
+      };
+    },
+    [store],
   );
+  const key = useSyncExternalStore(subscribe, getArrangementKey, getArrangementKey);
 
   const clips = useMemo(() => new Map([...rects].map(([id, { clip }]) => [id, clip])), [rects]);
   const buryThreshold = buryThresholdProp;
@@ -294,15 +326,20 @@ export function Workspace({
     [store, roots, seams, rects, clips, zoom, seamSize, buryThreshold, key],
   );
   const zoomTarget = [...arranged.roots].find(([, root]) => root.state === 'zoomed')?.[0];
+  const zoomRoot =
+    zoomTarget === undefined
+      ? undefined
+      : { id: zoomTarget, el: els.get(zoomTarget), identity: endpoints.get(zoomTarget) };
   // A root shown straight into zoom has no measured footprint yet, so one commit
-  // lays it out in the flow before it leaves.
-  const measuring =
-    zoomTarget !== undefined && unzoomedSize.current?.placed.has(zoomTarget) !== true;
+  // lays it out in the flow before it leaves. A workspace with no box of its own
+  // cannot measure one, and waits in the flow until it has.
+  const pendingZoom = zoomRoot && !shapedBy(unzoomedSize.current, zoomRoot) ? zoomRoot : undefined;
+  const measuring = pendingZoom !== undefined;
   const layout = measuring ? arrangeWorkspace({ ...input, zoom: null }) : arranged;
   // Events use the last committed options while a transition renders.
-  const latest = useRef({ input, owner, endpoints, layout });
+  const latest = useRef({ input, owner, endpoints, layout, pendingZoom });
   useLayoutEffect(() => {
-    latest.current = { input, owner, endpoints, layout };
+    latest.current = { input, owner, endpoints, layout, pendingZoom };
   });
   const clipHitArea = (affordance: WorkspaceLayout['affordances'][number], hit: Rect): Rect => {
     const seam = affordance.meta as WorkspaceSeam | undefined;
@@ -315,18 +352,20 @@ export function Workspace({
   const remeasure = useCallback(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
-    if (!zoomed) {
+    const box = zoomed ? undefined : borderBoxSize(wrapper);
+    if (box && isLaidOut(wrapper, box)) {
       const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
-      const { w, h } = borderBoxSize(wrapper);
+      const { w, h } = box;
+      const live = latest.current;
       const pixels = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
       unzoomedSize.current = {
         contain: sizing?.contain,
         autoMinWidth: sizing?.minWidth === 'auto',
         autoMinHeight: sizing?.minHeight === 'auto',
-        placed: new Set(
-          [...latest.current.layout.roots]
+        placed: new Map(
+          [...live.layout.roots]
             .filter(([, root]) => root.state === 'placed')
-            .map(([id]) => id),
+            .map(([id]) => [id, { el: els.get(id), identity: live.endpoints.get(id) }]),
         ),
         w: Math.max(
           0,
@@ -353,6 +392,7 @@ export function Workspace({
               .reduce((sum, value) => sum + value, 0),
         ),
       };
+      if (live.pendingZoom && shapedBy(unzoomedSize.current, live.pendingZoom)) settleMeasuring();
     }
     // Match the live padding box. A size-contained auto-height workspace can
     // resolve its intrinsic height after sizing an absolutely positioned root.
@@ -370,9 +410,6 @@ export function Workspace({
   // Every commit: a root moved by a sibling's new size reports no resize of
   // its own. The equality check is what stops this from looping.
   useLayoutEffect(remeasure);
-  useLayoutEffect(() => {
-    if (measuring) settleMeasuring();
-  });
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -389,9 +426,8 @@ export function Workspace({
     const changes = view?.MutationObserver && new view.MutationObserver(refresh);
     const sheets = watchStylesheets(doc, refresh);
     const borderBoxes = new Set<Element>([wrapper, ...els.values()]);
-    const options = {
-      attributes: true,
-      attributeFilter: ['class', 'style', 'slot', 'name', 'hidden'],
+    const onMove = (event: Event) => {
+      if (frames.has(event.target as Element)) refresh();
     };
     const same = <T,>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every((el) => b.has(el));
     const observeAncestry = () => {
@@ -411,30 +447,38 @@ export function Workspace({
       if (same(frames, next) && same(shadows, scopes)) return;
       for (const frame of frames) {
         if (next.has(frame)) continue;
-        frame.removeEventListener('scroll', refresh);
         ro?.unobserve?.(frame);
       }
       const added = [...next].filter((frame) => !frames.has(frame));
-      for (const tree of shadows)
-        if (!scopes.has(tree)) tree.removeEventListener('slotchange', refresh);
-      for (const tree of scopes)
-        if (!shadows.has(tree)) tree.addEventListener('slotchange', refresh);
+      for (const tree of shadows) {
+        if (scopes.has(tree)) continue;
+        ignoreMoves(tree, onMove);
+        tree.removeEventListener('slotchange', refresh);
+      }
+      for (const tree of scopes) {
+        if (shadows.has(tree)) continue;
+        listenForMoves(tree, onMove);
+        tree.addEventListener('slotchange', refresh);
+      }
       frames = next;
       shadows = scopes;
-      for (const frame of added) {
-        frame.addEventListener('scroll', refresh, { passive: true });
+      for (const frame of added)
         ro?.observe(frame, borderBoxes.has(frame) ? { box: 'border-box' } : undefined);
-      }
       changes?.disconnect();
-      for (const frame of next) changes?.observe(frame, options);
+      // Unfiltered: a host's CSS can move or clip a root from any attribute.
+      for (const frame of next) changes?.observe(frame, { attributes: true });
       for (const tree of scopes) changes?.observe(tree, { childList: true, subtree: true });
       sheets.follow(scopes);
     };
     observeAncestry();
+    if (view) listenForMoves(view, onMove);
     view?.addEventListener('resize', refresh);
     return () => {
-      for (const frame of frames) frame.removeEventListener('scroll', refresh);
-      for (const tree of shadows) tree.removeEventListener('slotchange', refresh);
+      for (const tree of shadows) {
+        ignoreMoves(tree, onMove);
+        tree.removeEventListener('slotchange', refresh);
+      }
+      if (view) ignoreMoves(view, onMove);
       ro?.disconnect();
       changes?.disconnect();
       view?.removeEventListener('resize', refresh);
@@ -466,7 +510,7 @@ export function Workspace({
         (affordance) => {
           // The others a seam writes are scaled-down roots, saved as they are drawn.
           for (const id of (affordance.affects ?? []) as readonly NodeId[])
-            if (written?.has(id)) log?.resized.add(id);
+            if (written?.has(id)) log?.[dragResized].add(id);
           onDispatched?.(affordance);
         },
         log,
@@ -571,6 +615,24 @@ export function Workspace({
   );
 }
 
+/**
+ * Take over one physical axis of `style` for the border-box extent a seam was dragged to. The
+ * authored size of that axis goes, in its logical form too, and the other axis and `box-sizing`
+ * stay as they were. An unmeasured root is written plainly, and corrected before it paints.
+ */
+function writeDraggedSize(
+  style: CSSProperties,
+  axis: 'w' | 'h',
+  extent: number,
+  measured: MeasuredRoot | undefined,
+): void {
+  const wide = axis === 'w';
+  delete style[wide === (measured?.vertical ?? false) ? 'blockSize' : 'inlineSize'];
+  const scale = (wide ? measured?.scaleX : measured?.scaleY) ?? 1;
+  const outset = measured?.outset[axis] ?? 0;
+  style[wide ? 'width' : 'height'] = Math.max(0, extent / scale - outset);
+}
+
 /** Props for {@link WorkspaceRoot}. */
 export interface WorkspaceRootProps {
   /** The root node this box holds. */
@@ -649,9 +711,8 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
         }
       : { ...style };
   const measured = shared.rects.get(id);
-  if (size?.w !== undefined) sized.width = size.w / (measured?.scaleX ?? 1);
-  if (size?.h !== undefined) sized.height = size.h / (measured?.scaleY ?? 1);
-  if (size?.w !== undefined || size?.h !== undefined) sized.boxSizing = 'border-box';
+  if (size?.w !== undefined) writeDraggedSize(sized, 'w', size.w, measured);
+  if (size?.h !== undefined) writeDraggedSize(sized, 'h', size.h, measured);
   const concealed = state === 'hidden' || state === 'withheld';
   if (concealed) sized.display = 'none';
   const fill = state === 'placed' ? arranged?.fill : undefined;

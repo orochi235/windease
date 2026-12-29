@@ -12,7 +12,8 @@ import {
 
 const SHADE = 'desktop--shade';
 const ICON = 'desktop--icon-minimize';
-const BEHAVIOR = 'desktop--behavior&mode=preview';
+const BEHAVIOR_STORY = 'desktop--behavior';
+const BEHAVIOR = `${BEHAVIOR_STORY}&mode=preview`;
 
 const node = (page: Page, id: string) => page.locator(`[data-node="${id}"]`);
 
@@ -291,6 +292,26 @@ test.describe('desktop behavior keys', () => {
     expect(extent).toEqual({ over: 0, left: 0 });
   });
 
+  test('a pressed title bar can leave and reenter the clipped desktop', async ({ page }) => {
+    await openStory(page, `${BEHAVIOR}&arg-overflowMode=clip`);
+    const { at } = await barOf(page, 'win-1');
+    const handle = page.locator('[data-affordance-hit="desktop:drag:win-1"]');
+    const frame = await settledBox(page.getByTestId('desktop-scroller'));
+    const outside = frame.y + frame.h + 40;
+    const win = () => boxOf(node(page, 'win-1'));
+
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, outside);
+    await expect.poll(async () => (await win()).y).toBeGreaterThan(frame.y + frame.h);
+    await expect(handle).toBeAttached();
+    await page.mouse.move(at.x, at.y + 40);
+    await expect.poll(async () => (await win()).y).toBeLessThan(frame.y + frame.h);
+    await page.mouse.move(at.x, outside);
+    await page.mouse.up();
+    await expect(handle).toHaveCount(0);
+  });
+
   test('the clipped desktop omits off-screen window controls and explains the active behavior', async ({
     page,
   }) => {
@@ -450,6 +471,39 @@ test.describe('desktop iconFrom', () => {
     await expect.poll(async () => (await icon()).x).toBeCloseTo(trash.x + trash.w + 8, 0);
   });
 
+  test('a full clipped shelf shades the next minimized window until scrolling is enabled', async ({
+    page,
+  }) => {
+    await openStory(
+      page,
+      `${BEHAVIOR_STORY}&arg-overflowMode=clip&arg-minimize=icon&arg-iconFrom=top-left`,
+    );
+    const add = page.getByTestId('add-window');
+    for (let i = 1; i <= 28; i++) {
+      await add.dispatchEvent('click');
+      await page
+        .getByRole('button', { name: `minimize new-${i}`, exact: true })
+        .dispatchEvent('click');
+    }
+    await add.click();
+    await page.getByRole('button', { name: 'minimize new-29', exact: true }).click();
+    const last = node(page, 'new-29');
+    const restore = page.getByRole('button', { name: 'restore new-29', exact: true });
+    await expect(restore).toBeInViewport();
+    await expect.poll(async () => (await boxOf(last)).w).toBe(160);
+    await page.getByTestId('addon-control').click();
+    await page.getByRole('radio', { name: 'scroll', exact: true }).check();
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await boxOf(last)).w).toBe(72);
+    const frame = await settledBox(page.getByTestId('desktop-scroller'));
+    await expect
+      .poll(async () => {
+        const { y, h } = await boxOf(last);
+        return y + h;
+      })
+      .toBeGreaterThan(frame.y + frame.h);
+  });
+
   test("iconFrom: 'top-right' lines them up from the top-right", async ({ page }) => {
     await openStory(page, `${BEHAVIOR}&arg-iconFrom=top-right`);
     const desk = await deskOf(page);
@@ -529,6 +583,11 @@ test.describe('desktop raise policy', () => {
     await node(page, 'win-1').focus();
     await page.keyboard.press('Tab');
     await expect(counter).toBeFocused();
+    await expect.poll(() => hitAt(page, point)).toBe('win-1');
+    await page.getByTestId('press-win-3').click();
+    await expect.poll(() => hitAt(page, point)).toBe('win-3');
+    await page.getByTestId('press-win-2').focus();
+    await counter.focus();
     await expect.poll(() => hitAt(page, point)).toBe('win-1');
   });
 

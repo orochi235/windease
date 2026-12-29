@@ -59,7 +59,7 @@ export class DropTrials {
     const cached = this.#byKey.get(key);
     if (cached) {
       this.#byKey.delete(key);
-      if (trialInputsCurrent(this.store, cached.inputs)) {
+      if (this.inputsCurrent(cached)) {
         this.#byKey.set(key, cached);
         return cached;
       }
@@ -72,6 +72,10 @@ export class DropTrials {
       if (this.#byKey.size > MAX_TRIALS) this.#byKey.delete(this.#byKey.keys().next().value!);
     }
     return trial;
+  }
+
+  inputsCurrent(trial: DropTrial): boolean {
+    return trialInputsCurrent(this.store, trial.inputs);
   }
 
   clear(): void {
@@ -97,7 +101,7 @@ function planParts(plan: Exclude<DropPlan, { kind: 'tear' }>): KeyPart[] {
   const common = [plan.kind, plan.draggingId];
   switch (plan.kind) {
     case 'insert':
-      return [...common, plan.targetId, plan.index, plan.clearCell, plan.dock];
+      return [...common, plan.targetId, plan.index, plan.clearCell, plan.dock, plan.select];
     case 'cell': {
       const { col, row, priority, before } = plan.cell;
       return [...common, plan.targetId, col, row, priority, before];

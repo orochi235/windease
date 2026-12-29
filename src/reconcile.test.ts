@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { preserveStoreOrder } from './child-sort.js';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
+import { stackStrategy } from './layout/stack.js';
 import { asNodeId } from './node.js';
 import {
   reconcileChildOrder,
@@ -596,6 +598,150 @@ describe('strategy options written between declarative changes', () => {
     reconcileContainerConfig(store, Z, {}, previous, scope);
     expect(store.truth.getNode(Z)?.container?.config).toEqual({
       inner: { tracks: { cols: [130, 70] } },
+    });
+  });
+
+  describe('options declared in one shape and read in another', () => {
+    const settle = (
+      strategy: object,
+      { from, live, to }: Record<'from' | 'live' | 'to', Record<string, unknown>>,
+    ) => {
+      const store = build();
+      store.updateContainerConfig(Z, live);
+      reconcileContainerConfig(store, Z, to, from, reconciliationOptionsFor(strategy));
+      return store.truth.getNode(Z)?.container?.config;
+    };
+    const cols = [130, 70];
+    const plain = desktopStrategy(gridStrategy);
+
+    const wrap = (bag: Record<string, unknown>, depth: number): Record<string, unknown> =>
+      depth === 0 ? bag : { inner: wrap(bag, depth - 1) };
+    // The shapes each strategy reads its grid options from, by how many `inner` bags hold them.
+    describe.each([
+      ['desktop(grid)', plain, [0, 1]],
+      ['desktop(floating(grid))', desktopStrategy(floatingStrategy(gridStrategy)), [0, 1, 2]],
+      ['desktop(page(grid))', desktopStrategy(pageStrategy(gridStrategy)), [2]],
+      ['page(desktop(grid))', pageStrategy(desktopStrategy(gridStrategy)), [1, 2]],
+    ] as const)('%s', (_name, strategy, depths) => {
+      it.each(depths.flatMap((from) => depths.map((to) => [from, to] as const)))(
+        'keeps a live track resize from depth %i to %i',
+        (from, to) => {
+          const before = { resizable: true, gap: 4, tracks: { rows: [60, 60] } };
+          const after = { resizable: true, gap: 8, tracks: { rows: [60, 60] } };
+          expect(
+            settle(strategy, {
+              from: wrap(before, from),
+              live: wrap({ ...before, tracks: { rows: [60, 60], cols } }, from),
+              to: wrap(after, to),
+            }),
+          ).toEqual(wrap({ ...after, tracks: { rows: [60, 60], cols } }, to));
+        },
+      );
+    });
+
+    it('keeps a pager’s live grid options as the desktop around it is declared flat', () => {
+      const paged = desktopStrategy(pageStrategy(gridStrategy));
+      const nested = { inner: { pages: 2, inner: { resizable: true } } };
+      const live = { inner: { pages: 2, inner: { resizable: true, tracks: { cols } } } };
+      const kept = { inner: { pages: 2, inner: { tracks: { cols } } } };
+      const flat = { pages: 2 };
+      expect(settle(paged, { from: nested, live, to: flat })).toEqual(kept);
+      expect(settle(paged, { from: flat, live: kept, to: { pages: 3 } })).toEqual({
+        inner: { pages: 3, inner: { tracks: { cols } } },
+      });
+      expect(settle(paged, { from: flat, live: kept, to: { iconFrom: 'top-right' } })).toEqual({
+        iconFrom: 'top-right',
+        inner: { inner: { tracks: { cols } } },
+      });
+    });
+
+    it('writes an unchanged option the nested bag being read never held', () => {
+      const live = { cols: 2, inner: { tracks: { cols: [120, 80] } } };
+      expect(settle(plain, { from: { cols: 2 }, live, to: { inner: { cols: 2 } } })).toEqual({
+        inner: { cols: 2, tracks: { cols: [120, 80] } },
+      });
+    });
+
+    it('drops flat options the nested bag had shadowed, unless the flat declaration names them', () => {
+      const live = { cols: 6, inner: { gap: 8 } };
+      const from = { inner: { gap: 8 } };
+      expect(settle(plain, { from, live, to: { gap: 8 } })).toEqual({ gap: 8 });
+      const shadowed = { ...from, cols: 6 };
+      expect(settle(plain, { from: shadowed, live, to: { cols: 6, gap: 8 } })).toEqual({
+        cols: 6,
+        gap: 8,
+      });
+    });
+
+    it('merges the declared tracks that become active with the live ones', () => {
+      const tracks = { rows: [60, 60] };
+      const from = { tracks, inner: { resizable: true } };
+      const live = { tracks, inner: { resizable: true, tracks: { cols } } };
+      expect(settle(plain, { from, live, to: { tracks } })).toEqual({
+        tracks: { rows: [60, 60], cols },
+      });
+    });
+
+    it.each([undefined, plain])('writes an inner option that is not a bag', (strategy) => {
+      const store = build();
+      const from = { inner: { density: 'compact' } };
+      const scope = reconciliationOptionsFor(strategy);
+      store.updateContainerConfig(Z, from);
+      reconcileContainerConfig(store, Z, { inner: 'compact' }, from, scope);
+      expect(store.truth.getNode(Z)?.container?.config).toMatchObject({ inner: 'compact' });
+    });
+  });
+
+  describe.each([
+    ['stack', stackStrategy, (bag: object) => bag],
+    ['pager around a stack', pageStrategy(stackStrategy), (inner: object) => ({ inner })],
+  ] as const)('an arrival waiting to be shown in a %s', (_name, strategy, wrap) => {
+    const b = asNodeId('b');
+    /** The tab selected once `write` has run between the arrival and its first showing. */
+    const selectedAfter = (write: (store: Store, declared: object, scope: never) => void) => {
+      const store = new Store({ strategies: { tabs: strategy as never } });
+      const out = asNodeId('out');
+      const declared = wrap({ activeId: 'a', show: 'dropped' });
+      store.registerNode(
+        createNode({ id: Z, container: { strategyId: 'tabs', config: declared } }),
+      );
+      store.registerNode(createNode({ id: out, container: { strategyId: 'strip', config: {} } }));
+      store.registerNode(createNode({ id: asNodeId('a'), parentId: Z }));
+      for (const id of [Z, out, asNodeId('a')]) store.showNode(id);
+      store.registerNode(createNode({ id: b, parentId: out }));
+      const host = new ContainerHost(store, Z, store.strategies!, {
+        includeChild: (child) => child.lifecycle.state === 'visible',
+      });
+      store.moveNode(b, Z);
+      write(store, declared, reconciliationOptionsFor(strategy) as never);
+      store.showNode(b);
+      host.destroy();
+      const config = store.truth.getNode(Z)?.container?.config as { inner?: object };
+      return ((config.inner ?? config) as { activeId?: string }).activeId;
+    };
+
+    it('is selected after a declaration that changes another option', () => {
+      expect(
+        selectedAfter((store, declared, scope) => {
+          const next = wrap({ activeId: 'a', show: 'dropped', headerSize: 40 });
+          reconcileContainerConfig(store, Z, next, declared, scope);
+        }),
+      ).toBe('b');
+    });
+
+    it('stays unselected once a tab is selected, even the one already shown', () => {
+      expect(selectedAfter((store) => store.setActiveChild(Z, asNodeId('a')))).toBe('a');
+      expect(
+        selectedAfter((store, _declared, scope) =>
+          reconcileContainerConfig(
+            store,
+            Z,
+            wrap({ activeId: 'a', show: 'dropped' }),
+            wrap({ show: 'dropped' }),
+            scope,
+          ),
+        ),
+      ).toBe('a');
     });
   });
 
