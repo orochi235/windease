@@ -66,6 +66,21 @@ describe('startPointerSession', () => {
     expect(on.move).not.toHaveBeenCalled();
   };
 
+  it('removes the window move and release handlers before notifying release', () => {
+    const remove = vi.spyOn(window, 'removeEventListener');
+    onTestFinished(() => remove.mockRestore());
+    let detached: string[] = [];
+    session({
+      release: () => {
+        detached = remove.mock.calls.map(([type]) => type);
+        send('pointermove');
+        send('pointerup');
+      },
+    });
+    send('pointerup');
+    expect(detached).toEqual(expect.arrayContaining(['pointermove', 'pointerup']));
+  });
+
   it('reports its own pointer’s moves and release, then nothing', () => {
     const on = session();
     send('pointermove', { pointerId: 9 });

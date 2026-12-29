@@ -205,7 +205,9 @@ function watchMouseUp(
  *   shows this one's release was missed.
  * - {@link PointerSession.end}, when the owner stops it.
  *
- * Every listener and the capture are gone before `release` or `cancel` runs.
+ * The capture and session listeners are removed before notifying the owner.
+ * After Escape or capture loss, release tracking stays available so the cancel
+ * callback can register a late release with `end(afterRelease)`.
  *
  * @group Drag and drop
  */
@@ -261,6 +263,11 @@ export function startPointerSession(
   };
   const settle = (call: () => void) => {
     detach();
+    if (settled) {
+      stopWaiting();
+      call();
+      return;
+    }
     try {
       call();
     } finally {

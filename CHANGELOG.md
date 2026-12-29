@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Pointer session callbacks for terminal events run after listener teardown, including when a callback forwards pointer events synchronously.
+
 - Interruptible commits cannot admit a disarmed or replaced target. Equivalent refreshed offers still qualify.
 
 - Gesture release honors permission changes made by undo labels or commit diagnostics.
