@@ -490,3 +490,39 @@ test('closing a background Chrome tab keeps the view and focuses its neighbor', 
   await expect(page.getByTestId('tab-chrome-tab-2')).toBeInViewport();
   await expect(page.getByTestId('tab-chrome-tab-150')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('Photoshop focuses the floating drag grip after tearing a focused tab', async ({ page }) => {
+  await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  const layers = page.getByTestId('tab-ps-layers');
+  await layers.focus();
+  const from = centerOf(await settledBox(layers));
+  const canvas = await settledBox(node(page, 'ps-canvas'));
+  const to = { x: canvas.x + canvas.w * 0.2, y: canvas.y + canvas.h * 0.2 };
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(layers).toBeFocused();
+
+  await dragMouse(page, from, to, 16);
+  await expect(handle(page, 'ps-layers')).toBeFocused();
+});
+
+test('Photoshop leaves focus in place when a drag moves an unfocused tab', async ({ page }) => {
+  await pick(page, 'photoshop-panel-dock', 'ps-workspace');
+  const layers = page.getByTestId('tab-ps-layers');
+  const channels = page.getByTestId('tab-ps-channels');
+  await channels.focus();
+  await layers.evaluate((el) =>
+    el.addEventListener('mousedown', (event) => event.preventDefault(), { once: true }),
+  );
+  const canvas = await settledBox(node(page, 'ps-canvas'));
+  await dragMouse(page, centerOf(await settledBox(layers)), {
+    x: canvas.x + canvas.w * 0.2,
+    y: canvas.y + canvas.h * 0.2,
+  });
+  await expect(page.getByTestId('chip-ps-layers')).toBeVisible();
+  await expect(channels).toBeFocused();
+});

@@ -27,6 +27,7 @@ import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
+import { TabMoveFocusScope, useMovedTabRef } from './tab-move-focus.js';
 import { useRevealSelectedTab } from './tab-reveal.js';
 import { tabListName, tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
@@ -68,6 +69,7 @@ function DesktopWindow({ node }: { node: Node }) {
 
 function Tab({
   id,
+  parentId,
   title,
   active,
   tabStop,
@@ -76,6 +78,7 @@ function Tab({
   tearable,
 }: {
   id: NodeId;
+  parentId: NodeId;
   title: string;
   active: boolean;
   tabStop: boolean;
@@ -83,11 +86,17 @@ function Tab({
   onNavigate: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
   tearable: boolean;
 }) {
-  const drag = useDragHandle(id, tearable ? undefined : { touchScroll: 'hold' });
+  const { ref: gripRef, ...drag } = useDragHandle(
+    id,
+    tearable ? undefined : { touchScroll: 'hold' },
+  );
+  const ref = useMovedTabRef(id, parentId, gripRef);
   return (
     <button
       type="button"
       role="tab"
+      ref={ref}
+      data-story-tab={id}
       className="xd-tab__label"
       data-testid={`tab-${id}`}
       id={`xd-tab-${id}`}
@@ -164,6 +173,7 @@ function TabStrip({ node }: { node: Node }) {
         <div key={tab.id} className="xd-tab" role="presentation">
           <Tab
             id={tab.id}
+            parentId={node.id}
             title={tab.title}
             active={tab.id === activeId}
             tabStop={tab.id === tabStop}
@@ -395,29 +405,31 @@ function PresetView({ preset }: { preset: Preset }) {
           data-testid="xd-frame"
           onDoubleClick={shadeFromTitle}
         >
-          <RootFrame rootId={rootId}>
-            {(strip) => (
-              <Container
-                parentId={rootId}
-                chrome={chrome}
-                viewport={preset.viewport}
-                affordances={true}
-                overlay={({ placements }) => (
-                  <>
-                    <ReportTopWindow
-                      placements={placements}
-                      floatingOnly={preset.mechanics.strategy.startsWith('floating-')}
-                      report={setFront}
-                    />
-                    {strip}
-                  </>
-                )}
-                settleMs={0}
-                className={zoneClass}
-                {...(fit ? { fit } : { scrollRef: frameRef })}
-              />
-            )}
-          </RootFrame>
+          <TabMoveFocusScope.Provider value={frameRef}>
+            <RootFrame rootId={rootId}>
+              {(strip) => (
+                <Container
+                  parentId={rootId}
+                  chrome={chrome}
+                  viewport={preset.viewport}
+                  affordances={true}
+                  overlay={({ placements }) => (
+                    <>
+                      <ReportTopWindow
+                        placements={placements}
+                        floatingOnly={preset.mechanics.strategy.startsWith('floating-')}
+                        report={setFront}
+                      />
+                      {strip}
+                    </>
+                  )}
+                  settleMs={0}
+                  className={zoneClass}
+                  {...(fit ? { fit } : { scrollRef: frameRef })}
+                />
+              )}
+            </RootFrame>
+          </TabMoveFocusScope.Provider>
         </div>
         <Readout rootId={rootId} front={front} stack={preset.mechanics.strategy === 'stack'} />
         <PresetCode preset={preset} clipRoot={fit !== undefined} />
