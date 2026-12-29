@@ -1618,6 +1618,27 @@ it('keeps model focus on a wrapper that delegates focus into a nested pane', asy
   }
 });
 
+it('clears the caret of an editor in a closed shadow root', async () => {
+  const store = makeStore();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+      <FocusProvider>
+        <div data-node="a" tabIndex={-1}><div data-testid="host" /></div>
+      </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const host = getByTestId('host');
+  const shadow = host.attachShadow({ mode: 'closed' });
+  const editor = shadow.appendChild(document.createElement('input'));
+  await act(async () => editor.focus());
+  expect(store.truth.focusedId).toBe(asNodeId('a'));
+  await act(async () => store.blurAll());
+  expect(store.truth.focusedId).toBeNull();
+  expect(document.activeElement).toBe(document.body);
+});
+
 it('adopts an app redirect during model-to-DOM focus presentation', async () => {
   const store = makeStore();
   const aId = asNodeId('a');

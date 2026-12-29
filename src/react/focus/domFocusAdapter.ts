@@ -262,18 +262,42 @@ export function createDomFocusAdapter({
       const previous = lastPresented;
       lastPresented = id;
       if (id === null) {
-        if (
-          active &&
-          'blur' in active &&
-          typeof active.blur === 'function' &&
-          focusOwner(
-            el,
-            active,
-            (candidate) =>
-              candidate === previous || candidate === caretOwner?.current || canFocus(candidate),
-          ) !== null
-        ) {
-          active.blur();
+        if (!active || !('blur' in active) || typeof active.blur !== 'function') return;
+        const owner = focusOwner(el, active, (candidate) =>
+          candidate === previous || candidate === caretOwner?.current || canFocus(candidate),
+        );
+        if (owner === null) return;
+        active.blur();
+        if (activeElementFor(el) !== active) return;
+        // Focus may be retargeted to the host of an opaque editor. Move it to a
+        // visible surface we can blur while suppressing the resulting focusin.
+        const wrapper = wrapperOf(el, owner);
+        const prior = applying.current;
+        const priorTarget = applyingTarget?.current ?? null;
+        applying.current = true;
+        try {
+          if (wrapper && wrapper !== active) {
+            if (applyingTarget) applyingTarget.current = wrapper;
+            wrapper.focus({ preventScroll: true });
+            const focused = activeElementFor(el);
+            if (focused !== active && focused && composedContains(wrapper, focused) &&
+              'blur' in focused && typeof focused.blur === 'function') focused.blur();
+          }
+          if (activeElementFor(el) === active) {
+            if (applyingTarget) applyingTarget.current = el;
+            const tabIndex = el.getAttribute('tabindex');
+            el.tabIndex = -1;
+            try {
+              el.focus({ preventScroll: true });
+              if (activeElementFor(el) === el) el.blur();
+            } finally {
+              if (tabIndex === null) el.removeAttribute('tabindex');
+              else el.setAttribute('tabindex', tabIndex);
+            }
+          }
+        } finally {
+          applying.current = prior;
+          if (applyingTarget) applyingTarget.current = priorTarget;
         }
         return;
       }
