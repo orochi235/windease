@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Auto-scroll follows the scrolling box when its drop target stays fixed or disappears from the resting layout.
+
 - Displaced drop targets that supply clips without a frame remain hittable within their bounds.
 
 - Hit testing follows the parent still drawing a drop target during a throttled move.

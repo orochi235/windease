@@ -201,9 +201,9 @@ export function scrollPoint(
   point: ScreenPoint,
   pointIn: PointIn,
 ): ScreenPoint {
-  const own = pointIn(id) ?? point;
   const scroll = target?.scroll;
-  if (own === point || !scroll?.within) return own;
+  if (!scroll) return point;
+  if (!scroll.within) return pointIn(id) ?? point;
   const pane = scroll.within();
   return (pane === undefined ? undefined : pointIn(pane)) ?? point;
 }

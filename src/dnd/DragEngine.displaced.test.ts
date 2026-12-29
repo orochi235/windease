@@ -291,6 +291,45 @@ describe('auto-scroll of a scroller a preview has moved', () => {
   }
   const dyOf = (by: Mock<(dx: number, dy: number) => boolean>) => Math.sign(by.mock.lastCall![1]);
 
+  it.each(['fixed target', 'target withheld after a hit'])(
+    'maps the scrolling box through its owner with a %s',
+    (kind) => {
+      const { engine, hoverAt } = scene();
+      const by = vi.fn((_dx: number, _dy: number) => true);
+      const fixed = kind === 'fixed target';
+      let withheld = false;
+      let raw: ReturnType<typeof onScreen>;
+      engine.addDropTarget(OUTER, {
+        bounds: () => null,
+        childPoints: () => (_, point) => {
+          raw = point;
+          return onScreen({ x: point.x, y: point.y + 80 });
+        },
+      });
+      engine.addDropTarget(MIDDLE, {
+        bounds: () => null,
+        childPoints: () => (_, point) => (withheld ? undefined : fixed ? raw : point),
+      });
+      engine.addDropTarget(INNER, {
+        bounds: () => box(0, fixed ? 0 : 80, 100, 240),
+        scroll: { bounds: () => box(0, 80, 100, 200), within: () => MIDDLE, by },
+      });
+      engine.tryBegin(MOVING);
+      expect(hoverAt(50, 195)).toBe(INNER);
+      if (fixed) {
+        expect(by).toHaveBeenCalled();
+        expect(dyOf(by)).toBe(1);
+      } else {
+        by.mockClear();
+        withheld = true;
+        expect(hoverAt(50, 205)).toBeUndefined();
+        expect(by).toHaveBeenCalled();
+        expect(dyOf(by)).toBe(1);
+      }
+      engine.cancel();
+    },
+  );
+
   it('follows the edge the pointer is near where the scroller belongs', () => {
     const { hoverAt, inner } = scrollers();
     expect(hoverAt(50, 190)).toBe(MIDDLE);
