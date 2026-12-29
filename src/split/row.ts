@@ -34,10 +34,17 @@ export function layOutRow(
   size: Size,
   strict: SplitStrict,
   limits: StrictLimits,
+  inputs = focusLayoutInputs(store, parent),
 ): LaidRow | undefined {
-  const { strategy, includeChild, pointer } = focusLayoutInputs(store, parent);
+  const { strategy, includeChild, pointer } = inputs;
   if (!strategy) return undefined;
-  const context = { ...strictContext(store, parent.id), includeChild, pointer };
+  const inherited = strictContext(store, parent.id);
+  const context = {
+    ...inherited,
+    includeChild,
+    pointer,
+    registry: inputs.registry ?? inherited.registry,
+  };
   const row = layoutRow(store.truth, parent.id, context, { readNatural: strictNatural(strict) });
   const options = strategyOptions(parent.container?.config);
   const { items } = row;
