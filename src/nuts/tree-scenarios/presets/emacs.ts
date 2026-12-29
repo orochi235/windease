@@ -111,7 +111,7 @@ export function emacsFrame(input: {
     size,
     ...placement
   } = (input.main.placement ?? {}) as LayoutPlacement;
-  const shareH = typeof share === 'object' ? share.h : share;
+  const shareH = typeof share === 'number' ? share : share?.h;
   const main: PresetNode = {
     ...input.main,
     placement: {

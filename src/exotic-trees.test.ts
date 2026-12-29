@@ -1475,6 +1475,18 @@ describe('Emacs side windows', () => {
     expect(rectOf(laidOut(preset, store).rects, 'editor').w).toBe(1000);
   });
 
+  it('fills the main area when its saved placement has a cleared share', () => {
+    const store = presetToStore(EMACS_PRESET);
+    store.patchPlacement(id('main-area'), { share: null });
+    const preset = emacsFrame({
+      id: 'emacs-cleared-share',
+      viewport: TEST_PRESET.viewport,
+      left: [{ buffer: 'tools', slot: 0 }],
+      main: { id: 'editor', placement: store.getPlacement(id('main-area')) },
+    });
+    expect(rectOf(laidOut(preset).rects, 'editor')).toMatchObject({ x: 120, w: 480 });
+  });
+
   it('pins each side window at its slot', () => {
     const store = presetToStore(EMACS_PRESET);
     expect(pins(store, ['dired', 'treemacs', 'imenu-list'])).toEqual([0, 1, 2]);

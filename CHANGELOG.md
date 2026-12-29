@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Emacs frames accept a saved main placement whose share was cleared to null.
+
 - Imported i3 tabbed and stacked groups return to the most recently selected surviving window when the active window closes.
 
 - Unnamed i3 windows use saved class, title, or instance matchers for labels and preserve escaped punctuation.
