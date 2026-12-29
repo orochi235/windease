@@ -303,6 +303,40 @@ describe('previewLayout', () => {
     source.destroy();
   });
 
+  it.each(['start', 'end'] as const)('sizes the %s split slot from the incumbent', (edge) => {
+    const { store, z, a, b, p } = sideBySide();
+    store.updateContainerConfig(z, { drop: { wrap: { strategyId: 'stack', config: {} } } });
+    for (const id of [a, p]) store.setHints(id, { sizing: { w: 'content' } });
+    const trial = runTrial(store, () =>
+      applyDrop(
+        world(store),
+        {
+          kind: 'split',
+          draggingId: p,
+          parentId: z,
+          ontoId: a,
+          wrapperId: asNodeId('split'),
+          sourceWrapperId: asNodeId('tabs'),
+          axis: 'y',
+          edge,
+          config: { fill: true },
+        },
+        admits,
+      ),
+    );
+    const preview = previewLayout(store, trial, {
+      ...inputs,
+      sourceId: p,
+      parentId: z,
+      natural: new Map([
+        [a, { w: 240, h: 30 }],
+        [p, { w: 80, h: 30 }],
+      ]),
+    });
+    expect(preview?.placements.get(b)?.w).toBe(160);
+    expect(preview?.placements.get(a)?.w).toBe(240);
+  });
+
   it.each([
     ['missing', 0],
     ['different', 1],
@@ -437,6 +471,70 @@ describe('previewLayout', () => {
     expect(preview.get(active)).toMatchObject(rect);
     expect(preview.has(asNodeId('w'))).toBe(false);
     expectSibling(store, z, b, preview);
+  });
+
+  it('projects both stacked tab bars from the new stack into host coordinates', async () => {
+    const { store, z, a, p } = sideBySide();
+    const plan = {
+      kind: 'stack',
+      draggingId: p,
+      parentId: z,
+      ontoId: a,
+      wrapperId: asNodeId('w'),
+      config: { tabs: 'stacked', tabSize: 12 },
+    } as const;
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z });
+    expect(applyDrop(world(store), plan, admits)).toBe(true);
+    await Promise.resolve();
+    const slot = layoutOutcome(store.published, z, inputs).placements.get(plan.wrapperId)!;
+    const committed = layoutOutcome(store.published, plan.wrapperId, { viewport: slot, registry });
+    for (const id of [a, p]) {
+      const bar = committed.channels?.get(id);
+      expect(bar).toBeDefined();
+      expect(preview?.channels?.get(id)).toEqual({
+        ...bar,
+        bandX: bar!.bandX! + slot.x,
+        bandY: bar!.bandY! + slot.y,
+        tabX: bar!.tabX! + slot.x,
+        tabY: bar!.tabY! + slot.y,
+      });
+    }
+  });
+
+  it('drops metadata keyed only by an unplaced synthetic wrapper', () => {
+    const { store, z, a, b, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const wrapperId = asNodeId('w');
+    const plan = {
+      kind: 'stack',
+      draggingId: p,
+      parentId: z,
+      ontoId: a,
+      wrapperId,
+      config: {},
+    } as const;
+    const outer: LayoutStrategy<unknown, string, unknown> = {
+      name: 'outer',
+      layout: () => ({
+        placements: new Map([[b, { x: 0, y: 0, z: 0, ...viewport }]]),
+        affordances: [],
+        channels: new Map([[wrapperId, { x: 0, y: 0, w: 100, h: 20 }]]),
+        channelRects: [{ x: 'x', y: 'y', w: 'w', h: 'h' }],
+        sticky: new Map([[wrapperId, { x: 5 }]]),
+      }),
+    };
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const preview = previewLayout(store, trial, {
+      ...inputs,
+      sourceId: p,
+      parentId: z,
+      registry: new Map([...registry, ['outer', outer]]),
+    });
+    expect(preview?.placements.has(b)).toBe(true);
+    expect(preview?.channels).toBeUndefined();
+    expect(preview?.channelRects).toBeUndefined();
+    expect(preview?.sticky).toBeUndefined();
   });
 
   function column() {

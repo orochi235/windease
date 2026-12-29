@@ -126,6 +126,30 @@ describe('an element moved in the composed tree while it is bound', () => {
     expect(h.naturalSize(A)?.w).toBe(200);
   });
 
+  it('remeasures text assigned to a slot inside the measurement box', async () => {
+    const outer = element();
+    const group = element('', outer.attachShadow({ mode: 'open' }));
+    const slot = document.createElement('slot');
+    group.append(slot);
+    const label = element('', outer);
+    const text = document.createTextNode('short');
+    label.append(text);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          width: `${text.length * 10}px`,
+          writingMode: '',
+        }) as CSSStyleDeclaration,
+    );
+    measure(A, group);
+    await settle();
+    expect(h.naturalSize(A)?.w).toBe(50);
+
+    text.data = 'long label';
+    await settle();
+    expect(h.naturalSize(A)?.w).toBe(100);
+  });
+
   it('tracks a pointer over chrome that stops motion events from bubbling', () => {
     const el = element();
     const chrome = element('', el);

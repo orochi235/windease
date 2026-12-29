@@ -91,33 +91,70 @@ describe('ContainerHost split preview', () => {
     expect(placements.get(B)?.z).toBe(13);
   });
 
-  it('reserves inner split depths below later tied slots and higher siblings', () => {
-    const store = build('raised');
-    const C = asNodeId('c');
-    const D = asNodeId('d');
-    for (const id of [C, D]) {
-      store.registerNode(createNode({ id, parentId: Z }));
-      store.showNode(id);
-    }
-    const layerStrategy = (depth: (id: string) => number): typeof stripStrategy => ({
-      ...stripStrategy,
-      layout(input) {
-        const result = stripStrategy.layout(input);
-        for (const [id, rect] of result.placements) rect.z = depth(id);
-        return result;
-      },
-    });
-    const registry: StrategyRegistry = new Map([
-      ['raised', layerStrategy((id) => (id === D ? 14 : 13)) as never],
-      ['strip', layerStrategy((id) => (id === A ? 99 : -4)) as never],
-    ]);
-    const h = host(store, registry);
-    previewOn(h, store, splitOntoB, registry);
-    const { isPreview, placements } = h.layout();
-    expect(isPreview).toBe(true);
-    expect([B, A, C, D].map((id) => placements.get(id)?.z)).toEqual([13, 14, 14, 15]);
-    h.destroy();
-  });
+  it.each([true, false])(
+    'reserves split depths below overlapping tied slots (spread %s)',
+    (spread) => {
+      const store = build('raised');
+      const C = asNodeId('c');
+      const D = asNodeId('d');
+      for (const id of [C, D]) {
+        store.registerNode(createNode({ id, parentId: Z }));
+        store.showNode(id);
+      }
+      const layerStrategy = (depth: (id: string) => number): typeof stripStrategy => ({
+        ...stripStrategy,
+        layout(input) {
+          const result = stripStrategy.layout(input);
+          for (const [id, rect] of result.placements) {
+            rect.z = depth(id);
+            if (id === C) rect.x = 0;
+          }
+          return result;
+        },
+      });
+      const registry: StrategyRegistry = new Map([
+        ['raised', layerStrategy((id) => (id === D ? 14 : 13)) as never],
+        ['strip', layerStrategy((id) => (spread && id === A ? 99 : -4)) as never],
+      ]);
+      const h = host(store, registry);
+      previewOn(h, store, splitOntoB, registry);
+      const { isPreview, placements } = h.layout();
+      expect(isPreview).toBe(true);
+      expect([B, A, C, D].map((id) => placements.get(id)?.z)).toEqual(
+        spread ? [13, 14, 15, 16] : [13, 13, 14, 15],
+      );
+      h.destroy();
+    },
+  );
+
+  it.each(['parent', 'wrapper'] as const)(
+    'falls back if the %s omits a split placement',
+    (where) => {
+      const store = build('outer');
+      const omitting: typeof stripStrategy = {
+        ...stripStrategy,
+        layout(input) {
+          const result = stripStrategy.layout(input);
+          for (const id of result.placements.keys()) {
+            if (where === 'parent' ? id.startsWith('split-') : id === B) {
+              result.placements.delete(id);
+            }
+          }
+          return result;
+        },
+      };
+      const registry: StrategyRegistry = new Map([
+        ['outer', (where === 'parent' ? omitting : stripStrategy) as never],
+        ['strip', (where === 'wrapper' ? omitting : stripStrategy) as never],
+      ]);
+      const h = host(store, registry);
+      const plain = h.layout();
+      previewOn(h, store, splitOntoB, registry);
+      expect(h.layout().placements).toEqual(plain.placements);
+      expect(h.layout().isPreview).toBe(false);
+      h.destroy();
+    },
+  );
 
   it('gives the group the slot the onto-child held, with the source gone from the parent', () => {
     const store = build();
@@ -328,15 +365,11 @@ it('asks collapse about the prospective inner split and matches the committed ch
 });
 
 describe('ContainerHost collapse beside a split preview', () => {
-  it('asks the collapse policy about the tree it shows, not an outcome the split guard rejects', () => {
+  it('keeps the live layout when a rejected outcome’s collapse answers stay the same', () => {
     const G = asNodeId('g');
-    // Containers the policy saw empty.
-    const asked: string[] = [];
     const store = new Store({
-      collapsePolicy: ({ id, getNode }) => {
-        if (getNode(id)?.container?.childOrder.length === 0) asked.push(id);
-        return undefined;
-      },
+      collapsePolicy: ({ id, getNode }) =>
+        id === G && getNode(id)?.container?.childOrder.length === 0 ? { extent: 15 } : null,
     });
     build('strip', store);
     // `a` alone in `g`: the drop empties `g`, so only the outcome holds an empty container.
@@ -351,13 +384,11 @@ describe('ContainerHost collapse beside a split preview', () => {
       ...splitOntoB,
       split: { ...splitOntoB.split!, config: { maxItems: 1 } },
     });
-    expect(h.layout().isPreview).toBe(false);
-    expect(h.layout().placements).toEqual(original);
-    // Laying the outcome out is how the guard rejects it; a recheck of the
-    // collapse answers afterward reads only the tree the host shows.
-    asked.length = 0;
+    const fallback = h.layout();
+    expect(fallback.isPreview).toBe(false);
+    expect(fallback.placements).toEqual(original);
     h.setDrag(null);
-    expect(asked).not.toContain(G);
+    expect(h.layout()).toBe(fallback);
     h.destroy();
   });
 });

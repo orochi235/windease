@@ -8,6 +8,26 @@ section below.
 
 ## Unreleased
 
+- Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
+
+- Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.
+
+- Split previews fall back when a strategy omits a required pane or split slot from its placements.
+
+- A wrapped incoming pane no longer changes the incumbent’s measured slot based on the split edge.
+
+- Preview seams are checked against the current live pane arrangement after a collapse change.
+
+- Refused previews retry when the destination becomes visible or the proposed split starts to fit.
+
+- Max-content measurements refresh when content assigned to a shadow DOM slot changes.
+
+- Releasing a natural-size binding restores the measurement box’s inline chrome properties.
+
+- Observed scroll clips update when padding changes the client size.
+
+- Hosts observing the page scroller follow document scroll events.
+
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.
 
 - Hiding a workspace root restores sizes the gesture wrote to siblings that joined while the seam was held.

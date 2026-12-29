@@ -124,6 +124,8 @@ export function setPreview(s: HostState, p: HostPreview | null): void {
   if (!p) {
     s.handTrials = undefined;
     s.handTrial = undefined;
+    s.handStillRefused = undefined;
+    s.attemptedOutcome = undefined;
     s.shownOutcome = undefined;
   }
   invalidate(s);
@@ -168,20 +170,20 @@ export function rowKey(items: readonly LayoutItem[]): unknown[] {
   });
 }
 
-/** `rowKey` of every row the last layout drew, a preview's among them. */
+/** `rowKey` of the live row and every projected row the last layout attempted. */
 export function projectedRows(s: HostState, recordNestedAdmission?: RecordNestedAdmission): string {
   const { store, parentId } = s;
   const tree = store.published;
   // Only the extents are compared, so a measurement isn't asked for.
   const ctx = { ...contextOf(s), natural: undefined };
   const row = (
-    view: typeof tree | NonNullable<HostState['shownOutcome']>['reader'],
+    view: typeof tree | NonNullable<HostState['attemptedOutcome']>['reader'],
     id: NodeId,
     includeChild = ctx.includeChild,
   ) => rowKey(layoutRow(view, id, { ...ctx, includeChild }).items);
   const rows = [rowKey(layoutRow(tree, parentId, ctx, { recordNestedAdmission }).items)];
-  // Use the trial the last layout showed, including wrappers the host flattens.
-  const outcome = s.shownOutcome;
+  // Use the trial the last layout attempted, including wrappers the host flattens.
+  const outcome = s.attemptedOutcome;
   if (outcome && s.preview) {
     const { includeChild } = createPreviewProjection(store, outcome, {
       sourceId: s.preview.insertId as NodeId,
@@ -210,6 +212,10 @@ export function recheck(s: HostState): void {
   const laidOut = typeof s.laidOut === 'function' ? s.laidOut() : s.laidOut;
   if (laidOut === undefined) {
     // A preview laid out with no policy keeps no row to compare.
-    if (s.shownOutcome) invalidate(s);
-  } else if (projectedRows(s, recordNestedAdmissions(s)) !== laidOut) invalidate(s);
+    if (s.attemptedOutcome) invalidate(s);
+  } else if (projectedRows(s, recordNestedAdmissions(s)) !== laidOut) {
+    // The live affordance layout was computed from the same older row inputs.
+    s.inputs = {};
+    invalidate(s);
+  }
 }

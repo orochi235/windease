@@ -31,9 +31,26 @@ function pane(store: Store, id: NodeId, parentId: NodeId, w = 60) {
 }
 
 /** `z` holding `a`, `b` and `c`, and `p` waiting outside it. */
-function scene(strategyId = 'strip', config: Record<string, unknown> = { axis: 'x' }): Store {
+function scene(
+  strategyId = 'strip',
+  config: Record<string, unknown> = { axis: 'x' },
+  shelf?: NodeId,
+): Store {
   const store = new Store();
-  store.registerNode(createNode({ id: Z, container: { strategyId, config } }));
+  if (shelf) {
+    store.registerNode(
+      createNode({
+        id: shelf,
+        container: { strategyId: 'strip', config: { axis: 'x', overflowMode: 'unplaced' } },
+      }),
+    );
+    store.showNode(shelf);
+    pane(store, asNodeId('shelf-lead'), shelf, 80);
+  }
+  store.registerNode(
+    createNode({ id: Z, ...(shelf ? { parentId: shelf } : {}), container: { strategyId, config } }),
+  );
+  if (shelf) store.showNode(Z);
   store.registerNode(createNode({ id: OUT, container: { strategyId: 'strip', config: {} } }));
   for (const id of [A, B, C]) pane(store, id, Z);
   pane(store, P, OUT, 90);
@@ -266,6 +283,23 @@ describe('a preview set by hand', () => {
     expect(shown.isPreview).toBe(false);
     expect(shown.placements).toEqual(plain.placements);
     host.destroy();
+  });
+
+  it('retries a refused destination after its ancestor viewport grows', () => {
+    const shelf = asNodeId('shelf');
+    const store = scene('strip', { axis: 'x' }, shelf);
+    store.setHints(Z, { preferredSize: { w: 200, h: 80 }, minSize: { w: 200, h: 0 } });
+    const ancestor = hostOn(store, shelf);
+    ancestor.setViewport({ w: 100, h: 100 });
+    const host = hostOn(store);
+    host.setPreview({ insertId: P, insertIndex: 1, cursor });
+    const refused = host.layout();
+    expect(refused.isPreview).toBe(false);
+    expect(host.layout()).toBe(refused);
+    ancestor.setViewport({ w: 300, h: 100 });
+    expect(host.layout().isPreview).toBe(true);
+    host.destroy();
+    ancestor.destroy();
   });
 
   it('falls back alike on the host and through runStrategyForContainer', () => {

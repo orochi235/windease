@@ -86,6 +86,71 @@ describe('ContainerHost with a collapse policy', () => {
     expect(host.layout().placements.get(SIDE)?.w).toBe(70);
     host.destroy();
   });
+  it('retries a rejected split when a projected pane collapses', () => {
+    const wrapperId = asNodeId('split-preview');
+    const { store, host } = scene(({ id, parentId, drag }) =>
+      id === SIDE && parentId === wrapperId && drag?.accepts(id) ? { extent: 20 } : null,
+    );
+    store.moveNode(TOOL, MAIN);
+    for (const id of [SIDE, DOC]) store.setHints(id, { preferredSize: { w: 100, h: 70 } });
+    host.setViewport({ w: 300, h: 100 });
+    host.setPreview({
+      insertId: DOC,
+      cursor: { x: 0, y: 0 },
+      split: {
+        ontoId: SIDE,
+        wrapperId,
+        edge: 'end',
+        axis: 'y',
+        config: { overflowMode: 'unplaced' },
+      },
+    });
+    const refused = host.layout();
+    expect(refused.isPreview).toBe(false);
+    host.setDrag(dragging(false));
+    expect(host.layout()).toBe(refused);
+    host.setDrag(dragging(true));
+    expect(host.layout().isPreview).toBe(true);
+    host.destroy();
+  });
+
+  it('checks preview seams against the live row after a collapse answer changes', () => {
+    let collapsed = false;
+    const { store, host: original } = scene(({ id }) =>
+      id === SIDE && collapsed ? { extent: 20 } : null,
+    );
+    store.moveNode(TOOL, MAIN);
+    original.destroy();
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'strip', config: {} } }));
+    store.moveNode(DOC, other);
+    const strategy: typeof stripStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input);
+        result.affordances = [
+          {
+            id: 'seam',
+            kind: 'resize',
+            rect: { x: 20, y: 0, w: 4, h: 100, z: 0 },
+            affects: input.items.find(({ id }) => id === SIDE)?.collapse ? [MAIN] : [SIDE, MAIN],
+          },
+        ];
+        return result;
+      },
+    };
+    const host = new ContainerHost(store, ROOT, new Map([['strip', strategy as never]]));
+    host.setViewport({ w: 400, h: 100 });
+    const drag = dragging(true);
+    host.setDrag(drag);
+    host.setPreview({ insertId: DOC, insertIndex: 2, cursor: { x: 10, y: 10 } });
+    expect(host.layout().affordances.map(({ affects }) => affects)).toEqual([[SIDE, MAIN]]);
+    collapsed = true;
+    host.setDrag(drag);
+    expect(host.layout().affordances.map(({ affects }) => affects)).toEqual([[MAIN]]);
+    host.destroy();
+  });
+
   it('reattaches without the destroyed binding’s preview or drag', () => {
     const { store, host } = scene(collapse({ to: 24, dragTo: 140 }));
     store.moveNode(TOOL, MAIN);

@@ -212,6 +212,14 @@ export function observeNatural(
   if (owns() && previousRelease) writeNatural(s, key, null);
   if (!owns()) return () => {};
   if (chrome) {
+    const style = chrome !== el ? (el as HTMLElement).style : undefined;
+    const prior =
+      style &&
+      [CHROME_WIDTH, CHROME_HEIGHT].map((name) => ({
+        name,
+        value: style.getPropertyValue(name),
+        priority: style.getPropertyPriority(name),
+      }));
     if (chrome !== el) writeChrome(el, chrome);
     const reportChrome = () => {
       if (!owns()) return;
@@ -236,6 +244,12 @@ export function observeNatural(
       borderResize.disconnect();
       contentResize?.disconnect();
       mutation?.disconnect();
+      if (style && dom.naturalTargets.get(el) === owner) {
+        for (const { name, value, priority } of prior!) {
+          if (value) style.setProperty(name, value, priority);
+          else style.removeProperty(name);
+        }
+      }
     };
   }
   if (options?.width === 'max-content') {
@@ -263,8 +277,8 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
   const win = el.ownerDocument.defaultView;
   const fonts = el.ownerDocument.fonts;
   let active = true;
-  let roots = new Set<ShadowRoot>();
-  const events = ['load', 'input', 'change'] as const;
+  let targets = new Set<Node>();
+  const events = ['load', 'input', 'change', 'slotchange'] as const;
   const refresh = () => {
     if (!active) return;
     refreshTargets();
@@ -320,32 +334,38 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
   };
   const refreshTargets = () => {
     ancestry.refresh();
-    const found = new Set<ShadowRoot>();
+    const found = new Set<Node>();
+    const enter = (target: Node) => {
+      if (found.has(target) || target === el) return;
+      found.add(target);
+      if (target.nodeType === 1 || target.nodeType === 11) visit(target as Element | ShadowRoot);
+    };
     const visit = (root: Element | ShadowRoot) => {
-      const enter = (host: Element) => {
-        if (!host.shadowRoot) return;
-        found.add(host.shadowRoot);
-        visit(host.shadowRoot);
+      const inspect = (element: Element) => {
+        if (element.shadowRoot) enter(element.shadowRoot);
+        if (element.localName === 'slot' && 'assignedNodes' in element) {
+          for (const assigned of (element as HTMLSlotElement).assignedNodes()) enter(assigned);
+        }
       };
-      if (root.nodeType === 1) enter(root as Element);
-      for (const host of root.querySelectorAll('*')) enter(host);
+      if (root.nodeType === 1) inspect(root as Element);
+      for (const element of root.querySelectorAll('*')) inspect(element);
     };
     visit(el);
     let removed = false;
-    for (const root of roots) {
-      if (found.has(root)) continue;
+    for (const target of targets) {
+      if (found.has(target)) continue;
       removed = true;
-      listen(root, false);
+      listen(target, false);
     }
     if (removed) {
       content?.disconnect();
       observeContent(el);
     }
-    for (const root of found) {
-      if (!roots.has(root)) listen(root, true);
-      if (removed || !roots.has(root)) observeContent(root);
+    for (const target of found) {
+      if (!targets.has(target)) listen(target, true);
+      if (removed || !targets.has(target)) observeContent(target);
     }
-    roots = found;
+    targets = found;
   };
   observeContent(el);
   refreshTargets();
@@ -366,8 +386,8 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
       fonts?.removeEventListener('loadingdone', refresh);
       fonts?.removeEventListener('loadingerror', refresh);
       listen(el, false);
-      for (const root of roots) listen(root, false);
-      roots.clear();
+      for (const target of targets) listen(target, false);
+      targets.clear();
     },
   };
 }
@@ -379,16 +399,23 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const read = () => setScroll(s, scrollOffset(el), scrollClip(el));
   const sample = () => sampleScroll(s, dom);
   dom.readScroll = read;
-  el.addEventListener('scroll', sample, { passive: true });
+  const doc = el.ownerDocument;
+  const page = doc?.scrollingElement === el;
+  const scrollTarget = page ? doc : el;
+  scrollTarget.addEventListener('scroll', sample, { passive: true });
   const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(sample);
   resizes?.observe(el);
+  // Padding can change the clip while either sizing box stays fixed.
+  const borderResizes =
+    !page && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sample) : undefined;
+  borderResizes?.observe(el, { box: 'border-box' });
   // The page's scroller shows the window, whose height its own box doesn't follow.
-  const doc = el.ownerDocument;
-  const win = doc?.scrollingElement === el ? doc.defaultView : null;
+  const win = page ? doc.defaultView : null;
   win?.addEventListener('resize', sample);
   const off = () => {
-    el.removeEventListener('scroll', sample);
+    scrollTarget.removeEventListener('scroll', sample);
     resizes?.disconnect();
+    borderResizes?.disconnect();
     win?.removeEventListener('resize', sample);
     if (dom.scrollTeardown !== off) return;
     dom.scrollTeardown = null;
