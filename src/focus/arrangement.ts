@@ -8,7 +8,7 @@ import {
   innerOptions as pageInnerOptions,
   pageInnerStrategy,
 } from '../layout/page.js';
-import { layoutRow, nodeToLayoutItem } from '../layout-node-adapter.js';
+import { layoutRow, nodeToLayoutItem, UNHOSTED } from '../layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategyHooks, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
@@ -122,7 +122,12 @@ export function raiseModeFor(
 export function effectiveStack(
   view: StoreView,
   node: Node,
-  ...options: [config?: unknown, previewStrategy?: object, host?: AttachedHost]
+  ...options: [
+    config?: unknown,
+    previewStrategy?: object,
+    host?: AttachedHost | null,
+    trackSource?: boolean,
+  ]
 ) {
   const arrangement = arrangementOf(view, node, ...options);
   return arrangement?.arranges === 'stack' ? arrangement : undefined;
@@ -145,13 +150,21 @@ export function stackIncludes(view: StoreView, parent: Node, child: Node): boole
 export function arrangementOf(
   view: StoreView,
   node: Node,
-  ...configAndStrategy: [config?: unknown, previewStrategy?: object, host?: AttachedHost]
+  ...configAndStrategy: [
+    config?: unknown,
+    previewStrategy?: object,
+    host?: AttachedHost | null,
+    trackSource?: boolean,
+  ]
 ) {
-  const [config, previewStrategy, host] = configAndStrategy;
+  const [config, previewStrategy, host, trackSource] = configAndStrategy;
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
-  const layout = focusLayoutInputs(view.store, node, undefined, host);
-  const { includeChild, noted, strategy: drawnStrategy } = layout;
+  const layout =
+    host === null
+      ? undefined
+      : focusLayoutInputs(view.store, node, undefined, host, undefined, trackSource);
+  const { includeChild, noted, strategy: drawnStrategy } = layout ?? {};
   const stored = view.getContainerState(node.id);
   const outerStrategy = previewStrategy ?? drawnStrategy;
   let strategy: object | undefined = outerStrategy;
@@ -215,7 +228,7 @@ export function arrangementOf(
     filters.reduce((result, filter) => filter(result), candidates);
   /** Whether the named view hands this child to its layout, or any view does where none is named. */
   const admits = (child: Node): boolean =>
-    host ? includeChild?.(child) !== false : reachesLayout(view.store, node, child);
+    host !== undefined ? includeChild?.(child) !== false : reachesLayout(view.store, node, child);
   /** Whether the arrangement tiles this child, whatever the host filters out. */
   const tiles = (child: Node): boolean => {
     if (!pageScoped) return items([nodeToLayoutItem(child)]).length > 0;
@@ -274,7 +287,7 @@ export function arrangementOf(
       if (next === drawnState) return stored;
       const initialize = (outerStrategy as Partial<LayoutStrategyHooks> | undefined)?.initialState;
       if (drawnState !== undefined || !initialize) return next;
-      const { items } = layoutRow(view, node.id, layout);
+      const { items } = layoutRow(view, node.id, layout ?? UNHOSTED);
       return select(0, initialize.call(outerStrategy, items, outer));
     },
     writesActiveId(patch: unknown): boolean {
