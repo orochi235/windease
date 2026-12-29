@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keyboard moves dock floating panes into tear-enabled stacks and select the arriving tab when it carries focus.
+
 - Tear-only containers refuse arrivals redirected from another container’s tear.
 
 - A failing drop-target element reader no longer prevents registration from returning its disposer.

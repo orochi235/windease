@@ -14,7 +14,7 @@ import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
 import type { DropPlan } from '../commit/plan.js';
 import { effectiveTarget } from '../targets.js';
-import { dropStrategyAt, isWithin } from '../tree.js';
+import { dockingFromFor, dropStrategyAt, isWithin } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, promotedMeasurement, targetOpen } from './site.js';
 
@@ -242,7 +242,14 @@ export function settledSlot(
 
 /** The insert a keyboard move of `source` to `index` in `parent` makes. A pane carrying focus
  *  is selected in the stack it joins, so focus stays on a pane that shows. */
-export function movePlan(store: Store, source: NodeId, parent: NodeId, index: number): DropPlan {
+export function movePlan(
+  world: PolicyWorld,
+  source: NodeId,
+  parent: NodeId,
+  index: number,
+): DropPlan {
+  const { store } = world;
+  const dock = dockingFromFor({ ...world, newStackConfig: undefined }, source, parent);
   const { focusedId } = store.truth;
   const withinParent = store.truth.getNode(source)?.membership?.parentId === parent;
   return {
@@ -251,6 +258,7 @@ export function movePlan(store: Store, source: NodeId, parent: NodeId, index: nu
     targetId: parent,
     index,
     clearCell: withinParent,
+    ...(dock ? { dock } : {}),
     select:
       !withinParent &&
       focusedId !== null &&
@@ -276,7 +284,7 @@ export function checkReparentPolicy(
   const outcome = runTrial(store, () =>
     applyDrop(
       { ...world, newStackConfig: undefined },
-      movePlan(store, source, parent, at),
+      movePlan(world, source, parent, at),
       reparentChecks(world, source, parent, acceptPolicyFor),
     ),
   );
