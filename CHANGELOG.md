@@ -18,6 +18,10 @@ section below.
 
 - Flattened Blender splits preserve measured editor sizes and surrounding seams after merges.
 
+- Blender splits settle when editors move to another container.
+
+- Promoted Blender splits preserve their own zoom until it is cleared.
+
 - Declared preset focus checks use the starting state of zones with arrange locks.
 
 - Desktop preset tabs expose their full titles on hover when their labels are clipped.
