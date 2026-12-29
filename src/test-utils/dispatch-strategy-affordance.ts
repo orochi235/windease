@@ -34,6 +34,9 @@ function dispatch<TState, TMeta>(
       affectsResizeLocked(realStore, context.affordance.affects))
   )
     return;
+  const state =
+    context.state === undefined ? strategy.initialState?.(items, options) : context.state;
+  const resolved = { ...context, state };
   if (realStore) {
     const parent = () => realStore.truth.getNode(parentId);
     const isInstalled = captureContainerStrategy(realStore, parentId);
@@ -45,13 +48,11 @@ function dispatch<TState, TMeta>(
       items,
       container,
       options,
-      state: (context.state === undefined
-        ? strategy.initialState?.(items, options)
-        : context.state) as TState,
+      state: state as TState,
       ...(hidden ? { hidden } : {}),
       ...(context.event.layoutPointer ? { pointer: context.event.layoutPointer } : {}),
     });
-    const proposals = strategy.dispatchAffordance?.(context) ?? [];
+    const proposals = strategy.dispatchAffordance?.(resolved) ?? [];
     if (!isRunning()) return;
     // The hook's own config write is part of the dispatch; a later one supersedes it.
     const config = parent()?.container?.config;
@@ -67,7 +68,7 @@ function dispatch<TState, TMeta>(
   }
 
   // Layout tests can supply a spy that only records placement writes.
-  const proposals: AtomicPlacementProposals = strategy.dispatchAffordance?.(context) ?? [];
+  const proposals: AtomicPlacementProposals = strategy.dispatchAffordance?.(resolved) ?? [];
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
