@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GeometrySource } from '../index.js';
+import type { GeometrySource, PlacedRect } from '../index.js';
 import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { Container } from './Container.js';

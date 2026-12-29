@@ -12,7 +12,10 @@ afterEach(cleanup);
 
 function mockOpenPopover(this: HTMLElement) {
   const matches = HTMLElement.prototype.matches;
-  this.matches = (selector) => selector === ':popover-open' || matches.call(this, selector);
+  Object.defineProperty(this, 'matches', {
+    configurable: true,
+    value: (selector: string) => selector === ':popover-open' || matches.call(this, selector),
+  });
 }
 
 function TgtBox({ nodeId, acceptPolicy }: { nodeId: string; acceptPolicy?: () => boolean }) {
