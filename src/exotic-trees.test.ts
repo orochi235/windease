@@ -39,7 +39,10 @@ import {
   TREE_STRATEGIES,
 } from './nuts/tree-scenarios/index.js';
 import { deserialize, serialize } from './snapshot/index.js';
+import { setActiveChild } from './store/container.js';
+import { coreOf } from './store/core.js';
 import { Store } from './store/index.js';
+import { mutate } from './store/transaction.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import * as tracing from './trace.js';
 
@@ -150,6 +153,23 @@ function dragSeam(
 }
 
 describe('i3 / sway trees', () => {
+  it.each(['tabbed', 'stacked'] as const)(
+    'returns to the most recently selected %s window',
+    (layout) => {
+      const preset = fromI3Layout(
+        { layout, nodes: [{ name: 'first' }, { name: 'second' }, { name: 'third' }] },
+        TEST_PRESET,
+      );
+      const store = presetToStore(preset);
+      const core = coreOf(store);
+      for (const tab of ['first', 'second', 'third']) {
+        mutate(core, () => setActiveChild(core, id(preset.mechanics.id), id(tab)));
+      }
+      store.unregisterNode(id('third'));
+      expect(laidOut(preset, store).rects.has('second')).toBe(true);
+    },
+  );
+
   it.each([
     [[{ title: '^Build log$' }], 'Build log'],
     [[{ title: '^Title$' }, { class: '^Later$' }], 'Later'],
@@ -178,6 +198,7 @@ describe('i3 / sway trees', () => {
       tabs: 'stacked',
       tabSize: 20,
       show: 'dropped',
+      fallback: 'recent',
       reorder: 'handle',
     });
   });

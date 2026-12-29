@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Imported i3 tabbed and stacked groups return to the most recently selected surviving window when the active window closes.
+
 - Unnamed i3 windows use saved class, title, or instance matchers for labels and preserve escaped punctuation.
 
 - The i3 importer documents that zero percentages are treated as unset.

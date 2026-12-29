@@ -122,11 +122,12 @@ export function fromI3Layout(
         config: { axis: layout === 'splith' ? 'x' : 'y', fill: true },
       };
     }
-    // i3 focuses new arrivals and uses one title bar per window in stacked mode.
+    // i3 focuses new arrivals and returns to the most recently selected surviving tab.
+    const selection = { show: 'dropped', fallback: 'recent' };
     const config =
       layout === 'tabbed'
-        ? { headerSize: I3_TITLE_BAR, show: 'dropped' }
-        : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
+        ? { headerSize: I3_TITLE_BAR, ...selection }
+        : { tabs: 'stacked', tabSize: I3_TITLE_BAR, ...selection };
     return {
       id,
       kind,
