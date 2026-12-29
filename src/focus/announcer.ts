@@ -1,5 +1,7 @@
+import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, withGeometry } from '../showing.js';
+import { watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
   departedNameOf,
   focusBeforeReorder,
@@ -42,13 +44,13 @@ function shownBranch(
   geometry: GeometrySource | undefined,
   undrawn: UndrawnChanges,
 ): boolean {
-  const navigation = geometry && { drag: geometry.activeDrag?.() };
-  if (!isShownInAncestors(store.truth, id, navigation && { navigation })) return false;
+  const navigation = { drag: geometry?.activeDrag?.() };
+  if (!isShownInAncestors(store.truth, id, { navigation })) return false;
   if (!geometry) return true;
   const query = {
     view: store.truth,
     geometry: undrawnGeometry(store, geometry, undrawn),
-    drag: navigation?.drag,
+    drag: navigation.drag,
   };
   return store.truth
     .getAncestors(id)
@@ -98,12 +100,23 @@ export function bindAnnouncer(
     expiring = false;
     if (moved.size === 0) clearUndrawnChanges(undrawn);
   };
-  const noteChange = <T>(changes: Map<NodeId, T>, id: NodeId, from: T) => {
-    if (changes.has(id)) return;
-    changes.set(id, from);
+  const scheduleExpiry = () => {
     if (!expiring) queueMicrotask(expire);
     expiring = true;
   };
+  const noteChange = <T>(changes: Map<NodeId, T>, id: NodeId, from: T) => {
+    if (changes.has(id)) return;
+    changes.set(id, from);
+    scheduleExpiry();
+  };
+  const offHistory =
+    geometry &&
+    watchCommittedHistory(store, (records, states) => {
+      for (const [id, node] of records) noteChange(undrawn.records, id, node);
+      for (const [machine, state] of states) {
+        if (!undrawn.lifecycle.has(machine)) undrawn.lifecycle.set(machine, state);
+      }
+    });
   const moved = new Map<
     NodeId,
     {
@@ -133,10 +146,21 @@ export function bindAnnouncer(
     for (const [id, placement] of before)
       noteArrangement(undrawn.placements, transactionChanges?.placements, id, placement);
   };
-  const offStrategy = store.events.on('container.strategyChanged', ({ id, from }) => {
-    const node = store.truth.getNode(id);
-    // Kept now, before a renderer draws the new strategy over it.
-    const layout = node && retiredLayout(store, node, from);
+  const retired = new WeakMap<
+    StoreEvents['container.strategyChanged'],
+    NonNullable<ReturnType<typeof retiredLayout>>
+  >();
+  const offChanges = watchStoreChanges(store, {
+    changed(change) {
+      if (change.name !== 'container.strategyChanged') return;
+      const node = store.truth.getNode(change.payload.id);
+      const layout = node && retiredLayout(store, node, change.payload.from);
+      if (layout) retired.set(change.payload, layout);
+    },
+  });
+  const offStrategy = store.events.on('container.strategyChanged', (event) => {
+    const { id, from } = event;
+    const layout = retired.get(event);
     noteArrangement(undrawn.strategies, transactionChanges?.strategies, id, { id: from, layout });
   });
   const offConfig = store.events.on('container.configChanged', ({ id, from }) =>
@@ -164,8 +188,13 @@ export function bindAnnouncer(
 
   let queued = false;
   const offMoved = store.events.on('node.moved', (event) => {
-    if (!bound || store.truth.focusedId === null) return;
+    if (!bound) return;
     const { id, fromParentId, toParentId } = event;
+    undrawn.arrivals.set(id, toParentId);
+    scheduleExpiry();
+    const before = moveOriginOf(event);
+    notePlacements(before?.placements);
+    if (store.truth.focusedId === null) return;
     if (!queued) {
       queued = true;
       queueMicrotask(() => {
@@ -213,34 +242,48 @@ export function bindAnnouncer(
         }
       });
     }
-    undrawn.arrivals.set(id, toParentId);
-    const before = moveOriginOf(event);
-    notePlacements(before?.placements);
     if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
     const lifecycle = store.truth.getNode(id)?.lifecycle;
-    if (lifecycle)
+    if (lifecycle) {
+      const reorder = fromParentId === null ? undefined : reorders?.get(fromParentId);
+      const earlier =
+        reorder && matchesReorder(store.truth.getNode(id), reorder)
+          ? previousOrderOfReorder(reorder)
+          : undefined;
       moved.set(id, {
         parent: fromParentId,
         lifecycle,
-        before,
+        before: earlier ? { ...before, order: earlier } : before,
       });
+    }
   });
 
-  // A bulk reorder describes the same previous order in several sibling events.
-  const announcedOrders = new WeakSet<readonly NodeId[]>();
+  // Each replacement order is judged once for the pane it describes.
+  const judgedOrders = new WeakMap<readonly NodeId[], object>();
   type Reordered = StoreEvents['node.reordered'];
   /** The first reorder of each container in the open transaction. */
   let reorders: Map<NodeId, Reordered> | undefined;
+  const matchesReorder = (node: Node | undefined, event: Reordered): node is Node => {
+    const before = focusBeforeReorder(event);
+    return (
+      !!node &&
+      before?.id === node.id &&
+      machineIdentity(before.lifecycle) === machineIdentity(node.lifecycle)
+    );
+  };
   const announceReorder = (event: Reordered, changes?: ArrangementChanges) => {
     const { parentId } = event;
     if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
-    const id = parent?.container?.childOrder.find((child) => isFocusInside(store, child));
-    if (!parent || id === undefined || id !== focusBeforeReorder(event)) return;
+    const finalOrder = parent?.container?.childOrder;
+    const id = finalOrder?.find((child) => isFocusInside(store, child));
+    const node = id === undefined ? undefined : store.truth.getNode(id);
+    if (!parent || !finalOrder || !matchesReorder(node, event)) return;
+    const identity = machineIdentity(node.lifecycle);
     const previous = previousOrderOfReorder(event);
-    if (previous ? announcedOrders.has(previous) : event.id !== id) return;
+    if (judgedOrders.get(finalOrder) === identity || (!previous && event.id !== node.id)) return;
     // The announcement waiting on its move gives the position it settles at.
-    if (moved.has(id)) return;
+    if (moved.has(node.id)) return;
 
     const before = changes && previousArrangement(parent, changes);
     const placements = previousPlacementsOfReorder(event);
@@ -254,10 +297,11 @@ export function bindAnnouncer(
       geometry,
       before?.parent,
     );
-    const index = order.indexOf(id);
-    if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(id) === index)) return;
-    if (previous) announcedOrders.add(previous);
-    say(`${accessibleName(store.truth, id)} moved to ${describePosition(order, id)}`);
+    judgedOrders.set(finalOrder, identity);
+    const index = order.indexOf(node.id);
+    if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(node.id) === index))
+      return;
+    say(`${accessibleName(store.truth, node.id)} moved to ${describePosition(order, node.id)}`);
   };
   const offReorderBegin = store.events.on('transaction.begin', () => {
     reorders = new Map();
@@ -285,10 +329,12 @@ export function bindAnnouncer(
     }
     if (reorders.has(parentId)) return;
     const focus = focusBeforeReorder(event);
+    const node = focus && store.truth.getNode(focus.id);
     if (
-      focus !== null &&
-      store.truth.getNode(focus)?.membership?.parentId === parentId &&
-      isFocusInside(store, focus)
+      node &&
+      matchesReorder(node, event) &&
+      node.membership?.parentId === parentId &&
+      isFocusInside(store, node.id)
     )
       reorders.set(parentId, event);
   });
@@ -301,6 +347,8 @@ export function bindAnnouncer(
     offReorderEnd();
     offTransition();
     offStrategy();
+    offChanges();
+    offHistory?.();
     offConfig();
     offState();
     offPlacement();

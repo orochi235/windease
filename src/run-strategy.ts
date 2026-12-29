@@ -76,23 +76,30 @@ export function runStrategyForContainer<TState>(
   }
   // Note only a layout drawn from the resting tree, which a preview that falls
   // back draws too. The layout itself reads the note, and one that throws drew nothing.
-  const unnote =
+  const note =
     parent?.container &&
     live?.container?.strategyId === parent.container.strategyId &&
     machineIdentity(live.lifecycle) === machineIdentity(parent.lifecycle)
-      ? noteHeadlessStrategy(store, live, erased, {
-          viewport,
-          state,
-          storedState: parent.container.state,
-          natural,
-          includeChild: filter,
-          pointer,
-          drag,
-          registry,
-        })
+      ? noteHeadlessStrategy(
+          store,
+          live,
+          erased,
+          {
+            viewport,
+            state,
+            storedState: parent.container.state,
+            natural,
+            includeChild: filter,
+            pointer,
+            drag,
+            registry,
+          },
+          'after-draw',
+        )
       : undefined;
+  let result: LayoutResult<NodeId, unknown>;
   try {
-    return runStrategyWithOptions(
+    result = runStrategyWithOptions(
       tree,
       parentId,
       viewport,
@@ -102,7 +109,9 @@ export function runStrategyForContainer<TState>(
       { natural, drag, includeChild: filter, pointer, registry },
     );
   } catch (error) {
-    unnote?.();
+    note?.restore();
     throw error;
   }
+  note?.publish();
+  return result;
 }

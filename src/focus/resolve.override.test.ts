@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { resolveNavigation } from './resolve.js';
@@ -283,4 +285,23 @@ it('skips strategy and geometry navigation from a pane its host leaves out', () 
   expect(resolveNavigation({ store, geometry, intent: 'right', from: id('a') })).toBeNull();
   expect(navigate).not.toHaveBeenCalled();
   host.destroy();
+});
+
+it('honors strategy navigation to a pane the layout places before geometry arrives', () => {
+  const { store, geometry } = scene(() => 'b');
+  store.updateContainerConfig(id('z'), { fill: true });
+  const strategy = { ...stripStrategy, navigate: () => 'b' };
+  const strategies = new Map([['custom', strategy as LayoutStrategy]]);
+  runStrategyForContainer(store, id('z'), { w: 400, h: 100 }, strategy, undefined);
+  const input = { store, from: id('a'), intent: 'right', strategies } as const;
+  const partial: GeometrySource = {
+    rectOf: (child) => (child === id('b') ? null : geometry.rectOf(child)),
+  };
+  expect(resolveNavigation({ ...input, geometry: partial })).toBe(id('b'));
+  expect(
+    resolveNavigation({
+      ...input,
+      geometry: { ...partial, isPlaced: (child) => child !== id('b') },
+    }),
+  ).toBeNull();
 });

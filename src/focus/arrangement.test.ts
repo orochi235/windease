@@ -212,7 +212,9 @@ it.each([
   [warp(stripStrategy, [tilt()]), false],
 ] as const)('reads icon ranking through shared wrappers (%s)', (inner, ranked) => {
   const { store, host } = hosted(desktopStrategy<unknown>(inner), { minimize: 'icon' }, {});
-  expect(desktopArrangement(store.truth, store.truth.getNode(ROOT)!)?.ranksIcons).toBe(ranked);
+  expect(Boolean(desktopArrangement(store.truth, store.truth.getNode(ROOT)!)?.iconRanking)).toBe(
+    ranked,
+  );
   host.destroy();
 });
 

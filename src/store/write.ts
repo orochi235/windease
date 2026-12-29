@@ -21,6 +21,7 @@ interface Entry {
   key: unknown;
   /** The record a node write replaced. */
   prior: Node | undefined;
+  /** The state a machine write replaced. */
   machineState: string | undefined;
   /** Where this key was noted before, for when this entry is undone. */
   earlier: number | undefined;
@@ -97,6 +98,12 @@ export class Journal {
       at = entry.earlier;
     }
     return state;
+  }
+
+  /** Machine states held before the journal's writes, including retired machines. */
+  *previousStates(): Iterable<readonly [object, string]> {
+    for (const { group, key, machineState } of this.#entries)
+      if (group === MACHINES) yield [key as object, machineState as string];
   }
 
   mark(): number {

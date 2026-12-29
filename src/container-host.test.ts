@@ -7,6 +7,7 @@ import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 import { runTrial } from './store/trial.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -1255,5 +1256,56 @@ it.each([1, 2])('refreshes projected admissions %i levels down on unrelated writ
   store.setMeta(toggle, { title: 'wide' });
   expect(width()).toBe(80);
   nested.destroy();
+  outer.destroy();
+});
+
+it('refreshes the enclosing limits after the last nested host detaches', () => {
+  const { store, registry, inner, outer, width } = nestedLimitHosts(() => ({ min: { w: 30 } }), 1);
+  const nested = registry.get('limited')!;
+  const innerHost = new ContainerHost(
+    store,
+    inner,
+    new Map([['limited', { ...nested, limits: () => ({ min: { w: 120 } }) }]]),
+  );
+  expect(width()).toBe(120);
+  innerHost.destroy();
+  expect(width()).toBe(30);
+  outer.destroy();
+});
+
+it('refreshes headless child limits after successful draws and rollbacks', () => {
+  const { store, registry, inner, pane, other, outer, width } = nestedLimitHosts(
+    ({ items }) => ({
+      min: { w: Math.max(0, ...items.map(({ hints }) => hints?.minSize?.w ?? 0)) },
+    }),
+    1,
+  );
+  store.setHints(pane, { minSize: { w: 80, h: 0 } });
+  store.setHints(other, { minSize: { w: 40, h: 0 } });
+  const draw = (selected: typeof pane) =>
+    runStrategyForContainer(
+      store,
+      inner,
+      { w: 120, h: 100 },
+      registry.get('limited')!,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (node) => node.id === selected,
+    );
+  draw(pane);
+  expect(width()).toBe(80);
+  draw(other);
+  expect(width()).toBe(40);
+  expect(() =>
+    store.transact(() => {
+      draw(pane);
+      expect(width()).toBe(80);
+      throw new Error('revert draw');
+    }),
+  ).toThrow('revert draw');
+  expect(width()).toBe(40);
   outer.destroy();
 });

@@ -1,6 +1,9 @@
 import type { TypedEmitter } from '../events.js';
+import type { Node, NodeId } from '../node.js';
+import { trace } from '../trace.js';
 import type { StoreEvents } from './events.js';
 import type { Store } from './store.js';
+import type { Journal } from './write.js';
 
 /** One write, named and described as the event that reports it. */
 export type StoreChange = {
@@ -17,9 +20,31 @@ export interface ChangeHandler {
   undone?(): void;
 }
 
+type CommittedHistory = (
+  records: Iterable<readonly [NodeId, Node | undefined]>,
+  states: Iterable<readonly [object, string]>,
+) => void;
+
 /** Calls each handler still watching, logging a throw so the change stands. */
 export class ChangeChannel {
   readonly #handlers = new Map<ChangeHandler, object>();
+
+  readonly #history = new Set<CommittedHistory>();
+
+  watchHistory(remember: CommittedHistory): () => void {
+    this.#history.add(remember);
+    return () => this.#history.delete(remember);
+  }
+
+  committed(journal: Journal, nodes: ReadonlyMap<NodeId, Node>): void {
+    for (const remember of this.#history) {
+      try {
+        remember(journal.replaced(nodes, 0), journal.previousStates());
+      } catch (error) {
+        trace('store', `committed history observer threw: ${error}`);
+      }
+    }
+  }
 
   watch(handler: ChangeHandler): () => void {
     const registration = {};
@@ -75,4 +100,11 @@ export function watchStoreChanges(store: Store, handler: ChangeHandler): () => v
   const channel = channels.get(store.events);
   if (!channel) throw new TypeError('Expected a Store event emitter');
   return channel.watch(handler);
+}
+
+/** Keep the first records of a successful write, before its events are delivered. */
+export function watchCommittedHistory(store: Store, remember: CommittedHistory): () => void {
+  const channel = channels.get(store.events);
+  if (!channel) throw new TypeError('Expected a Store event emitter');
+  return channel.watchHistory(remember);
 }

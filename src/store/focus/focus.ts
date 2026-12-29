@@ -121,7 +121,14 @@ function rankingFor(
   if (parent.hints?.render === 'flow') return { desktop: undefined };
   const desktop = desktopArrangement(c.store.truth, parent);
   const child = c.nodes.get(id);
-  return desktop && child && desktop.holds(child) ? { desktop } : undefined;
+  if (!desktop || !child || !desktop.holds(child)) return undefined;
+  if (
+    desktop.iconRanking &&
+    isIcon(child.membership?.placement, desktop.options) &&
+    !desktop.iconRanking.holds(child)
+  )
+    return undefined;
+  return { desktop };
 }
 
 /** The rank that paints `id` above every sibling in `order`; null when it
@@ -164,7 +171,7 @@ function raisedRank(
     desktop &&
     (context?.includeChild?.(source) === false ||
       (sourceIcon && !shaded
-        ? !desktop.ranksIcons || source.membership?.placement.icon === true
+        ? !desktop.iconRanking?.holds(source) || source.membership?.placement.icon === true
         : !itemSize(asItem(source))))
   )
     return null;
@@ -179,6 +186,7 @@ function raisedRank(
           desktop.holds(node) &&
           (node.membership?.placement.layer === 'top') === layer &&
           icon(node) === sourceIcon &&
+          (!sourceIcon || shaded || desktop.iconRanking?.holds(node)) &&
           // A hidden one can come back as either.
           (!shades || node.lifecycle.state !== 'visible' || shades.has(child) === shaded) &&
           (sourcePage === undefined || assignedPage(asItem(node)) === sourcePage) &&

@@ -10,9 +10,13 @@ import { asNodeId, type NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
-import { navigableLeaves } from './navigable.js';
+import { hasReachableRect, navigableLeaves } from './navigable.js';
 import { resolveNavigation } from './resolve.js';
-import { hasCurrentFocusLayout, noteHeadlessStrategy } from './strategy-visibility.js';
+import {
+  hasCurrentFocusLayout,
+  notedNaturalSizes,
+  noteHeadlessStrategy,
+} from './strategy-visibility.js';
 import { chooseSuccessor } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -737,7 +741,16 @@ it('enters a pane a headless layout opened for its drag, until it lays out witho
     return { rectOf: (pane: NodeId) => placements.get(pane) ?? null };
   };
   const ids = [id('search')];
-  const opened = draw({ ids, accepts: (target) => target === tray });
+  class Drag implements CollapseDrag {
+    constructor(
+      readonly ids: NodeId[],
+      readonly target: NodeId,
+    ) {}
+    accepts(target: NodeId) {
+      return this.target === target;
+    }
+  }
+  const opened = draw(new Drag(ids, tray));
   // The note keeps the drag it was drawn with, not the caller's live list.
   ids.length = 0;
   expect(opened.rectOf(tray)?.w).toBe(80);
@@ -835,4 +848,58 @@ it('leaves a viewport-dependent grid the store registers to geometry', () => {
   store.setStrategy(id('z'), 'grid');
   store.updateContainerConfig(id('z'), { cell: { w: 80 } });
   expect(hasCurrentFocusLayout(store, store.truth.getNode(id('z'))!)).toBe(false);
+});
+
+it('rejects a measured leaf inside a subpixel ancestor', () => {
+  const store = row(['group', 'outside']);
+  store.ensureContainer(id('group'), 'strip', {});
+  store.registerNode(createNode({ id: id('leaf'), parentId: id('group'), focus: true }));
+  store.showNode(id('leaf'));
+  const geometry = rects({ group: [0, 0, 0.5, 100], leaf: [0, 0, 100, 100] });
+  expect(hasReachableRect(store, geometry, id('leaf'))).toBe(false);
+  const preview = rects({ group: [0, 0, 0.5, 100] });
+  expect(hasReachableRect(store, preview, id('leaf'), undefined, 'mounted-wrapper')).toBe(false);
+});
+
+it('can navigate to an open pane whose old rectangle is zero-width', () => {
+  const store = row(['a', 'b']);
+  store.updateContainerConfig(id('z'), { fill: true });
+  runStrategyForContainer(store, id('z'), { w: 400, h: 100 }, stripStrategy, undefined);
+  const geometry = {
+    ...rects({ a: [0, 0, 100, 100], b: [100, 0, 0, 100] }),
+    isCurrent: (child: NodeId) => child !== id('b'),
+  };
+  expect(resolveNavigation({ store, geometry, from: id('a'), intent: 'next' })).toBe(id('b'));
+});
+
+function drawMeasuredContent() {
+  const store = row(['search']);
+  store.setHints(id('search'), { sizing: { w: 'content' } });
+  const size = { w: 40, h: 40 };
+  runStrategyForContainer(
+    store,
+    id('z'),
+    { w: 100, h: 100 },
+    stripStrategy,
+    undefined,
+    undefined,
+    new Map([[id('search'), size]]),
+  );
+  return { store, size };
+}
+
+it('keeps the natural size used by the last draw when a caller updates its measurements', () => {
+  const { store, size } = drawMeasuredContent();
+  size.w = 120;
+  expect(notedNaturalSizes(store, id('z'))?.get(id('search'))).toEqual({ w: 40, h: 40 });
+});
+
+it('keeps the headless natural size when a detached host measures a pane', () => {
+  const { store } = drawMeasuredContent();
+  const detached = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]), {
+    detached: true,
+  });
+  detached.setNaturalSize(id('search'), { w: 120, h: 40 });
+  expect(notedNaturalSizes(store, id('z'))?.get(id('search'))).toEqual({ w: 40, h: 40 });
+  detached.destroy();
 });
