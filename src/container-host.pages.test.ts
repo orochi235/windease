@@ -601,3 +601,21 @@ it.each([false, true])('pools assigned page residents only from drawing hosts (%
   other.destroy();
   h.destroy();
 });
+
+it.each(['single', 'batch'] as const)(
+  'lands an assigned arrival under an arrange lock (%s)',
+  (mode) => {
+    const store = build();
+    store.updateContainerConfig(DESK, { mode: 'assigned' });
+    const h = host(store);
+    h.command({ type: 'next' });
+    store.setLock(DESK, { arrange: true });
+    const arrival = asNodeId('stray');
+    store.patchPlacement(arrival, { page: undefined });
+    if (mode === 'single') store.moveNode(arrival, DESK);
+    else store.moveNodes([arrival], DESK);
+    expect(store.truth.getNode(arrival)?.membership?.placement.page).toBe(1);
+    expect(shown(h)).toContain(arrival);
+    h.destroy();
+  },
+);
