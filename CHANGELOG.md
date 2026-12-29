@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- React drop targets accept callbacks typed with ScreenPoint. See [React drop resolver points](README.md#react-drop-resolver-points).
+
 - Desktop drop bands rotate with their container.
 
 - Visible content inside a hidden boxless pane can receive drops.

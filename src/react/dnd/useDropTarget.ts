@@ -8,7 +8,7 @@ import {
 } from 'react';
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
-import type { DropIntent, NodeId } from '../../index.js';
+import type { NodeId } from '../../index.js';
 import { composedParent, isNativeModal } from '../../view-dom.js';
 import { DragContext } from './DragContext.js';
 
@@ -86,10 +86,10 @@ export interface UseDropTargetOptions {
    *  node. Include children that a strategy withholds from the DOM, such as
    *  those on other pages. Returning undefined leaves `insertIndex` unset
    *  on the drag state (the strategy then falls back to "append"). */
-  getInsertionIndex?: (point: { x: number; y: number }) => number | undefined;
+  getInsertionIndex?: NonNullable<DropTargetOptions['getInsertionIndex']>;
   /** Map a cursor point to what kind of drop it is asking for. Takes
    *  precedence over `getInsertionIndex`. */
-  getDropIntent?: (point: { x: number; y: number }) => DropIntent | undefined;
+  getDropIntent?: NonNullable<DropTargetOptions['getDropIntent']>;
 }
 
 /**
