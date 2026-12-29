@@ -29,12 +29,12 @@ export const I3_TITLE_BAR = 20;
 const statedPercent = ({ percent }: I3Node) =>
   typeof percent === 'number' && percent > 0 ? percent : undefined;
 
-/** Each child's percent, filled in as i3's `con_fix_percent` does. Undefined where none states one. */
-function percents(children: readonly I3Node[]): (number | undefined)[] {
+/** Complete the split as i3's `con_fix_percent` does and return fractions of the whole. */
+function percents(children: readonly I3Node[]): number[] {
   const stated = children.flatMap((child) => statedPercent(child) ?? []);
-  if (stated.length === 0) return children.map(() => undefined);
+  if (stated.length === 0) return children.map(() => 1 / children.length);
   let total = stated.reduce((sum, percent) => sum + percent, 0);
-  return children.map((child) => {
+  const shares = children.map((child) => {
     const percent = statedPercent(child);
     if (percent !== undefined) return percent;
     // i3 counts each share it hands out toward the next one.
@@ -42,6 +42,8 @@ function percents(children: readonly I3Node[]): (number | undefined)[] {
     total += filled;
     return filled;
   });
+  for (let i = 0; i < shares.length; i++) shares[i] = shares[i]! / total;
+  return shares;
 }
 
 /** A display label from the most useful saved window matcher. */
@@ -64,7 +66,7 @@ function swallowLabel(swallows: NonNullable<I3Node['swallows']>): string | undef
 /**
  * Translates an i3 tiled layout into a preset. Floating windows are rejected,
  * and a window saved on its own is placed in a split that fills the output.
- * `percent` becomes `placement.share`
+ * The completed, normalized `percent` becomes `placement.share`
  * on the parent split's axis, a fraction i3 keeps when the output resizes. A
  * moved window carries it into its new parent; in a split on the other axis it
  * reads as no share, as i3 resets it.

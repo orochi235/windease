@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Imported i3 panes carry their effective split fraction when moved to another split on the same axis.
+
 - Dockview imports keep hidden groups and their tabs out of the visible split.
 
 - Dockview imports preserve zero-sized panes and give omitted sizes only the remaining saved extent.

@@ -615,7 +615,7 @@ describe('tree layout inputs', () => {
       'terminal-2-2',
     ]);
     expect(preset.mechanics.children?.slice(0, 2).map(({ placement }) => placement?.share)).toEqual(
-      [{ w: 0.25 }, { w: 0.75 }],
+      [{ w: 1 / 6 }, { w: 0.5 }],
     );
     expect(() => presetToStore(preset)).not.toThrow();
   });
@@ -635,11 +635,43 @@ describe('tree layout inputs', () => {
       TEST_PRESET,
     );
     expect(preset.mechanics.children?.map((node) => node.placement?.share)).toEqual([
+      { w: 0.25 },
+      { w: 0.25 },
       { w: 0.5 },
-      { w: 0.5 },
-      { w: 1 },
     ]);
   });
+
+  it.each([
+    { windows: [{ name: 'a', percent: 0.5 }, { name: 'b' }, { name: 'c' }], share: 0.5 },
+    { windows: [{ name: 'a', percent: 0 }, { name: 'b' }, { name: 'c' }], share: 1 / 3 },
+  ])(
+    'carries the effective i3 fraction when a window moves into another split',
+    ({ windows, share }) => {
+      const preset = fromI3Layout(
+        {
+          layout: 'splitv',
+          nodes: [
+            { nodes: windows },
+            {
+              nodes: [
+                { name: 'd', percent: 0.5 },
+                { name: 'e', percent: 0.5 },
+              ],
+            },
+          ],
+        },
+        TEST_PRESET,
+      );
+      const store = presetToStore(preset);
+      expect(rectOf(laidOut(preset, store).rects, 'c').w).toBeCloseTo(preset.viewport.w * share);
+      store.moveNode(id('c'), id('splith-0-1'));
+      const { rects } = laidOut(preset, store);
+      expect(rectOf(rects, 'c').w).toBeCloseTo((preset.viewport.w * share) / (1 + share));
+      for (const name of ['d', 'e']) {
+        expect(rectOf(rects, name).w).toBeCloseTo((preset.viewport.w * 0.5) / (1 + share));
+      }
+    },
+  );
 
   it('prunes the i3 chat group when its last window closes', () => {
     const store = presetToStore(I3_PRESET);
