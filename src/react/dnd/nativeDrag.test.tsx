@@ -178,6 +178,51 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     act(() => controller.cancel());
   });
 
+  it.each(['move', 'dragOut'] as const)(
+    'updates touch grip availability while publication withholds %s lock changes',
+    (key) => {
+      const store = new Store({ throttle: { notifyMs: 100 } });
+      const id = asNodeId('p');
+      const locked = key === 'move' ? id : Z;
+      store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+      store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+      store.showNode(id);
+      store.setLock(locked, { [key]: true });
+      store.flushNow();
+      let controller!: ReturnType<typeof useDragController>;
+      function Grip() {
+        controller = useDragController();
+        return (
+          <DragHandle nodeId={id}>
+            <span data-testid="label">Grip</span>
+          </DragHandle>
+        );
+      }
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider dragThreshold={0} dragOverlay={null}>
+            <Grip />
+          </DragProvider>
+        </Provider>,
+      );
+      const label = getByTestId('label');
+      const touch = { pointerType: 'touch', pointerId: 1, button: 0, buttons: 1 };
+      expect(label.parentElement?.getAttribute('draggable')).toBeNull();
+      act(() => store.setLock(locked, { [key]: false }));
+      expect(store.published.isLocked(locked, key)).toBe(true);
+      expect(label.parentElement?.getAttribute('draggable')).toBe('false');
+      fireEvent.pointerDown(label, touch);
+      expect(controller.state()?.draggingId).toBe(id);
+      fireEvent.pointerCancel(window, touch);
+      act(() => store.flushNow());
+      act(() => store.setLock(locked, { [key]: true }));
+      expect(store.published.isLocked(locked, key)).toBe(false);
+      expect(label.parentElement?.getAttribute('draggable')).toBeNull();
+      fireEvent.pointerDown(label, touch);
+      expect(controller.state()).toBeNull();
+    },
+  );
+
   it('leaves a press on a locked grip in a closed shadow root alone in the outer pane', () => {
     const outer = new Store();
     const pane = asNodeId('pane');

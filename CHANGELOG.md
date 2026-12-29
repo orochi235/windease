@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Touch drag handles update when a pane or parent lock changes during a publication hold.
+
 - Held drag handles suppress native drags and pre-threshold text selection, and an armed touch hold suppresses its context menu after capture.
 
 - Custom store providers keep drag handles and drop targets scoped to their own store.

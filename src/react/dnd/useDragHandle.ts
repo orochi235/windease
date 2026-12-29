@@ -77,13 +77,13 @@ function ownsPress(path: readonly Element[], wrapper: Element, id: NodeId): bool
   );
 }
 
-function movablePane(view: StoreView, id: NodeId) {
+function movablePane(view: StoreView, id: NodeId, locks = view) {
   const pane = view.getNode(id);
   const parent = pane?.membership?.parentId;
   return pane?.lifecycle.state === 'visible' &&
     parent !== undefined &&
-    !view.isLocked(id, 'move') &&
-    !view.isLocked(parent, 'dragOut') &&
+    !locks.isLocked(id, 'move') &&
+    !locks.isLocked(parent, 'dragOut') &&
     view
       .getAncestors(id)
       .every(({ lifecycle }) => lifecycle.state !== 'hidden' && lifecycle.state !== 'destroyed')
@@ -107,12 +107,23 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   const threshold = useContext(DragThresholdContext);
   const touchHold = useContext(DragTouchHoldContext);
   const store = useStore();
-  const canPublishGrip = () => Boolean(enabled && movablePane(store.published, nodeId));
-  const available = useSyncExternalStore(
-    (changed) => store.subscribe(changed),
-    canPublishGrip,
-    canPublishGrip,
+  const canPublishGrip = () =>
+    Boolean(enabled && movablePane(store.published, nodeId, store.truth));
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      const unsubscribe = store.subscribe(changed);
+      const unwatchLocks = store.events.on('node.lockChanged', ({ id }) => {
+        if (id === nodeId || id === store.published.getNode(nodeId)?.membership?.parentId)
+          changed();
+      });
+      return () => {
+        unsubscribe();
+        unwatchLocks();
+      };
+    },
+    [store, nodeId],
   );
+  const available = useSyncExternalStore(subscribe, canPublishGrip, canPublishGrip);
   const holds = enabled && options?.touchScroll === 'hold';
   const leavesTouch = options?.touchScroll === true;
   const press = useRef<TrackedPress | null>(null);
