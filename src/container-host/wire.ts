@@ -201,9 +201,15 @@ export function wire(s: HostState, identity: object): boolean {
         // A truth event may have invalidated a layout that was read again while
         // publication was still held. Invalidate when that child actually lands.
         const { id } = change.payload;
-        // A previewed pane is drawn as the published tree has it, wherever its host is.
-        if (child(id) || formerChild(id) || previewParticipant(id) || nestedDependency(id))
+        if (self(id)) {
+          const published = store.published.getNode(s.parentId);
+          s.containerRef = published?.container;
+          renderMode = published?.hints?.render;
           invalidate(s);
+        } else if (child(id) || formerChild(id) || previewParticipant(id) || nestedDependency(id)) {
+          // A previewed pane is drawn as the published tree has it, wherever its host is.
+          invalidate(s);
+        }
         return;
       }
       case 'container.added':

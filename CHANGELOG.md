@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Publication listeners can immediately read a host’s newly published container layout.
+
 - Canceling a seam still restores its writes when a pane held at the same size becomes resize-locked.
 
 - Affordance dispatch callbacks wait for an enclosing transaction to commit and are suppressed on rollback.

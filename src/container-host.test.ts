@@ -1336,3 +1336,19 @@ it.each(['depart', 'round trip', 'command'] as const)(
     h.destroy();
   },
 );
+
+it('reads its own published render hint during the publication event', () => {
+  const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+  store.flushNow();
+  const h = host(store);
+  expect(h.layout().mode).toBe('placed');
+  store.setHints(Z, { render: 'flow' });
+  expect(h.layout().mode).toBe('placed');
+  const seen: string[] = [];
+  store.events.on('throttle.published', ({ id }) => {
+    if (id === Z) seen.push(h.layout().mode);
+  });
+  store.flushNow();
+  expect(seen).toContain('flow');
+  h.destroy();
+});
