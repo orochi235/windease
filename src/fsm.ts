@@ -39,7 +39,7 @@ export type MachineObserver<S extends string, E extends string> = (
 const nothing = () => {};
 
 interface Transition<S extends string, E extends string> {
-  identity: number;
+  identity: object;
   next: S;
   prev: S;
   event: E;
@@ -131,9 +131,8 @@ export class Machine<S extends string, E extends string = string> {
   private entering: Transition<S, E> | undefined;
   /** The transition whose subscribers are being told. */
   private current: Transition<S, E> | undefined;
-  private nextIdentity = 0;
   /** Keep only the identity, so completed deliveries can release their subscriber snapshots. */
-  private latest: number | undefined;
+  private latest: object | undefined;
   private owners: Set<{ owner: MachineOwner; id: NodeId }> | undefined;
   private ownership: { owner: MachineOwner; id: NodeId } | undefined;
 
@@ -178,7 +177,7 @@ export class Machine<S extends string, E extends string = string> {
   private accept(next: S, event: E): Transition<S, E> {
     const prev = this.#state;
     this.#state = next;
-    const identity = ++this.nextIdentity;
+    const identity = {};
     const transition = { identity, next, prev, event, subscribers: [...this.subs], responses: 0 };
     this.latest = identity;
     return transition;
