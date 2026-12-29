@@ -5,6 +5,23 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
+## Dependency upgrade and red nightly e2e (2026-12-28)
+
+Mike, 2026-12-28 evening: "upgrade our deps and fix e2e". Branch `deps-and-e2e`, worktree `~/src/windease-deps-e2e`;
+`git log --oneline main..deps-and-e2e`. Not merged or pushed: he was asked, and has not answered.
+The number it moves is failures in the "E2E engines" workflow: `gh run list --workflow e2e-engines.yml`.
+
+- **WebKit crash, fixed.** `useDropPreview` made a new preview per render, which looped layout while an animation moved the box.
+  A unit test reproduces CI's error. The belt test itself fails only on GitHub's Linux runner (a Mac and an arm64
+  container both pass it), so only a run there proves it: `gh workflow run e2e-engines.yml --ref <branch or main>` once pushed.
+- **Firefox drags, fixed in the tests.** They left the viewport, where Playwright reports no button down. Undoing the drag is what
+  the changelog promises for a lost pointer, so the library stayed as it is.
+- **jsdom is held at 30**, the one dependency not on its latest; the entry in `TODO.md` says why.
+- On a Mac, WebKit fails five tests with or without the upgrade, and GitHub's Linux passes them: `grid-sticky:26`, `pages:226`,
+  `strip-oversize:11`, `strip-seam-reach:99`, `strip-sticky:33`.
+- `desktop.spec.ts:587` failed once in WebKit on a busy node and passed in the full run. Unexplained: watch it.
+- The two `resting-pointer.spec.ts:108` flakes of 2026-12-28 may share the crash's cause. Not shown.
+
 ## Strip gaps, hover resampling, and app workarounds (2026-12-24)
 
 Mike, 2026-12-24 evening: "do all three in parallel" (the file splits, the app audit, and hover resampling), then "yes" to
