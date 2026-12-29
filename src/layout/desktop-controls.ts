@@ -441,7 +441,7 @@ export function dispatchControl(
  * it as macOS does, and the record's removal either way. The restored window
  * keeps the pointer at the same fraction of its band. Null with no record, and
  * under `lock.resize`, where the drag only moves the window: see
- * {@link moveZoomRecord}.
+ * {@link moveDesktopRecords}.
  */
 export function unzoomForDrag(
   store: Pick<Store, 'truth'>,
@@ -477,7 +477,10 @@ export function unzoomForDrag(
   } else if (prior) restored.placement = { ...restored.placement, size: prior };
   else delete restored.placement?.size;
   let size = itemSize(restored);
-  if (!size && display && intrinsicWidth) size = { w: display.w, h: prior?.h ?? display.h };
+  if (!size && display && intrinsicWidth && restored.placement?.size) {
+    restored.placement.size.w = display.w;
+    size = itemSize(restored);
+  }
   const grip = (start: number, origin: number, extent: number) =>
     Math.max(0, Math.min(1, (start - origin) / extent));
   const x =
@@ -504,23 +507,42 @@ export function unzoomForDrag(
   };
 }
 
-/** The record of a window a drag moves without unzooming it, following it to
- *  `to` so it stays zoomed at the size it shows. Empty when it is not zoomed. */
-export function moveZoomRecord(
+/** Keep an active zoom on the moved window and release any shade axes the drag owns. */
+export function moveDesktopRecords(
   item: LayoutItem,
   to: { x?: number; y?: number },
 ): Record<string, unknown> {
   const placement = placementOf(item);
   const zoomed = zoomOf(placement);
-  if (!zoomed) return {};
-  return {
-    [ZOOM_RECORD_KEY]: {
+  const shade = placement[SHADE_POSITION_KEY] as ShadePosition | undefined;
+  const x = to.x !== placement.x ? to.x : undefined;
+  const y = to.y !== placement.y ? to.y : undefined;
+  const patch: Record<string, unknown> = {};
+  if (zoomed) {
+    patch[ZOOM_RECORD_KEY] = {
       ...zoomed,
-      wrote: {
-        ...zoomed.wrote,
-        ...(to.x !== undefined && to.x !== placement.x ? { x: to.x } : {}),
-        ...(to.y !== undefined && to.y !== placement.y ? { y: to.y } : {}),
-      },
-    },
-  };
+      wrote: { x: x ?? zoomed.wrote.x, y: y ?? zoomed.wrote.y, size: zoomed.wrote.size },
+    };
+  }
+  if (shade?.wrote && shade.prior && (x !== undefined || y !== undefined)) {
+    if (!finite(shade.prior.x) || !finite(shade.prior.y)) {
+      patch[SHADE_POSITION_KEY] = undefined;
+    } else {
+      const heldX = x === undefined ? shade.wrote.x : undefined;
+      const heldY = y === undefined ? shade.wrote.y : undefined;
+      if (heldX !== shade.wrote.x || heldY !== shade.wrote.y) {
+        patch[SHADE_POSITION_KEY] =
+          heldX === undefined && heldY === undefined
+            ? undefined
+            : ({
+                prior: shade.prior,
+                wrote: {
+                  ...(heldX === undefined ? {} : { x: heldX }),
+                  ...(heldY === undefined ? {} : { y: heldY }),
+                },
+              } satisfies ShadePosition);
+      }
+    }
+  }
+  return patch;
 }

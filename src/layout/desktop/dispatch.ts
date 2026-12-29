@@ -5,7 +5,7 @@ import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import {
   dispatchControl,
-  moveZoomRecord,
+  moveDesktopRecords,
   parseControl,
   SHADE_POSITION_KEY,
   type ShadePosition,
@@ -325,9 +325,10 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
       (windows ?? geometry().placed.windows).find((p) => p.item.id === id)?.rect;
     const item = ctx.items.find(({ id }) => id === control.id);
     const hints = item?.hints;
-    const contentSize = item && (hints?.sizing?.w === 'content' || hints?.sizing?.h === 'content')
-      ? itemSize(item)
-      : undefined;
+    const contentSize =
+      item && (hints?.sizing?.w === 'content' || hints?.sizing?.h === 'content')
+        ? itemSize(item)
+        : undefined;
     const proposals = dispatchControl(
       store,
       event.affordanceId,
@@ -408,7 +409,7 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
   };
   const patch = unzoom
     ? { ...unzoom.patch, ...moved }
-    : { ...moved, ...moveZoomRecord(item, moved) };
+    : { ...moved, ...moveDesktopRecords(item, moved) };
   return Object.assign(withCascadeHolds(ctx, windows, item, patch), {
     [REQUIRES_UNLOCKED_MOVE]: id,
   });
