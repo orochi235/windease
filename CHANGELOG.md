@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Docking previews recheck admission when locks are suspended or restored.
+
 - Stack drops dock floating panes when the wrapped stack enables tearing in its inner options.
 
 - Controlled source callbacks receive the destination order and cell written by a store-owned destination.
