@@ -147,8 +147,13 @@ describe('keyboard reveal focus handoff', () => {
       if (trigger === 'transition') {
         visibility.mockImplementation((element, pseudo) => {
           const style = computed(element, pseudo);
-          if (element === pane) style.visibility = transitioned ? 'visible' : 'hidden';
-          return style;
+          if (element !== pane) return style;
+          return new Proxy(style, {
+            get(target, key) {
+              if (key === 'visibility') return transitioned ? 'visible' : 'hidden';
+              return Reflect.get(target, key);
+            },
+          });
         });
       } else {
         sheet.textContent =
