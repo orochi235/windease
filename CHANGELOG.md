@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor locks on every row affected by a workspace reveal.
+
 - Release workspace size holds on cancel after a resize lock.
 
 - Revalidate the approved resize dimension after a workspace guard.

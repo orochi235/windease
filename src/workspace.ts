@@ -137,7 +137,12 @@ function hasEndpoints(input: WorkspaceInput, seam: WorkspaceSeam): boolean {
 
 /** A lock freezes the seams that resize the same root dimension.
  * Hidden neighbors hold no edge while a visible seam moves. */
-function revealResizeLocked(read: Read, seam: WorkspaceSeam, input: WorkspaceInput): boolean {
+function revealResizeLocked(
+  read: Read,
+  seam: WorkspaceSeam,
+  input: WorkspaceInput,
+  revealing: NodeId,
+): boolean {
   const sized = sizedOf(seam);
   return input.seams.some((other) => {
     if (!hasEndpoints(input, other) || other.axis !== seam.axis || sizedOf(other) !== sized) {
@@ -148,10 +153,13 @@ function revealResizeLocked(read: Read, seam: WorkspaceSeam, input: WorkspaceInp
     if (!before || !after || before.membership || after.membership) return false;
     if (!read.isLocked(other.before, 'resize') && !read.isLocked(other.after, 'resize'))
       return false;
-    if (before.lifecycle.state === 'hidden' || after.lifecycle.state === 'hidden') {
-      return other.before === seam.before && other.after === seam.after;
-    }
-    if (before.lifecycle.state !== 'visible' || after.lifecycle.state !== 'visible') return false;
+    if (
+      (other.before !== revealing && before.lifecycle.state !== 'visible') ||
+      (other.after !== revealing && after.lifecycle.state !== 'visible')
+    )
+      return false;
+    // The revealed root has no live box to test for overlap.
+    if (other.before === revealing || other.after === revealing) return true;
     const measured = input.rects.has(other.before) && input.rects.has(other.after);
     return !measured || resolveSeam(input, other, read) !== undefined;
   });
@@ -741,7 +749,7 @@ function revealHandles(input: WorkspaceInput, read: Read): Map<WorkspaceSeam, Af
   for (const seam of input.seams) {
     const hiddenId = hiddenEndpoint(input, read, seam);
     if (hiddenId === undefined || taken.has(hiddenId)) continue;
-    if (revealResizeLocked(read, seam, input)) continue;
+    if (revealResizeLocked(read, seam, input, hiddenId)) continue;
     const handle = revealAffordance(input, seam, read);
     if (!handle) continue;
     taken.add(hiddenId);

@@ -916,6 +916,32 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it.each([false, true])(
+    'checks every row lock when revealing a shared sidebar (reverse: %s)',
+    (reverse) => {
+      const store = build({ side: { size: { w: 100 } } });
+      const upper = { ...SIDE_SEAM, overshoot: 'hide' as const };
+      const lower = { ...upper, after: DOCK };
+      const workspace = input(store, {
+        seams: reverse ? [lower, upper] : [upper, lower],
+        rects: new Map([
+          [MAIN, rect(0, 0, 400, 100)],
+          [DOCK, rect(0, 100, 400, 100)],
+        ]),
+      });
+      store.hideNode(SIDE);
+      expect(arrangeWorkspace(workspace).affordances).toHaveLength(1);
+      for (const locked of [MAIN, DOCK]) {
+        store.setLock(locked, { resize: true });
+        expect(arrangeWorkspace(workspace).affordances).toHaveLength(0);
+        expect(canCommitWorkspaceReveal(workspace, locked === MAIN ? lower : upper, SIDE)).toBe(
+          false,
+        );
+        store.setLock(locked, {});
+      }
+    },
+  );
+
   it('releases a held sidebar on cancel even if it acquired a resize lock', () => {
     const store = build({
       main: { minSize: { w: 100, h: 0 } },
