@@ -8,6 +8,7 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { captureSeam, commitBury, commitReveal, coordinatedSeamWriter } from './seam-bury.js';
+import { REVEAL_ANCHOR } from './strip/handles.js';
 import { stripStrategy } from './strip/index.js';
 
 const items: LayoutItem[] = [
@@ -351,6 +352,7 @@ describe('strip reveal handles', () => {
         cursor: 'ew-resize',
         label: 'show',
         childId: 'b',
+        [REVEAL_ANCHOR]: 'a',
         reveal: { id: 'b', threshold: 24, direction: 1 },
       },
     ]);
