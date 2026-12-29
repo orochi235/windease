@@ -527,8 +527,8 @@ Built-ins:
   layout) instead of one `headerSize` strip. The strategy reports the band, and
   each stacked bar, to every child as channels (`bandX`… and `tabX`…), withheld
   children included, so a host draws tabs from the result rather than
-  re-deriving the geometry; `stackBands` is the same arithmetic as a pure
-  function.
+  re-deriving the geometry. `stackBands` gives the flat rectangles. For a warped
+  stack, read the projected `band*` and `tab*` channels from the layout result.
 - **`zoom`** — a config key on both `strip` and `stack` naming one child that
   fills the container (a stack's header band included) while every other child
   goes to `unplaced`, placement untouched. It is config rather than

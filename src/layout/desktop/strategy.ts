@@ -233,11 +233,14 @@ export function desktopStrategy<TInner>(
   }
   strategy.canAccept = (items, options, context) => {
     const source = items.find((item) => item.id === context?.sourceId);
-    if (source && !isIcon(source.placement, options, hasInner)) {
+    if (!source) return canAccept?.(items, options, context) ?? true;
+    if (!isIcon(source.placement, options, hasInner)) {
       if (context?.reorder || windowSize(source, { w: 1, h: 1 })) return true;
       trace('layout', `desktop: ${source.id} refused without a usable window size`);
       return false;
     }
+    if (!hasInner) return context?.reorder === true;
+    if (context?.reorder && source.placement?.icon !== true) return true;
     return canAccept?.(items, options, context) ?? true;
   };
   if (cellAt) {
@@ -250,12 +253,22 @@ export function desktopStrategy<TInner>(
     };
   }
   if (navigate) {
-    strategy.navigate = (input) =>
-      input.items.some(
-        (item) => item.id === input.from && isIcon(item.placement, input.options, hasInner),
-      )
-        ? navigate(input)
-        : undefined;
+    strategy.navigate = (input) => {
+      const { items, from, options, container, state, pointer } = input;
+      const source = items.find((item) => item.id === from);
+      if (!source || !isIcon(source.placement, options, hasInner)) return undefined;
+      if (source.placement?.icon !== true && container) {
+        const resolved = desktopGeometry(inner, {
+          items,
+          options,
+          container,
+          state: state ?? initialState(items, options),
+          ...(pointer ? { pointer } : {}),
+        });
+        if (resolved.shaded.has(from)) return undefined;
+      }
+      return navigate(input);
+    };
   }
   return withInnerStrategy(strategy, inner, 'flat', iconsOf);
 }

@@ -1,4 +1,4 @@
-import type { LayoutCell, LayoutItem, LayoutPreview } from '../layout-types.js';
+import type { HiddenItem, LayoutCell, LayoutItem, LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { placementOf } from './placement-of.js';
 
@@ -20,7 +20,7 @@ export function withPreviewCell(item: LayoutItem, cell: LayoutCell | null): Layo
  */
 export function withPreviewItem(
   items: readonly LayoutItem[],
-  preview: Pick<LayoutPreview, 'insertId' | 'insertIndex' | 'insertItem' | 'cell'>,
+  preview: Pick<LayoutPreview, 'insertId' | 'insertIndex' | 'insertItem' | 'insertOrder' | 'cell'>,
 ): LayoutItem[] {
   const out = [...items];
   const from = out.findIndex((it) => it.id === preview.insertId);
@@ -43,7 +43,46 @@ export function withPreviewItem(
     : Math.max(0, Math.min(out.length, preview.insertIndex ?? out.length));
   const item = picked ?? { ...preview.insertItem, id: preview.insertId };
   out.splice(index, 0, withPreviewCell(item, cell ?? null));
+  const order = preview.insertOrder;
+  if (from === -1 && !cell && order?.includes(preview.insertId)) {
+    const byId = new Map(out.map((child) => [child.id, child]));
+    const named = order.flatMap((id) => byId.get(id) ?? []);
+    const ordered = new Set(named);
+    let next = 0;
+    return out.map((child) => (ordered.has(child) ? named[next++]! : child));
+  }
   return out;
+}
+
+/** Keep authored hidden slots in the prospective order of a missing arrival. */
+export function withPreviewHidden(
+  hidden: HiddenItem[],
+  before: LayoutItem[],
+  after: LayoutItem[],
+  preview: LayoutPreview,
+): HiddenItem[] {
+  const at = after.findIndex(({ id }) => id === preview.insertId);
+  const order = preview.insertOrder;
+  if (preview.cell || !order?.includes(preview.insertId)) {
+    return hidden.map((entry) =>
+      entry.before > at ? { ...entry, before: entry.before + 1 } : entry,
+    );
+  }
+  const visible = new Map(after.map(({ id }, index) => [id, index]));
+  const slots = new Map<string, number>();
+  let preceding = 0;
+  for (const id of order) {
+    const index = visible.get(id);
+    if (index === undefined) slots.set(id, preceding);
+    else preceding = index + 1;
+  }
+  return hidden.map((entry) => {
+    const previous = before[entry.before - 1];
+    return {
+      ...entry,
+      before: slots.get(entry.id) ?? (previous ? (visible.get(previous.id) ?? -1) + 1 : 0),
+    };
+  });
 }
 
 /** The store's full insertion slots, including children omitted from layout. */

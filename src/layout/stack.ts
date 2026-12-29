@@ -3,7 +3,7 @@ import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../la
 import { STACK_FALLBACK, STACK_SHOW, STACK_TEAR } from '../policies.js';
 import { trace } from '../trace.js';
 import { floorIn } from './limits.js';
-import { renamedZoom, zoomedOf, zoomLayout } from './zoom.js';
+import { fittedInset, renamedZoom, zoomedOf, zoomLayout } from './zoom.js';
 
 /** The values a stack's `config.tabs` accepts. `'strip'` is one band of tabs;
  *  `'stacked'` is i3's stacked layout, one title bar per child. */
@@ -75,8 +75,8 @@ function bandOf(cfg: StackConfig, count: number) {
 
 /**
  * The band a stack reserves for its tabs and the body it leaves, for `count`
- * children. Pure; `stackStrategy` lays out with it and emits the band as
- * channels.
+ * children in the flat layout. A host drawing a warped stack reads the
+ * projected band and tab rectangles from the result's `band*` and `tab*` channels.
  *
  * @group Layout
  */
@@ -101,12 +101,16 @@ export function stackBands(
         h: container.h,
       };
   const lead = side === 'top' || side === 'left' ? thickness : 0;
+  const width = container.w - (horizontal ? 0 : thickness);
+  const height = container.h - (horizontal ? thickness : 0);
+  const x = fittedInset(padding, width);
+  const y = fittedInset(padding, height);
   const body: Rect = {
-    x: (horizontal ? 0 : lead) + padding,
-    y: (horizontal ? lead : 0) + padding,
+    x: (horizontal ? 0 : lead) + x,
+    y: (horizontal ? lead : 0) + y,
     z: 0,
-    w: Math.max(0, container.w - (horizontal ? 0 : thickness) - padding * 2),
-    h: Math.max(0, container.h - (horizontal ? thickness : 0) - padding * 2),
+    w: Math.max(0, width - 2 * x),
+    h: Math.max(0, height - 2 * y),
   };
   if (!stacked) return { band, body };
   const tabThickness = count > 0 ? thickness / count : 0;

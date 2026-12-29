@@ -25,6 +25,11 @@ export function renamedZoom(
     : {};
 }
 
+/** Center an empty padded axis when there is no room for both insets. */
+export function fittedInset(inset: number, extent: number): number {
+  return Math.min(inset, extent / 2);
+}
+
 /** `zoomed` over `inset`, every other item withheld. Shared by strip and stack. */
 export function zoomLayout(
   items: LayoutItem[],
@@ -33,15 +38,17 @@ export function zoomLayout(
   inset: number,
   decorate: (rect: Rect) => Rect = (rect) => rect,
 ): LayoutResult<string> {
+  const x = fittedInset(inset, container.w);
+  const y = fittedInset(inset, container.h);
   const placements = new Map<string, Rect>([
     [
       zoomed.id,
       decorate({
-        x: inset,
-        y: inset,
+        x,
+        y,
         z: 0,
-        w: Math.max(0, container.w - 2 * inset),
-        h: Math.max(0, container.h - 2 * inset),
+        w: Math.max(0, container.w - 2 * x),
+        h: Math.max(0, container.h - 2 * y),
       }),
     ],
   ]);

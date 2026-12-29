@@ -54,6 +54,8 @@ export function mapLayoutViewport(
  * for `canAccept` and `cellAt`, or supplied by the host for `dispatchAffordance`.
  */
 export interface ViewContext<TState> {
+  /** The outgoing child when the wrapper is serving renameChild. */
+  renaming?: string;
   items: LayoutItem[];
   options: Record<string, unknown>;
   container?: Size;
@@ -432,8 +434,9 @@ export function forwardInner<TState, TInner>(
   if (renameChild && has('renameChild')) {
     out.renameChild = (input) => {
       const { hidden, ...rest } = input;
-      const shown = items(input);
-      const localHidden = hidden && (view.hidden?.(hidden, input, shown) ?? hidden);
+      const ctx = { ...input, renaming: input.from };
+      const shown = items(ctx);
+      const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
       const renamed = renameChild.call(inner, {
         ...rest,
         items: shown,

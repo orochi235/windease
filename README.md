@@ -1283,7 +1283,8 @@ leaves the rect alone.
 
 The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 `swell`, and `angle` (in degrees) from `bow`. Map those values to styles in the
-host. A strategy can also declare groups of four rectangle keys in
+host. These channels are optional decoration. A strategy can also declare geometry
+as groups of four rectangle keys in
 `LayoutResult.channelRects`. Each entry needs four distinct keys that no
 other entry reuses. Desktop mirroring and warp transform those
 coordinates into the same space as the placements. For a rectangle that
@@ -1649,8 +1650,9 @@ stack's coordinates, and under `'stacked'` each child's own bar as `tabX`,
 `tabY`, `tabW`, `tabH`. Called inside the stack's layout — its
 `<Container overlay>`, an affordance renderer, or a child — `useStack` reads
 them for you: `band` is the band's rect, and each tab carries its own `bar`
-under `'stacked'`. Outside it both are undefined; compute the same rects there
-with `stackBands(config, size, childCount)`.
+under `'stacked'`. Outside it both are undefined. Use
+`stackBands(config, size, childCount)` for flat rectangles. For a warped stack,
+read the projected `band*` and `tab*` channels from the layout result.
 
 See the **Tab stack / Tabs and side** story.
 
@@ -2015,9 +2017,9 @@ set there are no boxes, and `minimizable: true` is the older spelling of
 
 - **Minimize** flips the window's `placement.minimized`. A window iconified under
   `minimize: 'icon'` gets one over its icon, so pressing the icon restores it.
-  A clamped window can store a temporary shade position in
-  `placement.shadePosition`. Restoring an unmoved shade recovers the window's
-  saved position and clears the record.
+  A temporary shade hold is stored in `placement.shadePosition`. Restore
+  recovers each untouched saved coordinate and clears the record. An unmoved
+  cascade shade returns to the cascade, while a moved one keeps its new position.
 - **Close** does not remove anything: what closing means belongs to the app.
   It emits `node.closeRequested` with the window's `id` and `parentId`, and the
   host answers by hiding it, unregistering it, or asking first. The request
@@ -2414,6 +2416,8 @@ the seam's center when it was pressed. Leave `grabOffset` out and the seam cente
 on `point`. An event with only `dx` / `dy` moves the seam by that much.
 
 For a desktop title drag, send `point` and the center-relative `grabOffset`.
+Also send `grabRatio` with the press's fractions across the original title
+rect. Its `x` keeps the horizontal grip on subsequent moves after unzooming.
 Send how far down the title handle the press fell, as a fraction, in `handleGrabRatioY`
 to keep the vertical grip when a zoomed window restores to a shorter title band.
 For a desktop resize, get the edge from `desktopResizeEdge(affordance.id)` and

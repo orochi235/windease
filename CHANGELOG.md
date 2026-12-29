@@ -8,6 +8,36 @@ section below.
 
 ## Unreleased
 
+- Configuration diagnostics catch misspelled inherited getters and ignore built-in object properties unless the config supplies a value.
+
+- Zooming from a shade preserves the original content height for drag restore, and unzooming uses the current intrinsic width.
+
+- Zoomed strips and stacks, and padded stack bodies, stay inside the viewport when padding consumes the available space.
+
+- Replacing a collapsed pane on an inactive page leaves its dormant zoom on the collapsed pane.
+
+- The warp and stack documentation identifies where hosts get projected band and tab rectangles.
+
+- Unclamped desktop windows can shrink past the viewport boundary while keeping their opposite edge anchored.
+
+- Inner icon strategies receive the original node kind when a desktop window is minimized to an icon.
+
+- Arrow navigation from a fallback shade uses the desktop window geometry.
+
+- Desktops refuse incoming icons if they have no icon layer and allow resident fallback shades to reorder when that layer is full.
+
+- Desktop previews keep resident fallback shades reorderable and preserve the resident order when the icon layer rejects an incoming minimized window.
+
+- Desktop, page, floating, and grid arrival previews honor the supplied prospective child order.
+
+- An axis-constrained title drag keeps the saved coordinate on the inactive axis when it restores the window size.
+
+- The headless desktop drag guide shows how to retain the horizontal grip through unzoom.
+
+- Controlled windows receive resize proposals that also hold their own wrapped position.
+
+- Restoring a desktop shade recovers the saved coordinates or cascade slot, and Zoom remembers the original size through a shade hold.
+
 - Strict split cap checks use the caller’s content measurements for nested panes.
 
 - Strict wraps and splitInto roll back when a strategy hook moves or removes a pane from its intended container.
