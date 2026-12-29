@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reorder announcements remember the previous headless layout even if a replacement draws before event delivery.
+
 - Move and reorder announcements count panes a host opens for a drag even without a geometry source.
 
 - Navigation honors current layout visibility for stale measurements and strategy-selected targets, and roving focus checks the entire branch.

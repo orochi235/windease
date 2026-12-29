@@ -1535,6 +1535,8 @@ it('leaves out an admitted peer that current geometry says has no place', () => 
 it.each([
   ['stack', stackStrategy, {}, 'move'],
   ['stack', stackStrategy, {}, 'reorder'],
+  ['stack replaced in the transaction', stackStrategy, {}, 'redraw'],
+  ['stack replaced by an earlier listener', stackStrategy, {}, 'listener'],
   ['viewport-bound grid', gridStrategy, { cell: { w: 80 }, maxRows: 1 }, 'move'],
 ] as const)(
   'compares against the %s last drawn headless under an app id',
@@ -1557,10 +1559,13 @@ it.each([
     expect([...placements.keys()]).toEqual(['editor']);
     await Promise.resolve();
     const adapter = spyAdapter();
+    const redraw = () => runStrategyForContainer(store, source, { w: 500, h: 100 }, stripStrategy);
+    if (how === 'listener') store.events.on('container.strategyChanged', redraw);
     bindAnnouncer(store, adapter);
     store.transact(() => {
       if (how === 'move') store.moveNode(id('editor'), id('other'));
       store.setStrategy(source, 'strip');
+      if (how === 'redraw') redraw();
       if (how === 'move') store.moveNode(id('editor'), source, 0);
       else store.reorderInParent(id('logs'), 1);
     });

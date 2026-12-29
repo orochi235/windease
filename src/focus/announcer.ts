@@ -1,6 +1,7 @@
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, withGeometry } from '../showing.js';
+import { watchStoreChanges } from '../store/changes.js';
 import {
   departedNameOf,
   focusBeforeReorder,
@@ -137,10 +138,21 @@ export function bindAnnouncer(
     for (const [id, placement] of before)
       noteArrangement(undrawn.placements, transactionChanges?.placements, id, placement);
   };
-  const offStrategy = store.events.on('container.strategyChanged', ({ id, from }) => {
-    const node = store.truth.getNode(id);
-    // Kept now, before a renderer draws the new strategy over it.
-    const layout = node && retiredLayout(store, node, from);
+  const retired = new WeakMap<
+    StoreEvents['container.strategyChanged'],
+    NonNullable<ReturnType<typeof retiredLayout>>
+  >();
+  const offChanges = watchStoreChanges(store, {
+    changed(change) {
+      if (change.name !== 'container.strategyChanged') return;
+      const node = store.truth.getNode(change.payload.id);
+      const layout = node && retiredLayout(store, node, change.payload.from);
+      if (layout) retired.set(change.payload, layout);
+    },
+  });
+  const offStrategy = store.events.on('container.strategyChanged', (event) => {
+    const { id, from } = event;
+    const layout = retired.get(event);
     noteArrangement(undrawn.strategies, transactionChanges?.strategies, id, { id: from, layout });
   });
   const offConfig = store.events.on('container.configChanged', ({ id, from }) =>
@@ -327,6 +339,7 @@ export function bindAnnouncer(
     offReorderEnd();
     offTransition();
     offStrategy();
+    offChanges();
     offConfig();
     offState();
     offPlacement();
