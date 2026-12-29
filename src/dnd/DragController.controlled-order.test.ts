@@ -9,6 +9,7 @@ import {
   storeOrderCommit,
 } from '../index.js';
 import type { NodeId } from '../node.js';
+import { coreOf } from '../store/core.js';
 import { DragController } from './DragController.js';
 import { applyDrop } from './DragEngine/commit/apply.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -208,6 +209,42 @@ describe('controlled child order', () => {
     expect(to).toHaveBeenCalledTimes(1);
     expect(s.getContainerState(Z1)).toEqual({ left: true });
   });
+
+  it.each(['unregister', 'unrelated', 'live'] as const)(
+    'refuses a controlled callback that changes the transfer (%s)',
+    (mode) => {
+      const s = buildStore();
+      const unrelated = asNodeId('unrelated');
+      const resident = asNodeId('resident');
+      const moved = asNodeId('b');
+      s.registerNode(createNode({ id: unrelated, container: { strategyId: 'strip', config: {} } }));
+      s.registerNode(createNode({ id: resident, parentId: unrelated }));
+      const engine = new DragEngine(s);
+      const hostOwner = vi.fn();
+      const destinationOwner = storeOrderCommit(() => {
+        if (mode === 'unregister') s.unregisterNode(moved);
+        else {
+          s.moveNode(moved, Z2);
+          if (mode === 'unrelated') s.moveNode(resident, Z2);
+          if (mode === 'live' && !coreOf(s).trial) s.patchPlacement(moved, { reject: true });
+        }
+      });
+      engine.registerOrderControl(unrelated, hostOwner);
+      if (mode === 'live') engine.registerOrderControl(Z1, hostOwner);
+      engine.registerOrderControl(Z2, destinationOwner);
+      engine.addDropTarget(Z2, {
+        bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+        acceptPolicy: () => !s.getPlacement(moved).reject,
+      });
+      expect(engine.tryBegin(moved)).toBe(true);
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(mode === 'live');
+      engine.drop();
+      expect(s.truth.getParent(moved)?.id).toBe(Z1);
+      expect(s.truth.getParent(resident)?.id).toBe(unrelated);
+      expect(hostOwner).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps a commit that is not declared out of the hover trial', () => {
     const s = buildStore();

@@ -11,6 +11,7 @@ import {
   type ChildOrderCommit,
   commitControlled,
   isStoreOrderCommit,
+  prepareControlled,
 } from '../../controlledOrder.js';
 import { dropSplit, dropStack } from '../../structuralDrop.js';
 import { dockingFromFor, noteDropStrategy, splitDockingFrom } from '../tree.js';
@@ -89,14 +90,7 @@ export function applyDrop(
             return false;
           if (controlled) offered.push(source, plan.targetId, settled);
         }
-        // A landing hook may rewrite another container, but not an order its host owns.
-        for (const [id, prior] of core.journal.replaced(core.nodes, start)) {
-          if (offered.includes(id)) continue;
-          const next = core.nodes.get(id)?.container?.childOrder;
-          if (!sameOrder(prior?.container?.childOrder, next) && world.orderControlFor(id))
-            return false;
-        }
-        return true;
+        return keepsOwnedOrders(world, start, offered);
       };
       // A savepoint of its own, so the journal notes every order the move changes.
       const written = () => mutate(core, moveUnlessOwned);
@@ -118,6 +112,21 @@ function sameOrder(a: readonly NodeId[] | undefined, b: readonly NodeId[] | unde
   return a === b || (a?.length === b?.length && a?.every((id, i) => id === b?.[i]) === true);
 }
 
+/** A drop may change a controlled order only if that owner is offered the transfer. */
+function keepsOwnedOrders(
+  { store, orderControlFor }: DropApplyWorld,
+  start: number,
+  offered: readonly (NodeId | undefined)[],
+): boolean {
+  const core = coreOf(store);
+  for (const [id, prior] of core.journal.replaced(core.nodes, start)) {
+    if (offered.includes(id)) continue;
+    const next = core.nodes.get(id)?.container?.childOrder;
+    if (!sameOrder(prior?.container?.childOrder, next) && orderControlFor(id)) return false;
+  }
+  return true;
+}
+
 type OrderedPlan = Extract<DropPlan, { kind: 'insert' | 'cell' }>;
 
 /**
@@ -136,32 +145,48 @@ function commitOrder(
   const insertIndex = plan.kind === 'insert' ? plan.index : undefined;
   const parentIn = (tree: TruthView) => tree.getNode(draggingId)?.membership?.parentId;
   const source = parentIn(store.truth);
-  const storeOwnerOf = (id: NodeId) => {
-    const commit = orderControlFor(id);
-    return commit && isStoreOrderCommit(commit) ? commit : undefined;
+  const bare = () => written() && admitted();
+  const trialResult = (trial: ReturnType<typeof runTrial<boolean>>) => {
+    if (!trial.ok) throw trial.refusal;
+    return trial.result;
   };
-  /** The tree the bare move leaves, which owners are handed their orders from. */
-  let proposal: TruthView | undefined;
-  /**
-   * Leave the tree the drop would, and ask whether it is admitted. Owners that
-   * write only the store run, so theirs is the order judged.
-   */
-  const attempt = (): boolean => {
-    const bare = () => written() && admitted();
-    if (orderControls && ![...orderControls.values()].some(isStoreOrderCommit)) return bare();
-    const moved = runTrial(store, written);
-    if (!moved.ok) throw moved.refusal;
-    if (!moved.result) return false;
-    proposal = moved.reader;
-    const settled = parentIn(moved.reader);
-    const parties = [settled, source, targetId].filter((id) => id !== undefined);
-    if (!parties.some(storeOwnerOf)) return bare();
-    const hostOwned = parties.some((id) => orderControlFor(id) && !storeOwnerOf(id));
+  if (orderControls && ![...orderControls.values()].some(isStoreOrderCommit)) {
+    if (core.trial) return bare();
+    const tried = runTrial(store, bare);
+    return (
+      trialResult(tried) &&
+      commitControlled(store, orderControlFor, draggingId, targetId, tried.reader, insertIndex)
+    );
+  }
+  const moved = runTrial(store, written);
+  if (!trialResult(moved)) return false;
+  const settled = parentIn(moved.reader);
+  const parties = [settled, source, targetId];
+  const owners = parties.map((id) => (id === undefined ? undefined : orderControlFor(id)));
+  const hostOwned = owners.some((owner) => owner && !isStoreOrderCommit(owner));
+  const storeOwned = owners.some((owner) => owner && isStoreOrderCommit(owner));
+  const calls = prepareControlled(
+    store,
+    orderControlFor,
+    draggingId,
+    targetId,
+    moved.reader,
+    insertIndex,
+  );
+  if (!calls) return false;
+
+  const writeOwners = () => {
+    const start = core.journal.size;
+    calls(true);
+    const parent = parentIn(store.truth);
+    if (parent === undefined || !keepsOwnedOrders(world, start, parties)) throw REFUSED;
+    return parent;
+  };
+  const attempt = () => {
+    if (!storeOwned) return bare();
     try {
       return mutate(core, () => {
-        commitControlled(store, storeOwnerOf, draggingId, targetId, moved.reader, insertIndex);
-        // The host was to move the pane, so only the bare move shows where it goes.
-        if (hostOwned && parentIn(store.truth) !== settled) throw NOT_MOVED;
+        if (writeOwners() !== settled && hostOwned) throw NOT_MOVED;
         return admitted();
       });
     } catch (error) {
@@ -169,23 +194,16 @@ function commitOrder(
       return bare();
     }
   };
-  if (core.trial) {
-    trace('dnd', `trial: ${draggingId} → ${targetId} (controlled)`);
-    return attempt();
+  if (core.trial) return attempt();
+  if (!hostOwned) return writeOwners() !== undefined && admitted();
+
+  if (!trialResult(runTrial(store, attempt))) return false;
+  if (storeOwned) {
+    const parent = writeOwners();
+    if (parent === settled ? !admitted() : !trialResult(runTrial(store, bare))) return false;
   }
-  const tried = runTrial(store, attempt);
-  if (!tried.ok) throw tried.refusal;
-  return (
-    tried.result &&
-    commitControlled(
-      store,
-      orderControlFor,
-      draggingId,
-      targetId,
-      proposal ?? tried.reader,
-      insertIndex,
-    )
-  );
+  calls(false);
+  return true;
 }
 
 function refused(): false {

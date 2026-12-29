@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Controlled drops roll back store-backed callbacks that remove the pane, rewrite an unoffered controlled order, or fail admission at release.
+
 - Tearing from one of several views of a stack preserves the initiating view’s tab body size.
 
 - Custom wrapper ID makers can account for the other wrapper’s reserved ID, and split drops recover when both makers return the same ID.

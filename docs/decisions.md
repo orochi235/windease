@@ -68,3 +68,10 @@ A decision here changes only by a new ruling; add its date.
 Workspace seams are clipped to the bounding rectangle of each transformed CSS clip.
 Rounded, concave, and slanted clips can leave excess seam outside the shape.
 Unresolved CSS clips, including `url()` references, are traced and skipped.
+
+### 2026-12-29 — Admission of mixed controlled drops
+
+Store-backed owners run before host-backed owners at release. The drop checks
+and can roll back the store-backed writes before passing the prepared orders
+to the host. Once host callbacks start, their own writes are actions of the
+host, whose state is outside the drop transaction's rollback.
