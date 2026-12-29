@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
-import { captureSeam, commitBury, commitReveal } from './layout/seam-bury.js';
+import { createDragLog } from './drag-log.js';
+import { captureSeam, commitBury, commitReveal, restorableSeam } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot/index.js';
@@ -59,6 +60,41 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('workspace seam visibility', () => {
+  it.each(['shown', 'registered'] as const)('restores sibling writes to a root %s mid-gesture', (join) => {
+    const store = build({
+      side: { size: { w: 200 } }, dock: { size: { w: 200 } },
+      main: { minSize: { w: 100, h: 0 } },
+    });
+    if (join === 'registered') store.unregisterNode(DOCK);
+    else store.hideNode(DOCK);
+    const initial = input(store, {
+      seams: [
+        { ...SIDE_SEAM, overshoot: 'hide' },
+        { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' },
+      ],
+      rects: new Map([[SIDE, rect(0, 0, 200, 100)], [MAIN, rect(200, 0, 200, 100)]]),
+    });
+    const handle = arrangeWorkspace(initial).affordances[0]!;
+    const capture = captureSeam(store, handle);
+    const log = join === 'registered' ? createDragLog() : undefined;
+    const written = new Set<NodeId>();
+
+    if (join === 'registered') store.registerNode(createNode({
+      id: DOCK, kind: 'zone', hints: { size: { w: 200 } },
+    }));
+    store.showNode(DOCK);
+    const live = { ...initial, rects: new Map([
+      [SIDE, rect(0, 0, 150, 100)], [MAIN, rect(150, 0, 100, 100)],
+      [DOCK, rect(250, 0, 150, 100)],
+    ]) };
+    dispatchWorkspaceSeam(live, drag(handle.id, -500), written, undefined, undefined, log);
+    expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(150);
+    const armed = arrangeWorkspace(live).affordances[0]!;
+    const before = log ? restorableSeam(store, armed, capture, [log]) : capture;
+    expect(commitBury(store, armed, SIDE, before, undefined, written)).toBe(true);
+    expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(200);
+  });
+
   it.each(['x', 'y'] as const)('uses scaled child limits for seam bounds and hide on %s', (axis) => {
     const store = build({ side: { size: { w: 240, h: 240 }, minSize: { w: 110, h: 110 } } });
     const child = asNodeId('scaled-child');

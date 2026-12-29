@@ -600,21 +600,22 @@ function liveResizeSeam(input: WorkspaceInput, id: string, read: Read): SeamGeom
 
 /** The other roots whose drawn size the root `seam` sizes has a part in: those
  *  sized against the same flexible root, and against theirs in turn. */
-function seamSiblings(groups: Map<string, SharedGroup>, seam: WorkspaceSeam): Set<NodeId> {
-  const out = new Set<NodeId>([sizedOf(seam)]);
-  const pending = [...groups.values()].filter(({ axis }) => axis === seam.axis);
-  for (let grown = true; grown; ) {
-    grown = false;
-    for (const [i, { columns }] of pending.entries()) {
-      if (!columns.some((column) => column.some(({ id }) => out.has(id)))) continue;
-      for (const column of columns) for (const { id } of column) out.add(id);
-      pending.splice(i, 1);
-      grown = true;
-      break;
+function seamSiblings(seams: Iterable<WorkspaceSeam>, seam: WorkspaceSeam): Set<NodeId> {
+  const sized = new Set<NodeId>([sizedOf(seam)]);
+  const flexible = new Set<NodeId>();
+  let previous = 0;
+  while (previous < sized.size + flexible.size) {
+    previous = sized.size + flexible.size;
+    for (const other of seams) {
+      if (other.axis !== seam.axis) continue;
+      const fixed = sizedOf(other);
+      const center = flexibleOf(other);
+      if (sized.has(fixed)) flexible.add(center);
+      if (flexible.has(center)) sized.add(fixed);
     }
   }
-  out.delete(sizedOf(seam));
-  return out;
+  sized.delete(sizedOf(seam));
+  return sized;
 }
 
 /** The saved sizes that sharing a flexible root draws scaled down or raised, at
@@ -622,9 +623,9 @@ function seamSiblings(groups: Map<string, SharedGroup>, seam: WorkspaceSeam): Se
  *  arrange would share the room out again around the size the drag reached. */
 function sharedSiblings(input: WorkspaceInput, seam: WorkspaceSeam, read: Read) {
   const { axis } = seam;
-  const { limits, groups } = workspaceSizing(input, read);
+  const { limits, geometries } = workspaceSizing(input, read);
   const out = new Map<NodeId, number>();
-  for (const id of seamSiblings(groups, seam)) {
+  for (const id of seamSiblings([...geometries.keys()], seam)) {
     const sibling = limits.get(id)?.[axis];
     const drawn = sibling?.size;
     if (drawn === undefined || sibling?.liveLock) continue;
@@ -807,14 +808,15 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
 
   const affordances: Affordance[] = [];
   const reveals = revealHandles(input, read);
-  const { limits, geometries, groups } = workspaceSizing(input, read);
+  const { limits, geometries } = workspaceSizing(input, read);
+  const declared = input.seams.filter((seam) => hasEndpoints(input, seam));
   for (const seam of input.seams) {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
     const constrained = g && axis && constrainSeam(input, g, axis);
     if (constrained && !axis?.liveLock) {
       const affordance = seamAffordance(input, constrained, read);
-      const siblings = seamSiblings(groups, seam);
+      const siblings = seamSiblings(declared, seam);
       affordances.push(
         siblings.size > 0 ? Object.assign(affordance, { [SEAM_SIBLINGS]: siblings }) : affordance,
       );

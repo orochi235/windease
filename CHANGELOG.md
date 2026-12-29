@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hiding a workspace root restores sizes the gesture wrote to siblings that joined while the seam was held.
+
 - Workspace seams convert child size limits to workspace pixels for scaled roots, including when hiding a root.
 
 - A workspace sidebar also honors resize locks on the other rows its seams serve when sharing or saving room.
