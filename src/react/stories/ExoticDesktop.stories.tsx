@@ -27,7 +27,9 @@ import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
-import { tabStopOf, usePanelTabIndex } from './tab-stops.js';
+import { TabMoveFocusScope, useMovedTabRef } from './tab-move-focus.js';
+import { useRevealSelectedTab } from './tab-reveal.js';
+import { tabListName, tabStopOf, usePanelTabIndex } from './tab-stops.js';
 
 const placementOf = (node: Node | undefined) => node?.membership?.placement ?? {};
 const parentOf = (store: Store, node: Node) =>
@@ -67,6 +69,7 @@ function DesktopWindow({ node }: { node: Node }) {
 
 function Tab({
   id,
+  parentId,
   title,
   active,
   tabStop,
@@ -75,6 +78,7 @@ function Tab({
   tearable,
 }: {
   id: NodeId;
+  parentId: NodeId;
   title: string;
   active: boolean;
   tabStop: boolean;
@@ -82,11 +86,17 @@ function Tab({
   onNavigate: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
   tearable: boolean;
 }) {
-  const drag = useDragHandle(id);
+  const { ref: gripRef, ...drag } = useDragHandle(
+    id,
+    tearable ? undefined : { touchScroll: 'hold' },
+  );
+  const ref = useMovedTabRef(id, parentId, gripRef);
   return (
     <button
       type="button"
       role="tab"
+      ref={ref}
+      data-story-tab={id}
       className="xd-tab__label"
       data-testid={`tab-${id}`}
       id={`xd-tab-${id}`}
@@ -104,15 +114,6 @@ function Tab({
   );
 }
 
-function scrollToActiveTab(strip: HTMLElement) {
-  const active = strip.querySelector('[aria-selected="true"]')?.parentElement;
-  if (!active) return;
-  const frame = strip.getBoundingClientRect();
-  const tab = active.getBoundingClientRect();
-  if (tab.right > frame.right) strip.scrollLeft += tab.right - frame.right;
-  else if (tab.left < frame.left) strip.scrollLeft += tab.left - frame.left;
-}
-
 /** A stack's tabs. Dragging one out, or back in, is the stack's `tear` config. */
 function TabStrip({ node }: { node: Node }) {
   const store = useStore();
@@ -120,26 +121,18 @@ function TabStrip({ node }: { node: Node }) {
   const { tabs, activeId, activate } = stack;
   const tabStop = tabStopOf(stack);
   const stripRef = useRef<HTMLDivElement | null>(null);
-  const focusAfterClose = useRef(false);
+  const focusAfterClose = useRef<{ id: NodeId; index: number; active: boolean } | null>(null);
+  useRevealSelectedTab(stripRef, activeId, { tabBox: '.xd-tab' });
   useLayoutEffect(() => {
     const strip = stripRef.current;
-    if (!strip) return;
-    const label = activeId
-      ? strip.querySelector<HTMLButtonElement>('[aria-selected="true"]')
-      : null;
-    if (focusAfterClose.current && (label || tabs.length === 0)) {
-      focusAfterClose.current = false;
-      (label ?? strip).focus({ preventScroll: true });
-    }
-    scrollToActiveTab(strip);
-  }, [activeId, tabs.length]);
-  useLayoutEffect(() => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    const observer = new ResizeObserver(() => scrollToActiveTab(strip));
-    observer.observe(strip);
-    return () => observer.disconnect();
-  }, []);
+    const closed = focusAfterClose.current;
+    if (!strip || !closed || tabs.some(({ id }) => id === closed.id)) return;
+    focusAfterClose.current = null;
+    const nextId = closed.active ? activeId : tabs[Math.min(closed.index, tabs.length - 1)]?.id;
+    const next =
+      nextId && strip.querySelector<HTMLButtonElement>(`[data-testid="tab-${CSS.escape(nextId)}"]`);
+    (next || strip).focus({ preventScroll: true });
+  }, [activeId, tabs]);
   const config = node.container?.config as { headerSize?: number; tear?: string } | undefined;
   const header = config?.headerSize ?? 0;
   const navigate = (id: NodeId, event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -147,7 +140,7 @@ function TabStrip({ node }: { node: Node }) {
     const { key } = event;
     if (key === 'Delete' && !config?.tear && id === activeId) {
       event.preventDefault();
-      focusAfterClose.current = true;
+      focusAfterClose.current = { id, index: 0, active: true };
       store.unregisterNode(id);
       return;
     }
@@ -164,19 +157,23 @@ function TabStrip({ node }: { node: Node }) {
     event.preventDefault();
     activate(next.id);
     const strip = event.currentTarget.closest('[role="tablist"]');
-    strip?.querySelector<HTMLButtonElement>(`[data-testid="tab-${CSS.escape(next.id)}"]`)?.focus();
+    strip
+      ?.querySelector<HTMLButtonElement>(`[data-testid="tab-${CSS.escape(next.id)}"]`)
+      ?.focus({ preventScroll: true });
   };
   return (
     <div
       ref={stripRef}
       className={`xd-tabs ${header >= 30 ? 'xd-tabs--tall' : 'xd-tabs--short'}`}
       role="tablist"
+      aria-label={tabListName(node.meta?.title, tabs)}
       tabIndex={tabs.length === 0 ? -1 : undefined}
     >
-      {tabs.map((tab) => (
+      {tabs.map((tab, index) => (
         <div key={tab.id} className="xd-tab" role="presentation">
           <Tab
             id={tab.id}
+            parentId={node.id}
             title={tab.title}
             active={tab.id === activeId}
             tabStop={tab.id === tabStop}
@@ -193,8 +190,11 @@ function TabStrip({ node }: { node: Node }) {
               aria-label={`Close ${tab.title}`}
               onClick={(event) => {
                 const button = event.currentTarget;
-                focusAfterClose.current =
-                  button.parentElement?.contains(button.ownerDocument.activeElement) ?? false;
+                focusAfterClose.current = button.parentElement?.contains(
+                  button.ownerDocument.activeElement,
+                )
+                  ? { id: tab.id, index, active: tab.id === activeId }
+                  : null;
                 store.unregisterNode(tab.id);
               }}
             >
@@ -329,9 +329,11 @@ function Readout({
 
 function ReportTopWindow({
   placements,
+  floatingOnly,
   report,
 }: {
   placements: OverlayContext['placements'];
+  floatingOnly: boolean;
   report: (front: DesktopFront) => void;
 }) {
   const store = useStore();
@@ -342,7 +344,9 @@ function ReportTopWindow({
   for (const [id, rect] of placements) {
     const node = store.getNode(id);
     if (node && isIcon(store, node)) continue;
-    if (placementOf(node).layer === 'top') {
+    const placement = placementOf(node);
+    if (floatingOnly && placement.floating !== true) continue;
+    if (placement.layer === 'top') {
       if (rect.z > paletteDepth) {
         palette = id;
         paletteDepth = rect.z;
@@ -401,25 +405,31 @@ function PresetView({ preset }: { preset: Preset }) {
           data-testid="xd-frame"
           onDoubleClick={shadeFromTitle}
         >
-          <RootFrame rootId={rootId}>
-            {(strip) => (
-              <Container
-                parentId={rootId}
-                chrome={chrome}
-                viewport={preset.viewport}
-                affordances={true}
-                overlay={({ placements }) => (
-                  <>
-                    <ReportTopWindow placements={placements} report={setFront} />
-                    {strip}
-                  </>
-                )}
-                settleMs={0}
-                className={zoneClass}
-                {...(fit ? { fit } : { scrollRef: frameRef })}
-              />
-            )}
-          </RootFrame>
+          <TabMoveFocusScope.Provider value={frameRef}>
+            <RootFrame rootId={rootId}>
+              {(strip) => (
+                <Container
+                  parentId={rootId}
+                  chrome={chrome}
+                  viewport={preset.viewport}
+                  affordances={true}
+                  overlay={({ placements }) => (
+                    <>
+                      <ReportTopWindow
+                        placements={placements}
+                        floatingOnly={preset.mechanics.strategy?.startsWith('floating-') ?? false}
+                        report={setFront}
+                      />
+                      {strip}
+                    </>
+                  )}
+                  settleMs={0}
+                  className={zoneClass}
+                  {...(fit ? { fit } : { scrollRef: frameRef })}
+                />
+              )}
+            </RootFrame>
+          </TabMoveFocusScope.Provider>
         </div>
         <Readout rootId={rootId} front={front} stack={preset.mechanics.strategy === 'stack'} />
         <PresetCode preset={preset} clipRoot={fit !== undefined} />

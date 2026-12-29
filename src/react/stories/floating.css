@@ -45,14 +45,9 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-}
-
-.floating-legend--fill .floating-legend__body {
   min-height: 0;
   gap: 2px;
-  padding-block: max(4px, var(--legend-handle)) 4px;
+  padding: max(4px, var(--legend-handle, 0px)) 8px 4px;
   overflow: auto;
 }
 
@@ -63,6 +58,7 @@
 }
 
 .floating-legend__button {
+  flex: none;
   align-self: flex-start;
   font: inherit;
   padding: 2px 8px;
@@ -70,9 +66,4 @@
   border-radius: 4px;
   background: #f8fafc;
   cursor: pointer;
-}
-
-.floating-legend--fill .floating-legend__button {
-  flex: none;
-  order: -1;
 }

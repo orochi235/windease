@@ -780,3 +780,19 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
     }
   });
 });
+
+test('Firefox reveals selection in a narrow strip on mount and after unzoom', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openPreset(page, 'firefox-100-tabs');
+  const strip = page.getByRole('tablist', { name: 'Firefox tabs' });
+  const selected = strip.getByRole('tab', { selected: true });
+  await expect(selected).toHaveText('Tab 5');
+  await expect(selected).toBeInViewport({ ratio: 0.95 });
+  await selected.press('End');
+  await expect(selected).toHaveText('Tab 97');
+  const zoom = page.getByTestId('xs-zoom');
+  await zoom.selectOption('firefox-pinned');
+  await zoom.selectOption('');
+  await expect(selected).toHaveText('Tab 97');
+  await expect(selected).toBeInViewport({ ratio: 0.95 });
+});

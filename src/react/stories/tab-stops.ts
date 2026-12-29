@@ -10,3 +10,14 @@ export function tabStopOf({ tabs, activeId }: StackModel): NodeId | undefined {
 export function usePanelTabIndex(id: NodeId): 0 | -1 {
   return useFocusedNode()?.id === id ? -1 : 0;
 }
+
+/** Name a story's tab list from its group or a short sample of its visible labels. */
+export function tabListName(title: unknown, tabs: StackModel['tabs']): string {
+  if (typeof title === 'string' && title.trim()) return title;
+  const names = tabs
+    .slice(0, 3)
+    .map((tab) => tab.title)
+    .join(', ');
+  if (!names) return 'Tabs';
+  return tabs.length > 3 ? `${names} and ${tabs.length - 3} more` : names;
+}

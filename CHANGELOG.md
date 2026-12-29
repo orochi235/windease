@@ -52,6 +52,23 @@ section below.
 
 - Legacy split snapshots keep their nested layout when state was reset, panes are
   waiting to be shown, or children have joined or left the saved tree.
+- Keyboard focus stays on the restore button after the Floating demo swaps in the restored layout.
+- Floating demos keep the legend button reachable below tall drag bands and after docking.
+  A docked legend describes its split placement.
+- Snap Fill omits the pane-corner snapping control.
+- Snap Fill starts without a reference window and can show the legend above or below it.
+- Snap Fill publishes pane 2’s split with its title and undo setting already configured.
+- In the Photoshop panel dock preset, tabs can dock into groups without becoming stranded between them.
+- Chrome's tab strip pans from a touch swipe, and closing a background tab keeps the local view and
+  moves focus to its neighbor.
+- Firefox reveals the selected tab when its strip opens, resizes, or returns from zoom. The Trees
+  stories keep overflow tabs reachable by scrolling.
+- Tab lists in the Desktop and Trees stories have accessible group names.
+- Moving a focused tab to another group or tearing it into a floating Photoshop panel carries focus
+  to its new tab or drag handle.
+- The Photoshop and FancyZones top-window readouts count floating windows and clear when none remain.
+- Dropping a Start screen tile beyond the last column appends it to the order.
+- Pack usage reflects the displayed reorder preview. Fixed atlases report fill against the whole bin.
 
 - Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
 
