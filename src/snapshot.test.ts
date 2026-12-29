@@ -9,7 +9,7 @@ import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
-import { asNodeId, type NodeHints } from './node.js';
+import { asNodeId, type Node, type NodeHints, type NodeId } from './node.js';
 import {
   deserialize,
   graft,
@@ -17,6 +17,7 @@ import {
   type SerializedStore,
   serialize,
 } from './snapshot/index.js';
+import { coreOf } from './store/core.js';
 import { Store } from './store/index.js';
 
 function buildSampleStore(): Store {
@@ -1297,9 +1298,9 @@ describe('in-place restoration of focus', () => {
     const original = store[REGISTER_SNAPSHOT_NODE].bind(store);
     const register = vi
       .spyOn(store, REGISTER_SNAPSHOT_NODE)
-      .mockImplementation((node, allowStalePin) => {
+      .mockImplementation((node, activate, deferOrder) => {
         if (node.id === active) throw new Error('restore failed');
-        return original(node, allowStalePin);
+        return original(node, activate, deferOrder);
       });
     try {
       expect(() => deserialize(store, snapshot)).toThrow('restore failed');
@@ -1311,6 +1312,38 @@ describe('in-place restoration of focus', () => {
       register.mockRestore();
     }
   });
+});
+
+it('installs a wide restored child order with one append write', () => {
+  const store = new Store();
+  const parent = asNodeId('wide');
+  const childOrder = Array.from({ length: 100 }, (_, i) => asNodeId(`child-${i}`));
+  const nodes = coreOf(store).nodes as Map<NodeId, Node>;
+  const writes = vi.spyOn(nodes, 'set');
+  try {
+    deserialize(store, {
+      version: 6,
+      rootIds: [parent],
+      focusedId: null,
+      nodes: [
+        {
+          id: parent,
+          lifecycle: 'visible',
+          container: { strategyId: 'strip', config: {}, childOrder, allowsPinning: true },
+        },
+        ...childOrder.map((id) => ({
+          id,
+          lifecycle: 'visible',
+          membership: { parentId: parent, placement: {} },
+        })),
+      ],
+    });
+    const orderWrites = writes.mock.calls.filter(([id]) => id === parent);
+    expect(orderWrites.map(([, node]) => node.container?.childOrder.length)).toEqual([0, 100]);
+    expect(store.truth.getNode(parent)?.container?.childOrder).toEqual(childOrder);
+  } finally {
+    writes.mockRestore();
+  }
 });
 
 describe('deserialize — in-place restore with a destroy-locked root', () => {

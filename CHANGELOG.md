@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Snapshot restore and graft install saved child orders in bulk, avoiding repeated copies for wide containers.
+
 - Migrated strict splits reserve room for saved hidden panes while refusing incoming drops into a full pair.
 
 - Migrating legacy splits keeps omitted siblings in saved order where the split branches allow it, preserving direct pins.
