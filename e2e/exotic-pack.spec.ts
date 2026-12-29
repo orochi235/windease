@@ -289,6 +289,60 @@ test('Keep packed into shelves inserts before or after a note by its left and ri
   }
 });
 
+test.describe('Keep on touch screens', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'touch input needs CDP');
+  test.use({ hasTouch: true });
+
+  test('a swipe scrolls and a hold reorders', async ({ page }) => {
+    const scenario = 'google-keep-notes';
+    await open(page, scenario, 'preset');
+    const order = async () => (await placed(page, scenario)).map((item) => item.id);
+    const viewport = page.locator('.exotic-pack__viewport');
+    const swipe = async (
+      from: { x: number; y: number },
+      to: { x: number; y: number },
+      hold: number,
+    ) => {
+      const session = await page.context().newCDPSession(page);
+      try {
+        await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+        if (hold) await page.waitForTimeout(hold);
+        for (let step = 1; step <= 12; step++) {
+          const x = from.x + ((to.x - from.x) * step) / 12;
+          const y = from.y + ((to.y - from.y) * step) / 12;
+          await session.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x, y }],
+          });
+          await page.waitForTimeout(16);
+        }
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } finally {
+        await session.detach();
+      }
+    };
+    const secondNote = page.getByText('note 2', { exact: true });
+    const thirdNote = page.getByText('note 3', { exact: true });
+    const before = await order();
+    const start = centerOf(await settledBox(thirdNote));
+    await swipe(start, { x: start.x, y: start.y - 130 }, 0);
+    await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(30);
+    expect(await order()).toEqual(before);
+    await viewport.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    const second = await settledBox(secondNote);
+    await swipe(
+      centerOf(await settledBox(thirdNote)),
+      { x: second.x + second.w / 2, y: second.y + 2 },
+      700,
+    );
+    await expect
+      .poll(async () => (await order()).slice(0, 3))
+      .toEqual([before[0], before[2], before[1]]);
+  });
+});
+
 test('a dragged Keep note scrolls to the later notes at the bottom edge', async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 1200 });
   await open(page, 'google-keep-notes', 'preset');
