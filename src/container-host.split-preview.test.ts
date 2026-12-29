@@ -357,15 +357,11 @@ it('asks collapse about the prospective inner split and matches the committed ch
 });
 
 describe('ContainerHost collapse beside a split preview', () => {
-  it('asks the collapse policy about the tree it shows, not an outcome the split guard rejects', () => {
+  it('keeps the live layout when a rejected outcome’s collapse answers stay the same', () => {
     const G = asNodeId('g');
-    // Containers the policy saw empty.
-    const asked: string[] = [];
     const store = new Store({
-      collapsePolicy: ({ id, getNode }) => {
-        if (getNode(id)?.container?.childOrder.length === 0) asked.push(id);
-        return undefined;
-      },
+      collapsePolicy: ({ id, getNode }) =>
+        id === G && getNode(id)?.container?.childOrder.length === 0 ? { extent: 15 } : null,
     });
     build('strip', store);
     // `a` alone in `g`: the drop empties `g`, so only the outcome holds an empty container.
@@ -380,13 +376,11 @@ describe('ContainerHost collapse beside a split preview', () => {
       ...splitOntoB,
       split: { ...splitOntoB.split!, config: { maxItems: 1 } },
     });
-    expect(h.layout().isPreview).toBe(false);
-    expect(h.layout().placements).toEqual(original);
-    // Laying the outcome out is how the guard rejects it; a recheck of the
-    // collapse answers afterward reads only the tree the host shows.
-    asked.length = 0;
+    const fallback = h.layout();
+    expect(fallback.isPreview).toBe(false);
+    expect(fallback.placements).toEqual(original);
     h.setDrag(null);
-    expect(asked).not.toContain(G);
+    expect(h.layout()).toBe(fallback);
     h.destroy();
   });
 });
