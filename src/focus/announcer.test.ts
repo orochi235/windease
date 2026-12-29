@@ -1609,6 +1609,7 @@ it('counts an undrawn arrival that happened before focus was set', async () => {
   row('target', [], s);
   s.setMeta(id('editor'), { title: 'Editor' });
   s.setMeta(id('target'), { title: 'Target' });
+  runStrategyForContainer(s, id('target'), { w: 400, h: 100 }, stripStrategy);
   const adapter = spyAdapter();
   bindAnnouncer(s, adapter, {
     rectOf: () => null,
