@@ -581,8 +581,8 @@ describe('a landing that sends the pane to another container', () => {
         orderControlFor: () => undefined,
       };
       const policyFor = (id: NodeId) => engine.acceptPolicyFor(id);
-      expect(checkReparentPolicy(world, source, target, 0, policyFor)).toBe(
-        refusal === 'none' ? 1 : undefined,
+      expect(checkReparentPolicy(world, source, target, 0, policyFor)).toEqual(
+        refusal === 'none' ? { parentId: outer, at: 1 } : undefined,
       );
       end();
     },

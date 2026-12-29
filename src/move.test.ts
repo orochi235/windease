@@ -265,6 +265,43 @@ describe('a transfer settles where its plan said', () => {
     return { store, geometry, host };
   }
 
+  it('names the redirected parent and refuses another parent at the same slot', () => {
+    let destination = id('third');
+    const { store, geometry, host } = landing((s) => s.moveNode(id('b'), destination, 0));
+    for (const parent of ['third', 'fourth']) {
+      store.registerNode(
+        createNode({ id: id(parent), container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(id(parent));
+    }
+    const plan = resolveMove({ store, geometry, ...right })!;
+    expect(plan).toMatchObject({ parentId: id('third'), at: 0, anchorParentId: id('z2') });
+    destination = id('fourth');
+    applyMove(store, plan);
+    expect(order(store, 'z1')).toEqual(['a', 'b']);
+    destination = id('third');
+    applyMove(store, plan);
+    expect(order(store, 'third')).toEqual(['b']);
+    host.destroy();
+  });
+
+  it('refuses a new same-slot redirect after resolving an ordinary transfer', () => {
+    let redirect = false;
+    const { store, geometry, host } = landing((s) => {
+      if (redirect) s.moveNode(id('b'), id('third'), 0);
+    });
+    store.registerNode(
+      createNode({ id: id('third'), container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(id('third'));
+    const plan = resolveMove({ store, geometry, ...right })!;
+    expect(plan).toMatchObject({ parentId: id('z2'), at: 0 });
+    redirect = true;
+    applyMove(store, plan);
+    expect(order(store, 'z1')).toEqual(['a', 'b']);
+    host.destroy();
+  });
+
   it('names the slot a landing hook gives the arrival', () => {
     let last = true;
     const { store, geometry, host } = landing((s) => {
@@ -343,6 +380,28 @@ describe('a transfer settles where its plan said', () => {
 });
 
 describe('resolveMove — within one parent', () => {
+  it('reports a store order owner’s settled slot and refuses an inert reorder', () => {
+    const { store, geometry } = row();
+    let required = id('b');
+    const commit = storeOrderCommit((next) =>
+      store.setChildOrder(id('z'), [required, ...next.filter((pane) => pane !== required)]),
+    );
+    const acceptance = { orderControlFor: () => commit };
+    const input = { store, geometry, from: id('a'), direction: 'right' as const, ...acceptance };
+    required = id('a');
+    expect(resolveMove(input)).toBeNull();
+    required = id('b');
+    required = id('c');
+    const plan = resolveMove(input)!;
+    expect(plan).toMatchObject({ at: 2, anchorAt: 1 });
+    required = id('a');
+    applyMove(store, plan, acceptance);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+    required = id('c');
+    applyMove(store, plan, acceptance);
+    expect(order(store, 'z')).toEqual(['c', 'b', 'a']);
+  });
+
   it('right takes the index of the node it passes', () => {
     const { store, geometry } = row();
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });

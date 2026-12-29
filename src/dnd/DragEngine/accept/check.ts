@@ -223,15 +223,21 @@ export function admitsOutcome(
 export type MoveWorld = PolicyWorld & Pick<DropApplyWorld, 'orderControlFor'>;
 
 /** Where `source` sits in `view` once moved out of `from`, or undefined if it never left. */
-export function settledSlot(
+export interface SettledPlace {
+  parentId: NodeId;
+  at: number;
+}
+
+export function settledPlace(
   view: TruthView,
   source: NodeId,
   from: NodeId | undefined,
   target: NodeId,
-): number | undefined {
+): SettledPlace | undefined {
   const parent = view.getNode(source)?.membership?.parentId;
   if (parent === undefined || (parent === from && from !== target)) return undefined;
-  return view.getNode(parent)?.container?.childOrder.indexOf(source);
+  const at = view.getNode(parent)?.container?.childOrder.indexOf(source) ?? -1;
+  return at < 0 ? undefined : { parentId: parent, at };
 }
 
 /** The insert a keyboard move of `source` to `index` in `parent` makes. A pane carrying focus
@@ -253,7 +259,7 @@ export function movePlan(store: Store, source: NodeId, parent: NodeId, index: nu
 }
 
 /**
- * The slot a keyboard move of `source` to `at` in `parent` settles in, tried
+ * The place a keyboard move of `source` to `at` in `parent` settles in, tried
  * on the tree the move would leave. Undefined when the destination's policies
  * refuse that tree.
  */
@@ -263,7 +269,7 @@ export function checkReparentPolicy(
   parent: NodeId,
   at: number,
   acceptPolicyFor: (id: NodeId) => AcceptPolicy | undefined = () => undefined,
-): number | undefined {
+): SettledPlace | undefined {
   const { store } = world;
   if (!store.truth.getNode(parent)?.container) return undefined;
   const from = store.truth.getNode(source)?.membership?.parentId;
@@ -275,7 +281,7 @@ export function checkReparentPolicy(
     ),
   );
   return outcome.ok && outcome.result
-    ? settledSlot(outcome.reader, source, from, parent)
+    ? settledPlace(outcome.reader, source, from, parent)
     : undefined;
 }
 
