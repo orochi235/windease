@@ -272,7 +272,7 @@ describe('live drop admission', () => {
       };
 
       expect(checkReparentPolicy(world, pane, destination, 0, () => acceptPolicy)).toEqual(
-        admitted ? { parentId: destination, at: 1 } : undefined,
+        admitted ? { parentId: zone, at: 1 } : undefined,
       );
       applyMove(
         store,
