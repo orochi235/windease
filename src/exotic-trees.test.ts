@@ -6,7 +6,7 @@ import { CycleError, WindeaseError } from './errors.js';
 import { floatingStrategy } from './layout/floating.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
-import type { LayoutStrategy, Rect, Size } from './layout-types.js';
+import type { LayoutStrategy, Rect, Size, StrategyRegistryEntry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { dropped, EPS, malformedRects } from './nuts/invariants.js';
 import {
@@ -55,7 +55,7 @@ const TEST_PRESET = {
   description: 'Test an imported tree.',
   viewport: { w: 600, h: 500 },
 };
-type Strategies = Record<string, LayoutStrategy<unknown, string, unknown>>;
+type Strategies = Record<string, StrategyRegistryEntry>;
 
 /** Everything wrong with one laid-out tree, keyed so a failure names the container. */
 function treeProblems(store: Store, passes: ContainerPass[]) {
@@ -554,7 +554,7 @@ describe('tree layout inputs', () => {
       },
       drawn: {
         name: 'drawn',
-        layout: ({ container }) => {
+        layout: ({ container }: Parameters<LayoutStrategy['layout']>[0]) => {
           measured.push(container);
           return { placements: new Map(), affordances: [] };
         },
@@ -728,6 +728,29 @@ describe('tree layout inputs', () => {
       ['emacs', undefined],
     ]);
   });
+});
+
+it('requires stateful tree strategies to provide a seed', () => {
+  const store = new Store();
+  const stateful = {
+    name: 'custom',
+    layout: ({ state }: Parameters<LayoutStrategy<{ columns: number[] }>['layout']>[0]) => ({
+      placements: new Map(),
+      affordances: [],
+      contentSize: { w: state.columns.length, h: 0 },
+    }),
+  };
+  // @ts-expect-error The layout reads state and lacks a guaranteed seed.
+  const unseeded: NonNullable<Parameters<typeof layoutTree>[3]> = { custom: stateful };
+  const seeded = { ...stateful, initialState: () => ({ columns: [] }) };
+  const stateless = {
+    name: 'stateless',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+  };
+  expect(layoutTree(store, 'missing', TEST_PRESET.viewport, { seeded, stateless }).passes).toEqual(
+    [],
+  );
+  expect(unseeded.custom).toBe(stateful);
 });
 
 describe('Golden Layout configs', () => {

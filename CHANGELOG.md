@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Custom headless tree strategies follow the shared registry state contract. See [Headless tree strategies](README.md#headless-tree-strategies).
+
 - The i3 development workspace starts with focus on nvim and follows model focus when the active window changes.
 
 - Emacs frames accept a saved main placement whose share was cleared to null.

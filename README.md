@@ -3116,6 +3116,12 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+### Headless tree strategies
+
+Strategies passed to `layoutTree` follow `StrategyRegistryEntry`. Provide
+`initialState` when a strategy requires state, or accept `undefined` in its
+state hooks.
+
 ### Golden Layout tab selection
 
 Set `activeItemIndex` only on a stack in a `GoldenItem`. Put each selection
