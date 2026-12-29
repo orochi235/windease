@@ -553,6 +553,66 @@
    "at": "2026-12-26T09:18:29.418Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.4987886,
+   "minutes": 3.1323166666666666,
+   "at": "2026-12-29T04:49:24.636Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.5609925,
+   "minutes": 3.5640166666666664,
+   "at": "2026-12-29T04:53:13.080Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.6065487999999999,
+   "minutes": 4.371533333333333,
+   "at": "2026-12-29T04:57:53.141Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.5708788,
+   "minutes": 3.7352166666666666,
+   "at": "2026-12-29T05:01:52.472Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 54,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/54-codex.md",
+   "costUsd": 0.6164666,
+   "minutes": 4.374533333333334,
+   "at": "2026-12-29T05:06:26.331Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -3153,14 +3213,16 @@
     44,
     45,
     46,
-    49
+    49,
+    51
    ],
    "sources": {
     "codex": [
      44,
      45,
      46,
-     49
+     49,
+     51
     ]
    }
   },
@@ -3353,12 +3415,196 @@
      49
     ]
    }
+  },
+  {
+   "id": "D113",
+   "claim": "Shading a clamped zoomed window can make the Zoom control forget the original size",
+   "where": "src/layout/desktop-controls.ts:190 (zoomOf)",
+   "severity": "medium",
+   "scenario": "Use a desktop with clamp 'all' and the Zoom and Minimize controls. Zoom a window whose max height is 100px in a 300px viewport, lock resize, drag the zoomed window down to y=200, then unlock resize. Shrink the viewport to 180px. The zoomed window now shows at y=80. Minimize keeps the shade at y=80 by writing that coordinate and saving y=200 in shadePosition. The zoom record still says y=200, so zoomOf rejects it and the shade's Zoom button starts a new zoom. Restoring after that returns to the 100px zoom size instead of the original window size.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "shade position holds override the coordinates used to recognize zoom",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    51,
+    52,
+    53
+   ],
+   "sources": {
+    "codex": [
+     50,
+     51,
+     52,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Flat object conflict paths miss empty arrays that deliberately override defaults",
+   "where": "src/layout/config-check.ts:258 (hasValidValue)",
+   "severity": "low",
+   "scenario": "A custom strategy declares a self-validated options object with configSpec { title: 'object', minimizable: 'boolean' } and an ignored conflict for minimizable when title.controls is set. Its layout treats any supplied control list as authoritative, including [] for no buttons. With { title: { controls: [] }, minimizable: true }, layout suppresses the minimize button, but checkStrategyConfig reports no ignored option. A nonempty list triggers the warning, as does an empty list with a dedicated listOf schema.",
+   "size": "function",
+   "cause": "untyped object paths assume every empty list is inactive",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    52
+   ],
+   "sources": {
+    "codex": [
+     50,
+     52
+    ]
+   },
+   "fix": [
+    "src/layout/config-check.test.ts"
+   ]
+  },
+  {
+   "id": "D115",
+   "claim": "An intrinsic-width change while zoomed shifts the restored drag grip",
+   "where": "src/layout/desktop-controls.ts:449 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "A desktop window with hints.sizing.w set to 'content' is 160px wide when zoomed. Its content is replaced while zoomed and ContainerHost.setNaturalSize reports the new intrinsic width of 240px. Drag from the center of the 400px zoomed title band. The unzoom positions the window 80px left of the pointer using the saved width, then clears the zoom size and renders it 240px wide, so its center is 40px to the right of the pointer. The next pointer move corrects the error with a visible jump.",
+   "size": "function",
+   "cause": "drag anchoring uses a historical intrinsic width while placement uses the current measurement",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    54
+   ],
+   "sources": {
+    "codex": [
+     50,
+     54
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Restoring an unmoved cascade shade leaves its temporary coordinates in placement",
+   "where": "src/layout/desktop-controls.ts:44 (restoreShadePosition)",
+   "severity": "medium",
+   "scenario": "With `clamp: 'all'` and a 300px-high desktop, put a 300px-tall window second in the default 24px cascade, with neither coordinate stored. It shows at (24, 0). Minimizing would show the shorter shade at (24, 24), so dispatch holds (24, 0) by writing both coordinates. It saves no shade record because the original window had no explicit position. Restore without moving the shade and grow the desktop to 400px high. The window stays at (24, 0) and no longer takes a cascade slot. It should be back at its implicit (24, 24) slot, leaving the following cascade slots intact.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "design",
+   "cause": "shade position records cannot represent an implicit position",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Zooming from shade loses the content measurement used to restore the drag grip",
+   "where": "src/layout/desktop-controls.ts:395 (dispatchControl)",
+   "severity": "medium",
+   "scenario": "Shade a content-height window whose fixed 150px width produces a 48px natural height. Press Zoom on the shade, then let the host report the height at the zoomed width as 16px, as can happen when text wraps. Drag the title band from halfway down its 32px band. Since the shade-to-zoom path saved no displayed size, `unzoomForDrag` uses the 16px zoom-width measurement and anchors 8px below the top. When the restored 150px width measures again, the band is 32px tall and the pointer is no longer halfway down it. The shade-to-zoom path should preserve the unshaded content extent for drag restore.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "zoom skips all extent capture when the window is shaded",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Config checking misses misspelled getter names on supported option objects",
+   "where": "src/layout/config-check.ts:426 (checkKeys)",
+   "severity": "low",
+   "scenario": "Put an instance of a class with getters cols returning 2 and columWidth returning 80 under desktopStrategy(columnStrategy)'s inner config. Class-backed options and declared getters are supported, so the checker reads cols and the layout uses two columns. The checker returns no problems for the misspelled columWidth because the inherited getter is absent from Object.keys(config) and from the schema. An own field with the same spelling gets a typo diagnostic.",
+   "fix": [
+    "src/layout/config-check.test.ts"
+   ],
+   "size": "function",
+   "cause": "known fields use prototype lookup but unknown field detection only enumerates own keys",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Dragging a shaded window horizontally loses its saved vertical position when the shade is restored",
+   "where": "src/layout/desktop-controls.ts:44 (restoreShadePosition)",
+   "severity": "medium",
+   "scenario": "In a 300 px tall desktop with `clamp: 'all'` and `drag: 'x'`, give a 100 px tall window a stored y of 270 and minimize it. The desktop holds the shade at the displayed y of 200 and saves the original y. Drag the shade horizontally, restore it, then enlarge the desktop to 500 px tall. The x change invalidates the entire shade record, so the window stays at y=200 instead of returning to its saved y=270 once there is room.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "shade position ownership checked for both axes together",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Config checking of optional schema keys can pick up values inherited from Object.prototype as if the option had been set",
+   "where": "src/layout/config-check.ts:429 (checkKeys)",
+   "severity": "low",
+   "scenario": "A custom strategy declares an optional `toString: 'string'` config key and uses an empty object for defaults. checkKeys iterates declared keys and obtains the inherited Object.prototype.toString function from that empty object, so it reports a wrong-type config value for a key the host never supplied. The conflict reader can likewise treat inherited base-object values as config when their shapes match the schema.",
+   "size": "function",
+   "cause": "inherited base-object defaults read as configured values",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53,
+    54
+   ],
+   "sources": {
+    "codex": [
+     53,
+     54
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "96d6bf20998bc5c858a969b8daaab666073430cd",
+ "reviewAt": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
  "fixMoves": [
   {
    "run": 10,
@@ -3456,6 +3702,13 @@
    "after": 43,
    "from": "18ba402c30eb664eb164e38645664beec15ed736",
    "to": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
+   "changed": true
+  },
+  {
+   "run": 480,
+   "after": 49,
+   "from": "96d6bf20998bc5c858a969b8daaab666073430cd",
+   "to": "4b2644350ae5a3859400438006d72ca0b81e8561",
    "changed": true
   }
  ],
@@ -3567,6 +3820,15 @@
    "from": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
    "to": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
    "changed": false
+  },
+  {
+   "id": "D107",
+   "run": null,
+   "verdict": "fixed",
+   "after": 49,
+   "from": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "to": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3589,6 +3851,12 @@
    "from": "28c7fcb129b4c80a14d5b4cf6580b775d4254030",
    "to": "96d6bf20998bc5c858a969b8daaab666073430cd",
    "kept": 0.99
+  },
+  {
+   "after": 49,
+   "from": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "to": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
+   "kept": 1
   }
  ]
 }

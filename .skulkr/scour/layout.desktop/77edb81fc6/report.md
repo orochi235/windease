@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.desktop` (9 files, 952 lines) at the 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D111 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report layout.desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D123 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report layout.desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -48,6 +48,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  31 | codex  |        5 |   3 |       98 |  54 |  20 |      168.5 |   70.5 |    29.1% | $0.77 |    $0.17 |     4.2 |
 |  32 | codex  |        4 |   2 |      100 |  56 |  19 |      179.9 |   79.9 |    29.6% | $0.46 |    $0.17 |     2.6 |
 |  33 | codex  |        4 |   0 |      100 |  54 |  21 |      167.3 |   67.3 |    27.9% | $0.65 |    $0.18 |     3.7 |
+|  34 | codex  |        3 |   3 |      103 |  57 |  21 |      178.1 |   75.1 |    29.0% | $0.51 |    $0.18 |     4.9 |
+|  35 | codex  |        5 |   3 |      106 |  58 |  23 |      177.0 |   71.0 |    28.8% | $0.48 |    $0.18 |     3.5 |
+|  36 | codex  |        5 |   2 |      108 |  58 |  24 |      176.1 |   68.1 |    28.0% | $0.58 |    $0.18 |     3.4 |
+|  37 | codex  |        4 |   3 |      111 |  61 |  23 |      189.7 |   78.7 |    29.0% | $0.60 |    $0.18 |     4.4 |
+|  38 | codex  |        2 |   1 |      112 |  62 |  22 |      197.1 |   85.1 |    29.2% | $0.44 |    $0.18 |     2.8 |
+|  39 | codex  |        4 |   1 |      113 |  61 |  24 |      188.5 |   75.5 |    28.2% | $0.71 |    $0.19 |     4.8 |
+|  40 | codex  |        4 |   1 |      114 |  61 |  25 |      186.6 |   72.6 |    27.7% | $0.46 |    $0.19 |     3.2 |
+|  41 | codex  |        6 |   2 |      116 |  63 |  24 |      196.7 |   80.7 |    27.8% | $0.46 |    $0.19 |     3.6 |
 
 ## Estimates
 
@@ -56,8 +64,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       12 |       24.8 |   12.8 |    33.9% |       – |
-| all sources | Chao2     |        37 |      113 |       33.0 |   62.9 |    25.8% |       – |
+| codex       | Chao2     |         8 |       16 |       27.8 |   11.8 |    24.9% |       – |
+| all sources | Chao2     |        45 |      129 |       41.0 |   75.7 |    26.1% |       – |
 
 ## Defects
 
@@ -187,3 +195,19 @@ Each source's column counts the occasions that found the defect.
 | D120 | A nested icon desktop can zoom and rewrite the minimized window                                                                  | src/layout/desktop/layout.ts:142 (composeDesktop)                                                      |    31 |     2 | medium   |
 | D121 | Switching icon pages draws the previous page's minimized windows as shades                                                       | src/layout/desktop/layout.ts:98 (desktopGeometry)                                                      |    32 |     1 | medium   |
 | D122 | A direct iconification preview omits the Restore control                                                                         | src/layout/desktop/layout.ts:95 (desktopGeometry)                                                      |    32 |     1 | low      |
+| D123 | Minimizing and restoring a window can permanently take it out of the cascade                                                     | src/layout/desktop/dispatch.ts:130 (holdMinimizedWindows)                                              |    34 |     5 | medium   |
+| D124 | Iconifying a window drops its node kind from the inner icon strategy's input                                                     | src/layout/desktop/place.ts:56 (projectIcon)                                                           |    34 |     5 | medium   |
+| D125 | A desktop without an icon layer accepts drops it cannot display                                                                  | src/layout/desktop/strategy.ts:233 (desktopStrategy)                                                   |    34 |     1 | medium   |
+| D126 | A scrolled-to window cannot shrink its trailing edge past the desktop origin                                                     | src/layout/desktop/resize.ts:77 (edgeRange)                                                            |    35 |     5 | medium   |
+| D127 | Desktop arrival preview ignores the pinned child order supplied by the caller                                                    | src/layout/desktop/layout.ts:59 (desktopGeometry)                                                      |    35 |     3 | low      |
+| D128 | An inner navigation veto can trap focus on a fallback shade                                                                      | src/layout/desktop/strategy.ts:247 (desktopStrategy.navigate)                                          |    35 |     2 | low      |
+| D129 | A full icon grid refuses reordering a window that the desktop still draws as a shade                                             | src/layout/desktop/strategy.ts:233 (desktopStrategy)                                                   |    36 |     2 | medium   |
+| D130 | The documented headless title drag jumps on the move after unzooming                                                             | src/layout/desktop/dispatch.ts:183 (gripDelta)                                                         |    36 |     1 | medium   |
+| D131 | Restoring a saved shade can overwrite its requested position                                                                     | src/layout/desktop/dispatch.ts:113 (holdMinimizedWindows)                                              |    37 |     1 | medium   |
+| D132 | An ordinary window can make a newly dropped icon land on the wrong page                                                          | src/layout/desktop/strategy.ts:218 (desktopStrategy.land)                                              |    37 |     1 | medium   |
+| D133 | A rejected incoming icon still appears as a shade in the desktop preview                                                         | src/layout/desktop/layout.ts:100 (desktopGeometry)                                                     |    37 |     2 | medium   |
+| D134 | A direct reorder preview of a fallback shade requires an otherwise optional flag                                                 | src/layout/desktop/layout.ts:120 (desktopGeometry)                                                     |    38 |     1 | low      |
+| D135 | Desktop icon admission can run grid packing on every pointer move                                                                | src/layout/desktop/strategy.ts:233 (desktopStrategy.canAccept)                                         |    39 |     1 | medium   |
+| D136 | Resizing a controlled window can silently drop its placement callback                                                            | src/layout/desktop/dispatch.ts:169 (withCascadeHolds)                                                  |    40 |     1 | medium   |
+| D137 | A south resize stops early on a move-locked, bar-clamped window                                                                  | src/layout/desktop/resize.ts:74 (edgeRange)                                                            |    41 |     1 | medium   |
+| D138 | A horizontal title drag can overwrite the saved vertical position when it unzooms the window                                     | src/layout/desktop/dispatch.ts:396 (dispatchDesktop)                                                   |    41 |     1 | low      |

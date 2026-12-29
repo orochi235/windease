@@ -380,6 +380,102 @@
    "at": "2026-12-26T09:16:08.164Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.507059,
+   "minutes": 4.949183333333333,
+   "at": "2026-12-29T04:35:28.093Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.4796861,
+   "minutes": 3.4893666666666667,
+   "at": "2026-12-29T04:39:27.596Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.5786282,
+   "minutes": 3.43785,
+   "at": "2026-12-29T04:43:11.601Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5982689,
+   "minutes": 4.365033333333334,
+   "at": "2026-12-29T04:47:46.688Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.44290360000000006,
+   "minutes": 2.8005,
+   "at": "2026-12-29T04:50:51.824Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.7111888000000002,
+   "minutes": 4.82605,
+   "at": "2026-12-29T04:55:45.746Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.4632878,
+   "minutes": 3.2116166666666666,
+   "at": "2026-12-29T04:59:08.705Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.4625482999999999,
+   "minutes": 3.630583333333333,
+   "at": "2026-12-29T05:03:01.372Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -3240,6 +3336,391 @@
      32
     ]
    }
+  },
+  {
+   "id": "D123",
+   "claim": "Minimizing and restoring a window can permanently take it out of the cascade",
+   "where": "src/layout/desktop/dispatch.ts:130 (holdMinimizedWindows)",
+   "severity": "medium",
+   "scenario": "In a 300×300 desktop with wrap and minimize controls, put three implicitly positioned windows of heights 80, 290, and 80 in order. The second wraps to (0, 0) and the third starts at (24, 24). Minimizing the second writes explicit (0, 0) to keep its shade in place. Restoring leaves those coordinates in place because no shade record was written. If the desktop then grows to 400px tall, the second window stays at (0, 0) and the third stays at (24, 24). With the original implicit placement restored, they would cascade to (24, 24) and (48, 48).",
+   "fix": [
+    "src/layout/desktop-controls.ts",
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "design",
+   "cause": "temporary position record cannot represent implicit coordinates",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    37,
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     37,
+     40,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Iconifying a window drops its node kind from the inner icon strategy's input",
+   "where": "src/layout/desktop/place.ts:56 (projectIcon)",
+   "severity": "medium",
+   "scenario": "Give a node kind 'mail' and use an inner strategy that groups mail icons in a separate row by LayoutItem.kind. An authored icon retains its kind and goes to the mail row. Minimizing a mail window with minimize 'icon' projects it into the same inner strategy with kind undefined, so it goes to the default row. Its size changes when projected, but its node kind should still be 'mail'.",
+   "size": "line",
+   "cause": "icon projection omits kind",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    40,
+    41
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     40,
+     41
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/place.ts"
+   ]
+  },
+  {
+   "id": "D125",
+   "claim": "A desktop without an icon layer accepts drops it cannot display",
+   "where": "src/layout/desktop/strategy.ts:233 (desktopStrategy)",
+   "severity": "medium",
+   "scenario": "Drag an authored icon with placement.icon true from desktopStrategy(gridStrategy) onto a bare desktopStrategy() with no custom acceptance policy. The icon bypasses the window acceptance branch and the absent inner hook defaults to true. The destination accepts the move and then reports the icon unplaced, so it disappears from both desktops. The destination should refuse the incoming icon when it has no layer that can display it.",
+   "size": "line",
+   "cause": "missing inner strategy defaults to accepting icons",
+   "confidence": "sure",
+   "recurs": "D118",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "A scrolled-to window cannot shrink its trailing edge past the desktop origin",
+   "where": "src/layout/desktop/resize.ts:77 (edgeRange)",
+   "severity": "medium",
+   "scenario": "In an unclamped scrollable desktop, drag a resizable 200px-wide window to x=-100, scroll left to reach it, then drag its east edge 150px left. With the default 12px minimum, the new width should be 50px with the west edge fixed. The east edge stops at x=0, leaving a 100px width, because the minimum edge position is clamped to zero even on a shrinking gesture. The mirrored case at the far desktop edge is the same for west and north handles.",
+   "fix": [
+    "src/layout/desktop/resize.ts"
+   ],
+   "size": "function",
+   "cause": "shrink bounds include the viewport border",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36,
+    38,
+    39,
+    41
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36,
+     38,
+     39,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Desktop arrival preview ignores the pinned child order supplied by the caller",
+   "where": "src/layout/desktop/layout.ts:59 (desktopGeometry)",
+   "severity": "low",
+   "scenario": "A direct layout caller supplies three implicit windows in order A, P, B with P pinned in slot 1. The caller previews a missing arrival X with `insertItem`, `insertIndex: 0`, and `insertOrder: ['X', 'P', 'A', 'B']`, the intended order after preserving the pin. Desktop inserts X before A and lays out X, A, P, B, drawing A and P in each other's cascade positions relative to the committed order. The documented missing-arrival fallback should use the supplied full order.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/preview-items.ts"
+   ],
+   "size": "function",
+   "cause": "arrival splicing uses only the insertion index",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36,
+    41
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "An inner navigation veto can trap focus on a fallback shade",
+   "where": "src/layout/desktop/strategy.ts:247 (desktopStrategy.navigate)",
+   "severity": "low",
+   "scenario": "Wrap an icon strategy that can show one icon and whose directional navigation returns null at a row boundary. Fill its icon slot, then minimize another focusable window so it becomes a visible fallback shade. Arrow navigation from the shade still goes through the icon strategy, since its minimized flag passes `isIcon`. The icon strategy's null prevents the focus resolver from selecting a visible desktop window in that direction. A fallback shade should use desktop geometry just like other windows outside the icon layer.",
+   "fix": [
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "navigation routes by requested layer instead of resolved layer",
+   "confidence": "sure",
+   "recurs": "D105",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    39
+   ],
+   "sources": {
+    "codex": [
+     35,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "A full icon grid refuses reordering a window that the desktop still draws as a shade",
+   "where": "src/layout/desktop/strategy.ts:233 (desktopStrategy)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(gridStrategy) with minimize:'icon' and inner:{maxItems:1}. With one authored icon, one minimized window drawn as a fallback shade, and two open windows, reorder the shade among the open windows while keeping the authored icon first. Desktop layout treats this as a window reorder and reports a valid preview, but canAccept sends the shade to grid admission, where its missing icon cell rejects the reorder.",
+   "fix": [
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "admission uses requested icon status instead of the drawn fallback layer",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    40
+   ],
+   "sources": {
+    "codex": [
+     36,
+     40
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "The documented headless title drag jumps on the move after unzooming",
+   "where": "src/layout/desktop/dispatch.ts:183 (gripDelta)",
+   "severity": "medium",
+   "scenario": "Follow README.md's headless title-drag instructions and send point and the press's center-relative grabOffset. Press at x=100 in a 400px-wide zoomed window, then move to x=110. The restored 100px-wide window puts its left edge at x=85, preserving the quarter-width grip. Moving to x=111 then puts the left edge at x=161 because the old -100px center offset is applied to the narrower title. The documented sequence needs grabRatio.x to keep the original grip across both moves.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "the documented payload omits the horizontal grab fraction",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Restoring a saved shade can overwrite its requested position",
+   "where": "src/layout/desktop/dispatch.ts:113 (holdMinimizedWindows)",
+   "severity": "medium",
+   "scenario": "Load a window with `minimized: true`, `y: 290`, height 100 and no shade position record in a 300px-high desktop with `clamp: 'all'` and the default 28px shade. The shade draws at y=272. Restoring would draw the full window at y=200, but the hold logic tries to preserve the shade's drawn position and writes y=272 into placement. The window still draws at y=200 and later opens at y=272 on a larger viewport, losing its saved y=290 merely by restoring.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "shade-position hold applied to restore",
+   "confidence": "sure",
+   "recurs": "D115",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "An ordinary window can make a newly dropped icon land on the wrong page",
+   "where": "src/layout/desktop/strategy.ts:218 (desktopStrategy.land)",
+   "severity": "medium",
+   "scenario": "Wrap an assigned page strategy with the desktop and display icon page 1. Remove its last icon while leaving a normal window carrying `placement.page: 1` from an earlier container. The icon layer now displays page 0 because its saved page is clamped against the icon subset. Drop an explicit icon into that desktop. The landing hook still passes the ordinary window in `items` to the page strategy, which counts it as evidence that page 1 exists and assigns the icon to page 1. The drop should land on the displayed page 0.",
+   "fix": [
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "arrival IDs filtered without filtering the landing row",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "A rejected incoming icon still appears as a shade in the desktop preview",
+   "where": "src/layout/desktop/layout.ts:100 (desktopGeometry)",
+   "severity": "medium",
+   "scenario": "Directly preview an incoming minimized window with a 100×80 natural size using `desktopStrategy(gridStrategy)`, `minimize: 'icon'`, and `inner: { maxItems: 1 }` when an explicit icon already fills the grid. Supply the incoming window via `preview.insertItem` and set `reorder: false`. The grid rejects it and returns the original placements with `isPreview: false`. Desktop treats the rejected arrival as an existing window displaced by icon capacity, inserts a shade into the returned placements, and gives it a cascade slot that can displace existing windows. The rejected preview should return the current layout.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "rejected preview arrival treated as a resident icon overflow",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    39
+   ],
+   "sources": {
+    "codex": [
+     37,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "A direct reorder preview of a fallback shade requires an otherwise optional flag",
+   "where": "src/layout/desktop/layout.ts:120 (desktopGeometry)",
+   "severity": "low",
+   "scenario": "Use desktopStrategy(gridStrategy) with minimize: 'icon', an inner maxItems of 1, one explicit icon occupying that slot, and one minimized window drawn as a shade. Pass the prospective resident row with a preview naming the shade, omitting the optional reorder flag and the incoming-only insertItem. The icon grid infers a resident reorder but cannot place the icon, and the desktop sets isPreview to false despite placing the fallback shade. The same reorder with reorder: true reports the shade preview.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "line",
+   "cause": "resident fallback requires explicit reorder flag",
+   "confidence": "sure",
+   "recurs": "D119",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "Desktop icon admission can run grid packing on every pointer move",
+   "where": "src/layout/desktop/strategy.ts:233 (desktopStrategy.canAccept)",
+   "severity": "medium",
+   "scenario": "Wrap a grid configured with compact: 'up' and fixed columns, arrange explicit icon cells on the desktop, and hover a new icon over it. The desktop delegates the hover check to grid.canAccept, where explicit cells with compaction bypass the linear fast path. resolveTiling repacks the icons and sorts the explicit cells on every check. The desktop's admission path is required to stay O(items), with expensive checks deferred to drop time.",
+   "fix": [
+    "src/layout/grid/admission.ts"
+   ],
+   "size": "design",
+   "cause": "full packing in forwarded hover admission",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Resizing a controlled window can silently drop its placement callback",
+   "where": "src/layout/desktop/dispatch.ts:169 (withCascadeHolds)",
+   "severity": "medium",
+   "scenario": "Use a 300px-wide desktop with wrap and east resize enabled. Give the first window width 100 and the second width 290, with both positions implicit. The second window wraps to (0,0). Register a placement controller on it and set lock.move. Shrink its east edge by 20px. Dispatch adds x = 0 and y = 0 to hold the displayed corner and marks the single proposal atomic. The host aborts atomic proposals for controlled children, so the controller never gets the new width.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "a single placement patch is marked atomic despite already carrying its position hold",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "A south resize stops early on a move-locked, bar-clamped window",
+   "where": "src/layout/desktop/resize.ts:74 (edgeRange)",
+   "severity": "medium",
+   "scenario": "On a 400×300 desktop with bar clamp and a 22px title band, put a 100px-tall move-locked window at stored y=290. It displays at y=278. With minSize.h=12, dragging its south edge up to y=290 should leave a 12px-tall window at y=278, where its title still fits and its position stays locked. The resize and its reported minimum both stop at y=300, leaving a 22px window.",
+   "size": "line",
+   "cause": "whole-window clamp bound applied to title-band clamp",
+   "confidence": "sure",
+   "recurs": "D100",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "A horizontal title drag can overwrite the saved vertical position when it unzooms the window",
+   "where": "src/layout/desktop/dispatch.ts:396 (dispatchDesktop)",
+   "severity": "low",
+   "scenario": "On a 400×400 desktop with clamp 'all', zoom a 100px-tall window whose maxSize.h is 200. With resize locked, drag the still-zoomed window down to y=180. Then unlock resize, shrink the desktop height to 300, and set the window's drag override to 'x'. The zoomed window now displays at y=100. A horizontal title drag restores its 100px height but also writes y=100 over the saved y=180, although at the restored height y=180 fits and the drag only permits changes on x.",
+   "size": "line",
+   "cause": "unzoom patch writes both displayed coordinates regardless of drag axis",
+   "confidence": "sure",
+   "recurs": "D42",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3295,7 +3776,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "096210c7d9d2a5f6a74ef343fdb5c07350230ecc",
+ "reviewAt": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
  "fixMoves": [
   {
    "run": 47,
@@ -3373,6 +3854,13 @@
    "from": "da098061eff300c4d96ea79bc271b7f45223e03c",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "changed": true
+  },
+  {
+   "run": 480,
+   "after": 33,
+   "from": "096210c7d9d2a5f6a74ef343fdb5c07350230ecc",
+   "to": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3438,6 +3926,15 @@
    "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
    "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
    "changed": false
+  },
+  {
+   "id": "D111",
+   "run": null,
+   "verdict": "fixed",
+   "after": 33,
+   "from": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "to": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3464,6 +3961,12 @@
    "after": 28,
    "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
    "to": "096210c7d9d2a5f6a74ef343fdb5c07350230ecc",
+   "kept": 1
+  },
+  {
+   "after": 33,
+   "from": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "to": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
    "kept": 1
   }
  ]

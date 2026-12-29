@@ -1,0 +1,401 @@
+{
+ "run": 545,
+ "areas": [
+  {
+   "area": "layout.desktop",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1190508ad48a5f542085a1e6b0dbbc43586eb5ee",
+     "defects": [
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts",
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts",
+        "src/layout/preview-items.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/resize.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] Saved shade position overwritten on restore (scour) | fixed c9584af1",
+       "sha": "c9584af1"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] Restored shade loses its cascade slot (scour) | fixed c9584af1",
+       "sha": "c9584af1"
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] Controlled resize loses its placement callback (scour) | fixed d09d7dc1",
+       "sha": "d09d7dc1"
+      },
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] Documented headless title drag jumps after unzoom (scour) | fixed f2bb3b18",
+       "sha": "f2bb3b18"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] Horizontal unzoom drag overwrites the saved vertical position (scour) | fixed d02d8b43",
+       "sha": "d02d8b43"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] Arrival preview ignores pinned child order (scour) | fixed ddacc5f1. Is the additional linear pass acceptable for direct previews that supply a full order?",
+       "sha": "ddacc5f1"
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] Rejected incoming icon draws a shade (scour) | fixed 24059b68. With fbb327fb, rejecting a direct pinned arrival lays out the original resident row again. Is that extra layout pass acceptable for this case?",
+       "sha": "24059b68"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] Fallback shade preview requires an optional reorder flag (scour) | fixed 24059b68",
+       "sha": "24059b68"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] Desktop without an icon layer accepts incoming icons (scour) | fixed fd3f88b5",
+       "sha": "fd3f88b5"
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] Full icon grid rejects a resident shade reorder (scour) | fixed fd3f88b5",
+       "sha": "fd3f88b5"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Inner navigation veto traps focus on a fallback shade (scour) | fixed 28076aff",
+       "sha": "28076aff"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] Projected icon loses its node kind (scour) | fixed 5b7f0fdb",
+       "sha": "5b7f0fdb"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] Offscreen window cannot shrink past the viewport boundary (scour) | fixed dd583c75",
+       "sha": "dd583c75"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour545-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 288,
+       "total": 288
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6659686913043479,
+     "minutes": 10.33947463768116
+    }
+   ]
+  },
+  {
+   "area": "layout_6",
+   "ledgerCommit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1190508ad48a5f542085a1e6b0dbbc43586eb5ee",
+     "defects": [
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout/forward.ts",
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/zoom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] Warp documentation omits projected stack tab geometry (scour) | fixed cb1df8e2",
+       "sha": "cb1df8e2"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] Splitting a collapsed pane on an inactive page activates dormant zoom (scour) | fixed 02360e14",
+       "sha": "02360e14"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] Excessive padding puts zoomed panes outside the viewport (scour) | fixed a9befe0a",
+       "sha": "a9befe0a"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour545-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 288,
+       "total": 288
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.15368508260869565,
+     "minutes": 2.3860326086956523
+    }
+   ]
+  },
+  {
+   "area": "layout.column-desktop",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "1190508ad48a5f542085a1e6b0dbbc43586eb5ee",
+     "defects": [
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.test.ts"
+       ]
+      },
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Restored cascade shade retains temporary coordinates (scour) | fixed c9584af1",
+       "sha": "c9584af1"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Shade drag loses the untouched saved coordinate (scour) | fixed c9584af1",
+       "sha": "c9584af1"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] Held shade causes Zoom to forget the original size (scour) | fixed c9584af1",
+       "sha": "c9584af1"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Zooming from shade loses the unshaded content measurement (scour) | fixed 1166d0bb",
+       "sha": "1166d0bb"
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] Config checker misses misspelled inherited getters (scour) | fixed 080685cc",
+       "sha": "080685cc"
+      },
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] Config checker reads built-in object properties as supplied options (scour) | fixed 080685cc",
+       "sha": "080685cc"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] Intrinsic width changes shift the restored drag grip (scour) | fixed 1166d0bb",
+       "sha": "1166d0bb"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour545-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 288,
+       "total": 288
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3585985260869565,
+     "minutes": 5.567409420289855
+    }
+   ]
+  }
+ ],
+ "commit": "1190508ad48a5f542085a1e6b0dbbc43586eb5ee",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T17:46:01.564Z"
+}
