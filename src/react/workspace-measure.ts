@@ -1,7 +1,7 @@
 import { clipEdge, containsPaint, overflowOf } from '../clip-box.js';
 import { elementFrame, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
-import { onScreen, type ScreenDelta } from '../space.js';
+import type { ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import { borderBoxSize, linearTransform, transformedBounds } from '../view-dom.js';
 import { clipPathBounds } from './workspace-clip-path.js';
