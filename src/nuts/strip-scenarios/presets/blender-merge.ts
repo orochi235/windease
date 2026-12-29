@@ -1,7 +1,7 @@
 import { placementOf } from '../../../layout/placement-of.js';
 import type { StripConfig } from '../../../layout/strip/config.js';
 import { explicitAxis, shareAxis, withShare } from '../../../layout/strip/extent.js';
-import { stripStrategy } from '../../../layout/strip.js';
+import { stripStrategy } from '../../../layout/strip/index.js';
 import {
   layoutInput,
   layoutRow,
