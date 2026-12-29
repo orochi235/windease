@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.dnd_2` (5 files, 1150 lines) at the fr
 `4810f4ab7d`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D178 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr scour report react.dnd_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D205 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.43. `skulkr ledger report react.dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -46,10 +46,17 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  29 | codex  |        5 |   1 |      102 |  57 |  12 |      232.7 |  130.7 |    26.6% | $0.40 |    $0.17 |     1.5 |
 |  30 | codex  |        7 |   7 |      109 |  64 |  12 |      274.0 |  165.0 |    29.0% | $0.69 |    $0.16 |     3.7 |
 |  31 | codex  |        6 |   4 |      113 |  66 |  14 |      263.6 |  150.6 |    29.1% | $0.65 |    $0.16 |     3.2 |
-|  32 | codex  |        6 |   5 |      118 |  71 |  13 |      305.8 |  187.8 |    30.5% | $0.78 |    $0.16 |     3.7 |
-|  33 | codex  |        6 |   1 |      119 |  69 |  15 |      272.9 |  153.9 |    28.8% | $0.74 |    $0.17 |     4.3 |
-|  34 | codex  |        7 |   4 |      123 |  72 |  14 |      302.7 |  179.7 |    29.3% | $0.61 |    $0.17 |     3.3 |
-|  35 | codex  |        5 |   2 |      125 |  73 |  15 |      297.6 |  172.6 |    29.1% | $0.54 |    $0.17 |     2.6 |
+|  32 | codex  |        6 |   5 |      117 |  70 |  13 |      299.6 |  182.6 |    30.2% | $0.78 |    $0.16 |     3.7 |
+|  33 | codex  |        6 |   1 |      118 |  69 |  14 |      282.9 |  164.9 |    29.1% | $0.74 |    $0.17 |     4.3 |
+|  34 | codex  |        7 |   4 |      122 |  72 |  14 |      301.7 |  179.7 |    29.7% | $0.61 |    $0.17 |     3.3 |
+|  35 | codex  |        5 |   2 |      124 |  73 |  15 |      296.6 |  172.6 |    29.4% | $0.54 |    $0.17 |     2.6 |
+|  36 | codex  |        5 |   5 |      129 |  78 |  15 |      326.2 |  197.2 |    30.9% | $0.61 |    $0.17 |     2.8 |
+|  37 | codex  |        7 |   5 |      134 |  82 |  16 |      338.4 |  204.4 |    31.7% | $0.50 |    $0.16 |     2.3 |
+|  38 | codex  |        6 |   4 |      138 |  84 |  18 |      328.8 |  190.8 |    31.7% | $0.85 |    $0.17 |     4.3 |
+|  39 | codex  |        6 |   1 |      139 |  81 |  21 |      291.2 |  152.2 |    29.8% | $0.76 |    $0.17 |     4.6 |
+|  40 | codex  |        6 |   3 |      142 |  83 |  20 |      309.9 |  167.9 |    29.9% | $0.67 |    $0.17 |     3.3 |
+|  41 | codex  |        5 |   1 |      143 |  84 |  18 |      334.2 |  191.2 |    29.8% | $0.63 |    $0.17 |     3.2 |
+|  42 | codex  |        6 |   0 |      143 |  83 |  17 |      340.8 |  197.8 |    28.8% | $0.77 |    $0.18 |     3.7 |
 
 ## Estimates
 
@@ -58,8 +65,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       23 |       58.6 |   35.6 |    40.2% |       – |
-| all sources | Chao2     |        55 |      199 |       35.0 |  217.2 |    32.0% |       – |
+| codex       | Chao2     |         7 |       20 |       48.3 |   28.3 |    29.2% |       – |
+| all sources | Chao2     |        62 |      217 |       42.0 |  240.8 |    31.6% |       – |
 
 ## Defects
 
@@ -246,7 +253,7 @@ Each source's column counts the occasions that found the defect.
 | D177 | Clearing a descendant's target ref can leave its observer running after the drag                                                       | src/react/dnd/useDropTarget.ts:120 (useDropRegistration)                      |    29 |     1 | medium   |
 | D178 | A placed pane hidden with CSS still intercepts drop intents                                                                            | src/react/dnd/useDropIntentTarget.ts:411 (visibleDropChild)                   |    30 |     5 | medium   |
 | D179 | A boxless (display:contents) flow pane cannot be targeted by a stack or split drop                                                     | src/react/dnd/useDropIntentTarget.ts:1104 (useDropIntentTarget)               |    30 |     1 | medium   |
-| D180 | A preset reorder pane keeps claiming touches after an imperative move lock                                                             | src/react/dnd/useReorderSources.ts:572 (useReorderSources)                    |    30 |     1 | medium   |
+| D180 | A preset reorder pane keeps claiming touches after an imperative move lock                                                             | src/react/dnd/useReorderSources.ts:572 (useReorderSources)                    |    30 |     2 | medium   |
 | D181 | A block slot beneath a boxless (display:contents) reorder grip is restyled as inline-block                                             | src/react/dnd/useReorderSources.ts:282 (bindGripDisplay)                      |    30 |     1 | low      |
 | D182 | The external stack tab model can lose its selection while the scoped model retains it                                                  | src/react/dnd/useStack.ts:120 (useStack)                                      |    30 |     4 | medium   |
 | D183 | A custom grid drop callback gets a different main axis from the one the built-in resolver uses                                         | src/react/dnd/useDropIntentTarget.ts:1288 (useDropIntentTarget)               |    30 |     3 | medium   |
@@ -256,7 +263,7 @@ Each source's column counts the occasions that found the defect.
 | D187 | Loading a stylesheet can leave a mounted reorder handle unable to start touch drags                                                    | src/react/dnd/useReorderSources.ts:338 (bindGripDisplay)                      |    31 |     2 | medium   |
 | D188 | A modal dialog cannot host a drop target if an ancestor is explicitly inert                                                            | src/react/dnd/useDropTarget.ts:27 (eligibleElement)                           |    31 |     1 | low      |
 | D189 | Wrapped flex hit-testing merges distinct lines into one drop row after CSS order rearranges the items                                  | src/react/dnd/useDropIntentTarget.ts:797 (flowDropResolver)                   |    32 |     1 | medium   |
-| D190 | Custom element names accumulate in the reorder upgrade watcher after the reorder sources unmount                                       | src/react/dnd/useReorderSources.ts:223 (watchUpgrades)                        |    32 |     3 | low      |
+| D190 | Custom element names accumulate in the reorder upgrade watcher after the reorder sources unmount                                       | src/react/dnd/useReorderSources.ts:223 (watchUpgrades)                        |    32 |     4 | low      |
 | D191 | The stack tab model inside one view can use another view's strategy                                                                    | src/react/dnd/useStack.ts:78 (useStack)                                       |    32 |     2 | medium   |
 | D192 | A display-contents reorder grip claims touches on a nested handle that opts into touch scrolling, so it cannot scroll                  | src/react/dnd/useReorderSources.ts:284 (bindGripDisplay)                      |    32 |     1 | low      |
 | D193 | A spanning grid cell can give a drop the insertion seam from another row                                                               | src/react/dnd/useDropIntentTarget.ts:442 (drawnGridTracks)                    |    32 |     1 | medium   |
@@ -267,3 +274,22 @@ Each source's column counts the occasions that found the defect.
 | D198 | Replacing an insertion resolver leaves the stationary hover on its old seam                                                            | src/react/dnd/useDropTarget.ts:113 (useDropTarget)                            |    34 |     1 | medium   |
 | D199 | Insertion can target a sticky pane underneath the pane the pointer is over                                                             | src/react/dnd/useDropIntentTarget.ts:1222 (useDropIntentTarget)               |    35 |     1 | medium   |
 | D200 | An insertion immediately after a CSS grid pane can jump past intervening children                                                      | src/react/dnd/useDropIntentTarget.ts:499 (trackSeam)                          |    35 |     1 | medium   |
+| D201 | Moving a marked handle between reorder wrappers can remove its touch-claim styling                                                     | src/react/dnd/useReorderSources.ts:453 (bindHandlePolicy)                     |    36 |     1 | medium   |
+| D202 | A descendant class change can leave a reorder grip with stale display styling                                                          | src/react/dnd/useReorderSources.ts:299 (watchTreeDisplay)                     |    36 |     3 | medium   |
+| D203 | A boxless flow pane can capture a structural drop in an empty grid cell                                                                | src/react/dnd/useDropIntentTarget.ts:481 (drawnBox)                           |    36 |     3 | medium   |
+| D204 | A drop on a pane in overlapping grid rows can use the seam of the row behind it                                                        | src/react/dnd/useDropIntentTarget.ts:967 (flowDropResolver)                   |    36 |     3 | medium   |
+| D205 | Visible content under a boxless hidden wrapper cannot be targeted by a drop                                                            | src/react/dnd/useDropIntentTarget.ts:449 (drawnNodes)                         |    36 |     5 | low      |
+| D206 | A quarter turn changes which edge can split a pane in a desktop container                                                              | src/react/dnd/useDropIntentTarget.ts:1289 (useDropIntentTarget)               |    37 |     1 | medium   |
+| D207 | An aligned spanning CSS grid pane disappears from the insertion seams of some of its rows                                              | src/react/dnd/useDropIntentTarget.ts:697 (cssGridTracks)                      |    37 |     1 | medium   |
+| D208 | An external stack strip projects a layout with all hidden-child entries missing                                                        | src/react/dnd/useStack.ts:118 (useStack)                                      |    37 |     3 | medium   |
+| D209 | A text-only grip stops detecting changes inside its shadow root                                                                        | src/react/dnd/useReorderSources.ts:380 (bindGripDisplay)                      |    37 |     1 | medium   |
+| D210 | A typed screen-point resolver cannot be passed directly to useDropTarget                                                               | src/react/dnd/useDropTarget.ts:92 (UseDropTargetOptions)                      |    37 |     1 | low      |
+| D211 | A frozen pane can receive the insertion seam while a pane underneath it receives the split                                             | src/react/dnd/useDropIntentTarget.ts:1377 (useDropIntentTarget)               |    38 |     1 | medium   |
+| D212 | A stylesheet edit can leave an inline drag grip with stale touch handling                                                              | src/react/dnd/useReorderSources.ts:403 (bindGripDisplay)                      |    38 |     5 | medium   |
+| D213 | A live grip keeps watching custom elements that have left its tree                                                                     | src/react/dnd/useReorderSources.ts:211 (watchUpgrades)                        |    38 |     4 | low      |
+| D214 | Drags in a native modal can land on a drop target in the inert background                                                              | src/react/dnd/useDropTarget.ts:24 (eligibleElement)                           |    38 |     2 | medium   |
+| D215 | A nested split registered with useDropTarget can mix preview modes                                                                     | src/react/dnd/useDropPreview.ts:122 (previewState)                            |    39 |     1 | medium   |
+| D216 | A strategy switch can pair the old drop resolver with the new strategy's options                                                       | src/react/dnd/useDropIntentTarget.ts:1068 (useDropIntentTarget)               |    40 |     1 | medium   |
+| D217 | Floating panes contribute fictional insertion seams to an inner grid                                                                   | src/react/dnd/useDropIntentTarget.ts:1357 (useDropIntentTarget)               |    40 |     1 | medium   |
+| D218 | Keyboard policy priority changes when an older view temporarily clears its policy                                                      | src/react/dnd/useDropIntentTarget.ts:1421 (useDropIntentTarget)               |    40 |     1 | low      |
+| D219 | A placed grid can insert beside a covered sticky cell instead of the pane on top                                                       | src/react/dnd/useDropIntentTarget.ts:1382 (useDropIntentTarget)               |    41 |     1 | medium   |

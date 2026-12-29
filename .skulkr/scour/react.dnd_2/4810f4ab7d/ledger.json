@@ -399,6 +399,90 @@
    "at": "2026-12-26T06:04:40.662Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.6125186,
+   "minutes": 2.8328166666666665,
+   "at": "2026-12-29T06:24:42.659Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5021365,
+   "minutes": 2.295866666666667,
+   "at": "2026-12-29T06:27:06.884Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.8474235,
+   "minutes": 4.326499999999999,
+   "at": "2026-12-29T06:31:30.158Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.7643603999999999,
+   "minutes": 4.5583,
+   "at": "2026-12-29T06:36:08.304Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.6667782999999999,
+   "minutes": 3.2518666666666665,
+   "at": "2026-12-29T06:39:27.921Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.6332957,
+   "minutes": 3.21355,
+   "at": "2026-12-29T06:42:43.792Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.7700914,
+   "minutes": 3.657366666666667,
+   "at": "2026-12-29T06:46:26.791Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -4613,11 +4697,13 @@
    "recurs": "D67",
    "firstOccasion": 30,
    "sightings": [
-    30
+    30,
+    37
    ],
    "sources": {
     "codex": [
-     30
+     30,
+     37
     ]
    }
   },
@@ -4836,13 +4922,15 @@
    "sightings": [
     32,
     33,
-    34
+    34,
+    37
    ],
    "sources": {
     "codex": [
      32,
      33,
-     34
+     34,
+     37
     ]
    }
   },
@@ -5040,6 +5128,436 @@
    "sources": {
     "codex": [
      35
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "Moving a marked handle between reorder wrappers can remove its touch-claim styling",
+   "where": "src/react/dnd/useReorderSources.ts:453 (bindHandlePolicy)",
+   "severity": "medium",
+   "scenario": "Move an inline marked handle from wrapper A to wrapper B in the same document, with B's mutation observer responding before A's. B installs the inline-block mark needed for touch-action. A sees that B now owns the policy attribute and preserves it, but still releases A's display binding, which removes the inline-block mark. The handle remains inline and can lose its touch drag until a later display refresh.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "display-mark cleanup has no ownership check",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "A descendant class change can leave a reorder grip with stale display styling",
+   "where": "src/react/dnd/useReorderSources.ts:299 (watchTreeDisplay)",
+   "severity": "medium",
+   "scenario": "Give a marked span a child icon and style the grip with `.card:has(.icon.expanded) [data-windease-handle] { display: block }`. Initially the span is inline and gets the generated inline-block override. Toggle expanded on the icon while the grip stays mounted. The icon and its parent can both be below the set of watched nodes when the icon is nested in an inner wrapper. The observer ignores the change, so the generated important display declaration continues to override the new block layout.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "display invalidation only follows watched nodes and their immediate children",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    38,
+    39
+   ],
+   "sources": {
+    "codex": [
+     36,
+     38,
+     39
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "A boxless flow pane can capture a structural drop in an empty grid cell",
+   "where": "src/react/dnd/useDropIntentTarget.ts:481 (drawnBox)",
+   "severity": "medium",
+   "scenario": "A flow Zone uses CSS grid and a display: contents pane has visible children explicitly placed in its first and third cells. With stackOnDrop enabled, hover the empty middle cell. The union of the two child boxes contains the pointer, and the resolver treats the gap as the center of the pane and asks to stack onto it. The pointer is over no part of that pane, so it should resolve as an insertion.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "structural hit-testing uses a union rectangle for disjoint boxes",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    38,
+    41
+   ],
+   "sources": {
+    "codex": [
+     36,
+     38,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "A drop on a pane in overlapping grid rows can use the seam of the row behind it",
+   "where": "src/react/dnd/useDropIntentTarget.ts:967 (flowDropResolver)",
+   "severity": "medium",
+   "scenario": "Configure a placed two-column grid with 100px rows and gap -60, as supported by the grid strategy. The second row starts 40px below the first and is painted above it at equal depth. Drop over the second row in the overlap with no structural drop options. Both tracks contain the pointer, but the first track always wins, so the insertion seam names children in the first row instead of the visible second row under the cursor.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "track selection takes the first geometric hit without paint order",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    39,
+    42
+   ],
+   "sources": {
+    "codex": [
+     36,
+     39,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "Visible content under a boxless hidden wrapper cannot be targeted by a drop",
+   "where": "src/react/dnd/useDropIntentTarget.ts:449 (drawnNodes)",
+   "severity": "low",
+   "scenario": "In a flow Zone, set a display: contents pane to visibility:hidden and give its visible tile visibility:visible. CSS paints the tile and allows pointer input, but the resolver returns no drawn nodes before looking inside the wrapper. The painted tile supplies no insertion geometry and cannot receive a stack or split.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "inherited visibility is treated like display:none",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    39,
+    40,
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     36,
+     39,
+     40,
+     41,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "A quarter turn changes which edge can split a pane in a desktop container",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1289 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Enable splitOnDrop on a desktop-strategy container with default drop axis and rotate its frame by 90 degrees. Approach the midpoint of a pane's local left edge. Before the rotation it is in the cross-axis split band. After the rotation it is at the midpoint of a screen top or bottom edge, and the resolver treats it as a main-axis insertion band. Desktop containers skip the quarter-turn conversion applied to row, grid and flow targets.",
+   "size": "line",
+   "cause": "quarter-turn detection gated by arrangement",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D207",
+   "claim": "An aligned spanning CSS grid pane disappears from the insertion seams of some of its rows",
+   "where": "src/react/dnd/useDropIntentTarget.ts:697 (cssGridTracks)",
+   "severity": "medium",
+   "scenario": "In a flow Zone with two 100px rows, put the first pane in column 1 spanning both rows, and give it align-self: start and height: 30px. Put a later pane in column 2 of row 2. Drop in row 2, column 1, to the left of the spanning pane's horizontal midpoint. The first pane contributes no seam in row 2, so the resolver inserts before the column-2 pane. The spanning grid area's seam should allow insertion before the first pane on either row.",
+   "size": "function",
+   "cause": "grid area inferred from the aligned item's painted cross extent",
+   "confidence": "sure",
+   "recurs": "D125",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "An external stack strip projects a layout with all hidden-child entries missing",
+   "where": "src/react/dnd/useStack.ts:118 (useStack)",
+   "severity": "medium",
+   "scenario": "Register a stack strategy whose layout uses the supported hidden argument to choose the visible child next to a hidden slot, and render the tab strip outside the stack's layout scope. Hide a child between two visible children. The container's strategy receives the hidden slot, while useStack passes only lifecycle-visible children through layoutRow and projects with no hidden entries. The external strip can select a different tab from the pane the container actually draws.",
+   "size": "line",
+   "cause": "children filtered before constructing the layout input",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    39,
+    42
+   ],
+   "sources": {
+    "codex": [
+     37,
+     39,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "A text-only grip stops detecting changes inside its shadow root",
+   "where": "src/react/dnd/useReorderSources.ts:380 (bindGripDisplay)",
+   "severity": "medium",
+   "scenario": "Use a display: contents custom element as a grip and have its open shadow root initially render just text. Later append an element beside that text, as a status icon. The initial text-only branch watches the text node and the host but skips addContent, the branch that observes the shadow root's child list. The grip remains forced to inline-block and groups the icon and text in one layout item until an unrelated refresh. It should switch to the element-content policy when the icon is added.",
+   "size": "line",
+   "cause": "shadow child-list observation depends on the current display branch",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "A typed screen-point resolver cannot be passed directly to useDropTarget",
+   "where": "src/react/dnd/useDropTarget.ts:92 (UseDropTargetOptions)",
+   "severity": "low",
+   "scenario": "Share a resolver explicitly declared as (point: ScreenPoint) => DropIntent between DragController.registerDropTarget and the React hook. The controller accepts it and actually supplies a ScreenPoint to the hook's wrapper too, but the hook declares an unbranded argument, which rejects the resolver under strict function types. The insertion-index callback has the same mismatch.",
+   "size": "design",
+   "cause": "React callback types discard the controller's screen-space brand",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D211",
+   "claim": "A frozen pane can receive the insertion seam while a pane underneath it receives the split",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1377 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "A custom placed renderer paints a sticky header after the scrolling cards in DOM order, gives both the same z-index, and keeps the header first in store order. Scroll a card under the header and aim at the center or split band of both. `paneLayerAt` picks the visible header, but the structural branch rescans all of `mapped` and breaks the depth tie in favor of the later store sibling. The drop can stack or split the covered card.",
+   "size": "line",
+   "cause": "structural resolution discards the resolved paint order",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "A stylesheet edit can leave an inline drag grip with stale touch handling",
+   "where": "src/react/dnd/useReorderSources.ts:403 (bindGripDisplay)",
+   "severity": "medium",
+   "scenario": "Start with a block reorder grip and update an existing style element's text node in place to make the grip an ordinary inline span. The observer on the head watches its direct children and attributes, and the tree observer only watches attributes. No display refresh runs, so the grip remains unboxed and its touch-action no longer claims a swipe. A later resize can make the same grip work again.",
+   "size": "function",
+   "cause": "stylesheet text mutations are outside the observed set",
+   "confidence": "sure",
+   "recurs": "D187",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    39,
+    40,
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     38,
+     39,
+     40,
+     41,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "A live grip keeps watching custom elements that have left its tree",
+   "where": "src/react/dnd/useReorderSources.ts:211 (watchUpgrades)",
+   "severity": "low",
+   "scenario": "A long-lived reorder source shows different lazy custom-element content as views switch. Each scan joins the waiting sets for the current tree, but removal never leaves the earlier sets. The still-mounted source accumulates subscriptions for obsolete tags, and defining one later reruns a full scan of a tree that no longer contains it. This concerns populated sets for an active source during replacement, independent of the empty per-name entries retained after unmount.",
+   "size": "function",
+   "cause": "upgrade subscriptions only reconcile on definition or disposal",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    40,
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     38,
+     40,
+     41,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D214",
+   "claim": "Drags in a native modal can land on a drop target in the inert background",
+   "where": "src/react/dnd/useDropTarget.ts:24 (eligibleElement)",
+   "severity": "medium",
+   "scenario": "Start a drag inside a native dialog opened with `showModal()` and release over a registered pane outside the dialog. The browser makes the background inert without adding an `inert` attribute. The hook still exposes that background pane, and the engine can accept its bounds when no eligible modal target covers the pointer. A background pane should be unavailable while the modal blocks interaction with it.",
+   "size": "function",
+   "cause": "eligibility checks explicit inert ancestors but misses modal-imposed inertness",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    42
+   ],
+   "sources": {
+    "codex": [
+     38,
+     42
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.ts"
+   ]
+  },
+  {
+   "id": "D215",
+   "claim": "A nested split registered with useDropTarget can mix preview modes",
+   "where": "src/react/dnd/useDropPreview.ts:122 (previewState)",
+   "severity": "medium",
+   "scenario": "A Container with splitPreview=\"none\" has a useDropTarget registration for the same id whose getDropIntent returns a split onto a nested pane. That intent carries no mode. The hovered container suppresses its preview, but a descendant on the route with the default layout mode consumes the trial, relayouts, and can draw a shade. The preview setting of the resolving container is supposed to apply to the entire split.",
+   "fix": [
+    "src/react/dnd/useDropTarget.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "each host independently defaults an unmarked split",
+   "confidence": "sure",
+   "recurs": "D158",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "A strategy switch can pair the old drop resolver with the new strategy's options",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1068 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "A mounted registered strip uses its implicit horizontal axis. While dragging, switch its strategy and set `axis: 'y'` in one store transaction. While the old strip is still drawn and its registered options are still committed, a hover resample can resolve against the old strip implementation with the new node's config and answer vertical seams on horizontal geometry. The guard meant to keep another strategy's config out instead lets it through whenever the old strategy was found in the React registry.",
+   "size": "function",
+   "cause": "resolved implementation bypasses strategy ID match",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D217",
+   "claim": "Floating panes contribute fictional insertion seams to an inner grid",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1357 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Wrap a two-column grid in `floatingStrategy`. With a 24px gap, let A and B cover x=0–100 and x=124–224 respectively, both at y=0–100. Put a floating pane at x=105–145, y=0–85 and drop at (130, 90), in B below the float. With child order A, B, float and cell drops off, the float enters the computed grid row and its midpoint and edge make the resolver choose the seam after the float. The seam at the pointer should be the one before B. A free pane can still be hit for structural drops.",
+   "size": "function",
+   "cause": "outer placements drive inner grid track inference",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D218",
+   "claim": "Keyboard policy priority changes when an older view temporarily clears its policy",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1421 (useDropIntentTarget)",
+   "severity": "low",
+   "scenario": "Mount two views of the same container. The newer view refuses a move and the older one accepts it. Clear and restore the older view's policy. With no drag controller, the keyboard now uses the older view's policy because its controls were appended again. Pointer registrations preserve the two views' original priority when the same props change, so the newer view would still refuse the drop.",
+   "fix": [
+    "src/react/container-controls.ts"
+   ],
+   "size": "function",
+   "cause": "policy presence changes keyboard registration order",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "A placed grid can insert beside a covered sticky cell instead of the pane on top",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1382 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "In a row-flow grid wrapped by floatingStrategy, scroll a left-sticky cell to screen x=80–180, with a higher floating pane at x=100–200 crossing the same row. Drag an incoming pane to x=110 on the overlap with ordinary index drops enabled. The layer probe identifies the float and the hook removes the sticky cell from targetRects, but the grid resolver still uses mapped. Its first midpoint to the right is the covered sticky cell at x=130, so the insertion goes before that cell instead of before the float at x=150.",
+   "size": "function",
+   "cause": "the grid resolver bypasses the filtered sticky hit list",
+   "confidence": "sure",
+   "recurs": "D199",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
     ]
    }
   }
@@ -5275,7 +5793,7 @@
   "lines": 1096
  },
  "lines": 1150,
- "reviewAt": "e59464778f2af0a298d5882d68c3b7c284889ae8",
+ "reviewAt": "538eafcb3a540628d1836198f8525d8812981483",
  "fixMoves": [
   {
    "run": 241,
@@ -5325,6 +5843,13 @@
    "from": "1c56917de752832f34343c9729e0ae764dcf6780",
    "to": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
    "changed": true
+  },
+  {
+   "run": 417,
+   "after": 35,
+   "from": "e59464778f2af0a298d5882d68c3b7c284889ae8",
+   "to": "73d210cc7480e88ae8c6e87eca3d987b98939d2b",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5363,6 +5888,12 @@
    "from": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
    "to": "e59464778f2af0a298d5882d68c3b7c284889ae8",
    "kept": 0.92
+  },
+  {
+   "after": 35,
+   "from": "73d210cc7480e88ae8c6e87eca3d987b98939d2b",
+   "to": "538eafcb3a540628d1836198f8525d8812981483",
+   "kept": 0.979
   }
  ],
  "spotFixes": [
@@ -5463,6 +5994,15 @@
    "after": 29,
    "from": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
    "to": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+   "changed": false
+  },
+  {
+   "id": "D178",
+   "run": null,
+   "verdict": "fixed",
+   "after": 35,
+   "from": "73d210cc7480e88ae8c6e87eca3d987b98939d2b",
+   "to": "73d210cc7480e88ae8c6e87eca3d987b98939d2b",
    "changed": false
   }
  ]

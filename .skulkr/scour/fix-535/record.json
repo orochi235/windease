@@ -1,0 +1,309 @@
+{
+ "run": 535,
+ "areas": [
+  {
+   "area": "react.dnd_2",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+     "defects": [
+      {
+       "id": "D205",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D207",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D204",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D217",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D211",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D219",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D216",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D206",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D215",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts",
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D210",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D213",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D202",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D209",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D212",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D205",
+       "verdict": "fixed",
+       "line": "[D205] Visible content inside a hidden boxless pane · scour | fixed `43d07594`",
+       "sha": null
+      },
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "[D203] Structural drops in gaps between pane fragments · scour | fixed `d881a643`",
+       "sha": null
+      },
+      {
+       "id": "D207",
+       "verdict": "fixed",
+       "line": "[D207] Missing seams on tracks an aligned grid pane spans · scour | fixed `6bc661eb` · Is the per-sample fitting cost for auto-placed spans and implicit tracks acceptable? When the explicit template is unavailable, negative lines use the computed track count.",
+       "sha": null
+      },
+      {
+       "id": "D204",
+       "verdict": "fixed",
+       "line": "[D204] Insertion seams from a covered grid row · scour | fixed `6bb41036`",
+       "sha": null
+      },
+      {
+       "id": "D217",
+       "verdict": "fixed",
+       "line": "[D217] Floating panes contribute tiled insertion seams · scour | fixed `6bb41036` · Is the additional arrangement-membership pass per placed grid or strip sample acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D211",
+       "verdict": "fixed",
+       "line": "[D211] Structural drops target a pane behind a sticky pane · scour | fixed `6bb41036`",
+       "sha": null
+      },
+      {
+       "id": "D219",
+       "verdict": "fixed",
+       "line": "[D219] Placed grids use seams from covered sticky cells · scour | fixed `6bb41036`",
+       "sha": null
+      },
+      {
+       "id": "D216",
+       "verdict": "fixed",
+       "line": "[D216] Outgoing resolver reads replacement strategy options · scour | fixed `6bf49639`",
+       "sha": null
+      },
+      {
+       "id": "D206",
+       "verdict": "fixed",
+       "line": "[D206] Desktop split bands fail to follow quarter turns · scour | fixed `7ead233e`",
+       "sha": null
+      },
+      {
+       "id": "D215",
+       "verdict": "fixed",
+       "line": "[D215] Custom nested splits mix preview modes · scour | fixed `188cd28d`",
+       "sha": null
+      },
+      {
+       "id": "D210",
+       "verdict": "fixed",
+       "line": "[D210] React drop callbacks reject `ScreenPoint` resolvers · scour | fixed `be193079`",
+       "sha": null
+      },
+      {
+       "id": "D213",
+       "verdict": "fixed",
+       "line": "[D213] Live grips retain obsolete custom-element subscriptions · scour | fixed `850dbda5`",
+       "sha": null
+      },
+      {
+       "id": "D202",
+       "verdict": "fixed",
+       "line": "[D202] Descendant class changes leave stale grip styling · scour | fixed `a8e494b3`",
+       "sha": null
+      },
+      {
+       "id": "D209",
+       "verdict": "fixed",
+       "line": "[D209] Text-only shadow grips miss added elements · scour | fixed `a8e494b3`",
+       "sha": null
+      },
+      {
+       "id": "D212",
+       "verdict": "fixed",
+       "line": "[D212] In-place stylesheet edits leave stale grip styling · scour | fixed `a8e494b3`",
+       "sha": null
+      },
+      {
+       "id": "D201",
+       "verdict": "fixed",
+       "line": "[D201] Moving a handle between wrappers strips its grip styling · scour | fixed `48bc0773`",
+       "sha": null
+      }
+     ],
+     "commits": 11,
+     "branch": "scour535-react.dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 212,
+       "total": 212
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.2969375,
+     "minutes": 14.200116666666666
+    },
+    {
+     "n": 2,
+     "on": "a3eff84430f74b8cc0390cd5d76aa493cc789ae1",
+     "defects": [
+      {
+       "id": "D218",
+       "recurrent": false,
+       "files": [
+        "src/react/container-controls.ts"
+       ]
+      },
+      {
+       "id": "D214",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D208",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D218",
+       "verdict": "fixed",
+       "line": "[D218] Keyboard policy priority changes after clearing a policy (scour) | fixed 819f73b3",
+       "sha": "819f73b3"
+      },
+      {
+       "id": "D214",
+       "verdict": "fixed",
+       "line": "[D214] Native modal backdrop allows background drops (scour) | fixed b63576e2. Is the added DOM hit test on each drag sample and release recheck acceptable? It runs once per check across all targets.",
+       "sha": "b63576e2"
+      },
+      {
+       "id": "D208",
+       "verdict": "fixed",
+       "line": "[D208] External stack projection omits hidden slots (scour) | fixed 697bdcd1",
+       "sha": "697bdcd1"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour535-react.dnd_2-b2",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 212,
+       "total": 212
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.31085290000000004,
+     "minutes": 4.554916666666666
+    }
+   ]
+  }
+ ],
+ "commit": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+ "on": "main",
+ "started": "2026-12-29T16:33:09.659Z"
+}
