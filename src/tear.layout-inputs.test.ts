@@ -90,6 +90,46 @@ type PlaceInput = Parameters<NonNullable<AnyStrategy['float']>['place']>[0];
 const itemIn = (items: readonly LayoutItem[] | undefined, pane: NodeId) =>
   items?.find((item) => item.id === pane);
 
+describe('imperative docking and the layout layers', () => {
+  it.each(['tiled tab', 'desktop window'] as const)('only reorders a %s', (mode) => {
+    const strategy = (
+      mode === 'tiled tab' ? floatingStrategy(stackStrategy) : desktopStrategy(stackStrategy)
+    ) as AnyStrategy;
+    const s = makeStore(
+      'custom',
+      { activeId: B },
+      new Store({
+        strategies: new Map([['custom', strategy]]),
+      }),
+    );
+    for (const pane of [A, B]) s.moveNode(pane, ROOT);
+    s.patchPlacement(B, mode === 'desktop window' ? { icon: true } : {});
+    const placement = mode === 'tiled tab' ? { floating: false } : { x: 80, y: 60 };
+    s.patchPlacement(A, placement);
+    s.updateContainerConfig(ROOT, { activeId: B });
+
+    dockNode(s, A, ROOT, { at: 0, from: strategy });
+
+    expect(s.getPlacement(A)).toEqual(placement);
+    expect(s.getContainerView(ROOT)?.config).toMatchObject({ activeId: B });
+    expect(s.getContainerView(ROOT)?.childOrder[0]).toBe(A);
+  });
+
+  it.each(['dock', 'float'] as const)('keeps authored desktop icon coordinates on %s', (way) => {
+    const source = desktopStrategy(stackStrategy) as AnyStrategy;
+    const s = makeStore('desktop');
+    s.moveNode(A, ROOT);
+    s.patchPlacement(A, { icon: true, x: 80, y: 60 });
+    const { strategy, seen } = recorder();
+    if (way === 'dock') dockNode(s, A, STACK, { from: source });
+    else {
+      floatNode(s, strategy, A, STACK, { at: { x: 10, y: 10 }, from: source });
+      expect(seen[0]?.incoming?.placement).toMatchObject({ x: 80, y: 60 });
+    }
+    expect(s.getPlacement(A)).toEqual({ icon: true, x: 80, y: 60 });
+  });
+});
+
 describe('a container drawn headless', () => {
   it('gives a float its viewport and the sizes it was drawn with', () => {
     const s = makeStore('custom');

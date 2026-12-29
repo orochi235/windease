@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Docking in place only selects a pane when it joins the tab layer, and moving authored desktop icons preserves their coordinates.
+
 - Configuration diagnostics catch misspelled inherited getters and ignore built-in object properties unless the config supplies a value.
 
 - Zooming from a shade preserves the original content height for drag restore, and unzooming uses the current intrinsic width.

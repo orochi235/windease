@@ -1,3 +1,5 @@
+import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
+import { strategyOptions } from '../same-config.js';
 import { hasDesktopLayout } from '../layout/desktop/strategy.js';
 import {
   discardDesktopZoom,
@@ -142,6 +144,26 @@ export function holdsFloat(
     (!ownsCoordinates && carriesFloat(float.keys, placement)) ||
     float.floats?.(item(), options) !== false
   );
+}
+
+/** The supplied source strategy, provided it has float placement or state to clear. */
+export function ownedFloatSource(
+  store: Store,
+  id: NodeId,
+  strategy: AnyStrategy | undefined,
+): AnyStrategy | undefined {
+  if (!strategy?.float) return undefined;
+  const pane = store.truth.getNode(id);
+  const parent = store.truth.getParent(id);
+  if (!pane?.membership || !parent?.container) return undefined;
+  return holdsFloat(
+    strategy,
+    pane.membership.placement,
+    () => layoutItem(store.truth, pane, layoutContextOf(store, parent)),
+    strategyOptions(parent.container.config),
+  )
+    ? strategy
+    : undefined;
 }
 
 /** Preferred size a dock actually gives back, if it still owns that size. */

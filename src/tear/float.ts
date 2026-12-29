@@ -32,7 +32,7 @@ import {
   lastFloat,
   measuredSize,
 } from './hosts.js';
-import { floatWrittenKeys, unzoomedItem, withoutZoom } from './metadata.js';
+import { floatWrittenKeys, ownedFloatSource, unzoomedItem, withoutZoom } from './metadata.js';
 import type { AnyStrategy, FloatInput, Measure } from './types.js';
 
 /**
@@ -98,6 +98,7 @@ export function floatNode(
   const measured: Measure = (child) => sizeIn(sourceId, child);
   const promotedSize: Measure | undefined =
     group === undefined ? undefined : (child) => sizeIn(group, child);
+  const from = sourceId === parentId ? undefined : ownedFloatSource(store, id, input.from);
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
   const destination = floatLayoutContext(store, parent, strategy, input.naturalSizeOf);
@@ -130,6 +131,7 @@ export function floatNode(
             child === promoted?.survivor.id ? promotedSize?.(child) : undefined,
           ),
           sourceId,
+          from,
           measured,
           ctx,
           viewport,
@@ -185,13 +187,14 @@ function evaluateFloatPlacement(
   input: FloatInput,
   projected: LayoutItem[],
   originalParent: NodeId,
+  from: AnyStrategy | undefined,
   measured: Measure,
   ctx: LayoutContext,
   container: Size | undefined,
 ): { patch: Record<string, unknown>; state?: unknown } {
   const options = strategyOptions(store.truth.getNode(parentId)?.container?.config);
   const node = store.truth.getNode(id);
-  const source = originalParent === parentId ? strategy : input.from;
+  const source = originalParent === parentId ? strategy : from;
   // The hook is asked about the pane as it will be drawn, which is with no zoom.
   const resting = (item: LayoutItem) => (item.id === id ? unzoomedItem(source, item) : item);
   const row = projected.map(resting);
@@ -224,7 +227,7 @@ function evaluateFloatPlacement(
   const saved = readFloatSizeRecord(placement);
   const oldFloatKeys =
     originalParent !== parentId
-      ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, saved?.record)
+      ? floatWrittenKeys(from?.float?.keys ?? [], placement, saved?.record)
       : [];
   const record =
     input.size && floatSizeRecordFor(input.size, node, paneFixedSize(placement, saved?.record));
