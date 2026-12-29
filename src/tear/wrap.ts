@@ -263,8 +263,11 @@ export function prepareWrapDock(
       if (preferredSize !== undefined)
         store.setHints(id, { preferredSize: preferredSize ?? undefined });
     },
+    departed(id: NodeId, parent: NodeId, strategy: AnyStrategy) {
+      dock.find((entry) => entry.id === id)?.release?.departed(id, parent, strategy);
+    },
     release() {
-      for (const entry of dock) entry.release?.();
+      for (const entry of dock) entry.release?.release();
     },
   };
 }

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A successful hosted departure handles float state cleanup once, with float release still available for in-place docks and unhandled departures.
+
 - Float transfers position panes using the placement that survives departure, including the pane’s original fixed size.
 
 - Wrapping a floating pane under a pointer-driven warp preserves its drawn position.

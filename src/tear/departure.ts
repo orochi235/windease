@@ -3,6 +3,8 @@ import { InvariantViolationError } from '../errors.js';
 import type { NodeId } from '../node.js';
 import { captureContainerStrategy } from '../store/container.js';
 import type { MutateOptions, Store } from '../store/index.js';
+import type { DepartureAnswer } from '../store/options.js';
+import { departStrategies } from '../store/participants.js';
 import { trace } from '../trace.js';
 import { containerStateFor } from './hosts.js';
 import type { AnyStrategy } from './types.js';
@@ -16,7 +18,7 @@ export function prepareRelease(
   strategy: AnyStrategy | undefined,
   opts: MutateOptions | undefined,
   inPlace = false,
-): (() => void) | undefined {
+): { departed: DepartureAnswer; release(): void } | undefined {
   const hook = strategy?.float;
   const release = hook?.release;
   if (source === undefined || (!inPlace && source === destination) || !strategy || !release)
@@ -24,28 +26,43 @@ export function prepareRelease(
   const isCurrent = captureContainerStrategy(store, source);
   const before = store.truth.getContainerState(source);
   const state = containerStateFor(store.truth, source, strategy);
-  const released = release.call(hook, { id, state });
-  return () => {
-    if (!isCurrent()) return;
-    const remaining = store.truth.getContainerState(source);
-    let next = released === state ? before : released;
-    if (remaining !== before) {
-      if (remaining === undefined) return;
-      try {
-        next = release.call(hook, { id, state: remaining });
-      } catch (error) {
-        trace(
-          'store',
-          `float release: could not update ${source} after ${id} left`,
-          error instanceof Error ? error.message : error,
-        );
-        return;
+  // Preserve preflight for headless and in-place operations. A hosted hook that might
+  // handle this departure gets the first chance to do so.
+  const canDepart =
+    source !== destination &&
+    before !== undefined &&
+    departStrategies(store, source).includes(strategy);
+  const prepared = canDepart ? undefined : { value: release.call(hook, { id, state }) };
+  let handled = false;
+  return {
+    departed(child, parent, by) {
+      if (child === id && parent === source && by === strategy) handled = true;
+    },
+    release() {
+      if (handled || !isCurrent()) return;
+      const remaining = store.truth.getContainerState(source);
+      let next: unknown;
+      if (remaining === before) {
+        const released = prepared ? prepared.value : release.call(hook, { id, state });
+        next = released === state ? before : released;
+      } else {
+        if (remaining === undefined) return;
+        try {
+          next = release.call(hook, { id, state: remaining });
+        } catch (error) {
+          trace(
+            'store',
+            `float release: could not update ${source} after ${id} left`,
+            error instanceof Error ? error.message : error,
+          );
+          return;
+        }
       }
-    }
-    // Removing a departed position is bookkeeping independent of arrange locks.
-    if (next !== remaining && isCurrent()) {
-      store.setContainerState(source, next, { ...opts, force: true });
-    }
+      // Removing a departed position is bookkeeping independent of arrange locks.
+      if (next !== remaining && isCurrent()) {
+        store.setContainerState(source, next, { ...opts, force: true });
+      }
+    },
   };
 }
 

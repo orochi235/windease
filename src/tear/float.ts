@@ -19,7 +19,7 @@ import { strategyOptions } from '../same-config.js';
 import { captureContainerStrategy } from '../store/container.js';
 import { assertUnlocked, backingStore, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
-import { PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
+import { DEPARTED, PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { readTrialSize } from '../store/trial.js';
 import { writeIdentity } from '../store/write.js';
 import { trace } from '../trace.js';
@@ -109,6 +109,7 @@ export function floatNode(
     const admitted = { ...opts, force: true };
     const move: WrapperMoveOptions = {
       ...admitted,
+      [DEPARTED]: release?.departed,
       [PLACE_ARRIVAL]: () => {
         // Leaving the source can replace the strategy this float was planned for.
         if (!isCurrent()) {
@@ -147,7 +148,7 @@ export function floatNode(
       },
     };
     store.moveNode(id, parentId, undefined, move);
-    release?.();
+    release?.release();
     if (isCurrent()) {
       writeIdentity(coreOf(store), lastFloat, parent.lifecycle, { isCurrent, strategy, viewport });
       // Every lookup, not just a later float, names this container's strategy the same way.

@@ -84,7 +84,7 @@ describe('DragEngine structural drops', () => {
     },
   };
 
-  function dockFixture(kind: 'split' | 'stack') {
+  function dockFixture(kind: 'split' | 'stack', departs = false) {
     const store = fixture();
     store.setStrategy(away, countedFloat.name);
     store.setContainerState(away, 2);
@@ -93,7 +93,10 @@ describe('DragEngine structural drops', () => {
         drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } },
       });
     }
-    const reg = new Map([[countedFloat.name, countedFloat as never]]);
+    const strategy: LayoutStrategy<number> = departs
+      ? { ...countedFloat, depart: (_id, state) => state - 1 }
+      : countedFloat;
+    const reg = new Map([[strategy.name, strategy as never]]);
     const host = new ContainerHost(store, away, reg);
     host.setViewport({ w: 200, h: 200 });
     const engine = new DragEngine(store, {
@@ -110,10 +113,15 @@ describe('DragEngine structural drops', () => {
     return { store, host, engine };
   }
 
-  it.each(['split', 'stack'] as const)(
-    'releases a float once when docking into a %s wrapper',
-    (kind) => {
-      const { store, host, engine } = dockFixture(kind);
+  it.each([
+    ['split', false],
+    ['stack', false],
+    ['split', true],
+    ['stack', true],
+  ] as const)(
+    'releases a float once when docking into a %s wrapper (depart %s)',
+    (kind, departs) => {
+      const { store, host, engine } = dockFixture(kind, departs);
       aim(engine);
       expect(engine.state()?.hover?.accepted).toBe(true);
       engine.drop();

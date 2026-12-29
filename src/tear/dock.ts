@@ -2,14 +2,20 @@ import { effectiveStack } from '../focus/arrangement.js';
 import type { NodeId } from '../node.js';
 import { backingStore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
-import { APPLY_DOCK_METADATA, STACK_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
+import {
+  APPLY_DOCK_METADATA,
+  DEPARTED,
+  type DepartureAnswer,
+  STACK_ARRIVAL,
+  type WrapperMoveOptions,
+} from '../store/options.js';
 import { trace } from '../trace.js';
 import { departureInto, prepareRelease } from './departure.js';
 import {
   assertDockUnlocked,
+  dockingInto,
   dockPlacementFor,
   dockPreferredSize,
-  dockingInto,
   ownedFloatSource,
 } from './metadata.js';
 import type { AnyStrategy } from './types.js';
@@ -37,6 +43,7 @@ export function dockNode(
       ...opts,
       ...(dock.inPlace ? { [STACK_ARRIVAL]: true } : {}),
       [APPLY_DOCK_METADATA]: dock.applyMetadata,
+      [DEPARTED]: dock.departed,
     };
     store.moveNode(id, stackId, input.at, move);
     dock.release();
@@ -55,6 +62,7 @@ export function prepareDock(
   inPlace: boolean;
   applyMetadata: (moved: NodeId) => void;
   release: () => void;
+  departed?: DepartureAnswer | undefined;
 } {
   const sourceParent = store.truth.getNode(id)?.membership?.parentId;
   from = ownedFloatSource(store, id, from);
@@ -80,6 +88,7 @@ export function prepareDock(
         store.setHints(id, { preferredSize: preferredSize ?? undefined });
       }
     },
-    release: () => release?.(),
+    departed: release?.departed,
+    release: () => release?.release(),
   };
 }

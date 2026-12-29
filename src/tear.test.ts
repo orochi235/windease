@@ -959,13 +959,57 @@ describe('dockNode', () => {
     expect(store.isLocked(ROOT, 'arrange')).toBe(true);
   });
 
-  it('keeps the dock and traces a release that rejects the state its depart hook returned', () => {
+  it.each([
+    ['dock', true],
+    ['dock', false],
+    ['float', true],
+    ['wrap', true],
+  ] as const)('cleans a %s departure once when hosted is %s', (way, hosted) => {
+    const store = makeStore();
+    const pane = id('a');
+    type State = FloatingState & { departures?: number };
+    const forget = (child: string, state: State): State => {
+      if (child !== pane) return state;
+      const { [child]: _departing, ...at } = state.at;
+      return { ...state, at, departures: (state.departures ?? 0) + 1 };
+    };
+    const strategy = {
+      ...floating,
+      depart: forget,
+      float: {
+        ...floating.float!,
+        release: ({ id, state }: { id: string; state: State }) => forget(id, state),
+      },
+    };
+    floatNode(store, strategy as never, pane, ROOT, { at: { x: 20, y: 10 } });
+    const host = hosted
+      ? new ContainerHost(store, ROOT, new Map([['floating-strip', strategy as never]]))
+      : undefined;
+
+    if (way === 'float') {
+      floatNode(store, desktop as never, pane, STACK, {
+        at: { x: 30, y: 15 },
+        from: strategy as never,
+      });
+    } else if (way === 'wrap') {
+      const onto = id('onto');
+      store.registerNode(createNode({ id: onto, parentId: ROOT }));
+      store.showNode(onto);
+      store.stackNodes(pane, onto, { id: id('wrapper') });
+    } else {
+      dockNode(store, pane, STACK, { from: strategy as never });
+    }
+
+    expect(store.getContainerState(ROOT)).toMatchObject({ at: {}, departures: 1 });
+    host?.destroy();
+  });
+
+  it('keeps the dock and traces a release that rejects a state changed during arrival', () => {
     const store = makeStore();
     const pane = id('a');
     const replacement = { version: 'new' };
     const strategy = {
       ...floating,
-      depart: () => replacement,
       float: {
         ...floating.float!,
         release: ({ state }: { state: unknown }) => {
@@ -975,7 +1019,14 @@ describe('dockNode', () => {
       },
     };
     floatNode(store, floating as never, pane, ROOT, { at: { x: 20, y: 10 } });
-    const host = new ContainerHost(store, ROOT, new Map([['floating-strip', strategy as never]]));
+    const destination = {
+      ...stackStrategy,
+      land({ store, state }: Parameters<NonNullable<typeof stackStrategy.land>>[0]) {
+        store.setContainerState(ROOT, replacement);
+        return state;
+      },
+    };
+    const host = new ContainerHost(store, STACK, new Map([['stack', destination as never]]));
     const capture = captureTrace('store');
 
     dockNode(store, pane, STACK, { from: strategy as never });

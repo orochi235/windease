@@ -21,7 +21,7 @@ export interface Participant {
   answers(hook: Hook): AnyStrategy | undefined;
   /** Drop what the container's state holds for `id`, which is leaving. */
   captureDeparture?(): DepartureLayout | undefined;
-  depart(id: NodeId, context?: DepartureLayout): void;
+  depart(id: NodeId, context?: DepartureLayout): true | void;
   /** Whether this view shows the child. */
   includes?(child: Node): boolean;
   /** Place `ids`, which have arrived, among children shown by any view. */
@@ -111,7 +111,12 @@ export function departStrategies(store: Store, parentId: NodeId): AnyStrategy[] 
   return hosts ? Array.from(answering(hosts, 'depart'), ({ strategy }) => strategy) : [];
 }
 
-function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participant) => void): void {
+function ask(
+  c: StoreCore,
+  parentId: NodeId,
+  hook: Hook,
+  call: (host: Participant) => true | void,
+): AnyStrategy | undefined {
   const hosts = hostsOf(c, parentId);
   const revision = hosts && revisions.get(hosts);
   recordTrialInput(c.store, () => {
@@ -119,10 +124,9 @@ function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participan
     return (current && revisions.get(current)) === revision;
   });
   if (!hosts) return;
-  for (const { host } of answering(hosts, hook)) {
+  for (const { host, strategy } of answering(hosts, hook)) {
     try {
-      mutate(c, () => call(host));
-      return;
+      return mutate(c, () => call(host)) ? strategy : undefined;
     } catch (error) {
       report(error);
     }
@@ -152,9 +156,9 @@ export function departFrom(
   parentId: NodeId | undefined,
   id: NodeId,
   before?: DepartureLayouts,
-): void {
+): AnyStrategy | undefined {
   if (parentId !== undefined)
-    ask(c, parentId, 'depart', (host) => host.depart(id, before?.get(host)));
+    return ask(c, parentId, 'depart', (host) => host.depart(id, before?.get(host)));
 }
 
 /** Children a batch has taken from a container whose host has yet to hear of each. A batch

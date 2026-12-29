@@ -926,7 +926,7 @@ export interface FloatHook<TState = unknown> {
     /** A transferring child, whose sizing is available before it joins this container. */
     incoming?: LayoutItem;
   }): { placement: Record<string, unknown>; state?: TState };
-  /** The container's next state once child `id` docks out of it, for a
-   *  strategy that keeps positions there. Pure. */
+  /** The container's next state when child `id` stops floating there. Used for in-place
+   *  docks and when the source strategy's hosted `depart` did not handle the move. Pure. */
   release?(input: { id: string; state: TState }): TState;
 }

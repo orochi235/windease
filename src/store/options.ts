@@ -1,3 +1,4 @@
+import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 
 /** `container.strategyId` a stack carries. Named here because `stackNodes`
@@ -58,7 +59,15 @@ export type GroupReplacementMoveOptions = MoveOptions & {
   [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
 };
 
+export const DEPARTED = Symbol('departed');
+export type DepartureAnswer = (
+  id: NodeId,
+  parentId: NodeId,
+  strategy: LayoutStrategy<unknown, string, unknown>,
+) => void;
+
 export type WrapperMoveOptions = MoveOptions & {
+  [DEPARTED]?: DepartureAnswer | undefined;
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [FILL_NEW_WRAPPER]?: NodeId;
   [PLACE_ARRIVAL]?: (id: NodeId) => void;
