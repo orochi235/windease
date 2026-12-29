@@ -48,7 +48,7 @@ function initialSplitTree(
   direction: 'horizontal' | 'vertical',
   children: readonly SerializedNode[],
 ): LegacySplitTree | undefined {
-  if (children.length < 2 || children.length - 1 > MAX_LEGACY_SPLIT_DEPTH) return undefined;
+  if (children.length === 0 || children.length - 1 > MAX_LEGACY_SPLIT_DEPTH) return undefined;
   let tree: LegacySplitTree = { kind: 'leaf', id: children[children.length - 1]!.id };
   for (let i = children.length - 2; i >= 0; i -= 1) {
     tree = {
@@ -93,29 +93,40 @@ function collectLeafIds(node: LegacySplitTree): Set<string> | null {
   return walk(node) ? ids : null;
 }
 
-/** The legacy strategy built trees from visible children. Keep valid
- *  unrepresented children so they can still be shown after migration. */
-function childrenOutsideTree(
-  state: LegacySplitTree,
+/** Resolve the layout tree and keep unrepresented children as direct siblings. */
+function resolveSplitTree(
+  savedState: unknown,
   childOrder: readonly string[],
-  byId: Map<string, SerializedNode>,
-  parentId: string,
-): string[] | null {
+  children: readonly SerializedNode[],
+  direction: 'horizontal' | 'vertical',
+  strict: boolean,
+): { state: LegacySplitTree; omitted: string[] } | undefined {
+  if (new Set(childOrder).size !== childOrder.length) return undefined;
+  let state = savedState;
+  if (state == null && !strict) {
+    const visible = children.filter((child) => child.lifecycle === 'visible');
+    state = initialSplitTree(
+      direction,
+      visible.length > 0 ? visible : children.filter((child) => child.lifecycle === 'mounted'),
+    );
+  }
+  if (!isLegacySplitTree(state)) return undefined;
   const leafIds = collectLeafIds(state);
-  if (!leafIds) return null;
-  const order = new Set(childOrder);
-  if (childOrder.length !== order.size) return null;
-  for (const id of leafIds) {
-    if (!order.has(id) || byId.get(id)?.membership?.parentId !== parentId) return null;
-  }
-  const omitted: string[] = [];
-  for (const id of order) {
-    if (leafIds.has(id)) continue;
-    const child = byId.get(id);
-    if (child?.membership?.parentId !== parentId || child.lifecycle === 'visible') return null;
-    omitted.push(id);
-  }
-  return omitted;
+  if (!leafIds) return undefined;
+
+  const childIds = new Set(children.map(({ id }) => id));
+  const prune = (node: LegacySplitTree): LegacySplitTree | undefined => {
+    if (node.kind === 'leaf') return childIds.has(node.id) ? node : undefined;
+    const a = prune(node.a);
+    const b = prune(node.b);
+    return a && b ? { ...node, a, b } : (a ?? b);
+  };
+  const surviving = prune(state);
+  if (!surviving) return undefined;
+  return {
+    state: surviving,
+    omitted: children.filter(({ id }) => !leafIds.has(id)).map(({ id }) => id),
+  };
 }
 
 /** A legacy split gave priority to the first visible leaf with an explicit size. */
@@ -167,7 +178,7 @@ function restoreSplitSizing(
  *
  * `container.state` is consumer data of unknown provenance — a snapshot
  * written by code we don't control, possibly hand-edited or drifted. Anything
- * that doesn't validate as a coherent tree over the container's own children
+ * malformed or reduced to fewer than two leaves after stale links are removed
  * falls back to a flat strip with `childOrder` left untouched, rather than
  * throwing and bricking the snapshot.
  */
@@ -211,47 +222,29 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         const child = byId.get(id);
         return child ? [child] : [];
       });
+    const savedChildren = directChildren(originalChildOrder).filter(
+      ({ membership }) => membership?.parentId === sn.id,
+    );
     const flatten = (reason: string): void => {
-      const children = directChildren(originalChildOrder).filter(
-        ({ membership }) => membership?.parentId === sn.id,
-      );
-      const visible = children.filter(({ lifecycle }) => lifecycle === 'visible');
+      const visible = savedChildren.filter(({ lifecycle }) => lifecycle === 'visible');
       restoreSplitSizing(
         defaultDirection,
-        children,
+        savedChildren,
         visible.length === 2 ? [visible[0], visible[1]] : undefined,
       );
       container.config = {
         ...shared,
-        ...stripConfigFor(defaultDirection, gap, strict, children.length),
+        ...stripConfigFor(defaultDirection, gap, strict, savedChildren.length),
       };
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
     };
 
-    const state =
-      savedState === undefined && !strict
-        ? initialSplitTree(
-            defaultDirection,
-            directChildren(originalChildOrder).filter(
-              (child) => child.membership?.parentId === sn.id && child.lifecycle === 'visible',
-            ),
-          )
-        : savedState;
-    if (!isLegacySplitTree(state)) {
-      flatten('state is not a recognizable split tree');
+    const resolved = resolveSplitTree(savedState, originalChildOrder, savedChildren, defaultDirection, strict);
+    if (!resolved || resolved.state.kind === 'leaf') {
+      flatten('no usable split branches');
       continue;
     }
-    // A degenerate single-item split serializes its state as a bare leaf —
-    // nothing to rebuild beyond the strategy swap already done above.
-    if (state.kind === 'leaf') {
-      flatten('single-leaf state, nothing to rebuild');
-      continue;
-    }
-    const omitted = childrenOutsideTree(state, originalChildOrder, byId, sn.id);
-    if (!omitted) {
-      flatten("tree's leaves don't match its visible children");
-      continue;
-    }
+    const { state, omitted } = resolved;
     container.config = {
       ...shared,
       ...stripConfigFor(state.direction, gap, strict, 2 + omitted.length),

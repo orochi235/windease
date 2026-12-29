@@ -1521,6 +1521,43 @@ describe('v4 → v5 split migration', () => {
     };
   }
 
+  it.each(['mounted', 'null', 'shown', 'destroyed', 'moved'])(
+    'keeps the recursive split when a legacy snapshot is %s',
+    (scenario) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      if (scenario === 'mounted' || scenario === 'null') {
+        Object.assign(container, { state: scenario === 'mounted' ? undefined : null });
+        if (scenario === 'mounted') {
+          for (const pane of snap.nodes.slice(1)) pane.lifecycle = 'mounted';
+        }
+      } else if (scenario === 'shown') {
+        container.childOrder.push('d');
+        snap.nodes.push({ ...snap.nodes[3]!, id: 'd' });
+      } else {
+        const branch = container.state.b;
+        Object.assign(container.state, {
+          b: { kind: 'split', direction: 'vertical', ratio: 0.5, a: branch, b: { kind: 'leaf', id: 'd' } },
+        });
+        if (scenario === 'destroyed') container.childOrder.push('d');
+        else {
+          snap.rootIds.push('other');
+          snap.nodes.push(
+            { ...snap.nodes[0]!, id: 'other', container: { ...container, strategyId: 'strip', childOrder: ['d'] } },
+            { ...snap.nodes[3]!, id: 'd', membership: { parentId: 'other', placement: {} } },
+          );
+        }
+      }
+
+      const store = deserialize(snap);
+      expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(
+        scenario === 'shown' ? ['a', 'z:s1', 'd'] : ['a', 'z:s1'],
+      );
+      expect(store.getContainerView(asNodeId('z:s1'))?.childOrder).toEqual(['b', 'c']);
+      if (scenario === 'moved') expect(store.getParent(asNodeId('d'))?.id).toBe('other');
+    },
+  );
+
   it('turns the split root into a strip and drops the state', () => {
     const store = deserialize(v4WithSplit() as never);
 
@@ -1769,7 +1806,7 @@ describe('v4 → v5 split migration', () => {
       const snap = v4WithSplit();
       const container = snap.nodes[0]!.container!;
       Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
-      if (kind === 'flat') Object.assign(container, { state: null });
+      if (kind === 'flat') Object.assign(container, { state: { kind: 'invalid' } });
       snap.nodes[3]!.lifecycle = kind === 'hide after migration' ? 'visible' : 'hidden';
       Object.assign(snap.nodes[3]!.membership!.placement, { size: { w: 240 } });
       Object.assign(snap.nodes[1]!, { hints: { preferredSize: { w: 100, h: 100 } } });

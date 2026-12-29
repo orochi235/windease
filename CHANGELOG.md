@@ -38,6 +38,9 @@ section below.
 
 ### Fixed
 
+- Legacy split snapshots keep their nested layout when state was reset, panes are
+  waiting to be shown, or children have joined or left the saved tree.
+
 - Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
 
 - Restoring a clamped desktop shade recovers its original saved position if the shade has stayed put.
