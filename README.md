@@ -3128,6 +3128,13 @@ until the inner tree has its own:
   </Provider>
 ```
 
+### 3.1.0 — a desktop refuses a window with no usable size
+
+A pane dropped into a `desktop` from another container needs a size to be drawn at. One whose
+width or height is missing, zero or not finite used to be accepted and then not drawn; the drop is
+now refused. Give the pane a `hints.preferredSize` or a `placement.size`. Reordering a window
+already in the desktop, and dropping an icon, are not affected.
+
 ### 3.1.0 — a grid's `dropIntent` gets the grid's own axis
 
 `axis` and `descending` now follow the way the grid fills, as the built-in resolver does: `'x'`
