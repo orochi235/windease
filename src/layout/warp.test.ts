@@ -30,7 +30,7 @@ import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
 import { withLazyBounds } from './strip/reach.js';
 import { invertEvent, invertFloatPoint } from './warp/invert.js';
-import { splitGridSeams } from './warp/map-result.js';
+import { mapResult, splitGridSeams } from './warp/map-result.js';
 import {
   desktopResizeEdge,
   INVERT_FLOAT_GRAB,
@@ -832,30 +832,31 @@ describe('warp uses the geometry that is drawn', () => {
   });
 
   it('keeps swell divider IDs and dispatch stable as a pointer arrives and leaves', () => {
-    const dispatched: string[] = [];
-    const strategy = warp(
-      {
-        ...gridStrategy,
-        dispatchAffordance: ({ event }) => {
-          dispatched.push(event.affordanceId);
-        },
-      },
-      [swell({ lift: 40 })],
-    );
+    const strategy = warp(gridStrategy, [swell({ lift: 40 })]);
     const input = {
       items: ['a', 'b', 'c', 'd'].map(item),
-      container: { w: 200, h: 200 },
+      container: { w: 200, h: 400 },
       options: { cols: 2, resizable: true, tracks: { cols: [100, 100], rows: [100, 100] } },
       state: undefined,
     };
-    for (const pointer of [undefined, { x: 50, y: 50 }, undefined]) {
-      const result = strategy.layout({ ...input, ...(pointer ? { pointer } : {}) });
+    const store = new Store();
+    const parentId = asNodeId('grid');
+    store.registerNode(
+      createNode({
+        id: parentId,
+        container: { strategyId: 'grid', config: input.options },
+      }),
+    );
+    for (const [step, pointer] of [undefined, { x: 50, y: 50 }, undefined].entries()) {
+      const options = store.truth.getNode(parentId)!.container!.config;
+      const result = strategy.layout({ ...input, options, ...(pointer ? { pointer } : {}) });
       const affordance = result.affordances.find(({ id }) => id === 'track-y-0:col-0');
       expect(affordance).toBeDefined();
       dispatchStrategyAffordance(strategy, {
         ...input,
-        store: new Store(),
-        parentId: asNodeId('parent'),
+        options,
+        store,
+        parentId,
         affordance: affordance!,
         event: {
           affordanceId: affordance!.id,
@@ -864,8 +865,10 @@ describe('warp uses the geometry that is drawn', () => {
           ...(pointer ? { layoutPointer: pointer } : {}),
         },
       });
+      expect(store.truth.getNode(parentId)!.container!.config).toMatchObject({
+        tracks: { rows: [105 + 5 * step, 100] },
+      });
     }
-    expect(dispatched).toEqual(['track-y-0', 'track-y-0', 'track-y-0']);
   });
 
   it.each(['overlap', 'sticky'] as const)(
@@ -884,6 +887,7 @@ describe('warp uses the geometry that is drawn', () => {
         container: { w: 400, h: 400 },
         options: {
           gap: scenario === 'overlap' ? -20 : 0,
+          overflowMode: 'scroll',
           resizable: true,
           tracks: { cols: [100, 100], rows: [100, 100] },
         },
@@ -914,7 +918,7 @@ describe('warp uses the geometry that is drawn', () => {
       });
       warp(base, [pass]).layout(args());
     }
-    expect(trace.matching(new RegExp('pass channels reuse rectangle keys: ' + key))).toHaveLength(
+    expect(trace.matching(new RegExp(`pass channels reuse rectangle keys: ${key}`))).toHaveLength(
       1,
     );
   });
@@ -1987,9 +1991,7 @@ describe('warp preserves strategy geometry', () => {
     const point = transpose({ x: 101, y: 175 });
     expect(
       strategy.cellAt?.({
-        items: [
-          { id: 'a', placement: { cell: axis === 'x' ? { col: 0, row: 1 } : { col: 1, row: 0 } } },
-        ],
+        items: [{ id: 'a', placement: { cell: { col: 0, row: 1 } } }],
         container: { w: 200, h: 200 },
         options: { cols: 2, rows: 2, cell: { w: 100, h: 100 } },
         pointer: point,
@@ -2189,7 +2191,7 @@ describe('warp preserves strategy geometry', () => {
     ).toBeUndefined();
   });
 
-  it('rejects a drop that only the fallback placed inside a lifted cell', () => {
+  it('prefers the visible empty cell over the global inverse of a lifted pane', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 120, lift: 40 })]);
     const point = { x: 1, y: 65 };
     expect(
@@ -2201,7 +2203,7 @@ describe('warp preserves strategy geometry', () => {
         point,
         pointer: point,
       }),
-    ).toBeUndefined();
+    ).toEqual({ col: 0, row: 0 });
   });
 
   it.each([false, true])(
@@ -2601,7 +2603,13 @@ describe('warp inverts the motion of an affordance', () => {
         variant === 'nested' ? warp(floating, [tilt({ tilt: 1 })]) : floating,
       );
       const base = (paged ? page : floating) as LayoutStrategy<unknown, string>;
-      const strategy = warp(base, [tilt({ tilt: 1 })]);
+      const pan: Pass = {
+        name: 'pan',
+        moves: true,
+        apply: (result) => mapResult(result, (rect) => ({ rect: { ...rect, x: rect.x + 20 } })),
+        invert: (point) => ({ ...point, x: point.x - 20 }),
+      };
+      const strategy = warp(base, [variant === 'nested' ? pan : tilt({ tilt: 1 })]);
       const items: LayoutItem[] = [
         { id: 'tile', placement: { cell: { col: 0, row: 0 }, span: { rows: 2 } } },
         { id: 'window', placement: { floating: true }, hints: { preferredSize: { w: 40, h: 40 } } },

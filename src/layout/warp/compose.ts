@@ -218,13 +218,11 @@ export function warp<TState, TMeta = unknown>(
       (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args),
     );
     if (splitsGridSeams) result = splitGridSeams(result);
-    passes.forEach((pass, i) => {
-      const axis = (pass as Partial<SwellPass>)[SWELL_SPLIT_AXIS]?.({
-        ...args,
-        pointer: pointers[i],
-      });
+    passes.forEach((pass) => {
+      const axis = (pass as Partial<SwellPass>)[SWELL_SPLIT_AXIS]?.(args);
       if (axis) result = splitGridSeams(result, axis);
     });
+    const split = result !== base;
     const unsplitIds = new Set(base.affordances.map(({ id }) => id));
     const frames = new Map<string, WarpFrames>(
       result.affordances.map((a) => [
@@ -272,7 +270,7 @@ export function warp<TState, TMeta = unknown>(
     });
     if (collisions)
       trace('layout', `pass channels reuse rectangle keys: ${[...collisions].join(', ')}`);
-    if ((moved || result.affordances.some((a) => !unsplitIds.has(a.id))) && frames.size > 0) {
+    if ((moved || split) && frames.size > 0) {
       result = {
         ...result,
         affordances: result.affordances.map((a): WarpedAffordance => {
@@ -280,7 +278,11 @@ export function warp<TState, TMeta = unknown>(
           if (mapped?.frames.length !== passes.length + 1) return a;
           const tagged: WarpedAffordance = copyWithLazyBounds(a);
           tagged[WARPED_AFFORDANCE] = unscopedAffordanceId(a.id).startsWith(FLOATING_DRAG_PREFIX)
-            ? { ...mapped, shown: result.placements, sticky: result.sticky }
+            ? {
+                ...mapped,
+                shown: result.placements,
+                ...(result.sticky ? { sticky: result.sticky } : {}),
+              }
             : mapped;
           return tagged;
         }),

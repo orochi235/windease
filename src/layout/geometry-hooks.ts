@@ -7,8 +7,9 @@ export const GRID_CELLS = Symbol('gridCells');
 export const GRID_TRACK_PROPOSAL = Symbol('gridTrackProposal');
 type TrackProposalInput = Pick<
   DispatchContext,
-  'event' | 'affordance' | 'items' | 'options' | 'container' | 'hidden'
->;
+  'event' | 'affordance' | 'items' | 'options' | 'container'
+> &
+  Pick<LayoutInput<unknown>, 'hidden'>;
 /** Store-free placement proposals that wrappers can replay against trial geometry. */
 export const STRIP_PROPOSALS = Symbol('stripProposals');
 
