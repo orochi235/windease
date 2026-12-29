@@ -34,7 +34,7 @@ export const TWM_ICON_MANAGER: Preset = {
   source: 'X11 twm with an icon manager: iconified xterms listed as one-line entries',
   stress: 'icon size far from the window size; eight initially iconified xterms in the icon box',
   description:
-    'twm is the classic minimal window manager for the X Window System. It can show an icon manager, a small window listing each application window as one line of text; with it, iconified windows can leave the desktop entirely and come back with a click on their line. Small programs like xclock and xload stay open in a corner of the screen.',
+    'twm is the classic minimal window manager for the X Window System. It can show an icon manager, a small window listing each application window as one line of text; with it, iconified windows can leave the desktop entirely and come back with a click on their line. Small programs like xclock and xload stay open in a corner of the screen. In this demo, the icon manager lists only iconified windows, and restoring a window removes its line.',
   viewport: { w: 1024, h: 768 },
   mechanics: {
     id: 'twm-root',

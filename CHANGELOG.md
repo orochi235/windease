@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- The twm preset description explains which windows appear in its icon manager.
+
 - Google Keep preset cards allow touch scrolling and reorder after a press and hold.
 
 - The Settings list preset omits disclosure chevrons on static rows.
