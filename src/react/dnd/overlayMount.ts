@@ -186,7 +186,6 @@ export function useOverlayMount(
         if (hit !== observed.at(-1)) observed.length = 0;
         uncertainOrder = false;
       }
-      provisional = uncertainOrder || (!observed.length && !hit);
       front =
         observed.at(-1) ??
         hit ??
@@ -194,6 +193,8 @@ export function useOverlayMount(
           ? topLayerAncestor(controller.dragSourceElement, fullscreen)
           : undefined) ??
         likelyLayer(fullscreen);
+      if (!front) uncertainOrder = false;
+      provisional = front !== undefined && (uncertainOrder || (!observed.length && !hit));
       // A shadow host counts as fullscreen for the element inside it that really is.
       if (front && fullscreen && !isNativeModal(front) && composedContains(front, fullscreen))
         front = fullscreen;
