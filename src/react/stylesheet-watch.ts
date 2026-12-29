@@ -131,12 +131,14 @@ export function watchStyleInputs(
         (record.type !== 'attributes' ||
           (record.attributeName && SHEET_ATTRIBUTES.includes(record.attributeName))) &&
         changesStylesheet(record)
-      ) stylesheetChanged = true;
+      )
+        stylesheetChanged = true;
       if (!accepts(record)) continue;
       if (record.type === 'childList') topologyChanged = true;
       if (record.type === 'attributes') {
         (attributes ??= []).push(record);
-        if (record.attributeName === 'slot' || record.attributeName === 'name') topologyChanged = true;
+        if (record.attributeName === 'slot' || record.attributeName === 'name')
+          topologyChanged = true;
       }
     }
     if (topologyChanged || stylesheetChanged || (attributes && changesAttribute(attributes)))
@@ -151,7 +153,10 @@ export function watchStyleInputs(
   const hearPending = (topologyChanged: boolean) => {
     const pending = changes?.takeRecords();
     const mayChangeTopology = pending?.some(
-      (record) => record.type === 'childList' || record.attributeName === 'slot' || record.attributeName === 'name',
+      (record) =>
+        record.type === 'childList' ||
+        record.attributeName === 'slot' ||
+        record.attributeName === 'name',
     );
     read(topologyChanged || mayChangeTopology === true);
   };

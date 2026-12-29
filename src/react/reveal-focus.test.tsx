@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, Store } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { bindFocusRoot, markRenderer } from './focus/domFocusAdapter.js';
-import { revealAndFocus } from './reveal-focus.js';
 import { Context } from './Provider.js';
 import { bindPress, containerBinding } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
+import { revealAndFocus } from './reveal-focus.js';
 import { Workspace, WorkspaceRoot } from './Workspace.js';
 
 const ROOT = asNodeId('root');
@@ -142,7 +142,11 @@ describe('keyboard reveal focus handoff', () => {
       const sheet = document.head.appendChild(document.createElement('style'));
       const { store, scope, outside } = mount();
       const marker = outside.insertBefore(document.createElement('div'), scope);
-      const pane = mountPane(scope);
+      const shadow =
+        trigger === 'transition'
+          ? scope.appendChild(document.createElement('div')).attachShadow({ mode: 'open' })
+          : undefined;
+      const pane = mountPane(shadow ?? scope);
       marker.className = 'loading';
       scope.dataset.scope = '';
       pane.dataset.loading = '';
@@ -175,7 +179,9 @@ describe('keyboard reveal focus handoff', () => {
           transitioned = true;
           pane.dispatchEvent(new Event('transitionend', { bubbles: true }));
         }
-        await waitFor(() => expect(document.activeElement).toBe(pane));
+        await waitFor(() =>
+          expect(shadow ? shadow.activeElement : document.activeElement).toBe(pane),
+        );
       } finally {
         visibility.mockRestore();
         sheet.remove();

@@ -1,0 +1,121 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { useZoomedFootprint } from './zoomed-footprint.js';
+
+function fixture(display = 'block') {
+  const row = document.body.appendChild(document.createElement('div'));
+  row.style.display = display;
+  const marker = row.appendChild(document.createElement('div'));
+  const frame = row.appendChild(document.createElement('div'));
+  frame.style.display = 'contents';
+  frame.className = 'frame';
+  const box = frame.appendChild(document.createElement('div'));
+  box.className = 'zoomed';
+  box.style.cssText = 'width: 100px; height: 100px';
+  return { row, marker, box, ref: { current: box } };
+}
+
+function zoom(ref: { current: HTMLElement }) {
+  return renderHook(
+    ({ scale }: { scale: number }) => {
+      useZoomedFootprint(ref, { x: 0, y: 0, scale }, true);
+    },
+    { initialProps: { scale: 0.5 } },
+  );
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
+
+it('keeps authored transitions for color while holding footprint properties with zero timing', async () => {
+  const { box, ref } = fixture();
+  box.style.transitionProperty = 'all, opacity';
+  box.style.transitionDuration = '150ms';
+  box.style.transitionDelay = '40ms, 5ms';
+  box.style.transitionTimingFunction = 'cubic-bezier(0, 0, 0.5, 1)';
+  const { rerender } = zoom(ref);
+  expect(box.style.transitionProperty).toMatch(/^all, opacity, margin-top/);
+  expect(box.style.transitionDuration).toMatch(/^150ms, 150ms, 0s/);
+  expect(box.style.transitionDelay).toMatch(/^40ms, 5ms, 0s/);
+  expect(box.style.transitionTimingFunction).toMatch(
+    /^cubic-bezier\(0, 0, 0.5, 1\), cubic-bezier\(0, 0, 0.5, 1\), ease/,
+  );
+  for (const property of ['width, opacity', 'width, color', 'width, background-color']) {
+    await act(async () => {
+      box.style.transitionProperty = property;
+    });
+    expect(box.style.transitionProperty).toMatch(new RegExp(`^${property}, margin-top`));
+    expect(box.style.transitionProperty.match(/flex-basis/g)).toHaveLength(1);
+  }
+  rerender({ scale: 1 });
+  expect(box.style.transitionProperty).toBe('width, background-color');
+  expect(box.style.transitionDuration).toBe('150ms');
+});
+
+it('preserves a newly authored longhand when releasing a variable margin shorthand', () => {
+  const { box, ref } = fixture();
+  box.style.margin = 'var(--gap)';
+  const { rerender } = zoom(ref);
+  box.style.marginLeft = '24px';
+  rerender({ scale: 1 });
+  expect(box.style.marginLeft).toBe('24px');
+  expect(box.style.getPropertyPriority('margin-left')).toBe('');
+});
+
+it('holds the used flex width when the footprint must freeze the cross size', () => {
+  const { box, ref } = fixture('flex');
+  box.style.flexBasis = '200px';
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = computed(element, pseudo);
+    if (element !== box) return style;
+    return new Proxy(style, {
+      get(target, key) {
+        if (key === 'width' && box.style.flexBasis === '200px') return '200px';
+        if (key === 'height' && box.style.marginBottom && !box.style.getPropertyPriority('height'))
+          return '150px';
+        return Reflect.get(target, key);
+      },
+    });
+  });
+  const { rerender } = zoom(ref);
+  expect(box.style.flexBasis).toBe('auto');
+  expect(box.style.width).toBe('200px');
+  expect(box.style.height).toBe('100px');
+  rerender({ scale: 1 });
+  expect(box.style.width).toBe('100px');
+  expect(box.style.flexBasis).toBe('200px');
+});
+
+it('observes a layout sibling behind a boxless wrapper and refreshes when its class drives a margin', async () => {
+  const { box, marker, ref } = fixture('flex');
+  marker.style.display = 'contents';
+  const sibling = marker.appendChild(document.createElement('div'));
+  const observed = new Set<Element>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(element: Element) {
+        observed.add(element);
+      }
+      unobserve(element: Element) {
+        observed.delete(element);
+      }
+      disconnect() {}
+    },
+  );
+  const sheet = document.body.appendChild(document.createElement('style'));
+  sheet.textContent = '.loading + .frame > .zoomed { margin-bottom: 20px }';
+  const { unmount } = zoom(ref);
+  expect(observed.has(sibling)).toBe(true);
+  expect(observed.has(marker)).toBe(false);
+  expect(box.style.marginBottom).toBe('-50px');
+  await act(async () => {
+    marker.className = 'loading';
+  });
+  await waitFor(() => expect(box.style.marginBottom).toBe('-30px'));
+  unmount();
+});

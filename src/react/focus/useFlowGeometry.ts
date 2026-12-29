@@ -1,4 +1,12 @@
-import { type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { elementFrame, screenBox } from '../../element-frame.js';
 import type { NodeId, Store, View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
@@ -29,16 +37,21 @@ function flowPaneElements(
   observation?: { boundaries: Set<Node>; candidates: Set<Element> },
 ) {
   const panes: { id: NodeId; element: Element }[] = [];
-  walkPaneTree(container, (element) => {
-    const id = element.getAttribute('data-node') as NodeId | null;
-    if (id === null) return element.hasAttribute('data-node-container-root');
-    if (observation) observation.candidates.add(element);
-    else if (
-      store.published.getNode(id)?.membership?.parentId === nodeId &&
-      isRenderedFor(store, element)
-    ) panes.push({ id, element });
-    return true;
-  }, observation?.boundaries);
+  walkPaneTree(
+    container,
+    (element) => {
+      const id = element.getAttribute('data-node') as NodeId | null;
+      if (id === null) return element.hasAttribute('data-node-container-root');
+      if (observation) observation.candidates.add(element);
+      else if (
+        store.published.getNode(id)?.membership?.parentId === nodeId &&
+        isRenderedFor(store, element)
+      )
+        panes.push({ id, element });
+      return true;
+    },
+    observation?.boundaries,
+  );
   return panes;
 }
 
@@ -76,7 +89,8 @@ export function useFlowGeometry(
   const parentId = node?.membership?.parentId;
   const committedFrame = useRef<ReturnType<typeof drawnFrame>>(undefined);
   useLayoutEffect(() => {
-    committedFrame.current = publishes && registry ? drawnFrame(store.published, nodeId) : undefined;
+    committedFrame.current =
+      publishes && registry ? drawnFrame(store.published, nodeId) : undefined;
   });
   const published = useRef(new Map<string, PageRect>());
   const composedAgainst = useRef<PageRect | null>(null);
@@ -114,22 +128,29 @@ export function useFlowGeometry(
     const panes: { id: string; box: ScreenRect }[] = [];
     const hidden = new Set<NodeId>();
     const visible = new Set<NodeId>();
+    const drawn = new Set<string>();
     for (const { id, element } of flowPaneElements(store, nodeId, el)) {
       if (!isVisibleFocusTarget(element)) {
-        if (drawsPaneDescendant(element, store, id)) visible.add(id);
-        else hidden.add(id);
+        if (drawsPaneDescendant(element, store, id)) {
+          visible.add(id);
+          drawn.add(id);
+        } else hidden.add(id);
         continue;
       }
       visible.add(id);
       // An empty box is unmeasured, not left out: only CSS hiding excludes a pane.
       const box = screenBox(element);
-      if (box.w > 0 && box.h > 0) panes.push({ id, box });
+      if (box.w > 0 && box.h > 0) {
+        panes.push({ id, box });
+        drawn.add(id);
+      }
     }
     const unplaced = [...hidden].filter((id) => !visible.has(id));
     // Reported before asking who owns the geometry, since what each view
     // shows is what decides it.
-    const drawn = new Set(panes.map(({ id }) => id));
-    if (shared?.share(published, { drawn, unplaced, flow: 'measured', frame: committedFrame.current })) {
+    if (
+      shared?.share(published, { drawn, unplaced, flow: 'measured', frame: committedFrame.current })
+    ) {
       queueMicrotask(() => registry.refreshFlowGeometry());
     }
     if (shared ? !shared.available() : owner?.supplies(nodeId) === false) {

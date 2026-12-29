@@ -52,7 +52,11 @@ function turns(p0: number, p1: number, p2: number, p3: number): number[] {
 }
 
 /** The farthest points of an SVG elliptical arc between its ends. */
-function arcExtremes([x0, y0]: Point, numbers: readonly number[], { a, b, c, d }: LinearTransform): Point[] {
+function arcExtremes(
+  [x0, y0]: Point,
+  numbers: readonly number[],
+  { a, b, c, d }: LinearTransform,
+): Point[] {
   const [rawX = 0, rawY = 0, turn = 0, large = 0, sweep = 0, x1 = 0, y1 = 0] = numbers;
   let rx = Math.abs(rawX);
   let ry = Math.abs(rawY);
@@ -187,7 +191,8 @@ export function pathBounds(
         curve = 'quadratic';
       } else {
         if (command === 'A')
-          for (const extreme of arcExtremes(at, [...n.slice(0, 5), ...end], matrix)) add(map(extreme));
+          for (const extreme of arcExtremes(at, [...n.slice(0, 5), ...end], matrix))
+            add(map(extreme));
         curve = '';
       }
       at = end;

@@ -91,7 +91,10 @@ function measurementDepth(measure: () => void): number {
 }
 
 const rectFrames = new WeakMap<PagePane, DrawnFrame>();
-const exclusionFrames = new WeakMap<GeometryRegistry, Map<NodeId, ReadonlyMap<NodeId, readonly DrawnFrame[]>>>();
+const exclusionFrames = new WeakMap<
+  GeometryRegistry,
+  Map<NodeId, ReadonlyMap<NodeId, readonly DrawnFrame[]>>
+>();
 
 function createRegistry(): GeometryRegistry {
   const rects = new Map<string, PagePane>();
@@ -121,7 +124,9 @@ function createRegistry(): GeometryRegistry {
       if (!changed) {
         for (const [id, frames] of next) {
           const was = prior?.get(id);
-          if (!was || was.length !== frames.length ||
+          if (
+            !was ||
+            was.length !== frames.length ||
             frames.some((frame, index) => !sameChildFrame(was[index], frame, id, true))
           ) {
             changed = true;

@@ -50,7 +50,13 @@ function center(position: string, w: number, h: number): [number, number] {
   return [axis(x, w, 'right', 'left'), axis(y, h, 'bottom', 'top')];
 }
 
-function oval(kind: string, value: string, w: number, h: number, { a, b, c, d }: LinearTransform): Box {
+function oval(
+  kind: string,
+  value: string,
+  w: number,
+  h: number,
+  { a, b, c, d }: LinearTransform,
+): Box {
   const [sizes = '', position = 'center'] = value.trim().split(/(?:^|\s+)at\s+/);
   const [x, y] = center(position, w, h);
   const [horizontal = 'closest-side', vertical = 'closest-side'] = components(sizes);
@@ -142,5 +148,9 @@ export function clipPathBounds(
       return;
   }
   if (!Object.values(box).every(Number.isFinite)) return;
-  return { ...box, x: box.x + matrix.a * base.x + matrix.c * base.y, y: box.y + matrix.b * base.x + matrix.d * base.y };
+  return {
+    ...box,
+    x: box.x + matrix.a * base.x + matrix.c * base.y,
+    y: box.y + matrix.b * base.x + matrix.d * base.y,
+  };
 }

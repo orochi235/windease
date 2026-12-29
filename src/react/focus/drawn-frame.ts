@@ -61,7 +61,12 @@ export function drawnFrame(
  * coming or going leaves the boxes of drawn panes usable, but can make room for
  * one the frame left out.
  */
-export function describesChild(frame: DrawnFrame, view: StoreView, id: NodeId, excluded = false): boolean {
+export function describesChild(
+  frame: DrawnFrame,
+  view: StoreView,
+  id: NodeId,
+  excluded = false,
+): boolean {
   const parentId = view.getNode(id)?.membership?.parentId;
   if (parentId !== frame.parentId) return false;
   const parent = view.getNode(parentId);
@@ -80,7 +85,6 @@ export function describesChild(frame: DrawnFrame, view: StoreView, id: NodeId, e
     (childOrder === frame.order || (!excluded && !frame.unplaced.has(id)))
   );
 }
-
 
 /** Compare the arrangement inputs that govern a measurement's currency. */
 export function sameChildFrame(

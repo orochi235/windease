@@ -1,5 +1,5 @@
-import type { DrawnFrame } from './drawn-frame.js';
 import type { NodeId } from '../../index.js';
+import type { DrawnFrame } from './drawn-frame.js';
 import type {
   GeometryOwner,
   GeometryRank,
@@ -22,8 +22,6 @@ export function updateGeometryViews(
     views.add(owner);
   } else views?.delete(owner);
   if (!views?.size) registry.views.delete(nodeId);
-  const prior = registry.owners.get(nodeId);
-  if (prior === owner && eligible && owner.available() && !newest) return;
   let preferred: GeometryOwner | undefined;
   let rank = -1;
   for (const source of views ?? []) {
@@ -83,7 +81,8 @@ export function createGeometryOwner(
     nodeId,
     registry,
     owns: () => registry?.owners.get(nodeId) === owner && owner.available(),
-    available: () => registry?.views.get(nodeId)?.has(owner) === true && enclosing?.supplies(nodeId) !== false,
+    available: () =>
+      registry?.views.get(nodeId)?.has(owner) === true && enclosing?.supplies(nodeId) !== false,
     draws,
     supplies(id) {
       const preferred = registry?.owners.get(nodeId);
@@ -114,12 +113,14 @@ export function createGeometryOwner(
       if (!registry) return false;
       const live = registry.unplaced.get(nodeId);
       const owns = owner.owns();
-      const next = owns ? exclusions().filter((id) => {
-        for (const candidate of registry.views.get(nodeId) ?? []) {
-          if (candidate !== owner && candidate.draws(id) && candidate.available()) return false;
-        }
-        return true;
-      }) : [];
+      const next = owns
+        ? exclusions().filter((id) => {
+            for (const candidate of registry.views.get(nodeId) ?? []) {
+              if (candidate !== owner && candidate.draws(id) && candidate.available()) return false;
+            }
+            return true;
+          })
+        : [];
       if (next.length > 0) {
         const frames = new Map<NodeId, DrawnFrame[]>();
         for (const id of next) {

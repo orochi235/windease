@@ -46,7 +46,7 @@ function neverFocusable(store: Store, id: NodeId): boolean {
 }
 
 /** The open shadow trees and slotted elements a wrapper search from `root` passes through. */
-function searchedTrees(root: Element): { shadows: Set<ShadowRoot>; slotted: Set<Element> } {
+function searchedTrees(root: Element): Set<ShadowRoot> {
   const shadows = new Set<ShadowRoot>();
   const slotted = new Set<Element>();
   const walk = (scope: Element | ShadowRoot) => {
@@ -67,7 +67,7 @@ function searchedTrees(root: Element): { shadows: Set<ShadowRoot>; slotted: Set<
     for (const element of scope.querySelectorAll('*')) visit(element);
   };
   walk(root);
-  return { shadows, slotted };
+  return shadows;
 }
 
 /**
@@ -152,7 +152,7 @@ export function revealAndFocus(
   /** Follow every tree and ancestor that can make the wrapper eligible, and no detached one. */
   const track = () => {
     const root = binding ?? fallback ?? scope;
-    const { shadows } = searchedTrees(root);
+    const shadows = searchedTrees(root);
     const next = new Set<Tree>([
       doc,
       ...openShadowAncestry(button),
@@ -222,7 +222,8 @@ export function revealAndFocus(
         (fallback && activeElementFor(fallback) === fallback) ||
         store.truth.focusedId !== target ||
         !caretUnclaimed()
-      ) return;
+      )
+        return;
       const wrapper = wrapperOf(target);
       if (wrapper) takeCaret(wrapper);
     } else if ((!workspace || fallback) && neverFocusable(store, id)) {

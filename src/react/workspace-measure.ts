@@ -153,8 +153,10 @@ export function measure(
     const turned = !flat(across.dy, down.dx);
     const own = borderBoxSize(parent);
     const upright = frame.b === 0 && frame.c === 0;
-    const outerW = parent.offsetWidth || (upright && frame.a ? screen.width / Math.abs(frame.a) : own.w);
-    const outerH = parent.offsetHeight || (upright && frame.d ? screen.height / Math.abs(frame.d) : own.h);
+    const outerW =
+      parent.offsetWidth || (upright && frame.a ? screen.width / Math.abs(frame.a) : own.w);
+    const outerH =
+      parent.offsetHeight || (upright && frame.d ? screen.height / Math.abs(frame.d) : own.h);
     const origin = toLayout(onScreen({ x: frame.x, y: frame.y }));
     const relative = { a: across.dx, b: across.dy, c: down.dx, d: down.dy };
     /** The workspace bounds of a box in the frame's own pixels, from its border corner. */
@@ -173,8 +175,12 @@ export function measure(
     const padding = {
       x: clientLeft,
       y: clientTop,
-      w: hasClientMetrics ? clientWidth : clientWidth || Math.max(0, outerW - clientLeft - borderRight),
-      h: hasClientMetrics ? clientHeight : clientHeight || Math.max(0, outerH - clientTop - borderBottom),
+      w: hasClientMetrics
+        ? clientWidth
+        : clientWidth || Math.max(0, outerW - clientLeft - borderRight),
+      h: hasClientMetrics
+        ? clientHeight
+        : clientHeight || Math.max(0, outerH - clientTop - borderBottom),
     };
     const content = {
       x: padding.x + left,
@@ -265,9 +271,10 @@ export function measure(
     // the same unscaled pane report different scales during a subpixel drag.
     // Bounds-only adapters may report a screen box without running layout.
     // Their declared width does not necessarily describe that measured box.
-    const own = el.offsetWidth || el.offsetHeight || el.getClientRects().length
-      ? borderBoxSize(el)
-      : undefined;
+    const own =
+      el.offsetWidth || el.offsetHeight || el.getClientRects().length
+        ? borderBoxSize(el)
+        : undefined;
     const matrix = !own?.w || !own.h ? linearTransform(el) : undefined;
     const axisScale = (dx: number, dy: number) => {
       const delta = toLayoutDelta({ dx, dy } as ScreenDelta);

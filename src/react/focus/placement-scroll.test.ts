@@ -51,12 +51,14 @@ it('maps a sticky local axis into screen axes through a rotated scroller', () =>
     const projected = basis!.frame.toScreen({ x: 0, y: 0, z: 0, w: 0, h: 0 });
     expect(projected.x).toBeCloseTo(40);
     expect(projected.y).toBeCloseTo(0);
-    expect(stickyCorrection(sticky!, -40, 20)).toEqual({ x: expect.closeTo(-40), y: expect.closeTo(0) });
+    expect(stickyCorrection(sticky!, -40, 20)).toEqual({
+      x: expect.closeTo(-40),
+      y: expect.closeTo(0),
+    });
   } finally {
     shell.remove();
   }
 });
-
 
 it('keeps skewed movement along the unconstrained local axis', () => {
   const direction = { axis: 'y', matrix: { a: 1, b: 0.5, c: 0, d: 1 } } as const;

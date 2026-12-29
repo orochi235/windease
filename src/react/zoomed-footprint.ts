@@ -1,6 +1,6 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import { trace, type View } from '../index.js';
-import { borderBoxSize, composedParent } from '../view-dom.js';
+import { borderBoxSize, composedParent, renderedChildren } from '../view-dom.js';
 import { listItems } from './css-length.js';
 import { watchComputedStyle } from './stylesheet-watch.js';
 import { useElementBinding } from './useContainerLayout.js';
@@ -14,8 +14,15 @@ export function pulledMargin(margin: number, size: number, offset: number, scale
 }
 
 const FOOTPRINT_PROPERTIES = [
-  'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
-  'width', 'height', 'flex-grow', 'flex-shrink', 'flex-basis',
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  'width',
+  'height',
+  'flex-grow',
+  'flex-shrink',
+  'flex-basis',
 ];
 const HELD_PROPERTIES = FOOTPRINT_PROPERTIES.join(', ');
 
@@ -51,9 +58,10 @@ class StyleOverlay {
   }
 
   intact(): boolean {
-    return this.written.every(({ property, value }) =>
-      this.style.getPropertyPriority(property) === 'important' &&
-      this.style.getPropertyValue(property) === value,
+    return this.written.every(
+      ({ property, value }) =>
+        this.style.getPropertyPriority(property) === 'important' &&
+        this.style.getPropertyValue(property) === value,
     );
   }
 
@@ -76,9 +84,11 @@ class StyleOverlay {
         for (let index = 0; index < style.length; index++) {
           const name = style.item(index);
           if (!name.startsWith(prefix)) continue;
+          const value = style.getPropertyValue(name);
+          if (!value) continue;
           preserved.push({
             property: name,
-            value: style.getPropertyValue(name),
+            value,
             priority: style.getPropertyPriority(name),
           });
         }
@@ -113,6 +123,7 @@ class Footprint {
   private item = false;
   private topologyDirty = true;
   private readonly observedBoxes = new Set<Element>();
+  private readonly observedSlots = new Set<Element>();
   private settled = '';
   private transitionsDirty = true;
   private heldTransitions = false;
@@ -128,12 +139,7 @@ class Footprint {
     this.frameOverlay = new StyleOverlay(this.frame.style);
     this.transitions = new StyleOverlay(el.style);
     this.sizes = win.ResizeObserver && new win.ResizeObserver(this.remeasure);
-    this.children =
-      win.MutationObserver &&
-      new win.MutationObserver(() => {
-        this.topologyDirty = true;
-        this.remeasure();
-      });
+    this.children = win.MutationObserver && new win.MutationObserver(this.layoutChanged);
     this.styles = watchComputedStyle(el, () => {
       this.transitionsDirty = true;
       this.topologyDirty = true;
@@ -146,6 +152,11 @@ class Footprint {
   private readonly remeasure = () => {
     this.settled = '';
     this.settle();
+  };
+
+  private readonly layoutChanged = () => {
+    this.topologyDirty = true;
+    this.remeasure();
   };
 
   /**
@@ -264,11 +275,26 @@ class Footprint {
     if (!duration.some((time) => px(time) > 0)) return;
     const properties = listItems(own.transitionProperty || 'all');
     if (!properties.some((name) => name === 'all' || FOOTPRINT_PROPERTIES.includes(name))) return;
-    const append = (values: string[], fallback: string, held: string) => [
-      ...properties.map((_, index) => values[index % values.length] ?? fallback),
-      ...FOOTPRINT_PROPERTIES.map(() => held),
-    ].join(', ');
-    const delay = append(listItems(own.transitionDelay ?? ''), '0s', '0s');
+    const append = (values: string[], fallback: string, held: string) =>
+      [
+        ...properties.map((_, index) => values[index % values.length] ?? fallback),
+        ...FOOTPRINT_PROPERTIES.map(() => held),
+      ].join(', ');
+    const delays = listItems(own.transitionDelay ?? '');
+    const holdStart = properties.length - FOOTPRINT_PROPERTIES.length;
+    if (
+      holdStart >= 0 &&
+      FOOTPRINT_PROPERTIES.every((property, offset) => {
+        const index = holdStart + offset;
+        return (
+          properties[index] === property &&
+          px(duration[index % duration.length] ?? '0s') === 0 &&
+          px(delays[index % delays.length] ?? '0s') === 0
+        );
+      })
+    )
+      return;
+    const delay = append(delays, '0s', '0s');
     const timing = append(listItems(own.transitionTimingFunction ?? ''), 'ease', 'ease');
     this.transitions.put('transition-property', `${properties.join(', ')}, ${HELD_PROPERTIES}`);
     this.transitions.put('transition-duration', append(duration, '0s', '0s'));
@@ -284,24 +310,32 @@ class Footprint {
     this.topologyDirty = false;
     this.children?.disconnect();
     const boxes = new Set<Element>().add(this.el);
+    const slots = new Set<Element>();
     const childrenOf = (element: Element) => {
-      const tree = element.shadowRoot ?? element;
-      this.children?.observe(tree, { childList: true });
-      if (element.localName === 'slot' && 'assignedElements' in element) {
-        const assigned = (element as HTMLSlotElement).assignedElements({ flatten: true });
-        if (assigned.length > 0) return assigned;
-      }
-      return tree.children;
+      this.children?.observe(element.shadowRoot ?? element, { childList: true });
+      if (element.localName === 'slot') slots.add(element);
+      return renderedChildren(element);
     };
     const add = (element: Element) => {
       if (element === this.el) return;
       if (this.css(element).display === 'contents') {
-        for (const child of childrenOf(element)) add(child);
+        for (const child of childrenOf(element)) if (child.nodeType === 1) add(child as Element);
       } else boxes.add(element);
     };
     if (parent) {
       boxes.add(parent);
-      if (item) for (const child of childrenOf(parent)) add(child);
+      if (item)
+        for (const child of childrenOf(parent)) if (child.nodeType === 1) add(child as Element);
+    }
+    for (const slot of this.observedSlots) {
+      if (slots.has(slot)) continue;
+      slot.removeEventListener('slotchange', this.layoutChanged);
+      this.observedSlots.delete(slot);
+    }
+    for (const slot of slots) {
+      if (this.observedSlots.has(slot)) continue;
+      slot.addEventListener('slotchange', this.layoutChanged);
+      this.observedSlots.add(slot);
     }
     for (const box of this.observedBoxes) {
       if (boxes.has(box)) continue;
@@ -319,6 +353,8 @@ class Footprint {
     this.sizes?.disconnect();
     this.styles.stop();
     this.children?.disconnect();
+    for (const slot of this.observedSlots)
+      slot.removeEventListener('slotchange', this.layoutChanged);
     this.el.removeEventListener('transitionend', this.transitioned);
     this.overlay.strip();
     this.frameOverlay.strip();

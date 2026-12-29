@@ -25,7 +25,9 @@ export function placementScroll(slot: Element, shell: Element, layoutScroller?: 
   const moved = { x: 0, y: 0 };
   let sticky: StickyDirection | undefined;
   let candidate: Element | undefined;
-  let basis: { frame: ReturnType<typeof elementFrame>; x: number; y: number; layoutScroll: boolean } | undefined;
+  let basis:
+    | { frame: ReturnType<typeof elementFrame>; x: number; y: number; layoutScroll: boolean }
+    | undefined;
   let beforeX = 0;
   let beforeY = 0;
   const view = slot.ownerDocument.defaultView;

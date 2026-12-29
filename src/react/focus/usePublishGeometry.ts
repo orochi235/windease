@@ -44,7 +44,12 @@ import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner, updateGeometryViews } from './geometry-owner.js';
 import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
-import { placementScroll, placementSlotBox, stickyCorrection, type StickyDirection } from './placement-scroll.js';
+import {
+  placementScroll,
+  placementSlotBox,
+  type StickyDirection,
+  stickyCorrection,
+} from './placement-scroll.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -120,7 +125,9 @@ function scrolledSlots(
 ): ReadonlyMap<string, SlotGeometry> {
   const offsets = new Map<string, SlotGeometry>();
   if (childIds.size === 0) return offsets;
-  walkPaneTree(shell, (el) => {
+  walkPaneTree(
+    shell,
+    (el) => {
       const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
       if (id === null || !childIds.has(id)) return false;
       if (!isRenderedFor(store, el)) return true;
@@ -136,9 +143,12 @@ function scrolledSlots(
           )
         : null;
       if (!isVisibleFocusTarget(pane ?? el)) {
-        offsets.set(id, drawsPaneDescendant(pane ?? el, store, id, boundaries)
-          ? { boxless: true }
-          : { hidden: true });
+        offsets.set(
+          id,
+          drawsPaneDescendant(pane ?? el, store, id, boundaries)
+            ? { boxless: true }
+            : { hidden: true },
+        );
         return true;
       }
       const { x, y, basis, sticky } = placementScroll(el, shell, layoutScroller);
@@ -151,8 +161,10 @@ function scrolledSlots(
           ? { sticky: { direction: sticky, box } }
           : {}),
       });
-    return true;
-  }, boundaries);
+      return true;
+    },
+    boundaries,
+  );
   return offsets;
 }
 
@@ -372,9 +384,8 @@ export function usePublishGeometry(
       const ownBox = isVisibleFocusTarget(el);
       const scroller = bindingElement(scrollRef);
       const shadowRoots = new Set<Node>();
-      const rendered = !!el?.isConnected && (
-        ownBox || drawsPaneDescendant(el, store, nodeId, shadowRoots)
-      );
+      const rendered =
+        !!el?.isConnected && (ownBox || drawsPaneDescendant(el, store, nodeId, shadowRoots));
       const slots =
         rendered && el
           ? scrolledSlots(
@@ -418,7 +429,12 @@ export function usePublishGeometry(
         (sharesOwner || inheritedOwner?.supplies(nodeId) !== false) &&
         (isRoot || rank > 0 || layout.mode === 'flow');
       if (!sharesOwner) {
-        updateGeometryViews(registry, owner, mayPublish, rank !== lastRank.current || !eligible.current);
+        updateGeometryViews(
+          registry,
+          owner,
+          mayPublish,
+          rank !== lastRank.current || !eligible.current,
+        );
       }
       // A fallen rank may hand the container to another view. A nested renderer
       // leaves that to the outermost one, which has to look again.
