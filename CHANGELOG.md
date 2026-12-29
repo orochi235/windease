@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Collapsed strip headers no longer hide unsized siblings from headless focus queries.
+
 - React presets unmounted by a transaction-begin listener clean up their restored nodes.
 
 - In-place snapshot restore handles roots added or removed by departure hooks during teardown.

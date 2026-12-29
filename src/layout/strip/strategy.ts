@@ -73,7 +73,9 @@ export const stripStrategy: LayoutStrategy<void, string> & GeometryHooks<void> =
       // being a row of zero-width panes.
       const sized =
         cfg.defaultItemSize !== undefined ||
-        placed.some((item) => rowExtent(item) >= MIN_NAVIGABLE_PX);
+        placed.some(
+          (item) => collapseOf(item) === undefined && rowExtent(item) >= MIN_NAVIGABLE_PX,
+        );
       return placed
         .filter((item) => {
           const extent = sized ? rowExtent(item) : (requestedAxis(item, axis) ?? Infinity);
