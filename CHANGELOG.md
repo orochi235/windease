@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh drag admission when a circular dependency leads to a stale input.
+
 - Bound subscriber feedback across publication microtasks and yield to a clock timer for writes from the final sweep.
 
 - Honor store-wide lock suspension when automatically pruning or unsplitting a group.

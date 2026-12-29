@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
+import { AcceptVerdicts } from '../dnd/DragEngine/accept/verdicts.js';
 import { LockedError } from '../errors.js';
 import type { Node } from '../node.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -10,7 +11,7 @@ import { coreOf } from './core.js';
 import { tapStoreEmissions } from './events.js';
 import { Store } from './store.js';
 import { askPolicy } from './transaction.js';
-import { runTrial } from './trial.js';
+import { recordTrialInput, runTrial, withTrialInputChecks } from './trial.js';
 import type { TruthView } from './view.js';
 import { writeIdentity } from './write.js';
 
@@ -287,4 +288,43 @@ describe('a trial', () => {
     expect(store.truth.getParent(A)?.id).toBe(G);
     error.mockRestore();
   });
+});
+
+it.each([false, true])('checks both sides of a kept verdict cycle (current=%s)', (current) => {
+  const store = new Store();
+  const refreshed: NodeId[] = [];
+  let inOperation = false;
+  const verdicts = new AcceptVerdicts(store, () => inOperation, (target) => {
+    refreshed.push(target);
+    verdicts.answer(target, () => true);
+  });
+  const kept = (target: NodeId) => verdicts.answer(target, () => true);
+  const measure = vi.fn(() => current);
+  verdicts.settle(() => {
+    kept(A);
+    verdicts.answer(B, () => {
+      inOperation = true;
+      kept(A);
+      inOperation = false;
+      return true;
+    });
+    verdicts.answer(A, () => {
+      inOperation = true;
+      kept(B);
+      inOperation = false;
+      recordTrialInput(store, measure);
+      return true;
+    });
+  });
+  measure.mockClear();
+  verdicts.settle(() => {
+    inOperation = true;
+    withTrialInputChecks(store, () => {
+      kept(A);
+      kept(B);
+    });
+    inOperation = false;
+  });
+  expect(refreshed).toEqual(current ? [] : [A, B]);
+  if (current) expect(measure).toHaveBeenCalledOnce();
 });

@@ -27,12 +27,18 @@ type TrialInput = () => boolean;
 const observedInputs = new WeakMap<Store, Map<unknown, TrialInput>>();
 /** How many captures are open on any store, so that a lookup outside one pays nothing to ask. */
 let captures = 0;
-const checkedInputs = new WeakMap<Store, Map<TrialInput, boolean>>();
+interface InputChecks {
+  readonly current: Map<TrialInput, boolean>;
+  readonly provisional: TrialInput[];
+  checking: boolean;
+}
+
+const checkedInputs = new WeakMap<Store, InputChecks>();
 
 /** Keep dependency checks local to one admission or cache validation. */
 export function withTrialInputChecks<T>(store: Store, run: () => T): T {
   if (checkedInputs.has(store)) return run();
-  checkedInputs.set(store, new Map());
+  checkedInputs.set(store, { current: new Map(), provisional: [], checking: false });
   try {
     return run();
   } finally {
@@ -44,11 +50,27 @@ export function withTrialInputChecks<T>(store: Store, run: () => T): T {
 export function trialInputCurrent(store: Store, check: TrialInput): boolean {
   const checked = checkedInputs.get(store);
   if (!checked) return check();
-  const previous = checked.get(check);
+  const previous = checked.current.get(check);
   if (previous !== undefined) return previous;
-  const current = check();
-  checked.set(check, current);
-  return current;
+  if (checked.checking) {
+    const current = check();
+    checked.current.set(check, current);
+    if (current) checked.provisional.push(check);
+    return current;
+  }
+  checked.checking = true;
+  let current = false;
+  try {
+    current = check();
+    checked.current.set(check, current);
+    return current;
+  } finally {
+    // A nested verdict can provisionally assume this one is current to close
+    // a cycle. Its success is reusable only if this check also succeeds.
+    if (!current) for (const nested of checked.provisional) checked.current.delete(nested);
+    checked.provisional.length = 0;
+    checked.checking = false;
+  }
 }
 
 /** Capture external measurements read during a drop trial. */
