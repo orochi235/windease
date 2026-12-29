@@ -367,6 +367,7 @@ export function dispatchAffordance(
   }
   const c = coreOf(s.store);
   let permit = permits;
+  let beforeHook = container;
   let row: ReturnType<typeof hostRow>;
   let options: ReturnType<typeof hostOptions>;
   let current: unknown;
@@ -385,6 +386,7 @@ export function dispatchAffordance(
     const version = c.version;
     if (!permit(aff) || !isCurrent() || !fresh()) return false;
     if (version === c.version) break;
+    beforeHook = s.store.truth.getNode(s.parentId)?.container ?? container;
     permit = undefined;
   }
   const { items, hidden } = row;
@@ -430,11 +432,11 @@ export function dispatchAffordance(
       const updated = afterHook();
       if (!updated) return false;
       const { config, state } = updated;
-      const configChanged = !Object.is(config, container.config);
-      if (step && configChanged) logConfig(step, container.config, config);
+      const configChanged = !Object.is(config, beforeHook.config);
+      if (step && configChanged) logConfig(step, beforeHook.config, config);
       const reduce = strategy.reduce?.bind(strategy);
-      let stateChanged = !Object.is(state, container.state);
-      if (step && stateChanged) logState(step, container.state, state);
+      let stateChanged = !Object.is(state, beforeHook.state);
+      if (step && stateChanged) logState(step, beforeHook.state, state);
       const prepareState = () => {
         if (!reduce || !isCurrent()) return;
         const read = () => s.store.truth.getContainerState(s.parentId);
