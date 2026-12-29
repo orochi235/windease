@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Zoom footprints preserve a flex item’s main-axis size when a change on either axis requires neutralizing its flex basis.
+
 - Flow panes registered after their DOM markers mount are measured again when they resize.
 
 - Geometry subscribers are notified when a flow renderer withdraws its last pane exclusion, even with no rectangles to withdraw.
