@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus geometry uses visible pane wrappers even when the same slot has hidden copies.
+
 - Pending drags respect modals opened over slotted grips and inside closed shadow roots.
 
 - Fallback drag ghosts follow the frontmost modal as shadow targets, fullscreen content, and pointer hits change.

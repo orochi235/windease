@@ -15,10 +15,10 @@ import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
-import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { isRenderedFor } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
-import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
+import { paneDrawing, walkPaneTree } from './pane-tree.js';
 import { placementSlotBox } from './placement-scroll.js';
 import {
   GeometryConcealed,
@@ -130,16 +130,18 @@ export function useFlowGeometry(
     const visible = new Set<NodeId>();
     const drawn = new Set<string>();
     for (const { id, element } of flowPaneElements(store, nodeId, el)) {
-      if (!isVisibleFocusTarget(element)) {
-        if (drawsPaneDescendant(element, store, id)) {
-          visible.add(id);
-          drawn.add(id);
-        } else hidden.add(id);
+      const drawing = paneDrawing(element, store, id);
+      if (drawing === 'hidden') {
+        hidden.add(id);
         continue;
       }
       visible.add(id);
+      if (drawing === 'boxless') {
+        drawn.add(id);
+        continue;
+      }
       // An empty box is unmeasured, not left out: only CSS hiding excludes a pane.
-      const box = screenBox(element);
+      const box = screenBox(drawing);
       if (box.w > 0 && box.h > 0) {
         panes.push({ id, box });
         drawn.add(id);

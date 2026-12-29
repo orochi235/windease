@@ -39,11 +39,11 @@ import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
-import { findInDomScope, isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner, updateGeometryViews } from './geometry-owner.js';
-import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
+import { drawsPaneDescendant, paneDrawing, walkPaneTree } from './pane-tree.js';
 import {
   placementScroll,
   placementSlotBox,
@@ -133,23 +133,10 @@ function scrolledSlots(
       if (!isRenderedFor(store, el)) return true;
       const previous = offsets.get(id);
       if (previous && !('hidden' in previous) && !('boxless' in previous)) return true;
-      const pane = el.hasAttribute('data-placement-box')
-        ? findInDomScope(
-            el,
-            `[data-node-container-root][data-node="${CSS.escape(id)}"]`,
-            (element) => isRenderedFor(store, element),
-            undefined,
-            boundaries,
-          )
-        : null;
-      if (!isVisibleFocusTarget(pane ?? el)) {
-        if (previous && 'boxless' in previous) return true;
-        offsets.set(
-          id,
-          drawsPaneDescendant(pane ?? el, store, id, boundaries)
-            ? { boxless: true }
-            : { hidden: true },
-        );
+      const drawing = paneDrawing(el, store, id, boundaries);
+      if (drawing === 'hidden' || drawing === 'boxless') {
+        if (drawing === 'boxless' || !previous || !('boxless' in previous))
+          offsets.set(id, drawing === 'boxless' ? { boxless: true } : { hidden: true });
         return true;
       }
       const { x, y, basis, sticky } = placementScroll(el, shell, layoutScroller);

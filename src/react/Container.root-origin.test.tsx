@@ -1928,6 +1928,78 @@ it('withdraws a pane whose shadow slot is renamed away, and restores it', async 
   expect(source.rectOf(pane)?.y).toBe(40);
 });
 
+it('measures a visible flow wrapper inside a hidden marker with the same ID', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  let source!: GeometrySource;
+  function Flow() {
+    const element = useRef<HTMLDivElement>(null);
+    useFlowGeometry(root, element, true);
+    return (
+      <div ref={element}>
+        <div data-node={pane} style={{ visibility: 'hidden' }}>
+          <div
+            data-node={pane}
+            style={{ visibility: 'visible' }}
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(25, 30, 40, 45);
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Flow />
+        <Probe
+          onSource={(value) => {
+            source = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)).toMatchObject({ x: 25, y: 30, w: 40, h: 45 });
+});
+
+it.each([false, true])(
+  'places the visible chrome copy inside its shadow slot (visible first=%s)',
+  (visibleFirst) => {
+    const root = asNodeId('root');
+    const pane = asNodeId('root-a');
+    const store = makeStore([root]);
+    stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+    const box = document.createElement('div');
+    box.dataset.placementBox = pane;
+    const shadow = box.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    for (const shown of [visibleFirst, !visibleFirst]) {
+      const chrome = shadow.appendChild(document.createElement('div'));
+      chrome.dataset.node = pane;
+      chrome.dataset.nodeContainerRoot = '';
+      chrome.style.visibility = shown ? 'visible' : 'hidden';
+    }
+    let source!: GeometrySource;
+    render(
+      <Provider store={store}>
+        <GeometryProvider>
+          <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+            <div ref={(el) => el?.append(box)} />
+          </PublishFixture>
+          <Probe
+            onSource={(value) => {
+              source = value;
+            }}
+          />
+        </GeometryProvider>
+      </Provider>,
+    );
+    expect(source.rectOf(pane)?.y).toBe(40);
+  },
+);
+
 it('withdraws and restores a pane hidden inside its placement box’s shadow tree', async () => {
   const root = asNodeId('root');
   const pane = asNodeId('root-a');
