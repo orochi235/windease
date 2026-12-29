@@ -357,14 +357,26 @@ export function dispatchAffordance(
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
     return false;
   }
-  const { items, hidden } = hostRow(s, s.store.truth);
-  const options = hostOptions(s, strategy, container.config);
-  const current = currentState(s, strategy, items, options);
-  const currentLayout = strategy.layout(
-    layoutInput({ items, hidden }, contextOf(s), { container: viewport, options, state: current }),
-  ) as LayoutResult<NodeId, unknown>;
-  const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-  if (!isCurrent() || (permits && !permits(aff)) || !aff || !isCurrent() || !fresh()) return false;
+  const c = coreOf(s.store);
+  const readLayout = () => {
+    const row = hostRow(s, s.store.truth);
+    const options = hostOptions(s, strategy, container.config);
+    const current = currentState(s, strategy, row.items, options);
+    const currentLayout = strategy.layout(
+      layoutInput(row, contextOf(s), { container: viewport, options, state: current }),
+    ) as LayoutResult<NodeId, unknown>;
+    const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
+    return { ...row, options, current, currentLayout, aff };
+  };
+  let live = readLayout();
+  if (!isCurrent()) return false;
+  if (permits) {
+    const version = c.version;
+    if (!permits(live.aff) || !isCurrent() || !fresh()) return false;
+    if (version !== c.version) live = readLayout();
+  }
+  const { items, hidden, options, current, currentLayout, aff } = live;
+  if (!aff || !isCurrent() || !fresh()) return false;
   if (aff.kind === 'click' && event.kind !== 'click') return false;
   if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return false;
   if (affectsResizeLocked(s.store, aff.affects)) {
@@ -383,7 +395,6 @@ export function dispatchAffordance(
       payload: bounds.orientation === 'horizontal' ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
     };
   }
-  const c = coreOf(s.store);
   const currentWrites = written && new Set<NodeId>();
   const currentHolds = held && new Set<NodeId>();
   const step = log && createDragLog();

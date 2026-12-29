@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Affordance permission callbacks can update pane limits before the same dispatch applies its resize.
+
 - Drop previews refresh when a landing pointer or departure geometry changes.
 
 - Assigned pagers exclude residents visible only to hosts without the pager strategy.

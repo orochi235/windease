@@ -1016,3 +1016,25 @@ describe('nested strip resize permissions', () => {
     expect(free?.valueMax).toBeGreaterThan(200);
   });
 });
+
+it('dispatches a permitted seam against updated child limits', () => {
+  const run = (inPermits: boolean) => {
+    const store = build({ resizeMode: 'neighbor' });
+    const h = host(store);
+    const tighten = () => store.setHints(P2, { minSize: { w: 0, h: 190 } });
+    if (!inPermits) tighten();
+    h.dispatchAffordance(
+      { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: 60 } },
+      undefined,
+      undefined,
+      () => {
+        if (inPermits) tighten();
+        return true;
+      },
+    );
+    const sizes = [sizeOf(store, P1), sizeOf(store, P2)];
+    h.destroy();
+    return sizes;
+  };
+  expect(run(true)).toEqual(run(false));
+});
