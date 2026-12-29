@@ -26,6 +26,7 @@ import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
+import { invertEvent } from './warp/invert.js';
 import { splitGridSeams } from './warp/map-result.js';
 import {
   desktopResizeEdge,
@@ -52,6 +53,28 @@ it.each([
     ).toBe(displayed);
   },
 );
+
+it.each(['plain', 'pointer', 'viewport'])('inverts a raw-only drag with %s context', (context) => {
+  const point = { x: 120, y: 40 };
+  const viewport = { x: 20, y: 0, w: 400, h: 200 };
+  const pass: Pass = {
+    name: 'translate',
+    moves: true,
+    apply: (result) => result,
+    invert: ({ x, y }) => ({ x: x - 20, y }),
+  };
+  const event: LayoutEvent = {
+    kind: 'drag',
+    affordanceId: 'drag',
+    payload: { rawPoint: point, dx: 4 },
+    ...(context === 'pointer' ? { layoutPointer: point } : {}),
+    ...(context === 'viewport' ? { layoutViewport: viewport } : {}),
+  };
+  expect(invertEvent([pass], event, args()).payload).toEqual({
+    rawPoint: { x: 100, y: 40 },
+    dx: 4,
+  });
+});
 
 const CONTAINER: Size = { w: 400, h: 200 };
 

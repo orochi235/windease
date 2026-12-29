@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Warp maps raw drag points into strategy coordinates even when the drag has no adjusted point.
+
 - Viewport-only warp passes preserve scroll overflow even when no pane moves.
 
 - The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
