@@ -329,9 +329,11 @@ function Readout({
 
 function ReportTopWindow({
   placements,
+  floatingOnly,
   report,
 }: {
   placements: OverlayContext['placements'];
+  floatingOnly: boolean;
   report: (front: DesktopFront) => void;
 }) {
   const store = useStore();
@@ -342,7 +344,9 @@ function ReportTopWindow({
   for (const [id, rect] of placements) {
     const node = store.getNode(id);
     if (node && isIcon(store, node)) continue;
-    if (placementOf(node).layer === 'top') {
+    const placement = placementOf(node);
+    if (floatingOnly && placement.floating !== true) continue;
+    if (placement.layer === 'top') {
       if (rect.z > paletteDepth) {
         palette = id;
         paletteDepth = rect.z;
@@ -410,7 +414,11 @@ function PresetView({ preset }: { preset: Preset }) {
                 affordances={true}
                 overlay={({ placements }) => (
                   <>
-                    <ReportTopWindow placements={placements} report={setFront} />
+                    <ReportTopWindow
+                      placements={placements}
+                      floatingOnly={preset.mechanics.strategy.startsWith('floating-')}
+                      report={setFront}
+                    />
                     {strip}
                   </>
                 )}
