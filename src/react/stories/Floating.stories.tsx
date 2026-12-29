@@ -31,7 +31,7 @@ type LayerComparison = 'none' | 'legend-above' | 'reference-above';
 
 interface Args {
   handleSize: number;
-  snapToPanes: boolean;
+  snapToPanes?: boolean;
   topLeft: boolean;
   topRight: boolean;
   bottomLeft: boolean;
@@ -192,7 +192,7 @@ function FloatingZone(args: Args) {
     (args.layer === undefined ? 'none' : args.layer ? 'legend-above' : 'reference-above');
   const built = useZoneStore(
     args.handleSize,
-    args.snapToPanes,
+    args.snapToPanes ?? false,
     corners.join(','),
     layerComparison,
     args.snap,
@@ -328,14 +328,14 @@ function FloatingZone(args: Args) {
 
 /** A title-bar band drags, and the panel's own button stays clickable. */
 export const HandleBand: Story<Args> = (args) => <FloatingZone {...args} />;
-HandleBand.args = {
+const bandArgs = {
   handleSize: 24,
-  snapToPanes: false,
   topLeft: false,
   topRight: true,
   bottomLeft: true,
   bottomRight: true,
 };
+HandleBand.args = { ...bandArgs, snapToPanes: false };
 
 /** The default `handleSize` of 0: the handle covers the panel and eats its clicks. */
 export const WholePanelHandle: Story<Args> = (args) => <FloatingZone {...args} />;
@@ -358,7 +358,7 @@ TopLayer.args = { ...HandleBand.args, layer: true };
 
 /** `snap: 'fill'`, as FancyZones does it: a dropped legend fills the pane under the pointer. */
 export const SnapFill: Story<Args> = (args) => <FloatingZone {...args} />;
-SnapFill.args = { ...HandleBand.args, snap: 'fill', layerComparison: 'none' };
+SnapFill.args = { ...bandArgs, snap: 'fill', layerComparison: 'none' };
 SnapFill.argTypes = {
   layerComparison: {
     options: ['none', 'legend-above', 'reference-above'],
