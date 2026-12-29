@@ -1,5 +1,7 @@
 import { claimStrategySize, rebaseFloatSizeRecord } from './layout/float-size-record.js';
 import type { Node, NodeId } from './node.js';
+import { coreOf } from './store/core.js';
+import { coalescenceLocked } from './store/locks.js';
 import { captureRow } from './store/replace-slot.js';
 import { ProjectedView, type StoreView } from './store/view.js';
 import { floatContext, floatSlotIn } from './tear.js';
@@ -22,7 +24,7 @@ export function departureNodes(view: StoreView, source: NodeId, destination?: No
       !group?.container ||
       (!group.container.autoPrune && !group.container.autoUnsplit) ||
       !group.membership ||
-      group.lock?.destroy
+      coalescenceLocked(coreOf(view.store), group)
     )
       break;
     // A second remaining child rules out both forms of coalescence.
@@ -66,11 +68,9 @@ function promotionNodes(view: StoreView, group: Node, survivor: Node | undefined
     view.stateOf(survivor.lifecycle) === 'destroyed' ||
     !group.membership ||
     !group.container?.autoUnsplit ||
-    group.lock?.destroy ||
-    group.lock?.dragOut ||
     !grandparent?.container ||
     grandparent.lifecycle.state === 'destroyed' ||
-    grandparent.lock?.arrange
+    coalescenceLocked(coreOf(view.store), group, grandparent)
   )
     return undefined;
   return {

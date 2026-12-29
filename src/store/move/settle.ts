@@ -15,6 +15,7 @@ import {
 } from '../core.js';
 import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
+import { coalescenceLocked } from '../locks.js';
 import type { StoreView } from '../view.js';
 import { writeIdentity } from '../write.js';
 
@@ -126,7 +127,7 @@ export function coalesceParent(
   if (isBeingRemoved(c, parentId)) return;
   const grandparent = c.nodes.get(node.membership.parentId);
   if (container.childOrder.length === 0 && container.autoPrune) {
-    if (!node.lock?.destroy && grandparent) prune(c, parentId, grandparent, afterLoss);
+    if (grandparent && !coalescenceLocked(c, node)) prune(c, parentId, grandparent, afterLoss);
     return;
   }
   if (!container.autoUnsplit || container.childOrder.length !== 1) return;
@@ -136,11 +137,9 @@ export function coalesceParent(
   // permission to dissolve another group or rearrange its parent as an
   // automatic side effect.
   if (
-    node.lock?.destroy ||
-    node.lock?.dragOut ||
     !grandparent?.container ||
     grandparent.lifecycle.state === 'destroyed' ||
-    grandparent.lock?.arrange
+    coalescenceLocked(c, node, grandparent)
   )
     return;
   const unsplit = () => c.store.unsplit(parentId);

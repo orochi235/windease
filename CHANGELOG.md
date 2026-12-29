@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor store-wide lock suspension when automatically pruning or unsplitting a group.
+
 - Enforce locks in event listeners and publication subscribers across stores while a lock suspension is open.
 
 - Reannounce still-pending throttle episodes whose pending event was discarded at the feedback cutoff.
