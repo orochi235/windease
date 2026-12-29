@@ -88,19 +88,25 @@ function captureWritingHook(
   s: HostState,
   container: ContainerCap,
   strategy: LayoutStrategy<unknown>,
+  requireArrange = false,
 ) {
   const read = captureHostInstallation(s, container, strategy);
   let baseline = container;
   return {
     isCurrent: () => {
       const live = read();
-      return live !== undefined && Object.is(live.config, baseline.config);
+      return (
+        live !== undefined &&
+        Object.is(live.config, baseline.config) &&
+        (!requireArrange || !s.store.truth.isLocked(s.parentId, 'arrange'))
+      );
     },
     orderIsCurrent: () =>
       s.store.truth.getNode(s.parentId)?.container?.childOrder === baseline.childOrder,
     afterHook: () => {
       const live = read();
-      if (!live) return undefined;
+      if (!live || (requireArrange && s.store.truth.isLocked(s.parentId, 'arrange')))
+        return undefined;
       baseline = live;
       return live;
     },
@@ -345,10 +351,7 @@ export function dispatchAffordance(
       ? { layoutViewport: visibleRect(s.scroll, s.view, viewport, s.clip) }
       : {}),
   };
-  const hook = captureWritingHook(s, container, strategy);
-  const arrangeLocked = () => s.store.truth.isLocked(s.parentId, 'arrange');
-  const isCurrent = () => hook.isCurrent() && !arrangeLocked();
-  const { orderIsCurrent } = hook;
+  const { isCurrent, orderIsCurrent, afterHook } = captureWritingHook(s, container, strategy, true);
   const { pointer, drag, view, scroll, clip } = s;
   const fresh = () =>
     s.viewport === viewport &&
@@ -363,25 +366,29 @@ export function dispatchAffordance(
     return false;
   }
   const c = coreOf(s.store);
-  const readLayout = () => {
-    const row = hostRow(s, s.store.truth);
-    const options = hostOptions(s, strategy, container.config);
-    const current = currentState(s, strategy, row.items, options);
-    const currentLayout = strategy.layout(
+  let permit = permits;
+  let row: ReturnType<typeof hostRow>;
+  let options: ReturnType<typeof hostOptions>;
+  let current: unknown;
+  let currentLayout: LayoutResult<NodeId, unknown>;
+  let aff: Affordance | undefined;
+  for (;;) {
+    row = hostRow(s, s.store.truth);
+    options = hostOptions(s, strategy, container.config);
+    current = currentState(s, strategy, row.items, options);
+    currentLayout = strategy.layout(
       layoutInput(row, contextOf(s), { container: viewport, options, state: current }),
     ) as LayoutResult<NodeId, unknown>;
-    const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-    return { ...row, options, current, currentLayout, aff };
-  };
-  let live = readLayout();
-  if (!isCurrent()) return false;
-  if (permits) {
+    aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
+    if (!isCurrent()) return false;
+    if (!permit) break;
     const version = c.version;
-    if (!permits(live.aff) || !isCurrent() || !fresh()) return false;
-    if (version !== c.version) live = readLayout();
+    if (!permit(aff) || !isCurrent() || !fresh()) return false;
+    if (version === c.version) break;
+    permit = undefined;
   }
-  const { items, hidden, options, current, currentLayout, aff } = live;
-  if (!aff || !isCurrent() || !fresh()) return false;
+  const { items, hidden } = row;
+  if (!aff || !fresh()) return false;
   if (aff.kind === 'click' && event.kind !== 'click') return false;
   if (/^(drag|resize)-(x|y|xy)$/.test(aff.kind) && event.kind !== 'drag') return false;
   if (affectsResizeLocked(s.store, aff.affects)) {
@@ -420,7 +427,7 @@ export function dispatchAffordance(
       });
       // Track a synchronous strategy's own config and state writes separately from pane
       // placements. The placement log is also used to restore hidden panes.
-      const updated = !arrangeLocked() && hook.afterHook();
+      const updated = afterHook();
       if (!updated) return false;
       const { config, state } = updated;
       const configChanged = !Object.is(config, container.config);
@@ -481,9 +488,10 @@ export function dispatchAffordance(
   if (handOff) afterCommit(c, 'node.placementChanged', handOff);
   if (
     onDispatched &&
-    !whenTransactionSettles(s.store, (stood) => {
-      if (stood) onDispatched(aff);
-    })
+    (!c.transaction ||
+      !whenTransactionSettles(s.store, (stood) => {
+        if (stood) onDispatched(aff);
+      }))
   )
     onDispatched(aff);
   return changed;

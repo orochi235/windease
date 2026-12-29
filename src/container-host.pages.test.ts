@@ -587,7 +587,7 @@ it.each(['stray', 'b'])(
 
 it.each([false, true])('pools assigned page residents only from drawing hosts (%s)', (draws) => {
   const store = build();
-  store.updateContainerConfig(DESK, { mode: 'assigned' });
+  store.updateContainerConfig(DESK, { mode: 'assigned', pages: undefined });
   const h = new ContainerHost(store, DESK, REGISTRY, {
     includeChild: ({ id }) => id !== asNodeId('b'),
   });

@@ -138,7 +138,7 @@ export function applyPlacements(
   isCurrent: () => boolean,
   fresh: () => boolean,
   written?: Set<NodeId>,
-  prepareState?: () => (() => void) | typeof PLACEMENTS_REFUSED | undefined,
+  prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
   log?: DragLog,
 ): (() => void) | typeof PLACEMENTS_REFUSED | undefined {
