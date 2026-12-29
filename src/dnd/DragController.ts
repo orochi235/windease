@@ -21,6 +21,7 @@ import {
   contentBoxSize,
   isNativeModal,
   nativeModalAt,
+  svgLayoutExtent,
   transformedBounds,
 } from '../view-dom.js';
 import {
@@ -662,8 +663,10 @@ export class DragController {
       },
       layoutExtent: () => {
         const el = registration.element();
-        // An outer SVG's CSS box is not in the viewBox units `contentPoint` answers in.
-        if (el?.localName === 'svg') return null;
+        if (el?.localName === 'svg') {
+          const svg = el as SVGSVGElement;
+          return svg.ownerSVGElement ? null : svgLayoutExtent(svg);
+        }
         return el && (el.clientWidth || el.clientHeight) ? contentBoxSize(el) : null;
       },
       contentPoint: (point) => {

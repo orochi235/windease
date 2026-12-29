@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Tear placement uses the local viewport dimensions of rotated SVG targets.
+
 - Drop capacity follows actual visible child growth, including redirected arrivals and visibility changes in landing hooks.
 
 - Keyboard moves dock floating panes into tear-enabled stacks and select the arriving tab when it carries focus.
