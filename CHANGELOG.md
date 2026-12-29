@@ -719,6 +719,17 @@ section below.
 - Registering a record read from a throttled store uses the pane’s live state. One since destroyed is
   refused with `register-destroyed`; it used to register as visible for good, refusing every `showNode` and
   `hideNode`.
+- With a focus dwell configured, the caret no longer jumps back to the pane whose focus is still published after the
+  user has moved to another.
+- A group whose only child was just shown, or a pane that a hidden or shrunk sibling makes room for, is no longer
+  judged by its last drawing, which could drop the announcement of a pane moved into it.
+- F6 pressed inside a pane's content leaves that pane, as it does from the pane itself, even while a newer selection
+  is still waiting to be published.
+- Focus entering a widget that stops its own focus events from bubbling still selects the pane around it.
+- The Tab stop leaves a portaled pane whose mount is moved out of the slot that was showing it.
+- The Tab stop no longer sits on a pane hidden by something the DOM does not report: a CSS effect partway through, a
+  `:checked` rule driven from outside the layout, a shadow root attached around a mounted pane, or a layout moved
+  between shadow trees. Pressing Tab checks again before the browser moves the caret; the key itself is left alone.
 
 ### Changed
 

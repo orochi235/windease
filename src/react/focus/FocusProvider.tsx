@@ -149,6 +149,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const recomputeEntry = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const rebindHome = useRef<(() => void) | null>(null);
+  // The DOM reports neither a rule such as `:checked` hiding a pane, nor a
+  // pane's host gaining a shadow root, nor a boxless root landing in a shadow
+  // tree. So the scopes and geometry are re-read when the tab stop is used.
+  const settle = useRef<(() => void) | null>(null);
   const observeScope = useCallback(
     (element: Element) => {
       queueMicrotask(() => onWrapperMount.current?.());
@@ -239,12 +243,26 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (id !== null && store.truth.focusedId !== id && isFocusable(store.truth, id))
         store.focusNode(id);
     };
+    const settled = new WeakSet<Event>();
+    /** Every enclosing tree hears the event, the document first. */
+    const settleFor = (event: Event) => {
+      if (settled.has(event)) return;
+      settled.add(event);
+      settle.current?.();
+      recomputeEntry.current?.();
+    };
+    // Tab is only listened to: React commits the new stop in the microtask
+    // after this listener, before the browser moves the caret.
+    const onTab = (event: Event) => {
+      if ((event as KeyboardEvent).key === 'Tab') settleFor(event);
+    };
     const handled = new WeakSet<Event>();
     const onIn = (event?: Event) => {
       if (event && handled.has(event)) return;
       const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
       if (!inFocusScope(el, target)) return;
       if (event) handled.add(event);
+      if (event && !caretOurs.current) settle.current?.();
       caretOwner.current = focusOwner(el, target, (id) => store.truth.canFocus(id));
       caretOurs.current = caretOwner.current !== null;
       pendingBlur.current = null;
@@ -294,13 +312,16 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       caretOurs.current = false;
       pendingBlur.current = null;
       presentation.current = null;
+      settleFor(event);
     };
     if (inFocusScope(el, activeElementFor(el))) onIn();
-    el.addEventListener('focusin', onIn);
-    el.addEventListener('focusout', onOut);
+    // Captured, because a widget may stop its own focus events from bubbling.
+    el.addEventListener('focusin', onIn, true);
+    el.addEventListener('focusout', onOut, true);
     const unbind = (tree: Node) => {
       tree.removeEventListener('focusin', onDocumentFocus, true);
       tree.removeEventListener('pointerdown', onPointerDown, true);
+      tree.removeEventListener('keydown', onTab, true);
       boundTrees.delete(tree);
     };
     const followHome = () => {
@@ -315,6 +336,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         if (boundTrees.has(tree)) continue;
         tree.addEventListener('focusin', onDocumentFocus, true);
         tree.addEventListener('pointerdown', onPointerDown, true);
+        tree.addEventListener('keydown', onTab, true);
         boundTrees.add(tree);
       }
     };
@@ -323,11 +345,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const unwatch = paneScopes.watch({
       tree(scope, held) {
         if (held) {
-          scope.addEventListener('focusin', onIn);
-          scope.addEventListener('focusout', onOut);
+          scope.addEventListener('focusin', onIn, true);
+          scope.addEventListener('focusout', onOut, true);
         } else {
-          scope.removeEventListener('focusin', onIn);
-          scope.removeEventListener('focusout', onOut);
+          scope.removeEventListener('focusin', onIn, true);
+          scope.removeEventListener('focusout', onOut, true);
         }
       },
     });
@@ -335,11 +357,26 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       unwatch();
       rebindHome.current = null;
       for (const tree of boundTrees) unbind(tree);
-      el.removeEventListener('focusin', onIn);
-      el.removeEventListener('focusout', onOut);
+      el.removeEventListener('focusin', onIn, true);
+      el.removeEventListener('focusout', onOut, true);
       pendingBlur.current = null;
     };
   }, [store, paneScopes]);
+
+  // A focus dwell can publish a selection truth has already replaced. The newer
+  // one is presented when it publishes, so the older never takes the caret.
+  const presentSelection = useCallback(
+    (id: NodeId | null) => {
+      presentation.current = null;
+      if (store.truth.focusedId !== id) return;
+      if (id !== null) presentation.current = { store, id };
+      adapter.present(id);
+      if (store.truth.focusedId !== id && presentation.current?.id === id)
+        presentation.current = null;
+      if (id !== null) setPresentSeq((seq) => seq + 1);
+    },
+    [store, adapter],
+  );
 
   useEffect(() => {
     // Present an existing selection as soon as its DOM wrapper is mounted.
@@ -347,12 +384,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const root = rootRef.current;
     const caretInside = root && inFocusScope(root, activeElementFor(root));
     if (lastFocused.current !== null && (boundStore.current === null || caretInside)) {
-      const id = lastFocused.current;
-      presentation.current = { store, id };
-      adapter.present(id);
-      if (store.truth.focusedId !== id && presentation.current?.id === id)
-        presentation.current = null;
-      setPresentSeq((seq) => seq + 1);
+      presentSelection(lastFocused.current);
     }
     boundStore.current = store;
     return store.subscribe(() => {
@@ -369,13 +401,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         }
         if (activeElementFor(root)?.matches('[data-affordance-hit]')) return;
       }
-      presentation.current = id === null ? null : { store, id };
-      adapter.present(id);
-      if (store.truth.focusedId !== id && presentation.current?.id === id)
-        presentation.current = null;
-      if (id !== null) setPresentSeq((seq) => seq + 1);
+      presentSelection(id);
     });
-  }, [store, adapter]);
+  }, [store, presentSelection]);
 
   // A moved or replaced node can mount after the store publishes. Keep the
   // request until its wrapper is available or focus has moved somewhere else.
@@ -383,6 +411,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const request = presentation.current;
     const root = rootRef.current;
     if (request?.store !== store || store.published.focusedId !== request.id || !root) return;
+    if (store.truth.focusedId !== request.id) {
+      presentation.current = null;
+      return;
+    }
     if (inFocusScope(root, pendingBlur.current) || !visibleFocusWrapper(root, request.id)) return;
     adapter.present(request.id);
     if (focusOwner(root, activeElementFor(root), (id) => store.truth.canFocus(id)) === request.id) {
@@ -439,7 +471,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     recomputeEntry.current = recompute;
     recompute();
     const offStore = store.subscribe(recompute);
+    let settling = false;
     const onMount = () => {
+      if (settling) return;
       recompute();
       presentPending();
     };
@@ -451,6 +485,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const active = activeElementFor(root);
       if (
         id !== null &&
+        store.truth.focusedId === id &&
         caretOurs.current &&
         (!active || active === root.ownerDocument.body) &&
         !inFocusScope(root, pendingBlur.current) &&
@@ -491,12 +526,24 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       },
     });
     observeVisibility();
+    settle.current = () => {
+      // The user is moving the caret, so nothing here may move it too, and the
+      // caller recomputes the stop once.
+      settling = true;
+      try {
+        followDom();
+        registry?.refreshFlowGeometry();
+      } finally {
+        settling = false;
+      }
+    };
     const responsive = () => {
       registry?.refreshFlowGeometry();
       onMount();
     };
     return () => {
       recomputeEntry.current = null;
+      settle.current = null;
       onWrapperMount.current = null;
       unwatch();
       ancestry.stop();
@@ -513,10 +560,15 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
       return;
     const wrapperId = target?.getAttribute('data-node');
+    const canFocus = (candidate: NodeId) => store.truth.canFocus(candidate);
+    // A key pressed in content leaves the pane holding it. A separator belongs
+    // to its container, so navigation from one starts at the selection.
     const from =
       wrapperId !== null && wrapperId !== undefined
-        ? focusOwner(el, target, (candidate) => store.truth.canFocus(candidate))
-        : store.truth.focusedId;
+        ? focusOwner(el, target, canFocus)
+        : ((e.key === 'F6' && !target?.matches('[data-affordance-hit]')
+            ? focusOwner(el, target, canFocus)
+            : null) ?? store.truth.focusedId);
     const navigationGeometry = visibleGeometry(el, geometry);
 
     const arrow: NavDirection | null =

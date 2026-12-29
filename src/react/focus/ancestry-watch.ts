@@ -46,14 +46,13 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
     observeBoxes(element);
   };
   const sync = () => {
+    let depth = 0;
+    let same = detached === !element.isConnected;
+    for (let item: Element | null = element; item && same; item = composedParent(item))
+      same = path[depth++] === item;
+    if (same && depth === path.length) return false;
     const next: Element[] = [];
     for (let item: Element | null = element; item; item = composedParent(item)) next.push(item);
-    if (
-      detached === !element.isConnected &&
-      next.length === path.length &&
-      next.every((node, index) => path[index] === node)
-    )
-      return false;
     path = next;
     members = new Set(path);
     detached = !element.isConnected;
