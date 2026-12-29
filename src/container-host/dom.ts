@@ -379,15 +379,17 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const read = () => setScroll(s, scrollOffset(el), scrollClip(el));
   const sample = () => sampleScroll(s, dom);
   dom.readScroll = read;
-  el.addEventListener('scroll', sample, { passive: true });
+  const doc = el.ownerDocument;
+  const page = doc?.scrollingElement === el;
+  const scrollTarget = page ? doc : el;
+  scrollTarget.addEventListener('scroll', sample, { passive: true });
   const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(sample);
   resizes?.observe(el);
   // The page's scroller shows the window, whose height its own box doesn't follow.
-  const doc = el.ownerDocument;
-  const win = doc?.scrollingElement === el ? doc.defaultView : null;
+  const win = page ? doc.defaultView : null;
   win?.addEventListener('resize', sample);
   const off = () => {
-    el.removeEventListener('scroll', sample);
+    scrollTarget.removeEventListener('scroll', sample);
     resizes?.disconnect();
     win?.removeEventListener('resize', sample);
     if (dom.scrollTeardown !== off) return;
@@ -534,7 +536,10 @@ export function observePointer(
   win?.addEventListener('blur', clear);
   // A detached element's own scroll events do not reach its owner document.
   const sample = () => sampleScroll(s, dom);
-  el.addEventListener('scroll', sample, { passive: true });
+  const doc = el.ownerDocument;
+  const page = doc?.scrollingElement === el;
+  const scrollTarget = page ? doc : el;
+  scrollTarget.addEventListener('scroll', sample, { passive: true });
   el.addEventListener('pointermove', move, true);
   el.addEventListener('pointerenter', enter);
   el.addEventListener('pointerleave', leave);
@@ -542,7 +547,7 @@ export function observePointer(
   const off = () => {
     stopWatching();
     win?.removeEventListener('blur', clear);
-    el.removeEventListener('scroll', sample);
+    scrollTarget.removeEventListener('scroll', sample);
     el.removeEventListener('pointermove', move, true);
     el.removeEventListener('pointerenter', enter);
     el.removeEventListener('pointerleave', leave);

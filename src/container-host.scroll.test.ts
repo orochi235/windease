@@ -197,6 +197,19 @@ describe('ContainerHost — observeScroll', () => {
     expect(host.layout().visible).toEqual(expect.objectContaining({ x: 0, y: 0 }));
   });
 
+  it('reads page scroll events from the document until torn down', () => {
+    const { host } = seeded();
+    const el = fakeScroller();
+    const doc = Object.assign(new EventTarget(), { scrollingElement: el, defaultView: null });
+    const off = host.observeScroll(Object.assign(el, { ownerDocument: doc }) as unknown as Element);
+    el.scrollTop = 45;
+    doc.dispatchEvent(new Event('scroll'));
+    expect(host.layout().visible.y).toBe(45);
+    off();
+    doc.dispatchEvent(new Event('scroll'));
+    expect(host.layout().visible.y).toBe(0);
+  });
+
   it('reports the size of the frame the element scrolls in, until torn down', () => {
     const { host } = seeded();
     let resized = () => {};
