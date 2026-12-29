@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Placed geometry tracks the visibility of pane shells rendered inside an open shadow tree.
+
 - Workspace seams use the bounds of the transformed CSS clip shape, including rotated circles, polygons and paths.
 
 - Workspace seams respect an overflow frame whose scrollbar leaves zero visible content.

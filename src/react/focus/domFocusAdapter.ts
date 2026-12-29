@@ -77,10 +77,11 @@ export function findInFocusScope(
 }
 
 export function findInDomScope(
-  root: HTMLElement,
+  root: Element,
   selector: string,
   accept: (element: HTMLElement) => boolean = () => true,
   within: (element: Element) => boolean = () => true,
+  boundaries?: Set<Node>,
 ): HTMLElement | null {
   const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
   if (!HTMLElementHere) return null;
@@ -102,11 +103,13 @@ export function findInDomScope(
     const findComposedChildren = (element: Element): HTMLElement | null => {
       if (!within(element)) return null;
       if (element.shadowRoot) {
+        boundaries?.add(element.shadowRoot);
         const wrapper = find(element.shadowRoot);
         if (wrapper) return wrapper;
       }
       if (element.localName === 'slot' && 'assignedElements' in element) {
         for (const assigned of (element as HTMLSlotElement).assignedElements({ flatten: true })) {
+          boundaries?.add(assigned);
           const wrapper = find(assigned);
           if (wrapper) return wrapper;
         }

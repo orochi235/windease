@@ -1793,6 +1793,36 @@ it('withdraws a pane whose shadow slot is renamed away, and restores it', async 
   expect(source.rectOf(pane)?.y).toBe(40);
 });
 
+it('withdraws and restores a pane hidden inside its placement box’s shadow tree', async () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 100, h: 100 } });
+  const box = document.createElement('div');
+  box.dataset.placementBox = pane;
+  const shadow = box.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  const shell = shadow.appendChild(document.createElement('div'));
+  shell.dataset.nodeContainerRoot = '';
+  shell.dataset.node = pane;
+  let source!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 0, y: 40, z: 0, w: 20, h: 20 }}>
+          <div ref={(el) => el?.append(box)} />
+        </PublishFixture>
+        <Probe onSource={(value) => { source = value; }} />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(source.rectOf(pane)?.y).toBe(40);
+  await inFrame(() => { shell.style.visibility = 'hidden'; });
+  expect(source.rectOf(pane)).toBeNull();
+  expect(source.isPlaced?.(pane)).toBe(false);
+  await inFrame(() => { shell.style.visibility = 'visible'; });
+  expect(source.rectOf(pane)?.y).toBe(40);
+});
+
 it('reports an empty flow pane ID and excludes it when its slot is renamed', async () => {
   const root = asNodeId('root');
   const pane = asNodeId('');

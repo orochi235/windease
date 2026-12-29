@@ -39,7 +39,7 @@ import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
-import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
+import { findInDomScope, isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner } from './geometry-owner.js';
@@ -126,7 +126,13 @@ function scrolledSlots(
       const previous = offsets.get(id);
       if (previous && !('hidden' in previous)) return true;
       const pane = el.hasAttribute('data-placement-box')
-        ? el.querySelector(`[data-node-container-root][data-node="${CSS.escape(id)}"]`)
+        ? findInDomScope(
+            el,
+            `[data-node-container-root][data-node="${CSS.escape(id)}"]`,
+            (element) => isRenderedFor(store, element),
+            undefined,
+            boundaries,
+          )
         : null;
       if (!isVisibleFocusTarget(pane ?? el, true)) {
         offsets.set(id, { hidden: true });
