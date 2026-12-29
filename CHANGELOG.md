@@ -38,6 +38,7 @@ section below.
 
 ### Fixed
 
+- Every bin on the moving belt in the Resting Pointer story can pass through a narrow preview.
 - Editor fills the space left by a hidden Sidebar in the Seam Bury story, even after a previous resize.
 - Holding a drag over a container that a CSS animation is moving no longer crashes the page with React's
   "Maximum update depth exceeded" in a browser that advances the animation between two commits, as WebKit
