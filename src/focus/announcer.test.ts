@@ -1566,3 +1566,34 @@ it.each([
     ]);
   },
 );
+
+it.each([false, true])(
+  'ignores departing peers in a reorder comparison (measured: %s)',
+  (measured) => {
+    const s = row('z', ['a', 'editor', 'b']);
+    row('target', [], s);
+    const adapter = spyAdapter();
+    bindAnnouncer(
+      s,
+      adapter,
+      measured ? { rectOf: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) } : undefined,
+    );
+    s.focusNode(id('editor'));
+    s.transact(() => {
+      s.reorderInParent(id('editor'), 0);
+      s.moveNode(id('a'), id('target'));
+    });
+    expect(adapter.spoken).toEqual([]);
+  },
+);
+
+it('keeps pinned slot compaction silent when another pane leaves', () => {
+  const s = row('z', ['a', 'editor']);
+  row('target', [], s);
+  s.setPinned(id('editor'));
+  s.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(s, adapter);
+  s.moveNode(id('a'), id('target'));
+  expect(adapter.spoken).toEqual([]);
+});

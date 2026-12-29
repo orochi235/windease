@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reorder announcements count only siblings that remain in the container.
+
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
 
 - Stack previews expose both tab bars, and preview metadata drops synthetic wrapper IDs.

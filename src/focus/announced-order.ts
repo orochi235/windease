@@ -69,6 +69,14 @@ export function reorderedPeers(
   geometry: GeometrySource | undefined,
   previousParent = parent,
 ): { order: NodeId[]; oldOrder: NodeId[] | undefined } {
+  if (previous) {
+    previous = {
+      ...previous,
+      order: previous.order.filter(
+        (id) => store.truth.getNode(id)?.membership?.parentId === parent.id,
+      ),
+    };
+  }
   if (!geometry)
     return {
       order: visibleOrder(store, parent),
