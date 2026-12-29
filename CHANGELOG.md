@@ -8,6 +8,20 @@ section below.
 
 ## Unreleased
 
+- Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.
+
+- Hiding a workspace root restores sizes the gesture wrote to siblings that joined while the seam was held.
+
+- Workspace seams convert child size limits to workspace pixels for scaled roots, including when hiding a root.
+
+- A workspace sidebar also honors resize locks on the other rows its seams serve when sharing or saving room.
+
+- Workspace separators beside stacked far-side roots report the flexible pane’s actual extent.
+
+- An unsaved stacked workspace root keeps its CSS size in the shared room calculation.
+
+- Workspace seams stop accepting drags when either facing edge scrolls out of its clip.
+
 ### Added
 
 - A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets

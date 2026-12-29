@@ -262,7 +262,10 @@ export function withNewerValues<T extends Readonly<Record<string, unknown>>>(
   keys: readonly (keyof T & string)[],
   along: (value: unknown) => unknown,
 ): T {
-  const panes = logs.flatMap((log) => log[dragPanes].get(node.id) ?? []);
+  const panes = logs.flatMap((log) => {
+    const pane = log[dragPanes].get(node.id);
+    return pane?.lifecycle === node.lifecycle ? [pane] : [];
+  });
   if (panes.length === 0) return captured;
   const next: Record<string, unknown> = { ...captured };
   for (const key of keys) {

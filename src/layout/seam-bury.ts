@@ -1,4 +1,4 @@
-import { type DragLog, undoDrag, withNewerValues } from '../drag-log.js';
+import { type DragLog, dragPanes, undoDrag, withNewerValues } from '../drag-log.js';
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
@@ -222,7 +222,18 @@ export function restorableSeam(
     if (node) out.set(id, withNewerValues(node, was, logs, BURY_SIZE_KEYS, along));
   }
   const nodes = capturedNodes.get(before);
-  if (nodes) capturedNodes.set(out, nodes);
+  let identities = nodes;
+  for (const log of logs) {
+    for (const [id, pane] of log[dragPanes]) {
+      if (before.has(id) || out.has(id) || !pane.hint) continue;
+      const node = store.truth.getNode(id);
+      if (!node || node.membership || node.lifecycle !== pane.lifecycle) continue;
+      out.set(id, withNewerValues(node, { size: undefined as unknown }, logs, ['size'], along));
+      if (!identities || identities === nodes) identities = new Map(nodes);
+      identities.set(id, node);
+    }
+  }
+  if (identities) capturedNodes.set(out, identities);
   return out;
 }
 

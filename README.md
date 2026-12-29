@@ -2716,10 +2716,13 @@ which: `'before'`, the default, or `'after'` for a root on the far side of its
 seam, like a dock under the main area or a sidebar on the right. Give the sized
 root a CSS size to open at and keep it from flexing, as `.shell-sidebar` does —
 a root that flexes treats the written size as a suggestion, and the seam stops
-following the pointer.
+following the pointer. Give each stacked sized root its own CSS size too. An
+unsaved root holds that measured extent even while a neighbor is resized.
 
 The drag stops at both roots' `hints.minSize` and `hints.maxSize`, or at what the
-panes inside them need, and the seam is the same `role="separator"` a strip's is, with the same arrow, Home and End
+panes inside them need. A root’s own size hints use workspace pixels. Child
+limits are converted from the root’s layout pixels using its measured scale.
+The seam is the same `role="separator"` a strip's is, with the same arrow, Home and End
 keys. The size is stored as `hints.size` on the root, per axis, so a snapshot
 carries it. Set it yourself, with `store.setHints`, to open at a saved size —
 not through a `<Zone hints>` prop, which is re-applied on every render and

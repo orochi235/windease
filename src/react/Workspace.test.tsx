@@ -666,8 +666,8 @@ describe('<Workspace>', () => {
       { x: 10, y: 20, w: 240, h: 400 },
       {
         ...BOXES,
-        side: { x: 30, y: 20, w: 220, h: 400 },
-        main: { x: 234, y: 20, w: 540, h: 400 },
+        side: { x: 22, y: 20, w: 220, h: 400 },
+        main: { x: 240, y: 20, w: 540, h: 400 },
       },
     );
     for (const [prop, value] of [
@@ -699,8 +699,8 @@ describe('<Workspace>', () => {
       </Provider>,
     );
     const seam = getByRole('separator');
-    expect(seam.style.left).toBe('230px');
-    expect(seam.style.width).toBe('2px');
+    expect(seam.style.left).toBe('229px');
+    expect(seam.style.width).toBe('3px');
     expect(seam.getAttribute('aria-valuenow')).toBe('220');
   });
 
@@ -1604,6 +1604,66 @@ describe('<Workspace>', () => {
     expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
     expect(store.getNode(SIDE)?.hints?.size).toBeUndefined();
   });
+
+  it.each(['pointer', 'keyboard'] as const)(
+    'restores a sidebar shown during a held %s hide',
+    async (method) => {
+      const store = build();
+      const dock = asNodeId('dock');
+      store.registerNode(createNode({ kind: 'zone', id: dock, hints: { size: { w: 200 } } }));
+      store.showNode(dock);
+      store.hideNode(dock);
+      store.setHints(SIDE, { size: { w: 200 }, maxSize: { w: 200, h: 400 } });
+      store.setHints(MAIN, { minSize: { w: 100, h: 0 } });
+      const boxes = {
+        side: { x: 10, y: 20, w: 200, h: 100 },
+        main: { x: 210, y: 20, w: 200, h: 100 },
+        dock: { x: 260, y: 20, w: 150, h: 100 },
+      };
+      stubRects(undefined, boxes);
+      const { container, getByRole, getAllByRole } = render(
+        <Provider store={store}>
+          <Workspace seams={[...SEAMS, { before: MAIN, after: dock, axis: 'x', sizes: 'after' }]}>
+            <WorkspaceRoot id={SIDE} />
+            <WorkspaceRoot id={MAIN} />
+            <WorkspaceRoot id={dock} />
+          </Workspace>
+        </Provider>,
+      );
+      const seam = getByRole('separator');
+      const press = (key: string) => {
+        act(() => {
+          fireEvent.keyDown(seam, { key });
+          store.flushNow();
+        });
+      };
+      if (method === 'pointer') fireEvent.pointerDown(seam, { pointerId: 1, clientX: 210 });
+      else press('ArrowRight');
+
+      boxes.side.w = 150;
+      boxes.main.x = 160;
+      boxes.main.w = 100;
+      act(() => {
+        store.showNode(dock);
+        store.flushNow();
+      });
+      await waitFor(() => expect(getAllByRole('separator')).toHaveLength(2));
+      if (method === 'pointer') {
+        fireEvent.pointerMove(seam, { pointerId: 1, clientX: 80 });
+      } else {
+        for (let i = 0; i < 9; i++) press('ArrowLeft');
+      }
+      expect(store.truth.getNode(dock)?.hints?.size?.w).toBe(150);
+      expect(rootEl(container, SIDE).getAttribute('data-bury-armed')).toBe('true');
+      if (method === 'pointer') {
+        fireEvent.pointerUp(seam, { pointerId: 1, clientX: 80 });
+      } else {
+        press('Enter');
+      }
+      expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+      expect(store.truth.getNode(dock)?.hints?.size?.w).toBe(200);
+    },
+  );
 
   it('counts successive pointer moves past a workspace floor before size publication', () => {
     const clock = new FakeClock();

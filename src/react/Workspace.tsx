@@ -172,12 +172,16 @@ export interface WorkspaceProps {
 
 /** Everything `arrangeWorkspace` reads off the store for `ids`, as a string a
  *  `useSyncExternalStore` snapshot can compare. */
-function arrangementKey(store: Store, ids: readonly NodeId[]): string {
+function arrangementKey(
+  store: Store,
+  ids: readonly NodeId[],
+  scales: ReadonlyMap<NodeId, MeasuredRoot>,
+): string {
   let key = '';
   for (const id of ids) {
     const node = store.published.getNode(id);
     const h = node?.hints;
-    const limits = node && limitHints(store.published, node);
+    const limits = node && limitHints(store.published, node, undefined, scales.get(id));
     key += JSON.stringify([
       id,
       rootIdentity(node?.lifecycle),
@@ -288,7 +292,7 @@ export function Workspace({
     () => [...new Set([...roots, ...seams.flatMap((s) => [s.before, s.after])])],
     [roots, seams],
   );
-  const getArrangementKey = () => arrangementKey(store, watched);
+  const getArrangementKey = () => arrangementKey(store, watched, rects);
   // The size limits come from the strategies of the attached hosts, which
   // attach without a store publication.
   const subscribe = useCallback(
@@ -310,6 +314,7 @@ export function Workspace({
     seams,
     rects,
     clips,
+    scales: rects,
     ...(zoom !== undefined ? { zoom } : {}),
     ...(seamSize !== undefined ? { seamSize } : {}),
     ...(buryThreshold !== undefined ? { buryThreshold } : {}),

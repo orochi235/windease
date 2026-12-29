@@ -372,12 +372,18 @@ function projectedItem(
 
 /** `child` with the locks in force on it, and its size hints held to what its own children need,
  *  when it is a container. */
-function limitedItem(tree: StoreView, child: Node, inside: Inside, read: ItemReaders): LayoutItem {
+function limitedItem(
+  tree: StoreView,
+  child: Node,
+  inside: Inside,
+  read: ItemReaders,
+  scale?: { scaleX: number; scaleY: number },
+): LayoutItem {
   const item = nodeToLayoutItem(child);
   if (item.lock && coreOf(tree.store).locksSuspended !== 0) delete item.lock;
   const derived = derivedLimits(tree, child, inside, read);
   if (derived) {
-    const hints = withDerivedLimits(item.hints, derived, child.hints?.turn);
+    const hints = withDerivedLimits(item.hints, derived, child.hints?.turn, scale);
     if (hints) item.hints = hints;
   }
   return item;
@@ -412,12 +418,23 @@ function derivedLimits(
  * A container's own size hints held to what its children need, for code that arranges it outside a
  * layout: a workspace seam beside a root, or a window zoomed to its cap.
  */
-export function limitHints(tree: StoreView, node: Node, drag?: CollapseDrag): LayoutItem['hints'] {
+export function limitHints(
+  tree: StoreView,
+  node: Node,
+  drag?: CollapseDrag,
+  scale?: { scaleX: number; scaleY: number },
+): LayoutItem['hints'] {
   const inside = insideOf(tree, node.membership?.parentId ?? node.id, { ...UNHOSTED, drag });
-  return limitedItem(tree, node, inside, {
-    collapse: (input) => resolveCollapse(tree, input),
-    readNatural: undefined,
-  }).hints;
+  return limitedItem(
+    tree,
+    node,
+    inside,
+    {
+      collapse: (input) => resolveCollapse(tree, input),
+      readNatural: undefined,
+    },
+    scale,
+  ).hints;
 }
 
 function stripSelection(view: StoreView, node: Node, strategy: object | undefined) {
