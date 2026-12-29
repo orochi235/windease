@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve distinct live wrapper options when flattening configs.
+
 - Infer wrapper option scope when reconciling container configs.
 
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.

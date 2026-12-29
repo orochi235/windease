@@ -382,6 +382,28 @@ describe('reconcile decisions, with no binding present', () => {
 });
 
 describe('strategy options written between declarative changes', () => {
+  it.each([true, false])(
+    'preserves distinct live shared options when flattening (%s)',
+    (innerResize) => {
+      const store = build();
+      const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+      const tracks = { cols: [100, 100] };
+      const before = { inner: { tracks } };
+      const flat = { tracks };
+      store.updateContainerConfig(Z, {
+        resizable: false,
+        inner: { tracks, resizable: innerResize },
+      });
+      reconcileContainerConfig(store, Z, flat, before, scope);
+      reconcileContainerConfig(store, Z, { tracks, cols: 2 }, flat, scope);
+      expect(store.truth.getNode(Z)?.container?.config).toEqual(
+        innerResize
+          ? { resizable: false, inner: { tracks, resizable: true, cols: 2 } }
+          : { resizable: false, tracks, cols: 2 },
+      );
+    },
+  );
+
   it.each(['page', 'desktop', 'unknown'])('infers the option scope for %s', (kind) => {
     const store = new Store({
       strategies: { page: pageStrategy(gridStrategy), desktop: desktopStrategy(gridStrategy) },

@@ -351,25 +351,32 @@ function scopedConfigPatch(
     const moved = live.nested ? {} : omitOptions(live.forwarded, (k) => Object.hasOwn(nextFlat, k));
     return { ...configPatch(nextFlat, prevFlat, current), ...cleared(moved), inner };
   }
-  // A flat bag cannot hold a bag nested below the inner strategy: `inner` there
-  // would be read as this wrapper's own.
-  const keepsNested = !replaced && (!prev.nested || Object.hasOwn(inner, 'inner'));
-  if (keepsNested)
-    return {
-      ...cleared(live.forwarded),
-      ...configPatch(next.outer, prev.outer, current),
-      inner,
-    };
-  // A setting both scopes read stays with the outer one where that scope has it.
+  const outerPatch = configPatch(next.outer, prev.outer, current);
+  // Shared values that belong to the outer scope take precedence when flattening.
   const outerOwns = (key: string) =>
     isShared(key) && (Object.hasOwn(live.outer, key) || Object.hasOwn(prev.outer, key));
+  // Keep separate bags if one flat key cannot represent both live values, or
+  // if flattening would move a deeper inner bag to the wrong wrapper.
+  const keepsNested =
+    !replaced &&
+    (!prev.nested ||
+      Object.hasOwn(inner, 'inner') ||
+      Object.keys(inner).some(
+        (key) =>
+          outerOwns(key) &&
+          !Object.hasOwn(prev.inner, key) &&
+          !Object.hasOwn(next.outer, key) &&
+          !Object.hasOwn(next.inner, key) &&
+          !sameConfig(
+            inner[key],
+            Object.hasOwn(outerPatch, key) ? outerPatch[key] : live.outer[key],
+          ),
+      ));
+  if (keepsNested) return { ...cleared(live.forwarded), ...outerPatch, inner };
   return {
     ...cleared(live.forwarded),
     inner: undefined,
-    ...omitOptions(
-      configPatch(next.outer, prev.outer, current),
-      (key) => isShared(key) && !outerOwns(key),
-    ),
+    ...omitOptions(outerPatch, (key) => isShared(key) && !outerOwns(key)),
     ...omitOptions(forwardedOptions(inner, scope, true), outerOwns),
   };
 }
