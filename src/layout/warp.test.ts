@@ -22,6 +22,7 @@ import { desktopStrategy } from './desktop/index.js';
 import { desktopResizeAnchor } from './desktop/resize-edge.js';
 import { ZOOM_RECORD_KEY } from './desktop-controls.js';
 import { floatingStrategy } from './floating.js';
+import { GRID_CELLS } from './geometry-hooks.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
@@ -1977,6 +1978,99 @@ describe('warp preserves strategy geometry', () => {
       expect(shown.x).toBeCloseTo(at.x);
       expect(shown.y).toBeCloseTo(at.y);
       expect(shown.h / shown.w).toBeCloseTo(desktop ? 1.6 : 0.8);
+    },
+  );
+
+  it.each(['x', 'y'] as const)('inverts empty cells through their own swell lift (%s)', (axis) => {
+    const transpose = ({ x, y }: LayoutPoint) => (axis === 'x' ? { x, y } : { x: y, y: x });
+    const strategy = warp(gridStrategy, [swell({ axis, gain: 1, reach: 100, lift: 40 })]);
+    const point = transpose({ x: 101, y: 175 });
+    expect(
+      strategy.cellAt?.({
+        items: [
+          { id: 'a', placement: { cell: axis === 'x' ? { col: 0, row: 1 } : { col: 1, row: 0 } } },
+        ],
+        container: { w: 200, h: 200 },
+        options: { cols: 2, rows: 2, cell: { w: 100, h: 100 } },
+        pointer: point,
+        point,
+      }),
+    ).toEqual({ col: 1, row: 1 });
+  });
+
+  it('projects a band of a sparse tilted grid on an empty-cell hit', () => {
+    let projected = 0;
+    const grid = {
+      ...gridStrategy,
+      [GRID_CELLS](input: Parameters<NonNullable<(typeof gridStrategy)[typeof GRID_CELLS]>>[0]) {
+        const cells = gridStrategy[GRID_CELLS]?.(input);
+        return (
+          cells && {
+            ...cells,
+            at(col: number, row: number) {
+              projected++;
+              return cells.at(col, row);
+            },
+          }
+        );
+      },
+    };
+    const strategy = warp(grid, [tilt({ tilt: 1 })]);
+    const container = { w: 400, h: 400 };
+    const point = forward(tilt({ tilt: 1 }), { x: 50, y: 50 }, args({ container }));
+    expect(
+      strategy.cellAt?.({
+        items: [{ id: 'far', placement: { cell: { col: 199, row: 199 } } }],
+        container,
+        options: {
+          cols: 200,
+          rows: 200,
+          cell: { w: 20, h: 20 },
+          fill: false,
+          overflowMode: 'scroll',
+        },
+        point,
+      }),
+    ).toBeDefined();
+    expect(projected).toBeGreaterThan(0);
+    expect(projected).toBeLessThan(2_000);
+  });
+
+  it.each(['tilt', 'swell-x', 'swell-y', 'tilt-then-swell', 'swell-then-tilt'] as const)(
+    'matches the full grid projection for %s',
+    (variant) => {
+      const lens = tilt({ tilt: 1 });
+      const lift = swell({ axis: variant === 'swell-x' ? 'x' : 'y', gain: 1.7, lift: 35 });
+      const passes =
+        variant === 'tilt'
+          ? [lens]
+          : variant === 'tilt-then-swell'
+            ? [lens, lift]
+            : variant === 'swell-then-tilt'
+              ? [lift, lens]
+              : [lift];
+      const unrelated: Pass = {
+        name: 'custom',
+        moves: true,
+        apply: (result) => result,
+        invert: (p) => p,
+      };
+      const fast = warp(gridStrategy, passes);
+      const full = warp(gridStrategy, [...passes, unrelated]);
+      for (const gap of [-15, 0, 20]) {
+        const input = {
+          items: [{ id: 'far', placement: { cell: { col: 2, row: 2 } } }],
+          container: { w: 400, h: 400 },
+          options: { cols: 3, rows: 3, gap, tracks: { cols: [75, 100, 85], rows: [80, 120, 65] } },
+          pointer: { x: 120, y: 100 },
+        };
+        for (let y = -10; y < 310; y += 37) {
+          for (let x = -10; x < 310; x += 39) {
+            const hit = { ...input, point: { x, y } };
+            expect(fast.cellAt?.(hit), `gap ${gap} at ${x},${y}`).toEqual(full.cellAt?.(hit));
+          }
+        }
+      }
     },
   );
 

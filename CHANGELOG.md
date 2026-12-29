@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Warped grid drops account for swell in empty cells and skip unrelated tracks when the projection shares an axis.
+
 - Warped strip reveal handles follow the pane beside the hidden slot.
 
 - Warp traces collisions between declared rectangle coordinates and channels emitted by its passes.

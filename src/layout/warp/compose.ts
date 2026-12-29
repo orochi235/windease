@@ -534,35 +534,101 @@ export function warp<TState, TMeta = unknown>(
     point: LayoutPoint,
     args: PassArgs,
   ): { at: LayoutPoint; betweenRows: boolean } | undefined => {
-    if (
-      !geometry[GRID_CELLS] ||
-      !passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(args))
-    )
-      return;
-    const cells = geometry[GRID_CELLS]({ ...args, state: args.state as TState | undefined });
-    if (!cells) return;
+    const gridCells = geometry[GRID_CELLS];
+    if (!gridCells) return;
+    const pointers = pointersFor(passes, args.pointer, args);
+    const localArgs = passes.map((_, i) => ({ ...args, pointer: pointers[i] }));
+    let active = false;
+    let sharedAxis: 'x' | 'y' | undefined;
+    let separable = true;
+    for (const [i, pass] of passes.entries()) {
+      const local = localArgs[i]!;
+      const tilt = (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS];
+      const swell = (pass as Partial<SwellPass>)[SWELL_AXIS];
+      const axis = tilt?.(local) ? 'y' : swell?.(local);
+      if (pass.moves && !tilt && !swell) {
+        separable = false;
+        active ||= pass.invertAffordance !== undefined;
+      }
+      if (!axis) continue;
+      active = true;
+      if (sharedAxis && sharedAxis !== axis) separable = false;
+      sharedAxis = axis;
+    }
+    if (!active) return;
+
+    const cells = gridCells.call(geometry, { ...args, state: args.state as TState | undefined });
+    if (!cells?.cols || !cells.rows) return;
     const { cols, rows } = cells;
+    const project = (
+      placements: Map<string, PlacedRect>,
+      frames?: ReadonlyMap<string, PlacedRect>[],
+    ) => {
+      let result: LayoutResult<string> = { placements, affordances: [] };
+      frames?.push(placements);
+      for (const [index, pass] of passes.entries()) {
+        result = pass.apply(result, localArgs[index]!);
+        frames?.push(result.placements);
+      }
+      return result.placements;
+    };
+
+    // On a shared projection axis, a cell's drawn interval depends only on
+    // its track on that axis. A representative line suffices to reject whole
+    // rows or columns, including with nonuniform or overlapping tracks.
+    // Keep a gap's next track so its leading edge is available to hit testing.
+    let trackWindow: number[] | undefined;
+    if (separable && sharedAxis) {
+      const axis = sharedAxis;
+      const extent = axis === 'x' ? 'w' : 'h';
+      const count = axis === 'x' ? cols : rows;
+      const step = axis === 'x' ? 1 : cols;
+      const line = new Map<string, PlacedRect>();
+      for (let i = 0; i < count; i++) {
+        line.set(String(i * step), axis === 'x' ? cells.at(i, 0) : cells.at(0, i));
+      }
+      const shown = project(line);
+      trackWindow = [];
+      let neededByGap = false;
+      for (let i = 0; i < count; i++) {
+        const rect = shown.get(String(i * step))!;
+        const next = shown.get(String((i + 1) * step));
+        const onTrack = point[axis] >= rect[axis] && point[axis] < rect[axis] + rect[extent];
+        const inGap =
+          point[axis] >= rect[axis] + rect[extent] &&
+          next !== undefined &&
+          point[axis] < next[axis];
+        if (onTrack || inGap || neededByGap) trackWindow.push(i);
+        neededByGap = inGap;
+      }
+    }
+
+    const localCols = sharedAxis === 'x' ? trackWindow : undefined;
+    const localRows = sharedAxis === 'y' ? trackWindow : undefined;
+    const colCount = localCols?.length ?? cols;
+    const rowCount = localRows?.length ?? rows;
+    if (!colCount || !rowCount) return;
     const placements = new Map<string, PlacedRect>();
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
+    for (let r = 0; r < rowCount; r++) {
+      const row = localRows?.[r] ?? r;
+      for (let c = 0; c < colCount; c++) {
+        const col = localCols?.[c] ?? c;
         placements.set(String(row * cols + col), cells.at(col, row));
       }
     }
-    const pointers = pointersFor(passes, args.pointer, args);
-    let result: LayoutResult<string> = { placements, affordances: [] };
-    const frames = [result.placements];
-    for (const [index, pass] of passes.entries()) {
-      result = pass.apply(result, { ...args, pointer: pointers[index] });
-      frames.push(result.placements);
-    }
+    const frames: ReadonlyMap<string, PlacedRect>[] = [];
+    const drawn = project(placements, frames);
 
     // Match trackAt's precedence on both axes. Actual cells take priority over gaps.
     let target: string | undefined;
     let gapRight: string | undefined;
     let gapBelow: string | undefined;
-    for (let index = rows * cols - 1; index >= 0; index--) {
+    for (let i = rowCount * colCount - 1; i >= 0; i--) {
+      const r = Math.floor(i / colCount);
+      const c = i % colCount;
+      const index = (localRows?.[r] ?? r) * cols + (localCols?.[c] ?? c);
       const id = String(index);
-      const shown = result.placements.get(id);
+      const shown = drawn.get(id);
       if (!shown) continue;
       if (contains(shown, point)) {
         target = id;
@@ -575,8 +641,8 @@ export function warp<TState, TMeta = unknown>(
       const below = index + cols < rows * cols ? String(index + cols) : undefined;
       const pastRight = point.x >= shown.x + shown.w;
       const pastBottom = point.y >= shown.y + shown.h;
-      const nextCol = pastRight && right !== undefined ? result.placements.get(right) : undefined;
-      const nextRow = pastBottom && below !== undefined ? result.placements.get(below) : undefined;
+      const nextCol = pastRight && right !== undefined ? drawn.get(right) : undefined;
+      const nextRow = pastBottom && below !== undefined ? drawn.get(below) : undefined;
       if (pastRight && (!nextCol || point.x >= nextCol.x)) continue;
       if (pastBottom && (!nextRow || point.y >= nextRow.y)) continue;
       target = id;
