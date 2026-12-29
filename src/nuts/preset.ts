@@ -4,11 +4,13 @@ import { type LockSet, mergeLockSet } from '../lock.js';
 import { asNodeId, type NodeHints, type NodeId } from '../node.js';
 import { isRecord } from '../same-config.js';
 import { Store } from '../store/index.js';
+import { trace } from '../trace.js';
 import type { Scenario } from './invariants.js';
 import {
   assertPresetInitialFocus,
   assertPresetPins,
   createPresetNode,
+  focusPreset,
   initialPresetStack,
   isPresetPin,
   loadPresetNodes,
@@ -301,7 +303,10 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
   assertPresetInitialFocus(preset, entries, 'forced', store);
   const live = loadPresetNodes(store, entries, 'forced');
   const focus = preset.data?.initialFocus;
-  if (focus !== undefined && live(asNodeId(focus))) store.focusNode(asNodeId(focus));
+  if (focus !== undefined && live(asNodeId(focus))) {
+    const refusal = focusPreset(store, preset, asNodeId(focus));
+    if (refusal !== undefined) trace('store', `preset ${preset.id}: initial focus: ${refusal}`);
+  }
   return store;
 }
 

@@ -285,6 +285,7 @@ function noteLayouts(
   path: readonly NodeId[],
   viewport: Size,
   drawnBy: StrategyRegistry | undefined,
+  restores: (() => void)[],
 ): void {
   let box: Size | undefined = viewport;
   for (const [at, id] of path.entries()) {
@@ -296,16 +297,23 @@ function noteLayouts(
     try {
       const row = layoutRow(store.truth, id, { ...UNHOSTED, registry: drawnBy });
       const state = strategyStateFor(container, strategy, row.items, options);
-      noteHeadlessStrategy(store, node, strategy, {
-        viewport: box,
-        state,
-        storedState: container.state,
-        natural: undefined,
-        includeChild: undefined,
-        pointer: undefined,
-        drag: undefined,
-        registry: drawnBy,
-      });
+      const note = noteHeadlessStrategy(
+        store,
+        node,
+        strategy,
+        {
+          viewport: box,
+          state,
+          storedState: container.state,
+          natural: undefined,
+          includeChild: undefined,
+          pointer: undefined,
+          drag: undefined,
+          registry: drawnBy,
+        },
+        'after-draw',
+      );
+      if (note) restores.push(note.restore);
       const next = path[at + 1];
       if (next === undefined) return;
       const rect = strategy
@@ -344,6 +352,37 @@ export function initialFocusRefusal(
       return `${parent.id} holds ${at} collapsed`;
     default:
       return `${at} is ${showing} in ${parent.id}`;
+  }
+}
+
+/** Focus against the current layout, keeping its geometry available during any raise. */
+export function focusPreset(
+  store: Store,
+  preset: Preset,
+  focus: NodeId,
+  drawnBy?: StrategyRegistry,
+): string | undefined {
+  const restores: (() => void)[] = [];
+  const note = () => {
+    const path: NodeId[] = [];
+    for (
+      let parent = store.truth.getParent(focus);
+      parent;
+      parent = store.truth.getParent(parent.id)
+    ) {
+      path.unshift(parent.id);
+    }
+    noteLayouts(store, path, preset.viewport, drawnBy, restores);
+  };
+  try {
+    note();
+    const refused = initialFocusRefusal(store, focus, drawnBy);
+    if (refused !== undefined) return refused;
+    store.focusNode(focus);
+    note();
+    return initialFocusRefusal(store, focus, drawnBy);
+  } finally {
+    for (const restore of restores.reverse()) restore();
   }
 }
 
@@ -389,11 +428,7 @@ export function assertPresetInitialFocus(
   const focus = asNodeId(preset.data.initialFocus);
   const trial = runTrial(store, () => {
     loadPresetNodes(store, entries, load, strategies);
-    const path: NodeId[] = [];
-    let above = store.truth.getParent(focus);
-    for (; above; above = store.truth.getParent(above.id)) path.unshift(above.id);
-    noteLayouts(store, path, preset.viewport, strategies);
-    return initialFocusRefusal(store, focus, strategies);
+    return focusPreset(store, preset, focus, strategies);
   });
   // A load refused for its own reason is refused again, and reported, by the real one.
   if (trial.ok && trial.result !== undefined) throw initialFocusError(preset, trial.result);

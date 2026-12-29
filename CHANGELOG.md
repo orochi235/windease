@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Initial preset focus respects live layout changes during registration and keeps viewport limits in effect during a focus raise.
+
 - Declared preset focus checks respect the full strategy registry supplied by the React provider.
 
 - Flattened Blender splits preserve measured editor sizes and surrounding seams after merges.

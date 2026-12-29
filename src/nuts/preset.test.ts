@@ -830,6 +830,32 @@ describe('initial focus is judged by the layout a load leaves', () => {
     expect([...store.truth.nodes.keys()]).toEqual(before);
     expect(heard).toEqual([]);
   };
+  it('leaves the selected tab alone when a registration listener changes it', () => {
+    const preset = focusing(
+      {
+        id: 'tabs',
+        strategy: 'stack',
+        config: { activeId: 'a' },
+        children: [{ id: 'a' }, { id: 'b' }],
+      },
+      'a',
+    );
+    const store = new Store();
+    store.events.on('node.registered', ({ id }) => {
+      if (id === 'tabs') store.updateContainerConfig(id, { activeId: 'b' });
+    });
+    presetToStore(preset, store);
+    expect(store.getContainerView(asNodeId('tabs'))?.config).toMatchObject({ activeId: 'b' });
+    expect(store.focusedId).toBeNull();
+  });
+
+  it('admits and raises initial focus with the same viewport', () => {
+    const preset = focusing({ ...crowded, config: { ...crowded.config, raise: 'focus' } }, 'first');
+    const store = presetToStore({ ...preset, viewport: { w: 300, h: 200 } });
+    expect(store.focusedId).toBe('first');
+    expect(store.getContainerView(asNodeId('row'))?.childOrder).toEqual(['first', 'second']);
+  });
+
   const wide = { size: { w: 200 } };
   const crowded: RootPresetNode = {
     id: 'row',
