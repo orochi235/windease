@@ -2465,6 +2465,8 @@ it('recognizes a resident shade reorder and refuses an arrival when the icon lay
       preview: { ...preview, ...(reorder === undefined ? {} : { reorder }) },
     }).isPreview).toBe(true);
   }
+  expect(strategy.canAccept?.([icon, shade, open], options, { sourceId: shade.id, reorder: true })).toBe(true);
+  expect(strategy.canAccept?.([icon, shade, open], options, { sourceId: shade.id, reorder: false })).toBe(false);
   const baseline = strategy.layout({ ...input, items: [icon, open] });
   for (const spliced of [false, true]) {
     const result = strategy.layout({

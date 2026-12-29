@@ -185,10 +185,11 @@ describe('desktopStrategy icons', () => {
     expect(seen).toEqual([['i']]);
   });
 
-  it('without an inner strategy accepts any icon and refuses only a window it cannot size', () => {
+  it('without an inner strategy refuses incoming icons and unsized windows', () => {
     const s = desktopStrategy();
     const bare: LayoutItem = { id: 'bare' };
-    expect(s.canAccept?.([icon('i')], {}, { sourceId: 'i' })).toBe(true);
+    expect(s.canAccept?.([icon('i')], {}, { sourceId: 'i' })).toBe(false);
+    expect(s.canAccept?.([icon('i')], {}, { sourceId: 'i', reorder: true })).toBe(true);
     expect(s.canAccept?.([win('w')], {}, { sourceId: 'w' })).toBe(true);
     expect(s.canAccept?.([bare], {}, { sourceId: 'bare' })).toBe(false);
   });
