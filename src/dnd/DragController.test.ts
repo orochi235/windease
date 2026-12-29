@@ -1964,6 +1964,11 @@ describe('DragController — a hovered target that unregisters', () => {
     c.updateHoverByPoint(50, 50);
     await new Promise((r) => setTimeout(r, 20));
     expect(attrs.get('data-drop-target')).toBe('true');
+    const broken = c.registerDropTarget(asNodeId('z2'), () => {
+      throw new Error('view is reconfiguring');
+    });
+    expect(attrs.get('data-drop-target')).toBe('true');
+    broken();
     off();
     expect(attrs.has('data-drop-target')).toBe(false);
     expect(attrs.has('data-drop-rejected')).toBe(false);

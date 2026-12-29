@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A failing drop-target element reader no longer prevents registration from returning its disposer.
+
 - Torn tabs land at the same local point in displaced and stationary targets.
 
 - A resting drag updates when a redirected destination’s policy layer appears or disappears.

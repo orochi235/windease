@@ -727,8 +727,8 @@ export class DragController {
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
-      this.syncDragShadows();
       off();
+      this.syncDragShadows();
       this.reflectHover(this.engine.state());
     };
     return Object.assign(dispose, {
@@ -847,8 +847,12 @@ export class DragController {
   private elementOf(id: NodeId): Element | null {
     const layers = this.elements.get(id) ?? [];
     for (let i = layers.length - 1; i >= 0; i--) {
-      const el = layers[i]!.element();
-      if (el) return el;
+      try {
+        const el = layers[i]!.element();
+        if (el) return el;
+      } catch (error) {
+        trace('dnd', `drop target element for ${id} failed: ${error}`);
+      }
     }
     return null;
   }
