@@ -169,3 +169,22 @@ test.describe("seam bury overshoot: 'hide'", () => {
     await expect.poll(extent).toBe(200);
   });
 });
+
+test('the editor fills the row after resizing and hiding the sidebar', async ({ page }) => {
+  await openStory(page, STORY);
+  const from = centerOf(await settledBox(seam(page, 'sidebar')));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 30, from.y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => width(page, 'sidebar')).toBe(170);
+
+  await pushSidebarShut(page, 40);
+  await page.mouse.up();
+  await expect(hidden(page)).toHaveText('hide-sidebar');
+  await expect.poll(() => width(page, 'editor')).toBe(596);
+
+  await page.getByTestId('sj-show-hide-sidebar').click();
+  await expect.poll(() => width(page, 'sidebar')).toBe(170);
+  await expect.poll(() => width(page, 'editor')).toBe(418);
+});

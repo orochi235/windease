@@ -38,6 +38,7 @@ section below.
 
 ### Fixed
 
+- Editor fills the space left by a hidden Sidebar in the Seam Bury story, even after a previous resize.
 - Holding a drag over a container that a CSS animation is moving no longer crashes the page with React's
   "Maximum update depth exceeded" in a browser that advances the animation between two commits, as WebKit
   does on Linux. Each render made a new drop preview, so the container laid out again after every commit.
