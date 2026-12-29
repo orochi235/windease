@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Give staggered workspace tracks their own resize budgets.
+
 - Keep workspace seams at the floor when a ceiling conflicts.
 
 - Resolve duplicate workspace seams consistently.

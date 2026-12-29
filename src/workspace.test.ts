@@ -209,6 +209,7 @@ describe('workspace seam visibility', () => {
     const member = (id: NodeId, measured: number) => ({
       id,
       measured,
+      along: 0,
       after: false,
       start: 0,
       end: 100,
@@ -916,6 +917,32 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it.each(['x', 'y'] as const)(
+    'charges staggered tracks separately when sizing after on %s',
+    (axis) => {
+      const key = axis === 'x' ? 'w' : 'h';
+      const box = (at: number, across: number, extent: number, cross: number) =>
+        axis === 'x' ? rect(at, across, extent, cross) : rect(across, at, cross, extent);
+      const store = build({
+        main: { minSize: { w: axis === 'x' ? 300 : 0, h: axis === 'y' ? 300 : 0 } },
+        side: { size: { [key]: 80 } },
+        dock: { size: { [key]: 120 } },
+      });
+      const workspace = input(store, {
+        seams: [SIDE, DOCK].map((after) => ({ before: MAIN, after, axis, sizes: 'after' })),
+        rects: new Map([
+          [MAIN, box(0, 0, 300, 200)],
+          [SIDE, box(300, 0, 80, 100)],
+          [DOCK, box(380, 100, 120, 100)],
+        ]),
+      });
+      for (const handle of arrangeWorkspace(workspace).affordances)
+        dispatchWorkspaceSeam(workspace, drag(handle.id, -40, -40));
+      expect(store.truth.getNode(SIDE)?.hints?.size?.[key]).toBe(80);
+      expect(store.truth.getNode(DOCK)?.hints?.size?.[key]).toBe(120);
+    },
+  );
+
   it.each([false, true])(
     'keeps the floor-safe pinned seam and its hide action (reverse: %s)',
     (reverse) => {

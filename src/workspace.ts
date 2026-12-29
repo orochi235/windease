@@ -333,7 +333,16 @@ function groupColumns(members: readonly GroupMember[]): GroupMember[][] {
   );
   for (const member of ordered) {
     const column = columns.find((held) =>
-      held.every((other) => other.after === member.after && other.end <= member.start + EPSILON),
+      held.every(
+        (other) =>
+          other.after === member.after &&
+          other.end <= member.start + EPSILON &&
+          (member.measured === 0 ||
+            other.measured === 0 ||
+            Math.min(member.along + member.measured, other.along + other.measured) -
+              Math.max(member.along, other.along) >
+              EPSILON),
+      ),
     );
     if (column) column.push(member);
     else columns.push([member]);
@@ -477,6 +486,7 @@ function sharedGroups(
     held.set(id, {
       id,
       measured: box[dim(axis)],
+      along: axis === 'x' ? box.x : box.y,
       after: seam.sizes === 'after',
       start,
       end: start + (axis === 'x' ? box.h : box.w),

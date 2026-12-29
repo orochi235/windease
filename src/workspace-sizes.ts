@@ -12,6 +12,8 @@ export interface GroupMember {
   /** Where the root lies across the axis. */
   start: number;
   end: number;
+  /** Where the measured root lies along the resize axis. */
+  along: number;
 }
 
 /** The sized roots around one flexible root, whose extents share its room.
