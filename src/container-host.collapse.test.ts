@@ -8,6 +8,7 @@ import { asNodeId, type Node } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 import { withDropOutcome } from './test-utils/drop-outcome.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const ROOT = asNodeId('root');
 const SIDE = asNodeId('side');
@@ -17,8 +18,8 @@ const DOC = asNodeId('doc');
 const REGISTRY = new Map([['strip', stripStrategy as never]]);
 
 /** root ▸ [side ▸ [tool], main ▸ [doc]], with `side` dragged to 240 wide. */
-function scene(policy?: CollapsePolicy) {
-  const store = new Store(policy ? { collapsePolicy: policy } : {});
+function scene(policy?: CollapsePolicy, options?: ConstructorParameters<typeof Store>[0]) {
+  const store = new Store(policy ? { ...options, collapsePolicy: policy } : options);
   store.registerNode(
     createNode({
       kind: 'zone',
@@ -535,21 +536,81 @@ it('keeps a failed headless draw out of enclosing layout subscriptions', () => {
   host.destroy();
 });
 
-it('refreshes collapse policy reads of an unrelated node during store events', () => {
+it.each(['meta', 'hints', 'config', 'placement'] as const)(
+  'refreshes collapse policy reads of unrelated %s during store events',
+  (input) => {
+    const settings = asNodeId('settings');
+    const outside = asNodeId('outside');
+    const { store, host } = scene(({ id, getNode }) => {
+      if (id !== SIDE) return null;
+      const node = getNode(settings);
+      const wide =
+        node?.meta?.title === 'wide' ||
+        node?.hints?.minSize?.w === 80 ||
+        (node?.container?.config as { wide?: boolean } | undefined)?.wide ||
+        node?.membership?.placement.wide;
+      return { extent: wide ? 80 : 20 };
+    });
+    store.registerNode(createNode({ id: outside, container: { strategyId: 'strip' } }));
+    store.registerNode(
+      createNode({
+        id: settings,
+        parentId: outside,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.hideNode(TOOL);
+    expect(widths(host)[0]).toBe(20);
+    const read = vi.fn(() => widths(host)[0]);
+    const events = {
+      meta: 'node.metaChanged',
+      hints: 'node.hintsChanged',
+      config: 'container.configChanged',
+      placement: 'node.placementChanged',
+    } as const;
+    store.events.on(events[input], read);
+    const write = () => {
+      if (input === 'meta') store.setMeta(settings, { title: 'wide' });
+      else if (input === 'hints') store.setHints(settings, { minSize: { w: 80, h: 0 } });
+      else if (input === 'config') store.updateContainerConfig(settings, { wide: true });
+      else store.patchPlacement(settings, { wide: true });
+    };
+    expect(() =>
+      store.transact(() => {
+        write();
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    expect(widths(host)[0]).toBe(20);
+    expect(read).not.toHaveBeenCalled();
+    write();
+    expect(read).toHaveReturnedWith(80);
+    expect(widths(host)[0]).toBe(80);
+    const stable = host.layout();
+    store.setMeta(settings, { ...(input === 'meta' ? { title: 'wide' } : {}), icon: 'settings' });
+    expect(host.layout()).toBe(stable);
+    host.destroy();
+  },
+);
+
+it('reads published collapse inputs during an unrelated node’s publication', () => {
   const settings = asNodeId('settings');
-  const { store, host } = scene(({ id, getNode }) =>
-    id === SIDE ? { extent: getNode(settings)?.meta?.title === 'wide' ? 80 : 20 } : null,
+  const { store, host } = scene(
+    ({ id, getNode }) =>
+      id === SIDE ? { extent: getNode(settings)?.meta?.title === 'wide' ? 80 : 20 } : null,
+    { throttle: { notifyMs: 100 }, clock: new FakeClock() },
   );
   store.registerNode(createNode({ id: settings }));
   store.hideNode(TOOL);
+  store.flushNow();
   expect(widths(host)[0]).toBe(20);
-  const read = vi.fn(() => widths(host)[0]);
-  store.events.on('node.metaChanged', read);
+  const seen: (number | undefined)[] = [];
+  store.events.on('throttle.published', ({ id }) => {
+    if (id === settings) seen.push(widths(host)[0]);
+  });
   store.setMeta(settings, { title: 'wide' });
-  expect(read).toHaveReturnedWith(80);
-  expect(widths(host)[0]).toBe(80);
-  const stable = host.layout();
-  store.setMeta(settings, { title: 'wide', icon: 'settings' });
-  expect(host.layout()).toBe(stable);
+  expect(widths(host)[0]).toBe(20);
+  store.flushNow();
+  expect(seen).toEqual([80]);
   host.destroy();
 });

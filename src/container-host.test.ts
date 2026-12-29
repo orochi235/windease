@@ -1337,18 +1337,72 @@ it.each(['depart', 'round trip', 'command'] as const)(
   },
 );
 
-it('reads its own published render hint during the publication event', () => {
-  const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
-  store.flushNow();
-  const h = host(store);
-  expect(h.layout().mode).toBe('placed');
-  store.setHints(Z, { render: 'flow' });
-  expect(h.layout().mode).toBe('placed');
-  const seen: string[] = [];
-  store.events.on('throttle.published', ({ id }) => {
-    if (id === Z) seen.push(h.layout().mode);
-  });
-  store.flushNow();
-  expect(seen).toContain('flow');
-  h.destroy();
-});
+it.each(['config', 'strategy', 'render hint'] as const)(
+  'reads its own published %s during the publication event',
+  (input) => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    const probe = (width: number): LayoutStrategy => ({
+      name: 'publication probe',
+      layout: ({ items, options }) => ({
+        placements: new Map(
+          items.map(({ id }) => [
+            id,
+            { x: 0, y: 0, z: 0, w: Number(options.width ?? width), h: 20 },
+          ]),
+        ),
+        affordances: [],
+      }),
+    });
+    const registry = new Map<string, LayoutStrategy>([
+      ['stack', probe(20)],
+      ['other', probe(40)],
+    ]);
+    store.setStrategy(Z, 'stack', {});
+    store.flushNow();
+    const h = new ContainerHost(store, Z, registry);
+    h.setViewport({ w: 200, h: 400 });
+    const read = () => {
+      const layout = h.layout();
+      return layout.mode === 'flow' ? 'flow' : layout.placements.get(asNodeId('p1'))?.w;
+    };
+    expect(read()).toBe(20);
+    if (input === 'config') store.updateContainerConfig(Z, { width: 40 });
+    else if (input === 'strategy') store.setStrategy(Z, 'other');
+    else store.setHints(Z, { render: 'flow' });
+    expect(read()).toBe(20);
+    const seen: ReturnType<typeof read>[] = [];
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === Z) seen.push(read());
+    });
+    const notifications: number[] = [];
+    h.subscribe(() => notifications.push(1));
+    store.flushNow();
+    expect(seen).toEqual([input === 'render hint' ? 'flow' : 40]);
+    expect(notifications).toHaveLength(1);
+    h.destroy();
+  },
+);
+
+it.each(['config write', 'arrange lock'] as const)(
+  'keeps departure state attached to the current strategy through a %s',
+  (action) => {
+    const store = build();
+    const target = asNodeId('target');
+    store.registerNode(createNode({ id: target, container: { strategyId: 'other', config: {} } }));
+    const strategy: LayoutStrategy = {
+      name: 'departing',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      depart: () => {
+        if (action === 'config write') store.updateContainerConfig(Z, { marker: true });
+        return { departed: true };
+      },
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    store.setContainerState(Z, { departed: false });
+    if (action === 'arrange lock') store.setLock(Z, { arrange: true });
+    store.moveNode(asNodeId('p1'), target);
+    expect(store.truth.getContainerState(Z)).toEqual({ departed: true });
+    h.destroy();
+  },
+);

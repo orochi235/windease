@@ -5,6 +5,7 @@ import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
 import { DragEngine } from './dnd/DragEngine/index.js';
 import { tryHandPreview } from './dnd/hand-preview.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -405,44 +406,64 @@ it('invalidates a cached landing when its host pointer moves', () => {
 });
 
 it.each(['viewport', 'measurement'] as const)(
-  'invalidates a cached departure when its source %s changes',
+  'refreshes a snapped window’s departure position after its source %s changes',
   (input) => {
     const store = scene();
+    const floater = asNodeId('floater');
     store.setHints(P, { sizing: { w: 'content' } });
-    store.setContainerState(OUT, {});
-    const depart = vi.fn<NonNullable<LayoutStrategy['depart']>>((id, state, context) => {
-      if (context)
-        store.patchPlacement(id as NodeId, {
-          size: {
-            w: input === 'viewport' ? context.container.w : (context.items[0]?.natural?.w ?? 10),
-          },
-        });
-      return state;
-    });
-    const registry = new Map(REGISTRY);
-    registry.set('source', { ...stripStrategy, depart } as never);
     store.setStrategy(OUT, 'source');
-    store.setContainerState(OUT, {});
-    const source = new ContainerHost(store, OUT, registry);
-    source.setViewport({ w: 100, h: 100 });
-    source.setNaturalSize(P, { w: 100, h: 50 });
-    const destination = hostOn(store);
-    const preview = { insertId: P, insertIndex: 0, cursor };
-    const show = () => {
-      destination.setPreview(preview);
-      destination.layout();
-      return depart.mock.calls.length;
+    store.updateContainerConfig(OUT, { snapToPanes: true, inset: 0 });
+    store.registerNode(
+      createNode({
+        id: floater,
+        parentId: OUT,
+        placement: { floating: true },
+        hints: { preferredSize: { w: 50, h: 50 } },
+      }),
+    );
+    store.showNode(floater);
+    const inner: LayoutStrategy = {
+      name: 'reflow',
+      layout: ({ items, container }) => ({
+        placements: new Map(
+          items.map(({ id, natural }) => [
+            id,
+            {
+              x: input === 'viewport' ? container.w / 2 : (natural?.w ?? 0),
+              y: 0,
+              z: 0,
+              w: 100,
+              h: 100,
+            },
+          ]),
+        ),
+        affordances: [],
+      }),
     };
-    expect(show()).toBe(1);
-    expect(show()).toBe(1);
-    if (input === 'viewport') source.setViewport({ w: 200, h: 100 });
+    const registry = new Map(REGISTRY);
+    registry.set('source', floatingStrategy(inner) as never);
+    store.setContainerState(OUT, {
+      at: {
+        [floater]: { x: 100, y: 0, anchor: 'top-left', anchorTo: P, anchoredAt: { x: 100, y: 0 } },
+      },
+      inner: undefined,
+    });
+    const source = new ContainerHost(store, OUT, registry);
+    source.setViewport({ w: input === 'viewport' ? 200 : 400, h: 100 });
+    source.setNaturalSize(P, { w: 100, h: 50 });
+    const preview = { insertId: P, insertIndex: 0, cursor };
+    const trials = new DropTrials(store);
+    const drop = () => tryHandPreview(store, Z, preview, registry, trials);
+    const first = drop();
+    expect(first?.reader.getContainerState(OUT)).toMatchObject({ at: { [floater]: { x: 100 } } });
+    expect(drop()?.reader).toBe(first?.reader);
+    if (input === 'viewport') source.setViewport({ w: 400, h: 100 });
     else source.setNaturalSize(P, { w: 200, h: 50 });
-    expect(show()).toBe(2);
-    const shownWidth = destination.layout().placements.get(P)?.w;
+    const predicted = drop()?.reader.getContainerState(OUT);
+    expect(predicted).toMatchObject({ at: { [floater]: { x: 200 } } });
     store.moveNode(P, Z, 0);
-    destination.setPreview(null);
-    expect(destination.layout().placements.get(P)?.w).toBe(shownWidth);
+    expect(store.truth.getContainerState(OUT)).toEqual(predicted);
+    expect(source.layout().placements.get(floater)?.x).toBe(200);
     source.destroy();
-    destination.destroy();
   },
 );

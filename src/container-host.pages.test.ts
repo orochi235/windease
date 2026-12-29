@@ -596,6 +596,15 @@ it.each([false, true])('pools assigned page residents only from drawing hosts (%
   store.setContainerState(DESK, { page: 1 });
   const arrival = asNodeId('stray');
   store.patchPlacement(arrival, { page: undefined });
+  h.setPreview(
+    withDropOutcome(
+      store,
+      DESK,
+      { insertId: arrival, insertIndex: 0, cursor: { x: 0, y: 0 } },
+      REGISTRY,
+    ),
+  );
+  expect(shown(h)).toContain(arrival);
   store.moveNode(arrival, DESK);
   expect(store.truth.getNode(arrival)?.membership?.placement.page).toBe(draws ? 1 : 0);
   other.destroy();
@@ -619,3 +628,46 @@ it.each(['single', 'batch'] as const)(
     h.destroy();
   },
 );
+
+it('keeps a landing hook’s placement and drops its state under an arrange lock', () => {
+  const store = build();
+  const arrival = asNodeId('stray');
+  const strategy: LayoutStrategy = {
+    name: 'locked landing',
+    layout: ({ items }) => ({
+      placements: new Map(
+        items.map(({ id, placement }) => [
+          id,
+          { x: Number(placement?.x ?? 0), y: 0, z: 0, w: 10, h: 10 },
+        ]),
+      ),
+      affordances: [],
+    }),
+    land: ({ store, ids }) => {
+      store.patchPlacement(ids[0]!, { x: 40 });
+      return { landed: true };
+    },
+  };
+  const registry = new Map([
+    ['page', strategy as never],
+    ['grid', gridStrategy as never],
+  ]);
+  const h = new ContainerHost(store, DESK, registry);
+  h.setViewport({ w: 200, h: 200 });
+  store.setContainerState(DESK, { landed: false });
+  store.setLock(DESK, { arrange: true });
+  h.setPreview(
+    withDropOutcome(
+      store,
+      DESK,
+      { insertId: arrival, insertIndex: 0, cursor: { x: 0, y: 0 } },
+      registry,
+    ),
+  );
+  expect(h.layout().placements.get(arrival)?.x).toBe(40);
+  store.moveNode(arrival, DESK);
+  h.setPreview(null);
+  expect(h.layout().placements.get(arrival)?.x).toBe(40);
+  expect(store.truth.getContainerState(DESK)).toEqual({ landed: false });
+  h.destroy();
+});
