@@ -106,6 +106,48 @@ describe('keyboard reveal focus handoff', () => {
     sheet.remove();
   });
 
+  it.each(['attribute', 'neighbor', 'transition'] as const)(
+    'retries when pane eligibility changes through a %s',
+    async (trigger) => {
+      const sheet = document.head.appendChild(document.createElement('style'));
+      const { store, scope, outside } = mount();
+      const marker = outside.insertBefore(document.createElement('div'), scope);
+      const pane = mountPane(scope);
+      marker.className = 'loading';
+      scope.dataset.scope = '';
+      pane.dataset.loading = '';
+      const computed = window.getComputedStyle.bind(window);
+      const visibility = vi.spyOn(window, 'getComputedStyle');
+      let transitioned = false;
+      if (trigger === 'transition') {
+        visibility.mockImplementation((element, pseudo) => {
+          const style = computed(element, pseudo);
+          if (element === pane && !transitioned) style.visibility = 'hidden';
+          return style;
+        });
+      } else {
+        sheet.textContent =
+          trigger === 'attribute'
+            ? '[data-loading] { visibility: hidden }'
+            : '.loading + [data-scope] [data-node] { visibility: hidden }';
+      }
+      try {
+        await settle();
+        expect(store.truth.focusedId).toBeNull();
+        if (trigger === 'attribute') delete pane.dataset.loading;
+        if (trigger === 'neighbor') marker.className = '';
+        if (trigger === 'transition') {
+          transitioned = true;
+          pane.dispatchEvent(new Event('transitionend', { bubbles: true }));
+        }
+        await waitFor(() => expect(document.activeElement).toBe(pane));
+      } finally {
+        visibility.mockRestore();
+        sheet.remove();
+      }
+    },
+  );
+
   it('follows shadow trees that mount inside shadow trees, and drops removed ones', async () => {
     const { store, scope } = mount();
     const attach = (parent: Node) =>

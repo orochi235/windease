@@ -38,6 +38,9 @@ section below.
 
 ### Fixed
 
+- Pending keyboard reveals and zoom footprints respond to selector changes across their observed trees,
+  including slot reassignment and stylesheet titles. Reveal also retries when a CSS effect ends.
+
 - `destroyBlockedBy` requires a truth view, so its subtree walk and lock
   checks use the same live tree while publication is throttled.
 
