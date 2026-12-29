@@ -1565,6 +1565,8 @@ it.each([
     store.transact(() => {
       if (how === 'move') store.moveNode(id('editor'), id('other'));
       store.setStrategy(source, 'strip');
+      if (how === 'redraw' || how === 'listener')
+        store.updateContainerConfig(source, { fill: true });
       if (how === 'redraw') redraw();
       if (how === 'move') store.moveNode(id('editor'), source, 0);
       else store.reorderInParent(id('logs'), 1);
@@ -1614,6 +1616,7 @@ it('counts an undrawn arrival that happened before focus was set', async () => {
   row('target', [], s);
   s.setMeta(id('editor'), { title: 'Editor' });
   s.setMeta(id('target'), { title: 'Target' });
+  s.updateContainerConfig(id('target'), { fill: true });
   runStrategyForContainer(s, id('target'), { w: 400, h: 100 }, stripStrategy);
   const adapter = spyAdapter();
   bindAnnouncer(s, adapter, {
@@ -1686,4 +1689,101 @@ it('announces the final order once when a transaction-end listener moves a pane 
   s.focusNode(id('editor'));
   s.transact(() => s.reorderInParent(id('editor'), 1));
   expect(adapter.spoken).toEqual([expect.stringContaining('position 3 of 3')]);
+});
+
+it.each(['reorder', 'hide', 'move and hide'] as const)(
+  'counts a peer revealed by a same-burst %s',
+  async (change) => {
+    const store = row('source', ['editor']);
+    row('target', ['a', 'b', 'c'], store);
+    row('other', [], store);
+    const target = id('target');
+    store.updateContainerConfig(target, { fill: true, maxItems: 2 });
+    store.setMeta(target, { title: 'Target' });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    const draw = runStrategyForContainer(store, target, { w: 400, h: 100 }, stripStrategy);
+    expect([...draw.placements.keys()]).toEqual(['a', 'b']);
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (node) => draw.placements.get(node) ?? null,
+      isPlaced: (node) => (node === id('c') ? false : undefined),
+    });
+    store.focusNode(id('editor'));
+    store.transact(() => {
+      if (change === 'reorder') store.reorderInParent(id('c'), 0);
+      else {
+        if (change === 'hide') store.hideNode(id('a'));
+        else store.moveNode(id('a'), id('other'));
+        store.hideNode(id('b'));
+      }
+      store.moveNode(id('editor'), target, change === 'reorder' ? 1 : undefined);
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Target, position 2 of 2']);
+  },
+);
+
+it.each(['departure', 'strategy'] as const)(
+  'announces a move into a branch revealed by a same-burst %s',
+  async (change) => {
+    const store = row('source', ['editor']);
+    row('target', ['a', 'b'], store);
+    row('other', [], store);
+    const target = id('target');
+    const b = id('b');
+    store.ensureContainer(b, 'strip', { fill: true });
+    store.setMeta(b, { title: 'Destination' });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    if (change === 'departure') {
+      store.updateContainerConfig(target, { fill: true, maxItems: 1 });
+      expect([
+        ...runStrategyForContainer(
+          store,
+          target,
+          { w: 400, h: 100 },
+          stripStrategy,
+        ).placements.keys(),
+      ]).toEqual(['a']);
+    } else store.setStrategy(target, 'custom-dock');
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: () => null,
+      isPlaced: (node) => (node === b ? false : undefined),
+    });
+    store.focusNode(id('editor'));
+    store.transact(() => {
+      if (change === 'departure') store.moveNode(id('a'), id('other'));
+      else {
+        store.setStrategy(target, 'stack');
+        store.setActiveChild(target, b);
+      }
+      store.moveNode(id('editor'), b);
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(['Editor moved to Destination, position 1 of 1']);
+  },
+);
+
+it('counts a branch opened by showing a resident child during a move', async () => {
+  const store = row('source', ['editor'], new Store({ collapsePolicy: collapse({ to: 0 }) }));
+  row('target', ['drawer'], store);
+  const target = id('target');
+  const drawer = id('drawer');
+  store.updateContainerConfig(target, { fill: true });
+  store.ensureContainer(drawer, 'strip', {});
+  const resident = id('resident');
+  store.registerNode(createNode({ id: resident, parentId: drawer }));
+  store.setMeta(target, { title: 'Target' });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  const draw = runStrategyForContainer(store, target, { w: 400, h: 100 }, stripStrategy);
+  expect(draw.placements.get(drawer)?.collapsed).toBe(true);
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: (node) => draw.placements.get(node) ?? null });
+  store.focusNode(id('editor'));
+  store.transact(() => {
+    store.showNode(resident);
+    store.moveNode(id('editor'), target);
+  });
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Target, position 2 of 2']);
 });

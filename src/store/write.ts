@@ -19,8 +19,8 @@ interface Entry {
   undo: () => void;
   group: object;
   key: unknown;
-  /** The record a node write replaced. */
-  prior: Node | undefined;
+  /** The node record or machine state a write replaced. */
+  prior: Node | string | undefined;
   /** Where this key was noted before, for when this entry is undone. */
   earlier: number | undefined;
 }
@@ -82,8 +82,14 @@ export class Journal {
   ): Iterable<readonly [id: NodeId, prior: Node | undefined]> {
     for (let i = from; i < this.#entries.length; i++) {
       const { group, key, prior } = this.#entries[i]!;
-      if (group === nodes) yield [key as NodeId, prior];
+      if (group === nodes) yield [key as NodeId, prior as Node | undefined];
     }
+  }
+
+  /** Machine states held before the journal's writes, including retired machines. */
+  *previousStates(): Iterable<readonly [object, string]> {
+    for (const { group, key, prior } of this.#entries)
+      if (group === MACHINES) yield [key as object, prior as string];
   }
 
   mark(): number {
@@ -121,7 +127,7 @@ export class Journal {
   [BEFORE_WRITE]: (() => void) | undefined;
 
   /** Keep how to put `key` of `group` back, unless this mark already has it. */
-  note(group: object, key: unknown, undo: () => void, prior?: Node): void {
+  note(group: object, key: unknown, undo: () => void, prior?: Node | string): void {
     if (this.#mark === null) return;
     this[BEFORE_WRITE]?.();
     const earlier = this.#find(group, key);
@@ -139,7 +145,7 @@ export class Journal {
     let at = this.#find(nodes, node.id);
     if (at === undefined) return false;
     while (this.#entries[at]!.earlier !== undefined) at = this.#entries[at]!.earlier!;
-    return this.#entries[at]!.prior?.lifecycle !== node.lifecycle;
+    return (this.#entries[at]!.prior as Node | undefined)?.lifecycle !== node.lifecycle;
   }
 
   #find(group: object, key: unknown): number | undefined {
@@ -428,7 +434,7 @@ export function noteMachine<S extends string, E extends string>(
   machine: Machine<S, E>,
 ): void {
   bump(c);
-  c.journal.note(MACHINES, machine, captureMachineState(machine));
+  c.journal.note(MACHINES, machine, captureMachineState(machine), machine.state);
 }
 
 function putEntry<V>(map: Map<NodeId, V>, id: NodeId, value: V | undefined): void {

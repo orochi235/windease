@@ -1,7 +1,8 @@
-import { type CollapseDrag, resolveCollapse } from '../collapse.js';
+import { resolveCollapse } from '../collapse.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
-import { measuredUnplaced, shownChildren } from '../showing.js';
+import { childrenShowing, measuredCollapsed, measuredUnplaced } from '../showing.js';
 import type { Store } from '../store/index.js';
+import { ProjectedView } from '../store/view.js';
 import {
   focusLayoutInputs,
   type HeadlessLayout,
@@ -43,6 +44,9 @@ export function previousArrangement(
  * measuring the drawn frame cannot have seen. Kept until the next microtask.
  */
 export interface UndrawnChanges {
+  /** The first record and machine state written during the undrawn burst. */
+  records: Map<NodeId, Node | undefined>;
+  lifecycle: Map<object, string>;
   /** Nodes that became visible. */
   shown: Map<NodeId, true>;
   /** Where each moved node arrived. */
@@ -56,6 +60,8 @@ export interface UndrawnChanges {
 
 export function createUndrawnChanges(): UndrawnChanges {
   return {
+    records: new Map(),
+    lifecycle: new Map(),
     shown: new Map(),
     arrivals: new Map(),
     strategies: new Map(),
@@ -69,28 +75,21 @@ export function clearUndrawnChanges(changes: UndrawnChanges): void {
   for (const each of Object.values(changes)) each.clear();
 }
 
-/** The children a new strategy, config, or state, or a patched placement, brought into view. */
-function rearrangedIntoView(
-  store: Store,
-  changes: UndrawnChanges,
-  parent: Node,
-  drag: CollapseDrag | null | undefined,
-): (id: NodeId) => boolean {
-  const { placements } = changes;
-  const { parent: before, projection } = previousArrangement(parent, changes);
-  const patched = (id: NodeId) => {
-    const was = placements.get(id);
-    return was !== undefined && was !== store.truth.getNode(id)?.membership?.placement;
-  };
-  if (before === parent && !(placements.size > 0 && parent.container?.childOrder.some(patched)))
-    return () => false;
-  const navigation = { drag };
-  const drawn = shownChildren(store.truth, before, { ...projection, navigation });
-  if (!drawn) return () => false;
-  const shown = shownChildren(store.truth, parent, { navigation });
-  return (id) => !drawn.has(id) && shown?.has(id) !== false;
-}
+/** The tree the stale geometry describes, including records since removed. */
+class DrawnView extends ProjectedView {
+  constructor(
+    store: Store,
+    readonly changes: UndrawnChanges,
+  ) {
+    super(store.truth, (id) =>
+      changes.records.has(id) ? changes.records.get(id) : store.truth.getNode(id),
+    );
+  }
 
+  override stateOf<S extends string>(machine: { readonly state: S }): S {
+    return (this.changes.lifecycle.get(machine) as S | undefined) ?? super.stateOf(machine);
+  }
+}
 /**
  * `geometry`, able to say which of its measurements `changes` has overtaken. A
  * definite source answer takes precedence. `returned` names a pane that
@@ -102,15 +101,45 @@ export function undrawnGeometry(
   changes: UndrawnChanges,
   returned?: NodeId,
 ): GeometrySource {
-  // Every pane of a container asks, and answering lays the container out.
+  // All panes in a branch share the same old tree and parent layout comparisons.
+  const drawn = new DrawnView(store, changes);
+  const { strategies: earlierStrategies } = changes;
+  const affected = new Set<NodeId>();
+  for (const [id] of changes.records) {
+    for (const view of [drawn, store.truth]) {
+      for (let node = view.getNode(id); node; node = view.getParent(node.id)) affected.add(node.id);
+    }
+  }
+  const navigation = { drag: geometry.activeDrag?.() };
   const rearranged = new Map<NodeId, (id: NodeId) => boolean>();
   const intoView = (id: NodeId, parent: Node): boolean => {
-    let asked = rearranged.get(parent.id);
-    if (!asked) {
-      asked = rearrangedIntoView(store, changes, parent, geometry.activeDrag?.());
-      rearranged.set(parent.id, asked);
+    if (!affected.has(parent.id)) return false;
+    let revealed = rearranged.get(parent.id);
+    if (!revealed) {
+      const before = drawn.getNode(parent.id);
+      const old =
+        before?.container &&
+        childrenShowing(drawn, before, {
+          order: before.container.childOrder,
+          retired: earlierStrategies.get(parent.id)?.layout,
+          navigation,
+        });
+      const now = childrenShowing(store.truth, parent, { navigation });
+      revealed = (child) => {
+        if (now.get(child) !== 'open') return false;
+        const prior = old?.get(child);
+        if (prior === 'unknown') return measuredUnplaced(geometry, child);
+        if (prior !== 'open') return true;
+        // A drag can hold an empty branch open while its box still records the resting collapse.
+        return (
+          measuredCollapsed(geometry, child) === true &&
+          resolveCollapse(drawn, { id: child }) !== null &&
+          resolveCollapse(store.truth, { id: child }) === null
+        );
+      };
+      rearranged.set(parent.id, revealed);
     }
-    return asked(id);
+    return revealed(id);
   };
   const tracked = (id: NodeId): boolean => {
     const parent = store.truth.getParent(id);
@@ -121,18 +150,8 @@ export function undrawnGeometry(
     ) {
       // With no layout to contradict it, a source that leaves the pane out is believed.
       const { host, noted } = parent ? focusLayoutInputs(store, parent) : {};
-      if (!unplaced || host || noted || (parent && hasCurrentFocusLayout(store, parent)))
-        return false;
+      return unplaced && !host && !noted && (!parent || !hasCurrentFocusLayout(store, parent));
     }
-    // A container that was held collapsed because it was empty opens for an arrival.
-    if (
-      !unplaced &&
-      store.collapsePolicy &&
-      [...changes.arrivals.values()].includes(id) &&
-      store.truth.getNode(id)?.container?.childOrder.length &&
-      resolveCollapse(store.truth, { id }) === null
-    )
-      return false;
     return !parent || !intoView(id, parent);
   };
   return {

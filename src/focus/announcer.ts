@@ -1,7 +1,7 @@
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, withGeometry } from '../showing.js';
-import { watchStoreChanges } from '../store/changes.js';
+import { watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
   departedNameOf,
   focusBeforeReorder,
@@ -109,6 +109,14 @@ export function bindAnnouncer(
     changes.set(id, from);
     scheduleExpiry();
   };
+  const offHistory =
+    geometry &&
+    watchCommittedHistory(store, (records, states) => {
+      for (const [id, node] of records) noteChange(undrawn.records, id, node);
+      for (const [machine, state] of states) {
+        if (!undrawn.lifecycle.has(machine)) undrawn.lifecycle.set(machine, state);
+      }
+    });
   const moved = new Map<
     NodeId,
     {
@@ -275,7 +283,7 @@ export function bindAnnouncer(
     const previous = previousOrderOfReorder(event);
     if (judgedOrders.get(finalOrder) === identity || (!previous && event.id !== node.id)) return;
     // The announcement waiting on its move gives the position it settles at.
-    if (moved.has(id)) return;
+    if (moved.has(node.id)) return;
 
     const before = changes && previousArrangement(parent, changes);
     const placements = previousPlacementsOfReorder(event);
@@ -340,6 +348,7 @@ export function bindAnnouncer(
     offTransition();
     offStrategy();
     offChanges();
+    offHistory?.();
     offConfig();
     offState();
     offPlacement();

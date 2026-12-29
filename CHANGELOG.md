@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Move announcements account for panes revealed by earlier reorders, hides, departures, visibility changes, and strategy switches.
+
 - Minimized windows can be raised through floating and paging wrappers when a nested desktop stacks them.
 
 - Assigned-page tab selection and fallback use the pages each host actually draws.
