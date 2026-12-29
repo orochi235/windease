@@ -278,41 +278,6 @@ describe('serialize / deserialize — v4 round-trip', () => {
     host.destroy();
   });
 
-  it('keeps a direct split leaf pinned behind an omitted sibling', () => {
-    const snap = v4WithSplit();
-    const container = snap.nodes[0]!.container!;
-    container.childOrder = ['hidden', 'a', 'b'];
-    Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
-    Object.assign(snap.nodes[1]!.membership!.placement, { pinned: 1 });
-    Object.assign(snap.nodes[3]!, { id: 'hidden', lifecycle: 'hidden' });
-    const store = deserialize(snap);
-    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['hidden', 'a', 'b']);
-    expect(store.getPinnedIndex(asNodeId('a'))).toBe(1);
-  });
-
-  it.each(['saved horizontal', 'absent horizontal', 'saved vertical'])(
-    'fills the split axis for a single pane with %s state',
-    (scenario) => {
-      const snap = v4WithSplit();
-      const container = snap.nodes[0]!.container!;
-      const vertical = scenario === 'saved vertical';
-      container.childOrder = ['a'];
-      snap.nodes.length = 2;
-      Object.assign(container.config, { direction: vertical ? 'vertical' : 'horizontal' });
-      Object.assign(container, {
-        state: scenario === 'absent horizontal' ? undefined : { kind: 'leaf', id: 'a' },
-      });
-      Object.assign(snap.nodes[1]!.membership!.placement, { size: { w: 180, h: 180 } });
-      const store = deserialize(snap);
-      const pane = asNodeId('a');
-      const host = new ContainerHost(store, asNodeId('z'), new Map([['strip', stripStrategy as never]]));
-      host.setViewport({ w: 600, h: 600 });
-      expect(host.layout().placements.get(pane)?.[vertical ? 'h' : 'w']).toBe(600);
-      expect(store.getPlacement(pane).size).toEqual(vertical ? { w: 180 } : { h: 180 });
-      host.destroy();
-    },
-  );
-
   it.each(['mounted', 'reselected', 'hidden'])(
     'respects first-show selection for a %s grafted tab',
     (kind) => {
@@ -1555,6 +1520,41 @@ describe('v4 → v5 split migration', () => {
       ],
     };
   }
+
+  it('keeps a direct split leaf pinned behind an omitted sibling', () => {
+    const snap = v4WithSplit();
+    const container = snap.nodes[0]!.container!;
+    container.childOrder = ['hidden', 'a', 'b'];
+    Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+    Object.assign(snap.nodes[1]!.membership!.placement, { pinned: 1 });
+    Object.assign(snap.nodes[3]!, { id: 'hidden', lifecycle: 'hidden' });
+    const store = deserialize(snap);
+    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['hidden', 'a', 'b']);
+    expect(store.getPinnedIndex(asNodeId('a'))).toBe(1);
+  });
+
+  it.each(['saved horizontal', 'absent horizontal', 'saved vertical'])(
+    'fills the split axis for a single pane with %s state',
+    (scenario) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      const vertical = scenario === 'saved vertical';
+      container.childOrder = ['a'];
+      snap.nodes.length = 2;
+      Object.assign(container.config, { direction: vertical ? 'vertical' : 'horizontal' });
+      Object.assign(container, {
+        state: scenario === 'absent horizontal' ? undefined : { kind: 'leaf', id: 'a' },
+      });
+      Object.assign(snap.nodes[1]!.membership!.placement, { size: { w: 180, h: 180 } });
+      const store = deserialize(snap);
+      const pane = asNodeId('a');
+      const host = new ContainerHost(store, asNodeId('z'), new Map([['strip', stripStrategy as never]]));
+      host.setViewport({ w: 600, h: 600 });
+      expect(host.layout().placements.get(pane)?.[vertical ? 'h' : 'w']).toBe(600);
+      expect(store.getPlacement(pane).size).toEqual(vertical ? { w: 180 } : { h: 180 });
+      host.destroy();
+    },
+  );
 
   it.each(['mounted', 'null', 'shown', 'destroyed', 'moved'])(
     'keeps the recursive split when a legacy snapshot is %s',
