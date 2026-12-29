@@ -17,7 +17,9 @@ import {
   stackStrategy,
   stripStrategy,
 } from '../index.js';
+import { applyMove } from '../move.js';
 import { coreOf } from '../store/core.js';
+import { DragController, pointerDragSource } from './DragController.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const STRATEGIES: Record<string, unknown> = {
@@ -712,26 +714,46 @@ describe('DragEngine — tear: float', () => {
     }
   });
 
-  it('sizes the tear from the dragging view of a shared stack', () => {
-    const { s, e } = setup();
-    const registry = new Map([['stack', stackStrategy as never]]);
-    const local = new ContainerHost(s, STACK, registry);
-    const other = new ContainerHost(s, STACK, registry);
-    try {
-      local.setViewport({ w: 200, h: 300 });
-      other.setViewport({ w: 640, h: 300 });
-      e.addDropTarget(STACK, {
-        bounds: () => STACK_BOX,
-        drawnPlacements: () => local.layout().placements,
+  it.each([false, true])(
+    'sizes a shared-stack tear from the pressed view (removed: %s)',
+    (removed) => {
+      const { s } = setup();
+      const controller = new DragController(s, (name) => STRATEGIES[name] as never);
+      const element = (box: ScreenRectInput, parentElement: Element | null = null) =>
+        ({
+          parentElement,
+          getBoundingClientRect: () => ({
+            x: box.x,
+            y: box.y,
+            left: box.x,
+            top: box.y,
+            width: box.w,
+            height: box.h,
+            right: box.x + box.w,
+            bottom: box.y + box.h,
+          }),
+          setAttribute() {},
+          removeAttribute() {},
+        }) as unknown as Element;
+      const root = element(ROOT_BOX);
+      const pressed = element(STACK_BOX, root);
+      const other = element(STACK_BOX, root);
+      const grip = element(STACK_BOX, pressed);
+      const placements = (w: number) => new Map([[id('b'), { x: 0, y: 0, z: 0, w, h: 200 }]]);
+      controller.registerDropTarget(ROOT, root);
+      const off = controller.registerDropTarget(STACK, pressed, {
+        drawnPlacements: () => placements(600),
       });
-      e.tryBegin(id('a'));
-      e.drop({ x: 500, y: 200 });
-      expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 192, h: 268 });
-    } finally {
-      other.destroy();
-      local.destroy();
-    }
-  });
+      controller.registerDropTarget(STACK, other, { drawnPlacements: () => placements(300) });
+      expect(controller.tryBegin(id('a'), { [pointerDragSource]: grip })).toBe(true);
+      if (removed) off();
+      controller.drop({ x: 500, y: 200 });
+      expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({
+        w: removed ? 300 : 600,
+        h: 200,
+      });
+    },
+  );
 
   it('refreshes the measured tear size when the stack resizes before release', () => {
     let width = STACK_BOX.w;
@@ -1629,14 +1651,85 @@ it.each(['tear', undefined])(
       },
     };
     const { s, e } = setup({ root: float.name, floatStrategy: float });
-    s.registerNode(
-      createNode({ id: destination, container: { strategyId: 'strip', config: { accepts } } }),
-    );
-    s.showNode(destination);
-    expect(e.tryBegin(source)).toBe(true);
-    e.updateHoverByPoint(500, 200);
-    expect(e.state()?.hover?.accepted).toBe(accepts === undefined);
-    e.drop();
-    expect(s.truth.getParent(source)?.id).toBe(accepts === undefined ? destination : STACK);
+    const host = new ContainerHost(s, ROOT, new Map([[float.name, float as never]]));
+    try {
+      s.registerNode(
+        createNode({ id: destination, container: { strategyId: 'strip', config: { accepts } } }),
+      );
+      s.showNode(destination);
+      expect(e.tryBegin(source)).toBe(true);
+      e.updateHoverByPoint(500, 200);
+      expect(e.state()?.hover?.accepted).toBe(accepts === undefined);
+      e.drop();
+      expect(s.truth.getParent(source)?.id).toBe(accepts === undefined ? destination : STACK);
+    } finally {
+      host.destroy();
+    }
+  },
+);
+
+it.each([false, true])('docks a floating pane moved by keyboard (controlled: %s)', (controlled) => {
+  const { s, e } = setup({ stackStrategyId: 'floating-stack' });
+  const source = id('a');
+  e.tryBegin(source);
+  e.drop({ x: 500, y: 200 });
+  expect(s.getPlacement(source).floating).toBe(true);
+  s.focusNode(source);
+  const owner = vi.fn();
+  applyMove(
+    s,
+    { kind: 'reparent', id: source, fromParentId: ROOT, parentId: STACK, at: 0 },
+    {
+      strategies: new Map(Object.entries(STRATEGIES)) as never,
+      orderControlFor: (parent) => (controlled && parent === STACK ? owner : undefined),
+    },
+  );
+  expect(s.truth.getParent(source)?.id).toBe(controlled ? ROOT : STACK);
+  expect(s.getPlacement(source).floating).toBe(controlled ? true : undefined);
+  expect(s.truth.focusedId).toBe(source);
+  expect(owner).not.toHaveBeenCalled();
+});
+
+it.each([0, 45, 90].flatMap((angle) => [1, 2].map((scale) => ({ angle, scale }))))(
+  'keeps the right edge of an SVG tear viewport ($angle° at scale $scale)',
+  ({ angle, scale }) => {
+    const float: LayoutStrategy = {
+      name: 'svg-float',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['corner'],
+        place: ({ container }) => ({ placement: { corner: { x: container?.w, y: container?.h } } }),
+      },
+    };
+    const { s } = setup({ root: float.name, floatStrategy: float });
+    const controller = new DragController(s, (name) => (name === float.name ? float : undefined));
+    const radians = (angle * Math.PI) / 180;
+    const a = Math.cos(radians) * scale;
+    const b = Math.sin(radians) * scale;
+    const width = 300 * a + 100 * b;
+    const height = 300 * b + 100 * a;
+    const left = -100 * b;
+    const target = {
+      localName: 'svg',
+      clientWidth: 300 * scale,
+      clientHeight: 100 * scale,
+      viewBox: { baseVal: { width: 300, height: 100 } },
+      getAttribute: () => null,
+      getScreenCTM: () => ({ a, b, c: -b, d: a, e: 0, f: 0 }),
+      getBoundingClientRect: () => ({
+        left,
+        top: 0,
+        right: left + width,
+        bottom: height,
+        width,
+        height,
+      }),
+      setAttribute() {},
+      removeAttribute() {},
+    } as unknown as SVGSVGElement;
+    controller.registerDropTarget(ROOT, target);
+    expect(controller.tryBegin(id('a'))).toBe(true);
+    controller.drop({ x: 150 * a - 50 * b, y: 150 * b + 50 * a });
+    expect(s.getPlacement(id('a')).corner).toEqual({ x: 300, y: 100 });
   },
 );
