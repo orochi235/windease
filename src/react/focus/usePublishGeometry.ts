@@ -227,11 +227,9 @@ export function usePublishGeometry(
   const observeGeometry = useMemo(() => {
     if (!publishes || !registry) return null;
     return (el: Element) => {
-      const watch = watchGeometryShell(
-        el,
-        (win) => retainRefreshFrame(registry, win),
-        measuresOrigin,
-      );
+      const watch = watchGeometryShell(el, (win) => retainRefreshFrame(registry, win), {
+        resizeAncestors: measuresOrigin,
+      });
       const unregister = registerElementMeasurement(registry, el, () => {
         watch.sync();
         publish.current();

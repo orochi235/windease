@@ -228,11 +228,9 @@ export function useFlowGeometry(
   const observeFlow = useMemo(() => {
     if (!publishes || !registry) return null;
     return (el: Element) => {
-      const watch = watchGeometryShell(
-        el,
-        () => ({ schedule: measure, release: NO_OBSERVATION }),
-        false,
-      );
+      const watch = watchGeometryShell(el, () => ({ schedule: measure, release: NO_OBSERVATION }), {
+        scrollAncestors: true,
+      });
       observeMeasurement.current = watch.update;
       const unregister = registerElementMeasurement(registry, el, () => {
         watch.sync();

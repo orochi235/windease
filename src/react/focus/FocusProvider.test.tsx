@@ -2060,6 +2060,42 @@ it('selects the pane of a widget that keeps its focus events to itself', async (
   expect(document.activeElement).toBe(document.body);
 });
 
+it.each([
+  ['adjacent', '.closed + .windease-focus-root', false, false],
+  ['general', '.closed ~ .windease-focus-root', false, false],
+  ['ancestor', '.closed + .outer .windease-focus-root', true, false],
+  ['late adjacent', '.closed + .windease-focus-root', false, true],
+] as const)(
+  'moves the tab stop when a %s sibling changes class',
+  async (_name, selector, higher, late) => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const panes = tree(store);
+    const view = render(
+      <div>
+        <style>{`${selector} [data-node="a"] { visibility: hidden }`}</style>
+        {higher && <div data-testid="toggle" />}
+        <div className="outer">
+          {!higher && !late && <div data-testid="toggle" />}
+          {panes}
+        </div>
+      </div>,
+    );
+    const a = view.container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const b = view.container.querySelector<HTMLElement>('[data-node="b"]')!;
+    await waitFor(() => expect(a.tabIndex).toBe(0));
+    let toggle: Element = document.createElement('div');
+    if (late) {
+      await act(async () => a.closest('.windease-focus-root')?.before(toggle));
+    } else toggle = view.getByTestId('toggle');
+    await act(async () => {
+      toggle.classList.add('closed');
+    });
+    expect(a.tabIndex).toBe(-1);
+    expect(b.tabIndex).toBe(0);
+  },
+);
+
 it('moves the tab stop when a portaled pane’s mount leaves its slotted parent', async () => {
   const store = makeStore();
   const host = document.createElement('div');

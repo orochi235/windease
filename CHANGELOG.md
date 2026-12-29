@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus tab stops and pane geometry update when sibling attributes change CSS visibility.
+
 - Focus geometry follows ancestor animations, shadow content visibility, and shells moved into another document.
 
 - A visible empty flow pane keeps another view’s hidden copy from excluding it from geometry.
