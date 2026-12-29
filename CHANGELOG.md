@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Visible content inside a hidden boxless pane can receive drops.
+
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.
 
 - Hiding a workspace root restores sizes the gesture wrote to siblings that joined while the seam was held.

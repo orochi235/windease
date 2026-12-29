@@ -446,26 +446,26 @@ function drawnNodes(pane: Element, container: Element, dragged = false): readonl
   const view = pane.ownerDocument.defaultView;
   if (!view || (!dragged && pane.getAttribute('aria-hidden') === 'true')) return [];
   const css = view.getComputedStyle(pane);
-  if (hidesPane(css)) return [];
+  if (css.display === 'none') return [];
   for (let box = pane.parentElement; box && box !== container; box = box.parentElement) {
     if (view.getComputedStyle(box).display === 'none') return [];
   }
-  return css.display === 'contents' ? contentsNodes(pane, view) : [pane];
+  return css.display === 'contents' ? contentsNodes(pane, view, css) : isVisible(css) ? [pane] : [];
 }
 
-function hidesPane({ display, visibility }: CSSStyleDeclaration): boolean {
-  return display === 'none' || visibility === 'hidden' || visibility === 'collapse';
+function isVisible({ visibility }: CSSStyleDeclaration): boolean {
+  return visibility !== 'hidden' && visibility !== 'collapse';
 }
 
-function contentsNodes(boxless: Element, view: Window): Node[] {
+function contentsNodes(boxless: Element, view: Window, style: CSSStyleDeclaration): Node[] {
   const nodes: Node[] = [];
   for (const node of renderedChildren(boxless)) {
-    if (node.nodeType === 3 && node.textContent?.trim()) nodes.push(node);
+    if (node.nodeType === 3 && isVisible(style) && node.textContent?.trim()) nodes.push(node);
     if (node.nodeType !== 1) continue;
     const css = view.getComputedStyle(node as Element);
-    if (hidesPane(css)) continue;
-    if (css.display === 'contents') nodes.push(...contentsNodes(node as Element, view));
-    else nodes.push(node);
+    if (css.display === 'none') continue;
+    if (css.display === 'contents') nodes.push(...contentsNodes(node as Element, view, css));
+    else if (isVisible(css)) nodes.push(node);
   }
   return nodes;
 }
