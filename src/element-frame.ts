@@ -42,6 +42,7 @@ export interface ElementFrame {
   readonly scale: AxisScale;
   /** Where the border box's own top left corner falls, which a mirrored or turned element moves. */
   readonly origin: ScreenPoint;
+  /** The actual scroll offset. The page scroller's offset is already reflected in its box. */
   readonly scroll: ScrollOffset;
   /** How layout axes turn and stretch on screen: (1, 0) goes to (a, b), and (0, 1) to (c, d). */
   readonly matrix: LinearTransform;
@@ -119,7 +120,11 @@ export function elementFrame(el: Element): ElementFrame {
   const inset = svg ? { x: 0, y: 0 } : area;
   const scroll = scrollOffset(el);
   // From the border box's own origin to the origin of its scrolled content.
-  const offset = { x: scroll.x - inset.x, y: scroll.y - inset.y };
+  const page = el.ownerDocument?.scrollingElement === el;
+  const offset = {
+    x: (page ? 0 : scroll.x) - inset.x,
+    y: (page ? 0 : scroll.y) - inset.y,
+  };
   const origin = layoutOrigin(outer, scale);
   const box = boxOf(outer);
 

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Element frame conversions account for page scrolling once when measuring the document scroller.
+
 - A pointer session cancels when the document reports that a reparented grip lost pointer capture.
 
 - Pointer sessions detect lost buttons with a pointer type alone and handle mouse chord releases with a pointer ID alone.
