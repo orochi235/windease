@@ -8,6 +8,7 @@ import { onScreen, type ScreenPoint, type ScreenPointInput } from '../../space.j
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { registrationPending, whenTransactionSettles } from '../../store/transaction.js';
+import { recordTrialInput } from '../../store/trial.js';
 import { type DragMeasurements, preferDragMeasurements } from '../../tear/hosts.js';
 import { measuredSize } from '../../tear.js';
 import { trace, traceChanges } from '../../trace.js';
@@ -427,7 +428,13 @@ export class DragEngine {
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
       const current = isCurrent();
       const candidate = current ? this.collapseCandidate : undefined;
-      if (candidate?.targetId === targetId) return checkAccept(this.world, sourceId, candidate);
+      const offered = candidate?.targetId === targetId ? candidate : undefined;
+      if (current)
+        recordTrialInput(this.store, () => {
+          const next = this.collapseCandidate;
+          return sameCollapseCandidate(offered, next?.targetId === targetId ? next : undefined);
+        });
+      if (offered) return checkAccept(this.world, sourceId, offered);
       const { trials: _trials, ...detachedWorld } = this.world;
       const world = current
         ? this.world
@@ -436,6 +443,12 @@ export class DragEngine {
       if (!tearStrategyFor(world, sourceId, targetId))
         return checkAccept(world, sourceId, { targetId });
       const at = cursor && drawnPoints(world, cursor)(targetId);
+      if (current)
+        recordTrialInput(this.store, () => {
+          const sample = this.lastSample;
+          const next = sample && drawnPoints(world, sample)(targetId);
+          return next?.x === at?.x && next?.y === at?.y;
+        });
       return checkAccept(world, sourceId, { targetId, tear: true, ...(at ? { cursor: at } : {}) });
     };
     trace(
@@ -563,12 +576,12 @@ export class DragEngine {
       const candidate = candidateFor(this.world, source, hit, target);
       if (current()) {
         this.offeredTarget = target;
-        this.setCollapseCandidate(candidate);
+        this.collapseCandidate = candidate;
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
-      this.setCollapseCandidate(undefined);
+      this.collapseCandidate = undefined;
       this.publishedCandidate = undefined;
       gesture.offer(null);
       this.setHover(null, cursor);
@@ -587,22 +600,6 @@ export class DragEngine {
       } finally {
         this.autoScrolling = false;
       }
-    }
-  }
-
-  private setCollapseCandidate(candidate: DropCandidate | undefined): void {
-    const previous = this.collapseCandidate;
-    this.collapseCandidate = candidate;
-    if (previous === candidate) return;
-    if (
-      !previous ||
-      !candidate ||
-      !sameCandidate(previous, candidate) ||
-      previous.asked !== candidate.asked ||
-      (candidate.tear &&
-        (previous.cursor?.x !== candidate.cursor?.x || previous.cursor?.y !== candidate.cursor?.y))
-    ) {
-      this.verdicts?.invalidate();
     }
   }
 
@@ -918,4 +915,21 @@ function samePreview(a: PreviewOutcome | undefined, b: PreviewOutcome | undefine
   for (const id of a.touched) if (!matches(id)) return false;
   for (const id of b.touched) if (!a.touched.has(id) && !matches(id)) return false;
   return true;
+}
+
+/** Whether one target would still get the same collapse admission probe. */
+function sameCollapseCandidate(
+  a: DropCandidate | undefined,
+  b: DropCandidate | undefined,
+): boolean {
+  return (
+    a === b ||
+    Boolean(
+      a &&
+        b &&
+        sameCandidate(a, b) &&
+        a.asked === b.asked &&
+        (!a.tear || (a.cursor?.x === b.cursor?.x && a.cursor?.y === b.cursor?.y)),
+    )
+  );
 }

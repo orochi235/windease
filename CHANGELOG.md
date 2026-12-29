@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Wide rows of collapsed drop targets reuse their working set of admission verdicts across drag samples.
+
 - Replacing or removing an order owner republishes a stationary preview when its drawn tree changes.
 
 - Controlled drops roll back store-backed callbacks that remove the pane, rewrite an unoffered controlled order, or fail admission at release.
