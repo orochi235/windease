@@ -2624,3 +2624,20 @@ it.each([desktopStrategy(), pageStrategy(desktopStrategy())] as const)(
     expect(result.placements.get('a')?.x).toBe(48);
   },
 );
+
+it('uses window navigation for a fallback shade and the inner veto for an icon', () => {
+  const strategy = desktopStrategy({ ...gridStrategy, navigate: () => null });
+  const items = [
+    { id: 'icon', placement: { icon: true } },
+    { id: 'shade', placement: { minimized: true }, natural: { w: 100, h: 80 } },
+    { id: 'window', natural: { w: 100, h: 80 } },
+  ];
+  const input = {
+    items,
+    options: { minimize: 'icon', inner: { maxItems: 1 } },
+    container: CONTAINER,
+    direction: 'right' as const,
+  };
+  expect(strategy.navigate?.({ ...input, from: 'shade' })).toBeUndefined();
+  expect(strategy.navigate?.({ ...input, from: 'icon' })).toBeNull();
+});

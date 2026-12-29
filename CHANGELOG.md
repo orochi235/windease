@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Arrow navigation from a fallback shade uses the desktop window geometry.
+
 - Desktops refuse incoming icons if they have no icon layer and allow resident fallback shades to reorder when that layer is full.
 
 - Desktop previews keep resident fallback shades reorderable and omit incoming minimized windows that the icon layer rejects.
