@@ -182,7 +182,7 @@ function displacedFrame(
   point: ScreenPoint,
   pointIn: PointIn,
 ): ScreenRectInput | null {
-  const frame = target.frame?.();
+  const frame = target.frame ? target.frame() : target.bounds();
   if (!frame || !contains(frame, at)) return null;
   const clips = target.clips?.();
   if (!clips) return null;

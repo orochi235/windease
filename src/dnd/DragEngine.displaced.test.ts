@@ -115,6 +115,20 @@ it('skips a target only the preview draws', () => {
   engine.cancel();
 });
 
+it('uses bounds as the frame of a displaced target that leaves frame out', () => {
+  const { engine, hoverAt } = scene();
+  engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 100), ...pushing(80) });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, 80, 100, 50),
+    clips: () => [clipY(0, 40, OUTER)],
+    depth: () => 1,
+  });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 30)).toBe(MIDDLE);
+  expect(hoverAt(50, 45)).toBe(OUTER);
+  engine.cancel();
+});
+
 it('still hits a target a preview pushed past the edge that clips it', () => {
   const { engine, hoverAt } = scene();
   engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 100, 100), ...pushing(80) });

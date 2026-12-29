@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Displaced drop targets that supply clips without a frame remain hittable within their bounds.
+
 - Hit testing follows the parent still drawing a drop target during a throttled move.
 
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.
