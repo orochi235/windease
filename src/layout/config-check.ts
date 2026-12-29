@@ -205,11 +205,7 @@ function isObjectPrototype(prototype: object): boolean {
 
 /** Read a supplied key with its original receiver, stopping at the built-in root. */
 function suppliedValue(config: Record<string, unknown>, name: string): unknown {
-  for (
-    let owner = config;
-    owner !== null;
-    owner = Object.getPrototypeOf(owner)
-  ) {
+  for (let owner = config; owner !== null; owner = Object.getPrototypeOf(owner)) {
     if (owner !== config && isObjectPrototype(owner)) break;
     if (Object.hasOwn(owner, name)) return config[name];
   }
@@ -228,7 +224,8 @@ function suppliedKeys(config: Record<string, unknown>, known: string[]): Set<str
     for (const name of Object.getOwnPropertyNames(owner)) {
       if (name === 'constructor' || seen.has(name)) continue;
       seen.add(name);
-      if (Object.getOwnPropertyDescriptor(owner, name)?.get && nearestKey(name, known)) keys.add(name);
+      if (Object.getOwnPropertyDescriptor(owner, name)?.get && nearestKey(name, known))
+        keys.add(name);
     }
   }
   return keys;
@@ -463,9 +460,9 @@ function checkKeys(
     const key = `${prefix}${name}`;
     const declared = Object.hasOwn(spec, name) ? spec[name] : undefined;
     const inheritedTypo = declared === undefined && !Object.hasOwn(config, name);
-    const value = inheritedTypo ? null : suppliedValue(config, name);
+    const value = inheritedTypo ? undefined : suppliedValue(config, name);
     const inForce = requiredInForce && (forwarding || !flatOnlyKeys.get(spec)?.has(name));
-    if (value === undefined) {
+    if (value === undefined && !inheritedTypo) {
       if (declared instanceof RequiredFieldSpec && inForce) {
         problems.push(`${strategyName}: missing required config '${key}'`);
       }

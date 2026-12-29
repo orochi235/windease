@@ -842,13 +842,15 @@ it('checks misspelled inherited options without reading unrelated getters', () =
     }
   }
   const strategy = desktopStrategy(columnStrategy);
-  expect(checkStrategyConfig(strategy.name, { inner: new ColumnOptions() }, strategy.configSpec!)).toEqual([
+  expect(
+    checkStrategyConfig(strategy.name, { inner: new ColumnOptions() }, strategy.configSpec!),
+  ).toEqual([
     "desktop(column): unknown config key 'inner.columWidth' — did you mean 'inner.columnWidth'?",
   ]);
 });
 
 it('treats Object.prototype keys as absent unless the config supplies them', () => {
-  const spec: ConfigSpec = { toString: 'string' };
+  const spec: ConfigSpec = Object.fromEntries([['toString', 'string'] as const]);
   const check = (config: unknown) => checkStrategyConfig('example', config, spec);
   class Options {
     get toString() {
@@ -859,5 +861,24 @@ it('treats Object.prototype keys as absent unless the config supplies them', () 
   expect(check(runInNewContext('({})'))).toEqual([]);
   expect(check(Object.assign(Object.create(null), { toString: 'supplied' }))).toEqual([]);
   expect(check(new Options())).toEqual([]);
-  expect(check({ toString: 12 })).toEqual(["example: config 'toString' is a number, expected string"]);
+  expect(check({ toString: 12 })).toEqual([
+    "example: config 'toString' is a number, expected a string",
+  ]);
+});
+
+it('ignores Object.prototype defaults in config conflicts and flat wrapper fields', () => {
+  const spec: ConfigSpec = Object.fromEntries([
+    ['__proto__', 'object'],
+    ['enabled', 'boolean'],
+  ] as const);
+  const conflicts: ConfigConflict[] = [{ kind: 'exclusive', keys: ['__proto__', 'enabled'] }];
+  expect(checkStrategyConfig('example', { enabled: true }, spec, conflicts)).toEqual([]);
+  const inner = {
+    ...columnStrategy,
+    configSpec: Object.fromEntries([['toString', 'string'] as const]),
+  };
+  const wrapped = desktopStrategy(inner);
+  expect(
+    checkStrategyConfig(wrapped.name, {}, wrapped.configSpec!, wrapped.configConflicts),
+  ).toEqual([]);
 });

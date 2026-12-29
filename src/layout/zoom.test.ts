@@ -142,14 +142,17 @@ describe.each([stripStrategy, stackStrategy])('$name zoom in a small viewport', 
   });
 });
 
-it.each(['top', 'bottom', 'left', 'right'])('fits the padded body beside a %s stack band', (side) => {
-  const result = stackStrategy.layout({
-    items,
-    container: { w: 12, h: 12 },
-    state: undefined,
-    options: { side, headerSize: 8, padding: 16 },
-  });
-  const body = result.placements.get('a')!;
-  expect(body.x + body.w).toBeLessThanOrEqual(12);
-  expect(body.y + body.h).toBeLessThanOrEqual(12);
-});
+it.each(['top', 'bottom', 'left', 'right'])(
+  'fits the padded body beside a %s stack band',
+  (side) => {
+    const result = stackStrategy.layout({
+      items,
+      container: { w: 12, h: 12 },
+      state: undefined,
+      options: { side, headerSize: 8, padding: 16 },
+    });
+    const body = result.placements.get('a')!;
+    expect(body.x + body.w).toBeLessThanOrEqual(12);
+    expect(body.y + body.h).toBeLessThanOrEqual(12);
+  },
+);

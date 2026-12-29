@@ -64,7 +64,9 @@ export function withPreviewHidden(
   const at = after.findIndex(({ id }) => id === preview.insertId);
   const order = preview.insertOrder;
   if (preview.cell || !order?.includes(preview.insertId)) {
-    return hidden.map((entry) => (entry.before > at ? { ...entry, before: entry.before + 1 } : entry));
+    return hidden.map((entry) =>
+      entry.before > at ? { ...entry, before: entry.before + 1 } : entry,
+    );
   }
   const visible = new Map(after.map(({ id }, index) => [id, index]));
   const slots = new Map<string, number>();

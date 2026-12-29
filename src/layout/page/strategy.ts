@@ -189,9 +189,10 @@ export function pageStrategy<TInner>(
     inner,
     {
       items: ({ items, options, container, state, pointer, hidden, renaming }) => {
-        const from = renaming !== undefined && options.mode !== 'flowed'
-          ? items.find((item) => item.id === renaming)
-          : undefined;
+        const from =
+          renaming !== undefined && options.mode !== 'flowed'
+            ? items.find((item) => item.id === renaming)
+            : undefined;
         if (from) {
           const page = assignedPage(from);
           return items.filter((item) => assignedPage(item) === page);
@@ -206,7 +207,8 @@ export function pageStrategy<TInner>(
         );
       },
       hidden: (hidden, { items, options, state, renaming }, shown) => {
-        const from = renaming === undefined ? undefined : shown.find((item) => item.id === renaming);
+        const from =
+          renaming === undefined ? undefined : shown.find((item) => item.id === renaming);
         if (from && options.mode !== 'flowed') {
           const page = assignedPage(from);
           return innerHidden(hidden, items, shown, (item) => assignedPage(item) === page);

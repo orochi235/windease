@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { collapse } from '../collapse.js';
+import { createNode } from '../constructors.js';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
+import { Store } from '../store/index.js';
 import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { pageStrategy } from './page.js';
@@ -163,18 +168,63 @@ describe('renameChild, floating positions', () => {
   });
 });
 
-it.each([false, true])('renames zoom using the outgoing child’s assigned page (nested: %s)', (nestedPage) => {
-  const page = pageStrategy(stripStrategy);
-  const strategy = (nestedPage ? pageStrategy(page) : page) as Any;
-  const items: LayoutItem[] = [
-    { id: 'front', placement: { page: 0 } },
-    { id: 'a', placement: { page: 1 }, collapse: { extent: 24 } },
-    { id: 'b', placement: { page: 1 } },
-  ];
-  const config = (zoom: string) => nestedPage ? nested(nested({ zoom })) : nested({ zoom });
-  const options = config('a');
-  const state = nestedPage ? { page: 0, inner: { page: 0, inner: undefined } } : { page: 0, inner: undefined };
-  expect(rename(strategy, items, options, 'a', state)?.options).toBeUndefined();
-  delete items[1]!.collapse;
-  expect(rename(strategy, items, options, 'a', state)?.options).toEqual(config('w'));
-});
+it.each([false, true])(
+  'renames zoom using the outgoing child’s assigned page (nested: %s)',
+  (nestedPage) => {
+    const page = pageStrategy(stripStrategy);
+    const strategy = (nestedPage ? pageStrategy(page) : page) as Any;
+    const items: LayoutItem[] = [
+      { id: 'front', placement: { page: 0 } },
+      { id: 'a', placement: { page: 1 }, collapse: { extent: 24 } },
+      { id: 'b', placement: { page: 1 } },
+    ];
+    const config = (zoom: string) => (nestedPage ? nested(nested({ zoom })) : nested({ zoom }));
+    const options = config('a');
+    const state = nestedPage
+      ? { page: 0, inner: { page: 0, inner: undefined } }
+      : { page: 0, inner: undefined };
+    expect(rename(strategy, items, options, 'a', state)?.options).toBeUndefined();
+    delete items[1]!.collapse;
+    expect(rename(strategy, items, options, 'a', state)?.options).toEqual(config('w'));
+  },
+);
+
+it.each([0, 1])(
+  'keeps a collapsed pane’s zoom dormant when splitting with page %s selected',
+  (page) => {
+    const strategy = pageStrategy(stripStrategy);
+    const store = new Store({
+      strategies: new Map([['page', strategy as Any]]),
+      collapsePolicy: collapse({ to: 24 }),
+    });
+    const parent = asNodeId('parent');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const wrapper = asNodeId('wrapper');
+    store.registerNode(
+      createNode({
+        id: parent,
+        container: { strategyId: 'page', config: { inner: { axis: 'x', zoom: a } } },
+      }),
+    );
+    for (const [id, childPage] of [
+      [asNodeId('front'), 0],
+      [a, 1],
+      [b, 1],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId: parent, placement: { page: childPage } }));
+      store.showNode(id);
+    }
+    store.ensureContainer(a, 'strip', {});
+    store.setContainerState(parent, { page, inner: undefined });
+    store.split(a, { direction: 'y', groupId: wrapper, newIds: [asNodeId('new')] });
+    expect(store.getContainerState(parent)).toMatchObject({ page });
+    expect(store.getNode(parent)?.container?.config).toMatchObject({ inner: { zoom: a } });
+    const result = runStrategyForContainer(store, parent, { w: 400, h: 300 }, strategy as Any, {
+      page: 1,
+      inner: undefined,
+    });
+    expect(result.placements.has(wrapper)).toBe(true);
+    expect(result.placements.has(b)).toBe(true);
+  },
+);
