@@ -74,28 +74,57 @@ export function projectPublishedOrders(
 }
 
 export function schedule(s: PublisherState, recheckStagger = true): void {
+  const feedback = s.publicationFeedback();
   if (s.passthrough) {
-    if (!s.scheduled) arm(s, 'notify', 0, true);
+    if (s.scheduled) keepScheduled(s, s.scheduled, feedback);
+    else arm(s, 'notify', 0, true, feedback);
     return;
   }
-  if (s.flushing > 0 || (s.dirty?.size === 0 && !s.globalsDirty)) return;
+  if (s.flushing > 0) {
+    s.waveFeedback = Math.max(s.waveFeedback, feedback);
+    return;
+  }
+  if (s.dirty?.size === 0 && !s.globalsDirty) return;
   const now = s.clock.now();
   const deadline = notifyDeadline(s, now);
-  if (s.scheduled && s.scheduled.at <= deadline) return;
-  if (s.scheduled?.kind === 'stagger' && (!recheckStagger || hasStaggerBoundary(s, now))) return;
+  const scheduled = s.scheduled;
+  if (
+    scheduled &&
+    (scheduled.at <= deadline ||
+      (scheduled.kind === 'stagger' && (!recheckStagger || hasStaggerBoundary(s, now))))
+  ) {
+    keepScheduled(s, scheduled, feedback);
+    return;
+  }
   cancelScheduled(s);
-  arm(s, 'notify', deadline, s.policy?.notifyMs === undefined);
+  arm(s, 'notify', deadline, s.policy?.notifyMs === undefined, feedback);
 }
 
-function arm(s: PublisherState, kind: ScheduledFlush['kind'], at: number, microtask = false): void {
-  const scheduled: ScheduledFlush = { kind, at };
+function keepScheduled(s: PublisherState, scheduled: ScheduledFlush, feedback: number): void {
+  if (scheduled.timer) return;
+  if (feedback === Infinity) {
+    cancelScheduled(s);
+    arm(s, scheduled.kind, Math.max(s.clock.now(), scheduled.at), false, 0);
+  } else scheduled.responses = Math.max(scheduled.responses, feedback);
+}
+
+function arm(
+  s: PublisherState,
+  kind: ScheduledFlush['kind'],
+  at: number,
+  microtask: boolean,
+  feedback: number,
+): void {
+  microtask = microtask && feedback !== Infinity;
+  const scheduled: ScheduledFlush = { kind, at, responses: microtask ? feedback : 0 };
   s.scheduled = scheduled;
   const run = () => {
     if (s.scheduled !== scheduled) return;
     s.afterTransaction(() => {
       if (s.scheduled !== scheduled) return;
       s.scheduled = undefined;
-      flush(s, false);
+      if (scheduled.responses) s.runPublication(scheduled.responses, () => flush(s, false));
+      else flush(s, false);
     });
   };
   if (microtask) queueMicrotask(run);
@@ -133,10 +162,13 @@ export function flush(s: PublisherState, full: boolean): void {
   const { publishedNodes, dirty } = s;
   const run = () => {
     s.flushing++;
+    const outerFeedback = s.waveFeedback;
+    s.waveFeedback = 0;
     try {
       publishWave(s, publishedNodes, dirty, full);
     } finally {
       s.flushing--;
+      s.waveFeedback = outerFeedback;
     }
   };
   // A forced drain is one operation: observers hear of it once every record is in.
@@ -462,16 +494,19 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
   }
   const staggered = Number.isFinite(staggerBoundary);
   if (staggered) earliest = Math.max(earliest, staggerBoundary);
-  if (
-    !Number.isFinite(earliest) ||
-    (s.scheduled && (s.scheduled.kind === 'stagger' || s.scheduled.at <= earliest))
-  )
+  if (!Number.isFinite(earliest)) return;
+  const feedback = Math.max(s.waveFeedback, s.publicationFeedback());
+  const scheduled = s.scheduled;
+  if (scheduled && (scheduled.kind === 'stagger' || scheduled.at <= earliest)) {
+    keepScheduled(s, scheduled, feedback);
     return;
+  }
   cancelScheduled(s);
   arm(
     s,
     staggered ? 'stagger' : 'dwell',
     earliest,
     earliest <= now && s.policy?.notifyMs === undefined,
+    feedback,
   );
 }

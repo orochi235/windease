@@ -1,5 +1,4 @@
 import type { CollapsePolicy } from '../collapse.js';
-import { runSynchronous } from '../errors.js';
 import type { TypedEmitter } from '../events.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
@@ -22,6 +21,7 @@ import { keepCore, type StoreCore, type SynchronousCallback } from './core.js';
 import { StoreEmitter, type StoreEvents } from './events.js';
 import * as focus from './focus/focus.js';
 import * as lifecycle from './lifecycle.js';
+import { withLocksSuspended } from './locks.js';
 import { moveNode } from './move/move-node.js';
 import { moveNodes } from './move/move-nodes.js';
 import { reorderInParent, setChildOrder } from './move/reorder.js';
@@ -31,13 +31,17 @@ import * as pins from './pins.js';
 import type { ContainerView } from './reads.js';
 import {
   afterCommit,
+  deferStoppedNotification,
   flushNow,
   holdDelivery,
   MACHINE,
   mutate,
   notifyAfterDelivery,
+  publicationFeedback,
+  publicationStopped,
   resetPublished,
   transact,
+  withPublicationResponses,
 } from './transaction.js';
 import * as turn from './turn.js';
 import { LastPublished, LiveTruth, type PublishedView, type TruthView } from './view.js';
@@ -106,6 +110,8 @@ export class Store {
     const turning = new Map<NodeId, turn.PendingTurn>();
     const turnRanks = new NodeRanks();
     const subscribers = new Set<() => void>();
+    const clock = options.clock ?? systemClock;
+    const deferNotification = (run: () => void) => clock.setTimeout(run, 0);
     const c: StoreCore = {
       store: this,
       nodes,
@@ -139,7 +145,7 @@ export class Store {
       publisher: new Publisher({
         truth: nodes,
         policy: options.throttle,
-        clock: options.clock ?? systemClock,
+        clock,
         readGlobals: () => ({ rootIds: c.rootIds, focusedId: c.focusedId }),
         shown: {
           version: () => c.version,
@@ -166,15 +172,22 @@ export class Store {
             }
           }
         },
-        onPending: (payload) => this.events.emit('throttle.pending', payload),
+        onPending: (payload, dropped) => c.emitter.emitPending(payload, dropped),
         onPublished: (payload) => this.events.emit('throttle.published', payload),
         batchEvents: (enqueue) => holdDelivery(c, enqueue),
         afterTransaction: (publish) => {
           if (c.transaction) c.transaction.duePublication = publish;
           else publish();
         },
-        afterEvents: (notify) => notifyAfterDelivery(c, notify),
+        publicationFeedback: () => publicationFeedback(c),
+        runPublication: (responses, run) => withPublicationResponses(c, responses, run),
+        publicationStopped: () => publicationStopped(c),
+        afterEvents: (notify) => {
+          if (!deferStoppedNotification(c, notify, deferNotification))
+            notifyAfterDelivery(c, notify);
+        },
       }),
+      scheduledPublicationResponses: 0,
       locksSuspended: 0,
       turning,
       turnRanks,
@@ -496,12 +509,7 @@ export class Store {
   /** Run `fn` with every lock ignored. Used internally by `deserialize`'s
    *  in-place restore; a caller-side history restore should wrap itself the same way. */
   withLocksSuspended<T>(fn: SynchronousCallback<T>): T {
-    this.#c.locksSuspended += 1;
-    try {
-      return runSynchronous('withLocksSuspended', fn);
-    } finally {
-      this.#c.locksSuspended -= 1;
-    }
+    return withLocksSuspended(this.#c, fn);
   }
 
   /**
@@ -602,6 +610,9 @@ export class Store {
    * dwell, and stagger alike. Inside a transaction it takes effect at commit,
    * and from a listener its subscribers hear once the events being delivered
    * are out. Otherwise subscribers are notified before this returns.
+   *
+   * In the final sweep after a feedback limit, writes stay pending for the
+   * ordinary scheduler even if a subscriber calls this method.
    *
    * Use at a synchronization point where pending latency is unwanted — an
    * explicit user gesture that must feel immediate, or a test assertion.

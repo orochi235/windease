@@ -2752,6 +2752,154 @@ describe('publication boundaries', () => {
     },
   );
 
+  it('preserves the rollback error when a due publication hits the feedback limit', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10 } });
+    const id = nid('z');
+    store.registerNode(zone(id));
+    store.flushNow();
+    const off = store.events.on('node.metaChanged', () => {
+      store.setMeta(id, { n: Number(store.truth.getNode(id)?.meta?.n ?? 0) + 1 });
+    });
+    const stop = store.events.on('throttle.published', () => {
+      stop();
+      store.setMeta(id, { n: 1 });
+    });
+    store.patchActivity(id, { count: 1 });
+    const failure = new Error('validation failed');
+    expect(() =>
+      store.transact(() => {
+        clock.advance(10);
+        throw failure;
+      }),
+    ).toThrow(failure);
+    off();
+  });
+
+  it('notifies subscribers when a forced wave starts an event loop', () => {
+    const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.flushNow();
+    const observed = vi.fn();
+    store.subscribe(observed);
+    const off = store.events.on('node.metaChanged', ({ id }) => {
+      const other = id === a ? b : a;
+      store.setMeta(other, { n: Number(store.truth.getNode(other)?.meta?.n ?? 0) + 1 });
+    });
+    const stop = store.events.on('throttle.published', () => {
+      stop();
+      store.setMeta(b, { n: 1 });
+    });
+    store.patchActivity(a, { count: 1 });
+    expect(() => store.flushNow()).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    off();
+    expect(observed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])('reports the last nested publication with throttle=%s', (throttle) => {
+    const clock = new FakeClock();
+    const store = new Store(throttle ? { clock, throttle: { notifyMs: 10 } } : { clock });
+    const id = nid('z');
+    store.registerNode(zone(id));
+    store.flushNow();
+    let seen: unknown;
+    store.subscribe(() => {
+      seen = store.getNode(id)?.meta?.n;
+    });
+    let next = 0;
+    const off = store.subscribe(() => {
+      store.setMeta(id, { n: ++next });
+      store.flushNow();
+    });
+    expect(() => store.flushNow()).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    off();
+    expect(seen).toBe(32);
+    expect(next).toBe(33);
+    if (throttle) {
+      expect(store.getNode(id)?.meta?.n).toBe(32);
+      clock.advance(10);
+      expect(seen).toBe(33);
+    }
+  });
+
+  it('reannounces a pending episode discarded by the feedback cutoff', () => {
+    const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.flushNow();
+    const edges: string[] = [];
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === b) edges.push('pending');
+    });
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === b) edges.push('published');
+    });
+    let responses = 0;
+    const off = store.events.on('node.metaChanged', ({ id }) => {
+      if (id !== a) return;
+      if (++responses === 1001) store.setMeta(b, { n: 1 });
+      else store.setMeta(a, { n: responses });
+    });
+    expect(() => store.setMeta(a, { n: 0 })).toThrow(
+      expect.objectContaining({ code: 'event-loop' }),
+    );
+    off();
+    expect(edges).toEqual([]);
+    store.flushNow();
+    expect(edges).toEqual(['pending', 'published']);
+  });
+
+  it.each([false, true])('bounds publication microtasks with throttle=%s', (throttle) => {
+    const clock = new FakeClock();
+    const store = new Store(throttle ? { clock, throttle: {} } : { clock });
+    const id = nid('z');
+    store.registerNode(zone(id));
+    store.flushNow();
+    const scheduled: VoidFunction[] = [];
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((run) => {
+      scheduled.push(run);
+    });
+    let next = 0;
+    const off = store.subscribe(() => store.setMeta(id, { n: ++next }));
+    try {
+      store.setMeta(id, { n: 0 });
+      expect(() => {
+        for (let wave = 0; wave < 1010; wave++) scheduled.shift()?.();
+      }).toThrow(expect.objectContaining({ code: 'event-loop' }));
+      expect(scheduled).toEqual([]);
+      expect(next).toBe(1001);
+      off();
+      const timer = vi.fn();
+      clock.setTimeout(timer, 0);
+      clock.advance(0);
+      expect(timer).toHaveBeenCalledOnce();
+      expect(store.getNode(id)?.meta?.n).toBe(next);
+    } finally {
+      off();
+      queue.mockRestore();
+    }
+  });
+
+  it('lets a finite chain of publication microtasks settle', async () => {
+    const store = new Store();
+    const id = nid('z');
+    store.registerNode(zone(id));
+    store.flushNow();
+    let next = 0;
+    const off = store.subscribe(() => {
+      if (next < 300) store.setMeta(id, { n: ++next });
+    });
+    store.setMeta(id, { n: 0 });
+    for (let wave = 0; wave <= 300; wave++) await tick();
+    off();
+    expect(store.getNode(id)?.meta?.n).toBe(300);
+  });
+
   it('bounds synchronous publication feedback and recovers on the next flush', () => {
     const store = new Store();
     const id = nid('z');

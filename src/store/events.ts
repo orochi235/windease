@@ -314,7 +314,7 @@ export function emitAround<K extends keyof StoreEvents>(
   ...args: EventEmission<StoreEvents, K>
 ): void {
   if (!(events instanceof StoreEmitter)) throw new TypeError('Expected a Store event emitter');
-  events[EMIT_AROUND]<K>(inside, ...args);
+  events[EMIT_AROUND]<K>(inside, undefined, ...args);
 }
 
 /** Holds an event until its operation commits, without changing the emitter's public interface. */
@@ -339,11 +339,16 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
   }
 
   override emit<K extends keyof StoreEvents>(...args: EventEmission<StoreEvents, K>): void {
-    this[EMIT_AROUND]<K>(undefined, ...args);
+    this[EMIT_AROUND]<K>(undefined, undefined, ...args);
+  }
+
+  emitPending(payload: StoreEvents['throttle.pending'], dropped: () => void): void {
+    this[EMIT_AROUND]<'throttle.pending'>(undefined, dropped, 'throttle.pending', payload);
   }
 
   [EMIT_AROUND]<K extends keyof StoreEvents>(
     inside: (() => void) | undefined,
+    dropped: (() => void) | undefined,
     ...args: EventEmission<StoreEvents, K>
   ): void {
     const [name, payload] = args;
@@ -361,7 +366,7 @@ export class StoreEmitter extends TypedEmitter<StoreEvents> {
       settle?.();
     };
     if (c.transaction || !inside) {
-      afterCommit(c, name, send);
+      afterCommit(c, name, send, dropped);
       inside?.();
       return;
     }

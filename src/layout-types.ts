@@ -792,9 +792,10 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     },
   ): TState;
   /**
-   * Called by `ContainerHost` with the children that just arrived from another
-   * parent, synchronously at the end of the move so its writes join the move's
-   * undo step. Returns the next state. Runs only while a host is attached.
+   * Called by `ContainerHost` when children arrive from another parent or
+   * join the shown stack from another page of the same parent. Runs
+   * synchronously at the end of the move while a host is attached, so its
+   * writes join the move's undo step. Returns the next state.
    * A drag also runs it while trying a drop during hover; those writes are
    * taken back, so keep it free of effects outside the store.
    */

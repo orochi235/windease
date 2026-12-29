@@ -8,6 +8,22 @@ section below.
 
 ## Unreleased
 
+- Land a tab on the shown page when stacking it onto a tab in the same paged container.
+
+- Roll back a split or new stack when a layout hook moves or replaces a pane before the wrap completes.
+
+- Refresh drag admission when a circular dependency leads to a stale input.
+
+- Bound subscriber feedback across publication microtasks and yield to a clock timer for writes from the final sweep.
+
+- Enforce locks in event listeners and publication subscribers across stores while a lock suspension is open.
+
+- Reannounce still-pending throttle episodes whose pending event was discarded at the feedback cutoff.
+
+- Deliver a final subscriber notification when publication feedback reaches its limit. A flush requested during that sweep leaves writes scheduled.
+
+- Preserve transaction errors when a due publication also fails during rollback.
+
 - The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
 
 - Desktop preset minimize glyphs align with the clickable controls when resize handles are enabled.

@@ -202,6 +202,32 @@ describe('drop targets inside stack branches', () => {
     },
   );
 
+  it('previews and commits a tab drop after turning to another assigned page', () => {
+    const store = tabStore(new Store(), 'page', { mode: 'assigned', pages: 2 });
+    store.patchPlacement(tabB, { page: 1 });
+    const pager = pageStrategy(stackStrategy);
+    const host = new ContainerHost(store, parent, new Map([['page', pager as never]]));
+    host.setViewport({ w: 400, h: 300 });
+    const engine = engineWith(store, {
+      getStrategy: (name) => (name === 'page' ? (pager as never) : undefined),
+    });
+    engine.addDropTarget(parent, target({ kind: 'stack', ontoId: tabB }));
+    try {
+      host.layout();
+      engine.tryBegin(tabA);
+      host.command({ type: 'page', to: 1 });
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      expect(engine.previewOutcome?.reader.getPlacement(tabA).page).toBe(1);
+      expect(store.truth.getPlacement(tabA).page).toBeUndefined();
+      engine.drop();
+      expect(store.truth.getPlacement(tabA).page).toBe(1);
+      expect(store.truth.getParent(tabA)?.id).toBe(parent);
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('offers the active tab when an empty zoom target is collapsed', () => {
     const store = tabStore(
       new Store({ collapsePolicy: ({ id }) => (id === tabA ? { extent: 0 } : undefined) }),

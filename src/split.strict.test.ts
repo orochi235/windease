@@ -2545,7 +2545,11 @@ it.each(['split', 'splitInto'] as const)(
         s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
       else s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end', strict });
     });
-    expect(error).toMatchObject({ code: 'no-space', unit: 'panes' });
+    expect(error).toMatchObject(
+      operation === 'split'
+        ? { code: 'no-space', unit: 'panes' }
+        : { code: 'wrap-target-moved', context: { sourceId: 'a', ontoId: 'b', wrapperId: 'g' } },
+    );
     expect(order(s, id('z'))).toEqual(['a', 'b']);
     expect(s.truth.getNode(id('g'))).toBeUndefined();
     host.destroy();

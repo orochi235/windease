@@ -7,6 +7,7 @@ import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.j
 import { trace } from '../trace.js';
 import { coreOf, type StoreCore, type SynchronousCallback } from './core.js';
 import type { StoreEvents } from './events.js';
+import { withLocksEnforced } from './locks.js';
 import type { Store } from './store.js';
 
 /** The `transaction.begin` / `transaction.end` pair a composite operation emits. */
@@ -22,6 +23,7 @@ type DeliveryName = keyof StoreEvents | typeof MACHINE;
 interface Delivery {
   readonly name: DeliveryName;
   readonly run: () => void;
+  readonly dropped?: (() => void) | undefined;
   /** How many listener responses led to this one, known once it commits. */
   responses: number;
 }
@@ -78,7 +80,13 @@ const NAMED_IN_LOOP_ERROR = 6;
 const NOTIFICATION_LIMIT = 32;
 const notifications = new WeakMap<
   StoreCore,
-  { depth: number; responses: number; error?: InvariantViolationError }
+  {
+    depth: number;
+    responses: number;
+    error?: InvariantViolationError;
+    owed?: (() => void) | undefined;
+    stopped?: boolean;
+  }
 >();
 const nothing = () => {};
 
@@ -115,9 +123,14 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     c.journal.clear();
     c.transaction = null;
     if (tx.queue.length > 0 && !c.trial) c.changes.undone();
-    if (tx.duePublication && c.trial) queueMicrotask(tx.duePublication);
-    else tx.duePublication?.();
-    settle(tx, false);
+    try {
+      if (tx.duePublication && c.trial) queueMicrotask(tx.duePublication);
+      else tx.duePublication?.();
+    } catch (publicationError) {
+      trace('store', 'publication after rollback threw', publicationError);
+    } finally {
+      settle(tx, false);
+    }
     throw error;
   }
   if (!c.trial && c.version !== version) c.changes.committed(c.journal, c.nodes);
@@ -245,7 +258,7 @@ function commit(c: StoreCore, tx: Transaction): void {
   holdDelivery(c, (session) => {
     const responses = session.current
       ? session.current.responses + 1
-      : (notifications.get(c)?.responses ?? 0);
+      : (notifications.get(c)?.responses ?? c.scheduledPublicationResponses);
     for (const queued of tx.queue) queued.responses = responses;
     const { pair } = tx;
     // Within a pair already open, a listener's change shares its undo step.
@@ -284,19 +297,33 @@ function tell(c: StoreCore, tx: Transaction): void {
   c.publisher.commitChanges(changes, tx.links ?? [], tx.globals);
 }
 
-function queue(c: StoreCore, session: DeliverySession, name: DeliveryName, run: () => void): void {
+function queue(
+  c: StoreCore,
+  session: DeliverySession,
+  name: DeliveryName,
+  run: () => void,
+  dropped: (() => void) | undefined,
+): void {
   const { current } = session;
   session.queue.push({
     name,
     run,
-    responses: current ? current.responses + 1 : (notifications.get(c)?.responses ?? 0),
+    dropped,
+    responses: current
+      ? current.responses + 1
+      : (notifications.get(c)?.responses ?? c.scheduledPublicationResponses),
   });
 }
 
 /** Queue a delivery for commit, or make it now when nothing is open. */
-export function afterCommit(c: StoreCore, name: DeliveryName, run: () => void): void {
-  if (c.transaction) c.transaction.queue.push({ name, run, responses: 0 });
-  else holdDelivery(c, (session) => queue(c, session, name, run));
+export function afterCommit(
+  c: StoreCore,
+  name: DeliveryName,
+  run: () => void,
+  dropped?: () => void,
+): void {
+  if (c.transaction) c.transaction.queue.push({ name, run, dropped, responses: 0 });
+  else holdDelivery(c, (session) => queue(c, session, name, run, dropped));
 }
 
 /** Run `fn` with every event it emits held, then deliver them in order. */
@@ -315,22 +342,15 @@ export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => voi
   };
   c.delivery = session;
   let error: InvariantViolationError | undefined;
-  // A listener is not inside the callback whose locks were suspended.
-  const { locksSuspended } = c;
   try {
-    try {
-      fn(session);
-      c.locksSuspended = 0;
-      error = deliver(c, session);
-    } finally {
-      c.delivery = null;
-    }
-    const notification = notifications.get(c);
-    if (error && notification) notification.error ??= error;
-    if (session.notify) notifyAfterDelivery(c, session.notify, session.current?.responses);
+    fn(session);
+    error = withLocksEnforced(deliver, c, session);
   } finally {
-    c.locksSuspended = locksSuspended;
+    c.delivery = null;
   }
+  const notification = notifications.get(c);
+  if (error && notification) notification.error ??= error;
+  if (session.notify) notifyAfterDelivery(c, session.notify, session.current?.responses, error);
   if (error && !notifications.has(c)) throw error;
 }
 
@@ -367,12 +387,17 @@ function closePair(c: StoreCore, session: DeliverySession): void {
 
 /** Drop what is queued unheard. What committed stands. */
 function abandon(c: StoreCore, session: DeliverySession): void {
-  session.queue.length = session.at;
+  dropUnheard(session);
   // A history listener still needs its pair closed, or it would never record again.
   if (session.began) closePair(c, session);
-  session.queue.length = 0;
+  dropUnheard(session);
   session.pair = null;
   c.changes.undone();
+}
+
+function dropUnheard(session: DeliverySession): void {
+  for (let at = session.at; at < session.queue.length; at++) session.queue[at]?.dropped?.();
+  session.queue.length = session.at;
 }
 
 /** Stop a loop of listeners. */
@@ -394,37 +419,90 @@ function abandonLoop(
 }
 
 /** Tell subscribers, after any events still being delivered. */
-export function notifyAfterDelivery(c: StoreCore, notify: () => void, responses = 0): void {
+export function notifyAfterDelivery(
+  c: StoreCore,
+  notify: () => void,
+  responses = 0,
+  deliveryError?: InvariantViolationError,
+): void {
   if (c.delivery) {
     c.delivery.notify = notify;
     return;
   }
   const parent = notifications.get(c);
   const chain = parent ?? { depth: 0, responses: 0 };
-  if (chain.error) return;
   const previousResponses = chain.responses;
-  chain.responses = Math.max(responses, previousResponses) + 1;
+  chain.responses =
+    Math.max(responses, parent ? previousResponses : c.scheduledPublicationResponses) + 1;
+  if (deliveryError) chain.error ??= deliveryError;
   if (chain.depth >= NOTIFICATION_LIMIT || chain.responses > RESPONSE_LIMIT) {
-    chain.error = new InvariantViolationError(
+    chain.error ??= new InvariantViolationError(
       'event-loop',
-      'listeners kept answering each other through synchronous publication',
+      'listeners kept answering each other through publication',
       {},
     );
+  }
+  if (chain.error) chain.owed = notify;
+  if (parent && chain.error) {
+    chain.responses = previousResponses;
     return;
   }
   if (!parent) notifications.set(c, chain);
   chain.depth++;
-  const { locksSuspended } = c;
-  c.locksSuspended = 0;
   try {
-    notify();
+    if (!chain.error) withLocksEnforced(notify, undefined, undefined);
+    if (!parent && chain.owed) {
+      chain.stopped = true;
+      chain.responses = 0;
+      const final = chain.owed;
+      chain.owed = undefined;
+      withLocksEnforced(final, undefined, undefined);
+    }
   } finally {
     chain.depth--;
     chain.responses = previousResponses;
     if (!parent) notifications.delete(c);
-    c.locksSuspended = locksSuspended;
   }
   if (!parent && chain.error) throw chain.error;
+}
+
+/** Infinity requests a clock turn after a stopped chain's final sweep. */
+export function publicationFeedback(c: StoreCore): number {
+  const chain = notifications.get(c);
+  if (chain?.stopped) return Infinity;
+  const inherited = chain?.responses ?? c.scheduledPublicationResponses;
+  return inherited ? Math.max(inherited, c.delivery?.current?.responses ?? 0) : 0;
+}
+
+export function withPublicationResponses(c: StoreCore, responses: number, run: () => void): void {
+  const outer = c.scheduledPublicationResponses;
+  c.scheduledPublicationResponses = responses;
+  try {
+    run();
+  } finally {
+    c.scheduledPublicationResponses = outer;
+  }
+}
+
+/** A stopped notification chain leaves further writes to the scheduler. */
+export function publicationStopped(c: StoreCore): boolean {
+  return notifications.get(c)?.error !== undefined;
+}
+
+/** A reset in the final sweep resyncs immediately and reports it in a later turn. */
+export function deferStoppedNotification(
+  c: StoreCore,
+  notify: () => void,
+  defer: (run: () => void) => void,
+): boolean {
+  const chain = notifications.get(c);
+  if (!chain?.stopped) return false;
+  if (!chain.owed)
+    defer(() => {
+      if (chain.owed) notifyAfterDelivery(c, chain.owed);
+    });
+  chain.owed = notify;
+  return true;
 }
 
 export interface DirtyOptions {

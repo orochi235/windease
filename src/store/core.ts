@@ -55,6 +55,7 @@ export interface StoreCore {
   readonly coalescing: Map<NodeId, 'dissolving' | 'slot'>;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;
+  scheduledPublicationResponses: number;
   locksSuspended: number;
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
    *  snapshotted, because a half-finished turn is not state worth restoring. */

@@ -1,4 +1,5 @@
 import { CycleError, InvariantViolationError } from '../../errors.js';
+import { effectiveStack } from '../../focus/arrangement.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
@@ -87,8 +88,14 @@ function moveOne(
     reorderInParent(c, id, index, { ...opts, force: true });
     opts?.[APPLY_DOCK_METADATA]?.(id);
     opts?.[PLACE_ARRIVAL]?.(id);
-    if (opts?.[STACK_ARRIVAL] === true && keepsSelection()) {
-      showArrival(c, newParentId, id, 'moved', true);
+    if (opts?.[STACK_ARRIVAL] === true && isStillIn(c, node, newParentId)) {
+      const parent = c.nodes.get(newParentId);
+      const child = c.nodes.get(id);
+      const stack = parent && effectiveStack(c.store.truth, parent);
+      if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id]);
+      if (keepsSelection() && isStillIn(c, node, newParentId)) {
+        showArrival(c, newParentId, id, 'moved', true);
+      }
     }
     return;
   }

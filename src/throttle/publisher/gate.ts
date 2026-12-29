@@ -8,7 +8,9 @@ import type { DirtyEntry, PublisherState } from './state.js';
 export function emitPending(s: PublisherState, entry: DirtyEntry): void {
   if (entry.pendingAnnounced) return;
   entry.pendingAnnounced = true;
-  s.onPending?.({ id: entry.id, since: entry.since });
+  s.onPending?.({ id: entry.id, since: entry.since }, () => {
+    entry.pendingAnnounced = false;
+  });
 }
 
 /**

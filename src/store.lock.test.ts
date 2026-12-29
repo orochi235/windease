@@ -121,6 +121,30 @@ describe('Store — setLock / getLock', () => {
     expect(s.getNode(p)?.lifecycle.state).toBe('visible');
   });
 
+  it('enforces locks across stores during events and publication', () => {
+    const { s, p } = seeded();
+    const { s: other, p: mirrored } = seeded();
+    s.showNode(p);
+    s.setLock(p, { hide: true });
+    other.flushNow();
+    const locks: boolean[] = [];
+    const mirror = () => {
+      locks.push(s.isLocked(p, 'hide'));
+      if (s.isLocked(p, 'hide')) expect(() => s.hideNode(p)).toThrow(LockedError);
+    };
+    const offEvent = other.events.on('node.metaChanged', mirror);
+    const offSubscriber = other.subscribe(mirror);
+    s.withLocksSuspended(() => {
+      other.setMeta(mirrored, { changed: true });
+      other.flushNow();
+      expect(s.isLocked(p, 'hide')).toBe(false);
+    });
+    offEvent();
+    offSubscriber();
+    expect(locks).toEqual([true, true]);
+    expect(s.isLocked(p, 'hide')).toBe(true);
+  });
+
   it('returns an empty set for a nonexistent node instead of throwing', () => {
     const { s } = seeded();
     expect(s.getLock(asNodeId('does-not-exist'))).toEqual({});
