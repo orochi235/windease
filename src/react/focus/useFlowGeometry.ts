@@ -25,18 +25,19 @@ function flowPaneElements(
   store: Store,
   nodeId: NodeId,
   container: Element,
-  boundaries?: Set<Node>,
+  observation?: { boundaries: Set<Node>; candidates: Set<Element> },
 ) {
   const panes: { id: NodeId; element: Element }[] = [];
   walkPaneTree(container, (element) => {
     const id = element.getAttribute('data-node') as NodeId | null;
     if (id === null) return element.hasAttribute('data-node-container-root');
-    if (
+    if (observation) observation.candidates.add(element);
+    else if (
       store.published.getNode(id)?.membership?.parentId === nodeId &&
       isRenderedFor(store, element)
     ) panes.push({ id, element });
     return true;
-  }, boundaries);
+  }, observation?.boundaries);
   return panes;
 }
 
@@ -215,9 +216,8 @@ export function useFlowGeometry(
           ancestors.clear();
           for (const ancestor of nextAncestors) ancestors.add(ancestor);
         }
-        const children = new Set(
-          flowPaneElements(store, nodeId, el, nextShadows).map(({ element }) => element),
-        );
+        const children = new Set<Element>();
+        flowPaneElements(store, nodeId, el, { boundaries: nextShadows, candidates: children });
         if (ro) {
           for (const child of observed) if (!children.has(child)) ro.unobserve(child);
           for (const child of children) if (!observed.has(child)) ro.observe(child);

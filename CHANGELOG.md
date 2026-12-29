@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Flow panes registered after their DOM markers mount are measured again when they resize.
+
 - Geometry subscribers are notified when a flow renderer withdraws its last pane exclusion, even with no rectangles to withdraw.
 
 - Placed geometry tracks the visibility of pane shells rendered inside an open shadow tree.
