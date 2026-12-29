@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- External stack tab strips honor hidden slots when projecting the active tab.
+
 - Clearing and restoring a drop policy preserves its view’s keyboard move priority.
 
 - Aligned spanning grid panes contribute insertion seams on all the tracks they occupy.

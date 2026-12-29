@@ -349,6 +349,29 @@ describe('useStack', () => {
     ]);
   });
 
+  it('selects the same tab as the host when the strategy uses hidden slots', () => {
+    const store = seeded();
+    store.registerNode(createNode({ kind: 'panel', id: id('c'), parentId: id('s1') }));
+    store.showNode(id('c'));
+    store.hideNode(id('b'));
+    const strategy = {
+      ...stackStrategy,
+      layout: (input: Parameters<typeof stackStrategy.layout>[0]) =>
+        stackStrategy.layout({
+          ...input,
+          options: { ...input.options, activeId: input.items[input.hidden?.[0]?.before ?? 0]?.id },
+        }),
+    };
+    const host = new ContainerHost(store, id('s1'), new Map([['stack', strategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    try {
+      expect(host.layout().placements.has(id('c'))).toBe(true);
+      expect(mount(store).current?.activeId).toBe(id('c'));
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('follows the host of a stack it draws outside of', async () => {
     const store = seeded();
     const seen = mount(store);
