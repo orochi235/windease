@@ -1,0 +1,184 @@
+{
+ "run": 511,
+ "areas": [
+  {
+   "area": "layout.strip_2",
+   "ledgerCommit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
+     "defects": [
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/limits.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/limits.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/limits.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/limits.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/limits.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/row.ts",
+        "src/layout/strip/placed.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/placed.ts",
+        "src/layout/strip/step.ts",
+        "src/layout/strip/row.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/reach.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/reach.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/reach.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] Collapsed-only strips lose their minimum (scour) | fixed ef84ad92",
+       "sha": "ef84ad92"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] Zero-width collapsed panes add phantom gaps (scour) | fixed a6f2b0d2",
+       "sha": "a6f2b0d2"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] Nested strip limits ignore caps below floors (scour) | fixed a6f2b0d2",
+       "sha": "a6f2b0d2"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] Shaped panes cap the entire strip’s cross axis (scour) | fixed a6f2b0d2",
+       "sha": "a6f2b0d2"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] Negative gaps understate nested strip limits (scour) | fixed 72c9bbe4",
+       "sha": "72c9bbe4"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] End justification pushes overlapping panes outside the strip (scour) | fixed 72c9bbe4",
+       "sha": "72c9bbe4"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] Step rounding resizes locked panes (scour) | fixed 0f48ccf8",
+       "sha": "0f48ccf8"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] Centered seam values disagree with their endpoints (scour) | fixed 21fa2ffa",
+       "sha": "21fa2ffa"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] A neighbor’s cap can arm a stepped bury above the pane’s floor (scour) | fixed 10c0f47d",
+       "sha": "10c0f47d"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] A capped locked fill blocks valid seam travel (scour). Is up to 41 extra probes per rejected endpoint attempt acceptable? | fixed ea230dba",
+       "sha": "ea230dba"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] Collapsed rails hide unsized siblings from headless focus (scour) | fixed 713aae0d",
+       "sha": "713aae0d"
+      }
+     ],
+     "commits": 10,
+     "branch": "scour511-layout.strip_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "testFiles": {
+       "failed": 0,
+       "passed": 267,
+       "total": 267
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 2.2416752,
+     "minutes": 29.60825
+    }
+   ]
+  }
+ ],
+ "commit": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
+ "on": "main",
+ "started": "2026-12-29T05:11:20.417Z"
+}
