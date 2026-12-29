@@ -1,0 +1,310 @@
+{
+ "run": 536,
+ "areas": [
+  {
+   "area": "core.part1_3",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+     "defects": [
+      {
+       "id": "D281",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D276",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D282",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D285",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D280",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D278",
+       "recurrent": true,
+       "files": [
+        "src/container-host/state.ts",
+        "src/run-strategy.ts",
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D284",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D287",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D283",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D279",
+       "recurrent": true,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/layout/strip/shape.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D281",
+       "verdict": "fixed",
+       "line": "[D281] Snapshot aliasing changes (scour) | fixed cb322186",
+       "sha": "cb322186"
+      },
+      {
+       "id": "D276",
+       "verdict": "fixed",
+       "line": "[D276] Typed-array view offsets and backing buffers (scour) | fixed cb322186",
+       "sha": "cb322186"
+      },
+      {
+       "id": "D282",
+       "verdict": "fixed",
+       "line": "[D282] Regular expression matching position (scour) | fixed cb322186",
+       "sha": "cb322186"
+      },
+      {
+       "id": "D285",
+       "verdict": "fixed",
+       "line": "[D285] Unchanged Error snapshots preserve redo (scour) | fixed cb322186",
+       "sha": "cb322186"
+      },
+      {
+       "id": "D280",
+       "verdict": "fixed",
+       "line": "[D280] Snapshot Map key identity (scour) | fixed cb322186",
+       "sha": "cb322186"
+      },
+      {
+       "id": "D278",
+       "verdict": "fixed",
+       "line": "[D278] Outer strip uses its own strategy (scour) | fixed 2f7bd649",
+       "sha": "2f7bd649"
+      },
+      {
+       "id": "D284",
+       "verdict": "fixed",
+       "line": "[D284] Nested capacity applies per host filter (scour) | fixed 2f7bd649",
+       "sha": "2f7bd649"
+      },
+      {
+       "id": "D287",
+       "verdict": "fixed",
+       "line": "[D287] Headless lock checks use headless membership (scour) | fixed 2f7bd649",
+       "sha": "2f7bd649"
+      },
+      {
+       "id": "D283",
+       "verdict": "fixed",
+       "line": "[D283] Nested overflow uses each host’s viewport (scour) | fixed 2f7bd649",
+       "sha": "2f7bd649"
+      },
+      {
+       "id": "D279",
+       "verdict": "fixed",
+       "line": "[D279] Axis coupling can reveal a locked pane (scour) | fixed b81c4b43. Can the lock walk reuse upright-box measurements? It adds a collapse read and, for content-sized boxes, a natural-size lookup.",
+       "sha": "b81c4b43"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour536-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 255,
+       "total": 255
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.9570642777777777,
+     "minutes": 8.805018518518517
+    }
+   ]
+  },
+  {
+   "area": "core.part1_4",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+     "defects": [
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/move.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/move.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Keyboard admission uses the live drag (scour) | fixed 07d9a857",
+       "sha": "07d9a857"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Keyboard navigation honors an explicit drag (scour) | fixed 07d9a857",
+       "sha": "07d9a857"
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] Reorder plans report the settled slot (scour) | fixed e6bed38a",
+       "sha": "e6bed38a"
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] Redirected plans report the settled parent (scour) | fixed e6bed38a",
+       "sha": "e6bed38a"
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Stale moves reject same-slot redirects (scour) | fixed e6bed38a",
+       "sha": "e6bed38a"
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] Keyboard insertion docks floated tabs (scour) | fixed 545d9eab",
+       "sha": "545d9eab"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Registry hooks that require state need a seed (scour) | fixed 8a1b92c3",
+       "sha": "8a1b92c3"
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] Typed rename hooks can explicitly reset state (scour) | fixed dde89668",
+       "sha": "dde89668"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour536-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 255,
+       "total": 255
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.7656514222222222,
+     "minutes": 7.0440148148148145
+    }
+   ]
+  }
+ ],
+ "commit": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T16:52:21.718Z"
+}

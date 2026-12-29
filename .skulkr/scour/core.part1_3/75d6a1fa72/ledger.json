@@ -71,6 +71,66 @@
    "at": "2026-12-26T05:26:53.552Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5232044,
+   "minutes": 2.0425333333333335,
+   "at": "2026-12-29T06:37:42.231Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4870817,
+   "minutes": 1.9277333333333333,
+   "at": "2026-12-29T06:39:43.264Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5243434,
+   "minutes": 1.9218833333333334,
+   "at": "2026-12-29T06:41:42.946Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5130588,
+   "minutes": 2.280066666666667,
+   "at": "2026-12-29T06:44:08.524Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5410084,
+   "minutes": 2.108433333333333,
+   "at": "2026-12-29T06:46:21.927Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
   }
  ],
  "defects": [
@@ -184,6 +244,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D28"
    }
   },
   {
@@ -254,6 +318,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D29"
    }
   },
   {
@@ -277,6 +345,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D30"
    }
   },
   {
@@ -307,6 +379,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D31"
    }
   },
   {
@@ -335,6 +411,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D32"
    }
   },
   {
@@ -402,6 +482,10 @@
     "sightings": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D33"
    }
   },
   {
@@ -446,6 +530,10 @@
     "sightings": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D34"
    }
   },
   {
@@ -473,6 +561,10 @@
      11,
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D35"
    }
   },
   {
@@ -496,6 +588,10 @@
     "sightings": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D36"
    }
   },
   {
@@ -516,6 +612,10 @@
     "sightings": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D37"
    }
   },
   {
@@ -593,6 +693,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D38"
    }
   },
   {
@@ -616,6 +720,10 @@
     "sightings": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D39"
    }
   },
   {
@@ -702,6 +810,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D40"
    }
   },
   {
@@ -725,6 +837,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D41"
    }
   },
   {
@@ -745,6 +861,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D42"
    }
   },
   {
@@ -792,6 +912,10 @@
     "sightings": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D43"
    }
   },
   {
@@ -819,6 +943,10 @@
      16,
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D44"
    }
   },
   {
@@ -844,6 +972,10 @@
      16,
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D45"
    }
   },
   {
@@ -870,6 +1002,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D46"
    }
   },
   {
@@ -933,6 +1069,10 @@
     "sightings": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D47"
    }
   },
   {
@@ -960,6 +1100,10 @@
     "sightings": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D48"
    }
   },
   {
@@ -983,6 +1127,10 @@
     "sightings": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D49"
    }
   },
   {
@@ -1012,6 +1160,10 @@
     "sightings": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D50"
    }
   },
   {
@@ -1041,6 +1193,10 @@
      20,
      21
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D51"
    }
   },
   {
@@ -1061,6 +1217,10 @@
     "sightings": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D52"
    }
   },
   {
@@ -1085,6 +1245,10 @@
      20,
      21
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D53"
    }
   },
   {
@@ -1105,6 +1269,10 @@
     "sightings": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D54"
    }
   },
   {
@@ -1149,6 +1317,10 @@
      22,
      23
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D55"
    }
   },
   {
@@ -1169,6 +1341,10 @@
     "sightings": [
      22
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D56"
    }
   },
   {
@@ -1195,6 +1371,10 @@
     "sightings": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D57"
    }
   },
   {
@@ -1223,6 +1403,10 @@
     "sightings": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D58"
    }
   },
   {
@@ -1248,6 +1432,10 @@
      26,
      27
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D59"
    }
   },
   {
@@ -1272,6 +1460,10 @@
      24,
      26
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D60"
    }
   },
   {
@@ -1292,6 +1484,10 @@
     "sightings": [
      24
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D61"
    }
   },
   {
@@ -1315,6 +1511,10 @@
     "sightings": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D62"
    }
   },
   {
@@ -1338,6 +1538,10 @@
     "sightings": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D63"
    }
   },
   {
@@ -1362,6 +1566,10 @@
     "sightings": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D64"
    }
   },
   {
@@ -1382,6 +1590,10 @@
     "sightings": [
      27
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D65"
    }
   },
   {
@@ -1402,6 +1614,10 @@
     "sightings": [
      28
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D66"
    }
   },
   {
@@ -1422,6 +1638,10 @@
     "sightings": [
      28
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D67"
    }
   },
   {
@@ -1442,6 +1662,10 @@
     "sightings": [
      28
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D68"
    }
   },
   {
@@ -1498,6 +1722,10 @@
      32,
      33
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D69"
    }
   },
   {
@@ -1518,6 +1746,10 @@
     "sightings": [
      29
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D70"
    }
   },
   {
@@ -1544,6 +1776,10 @@
      30,
      32
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D71"
    }
   },
   {
@@ -1570,6 +1806,10 @@
      31,
      33
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D72"
    }
   },
   {
@@ -1590,6 +1830,10 @@
     "sightings": [
      30
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D73"
    }
   },
   {
@@ -1613,6 +1857,10 @@
     "sightings": [
      30
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D74"
    }
   },
   {
@@ -1638,6 +1886,10 @@
     "sightings": [
      30
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D75"
    }
   },
   {
@@ -1661,6 +1913,10 @@
     "sightings": [
      31
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D76"
    }
   },
   {
@@ -1682,6 +1938,10 @@
     "sightings": [
      31
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D77"
    }
   },
   {
@@ -1749,6 +2009,10 @@
     "sightings": [
      33
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D78"
    }
   },
   {
@@ -1774,6 +2038,10 @@
      35,
      37
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D79"
    }
   },
   {
@@ -1797,6 +2065,10 @@
      37,
      38
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D80"
    }
   },
   {
@@ -1824,6 +2096,10 @@
      37,
      38
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D81"
    }
   },
   {
@@ -1851,6 +2127,10 @@
      36,
      38
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D82"
    }
   },
   {
@@ -1874,6 +2154,10 @@
      37,
      38
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D83"
    }
   },
   {
@@ -1895,6 +2179,10 @@
     "sightings": [
      35
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D84"
    }
   },
   {
@@ -1921,6 +2209,10 @@
      35,
      36
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D85"
    }
   },
   {
@@ -1961,6 +2253,10 @@
     "sightings": [
      36
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D86"
    }
   },
   {
@@ -1985,6 +2281,10 @@
     "sightings": [
      36
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D87"
    }
   },
   {
@@ -2005,6 +2305,10 @@
     "sightings": [
      37
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D88"
    }
   },
   {
@@ -2047,6 +2351,10 @@
     "sightings": [
      39
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D89"
    }
   },
   {
@@ -2069,6 +2377,10 @@
      39,
      42
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D90"
    }
   },
   {
@@ -2093,6 +2405,10 @@
      39,
      41
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D91"
    }
   },
   {
@@ -2117,6 +2433,10 @@
      44,
      45
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D92"
    }
   },
   {
@@ -2145,6 +2465,10 @@
      44,
      45
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D93"
    }
   },
   {
@@ -2170,6 +2494,10 @@
      43,
      45
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D94"
    }
   },
   {
@@ -2192,6 +2520,10 @@
      42,
      44
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D95"
    }
   },
   {
@@ -2213,6 +2545,10 @@
     "sightings": [
      41
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D96"
    }
   },
   {
@@ -2234,6 +2570,10 @@
      41,
      43
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D97"
    }
   },
   {
@@ -2254,6 +2594,10 @@
     "sightings": [
      41
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D98"
    }
   },
   {
@@ -2274,6 +2618,10 @@
     "sightings": [
      44
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D99"
    }
   },
   {
@@ -2295,6 +2643,10 @@
     "sightings": [
      45
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D100"
    }
   },
   {
@@ -2323,6 +2675,10 @@
      48,
      50
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D101"
    }
   },
   {
@@ -2343,6 +2699,10 @@
     "sightings": [
      46
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D102"
    }
   },
   {
@@ -2370,6 +2730,10 @@
      48,
      49
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D103"
    }
   },
   {
@@ -2396,6 +2760,10 @@
      48,
      49
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D104"
    }
   },
   {
@@ -2422,6 +2790,10 @@
      48,
      50
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D105"
    }
   },
   {
@@ -2446,6 +2818,10 @@
     "sightings": [
      46
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D106"
    }
   },
   {
@@ -2497,6 +2873,10 @@
     "sightings": [
      47
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D107"
    }
   },
   {
@@ -2521,6 +2901,10 @@
      47,
      49
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D108"
    }
   },
   {
@@ -2541,6 +2925,10 @@
     "sightings": [
      48
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D109"
    }
   },
   {
@@ -2564,6 +2952,10 @@
     "sightings": [
      49
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D110"
    }
   },
   {
@@ -2584,6 +2976,10 @@
     "sightings": [
      50
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D111"
    }
   },
   {
@@ -2609,6 +3005,10 @@
     "sightings": [
      50
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D112"
    }
   },
   {
@@ -2657,6 +3057,10 @@
     "sightings": [
      51
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D113"
    }
   },
   {
@@ -2678,6 +3082,10 @@
      51,
      52
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D114"
    }
   },
   {
@@ -2702,6 +3110,10 @@
     "sightings": [
      51
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D115"
    }
   },
   {
@@ -2722,6 +3134,10 @@
     "sightings": [
      51
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D116"
    }
   },
   {
@@ -2745,6 +3161,10 @@
     "sightings": [
      52
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D117"
    }
   },
   {
@@ -2765,6 +3185,10 @@
     "sightings": [
      52
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D118"
    }
   },
   {
@@ -2793,6 +3217,10 @@
      56,
      57
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D119"
    }
   },
   {
@@ -2816,6 +3244,10 @@
     "sightings": [
      53
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D120"
    }
   },
   {
@@ -2849,7 +3281,11 @@
      56
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D121"
+   }
   },
   {
    "id": "D118",
@@ -2872,6 +3308,10 @@
     "sightings": [
      53
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D122"
    }
   },
   {
@@ -2896,6 +3336,10 @@
     "sightings": [
      53
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D123"
    }
   },
   {
@@ -2920,6 +3364,10 @@
     "sightings": [
      55
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D124"
    }
   },
   {
@@ -2943,6 +3391,10 @@
     "sightings": [
      58
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D125"
    }
   },
   {
@@ -2989,6 +3441,10 @@
     "sightings": [
      58
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D126"
    }
   },
   {
@@ -3282,6 +3738,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D95"
    }
   },
   {
@@ -3316,6 +3776,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D96"
    }
   },
   {
@@ -3348,6 +3812,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D97"
    }
   },
   {
@@ -3377,6 +3845,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D98"
    }
   },
   {
@@ -3407,6 +3879,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D99"
    }
   },
   {
@@ -3434,6 +3910,10 @@
       7
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D100"
    }
   },
   {
@@ -3461,6 +3941,10 @@
       7
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D101"
    }
   },
   {
@@ -3487,6 +3971,10 @@
       6
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D102"
    }
   },
   {
@@ -3513,6 +4001,10 @@
       7
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D103"
    }
   },
   {
@@ -3546,6 +4038,10 @@
       12
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D104"
    }
   },
   {
@@ -3582,6 +4078,10 @@
       12
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D105"
    }
   },
   {
@@ -3608,6 +4108,10 @@
       8
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D106"
    }
   },
   {
@@ -3634,6 +4138,10 @@
       10
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D107"
    }
   },
   {
@@ -3663,6 +4171,10 @@
       10
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D108"
    }
   },
   {
@@ -3689,6 +4201,10 @@
       12
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D109"
    }
   },
   {
@@ -3722,6 +4238,10 @@
       17
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D110"
    }
   },
   {
@@ -3755,6 +4275,10 @@
       16
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D111"
    }
   },
   {
@@ -3781,6 +4305,10 @@
       14
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D112"
    }
   },
   {
@@ -3808,6 +4336,10 @@
       17
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D113"
    }
   },
   {
@@ -3879,6 +4411,10 @@
       57
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D114"
    }
   },
   {
@@ -3908,6 +4444,10 @@
       16
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D115"
    }
   },
   {
@@ -3934,6 +4474,10 @@
       17
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D116"
    }
   },
   {
@@ -3964,6 +4508,10 @@
       21
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D117"
    }
   },
   {
@@ -3994,6 +4542,10 @@
       26
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D118"
    }
   },
   {
@@ -4023,6 +4575,10 @@
       25
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D119"
    }
   },
   {
@@ -4049,6 +4605,10 @@
       28
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D120"
    }
   },
   {
@@ -4078,6 +4638,10 @@
       32
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D121"
    }
   },
   {
@@ -4108,6 +4672,10 @@
       34
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D122"
    }
   },
   {
@@ -4134,6 +4702,10 @@
       38
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D123"
    }
   },
   {
@@ -4160,6 +4732,10 @@
       39
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D124"
    }
   },
   {
@@ -4186,6 +4762,10 @@
       40
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D125"
    }
   },
   {
@@ -4213,6 +4793,10 @@
       45
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D126"
    }
   },
   {
@@ -4245,6 +4829,10 @@
       46
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D127"
    }
   },
   {
@@ -4271,6 +4859,10 @@
       49
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D128"
    }
   },
   {
@@ -4297,6 +4889,10 @@
       50
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D129"
    }
   },
   {
@@ -4324,6 +4920,10 @@
       52
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D130"
    }
   },
   {
@@ -4355,6 +4955,10 @@
       57
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D131"
    }
   },
   {
@@ -4384,6 +4988,10 @@
       58
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D132"
    }
   },
   {
@@ -4409,6 +5017,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D133"
    }
   },
   {
@@ -4430,6 +5042,10 @@
      2,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D134"
    }
   },
   {
@@ -4452,6 +5068,10 @@
      2,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D135"
    }
   },
   {
@@ -4471,6 +5091,3800 @@
     "id": "D90",
     "sightings": [
      4
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D136"
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "The preview of a pane moving into another container drops that pane's sizing hints",
+   "where": "src/layout-node-adapter.ts:136 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Preview moving a pane with hints.preferredSize from another container onto a shelf with space. The adapter passes only the destination's children to withPreviewItem, which inserts a ghost with only an id. The shelf reports the pane unplaced and previews the old layout. After dropping, it places the pane using its carried preferred size and can reflow the rest of the shelf.",
+   "fix": [
+    "src/layout/preview-items.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "the adapter synthesizes an id-only item for a source already available in the store",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D28",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D4",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D12",
+      "sightings": [
+       2,
+       3,
+       4,
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "Layout sees the new parent config together with the old published children",
+   "where": "src/layout-node-adapter.ts:129 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "With a notify throttle, update a strip's axis from horizontal to vertical and hide a pane before the next publication. Calling the layout helper during that interval gives it the truth config and the still-visible published pane. The layout jumps to the new axis before the store publishes it and can render a combination the host never committed.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "layout combines truth config and published children",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D29",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D7",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D29",
+      "sightings": [
+       6,
+       7
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "A held hide can collapse a container around a child that still renders",
+   "where": "src/layout-node-adapter.ts:60 (childToLayoutItem)",
+   "severity": "medium",
+   "scenario": "Put one visible pane inside a nested container, enable collapse to zero, and hide the pane with a lifecycle dwell. The pane still reaches the nested container's layout from published records while the outer layout already sees the container as empty via truth. The pane loses its visible space before the configured hide dwell finishes.",
+   "fix": [
+    "src/collapse.ts"
+   ],
+   "size": "design",
+   "cause": "layout collapse consults truth even when visibility comes from published records",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D30",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D8",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D30",
+      "sightings": [
+       6
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "Previews of an incoming pane ignore the content measurements supplied for the dragged pane",
+   "where": "src/layout-node-adapter.ts:156 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A headless host measures a pane with hints.sizing.w set to content at 140 pixels, then supplies that measurement to runStrategyForContainer while previewing the pane in another strip. The synthesized insertItem has the sizing hints but no natural measurement, so the strip uses its fallback size. After landing, the same measurement map yields 140 pixels through childToLayoutItem.",
+   "size": "design",
+   "cause": "preview projection skips the measurement-aware child adapter",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/dnd/structuralDrop.ts",
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "late": [
+    10,
+    11
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D31",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D9",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D31",
+      "sightings": [
+       6,
+       7
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "A split preview keeps the target pane's size hints on the outer slot",
+   "where": "src/layout-node-adapter.ts:147 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Preview an incoming split onto a pane with minSize.w of 400 in a 600-pixel fill strip with one flexible sibling. The preview lays out the original pane in the outer strip and keeps its 400-pixel floor there. The committed split replaces that pane with a group which inherits placement but has no size hints. The outer strip can now give the group and sibling 300 pixels each, so the split and the sibling jump on release.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/layout-node-adapter.ts",
+    "src/layout/split-preview.ts"
+   ],
+   "size": "design",
+   "cause": "split preview uses the original pane as the prospective wrapper",
+   "confidence": "sure",
+   "late": [
+    25
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D32",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D10",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D32",
+      "sightings": [
+       6
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "A headless split preview can remove the dragged pane without showing the split",
+   "where": "src/layout-node-adapter.ts:144 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless caller passes a same-parent split preview to stripStrategy. The helper removes the source from items, then strip lays out the remaining panes and marks the result as a preview without splitting the target or placing the source. ContainerHost applies the extra split geometry after running this helper, so callers of the public helper alone receive an incomplete preview.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "design",
+   "cause": "the helper projects the source removal but leaves split geometry to its host caller",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D33",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D13",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D37",
+      "sightings": [
+       7
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "Splitting onto a pinned sibling previews the new group in the wrong slot",
+   "where": "src/layout-node-adapter.ts:161 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "In a four-pane strip ordered A, B, C, D, pin B to slot 1 and split A onto B. Preview filters out A and lays out the stand-in for B first. Commit's restoreWrappedSlot pins the wrapper to slot 1, so C takes the first slot and the pair occupies the second. The preview should show the same three slots as the committed arrangement.",
+   "size": "function",
+   "cause": "outer split projection removes the source without restoring the inherited pin",
+   "confidence": "sure",
+   "late": [
+    22
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D34",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D15",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D44",
+      "sightings": [
+       8
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "Split preview drops the dragged half's sticky positioning",
+   "where": "src/layout-node-adapter.ts:231 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Scroll a strip with a sticky target pane and preview splitting another pane onto it. The simulated wrapper is keyed by the target ID, so the parent layout reports a sticky inset for that ID. The adapter adds the source half's rectangle but leaves the sticky map keyed only by the target. The target half stays in the fixed band, and the dragged half and its layout-mode overlay can scroll away. Both halves should stay together in the wrapper's fixed slot.",
+   "fix": [
+    "src/react/dnd/useDropPreview.ts",
+    "src/layout-node-adapter.ts",
+    "src/react/Container.tsx"
+   ],
+   "size": "design",
+   "cause": "split results copy rectangles without projecting slot-level sticky geometry",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D35",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D16",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D45",
+      "sightings": [
+       8,
+       11,
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "A split preview leaves room for a source group that the drop will prune",
+   "where": "src/layout-node-adapter.ts:161 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A horizontal strip has two children, an unpinned auto-pruning group with one visible pane A, and pane B. Split A onto B in layout-preview mode. The adapter filters outer items by A's ID, so A's parent group remains in the outer preview and B's prospective group gets half the available width. On drop A leaves its group, the old group prunes, and B's new group takes the whole strip.",
+   "size": "design",
+   "cause": "split projection only removes a direct source and omits tree settlement",
+   "confidence": "sure",
+   "late": [
+    15
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D36",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D17",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D47",
+      "sightings": [
+       8
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "Splitting a sole child beside its own container previews that container at full size",
+   "where": "src/layout-node-adapter.ts:205 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Under collapse({ to: 24 }), a visible group B contains only A and has no auto-prune or auto-unsplit. Split A onto B along the wrapper's main axis. The inner preview projects B from the current store, where A still keeps B open, and allocates B a normal pane. After the drop B and A are siblings, B is empty and the wrapper's layout gives it 24px.",
+   "size": "design",
+   "cause": "inner split projection evaluates collapse against the pre-drop tree",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D37",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D18",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D48",
+      "sightings": [
+       8
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "A split preview over an unpinned grid pane can show the new group in a different cell from the one it gets on commit",
+   "where": "src/layout-node-adapter.ts:166 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Put an unpinned pane in an explicit grid cell away from its flow slot, then split it with a pane dragged from another container. The outer preview puts the prospective group at the onto pane's explicit cell. The committed split registers the group at the end, then reorders it to the old pane's slot, clearing the group's copied cell. The new group flows into a different cell despite the preview.",
+   "fix": [
+    "src/store/wrap.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "structural replacement clears the inherited grid cell",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D38",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D21",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D51",
+      "sightings": [
+       9,
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "A split preview over the selected stack tab shows a slot that the group can lose on commit",
+   "where": "src/layout-node-adapter.ts:166 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A stack's second tab is explicitly active and its host accepts split intents. The preview gives the prospective group the active tab's ID, so the stack draws both preview halves. The committed group has a new ID, and moving the active tab out invalidates the old selection. A default stack then displays its first tab, leaving the new group unplaced.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "split preview keeps identity that stack selection depends on",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D39",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D22",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D52",
+      "sightings": [
+       9
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "A split preview accepts a drop that also targets a grid cell, so it previews a split and a cell drop at once",
+   "where": "src/layout-node-adapter.ts:157 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless TypeScript host constructs a LayoutPreview with split and cell while converting a grid hover into a split. The outer preview removes the source to make room for a split group, then grid layout consumes cell and inserts the source as a separate grid item. The adapter replaces that item's rect with a split half, leaving other cells or overflow laid out around a child that will never occupy that grid cell. The type should prevent carrying both intents.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "design",
+   "cause": "competing drop intents share an optional-field bag",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D40",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D25",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D59",
+      "sightings": [
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "The final argument for a collapse drag has a different type from the one the docs describe",
+   "where": "src/layout-node-adapter.ts:150 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless caller follows the README instruction to pass its collapse drag as the last argument of runStrategyForContainer. That parameter is splitStrategy, so a CollapseDrag passed there fails to typecheck. The drag belongs in the preceding slot.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "positional documentation drift",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D41",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D26",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D60",
+      "sightings": [
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "A split preview keeps a zoom that the drop releases, so the preview differs from the committed layout",
+   "where": "src/layout-node-adapter.ts:161 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A strip has visible children A and B and zoom: A. Split an incoming pane onto A. The preview uses A's ID for the synthetic group and divides the full zoomed viewport between A and the source. The drop creates a group with a new ID, so zoom: A no longer matches a direct child and B regains its share of the viewport. The highlighted split and the resulting panes use different slot sizes.",
+   "size": "design",
+   "cause": "synthetic wrapper reuses the original child's ID",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D42",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D27",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D62",
+      "sightings": [
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "An auto-unsplit drop preview gives space to a survivor pane that the container cannot render",
+   "where": "src/layout-node-adapter.ts:188 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "In a strip, drag one pane out of a two-pane autoUnsplit group onto its grandparent. During the accepted insert preview the adapter lays out the remaining pane under its own id in the group's old slot. Container.tsx renders the current direct children plus a ghost for the dragged pane only. It has no direct-child entry for the survivor, and the existing group has lost its rect, so the survivor's slot goes blank until drop or cancel.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/react/Container.tsx"
+   ],
+   "size": "design",
+   "cause": "projected replacement identity absent from render entries",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D43",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D29",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D68",
+      "sightings": [
+       13
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "An auto-unsplit preview carries the survivor's old grid cell into the grandparent",
+   "where": "src/layout-node-adapter.ts:183 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "A grid nested in another grid has autoUnsplit enabled, an explicitly celled survivor, and a wrapper that flows in the outer grid. Split the other pane onto a sibling in the outer grid with layout previews enabled. The projection gives the survivor its cell from the inner grid, which can move it or displace another pane in the outer grid. The committed unsplit moves the survivor through the store, which clears its old cell before inheriting the wrapper placement.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "line",
+   "cause": "old parent-relative cell retained during projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D44",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D30",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D69",
+      "sightings": [
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "Drop previews remove the reveal handles of unrelated hidden panes",
+   "where": "src/layout-node-adapter.ts:288 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Hide a pane by dragging a neighbor seam in a strip configured with resizeMode 'neighbor' and overshoot 'hide'. Then drag a different pane over an accepted insertion seam in that strip. The hidden pane still belongs to the strip, but its reveal handle disappears until the preview ends. The strip can place the handle at the hidden pane's projected slot if the adapter supplies its hidden item and recomputes before against the projected order.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "hidden children omitted from all projected layouts",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D45",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D31",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D70",
+      "sightings": [
+       13,
+       16,
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "An insert preview into a stack ignores the stack's show-dropped policy",
+   "where": "src/layout-node-adapter.ts:289 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Move a pane from another container toward a stack configured with show 'dropped' and an existing activeId, using a body target that accepts insert drops. The projected items include the arrival, but layout receives the old activeId and withholds the arrival from placements. The same drop calls showArrival after the move, making the incoming pane active. The live layout should place the pane the drop will show.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "prospective items paired with unprojected active tab",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D46",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D32",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D71",
+      "sightings": [
+       13,
+       14,
+       15,
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "An insert preview makes room for the dragged pane in the layout but does not render the pane",
+   "where": "src/layout-node-adapter.ts:292 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Drag a sized pane from a different parent into a store-driven Container using justifiedStrategy. The adapter splices the source into the items fed to the strategy, which computes rectangles for the new row, but justifiedStrategy does not read preview or set isPreview. Container uses that flag to add the incoming pane to its render entries, so the row reflows around a blank slot even though a preview rect exists for the source.",
+   "size": "function",
+   "cause": "adapter projects a preview but leaves its status entirely to the strategy",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D47",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D35",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D80",
+      "sightings": [
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "An insert preview places the dragged pane past its anchor when the drop will prune the source group",
+   "where": "src/layout-node-adapter.ts:304 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A strip contains an autoPrune group with sole child X, then panes B and C. Drag X to the seam before B. The engine reports visible seam 1 from the current outer order. The preview removes the emptied group and splices at 1, drawing B, X, C. The commit inserts X before B and then prunes the group, leaving X, B, C.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "the insertion seam is applied after its preceding slot was removed",
+   "confidence": "sure",
+   "late": [
+    22,
+    23
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D48",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D36",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D81",
+      "sightings": [
+       18
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "An insertion preview draws a trailing hidden pane's reveal handle on the wrong side of the inserted pane",
+   "where": "src/layout-node-adapter.ts:308 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A strip with resizeMode 'neighbor' and overshoot 'hide' contains visible A followed by hidden H. Drag X from another container onto the explicit seam after A. The commit translates that seam to immediately after A and produces A, X, H. The preview keeps H at visible slot 1 because the insertion ties its old gap, drawing its reveal handle between A and X instead of after X.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "a visible gap alone loses the underlying child-order anchor",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D49",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D37",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D82",
+      "sightings": [
+       18
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "A preview within the same container can move panes while the host reports that no preview is active",
+   "where": "src/layout-node-adapter.ts:327 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Reorder two panes with known sizes in a shelf using its default input order. The adapter splices the dragged pane before calling the strategy, so the shelf draws the new order. Shelf supplies no isPreview flag and the adapter only infers it for incoming panes. ContainerHost consequently reports false, and React omits its active preview and source markers even though the preview moved the panes.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "fallback preview flag is gated on crossing a container boundary",
+   "confidence": "sure",
+   "late": [
+    19,
+    23,
+    25,
+    26
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D50",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D38",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D83",
+      "sightings": [
+       18
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D200",
+   "claim": "When the drop prunes the active tab, the preview shows a different successor tab from the one the committed move selects",
+   "where": "src/layout-node-adapter.ts:262 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A stack has visible children A, group G and B, with G active, `fallback: 'next'`, and no `show: 'dropped'`. Drag G's only child into the stack after B. The preview removes the auto-pruned G from its items but leaves G as `activeId`, so the stack shows its first remaining child A. On commit, unregistering G applies the configured fallback and activates B.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "preview projects structural pruning without projecting selection fallback",
+   "confidence": "sure",
+   "late": [
+    26
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D51",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D39",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D85",
+      "sightings": [
+       19,
+       20,
+       21
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "A stack strategy registered under a name other than the built-in one is not recognized as a stack, so the arrival preview shows the wrong active pane",
+   "where": "src/layout-node-adapter.ts:292 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Register stackStrategy as 'tabs', set show to 'dropped' and activeId to an existing child, and preview an insertion from another container. The old child stays active and isPreview is false because the incoming pane is withheld. moveNode selects the incoming pane through showArrival, which checks show regardless of the registered strategy name. The preview should select the same pane as the move.",
+   "size": "line",
+   "cause": "preview selection adds a strategy ID restriction absent from the move",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D52",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D40",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D87",
+      "sightings": [
+       20
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "Previews within the same parent ignore changes to desktop stacking (z) order, so the preview differs from the committed result",
+   "where": "src/layout-node-adapter.ts:366 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Preview reordering two desktop panes whose rectangles overlap, with placement x and y fixed. The tentative desktop layout changes their z values and therefore which pane is in front. The adapter compares the baseline rectangles without z, leaving isPreview unset. ContainerHost reports false and React omits active preview treatment even though it received reordered placements.",
+   "size": "line",
+   "cause": "the placement comparison omits stacking depth",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D53",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D41",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D88",
+      "sightings": [
+       20,
+       21
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "A headless placeholder changes the layout while the host reports that no preview is active",
+   "where": "src/layout-node-adapter.ts:352 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless host uses ContainerHost.setPreview with a placeholder insertId and an insertItem before it creates the arriving node, and uses shelfStrategy, which has no fast preview path. The adapter inserts and lays out the placeholder but sets incoming only for a source with store membership. ContainerHost reports isPreview false even though the placeholder displaced real panes in its returned placements.",
+   "size": "function",
+   "cause": "an inserted preview item counts as incoming only if it already has store membership",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D54",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D42",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D89",
+      "sightings": [
+       20
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "An auto-unsplit drop preview shows the survivor pane on a different page from the one it lands on when the drop commits",
+   "where": "src/layout-node-adapter.ts:194 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "On page 0 of an assigned-page container, drag one pane out of a two-pane auto-unsplit group into the enclosing container. The remaining pane has placement.page = 1 from its previous parent. The preview copies that page onto the group's projected replacement, which disappears from page 0. The actual unsplit clears the survivor's page before applying the group's placement. When the group had no explicit page, the survivor stays on page 0.",
+   "size": "line",
+   "cause": "stale page survives projected unsplit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D55",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D44",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D92",
+      "sightings": [
+       22,
+       23
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "An insertion preview shows the pane arriving in a destination container that the drop itself dissolves",
+   "where": "src/layout-node-adapter.ts:148 (previewDeparture)",
+   "severity": "low",
+   "scenario": "A nested auto-unsplit strip D contains only an auto-pruning group G, which contains pane S. Drag S from G into D as a sibling of G. The preview removes G and draws S inside D because its departure walk stops at the destination. The drop inserts S, prunes G, then sees that D now has one child and unsplits it too. S ends up in D's parent and D vanishes.",
+   "size": "function",
+   "cause": "departure projection assumes the destination survives",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D56",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D45",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D93",
+      "sightings": [
+       22
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "A hidden pinned pane's reveal handle is previewed in one place and jumps to another when the drop commits",
+   "where": "src/layout-node-adapter.ts:350 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A neighbor-resize strip with overshoot: 'hide' has order A, H, B, with H hidden and pinned at index 1. Drag B before A. The preview shifts H's gap from 1 to 2, placing its reveal handle after both visible panes. The store preserves H's pin on release, producing B, H, A and putting the reveal handle between the visible panes.",
+   "size": "function",
+   "cause": "visible insertion shifts hidden gaps without applying pins",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "late": [
+    32
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D57",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D46",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D94",
+      "sightings": [
+       23
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D207",
+   "claim": "Under a custom strategy, a plain reorder preview keeps the moved pane's old grid cell",
+   "where": "src/layout-node-adapter.ts:331 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A custom strategy honors placement.cell the way grid does and otherwise flows panes in items order. In a same-parent insert preview, the adapter moves the item in the list but supplies its old cell, so the strategy keeps drawing it there. The insert commit clears the cell and the pane flows at its new position. Built-in grid compensates by clearing the cell itself.",
+   "size": "design",
+   "cause": "only incoming projections clear placement.cell",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout/preview-items.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "late": [
+    26
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D58",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D47",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D95",
+      "sightings": [
+       23
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "Inserting before an auto-unsplit group's hidden survivor previews the survivor's reveal handle on the wrong seam",
+   "where": "src/layout-node-adapter.ts:257 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "A strip with reveal handles has children [group, B]. The autoUnsplit group contains a visible dragged pane S and a hidden pane H. Preview insertion before group and commit the move. The group dissolves into H, so the committed order is [S, H, B] and H's reveal handle belongs between S and B. The preview records H under its own ID, but the order and position maps contain only the group ID for that slot. The gap update at line 414 skips H, placing its handle before S.",
+   "size": "function",
+   "cause": "projected hidden survivor ID differs from its order key",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D59",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D48",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D97",
+      "sightings": [
+       24,
+       26,
+       27
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "A split preview keeps a two-pane group that the drop itself dissolves",
+   "where": "src/layout-node-adapter.ts:208 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "Create a two-pane autoUnsplit strip group with Store.splitInto, then drag one of its two children to split the other in that group. The preview draws the new split inside the existing group's viewport. During commit, the two children enter the new wrapper, leaving it as the only child of the old group. Store.settle auto-unsplits the old group and lifts the new wrapper into the grandparent, where its placement and strategy geometry can differ. For example, the old group can have padded strip config and the new wrapper can have none. A preview confined to the retiring group should be suppressed or projected into the surviving parent.",
+   "size": "function",
+   "cause": "split projection models the source departure without settling the second removal",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D60",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D49",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D98",
+      "sightings": [
+       24,
+       26
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "A preview gives an incoming pane pin priority in a container that disables pinning",
+   "where": "src/layout-node-adapter.ts:327 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "In a headless insert preview, append a pane pinned in its source parent to a strip with allowsPinning false, maxItems 1 and one ordinary incumbent. The incoming layout item carries the old pin, so capacity selection paints the incoming pane and withholds the incumbent. Commit the same insertion with moveNode. The destination clears the pin and layout keeps the incumbent. The preview should apply the destination's pinning policy before capacity selection.",
+   "size": "function",
+   "cause": "the incoming layout item retains a pin the destination will clear",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D61",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D50",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D99",
+      "sightings": [
+       24
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D211",
+   "claim": "An insert preview clamps pin indices before adding the incoming pane that makes room for them, so pins land in the wrong slots",
+   "where": "src/layout-node-adapter.ts:249 (projectDropChildren), src/layout-node-adapter.ts:364 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A strip has order [G, A, P], with P pinned at index 2 and autoPrune group G containing only S. Drag S to the end of the strip. The initial landing order [G, A, P, S] keeps P's slot, so the hover omits insertOrder. The preview removes G, clamps against [A, P], then appends S and shows [A, P, S]. Commit first adds S, then prunes G, so P still fits at index 2 and the final order is [A, S, P].",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "projected pin order uses the intermediate smaller child count",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D62",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D51",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D101",
+      "sightings": [
+       25
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "When a custom layout reorders panes by changing only their channels, the preview still renders the original drag chrome",
+   "where": "src/layout-node-adapter.ts:437 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Use a custom strategy that holds each pane at its rectangle and uses its order to set opacity, a documented numeric layout channel. Drag a child to a different index. The strategy produces the tentative opacity values with identical placement rectangles, so the adapter does not infer isPreview and Container does not suppress the real source chrome. The renderer can therefore show both the real pane and the drag ghost even though the order preview changed what the strategy draws.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "preview comparison considers placement rectangles but ignores channels",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D63",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D52",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D102",
+      "sightings": [
+       25
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "The slow grid preview path reports the drop as accepted even after the grid's capacity is exhausted",
+   "where": "src/layout-node-adapter.ts:432 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A one-item grid already contains A and receives an incoming preview for B. The adapter splices in B and trusts layout's isPreview true, even though the grid's fast getDropPreview path checks capacity, rejects B, and draws the current grid. A headless caller can observe this directly, and a host carrying a full insertOrder also bypasses the fast path. Both paths should report the same capacity decision.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "the canonical preview path trusts a flag set without checking capacity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D64",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D53",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D103",
+      "sightings": [
+       26
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D214",
+   "claim": "An insertion preview still adds the dragged pane after its source node has disappeared, so it shows a pane that no longer exists",
+   "where": "src/layout-node-adapter.ts:283 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Use DragEngine with a ContainerHost and leave the pointer over an accepted strip insertion while an application update unregisters the source. Before the next drag sample the host can still hold the accepted preview with only insertId. The missing source skips item projection but withPreviewItem constructs a bare item anyway, so the strip keeps space open and can report an active preview for a pane that cannot drop. An explicit insertItem can still support an intentional synthetic preview.",
+   "size": "function",
+   "cause": "unresolved source still enters insertion projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D65",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D54",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D104",
+      "sightings": [
+       27
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "A preview passes the dragged child's old pin from its source parent to the destination strategy",
+   "where": "src/layout-node-adapter.ts:321 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Drag a child pinned at slot 2 into an empty destination that permits pinning. A consumer strategy reads the documented placement.pinned field. The projected item still says 2 even though the drop will pin it at 0. A destination that disallows pinning still sees the old pin during preview although the move clears it. The preview should supply the placement that the strategy will see after the move.",
+   "size": "function",
+   "cause": "preview splices the source's placement without projecting the landed pin",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D66",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D55",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D106",
+      "sightings": [
+       28
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "A stale full preview order can put a hidden pane's reveal handle at the wrong seam",
+   "where": "src/layout-node-adapter.ts:337 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A preview moves A after B with a full insertOrder of [B, A]. Before the next hover sample, the host inserts a hidden H between A and B in the live order. The full order still accounts for every visible item and passes the length check, but gaps has no entry for H. H keeps a before count of 1 even though moving A after B will leave H before both panes. The strip receives the wrong gap for its reveal handle.",
+   "size": "function",
+   "cause": "full-order validation compares only visible item counts",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D67",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D56",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D107",
+      "sightings": [
+       28
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D217",
+   "claim": "A split preview passes along an insertion index that the split contract says to ignore",
+   "where": "src/layout-node-adapter.ts:278 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless host reuses its insertion preview when the pointer crosses into a split edge and supplies both split and insertIndex, as LayoutPreview allows. A custom layout that uses the insertion index for its preview geometry sees the old index even though the split has already projected a replacement in the onto-pane's slot. The same split can be drawn at different coordinates depending on the preceding insertion hover.",
+   "size": "line",
+   "cause": "split preview removes the cell option but retains the insertion index",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D68",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D57",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D108",
+      "sightings": [
+       28
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D218",
+   "claim": "A split preview reserves half a pane for a source node that has disappeared",
+   "where": "src/layout-node-adapter.ts:363 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A host previews a split with a live source ID and no explicit `insertItem`, then the source is unregistered while that preview is still installed. The insertion branch checks for a missing or destroyed source, but the split branch only checks the onto pane. The child projection omits the source and `splitPreviewPlacements` substitutes a bare item for it, shrinking the onto pane and returning `isPreview: true` even though the split cannot commit.",
+   "size": "line",
+   "cause": "missing source validation on the split branch",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D69",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D59",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D112",
+      "sightings": [
+       29,
+       32,
+       33
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "A grid cell release changes the preview geometry without being marked as a preview",
+   "where": "src/layout-node-adapter.ts:440 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Use a grid-based custom strategy with `layout` and no `getDropPreview` or explicit `isPreview`. Drag a child with an assigned cell to an insertion seam that keeps its current child-order index. The insertion path removes the cell, matching the drop's `clearCell: true`, and the child flows to a different cell. Since the ID sequence is unchanged, the adapter skips the baseline geometry comparison. ContainerHost reports that the changed layout is ordinary and the renderer omits preview state.",
+   "size": "function",
+   "cause": "inferred preview detection only compares geometry after a child-order change",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D70",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D60",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D113",
+      "sightings": [
+       29
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D220",
+   "claim": "When the source group prunes, the preview puts a pinned arrival at the pin index from its old parent",
+   "where": "src/layout-node-adapter.ts:396 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A strip displays an auto-pruning group G followed by panes A and B. G's only child S is pinned at 0 inside G. Drag S to the end of the strip. The tentative insertion first lands S after B, but preview pruning then preserves S at the old pin 0 and draws S before A. The store pins S at the destination slot before pruning G, leaving A, B, S.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "source-local pin reused after tentative insertion",
+   "confidence": "sure",
+   "recurs": "D106",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D71",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D61",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D114",
+      "sightings": [
+       30,
+       32
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "A split preview shows the original pin after the wrapper's pin has been clamped, so the new group appears in the wrong slot",
+   "where": "src/layout-node-adapter.ts:243 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "In a root strip with children S and T, pin T at index 1 and preview splitting S onto T. The projected outer item for T occupies index 0 but still tells the parent strategy its pin is 1. The committed wrapper is pinned at 0. A custom strategy that uses projected pin metadata receives different inputs for preview and commit.",
+   "size": "function",
+   "cause": "pin-aware order without corresponding placement update",
+   "confidence": "sure",
+   "recurs": "D44",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D72",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D62",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D115",
+      "sightings": [
+       30,
+       31,
+       33
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D222",
+   "claim": "A previewed stack fallback picks its tab from the seam before pins reroute the insertion, so the preview selects a different tab",
+   "where": "src/layout-node-adapter.ts:433 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A stack has child order G, P, B, with G active, P pinned at 1, and fallback set to 'next'. The host previews inserting S, the only child of auto-pruning G, at seam 1. The preview calculates the fallback with G, S, P, B and selects S. The move routes S around P, producing G, P, S, B before G is pruned, so unregistering G selects P.",
+   "size": "line",
+   "cause": "fallback uses the raw requested slot instead of the landed order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D73",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D63",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D116",
+      "sightings": [
+       30
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D223",
+   "claim": "A hidden drag source still takes up space in a retained layout preview",
+   "where": "src/layout-node-adapter.ts:364 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A headless host previews dragging one visible strip pane to a new slot. A host command hides that pane before the drag ends, while the last preview is still installed. The next projection puts the pane in the hidden list, then uses the truth record to synthesize a visible insert item for the same ID. It can draw both a reserved pane slot and a reveal seam, even though drag acceptance rejects a hidden source.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "live preview excludes destroyed sources but admits hidden sources",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D74",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D64",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D117",
+      "sightings": [
+       30
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "A cross-container split preview drops the dragged pane's measured content size",
+   "where": "src/layout-node-adapter.ts:507 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Drag a pane with hints.sizing.w set to 'content' and a fixed intrinsic width from one container onto another for a horizontal split. The source host already measured the pane, but the split projection looks it up only in the destination host's natural-size map. The new strip's preview therefore allocates space using the unmeasured fallback. After release and measurement in the new strip, the pane takes its content width and the seam jumps.",
+   "fix": [
+    "src/container-host/state.ts",
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "design",
+   "cause": "split projection uses only destination-local measurements",
+   "confidence": "sure",
+   "recurs": "D31",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D75",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D65",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D118",
+      "sightings": [
+       30
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D225",
+   "claim": "A split preview keeps reporting the outer affordance from before the onto-pane was resized, so the shown affordance does not match the resized pane",
+   "where": "src/layout-node-adapter.ts:530 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Split a desktop window left-to-right with title-band dragging enabled. The outer strategy returns a title-band handle for the provisional wrapper slot, keyed to the onto-pane. The adapter replaces that pane's rectangle with its smaller inner half and leaves the handle spanning the full slot. The host can draw an interactive handle across the dragged half that controls the real onto-pane, even though the new wrapper will own the outer handle on drop.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "split merges geometry without reconciling affordance ownership",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D76",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D66",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D119",
+      "sightings": [
+       31
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "An insert back into the pane's own slot can still move the pane while the result is not marked as a preview",
+   "where": "src/layout-node-adapter.ts:440 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Use a custom layout that positions an explicitly celled child at its cell and otherwise uses its child-order slot. Drop the first child, currently in column 2, onto the insertion seam for its existing order slot. The adapter clears the cell and moves the pane to column 0, matching the commit with `clearCell`, but the IDs keep their order. The adapter skips its baseline comparison, leaving `isPreview` unset. React therefore treats the moved source as ordinary chrome during the live preview.",
+   "size": "function",
+   "cause": "preview detection only checks order changes",
+   "confidence": "sure",
+   "recurs": "D83",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D77",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D67",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D120",
+      "sightings": [
+       31
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D227",
+   "claim": "Reorder preview inference ignores a change confined to sticky insets, so a preview that changes the layout is not recognized as one",
+   "where": "src/layout-node-adapter.ts:469 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless strategy uses fixed placement rectangles and assigns sticky insets by child order, for example to set which header stacks first on scroll. Reordering two headers changes the sticky map while every placement and numeric channel stays the same. The adapter leaves isPreview unset, so a ContainerHost treats the changed result as ordinary layout and its binding keeps the source chrome instead of switching to its preview ghost.",
+   "size": "function",
+   "cause": "inferred preview comparison omits sticky geometry",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D78",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D70",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D124",
+      "sightings": [
+       33
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D228",
+   "claim": "A same-parent insert preview can lay out a child the host excluded from layout",
+   "where": "src/layout-node-adapter.ts:449 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A filtered ContainerHost shows only some children of a strip, while a second host for the same store and parent still shows the excluded pane. Drag the excluded pane to a new position in its own parent. The filtered host omits it from drop.items, then treats its absence as an arrival and inserts it again. It temporarily reserves a strip slot for the excluded pane, then loses that slot on commit. The host's child filter should continue to apply to the existing child throughout the preview.",
+   "size": "function",
+   "cause": "filtered visibility is used to infer parent membership",
+   "confidence": "sure",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D79",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D71",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D127",
+      "sightings": [
+       34,
+       35,
+       37
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D229",
+   "claim": "An auto-unsplit preview drops the promoted survivor pane's measured size",
+   "where": "src/layout-node-adapter.ts:290 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "Drag one of two panes from an auto-unsplit group into its parent. The sibling that will be promoted asks for content width and its measurement is registered on the group's host. The projected survivor already names the grandparent as its parent, so measuredPreviewSize sees no cross-parent move and never looks in the group's host. The outer strip computes the old group's preview slot using fallback width instead of the measured width of the promoted content.",
+   "size": "function",
+   "cause": "projected membership overwrites the measurement's source parent",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D80",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D72",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D128",
+      "sightings": [
+       34,
+       36,
+       37,
+       38
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D230",
+   "claim": "A split preview drops the target pane's measured extent from the outer slot",
+   "where": "src/layout-node-adapter.ts:278 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip, a target pane requests content width and measures 100 px, and a sibling takes the remaining space. Hover a vertical split over that pane. The projected outer wrapper retains the sizing hint but loses the measured width, so the strategy distributes width as though the target were unmeasured. The preview moves the outer seam and draws the vertical split across the wrong width despite having the measured target width in the same call.",
+   "size": "function",
+   "cause": "split wrapper projection drops natural size",
+   "confidence": "sure",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D81",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D73",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D129",
+      "sightings": [
+       34,
+       35,
+       36,
+       37,
+       38
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D231",
+   "claim": "Splitting onto a floated target previews the target's old tear size inside the new group",
+   "where": "src/layout-node-adapter.ts:582 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A tab with a preferred width of 90 px tears into a floating strategy at 240 px, then another pane is dragged onto it for an x split. The inner preview lays out the target with the 240 px preferred width. On commit prepareFloatWrap transfers the 240 px footprint to the outer wrapper and restores the target's 90 px hint inside it. The seam in the split preview therefore differs from the committed seam.",
+   "fix": [
+    "src/tear.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "inner split preview bypasses the floated target's dock metadata",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D82",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D74",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D130",
+      "sightings": [
+       34,
+       35,
+       36,
+       38
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D232",
+   "claim": "A split preview keeps obsolete pin indices on the surviving siblings",
+   "where": "src/layout-node-adapter.ts:290 (projectDropChildren)",
+   "severity": "low",
+   "scenario": "Split source S onto T in a row ordered S, A, T, B with B pinned to index 3. After removing S the preview has three slots and B lands at index 2, but the strategy still receives B's pinned value of 3. After commit the store clamps B's pin to 2. A custom strategy that uses the documented pin index sees different inputs for the same slot before and after commit.",
+   "size": "function",
+   "cause": "split preview rewrites pin metadata only for the target slot",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D83",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D75",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D131",
+      "sightings": [
+       34,
+       35,
+       37,
+       38
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D233",
+   "claim": "A split preview puts an unpinned wrapper on the wrong side of a pinned (held) slot",
+   "where": "src/layout-node-adapter.ts:263 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "A strip has order [source, pinned, target, other], with pinned held at index 1. Split source into target along the strip's cross axis. The preview removes source and restores the pin, giving [target-as-wrapper, pinned, other]. The commit's restoreWrappedSlot counts the surviving pinned child before target, requests index 1, and routes the wrapper forward around the occupied slot, giving [other, pinned, wrapper]. The split indicator and the neighboring pane jump when the drop commits.",
+   "size": "function",
+   "cause": "preview preserves surviving pins without routing the replacement through the committed slot calculation",
+   "confidence": "sure",
+   "recurs": "D44",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D84",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D76",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D132",
+      "sightings": [
+       35
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D234",
+   "claim": "An auto-unsplit preview gives the promoted pane the placement keys its old parent owned",
+   "where": "src/layout-node-adapter.ts:253 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "A scrolling strip contains a two-child autoUnsplit group. The group's placement has no sticky key, but its surviving child has sticky: true in the inner strip. Drag the other child out into the outer strip. The preview lays out the group's slot using the promoted survivor and reports it as sticky. When the move commits, unsplitNode replaces the survivor's placement with the group's placement, so the pane stops sticking.",
+   "fix": [
+    "src/drop-departure.ts",
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "projected promotion merges placements while committed promotion replaces them",
+   "confidence": "sure",
+   "recurs": "D69",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D85",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D77",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D133",
+      "sightings": [
+       35,
+       36
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D235",
+   "claim": "A stack insertion preview skips the active-tab fallback when the group's active pane is implicit, so the preview shows the wrong active pane",
+   "where": "src/layout-node-adapter.ts:493 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A stack with fallback: 'next' and no activeId contains a visible auto-pruning group followed by tab B. Drag the group's sole child to insert before the group. The preview removes the pruned group and displays the arrival as the first child. The commit treats the group as implicitly active, finds B after it in the pre-prune order and selects B.",
+   "size": "function",
+   "cause": "fallback projection only considers an explicit activeId",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D86",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D79",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D136",
+      "sightings": [
+       36
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D236",
+   "claim": "A split preview asks the collapse policy about the outer parent instead of the new split group",
+   "where": "src/layout-node-adapter.ts:584 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A collapse policy reduces an empty tool group to 24px only when it is directly under the workspace root. Drag that group from elsewhere to split a root child. The preview tells the policy the tool group's prospective parent is the root, so it allocates 24px inside the split. After the drop the group's direct parent is the new strip wrapper, so the collapse policy leaves it open.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "design",
+   "cause": "inner preview uses the outer slot's parent identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D87",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D80",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D137",
+      "sightings": [
+       36
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D237",
+   "claim": "A split preview that is rejected can lose the explicit fallback flag",
+   "where": "src/layout-node-adapter.ts:596 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Call the exported helper with stripStrategy as the parent layout and propose a split onto a visible child the parent does not place, for example a child withheld by zoom. The missing slot triggers the recursive ordinary-layout call, which returns without isPreview, whereas the earlier rejection path explicitly returns isPreview: false. A host reading the public result cannot distinguish this rejected attempt from a layout that never received a preview.",
+   "size": "line",
+   "cause": "recursive fallback discards the preview outcome",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D88",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D81",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D138",
+      "sightings": [
+       37
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D238",
+   "claim": "An insertion preview leaves hidden panes in the old order across a held slot",
+   "where": "src/layout-node-adapter.ts:502 (runStrategyWithOptions)",
+   "severity": "low",
+   "scenario": "A strip has childOrder [C, B, A, S], with C and S visible, B and A hidden, and A pinned at index 2. Preview moving S ahead of C. The settled child order is [S, C, A, B], but the hidden list stays [B, A], both with before=2. The strategy receives the wrong hidden order, so stable sorting by before retains the old reveal handle order until the drop commits.",
+   "size": "function",
+   "cause": "hidden offsets recomputed while iteration stays in original order",
+   "confidence": "sure",
+   "recurs": "D107",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D89",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D83",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D142",
+      "sightings": [
+       39
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D239",
+   "claim": "A same-parent cell move that changes geometry can be reported as an inactive preview",
+   "where": "src/layout-node-adapter.ts:552 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "A custom strategy handles a same-parent cell drop in layout by moving the dragged child's rect to preview.cell and leaves the optional isPreview field unset. The item order stays the same, so the adapter skips its baseline comparison. ContainerHost exposes the moved geometry with isPreview false, while its inferred preview for an equivalent insertion geometry change would be true.",
+   "size": "line",
+   "cause": "preview comparison gated on reorder or cell removal",
+   "confidence": "sure",
+   "recurs": "D113",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D90",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D84",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D143",
+      "sightings": [
+       39,
+       42
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D240",
+   "claim": "A split preview applies the parent slot's rotation channel to only one half of the split",
+   "where": "src/layout-node-adapter.ts:668 (runStrategyWithOptions)",
+   "severity": "low",
+   "scenario": "A host draws a bowed strip using its per-item angle channel and previews a split on a tilted pane. The parent strategy computes the angle for the prospective wrapper under the onto-pane's ID. The adapter creates two flat rectangles and returns the original channels, so only the onto-pane's half receives the angle. After commit the parent angle rotates the whole wrapper and both panes together.",
+   "fix": [
+    "src/layout/split-preview.ts"
+   ],
+   "size": "design",
+   "cause": "flattening a split discards the shared parent-slot transform",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D91",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D85",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D144",
+      "sightings": [
+       39,
+       41
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D241",
+   "claim": "A filtered headless layout adds incoming panes that its filter excludes",
+   "where": "src/layout-node-adapter.ts:455 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Call runStrategyForContainer with includeChild excluding a pane dragged from a different container. The exclusion check runs only for a same-parent source, then the adapter adds the incoming item without filtering it. The preview shows the pane and shifts siblings, while the same filter hides it immediately after it lands. A ContainerHost with the same filter suppresses this preview.",
+   "size": "line",
+   "cause": "filter check is restricted to reorders",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D92",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D86",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D146",
+      "sightings": [
+       40,
+       41,
+       43,
+       44,
+       45
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D242",
+   "claim": "A split preview uses a floated source pane's temporary preferred size",
+   "where": "src/layout-node-adapter.ts:623 (runStrategyWithOptions), src/layout-node-adapter.ts:629 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Tear a tab whose preferred width was 90 px into a 240 px desktop window, then split it beside another pane in a strip with enough room. The preview restores only the onto-pane's docked hints. The incoming pane still contributes 240 px to inner strip sizing, while splitInto restores its 90 px preference when it clears the source's float metadata. The preview seam shifts on release.",
+   "fix": [
+    "src/tear.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "missing source float cleanup in split projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D93",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D87",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D147",
+      "sightings": [
+       40,
+       42,
+       43,
+       44,
+       45
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D243",
+   "claim": "A split preview uses a rotated footprint for the outer slot of a floated desktop pane",
+   "where": "src/layout-node-adapter.ts:272 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "Float a pane with hints.turn set to 90 degrees and an explicit tear size of 240 by 100, then split onto it in a desktop. The preview gives the outer item the 100-by-240 preferred size from replacementSizingHints. The desktop ignores the original pane's turn, and commit copies the explicit 240-by-100 float size to the wrapper. The two preview halves occupy a different rectangle from the committed split.",
+   "size": "function",
+   "cause": "float wrapper size is omitted from the preview projection",
+   "confidence": "sure",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D94",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D88",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D148",
+      "sightings": [
+       40,
+       43,
+       45
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D244",
+   "claim": "Hidden pane metadata keeps its old pin after a preview clamps the slot",
+   "where": "src/layout-node-adapter.ts:267 (projectDropChildren)",
+   "severity": "low",
+   "scenario": "A container has visible panes A and B and a hidden pane pinned last at index 2. Move A into a split with B. The committed two-child container clamps the hidden pane's pin to 1. The projected hidden row uses the new order for its before count, but a custom strategy reading its typed placement bag still sees pinned: 2.",
+   "size": "function",
+   "cause": "projected pin indices are written only to visible items",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D95",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D89",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D149",
+      "sightings": [
+       40,
+       42,
+       44
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D245",
+   "claim": "A stack registered under an alias skips the implicit tab fallback during a drop preview",
+   "where": "src/layout-node-adapter.ts:524 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Register stackStrategy under \"tabs\" with fallback \"next\" and no activeId. Its first tab is an auto-pruning group, followed by a tab pinned at index 1 and an unpinned tab. Drag the group's last child out to seam 1 of the same stack. The commit selects the pinned tab, the next tab before the group disappeared. The preview skips fallback for \"tabs\" and shows the arriving child, which becomes first after the pin is preserved and the group is removed.",
+   "size": "function",
+   "cause": "preview identifies stacks by their registration key",
+   "confidence": "sure",
+   "recurs": "D87",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D96",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D90",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D150",
+      "sightings": [
+       41
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D246",
+   "claim": "A stale activeId masks the actual departing tab during a preview, so the active-tab fallback is not applied",
+   "where": "src/layout-node-adapter.ts:540 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "In a stack with fallback \"next\", activeId names a previously removed tab, so the visible first tab is an auto-pruning group. The next tab is pinned at index 1. Drag the group's last child out to seam 1. The preview treats the missing ID as active, skips fallback, and displays the arriving child at the first slot after the prune. The commit recognizes the group as the active tab and selects the pinned tab.",
+   "size": "function",
+   "cause": "preview trusts a configured ID without resolving the effective active tab",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D97",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D91",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D151",
+      "sightings": [
+       41,
+       43
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D247",
+   "claim": "A filtered stack preview chooses a different fallback tab from the one the commit selects",
+   "where": "src/layout-node-adapter.ts:526 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "A stack has visible tabs A, Group, B, and C in that order, with Group active and fallback \"next\". One rendering host filters out B. Preview moving Group's last child to the end of the stack, pruning Group. The preview chooses C because B is absent from the host's projected items. The store chooses B because B is still visible in the tree, and the filtered host then renders A as its first available tab.",
+   "size": "function",
+   "cause": "store-level fallback is computed from renderer-filtered items",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D98",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D92",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D152",
+      "sightings": [
+       41
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D248",
+   "claim": "Splitting a pane onto itself reports a successful one-pane preview",
+   "where": "src/layout-node-adapter.ts:451 (runStrategyWithOptions)",
+   "severity": "low",
+   "scenario": "A host previewing a pointer over pane edges passes the dragged pane's own ID as split.ontoId. The parent projection retains that ID as the replacement slot. The split helper then sees two children with the same key, both presence checks succeed on the same rect, and the adapter publishes the resulting one-pane geometry with isPreview true. This invalid target should leave the ordinary layout in place.",
+   "size": "line",
+   "cause": "missing distinct source and target check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D99",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D93",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D153",
+      "sightings": [
+       44
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D249",
+   "claim": "A split preview can select a different stack tab from the one the committed split selects",
+   "where": "src/layout-node-adapter.ts:472 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Lay out a stack ordered [target, source, next] with source active and `fallback: 'next'`. Preview splitting source onto target at the start edge. The projected outer items omit source but keep its activeId, so stackStrategy chooses the first item and previews the two halves in the body. On commit source moves out first, and the store selects next as the nearest surviving tab after source. The split wrapper is withheld. The preview should apply the same tab selection as the wrap.",
+   "size": "function",
+   "cause": "split projection skips stack departure selection",
+   "confidence": "sure",
+   "recurs": "D52",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D100",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D94",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D155",
+      "sightings": [
+       45
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D250",
+   "claim": "A strip registered under an alias is not recognized, so a locked descendant can be resized",
+   "where": "src/layout-node-adapter.ts:111 (isLayoutStrip)",
+   "severity": "medium",
+   "scenario": "Register stripStrategy under an application name such as `columns` for an outer row with a nested strip pane containing a visible resize-locked child. Drag the outer gutter → the nested pane never receives the propagated resize lock because its parent uses an alias, and the locked child changes extent. The equivalent layout under the name `strip` holds the nested pane. An alias for the nested strip also breaks propagation and invalidation through it.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/wire.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "resize lock projection recognizes a registration key instead of the resolved strategy",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D101",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D95",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D159",
+      "sightings": [
+       46,
+       47,
+       48,
+       50
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D251",
+   "claim": "A throttled layout applies descendant resize locks before the descendant is published",
+   "where": "src/layout-node-adapter.ts:120 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Hold lifecycle publication with a dwell, then hide a resize-locked grandchild in a nested strip. The grandchild stays visible in the published layout, but a fresh outer layout traverses truth, ignores it as hidden, and exposes resize travel while it is still rendered. Showing a locked grandchild creates the opposite mismatch. The projected lock should follow the same tree as the layout it constrains.",
+   "size": "function",
+   "cause": "published layout items are augmented by a truth-only descendant traversal",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D102",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D96",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D160",
+      "sightings": [
+       46
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D252",
+   "claim": "A same-parent drop preview tests the child filter against the child's old cell instead of its projected one",
+   "where": "src/layout-node-adapter.ts:189 (previewFilterChild)",
+   "severity": "medium",
+   "scenario": "Use a ContainerHost filter that draws only children whose grid placement is in the left column. Drag one of those children to a cell in the right column within the same grid → preview admission still tests its old left-column placement and draws the moved child, but after the cell patch publishes the filter excludes it. The reverse move can be suppressed for the same reason. A cell preview should test the prospective placement against the filter.",
+   "size": "function",
+   "cause": "filter projection returns same-parent nodes before applying the placement change",
+   "confidence": "sure",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/compute.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D103",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D97",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D161",
+      "sightings": [
+       46,
+       47,
+       48,
+       49
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D253",
+   "claim": "Headless layout filters can mutate the store during layout",
+   "where": "src/layout-node-adapter.ts:575 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Pass an includeChild callback to the exported helper that updates a child's meta before returning true. The callback commits during layout, potentially notifying listeners while the projection still holds the old children. The same callback through ContainerHost is refused with policy-mutation and defaults to inclusion, as documented for includeChild. The headless entry point should enforce the same rule for ordinary and preview filters.",
+   "size": "function",
+   "cause": "the public helper forwards the raw filter without the store policy guard",
+   "confidence": "sure",
+   "fix": [
+    "src/container-host/state.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D104",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D98",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D162",
+      "sightings": [
+       46,
+       47,
+       48,
+       49
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D254",
+   "claim": "A wrapped stack strategy previews an arrival with the wrong selected tab",
+   "where": "src/layout-node-adapter.ts:704 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Mount pageStrategy(stackStrategy) with an assigned page and `inner: { show: 'dropped', activeId: 'existing' }`. Preview inserting another pane on that page through the full layout path → selection still points to the existing pane because the adapter checks top-level `show` and only writes a top-level `activeId`. The committed move selects the arrival through the wrapped stack's inner config.",
+   "size": "function",
+   "cause": "preview recognizes the wrapped stack but bypasses its option and patch projection",
+   "confidence": "sure",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D105",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D99",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D163",
+      "sightings": [
+       46,
+       47,
+       48,
+       50
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D255",
+   "claim": "A pager's child filter sees the arriving pane's source page during preview",
+   "where": "src/layout-node-adapter.ts:190 (previewFilterChild)",
+   "severity": "medium",
+   "scenario": "A host on page 1 uses an includeChild filter for placement.page equal to 1. Drag a pane with page 0 from another assigned pager to it → the adapter rejects the preview using the original page even though the destination's land hook writes page 1 and makes the pane visible after the drop. The child filter should see the same destination page that the acceptance projection and commit use.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "destination filter projection updates membership and cell but omits assigned-page placement",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D106",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D100",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D165",
+      "sightings": [
+       46
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D256",
+   "claim": "Generic grid-cell previews hand custom layout strategies the wrong placement for the dragged child",
+   "where": "src/layout-node-adapter.ts:664 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "A custom strategy reads item.placement.cell to lay out panes and supplies a cell drop intent. During a same-parent cell preview the adapter leaves the old cell on the item. For a cross-parent arrival it can strip the source cell without setting the requested one. A strategy using its ordinary placement logic therefore lays out the preview in a different cell from the committed drop.",
+   "fix": [
+    "src/layout/preview-items.ts"
+   ],
+   "size": "function",
+   "cause": "projected cell exists only on preview metadata, leaving the item projection to each strategy",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D107",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D102",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D167",
+      "sightings": [
+       47
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D257",
+   "claim": "Split previews apply a wrapped stack's active-tab fallback at the wrong config level, so the preview's tab selection differs from the commit",
+   "where": "src/layout-node-adapter.ts:640 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "Use a stack inside a floating wrapper with inner config selecting the middle tab and fallback set to next under inner. Split that active tab onto the first tab, leaving a third tab to its right. The preview reads fallback at the outer level, leaves the stale active ID on the inner stack, and places the first tab's prospective split. The store resolves the inner settings and selects the third tab on commit.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "preview detects the wrapped stack but discards its config projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D108",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D103",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D168",
+      "sightings": [
+       47,
+       49
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D258",
+   "claim": "A retained split preview shows a split that the store rejects on drop when the source's pruning would remove the split target",
+   "where": "src/layout-node-adapter.ts:416 (isAvailablePreview)",
+   "severity": "medium",
+   "scenario": "An outer strip contains an auto-pruning group with one pane. Request a split of that pane onto its own group with ContainerHost.setPreview. The adapter projects a replacement slot where the group stood and draws both panes. Store.splitInto rejects that same pair because removing the source would prune the target group. This also affects a retained preview if another child of the target is removed while the preview is active.",
+   "size": "function",
+   "cause": "Split preview admission checks whether the destination parent dissolves but omits the store's check for whether the onto-child dissolves.",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D109",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D104",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D169",
+      "sightings": [
+       48
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D259",
+   "claim": "Split previews leave out the placement patch that a custom float hook returns, so the preview differs from the commit",
+   "where": "src/layout-node-adapter.ts:366 (projectDropChildren)",
+   "severity": "low",
+   "scenario": "A mounted custom strategy has float.release and float.place hooks and stores a floating pane's position in placement. Its layout clamps a pane's saved position to the viewport and its place hook writes the measured, clamped position to the replacement wrapper. Admission projects that patch and the commit applies it. The split preview supplies no wrapper ID to floatWrapProjection and keeps the incumbent's saved position, so a wrapper that is smaller than the original can be clamped to a different position during preview.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "split preview projects size without projecting placement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D110",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D105",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D171",
+      "sightings": [
+       49
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D260",
+   "claim": "A split preview can keep stale sizes when a nested pane fills or empties",
+   "where": "src/layout-node-adapter.ts:434 (previewCollapseItems)",
+   "severity": "medium",
+   "scenario": "Preview splitting onto an empty grid group in a strip, with a collapse policy that gives the empty group a narrow extent. While holding the preview in place, show a child inside the grid. ContainerHost checks for a new collapse answer for the descendant visibility change, but the split shortcut returns the outer wrapper items, whose stand-in for the target never carries collapse. The cache key stays the same and the split keeps drawing the previously collapsed half.",
+   "size": "function",
+   "cause": "collapse invalidation only projects the split's outer wrapper",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D111",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D106",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D174",
+      "sightings": [
+       50
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D261",
+   "claim": "A stack preview picks a fallback tab that the filter excludes, then jumps to the first tab",
+   "where": "src/layout-node-adapter.ts:706 (runStrategyWithOptions)",
+   "severity": "medium",
+   "scenario": "A stack with `fallback: 'next'` has visible children in the order first, active group, filtered tab, last. Its host filter excludes the third tab. Drag the active group's sole pane up into the stack so the group auto-prunes. The preview picks the filtered tab as the next candidate, then the strategy shows the first tab because the selected one is missing. Commit skips the filtered candidate and selects the last tab.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout-node-adapter.preview.test.ts"
+   ],
+   "size": "function",
+   "cause": "preview fallback candidates ignore the host filter",
+   "confidence": "sure",
+   "recurs": "D152",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D112",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D107",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D175",
+      "sightings": [
+       50
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D262",
+   "claim": "While publication is held, a descendant's new resize lock is ignored, so the outer seam can still resize it",
+   "where": "src/layout-node-adapter.ts:135 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "On a throttled store, show a nested strip and its panes, then give one grandchild a resize lock under a nonzero notify delay. Dispatch the existing outer seam before that grandchild's new record publishes. The nested lock scan reads the old published grandchild. The dispatch checks the directly affected group in truth, finds it unlocked, and writes its new size, resizing the locked pane. Admission should use truth for the descendant lock decision.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "permission scan uses published descendants during dispatch",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D113",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D109",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D178",
+      "sightings": [
+       51
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D263",
+   "claim": "A Warp-wrapped strip is not recognized as a strip, so descendant resize locks do not propagate",
+   "where": "src/layout-node-adapter.ts:120 (isLayoutStrip)",
+   "severity": "medium",
+   "scenario": "Put a group laid out by warp(stripStrategy, [bow(...)]) beside another pane in an outer strip. Lock one of the group's children against resizing and drag the outer seam. The group is treated as a non-strip because the wrapper changes the strategy name. The seam can resize the group and its locked child even though the same child is protected when the group uses the bare strip.",
+   "size": "function",
+   "cause": "strategy name check ignores transparent wrappers",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D114",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D110",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D179",
+      "sightings": [
+       51,
+       52
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D264",
+   "claim": "Published headless layouts lose their registered strip aliases, so an aliased strip is not recognized",
+   "where": "src/layout-node-adapter.ts:120 (isLayoutStrip)",
+   "severity": "medium",
+   "scenario": "Use runStrategyForContainer on a throttled store for nested strips registered under custom IDs, passing stripStrategy for each, and lock a leaf against resizing. Even after flushNow, the published machine is a view, while the headless strategy lookup is keyed by the live machine. The root's projection fails to propagate the leaf's lock into the group and reports a movable outer seam. With the same inputs on an unthrottled store the registered aliases resolve.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "headless strategy identity changes between truth and publication",
+   "confidence": "sure",
+   "recurs": "D159",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D115",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D111",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D180",
+      "sightings": [
+       51
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D265",
+   "claim": "A resize-locked pane that strip zoom has withheld still blocks the outer seam from resizing",
+   "where": "src/layout-node-adapter.ts:134 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Put a vertical strip beside another pane in a horizontal strip. Zoom the vertical strip to its unlocked child while a sibling with lock.resize remains lifecycle-visible. The inner strip gives the locked sibling no placement, but the descendant scan treats it as rendered and freezes the group's width. The outer seam should be able to resize the only child the inner strip is drawing.",
+   "size": "function",
+   "cause": "lifecycle visibility substituted for layout visibility",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D116",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D112",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D181",
+      "sightings": [
+       51
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D266",
+   "claim": "A descendant that a nested layout filter excludes still counts as a resize-locked descendant, so an unrelated outer seam stays locked",
+   "where": "src/layout-node-adapter.ts:135 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Mount an outer strip with a nested strip host whose includeChild filter shows one of two visible children. Set lock.resize on the filtered-out child and use an outer neighbor seam to resize the nested strip. The lock walk finds the filtered-out child and marks the entire nested strip fixed, even though that child has no layout box to resize. Follow the nested host’s child inclusion when projecting resize locks.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "descendant lock lookup checks lifecycle but skips the host filter",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D117",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D113",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D182",
+      "sightings": [
+       52
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D267",
+   "claim": "Landed previews of cross-container drops leave out the arrival flag",
+   "where": "src/layout-node-adapter.ts:282 (landedPreview)",
+   "severity": "medium",
+   "scenario": "Drag a pane from another container into a custom strategy that distinguishes incoming panes with preview.reorder === false. The trial includes the incoming pane, but the adapter omits reorder so the strategy takes its unspecified path. The built-in grid also checks for explicit false to apply its incoming capacity and fallback behavior. The adapter should forward false for a pane that belonged to another container before the drop.",
+   "size": "line",
+   "cause": "false is conditionally omitted from reconstructed preview",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D118",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D114",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D184",
+      "sightings": [
+       52
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D268",
+   "claim": "A nested resize-locked pane withheld for capacity still disables the outer resize seam",
+   "where": "src/layout-node-adapter.ts:257 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Put two visible panes in an inner strip with maxItems: 1 and lock resize on the second pane. The inner strip puts the second pane in unplaced. The outer strip still treats it as drawn because selection.members applies wrapper and host filters but ignores the strip's capacity. It leaves the outer seam unable to resize the inner strip even though the locked pane has no drawn extent to change. The same overblocking occurs with overflowMode: 'unplaced' when the size budget withholds the locked pane.",
+   "fix": [
+    "src/layout/strip/placed.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "nested lock projection does not apply strip placement admission",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D119",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D115",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D188",
+      "sightings": [
+       53,
+       54,
+       55,
+       56,
+       57
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D269",
+   "claim": "Changing the assigned page leaves a stale inherited resize lock in the outer host",
+   "where": "src/layout-node-adapter.ts:277 (stripResizeDependency)",
+   "severity": "medium",
+   "scenario": "Put a resize-locked leaf on the active page of a nested pageStrategy(stripStrategy) container and read the outer strip layout. Change only the leaf's placement.page with patchPlacement so it moves to an inactive page. hasLockedStripDescendant now gives a different answer, but the outer host's placement-change handler only invalidates for its own node or direct children, bypassing the resize dependency. The cached seam still shows the old restrictions until an unrelated layout invalidation.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "changes to nested page membership do not invalidate inherited locks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D120",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D116",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D189",
+      "sightings": [
+       53
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D270",
+   "claim": "Hover acceptance walks descendants outside the candidate item list",
+   "where": "src/layout-node-adapter.ts:216 (itemIn)",
+   "severity": "medium",
+   "scenario": "Hover a dragged pane over a strip with two direct children, one of which contains a large nested strip tree. DragEngine's itemsIn builds the canAccept arguments via layoutRow. The adapter walks every visible descendant in the nested strips if none is resize-locked, on each acceptance check. The acceptance cost grows with subtree size while the actual candidate item list stays at three. The pointermove path needs cached lock information or another way to avoid this traversal.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "recursive layout lock projection runs in pointermove admission",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D121",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D117",
+     "sightings": [
+      1
+     ],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D190",
+      "sightings": [
+       53,
+       55,
+       56
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D271",
+   "claim": "Tear acceptance restores the source measurement that its caller deliberately omitted",
+   "where": "src/layout-node-adapter.ts:297 (measuredPreviewSize)",
+   "severity": "medium",
+   "scenario": "Tear a tab with content sizing from a mounted stack into its floating ancestor. The drag acceptance path returns undefined from its measurement reader for the torn item so that acceptance can use the size it floats at. The adapter interprets that response as a cache miss and reads the old stack host's measurement, giving an extent-sensitive canAccept a different size from the one requested for the tear.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "missing measurement and explicitly omitted measurement share a fallback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D122",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D118",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D191",
+      "sightings": [
+       53
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D272",
+   "claim": "Layout can cache nested seams as unlocked and keep them that way after lock suspension ends",
+   "where": "src/layout-node-adapter.ts:198 (stripOver)",
+   "severity": "medium",
+   "scenario": "A host uses withLocksSuspended for an imperative rearrangement and reads the outer host's layout inside that callback after the change. A nested pane has a resize lock. With locks suspended, stripOver skips the inherited lock calculation and the host caches an unrestricted seam. Exiting withLocksSuspended does not invalidate that cache. A later layout read outside the callback still shows the seam travel that dispatch will refuse.",
+   "fix": [
+    "src/container-host/host.ts",
+    "src/store/store.ts"
+   ],
+   "size": "design",
+   "cause": "host cache ignores the lifetime of lock suspension",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D123",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D119",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D192",
+      "sightings": [
+       53
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D273",
+   "claim": "A hand-set grid preview rejects a drop the trial already applied",
+   "where": "src/layout-node-adapter.ts:362 (landedPreview)",
+   "severity": "medium",
+   "scenario": "Use a hand-set preview to insert a visible pane from another parent at index 0 of a grid with maxItems: 1 and one resident. The trial accepts the move and its final grid would place the arrival first and leave the resident unplaced. landedPreview adds reorder: false to the already-committed trial row, making grid layout run its incoming-drop capacity check again. It rejects the two-item row and renders the resident instead of the trial's result.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "an outcome layout reuses candidate admission semantics",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D124",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D120",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D194",
+      "sightings": [
+       55
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D274",
+   "claim": "Nested strip resize checks apply capacity before zoom, so the wrong descendants count as withheld when deciding whether a resize lock blocks the outer seam",
+   "where": "src/layout-node-adapter.ts:273 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Place a nested strip in an outer strip, set the nested strip to maxItems: 1, and zoom its second visible child. If that child has lock.resize, the inner strip still draws it because zoom precedes capacity in src/layout/strip/layout.ts. The outer strip drops that child from its lock check before looking for zoom and permits resizing it through the parent seam. Conversely, if only the first child is locked, the outer seam is blocked by a child that zoom hides.",
+   "fix": [
+    "src/layout/strip/layout.ts"
+   ],
+   "size": "function",
+   "cause": "inconsistent capacity and zoom ordering",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D125",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D121",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D197",
+      "sightings": [
+       58
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D275",
+   "claim": "Nested strip resize checks ignore the active flowed page and extent-based overflow, so resize-locked panes that are not shown are misjudged when deciding whether the outer seam can resize",
+   "where": "src/layout-node-adapter.ts:270 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Wrap the inner strip in pageStrategy(stripStrategy) with mode: 'flowed' and inner.maxItems: 1. With two children and page 1 selected, the second child is drawn. The resize check applies maxItems to both pages at once and protects the first child instead. A similar mismatch occurs on a plain inner strip with overflowMode: 'unplaced' when its viewport fits only the first child: a resize lock on the withheld second child still blocks the outer seam.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "visibility inferred from arrangement membership and count alone",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D126",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_3",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D123",
+     "sightings": [],
+     "from": {
+      "area": "core.events-history",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D200",
+      "sightings": [
+       58
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D276",
+   "claim": "History drops a transaction that changes only a typed array's view, treating the before and after snapshots as equal",
+   "where": "src/history.ts:42 (sameTransactionSnapshot)",
+   "severity": "medium",
+   "scenario": "Serialize metadata containing a Uint8Array view of the first two bytes of a four-byte buffer, then replace it in a tracked transaction with a view of the last two bytes with the same visible values. The view's byteOffset and its backing buffer are observable and retained by serialize, but the transaction is skipped because the selected bytes match. Undo cannot restore the original view.",
+   "size": "function",
+   "cause": "binary view comparison ignores view offset and backing buffer",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/history.ts"
+   ]
+  },
+  {
+   "id": "D277",
+   "claim": "A transaction that leaves a serialized Blob unchanged still creates a spurious history entry",
+   "where": "src/history.ts:53 (sameTransactionSnapshot)",
+   "severity": "low",
+   "scenario": "A browser workspace saves a Blob thumbnail in a node's metadata, which serialize copies with structuredClone. After undoing a title edit, run an empty store transaction with the documented transaction-end snapshot hookup and default HistoryController options. The new copy of the same Blob hits the unsupported-prototype branch and clears redo even though the store did not change.",
+   "size": "design",
+   "cause": "synchronous comparison lacks an equality rule for cloneable Blob data",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D278",
+   "claim": "A second view can disable nested resize protection in the view that draws the strip",
+   "where": "src/layout-node-adapter.ts:306 (stripOver)",
+   "severity": "medium",
+   "scenario": "Attach two ContainerHosts to the same parent. The first registers a strip under the parent's strategy ID and draws a nested strip containing a resize-locked pane. The second uses a grid under the same ID. The first host still runs its strip, but stripOver resolves the newer host's grid, so the first host can offer and commit a seam drag that resizes the locked descendant.",
+   "size": "design",
+   "cause": "row lock projection looks up a different host's strategy instead of the one running the layout",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/container-host/state.ts",
+    "src/run-strategy.ts",
+    "src/layout-node-adapter.ts"
+   ]
+  },
+  {
+   "id": "D279",
+   "claim": "A strip seam can reveal a locked pane when an aspect ratio couples the axes",
+   "where": "src/layout-node-adapter.ts:483 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Place a vertical strip inside a horizontal strip with crossAlign: 'center'. Give the nested strip aspect: 1 and overflowMode: 'unplaced', with two 60px-tall children and the second child resize-locked. At a 100px width the square slot only fits the first child. The outer seam can widen the nested strip to 140px, which also makes it 140px tall and brings the locked child into the layout. The lock scan ignores it based on the old viewport even though this drag can change the nested main extent.",
+   "size": "design",
+   "cause": "perpendicular axes are treated as independent even when cross alignment derives height from width",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout/strip/shape.ts"
+   ]
+  },
+  {
+   "id": "D280",
+   "claim": "History drops a transaction that changes observable Map key identity, treating the before and after snapshots as equal",
+   "where": "src/history.ts:63 (sameTransactionSnapshot)",
+   "severity": "medium",
+   "scenario": "A caller stores a palette in node metadata as { selected, colors }, where selected is a plain object used as a key in the colors Map. In one transaction it replaces selected with a separate object with the same fields, clearing the selection as seen by colors.get(selected). serialize preserves that distinction within the node, but history compares the two snapshots equal and records no undo step.",
+   "size": "design",
+   "cause": "recursive value comparisons ignore reference relationships used as map keys",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D281",
+   "claim": "History drops a transaction that changes only object sharing (reference aliasing) within a snapshot, treating the before and after snapshots as equal",
+   "where": "src/history.ts:31 (sameTransactionSnapshot)",
+   "severity": "medium",
+   "scenario": "A document snapshot has a Map keyed by a record also exposed at selection. In a transaction replace selection with a separate record with the same fields. The comparison treats the two snapshots as equal even though map.has(selection) changes from true to false. The transaction gets no undo entry.",
+   "size": "function",
+   "cause": "cycle tracking permits one object to match multiple distinct objects",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/history.ts"
+   ]
+  },
+  {
+   "id": "D282",
+   "claim": "History drops a transaction that changes only a regular expression's matching position (lastIndex), treating the before and after snapshots as equal",
+   "where": "src/history.ts:42 (sameTransactionSnapshot)",
+   "severity": "low",
+   "scenario": "Use HistoryController for an editor's search state and store a global RegExp in each snapshot. After a find-next transaction, push the new expression with the same pattern and flags and the new lastIndex. History skips the step, so undo cannot restore the prior search position.",
+   "size": "line",
+   "cause": "the shared RegExp comparison ignores lastIndex",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D283",
+   "claim": "A narrow second view can leave an ancestor seam resizable beside a resize-locked pane that a wider view still shows",
+   "where": "src/layout-node-adapter.ts:484 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "A horizontal strip holds a nested vertical strip with overflowMode unplaced. Two hosts draw the nested strip. The first is 200px tall and shows both 75px panes, including a resize-locked second pane. The newer host is 100px tall and withholds the second pane. The ancestor consults only the newer viewport, so it lets the seam change the width of the locked pane still shown in the first view.",
+   "size": "function",
+   "cause": "descendant membership spans views but overflow pruning reads one viewport",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D284",
+   "claim": "Nested strip resize checks combine the filtered views' children before applying capacity, so a resize-locked pane that one view draws can be judged withheld and its lock missed",
+   "where": "src/layout-node-adapter.ts:467 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "Draw the same nested vertical strip in two hosts with `maxItems: 1`. One admits only the first, unlocked child and the other admits only the second, locked child. Each draws its admitted child. The outer horizontal strip combines the admissions and applies capacity to that combined list, dropping the locked child from its check and allowing the seam to change the locked child's width in the second view.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/focus/arrangement.ts"
+   ],
+   "size": "design",
+   "cause": "capacity is applied across a union of host filters",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D285",
+   "claim": "A transaction that leaves an Error in snapshot metadata unchanged still creates a spurious history entry",
+   "where": "src/history.ts:53 (sameTransactionSnapshot)",
+   "severity": "low",
+   "scenario": "Store a captured Error in a node's metadata with setMeta, push serialize(store), and end a history transaction after an operation that leaves the tree unchanged. Serialization produces a fresh Error object each time. The default comparator rejects the Error prototype, so the unchanged transaction consumes an undo step and can discard an existing redo tail.",
+   "fix": [
+    "src/history.ts"
+   ],
+   "size": "function",
+   "cause": "structured-cloned Error values lack a comparison branch",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D286",
+   "claim": "The core entry point exports the DOM measurement helper elementFrame, so the core is not DOM-independent",
+   "where": "src/index.ts:74 (elementFrame export)",
+   "severity": "low",
+   "scenario": "The public elementFrame helper reads getBoundingClientRect and scroll and client properties in src/element-frame.ts. The implementation sits outside src/react and the *-dom.ts adapters, so this entry point exposes a DOM-reading implementation on the core side of the required boundary.",
+   "fix": [
+    "src/element-frame.ts",
+    "src/index.ts"
+   ],
+   "size": "design",
+   "cause": "DOM measurement is implemented in a core module",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D287",
+   "claim": "A redraw in the headless tree can apply a mounted host's child filter when deciding descendant resize locks",
+   "where": "src/layout-node-adapter.ts:467 (hasLockedStripDescendant)",
+   "severity": "low",
+   "scenario": "Run layoutTree on a horizontal strip containing a vertical strip with a locked leaf. A ContainerHost for the vertical strip filters the leaf out. layoutTree uses its own registry and draws the leaf without that filter. The descendant-lock walk still selects members through arrangementOf, whose default admission checks the mounted host, so the headless outer seam reports an available resize that would change the width of the locked leaf it draws.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "row membership consults live filters during an explicit headless pass",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
     ]
    }
   }
@@ -5123,14 +9537,42 @@
   "after": 58,
   "lines": 1359
  },
- "reviewAt": "3ac7f20f07051171eb9e2de14029aa9a4c6b355d",
+ "reviewAt": "880a540ef9de8573a163724dcbea22199e51b753",
  "drifts": [
   {
    "after": 0,
    "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
    "to": "3ac7f20f07051171eb9e2de14029aa9a4c6b355d",
    "kept": 1
+  },
+  {
+   "after": 5,
+   "from": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "to": "880a540ef9de8573a163724dcbea22199e51b753",
+   "kept": 0.949,
+   "gained": 1,
+   "lost": 1
   }
  ],
- "lines": 1265
+ "lines": 1265,
+ "fixMoves": [
+  {
+   "run": 476,
+   "after": 5,
+   "from": "3ac7f20f07051171eb9e2de14029aa9a4c6b355d",
+   "to": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D124",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "to": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "changed": false
+  }
+ ]
 }
