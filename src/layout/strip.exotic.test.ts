@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { limitHints, nodeToLayoutItem } from '../layout-node-adapter.js';
+import { layoutRow, limitHints, nodeToLayoutItem, UNHOSTED } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, LayoutResult, Rect, Size } from '../layout-types.js';
 import { destroyBlockedBy } from '../lock.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -594,6 +594,23 @@ describe('seam buries on real-software layouts', () => {
       expect(orderOf(store, 'bl-main')).toContain('bl-properties');
     });
 
+    it('settles a source split emptied by a batch move', () => {
+      const { store } = merging(blender);
+      store.moveNodes(['bl-outliner', 'bl-properties'].map(asNodeId), asNodeId('blender'), 1);
+      expect(orderOf(store, 'bl-right')).toBeUndefined();
+      expect(orderOf(store, 'bl-main')).toBeUndefined();
+    });
+
+    it('defers flattening a hidden split until it is shown', () => {
+      const { store, merge } = merging(blender);
+      store.hideNode(asNodeId('bl-main'));
+      store.hideNode(asNodeId('bl-right'));
+      merge('bl-viewport');
+      expect(orderOf(store, 'bl-right')).toEqual(['bl-outliner', 'bl-properties']);
+      store.showNode(asNodeId('bl-right'));
+      expect(orderOf(store, 'bl-right')).toBeUndefined();
+    });
+
     it('the last area of a split takes its place, and a seam can then merge it', () => {
       const { store, merge } = merging(recursive);
       merge('area-10');
@@ -610,11 +627,11 @@ describe('seam buries on real-software layouts', () => {
       ['hidden editor', undefined, undefined, undefined, true],
       ['fixed editor in a shared split', undefined, 120, undefined, false],
       ['header reserve', 400, 400, undefined, false],
-      ['header floors', 54, undefined, undefined, false],
+      ['header floors', undefined, undefined, undefined, false],
       ['two fixed editors', 400, 250, 250, false],
     ] as const)(
       'preserves the outer and inner seams on flattening (%s)',
-      (_, main, outliner, properties, hide) => {
+      (variant, main, outliner, properties, hide) => {
         const { store, merge } = merging(blender);
         const reference = presetToStore(blender);
         for (const current of [store, reference]) {
@@ -625,14 +642,23 @@ describe('seam buries on real-software layouts', () => {
           if (properties !== undefined)
             current.patchPlacement(asNodeId('bl-properties'), { size: { h: properties } });
           if (hide) current.hideNode(asNodeId('bl-properties'));
+          if (variant === 'header floors') {
+            current.patchPlacement(asNodeId('bl-main'), { share: { h: 54 } });
+            current.patchPlacement(asNodeId('bl-timeline'), { share: { h: 506.4 } });
+          }
         }
         reference.unregisterNode(asNodeId('bl-viewport'));
         reference.unsplit(asNodeId('bl-main'), { force: true });
+        const row = (current: Store, id: string, size: Size) => ({
+          ...project(current, id, size),
+          ...layoutRow(current.truth, asNodeId(id), UNHOSTED),
+        });
         const root = (current: Store) =>
-          runScenario(stripStrategy, project(current, 'blender', blender.viewport)).placements;
+          runScenario(stripStrategy, row(current, 'blender', blender.viewport)).placements;
         const outer = root(reference);
         const slot = outer.get('bl-right')!;
-        const inner = runScenario(stripStrategy, project(reference, 'bl-right', slot)).placements;
+        if (variant === 'header floors') expect(slot.h).toBeCloseTo(54, 9);
+        const inner = runScenario(stripStrategy, row(reference, 'bl-right', slot)).placements;
         merge('bl-viewport');
         const actual = root(store);
         expect(actual.get('bl-timeline')!.y).toBeCloseTo(outer.get('bl-timeline')!.y, 9);

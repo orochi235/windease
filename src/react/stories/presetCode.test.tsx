@@ -291,6 +291,31 @@ describe('initial focus on a declared preset', () => {
     expect(presetToStore(preset(true), newStore()).focusedId).toBe('editor');
   });
 
+  it('respects a tab selected during live registration', () => {
+    const store = new Store();
+    store.events.on('node.registered', ({ id }) => {
+      if (id === 'root') store.updateContainerConfig(id, { activeId: 'b' });
+    });
+    const preset = focusing(
+      {
+        id: 'root',
+        strategy: 'stack',
+        config: { activeId: 'a' },
+        children: [{ id: 'a' }, { id: 'b' }],
+      },
+      'a',
+    );
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ stack: stackStrategy }}>
+          {presetElement(preset)}
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(store.getContainerView(asNodeId('root'))?.config).toMatchObject({ activeId: 'b' });
+    expect(store.focusedId).toBeNull();
+  });
+
   it("judges the provider's strategies, whatever their ids", () => {
     const load = (preset: Preset, strategies: Record<string, unknown>) => {
       const store = new Store();
