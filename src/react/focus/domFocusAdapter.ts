@@ -213,6 +213,16 @@ export function activeElementFor(root: HTMLElement): Element | null {
   return active;
 }
 
+// Standard HTML elements that can host an author shadow root. Autonomous
+// custom elements can also host one.
+const shadowHosts = /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
+
+export function isOpaqueFocusHost(target: Element | null): boolean {
+  if (!target || target.shadowRoot || target.hasAttribute('data-node')) return false;
+  const { localName } = target;
+  return localName.includes('-') || shadowHosts.test(localName);
+}
+
 /** Whether the wrapping element delegated its focus into its open shadow tree. */
 export function delegatesFocusTo(wrapper: Element, target: Element | null): boolean {
   const shadow = wrapper.shadowRoot;

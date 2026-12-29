@@ -104,6 +104,32 @@ test.describe('navigationPolicy', () => {
     await expect(page.getByRole('button', { name: 'Keep focus here' })).toBeFocused();
   });
 
+  for (const modal of [true, false]) {
+    test(`cycles out of a closed shadow widget only when its background is reachable (modal: ${modal})`, async ({ page }) => {
+      await openStory(page, NAVIGATION);
+      const alpha = board(page, 'builtin').getByRole('group', { name: 'Alpha' });
+      await alpha.click();
+      await alpha.evaluate((pane, showModal) => {
+        const host = pane.appendChild(document.createElement('div'));
+        host.id = 'closed-widget';
+        const shadow = host.attachShadow({ mode: 'closed' });
+        const editor = document.createElement('input');
+        if (showModal) {
+          const dialog = shadow.appendChild(document.createElement('dialog'));
+          dialog.append(editor);
+          dialog.showModal();
+        } else {
+          shadow.append(editor);
+        }
+        editor.focus();
+      }, modal);
+      await expect(page.locator('#closed-widget')).toBeFocused();
+      await page.keyboard.press('F6');
+      await expect(focused(page, 'builtin')).toHaveText(modal ? 'Alpha' : 'Bravo');
+      await expect(modal ? page.locator('#closed-widget') : board(page, 'builtin').getByRole('group', { name: 'Bravo' })).toBeFocused();
+    });
+  }
+
   test('moves the pane entry when a viewport breakpoint hides its selected pane', async ({
     page,
   }) => {

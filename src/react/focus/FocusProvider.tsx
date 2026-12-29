@@ -40,6 +40,7 @@ import {
   focusOwner,
   focusWrapper,
   inFocusScope,
+  isOpaqueFocusHost,
   isVisibleFocusTarget,
   markRenderer,
   visibleFocusWrapper,
@@ -674,10 +675,28 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (to === null) return;
     const targetWrapper = visibleFocusWrapper(el, to);
     if (!targetWrapper) return;
+    // A modal inside a closed tree is opaque here, but the browser still
+    // refuses to move focus out of it. Ask the browser before selecting.
+    const probe = cycling && target === activeElementFor(el) && isOpaqueFocusHost(target);
+    if (probe) {
+      const prior = applying.current;
+      const priorTarget = applyingTarget.current;
+      applying.current = true;
+      applyingTarget.current = targetWrapper;
+      try {
+        targetWrapper.focus({ preventScroll: true });
+      } finally {
+        applying.current = prior;
+        applyingTarget.current = priorTarget;
+      }
+      const active = activeElementFor(el);
+      if (active !== targetWrapper && !delegatesFocusTo(targetWrapper, active)) return;
+    }
     e.preventDefault();
     // Selecting the selected pane notifies nobody, so the caret moves here.
-    if (to === store.truth.focusedId) targetWrapper.focus();
-    else store.focusNode(to);
+    if (to !== store.truth.focusedId) store.focusNode(to);
+    else if (!probe) targetWrapper.focus();
+
   };
 
   return (
