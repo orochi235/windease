@@ -93,11 +93,60 @@ export function solveSizes(
   groups: readonly SharedGroup[],
   roots: ReadonlyMap<NodeId, SizedRoot>,
 ): ReadonlyMap<NodeId, number> {
+  if (groups.length <= 1) return solveConnectedSizes(groups, roots);
+
+  // Only a saved root can change size and carry a constraint between rows.
+  const byRoot = new Map<NodeId, SharedGroup[]>();
+  for (const group of groups) {
+    for (const column of group.columns) {
+      for (const { id } of column) {
+        if (!roots.has(id)) continue;
+        const peers = byRoot.get(id);
+        if (peers) peers.push(group);
+        else byRoot.set(id, [group]);
+      }
+    }
+  }
+  const drawn: Sizes = new Map();
+  for (const [id, { size }] of roots) drawn.set(id, size);
+  const seen = new Set<SharedGroup>();
+  for (const group of groups) {
+    if (seen.has(group)) continue;
+    const rows = [group];
+    const members = new Map<NodeId, SizedRoot>();
+    seen.add(group);
+    for (const row of rows) {
+      for (const column of row.columns) {
+        for (const { id } of column) {
+          const root = roots.get(id);
+          if (!root || members.has(id)) continue;
+          members.set(id, root);
+          for (const peer of byRoot.get(id)!) {
+            if (seen.has(peer)) continue;
+            seen.add(peer);
+            rows.push(peer);
+          }
+        }
+      }
+    }
+    if (rows.length === groups.length) return solveConnectedSizes(rows, roots);
+    for (const [id, size] of solveConnectedSizes(rows, members)) drawn.set(id, size);
+  }
+  return drawn;
+}
+
+function solveConnectedSizes(
+  groups: readonly SharedGroup[],
+  roots: ReadonlyMap<NodeId, SizedRoot>,
+): Sizes {
   const saved: Sizes = new Map();
   for (const [id, { size }] of roots) saved.set(id, size);
-  const ordered = [...groups].sort((a, b) =>
-    a.flexible < b.flexible ? -1 : a.flexible > b.flexible ? 1 : 0,
-  );
+  const ordered =
+    groups.length <= 1
+      ? groups
+      : [...groups].sort((a, b) =>
+          a.flexible < b.flexible ? -1 : a.flexible > b.flexible ? 1 : 0,
+        );
   const floored = settle(ordered, saved, (group, sizes) => shrink(group, sizes, saved, roots));
   // Try the proportional split first. It is sufficient for a single row, and
   // for shared rows when the result already fits without moving lower tiers.

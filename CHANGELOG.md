@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Solve independent workspace rows in separate resize budgets.
+
 - Grow zero-saved workspace roots after positive saved sizes.
 
 - Give staggered workspace tracks their own resize budgets.

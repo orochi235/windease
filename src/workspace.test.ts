@@ -918,6 +918,44 @@ describe('roots sharing one flexible root', () => {
 
 describe('dispatchWorkspaceSeam', () => {
   it.each([false, true])(
+    'keeps the same proportional split when an independent row joins (reverse: %s)',
+    (reverse) => {
+      const store = build({
+        side: { size: { w: 100 } },
+        main: { maxSize: { w: 200 } },
+        dock: { size: { w: 100 } },
+      });
+      const extra = asNodeId('extra');
+      const center = asNodeId('center');
+      for (const [id, hints] of [
+        [extra, { size: { w: 0 } }],
+        [center, { maxSize: { w: 350 } }],
+      ] as const) {
+        store.registerNode(createNode({ id, hints }));
+        store.showNode(id);
+      }
+      const seams = [SIDE_SEAM, { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' }] as const;
+      const both = [...seams, { before: extra, after: center, axis: 'x' } as const];
+      const workspace = input(store, {
+        roots: [SIDE, MAIN, DOCK, extra, center],
+        rects: new Map([
+          [SIDE, rect(0, 0, 100, 100)],
+          [MAIN, rect(100, 0, 300, 100)],
+          [DOCK, rect(400, 0, 100, 100)],
+          [extra, rect(0, 100, 0, 100)],
+          [center, rect(0, 100, 400, 100)],
+        ]),
+      });
+      const widths = (seams: readonly WorkspaceSeam[]) => {
+        const { roots } = arrangeWorkspace({ ...workspace, seams });
+        return [roots.get(SIDE)?.size?.w, roots.get(DOCK)?.size?.w];
+      };
+      expect(widths(seams)).toEqual([150, 150]);
+      expect(widths(reverse ? both.reverse() : both)).toEqual([150, 150]);
+    },
+  );
+
+  it.each([false, true])(
     'grows roots saved above zero before using a zero-saved root (shared: %s)',
     (shared) => {
       const store = build({
