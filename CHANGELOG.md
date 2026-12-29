@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Replacing or removing an order owner republishes a stationary preview when its drawn tree changes.
+
 - Controlled drops roll back store-backed callbacks that remove the pane, rewrite an unoffered controlled order, or fail admission at release.
 
 - Tearing from one of several views of a stack preserves the initiating view’s tab body size.

@@ -81,6 +81,7 @@ export class DragEngine {
   private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
   private emission = 0;
   private refreshGeometry = false;
+  private orderPreviewBefore: { outcome: PreviewOutcome | undefined } | undefined;
   private sampledThisFrame = false;
   private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
@@ -300,6 +301,7 @@ export class DragEngine {
     // A commit that writes only the store still runs in trials once wrapped.
     const registration = isStoreOrderCommit(commit) ? storeOrderCommit(wrapped) : wrapped;
     const owners = this.orderControlLayers.get(id) ?? [];
+    this.rememberOrderPreview();
     owners.push(registration);
     this.orderControlLayers.set(id, owners);
     this.orderControls.set(id, registration);
@@ -310,6 +312,7 @@ export class DragEngine {
       if (index < 0) return;
       owners.splice(index, 1);
       if (this.orderControls.get(id) !== registration) return;
+      this.rememberOrderPreview();
       const previous = owners.at(-1);
       if (previous) this.orderControls.set(id, previous);
       else {
@@ -472,21 +475,30 @@ export class DragEngine {
   }
 
   /** Sample at `p`, publishing again if only the offer's geometry changed. */
+  private rememberOrderPreview(): void {
+    if (this.listeners.size && this.active?.hover?.accepted && !this.orderPreviewBefore)
+      this.orderPreviewBefore = { outcome: this.previewOutcome };
+  }
+
   private takeSample(p: ScreenPoint): void {
     const { gesture, emission } = this;
     const unchanged = () =>
       gesture === this.gesture && emission === this.emission && this.active?.hover;
     const refresh = this.refreshGeometry;
     this.refreshGeometry = false;
+    const prior = this.orderPreviewBefore;
+    this.orderPreviewBefore = undefined;
     this.sampledThisFrame = true;
     try {
       this.sample({ ...p });
       if (!unchanged()) return;
       const geometry = this.listeners.size ? readGeometry(this.offeredTarget, p) : undefined;
+      const changedPreview =
+        prior && this.listeners.size && !samePreview(prior.outcome, this.previewOutcome);
       if (
         this.active &&
         unchanged() &&
-        (refresh || (geometry && !sameConfig(this.publishedGeometry, geometry)))
+        (refresh || changedPreview || (geometry && !sameConfig(this.publishedGeometry, geometry)))
       ) {
         // The same screen-space offer can map to a new layout-space point.
         this.active = { ...this.active };
@@ -815,6 +827,7 @@ export class DragEngine {
     this.unbindSource = undefined;
     this.active = null;
     this.lastSample = null;
+    this.orderPreviewBefore = undefined;
     this.offeredTarget = undefined;
     this.collapseCandidate = undefined;
     this.publishedCandidate = undefined;
@@ -883,4 +896,26 @@ function readGeometry(target: DropTarget | undefined, cursor: ScreenPoint) {
     trace('dnd', `drag preview geometry failed: ${error}`);
     return undefined;
   }
+}
+
+/** Compare the drawn state of the records either trial affects. */
+function samePreview(a: PreviewOutcome | undefined, b: PreviewOutcome | undefined): boolean {
+  if (!a || !b) return a === b;
+  if (a.version !== b.version || a.targetId !== b.targetId || a.hoveredId !== b.hoveredId)
+    return false;
+  const matches = (id: NodeId) => {
+    const before = a.reader.getNode(id);
+    const after = b.reader.getNode(id);
+    if (!before || !after) return before === after;
+    return (
+      before.membership?.parentId === after.membership?.parentId &&
+      sameConfig(before.membership?.placement, after.membership?.placement) &&
+      a.reader.stateOf(before.lifecycle) === b.reader.stateOf(after.lifecycle) &&
+      sameConfig(before.container?.childOrder, after.container?.childOrder) &&
+      sameConfig(before.container?.state, after.container?.state)
+    );
+  };
+  for (const id of a.touched) if (!matches(id)) return false;
+  for (const id of b.touched) if (!a.touched.has(id) && !matches(id)) return false;
+  return true;
 }

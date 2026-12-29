@@ -246,6 +246,39 @@ describe('controlled child order', () => {
     },
   );
 
+  it('publishes a changed order preview at a stationary pointer', () => {
+    const s = buildStore();
+    const engine = new DragEngine(s);
+    const notify = vi.fn();
+    engine.subscribe(notify);
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    const moved = asNodeId('b');
+    engine.tryBegin(moved);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    notify.mockClear();
+    const repack = () => {
+      s.moveNode(moved, Z2);
+      s.patchPlacement(moved, { cell: { col: 1, row: 2 } });
+    };
+    const off = engine.registerOrderControl(
+      Z2,
+      storeOrderCommit(() => repack()),
+    );
+    engine.sampleFrame();
+    expect(notify).toHaveBeenCalledOnce();
+    const equivalent = engine.registerOrderControl(
+      Z2,
+      storeOrderCommit(() => repack()),
+    );
+    off();
+    engine.sampleFrame();
+    expect(notify).toHaveBeenCalledOnce();
+    equivalent();
+    engine.sampleFrame();
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps a commit that is not declared out of the hover trial', () => {
     const s = buildStore();
     const engine = new DragEngine(s);
