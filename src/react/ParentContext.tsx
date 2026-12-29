@@ -224,7 +224,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       // The host may not render with them, so nothing else would read this.
       queueMicrotask(() => {
         flushing = false;
-        closePass();
+        if (pass.size > 0 && !closePass()) askForPass();
         applyDeclared();
       });
     };

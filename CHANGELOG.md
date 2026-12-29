@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- Reordering panes in separate portals updates their layout order when any pane reports the change.
+
 - Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
 
 - Restoring a clamped desktop shade recovers its original saved position if the shade has stayed put.

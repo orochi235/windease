@@ -255,6 +255,30 @@ describe('sibling order reconciliation', () => {
       expect(order()).toEqual([c, b, a]);
     });
 
+    it('completes a partial declaration pass from separate portals', async () => {
+      const second = outside.appendChild(document.createElement('div'));
+      let swap!: (on: boolean) => void;
+      function Popout() {
+        const [swapped, setSwapped] = useState(false);
+        swap = setSwapped;
+        return (swapped ? [b!, a!] : [a!, b!]).map((pane) =>
+          createPortal(
+            <MemoPanel id={pane} title={pane === a && swapped ? 'Changed' : undefined} />,
+            pane === a ? outside : second,
+            pane,
+          ),
+        );
+      }
+      const order = mount(() => (
+        <Zone id={zone!} strategyId="flow">
+          <Popout />
+        </Zone>
+      ));
+      expect(order()).toEqual([a, b]);
+      await act(async () => swap(true));
+      expect(order()).toEqual([b, a]);
+    });
+
     it.each([
       ['before', 0],
       ['between', 1],
