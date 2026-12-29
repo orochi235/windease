@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Float transfers position panes using the placement that survives departure, including the pane’s original fixed size.
+
 - Wrapping a floating pane under a pointer-driven warp preserves its drawn position.
 
 - Tears and drag acceptance retain a pane’s measured size when the pane leaves a source container that stays mounted.

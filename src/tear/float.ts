@@ -32,7 +32,7 @@ import {
   lastFloat,
   measuredSize,
 } from './hosts.js';
-import { floatWrittenKeys, ownedFloatSource, unzoomedItem, withoutZoom } from './metadata.js';
+import { floatWrittenKeys, ownedFloatSource, withoutZoom } from './metadata.js';
 import type { AnyStrategy, FloatInput, Measure } from './types.js';
 
 /**
@@ -195,9 +195,33 @@ function evaluateFloatPlacement(
   const options = strategyOptions(store.truth.getNode(parentId)?.container?.config);
   const node = store.truth.getNode(id);
   const source = originalParent === parentId ? strategy : from;
-  // The hook is asked about the pane as it will be drawn, which is with no zoom.
-  const resting = (item: LayoutItem) => (item.id === id ? unzoomedItem(source, item) : item);
-  const row = projected.map(resting);
+  const held = node?.membership?.placement ?? {};
+  const { patch: cleanup, placement } = withoutZoom(source, held);
+  const saved = readFloatSizeRecord(placement);
+  if (from) {
+    for (const key of floatWrittenKeys(from.float?.keys ?? [], placement, saved?.record)) {
+      cleanup[key] = undefined;
+    }
+    // The old hook's fixed size stays behind. A tear size keeps the pane's own size in its record.
+    if (saved && 'size' in cleanup && cleanup.size === undefined) {
+      const { strategyPlacementSize: _left, ...kept } = saved.record;
+      if (!kept.wrote) cleanup.size = kept.priorPlacementSize;
+      cleanup[saved.key] = kept.wrote ? kept : undefined;
+    }
+  }
+  const changes = Object.entries(cleanup);
+  let restingPlacement = held;
+  if (changes.length) {
+    const cleaned = { ...held };
+    for (const [key, value] of changes) {
+      if (value === undefined) delete cleaned[key];
+      else cleaned[key] = value;
+    }
+    restingPlacement = cleaned;
+  }
+  const resting = (item: LayoutItem) =>
+    item.id === id && changes.length ? { ...item, placement: restingPlacement } : item;
+  const row = changes.length && originalParent === parentId ? projected.map(resting) : projected;
   const incumbent = row.find((item) => item.id === id);
   const items = input.items ?? row.filter((item) => item !== incumbent);
   const state = containerStateFor(store.truth, parentId, strategy, {
@@ -223,17 +247,11 @@ function evaluateFloatPlacement(
   });
 
   if (!placed) return { patch: {} };
-  const { patch: unzoom, placement } = withoutZoom(source, node?.membership?.placement ?? {});
-  const saved = readFloatSizeRecord(placement);
-  const oldFloatKeys =
-    originalParent !== parentId
-      ? floatWrittenKeys(from?.float?.keys ?? [], placement, saved?.record)
-      : [];
   const record =
     input.size && floatSizeRecordFor(input.size, node, paneFixedSize(placement, saved?.record));
   const written = record
     ? placed.placement
-    : claimStrategySize(strategy.float?.keys ?? [], placement, placed.placement);
+    : claimStrategySize(strategy.float?.keys ?? [], restingPlacement, placed.placement);
   const recordKey = saved?.key ?? freeRecordKey(placement, placed.placement);
   if (
     (record || written !== placed.placement) &&
@@ -246,25 +264,13 @@ function evaluateFloatPlacement(
       { id, key: recordKey },
     );
   }
-  const sourceCleanup: Record<string, unknown> = Object.fromEntries(
-    oldFloatKeys
-      .filter((key) => !Object.hasOwn(placed.placement, key))
-      .map((key) => [key, undefined]),
-  );
-  // The size the old hook wrote stays behind. Under a tear size the pane's own waits for a dock.
-  if (saved && 'size' in sourceCleanup) {
-    const { strategyPlacementSize: _left, ...kept } = saved.record;
-    if (!kept.wrote) sourceCleanup.size = kept.priorPlacementSize;
-    sourceCleanup[saved.key] = kept.wrote ? kept : undefined;
-  }
   const patch: Record<string, unknown> = record
     ? {
-        ...unzoom,
-        ...sourceCleanup,
+        ...cleanup,
         ...placed.placement,
         ...('size' in placed.placement || 'size' in placement ? { size: undefined } : {}),
         [recordKey]: record,
       }
-    : { ...unzoom, ...sourceCleanup, ...written };
+    : { ...cleanup, ...written };
   return { patch, state: placed.state };
 }

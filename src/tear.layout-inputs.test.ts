@@ -442,6 +442,33 @@ describe('a fixed size under a float hook that declares one', () => {
     floatNode(s, strategy, A, ROOT, { at });
     return s;
   }
+  it.each([OWN, undefined])('positions an unsized transfer at its final size (%j)', (own) => {
+    const source = hybrid(true);
+    const s = floated(source, own);
+    s.setHints(A, { preferredSize: { w: 120, h: 90 } });
+    const destination = warp(desktop, [swell({ reach: 300, gain: 0.5 })]) as AnyStrategy;
+    const pointer = { x: 150, y: 100 };
+    const target = { x: 80, y: 100 };
+    const layout = () =>
+      runStrategyForContainer(
+        s,
+        other,
+        VIEWPORT,
+        destination,
+        s.getContainerState(other) ?? destination.initialState?.([], {}),
+        undefined,
+        undefined,
+        pointer,
+      ).placements;
+    layout();
+
+    floatNode(s, destination, A, other, { at: target, container: VIEWPORT, from: source });
+
+    expect(s.getPlacement(A).size).toEqual(own);
+    expect(layout().get(A)?.x).toBeCloseTo(target.x, 3);
+    expect(layout().get(A)?.y).toBeCloseTo(target.y, 3);
+  });
+
   const leave = {
     dock: (s: Store, pane: NodeId, from: AnyStrategy) => dockNode(s, pane, STACK, { from }),
     transfer: (s: Store, pane: NodeId, from: AnyStrategy) =>
