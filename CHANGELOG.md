@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Move announcements count panes that arrived before a pane was focused.
+
 - Reorder announcements count only siblings that remain in the container.
 
 - Overlapping split previews preserve the stacking order of the committed wrapper and its siblings.

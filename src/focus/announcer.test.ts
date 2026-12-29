@@ -1597,3 +1597,20 @@ it('keeps pinned slot compaction silent when another pane leaves', () => {
   s.moveNode(id('a'), id('target'));
   expect(adapter.spoken).toEqual([]);
 });
+
+it('counts an undrawn arrival that happened before focus was set', async () => {
+  const s = row('source', ['editor', 'notes']);
+  row('target', [], s);
+  s.setMeta(id('editor'), { title: 'Editor' });
+  s.setMeta(id('target'), { title: 'Target' });
+  const adapter = spyAdapter();
+  bindAnnouncer(s, adapter, {
+    rectOf: () => null,
+    isPlaced: (child) => (child === 'notes' ? false : undefined),
+  });
+  s.moveNode(id('notes'), id('target'));
+  s.focusNode(id('editor'));
+  s.moveNode(id('editor'), id('target'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Target, position 2 of 2']);
+});

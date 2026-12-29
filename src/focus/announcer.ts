@@ -98,11 +98,14 @@ export function bindAnnouncer(
     expiring = false;
     if (moved.size === 0) clearUndrawnChanges(undrawn);
   };
+  const scheduleExpiry = () => {
+    if (!expiring) queueMicrotask(expire);
+    expiring = true;
+  };
   const noteChange = <T>(changes: Map<NodeId, T>, id: NodeId, from: T) => {
     if (changes.has(id)) return;
     changes.set(id, from);
-    if (!expiring) queueMicrotask(expire);
-    expiring = true;
+    scheduleExpiry();
   };
   const moved = new Map<
     NodeId,
@@ -164,8 +167,13 @@ export function bindAnnouncer(
 
   let queued = false;
   const offMoved = store.events.on('node.moved', (event) => {
-    if (!bound || store.truth.focusedId === null) return;
+    if (!bound) return;
     const { id, fromParentId, toParentId } = event;
+    undrawn.arrivals.set(id, toParentId);
+    scheduleExpiry();
+    const before = moveOriginOf(event);
+    notePlacements(before?.placements);
+    if (store.truth.focusedId === null) return;
     if (!queued) {
       queued = true;
       queueMicrotask(() => {
@@ -213,9 +221,6 @@ export function bindAnnouncer(
         }
       });
     }
-    undrawn.arrivals.set(id, toParentId);
-    const before = moveOriginOf(event);
-    notePlacements(before?.placements);
     if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
     const lifecycle = store.truth.getNode(id)?.lifecycle;
     if (lifecycle)
