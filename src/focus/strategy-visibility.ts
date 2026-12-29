@@ -197,7 +197,7 @@ function passesFilters(store: Store, parent: Node, child: Node): boolean {
 }
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
-interface HeadlessInputs {
+export interface HeadlessInputs {
   viewport: Size;
   state: unknown;
   storedState: unknown;
