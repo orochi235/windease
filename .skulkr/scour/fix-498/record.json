@@ -1,0 +1,362 @@
+{
+ "run": 498,
+ "areas": [
+  {
+   "area": "stories.exotic",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4b2644350ae5a3859400438006d72ca0b81e8561",
+     "defects": [
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticStrip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticStrip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-trees.css"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticTrees.stories.tsx"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx",
+        "src/react/stories/ExoticTrees.stories.tsx"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticGrid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticGrid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticPack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticPack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/photoshop.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] Chrome tab swipes start a drag (scour) | fixed 9c5c7f9d",
+       "sha": "9c5c7f9d"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] Closing a background Chrome tab jumps the strip (scour) | fixed 090c0a95",
+       "sha": "090c0a95"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] Firefox opens with its selected tab offscreen (scour) | fixed 090c0a95",
+       "sha": "090c0a95"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] Firefox can lose sight of the selected tab after unzoom (scour) | fixed 090c0a95",
+       "sha": "090c0a95"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] Narrow Trees stacks clip tabs (scour) | fixed 090c0a95",
+       "sha": "090c0a95"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] Photoshop tab lists lack accessible names (scour) | fixed 5b18b483",
+       "sha": "5b18b483"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] Golden Layout tab lists lack accessible names (scour) | fixed 5b18b483",
+       "sha": "5b18b483"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] Tearing a Photoshop tab loses focus (scour) | fixed 8afb3244",
+       "sha": "8afb3244"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] Moving a tab between stacks loses focus (scour) | fixed 8afb3244",
+       "sha": "8afb3244"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] Photoshop reports tiled chrome as its top window (scour) | fixed 049ae9e3",
+       "sha": "049ae9e3"
+      },
+      {
+       "id": "D62",
+       "verdict": "not a defect",
+       "line": "[D62] Fitted desktop windows can become unreachable (scour) | not a defect (no longer applies). Commit `25c6a370` already gives all five affected presets `clamp: 'bar'`.",
+       "sha": null
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] Drops past the last Start screen column can insert early (scour) | fixed 781b2898",
+       "sha": "781b2898"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] Grid instructions give the wrong drag grip (scour) | fixed 1963e979",
+       "sha": "1963e979"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] Pack statistics lag behind reorder previews (scour) | fixed 9db2ce1d",
+       "sha": "9db2ce1d"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] Atlas fill uses occupied height (scour) | fixed 9db2ce1d",
+       "sha": "9db2ce1d"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] Photoshop dock gaps accept tabs as direct children (scour) | fixed ac717689",
+       "sha": "ac717689"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour498-stories.exotic-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.932728,
+     "minutes": 23.899066666666666
+    },
+    {
+     "n": 2,
+     "on": "655ceb45b261b9c500a94342c658c26354051261",
+     "defects": [
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Floating.stories.tsx"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Floating.stories.tsx"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Floating.stories.tsx"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/floating.css"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Floating.stories.tsx",
+        "src/react/stories/floating.css"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Floating.stories.tsx"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Floating.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] Snap Fill reference stacking (scour) | fixed 0e426aee",
+       "sha": "0e426aee"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] Pane 2 split publishes before configuration (scour) | fixed 57147622. Verified with a temporary transaction test.",
+       "sha": "57147622"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] Restored legend advertises a drag handle (scour) | fixed 94699655",
+       "sha": "94699655"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] Tall drag band covers the legend button (scour) | fixed 94699655",
+       "sha": "94699655"
+      },
+      {
+       "id": "D67",
+       "verdict": "not a defect",
+       "line": "[D67] Restored split clips the legend button (scour) | not a defect (no longer applies). The original button fit inside the 110px pane and incremented the counter when clicked.",
+       "sha": null
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] Keyboard restore loses focus (scour) | fixed ea2ddc52",
+       "sha": "ea2ddc52"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] Snap Fill exposes an ineffective pane-snapping control (scour) | fixed 41a66c04. Verified with a temporary story-args test.",
+       "sha": "41a66c04"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour498-stories.exotic-b2",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.9133672000000002,
+     "minutes": 22.298566666666666
+    }
+   ]
+  }
+ ],
+ "commit": "4b2644350ae5a3859400438006d72ca0b81e8561",
+ "on": "main",
+ "started": "2026-12-29T03:56:44.424Z"
+}

@@ -207,6 +207,102 @@
    "at": "2026-12-18T18:19:18.007Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.6962047,
+   "minutes": 3.50935,
+   "at": "2026-12-26T10:18:27.633Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.6077234,
+   "minutes": 2.8785499999999997,
+   "at": "2026-12-26T10:21:22.093Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.8240498,
+   "minutes": 3.8989833333333337,
+   "at": "2026-12-26T10:25:16.792Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.7064176000000002,
+   "minutes": 3.1778500000000003,
+   "at": "2026-12-26T10:28:31.998Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.6904214,
+   "minutes": 3.8244833333333332,
+   "at": "2026-12-26T10:32:25.069Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.747535,
+   "minutes": 3.7873666666666663,
+   "at": "2026-12-26T10:36:17.332Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.7761931999999999,
+   "minutes": 4.232033333333333,
+   "at": "2026-12-26T10:40:35.059Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.7194458,
+   "minutes": 3.7127333333333334,
+   "at": "2026-12-26T10:44:23.064Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1605,12 +1701,519 @@
      18
     ]
    }
+  },
+  {
+   "id": "D62",
+   "claim": "Desktop presets clip scrollable overflow when they omit the default mode",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:387 (PresetView)",
+   "severity": "medium",
+   "scenario": "Open Mac OS 9 WindowShade and drag Calculator across the left edge until the whole window is outside the viewport. The preset has no clamp or explicit overflow mode. Desktop layout reports the negative overflow under its default scroll mode, but the story puts the preset in a clipped, fitted frame and supplies no scroll ref to recover the window.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "omitted overflow mode treated as fitted even for a desktop strategy",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "The grid story directs users to drag the body of handle-only tiles",
+   "where": "src/react/stories/ExoticGrid.stories.tsx:257 (Presets)",
+   "severity": "low",
+   "scenario": "In the Grafana preset, start dragging CPU Busy from its body below the title. The story's usage comment says to drag a tile by its body, but the preset uses reorder: 'handle' and Tile marks only the title as a handle.",
+   "fix": [
+    "src/react/stories/ExoticGrid.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "blanket instructions for two reorder modes",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    22
+   ],
+   "sources": {
+    "codex": [
+     19,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "The Windows 8 grid can insert before a tile when dropped beyond the last column",
+   "where": "src/react/stories/ExoticGrid.stories.tsx:57 (columnDropIntent)",
+   "severity": "low",
+   "scenario": "Scroll the Windows 8 Start screen all the way right and drop a tile in the right padding, to the right of every remaining tile and above the midpoint of the tile the resolver picks. The horizontal distance selects the rightmost tile edge and the vertical midpoint turns the result into an insertion before that tile. In this left-to-right column flow, the trailing padding should offer the end of the order regardless of vertical position.",
+   "fix": [
+    "src/react/stories/ExoticGrid.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "trailing padding uses an in-column midpoint rule",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Pack statistics stay on the old layout during a reorder preview",
+   "where": "src/react/stories/ExoticPack.stories.tsx:90 (Scenarios)",
+   "severity": "low",
+   "scenario": "In Google Keep, drag the tall packing checklist to a different position and hold over an accepted insertion that changes the masonry extent. Container renders the proposed order, but the fill percentage still comes from running the packer against the committed order. It updates only on drop even though the displayed geometry has already changed.",
+   "fix": [
+    "src/react/stories/ExoticPack.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "statistics and canvas use different layout inputs",
+   "confidence": "likely",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    23,
+    25
+   ],
+   "sources": {
+    "codex": [
+     19,
+     23,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Splitting pane 2 publishes the split before configuring it",
+   "where": "src/react/stories/Floating.stories.tsx:156 (toggleSplit)",
+   "severity": "low",
+   "scenario": "Click “Split pane 2, or undo it” in Snap Fill. The split commits and emits its events while panel-2b still lacks its display title and the group still lacks auto-unsplit. The click then commits those updates separately. The complete split, including the setting its undo depends on, should become visible in one commit.",
+   "fix": [
+    "src/react/stories/Floating.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "one story action spans three store transactions",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    26
+   ],
+   "sources": {
+    "codex": [
+     19,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Restoring and splitting the legend clips its button",
+   "where": "src/react/stories/Floating.stories.tsx:229 (FloatingZone)",
+   "severity": "low",
+   "scenario": "Open Restore Then Split and click the restore button. The vertical split gives the legend roughly half its former 110px height. Its chrome still draws the two text rows above the button and uses the non-scrolling legend body, so the bottom of the button is clipped. The button should remain fully visible or reachable by scrolling in the split pane.",
+   "fix": [
+    "src/react/stories/Floating.stories.tsx",
+    "src/react/stories/floating.css"
+   ],
+   "size": "function",
+   "cause": "full-height legend chrome reused in a half-height split",
+   "confidence": "likely",
+   "recurs": "D37",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Chrome can start a tab drag when the user tries to swipe the tab strip",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:85 (Tab)",
+   "severity": "medium",
+   "scenario": "Open Chrome with 150 tabs on a touchscreen and swipe a tab label toward earlier tabs. The label registers a drag source with the default touch policy even though this story uses a scrolling strip with no tear gesture. That makes an ordinary swipe compete with a tab drag. The strip should let the user pan across the tabs from a label.",
+   "size": "line",
+   "cause": "unconditional drag handle on tab labels",
+   "confidence": "likely",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Photoshop's two tab groups have no accessible names",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:173 (TabStrip)",
+   "severity": "low",
+   "scenario": "In the Photoshop panel dock preset, a screen-reader user navigating by tab lists encounters two unnamed tab lists, one for Layers and one for Properties. The user should be able to identify which group they entered without inspecting its tabs.",
+   "size": "line",
+   "cause": "missing tablist accessible name",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Golden Layout's tab groups have no accessible names",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:112 (TabStrip)",
+   "severity": "low",
+   "scenario": "Open the Golden Layout preset and navigate by tab lists with a screen reader. The editor, tools, and other tab groups appear as unnamed tab lists. Each group should expose a name that distinguishes it from its siblings.",
+   "size": "function",
+   "cause": "missing tablist accessible name",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "The restored legend still advertises a drag handle it no longer has",
+   "where": "src/react/stories/Floating.stories.tsx:219 (FloatingZone)",
+   "severity": "low",
+   "scenario": "In Restore Then Split, click the restore button. The legend is now a tiled child of the new strip group. Its chrome still advertises the 24px handle and corner snapping, but the strip supplies neither for that child. The rebuilt legend should describe the controls it actually has after restoration.",
+   "size": "function",
+   "cause": "legend chrome reads the original story args after docking",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     20,
+     24,
+     26
+    ]
+   },
+   "fix": [
+    "src/react/stories/Floating.stories.tsx"
+   ]
+  },
+  {
+   "id": "D72",
+   "claim": "Unzooming the Firefox strip can leave its selected tab offscreen",
+   "where": "src/react/stories/ExoticStrip.stories.tsx:147 (PresetView)",
+   "severity": "low",
+   "scenario": "In Firefox with 100 tabs, press End from a tab to select and reveal Tab 97. Zoom the pinned strip using the dropdown, then choose no zoom. The scroll range collapses while zoomed, and unzooming restores Tab 97 as the selected tab without scrolling it back into view. The selected tab should be revealed when the full strip returns.",
+   "size": "function",
+   "cause": "selected-tab scrolling is confined to the keyboard navigation handler",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Closing a background Chrome tab scrolls the strip away to the active tab at the far end",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:124 (TabStrip)",
+   "severity": "low",
+   "scenario": "In Chrome with 150 tabs, scroll horizontally to Tab 1 while Tab 150 stays selected and click Close Tab 1. The change in tab count runs scrollToActiveTab and sends the strip back to Tab 150, so the adjacent background tabs disappear just as the user is working with them. Closing a background tab should preserve the local view when selection stays put.",
+   "size": "function",
+   "cause": "active-tab reveal runs on every change in tab count",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Pack fill statistic counts only the occupied prefix as if it were the entire fixed atlas",
+   "where": "src/react/stories/ExoticPack.stories.tsx:108 (Scenarios)",
+   "severity": "medium",
+   "scenario": "Select the stb_rect_pack 2048×2048 atlas at its preset width. The 2048×8 ramp and 1,200 4×4 tiles occupy 35,584 square pixels, under 1% of the atlas. Skyline puts the ramp first and the tiny tiles in three rows immediately below it, so the readout divides by roughly 2048×20 and shows about 87% fill even though almost all of the fixed atlas is empty.",
+   "size": "function",
+   "cause": "fixed-bin utilization uses the occupied bottom edge as its height",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Dragging a focused tab into another stack loses keyboard focus",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:73 (TabStrip)",
+   "severity": "medium",
+   "scenario": "In Golden Layout, focus the Search tab and drag it into the Chat stack, which activates the arriving tab and removes the now-empty Search stack. The focused Search button unmounts, and the new Search button in Chat receives no focus. The next arrow key therefore does not navigate Chat's tabs. The same handoff is missing when a focused Photoshop tab is dragged directly between docked groups.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx",
+    "src/react/stories/ExoticTrees.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "tab focus is local to each strip and is only moved for keyboard selection or explicit close",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    25
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "A taller title band covers the Floating story's own button",
+   "where": "src/react/stories/Floating.stories.tsx:226 (FloatingZone)",
+   "severity": "low",
+   "scenario": "Open HandleBand with the story argument handleSize set to 80. The 110px legend still has room below the 80px band for its button, but the normal legend body keeps the same 8px padding as with the default 24px band. Its button sits within the drag hit area and a pointer click cannot increment the counter, contrary to the HandleBand demo. Only the fill variant positions its button using handleSize.",
+   "fix": [
+    "src/react/stories/floating.css"
+   ],
+   "size": "function",
+   "cause": "the normal legend body ignores the title-band height",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Dropping a Photoshop tab between dock groups strands it outside any tab strip",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:282 (chrome.dock)",
+   "severity": "medium",
+   "scenario": "Drag Layers from its tab strip onto the 2px gap between the two Photoshop dock stacks. The dock's own Container covers the gap and registers as an accepting drop target. The drop can insert Layers as a direct child of the dock strip, where the story renders it as a TabPage with no matching tab or drag handle. A drop between groups should preserve the original tab or dock it into a group.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/photoshop.ts"
+   ],
+   "size": "line",
+   "cause": "the layout-only dock accepts direct drops",
+   "confidence": "likely",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Keyboard activation of Restore Then Split loses focus",
+   "where": "src/react/stories/Floating.stories.tsx:283 (FloatingZone)",
+   "severity": "low",
+   "scenario": "Tab to Restore from a snapshot and split the legend and press Enter. The state change swaps the Provider key, removes the focused button, and mounts a disabled replacement. Focus falls back to the document instead of continuing from the action or moving to the new split.",
+   "size": "function",
+   "cause": "store replacement remounts the focused control without a handoff",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     25
+    ]
+   },
+   "fix": [
+    "src/react/stories/Floating.stories.tsx"
+   ]
+  },
+  {
+   "id": "D79",
+   "claim": "The Photoshop readout reports tiled chrome as its top window",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:342 (ReportTopWindow)",
+   "severity": "low",
+   "scenario": "In Photoshop panel groups, drag the already-floating Color panel's tab into a docked group. With the only floating panel docked, the remaining root placements are the canvas and dock. The readout reports one of those as the top window instead of clearing the field.",
+   "size": "function",
+   "cause": "root placement scan filters icons but includes canvas and dock chrome",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    26
+   ],
+   "sources": {
+    "codex": [
+     23,
+     26
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ]
+  },
+  {
+   "id": "D80",
+   "claim": "The initial Firefox selection can open outside the visible tab strip",
+   "where": "src/react/stories/ExoticStrip.stories.tsx:141 (PresetView)",
+   "severity": "low",
+   "scenario": "Open Firefox with 100 tabs in a phone-width viewport, or reset the story at that width. The initial selected Tab 5 starts at 424px after the pinned strip and four 76px tabs. The scrollport starts at zero and only the keyboard-navigation handler scrolls a selected tab into view, so the initial selection is offscreen.",
+   "size": "function",
+   "cause": "selected-tab scrolling is tied to keyboard navigation rather than initial selection and visibility",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Snap Fill's layer switch removes the window it is meant to compare against",
+   "where": "src/react/stories/Floating.stories.tsx:110 (useZoneStore)",
+   "severity": "low",
+   "scenario": "Open Snap Fill with layer enabled, then turn the layer control off. The reference floater disappears along with the legend's top-layer flag, so the user cannot compare the same two panes with their ordinary stacking order as they can in Top Layer.",
+   "size": "design",
+   "cause": "reference presence depends on the layer value for fill snapping",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Fixed-width Tree tab padding can push tabs outside the clickable strip",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:113 (TabStrip)",
+   "severity": "medium",
+   "scenario": "In Golden Layout, dock several tabs together, then narrow their column with a divider or narrow the story viewport. Each tab still consumes at least 16px of horizontal padding even when its text box shrinks to zero. Once those minimums exceed the column width, the strip clips the trailing tabs, including the active tab if it sits at the end. There is no pointer-operated means to scroll the strip to the clipped tabs, so they cannot reliably be clicked or dragged out again.",
+   "fix": [
+    "src/react/stories/exotic-trees.css"
+   ],
+   "size": "function",
+   "cause": "clipped tab strip with no overflow navigation",
+   "confidence": "likely",
+   "recurs": "D16",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Snap Fill exposes a Snap to Panes control that cannot change snapping",
+   "where": "src/react/stories/Floating.stories.tsx:353 (SnapFill)",
+   "severity": "low",
+   "scenario": "Open Snap Fill and flip the inherited snapToPanes control. The control rebuilds the store and discards any added panes and split, yet dragging still fills the pane under the pointer in both settings. The fill reducer always consults pane geometry and never uses the corner-snapping branch where snapToPanes changes the targets. The fill story should omit this control.",
+   "size": "design",
+   "cause": "corner-mode controls are inherited by the fill story",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Tearing a focused Photoshop tab loses keyboard focus",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:243 (FloatingTab)",
+   "severity": "medium",
+   "scenario": "In Photoshop Panel Dock, focus the Layers tab and drag it onto the canvas. The source tab button unmounts, and the floating replacement exposes only a span as its drag handle. There is no focus handoff, so the user cannot continue from the moved tab with the keyboard.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "tab moves replace the focused element without a focus handoff",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1320,
- "reviewAt": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+ "reviewAt": "95b9024e73dc84733fd9efe7d010d045653dc348",
  "fixMoves": [
   {
    "run": 29,
@@ -1646,6 +2249,13 @@
    "from": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "to": "f5df5b4d619c477878ece4c741ddde6a18170365",
    "changed": true
+  },
+  {
+   "run": 334,
+   "after": 18,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1675,6 +2285,24 @@
    "from": "5cfc7bec31a15ef37badd0d6f7e11eb3249dd6ac",
    "to": "b0d6281673bb09a9fd0cae4d7e52a2195554812e",
    "changed": false
+  },
+  {
+   "id": "D53",
+   "run": null,
+   "verdict": "fixed",
+   "after": 18,
+   "from": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+   "to": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+   "changed": false
+  },
+  {
+   "id": "D54",
+   "run": null,
+   "verdict": "fixed",
+   "after": 18,
+   "from": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+   "to": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1689,6 +2317,12 @@
    "from": "f5df5b4d619c477878ece4c741ddde6a18170365",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
    "kept": 0.975
+  },
+  {
+   "after": 18,
+   "from": "3f80de96291f2ef71e3daa994ac24f5e588fb59e",
+   "to": "95b9024e73dc84733fd9efe7d010d045653dc348",
+   "kept": 0.974
   }
  ]
 }
