@@ -8,8 +8,7 @@ import {
 } from 'react';
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
-import type { DropIntent, NodeId } from '../../index.js';
-import { composedParent, isNativeModal } from '../../view-dom.js';
+import type { NodeId } from '../../index.js';
 import { DragContext } from './DragContext.js';
 
 /** Event callbacks read the latest committed inputs without replacing their registration. */
@@ -19,15 +18,6 @@ export function useCommittedOptions<T>(options: T): RefObject<T> {
     latest.current = options;
   });
   return latest;
-}
-
-function eligibleElement(target: Element | null): Element | null {
-  if (!target?.isConnected) return null;
-  for (let node: Element | null = target; node; node = composedParent(node)) {
-    if (node.hasAttribute('inert')) return null;
-    if (isNativeModal(node)) return target;
-  }
-  return target;
 }
 
 /**
@@ -52,7 +42,7 @@ export function useDropRegistration(
   useLayoutEffect(() => {
     if (!controller || !enabled) return;
     const { options, acceptPolicy } = latest.current;
-    const readElement = () => eligibleElement(latest.current.ref.current);
+    const readElement = () => latest.current.ref.current;
     const registration = controller.registerDropTarget(id, readElement, options);
     binding.current = { registration, options, acceptPolicy };
     return () => {
@@ -86,10 +76,10 @@ export interface UseDropTargetOptions {
    *  node. Include children that a strategy withholds from the DOM, such as
    *  those on other pages. Returning undefined leaves `insertIndex` unset
    *  on the drag state (the strategy then falls back to "append"). */
-  getInsertionIndex?: (point: { x: number; y: number }) => number | undefined;
+  getInsertionIndex?: NonNullable<DropTargetOptions['getInsertionIndex']>;
   /** Map a cursor point to what kind of drop it is asking for. Takes
    *  precedence over `getInsertionIndex`. */
-  getDropIntent?: (point: { x: number; y: number }) => DropIntent | undefined;
+  getDropIntent?: NonNullable<DropTargetOptions['getDropIntent']>;
 }
 
 /**

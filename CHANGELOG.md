@@ -54,6 +54,33 @@ section below.
 - Preserve distinct live wrapper options when flattening configs.
 
 - Infer wrapper option scope when reconciling container configs.
+- Native modal dialogs block drops onto background panes beneath their backdrop.
+
+- External stack tab strips honor hidden slots when projecting the active tab.
+
+- Clearing and restoring a drop policy preserves its view’s keyboard move priority.
+
+- Aligned spanning grid panes contribute insertion seams on all the tracks they occupy.
+
+- Drops follow the painted pane in overlapping rows and sticky layers, and floating panes leave tiled insertion seams clear.
+
+- Custom nested splits preview in the hovered container’s mode along the entire route.
+
+- Drops in gaps between the boxes of a flow pane resolve as insertions.
+
+- A strategy switch keeps the new config out of the outgoing drop resolver.
+
+- An inline reorder handle keeps its touch styling when moved between wrappers.
+
+- Defining a custom element no longer refreshes a grip that has stopped rendering it.
+
+- Reorder grips update their touch styling after descendant, shadow content, and stylesheet text changes.
+
+- React drop targets accept callbacks typed with ScreenPoint. See [React drop resolver points](README.md#react-drop-resolver-points).
+
+- Desktop drop bands rotate with their container.
+
+- Visible content inside a hidden boxless pane can receive drops.
 
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.
 

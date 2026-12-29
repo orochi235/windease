@@ -5,7 +5,7 @@ import type { LayoutPoint, ScreenPoint, ScreenRectInput } from '../../space.js';
 import type { Store } from '../../store/index.js';
 import type { AxisScale } from '../../view.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
-import type { DropIntent } from '../dropIntent.js';
+import type { DropIntent, SplitPreviewMode } from '../dropIntent.js';
 import type { EdgeScrollOptions } from '../edgeScroll.js';
 import type { DropTrials } from './accept/outcomes.js';
 
@@ -180,7 +180,12 @@ export interface FrameScheduler {
 }
 
 /** Construction options for {@link DragEngine}. */
+/** @internal Run a geometry sample within the host's current interaction scope. */
+export const withDropScope = Symbol('withDropScope');
+
 export interface DragEngineOptions {
+  /** @internal */
+  [withDropScope]?: <T>(point: ScreenPoint, sample: () => T) => T;
   getStrategy?: StrategyLookup;
   /** Last measured content extent from the source layout host, if available. */
   naturalSizeOf?: (parentId: NodeId, childId: NodeId) => Size | undefined;
@@ -229,6 +234,7 @@ export interface DropWorld {
   readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];
   readonly dropTargets: ReadonlyMap<NodeId, DropTarget>;
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
+  readonly splitPreviewOf?: (id: NodeId) => SplitPreviewMode | undefined;
   readonly newStackConfig: Record<string, unknown> | undefined;
   /** Config a split drop gives the group it creates. */
   readonly newSplitConfig?: Record<string, unknown> | undefined;

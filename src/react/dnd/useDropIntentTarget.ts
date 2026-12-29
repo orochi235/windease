@@ -6,13 +6,14 @@ import {
   DEFAULT_BAND,
   type DropIntent,
   type DropIntentOptions,
+  intentInPane,
   resolveDropIntent,
   SPLIT_PREVIEW,
 } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
-import { paneLayerAt } from '../../dnd/paneLayer.js';
+import { paneLayerAt, stickyGutterAt } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import {
   type ElementFrame,
@@ -261,11 +262,15 @@ function arrangedElement(element: Element): Element {
   return frame?.getAttribute('data-view-frame') === id ? (frame ?? element) : element;
 }
 
-function measuredChild(element: Element, readDepth: boolean): ScreenRect {
+function measuredChild(
+  element: Element,
+  readDepth: boolean,
+  style?: CSSStyleDeclaration,
+): ScreenRect {
   const box = screenBox(element);
   if (!readDepth) return box;
   const view = element.ownerDocument.defaultView;
-  const z = Number(view?.getComputedStyle(arrangedElement(element)).zIndex);
+  const z = Number((style ?? view?.getComputedStyle(arrangedElement(element)))?.zIndex);
   return { ...box, z: Number.isFinite(z) ? z : 0 };
 }
 
@@ -345,9 +350,12 @@ function resolveDirectedIntent(
 type DropChild = {
   id: string;
   rect: ScreenRect;
+  /** Separate painted boxes in the original measurement frame. */
+  pieces?: readonly ScreenRect[];
   /** Both margins on each axis, and the one at its low end. */
   margin?: { x: number; y: number; low: { x: number; y: number } };
   alignSelf?: string | undefined;
+  gridStyle?: CSSStyleDeclaration;
   /** Its CSS `order`, and its place among its siblings in the document. */
   order?: { css: number; document: number };
 };
@@ -359,17 +367,24 @@ function gapPixels(value: string, extent: number): number | undefined {
   return value.endsWith('px') && Number.isFinite(gap) ? gap : undefined;
 }
 
-/** What CSS reads off a flex item. A boxless pane has its content for items. */
+/** A boxless pane contributes its rendered content as layout items. */
+function layoutItemStyle(
+  element: Element,
+  nodes: readonly Node[],
+): CSSStyleDeclaration | undefined {
+  const item =
+    nodes[0] === element
+      ? arrangedElement(element)
+      : (nodes.find((node) => node.nodeType === 1) as Element | undefined);
+  return item && element.ownerDocument.defaultView?.getComputedStyle(item);
+}
+
 function flexItemStyle(
   element: Element,
   nodes: readonly Node[],
   document: number,
 ): Pick<DropChild, 'margin' | 'alignSelf' | 'order'> {
-  const item =
-    nodes[0] === element
-      ? arrangedElement(element)
-      : (nodes.find((node) => node.nodeType === 1) as Element | undefined);
-  const css = item && element.ownerDocument.defaultView?.getComputedStyle(item);
+  const css = layoutItemStyle(element, nodes);
   const order = { css: Number.parseInt(css?.order ?? '', 10) || 0, document };
   // Several items have margins between them, which no one box shows.
   if (nodes.length > 1) return { order };
@@ -446,26 +461,26 @@ function drawnNodes(pane: Element, container: Element, dragged = false): readonl
   const view = pane.ownerDocument.defaultView;
   if (!view || (!dragged && pane.getAttribute('aria-hidden') === 'true')) return [];
   const css = view.getComputedStyle(pane);
-  if (hidesPane(css)) return [];
+  if (css.display === 'none') return [];
   for (let box = pane.parentElement; box && box !== container; box = box.parentElement) {
     if (view.getComputedStyle(box).display === 'none') return [];
   }
-  return css.display === 'contents' ? contentsNodes(pane, view) : [pane];
+  return css.display === 'contents' ? contentsNodes(pane, view, css) : isVisible(css) ? [pane] : [];
 }
 
-function hidesPane({ display, visibility }: CSSStyleDeclaration): boolean {
-  return display === 'none' || visibility === 'hidden' || visibility === 'collapse';
+function isVisible({ visibility }: CSSStyleDeclaration): boolean {
+  return visibility !== 'hidden' && visibility !== 'collapse';
 }
 
-function contentsNodes(boxless: Element, view: Window): Node[] {
+function contentsNodes(boxless: Element, view: Window, style: CSSStyleDeclaration): Node[] {
   const nodes: Node[] = [];
   for (const node of renderedChildren(boxless)) {
-    if (node.nodeType === 3 && node.textContent?.trim()) nodes.push(node);
+    if (node.nodeType === 3 && isVisible(style) && node.textContent?.trim()) nodes.push(node);
     if (node.nodeType !== 1) continue;
     const css = view.getComputedStyle(node as Element);
-    if (hidesPane(css)) continue;
-    if (css.display === 'contents') nodes.push(...contentsNodes(node as Element, view));
-    else nodes.push(node);
+    if (css.display === 'none') continue;
+    if (css.display === 'contents') nodes.push(...contentsNodes(node as Element, view, css));
+    else if (isVisible(css)) nodes.push(node);
   }
   return nodes;
 }
@@ -475,11 +490,14 @@ function drawnBox(
   pane: Element,
   nodes: readonly Node[],
   readDepth: boolean,
+  pieces?: ScreenRect[],
+  itemStyle?: CSSStyleDeclaration,
 ): ScreenRect | undefined {
   let bounds: ScreenRect | undefined;
   for (const node of nodes) {
-    const box = node === pane ? measuredChild(pane, readDepth) : nodeBox(node);
+    const box = node === pane ? measuredChild(pane, readDepth, itemStyle) : nodeBox(node);
     if (!box.w && !box.h && (node !== pane || pane.getClientRects().length === 0)) continue;
+    pieces?.push(box);
     if (!bounds) bounds = box;
     else {
       const x = Math.min(bounds.x, box.x);
@@ -496,8 +514,14 @@ function frontmostChild(
   children: readonly DropChild[],
   point: ScreenPoint,
   elements?: ReadonlyMap<string, Element>,
+  originalPoint = point,
+  sticky?: ReadonlyMap<string, StickyInset>,
 ): DropChild | undefined {
-  const hits = children.filter(({ rect }) => containsPoint(rect, point));
+  const hits = children.filter(
+    ({ rect, pieces }) =>
+      containsPoint(rect, point) &&
+      (!pieces || pieces.some((box) => containsPoint(box, originalPoint))),
+  );
   if (elements && hits.length > 1) {
     const top = topmostAt(
       hits.map(({ id }) => id as NodeId),
@@ -508,7 +532,12 @@ function frontmostChild(
     if (top !== undefined) return hits.find(({ id }) => id === top);
   }
   return hits.reduce<DropChild | undefined>(
-    (front, hit) => (!front || hit.rect.z >= front.rect.z ? hit : front),
+    (front, hit) =>
+      !front ||
+      hit.rect.z > front.rect.z ||
+      (hit.rect.z === front.rect.z && (sticky?.has(hit.id) || !sticky?.has(front.id)))
+        ? hit
+        : front,
     undefined,
   );
 }
@@ -528,7 +557,7 @@ function drawnGridTracks(
   const tracks: DropTrack[] = [];
   const cells = [...entries].sort((a, b) => a.child.rect[axis] - b.child.rect[axis]);
   const starts = cells.map(({ child }) => child.rect[axis]);
-  if (gutter !== undefined) {
+  if (gutter !== undefined && gutter >= 0) {
     const ends = cells.map(({ child: { rect } }) => rect[axis] + rect[extent]);
     ends.sort((a, b) => a - b);
     let after = 0;
@@ -551,7 +580,11 @@ function drawnGridTracks(
     while (tracks[first + 1] && tracks[first + 1]!.start <= start) first++;
     let last = first;
     tracks[first]!.entries.push(entry);
-    for (let next = tracks[last + 1]; next && end > next.start + 0.5; next = tracks[last + 1]) {
+    for (
+      let next = tracks[last + 1];
+      next && end > next.start - Math.min(gutter ?? 0, 0) + 0.5;
+      next = tracks[last + 1]
+    ) {
       next.entries.push(entry);
       last++;
     }
@@ -607,19 +640,121 @@ function tracksCrossed(tracks: DropTrack[], rect: ScreenRect, axis: 'x' | 'y'): 
   return tracks.filter((track) => start < track.end - 0.01 && end > track.start + 0.01);
 }
 
-/** How far panes sit from the nearest edge or center of the grid area they cross. */
-function gridMisfit(tracks: DropTrack[], entries: DropTrackEntry[], axis: 'x' | 'y'): number {
-  let sum = 0;
-  for (const { child } of entries) {
-    const crossed = tracksCrossed(tracks, child.rect, axis);
-    if (crossed.length === 0) return Infinity;
-    const before = child.rect[axis] - Math.min(...crossed.map(({ start }) => start));
-    const after =
-      Math.max(...crossed.map(({ end }) => end)) -
-      (child.rect[axis] + child.rect[axis === 'x' ? 'w' : 'h']);
-    sum += Math.min(Math.abs(before), Math.abs(after), Math.abs(before - after) / 2);
+/** An explicit line index, or an area length when only a span is given. */
+function gridLine(value: string): number | undefined {
+  return /^-?[1-9]\d*$/.test(value) ? Number(value) : undefined;
+}
+
+function gridSpan(value: string): number | undefined {
+  const match = /^span ([1-9]\d*)$/.exec(value);
+  return match ? Number(match[1]) : value === 'span' ? 1 : undefined;
+}
+
+type GridArea = { from?: number; length: number; fraction: number };
+
+/** Resolve the authored area before consulting the painted rectangle. */
+function gridArea(
+  style: CSSStyleDeclaration | undefined,
+  rows: boolean,
+  explicit: number,
+  containerAlign: string,
+): GridArea | undefined {
+  if (!style) return undefined;
+  const start = (rows ? style.gridRowStart : style.gridColumnStart)?.trim() ?? '';
+  const end = (rows ? style.gridRowEnd : style.gridColumnEnd)?.trim() ?? '';
+  const lineIndex = (value: string) => {
+    const line = gridLine(value);
+    return line === undefined ? undefined : line < 0 ? explicit + 1 + line : line - 1;
+  };
+  const a = lineIndex(start);
+  const b = lineIndex(end);
+  const spanA = gridSpan(start);
+  const spanB = gridSpan(end);
+  const unresolved = (value: string) =>
+    value !== '' &&
+    value !== 'auto' &&
+    gridLine(value) === undefined &&
+    gridSpan(value) === undefined;
+  if (unresolved(start) || unresolved(end)) return undefined;
+  const self = rows ? style.alignSelf : style.justifySelf;
+  const fraction = lineFraction(self && self !== 'auto' ? self : containerAlign || '', false) ?? 0;
+  if (a !== undefined && b !== undefined)
+    return { from: Math.min(a, b), length: Math.max(1, Math.abs(a - b)), fraction };
+  const length = (a !== undefined ? spanB : (spanA ?? spanB)) ?? 1;
+  if (a !== undefined) return { from: a, length, fraction };
+  if (b !== undefined) return { from: b - length, length, fraction };
+  return spanA || spanB ? { length, fraction } : undefined;
+}
+
+function gridAreaFit(
+  first: DropTrack,
+  last: DropTrack,
+  rect: ScreenRect,
+  axis: 'x' | 'y',
+  fraction?: number,
+): number {
+  const before = rect[axis] - Math.min(first.start, last.start);
+  const after = Math.max(first.end, last.end) - (rect[axis] + rect[axis === 'x' ? 'w' : 'h']);
+  return fraction === undefined
+    ? Math.min(Math.abs(before), Math.abs(after), Math.abs(before - after) / 2)
+    : Math.abs(before * (1 - fraction) - after * fraction);
+}
+
+function gridAreasOnTracks(
+  tracks: DropTrack[],
+  entries: DropTrackEntry[],
+  areas: readonly (GridArea | undefined)[],
+  axis: 'x' | 'y',
+  backwards: boolean,
+  explicit: number,
+): { occupied: DropTrack[][]; misfit: number } {
+  const areaError = (first: number, length: number, rect: ScreenRect, fraction: number) => {
+    const a = tracks[first];
+    const b = tracks[first + length - 1];
+    if (!a || !b) return Infinity;
+    return gridAreaFit(a, b, rect, axis, backwards ? 1 - fraction : fraction);
+  };
+  // The used template can begin with implicit tracks. Align the declared lines
+  // with their measured items as one grid, rather than shifting each area alone.
+  let implicitBefore = 0;
+  let best = Infinity;
+  const implicit = tracks.length - explicit;
+  for (let offset = 0; implicit > 0 && offset <= implicit; offset++) {
+    let error = 0;
+    for (const [i, area] of areas.entries()) {
+      if (area?.from === undefined) continue;
+      error += areaError(area.from + offset, area.length, entries[i]!.child.rect, area.fraction);
+    }
+    if (error < best) {
+      implicitBefore = offset;
+      best = error;
+    }
   }
-  return sum;
+  let misfit = 0;
+  const occupied = entries.map(({ child: { rect } }, i) => {
+    const area = areas[i];
+    if (area) {
+      let from = area.from === undefined ? -1 : area.from + implicitBefore;
+      let error =
+        area.from === undefined ? Infinity : areaError(from, area.length, rect, area.fraction);
+      if (area.from === undefined) {
+        for (let at = 0; at + area.length <= tracks.length; at++) {
+          const next = areaError(at, area.length, rect, area.fraction);
+          if (next >= error) continue;
+          error = next;
+          from = at;
+        }
+      }
+      if (Number.isFinite(error)) {
+        misfit += error;
+        return tracks.slice(from, from + area.length);
+      }
+    }
+    const crossed = tracksCrossed(tracks, rect, axis);
+    misfit += crossed.length ? gridAreaFit(crossed[0]!, crossed.at(-1)!, rect, axis) : Infinity;
+    return crossed;
+  });
+  return { occupied, misfit };
 }
 
 /** Computed grid tracks include their empty area, which an aligned item may
@@ -649,8 +784,21 @@ function cssGridTracks(
   const padding = Number.parseFloat(local === 'x' ? css.paddingLeft : css.paddingTop) || 0;
   const origin = screenLine(frame, axis, local, padding + (reverse ? total : 0));
   const direction = (reverse ? -1 : 1) * frameAxis(frame, axis, turned);
-  const project = (tracks: string[]): DropTrack[] => {
-    const pixels = tracks.map(Number.parseFloat);
+  const property = rows ? 'grid-template-rows' : 'grid-template-columns';
+  const authoredTemplate =
+    el.computedStyleMap?.().get(property)?.toString() ||
+    (el as HTMLElement).style?.getPropertyValue(property);
+  const declared =
+    authoredTemplate && !authoredTemplate.includes('repeat(auto-')
+      ? trackSizes(authoredTemplate).length
+      : 0;
+  const explicit = declared > 0 && declared <= sizes.length ? declared : sizes.length;
+  const itemAlignment = rows ? css.alignItems : css.justifyItems;
+  const areas = entries.map(({ child }) =>
+    gridArea(child.gridStyle, rows, explicit, itemAlignment),
+  );
+  const project = (collapse: boolean): DropTrack[] => {
+    const pixels = (collapse ? open : sizes).map(Number.parseFloat);
     const remaining =
       total - pixels.reduce((sum, size) => sum + size, 0) - gap * (pixels.length - 1);
     const distributable = Math.max(0, remaining);
@@ -674,31 +822,45 @@ function cssGridTracks(
       extra = leading;
     }
     let at = leading;
-    return pixels.map((size) => {
+    return sizes.map((track) => {
+      const collapsed = collapse && isCollapsedTrack(track);
+      const size = collapsed ? 0 : Number.parseFloat(track);
       const a = origin + at * direction;
       const b = a + size * direction;
-      at += size + gap + extra;
+      if (!collapsed) at += size + gap + extra;
       return { start: Math.min(a, b), end: Math.max(a, b), entries: [] };
     });
   };
-  let measured = project(open);
-  if (open.length < sizes.length) {
-    // An auto-fit track with nothing in it loses its gutter, and an authored
-    // zero-sized one keeps it, but both compute to `0px`. The panes tell which.
-    const authored = project(sizes);
-    const shown = authored.filter((_, i) => !isCollapsedTrack(sizes[i]!));
-    if (
-      shown.some(({ start }, i) => Math.abs(start - measured[i]!.start) > 0.01) &&
-      gridMisfit(authored, entries, axis) < gridMisfit(measured, entries, axis) - 0.01
-    )
-      measured = authored;
+  const hasZero = open.length < sizes.length;
+  let measured = project(hasZero);
+  let chosen = gridAreasOnTracks(measured, entries, areas, axis, direction < 0, explicit);
+  let collapsed = hasZero;
+  if (hasZero) {
+    // Both auto-fit collapse and an authored zero compute to `0px`. Compare
+    // the panes against the same authored areas in the two possible grids.
+    const authored = project(false);
+    if (authored.some(({ start }, i) => Math.abs(start - measured[i]!.start) > 0.01)) {
+      const withGutters = gridAreasOnTracks(
+        authored,
+        entries,
+        areas,
+        axis,
+        direction < 0,
+        explicit,
+      );
+      if (withGutters.misfit < chosen.misfit - 0.01) {
+        chosen = withGutters;
+        measured = authored;
+        collapsed = false;
+      }
+    }
   }
-  for (const entry of entries) {
-    const occupied = tracksCrossed(measured, entry.child.rect, axis);
+  for (const [i, entry] of entries.entries()) {
+    const occupied = chosen.occupied[i]!;
     if (occupied.length === 0) return undefined;
     for (const track of occupied) track.entries.push(entry);
   }
-  return measured;
+  return collapsed ? measured.filter((_, i) => !isCollapsedTrack(sizes[i]!)) : measured;
 }
 
 /**
@@ -867,8 +1029,8 @@ function flowDropResolver(
   /** The panes of a frozen row, and whether the pointer is in a gutter of one. */
   frozen: ((id: string) => boolean) | undefined,
   inFrozenGutter: boolean,
-  elements?: ReadonlyMap<string, Element>,
-): { resolve: (options: DropBands) => DropIntent; descending: boolean } {
+  front: DropChild | undefined,
+): { resolve: () => DropIntent; descending: boolean } {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
   const mainExtent = axis === 'x' ? 'w' : 'h';
@@ -963,17 +1125,25 @@ function flowDropResolver(
       : crossReverse !== (flex && css.flexWrap === 'wrap-reverse');
   if (flex && !singleTrack && tracks.length)
     stretchedFlexTracks(tracks, el, frame, css, across, backwards, turned);
-  const inTrack = (track: DropTrack) => point[across] >= track.start && point[across] <= track.end;
-  let active = singleTrack ? 0 : tracks.findIndex(inTrack);
-  if (frozen && active >= 0) {
-    active = tracks.findIndex(
-      (track) => (track.frozen ?? false) === inFrozenGutter && inTrack(track),
-    );
-  }
-  // Between tracks, a pane that spans the gutter or hangs out of its line still has its own seams.
-  if ((grid || flex) && active < 0) {
-    const under = ordered.find(({ child }) => containsPoint(child.rect, point));
-    if (under) active = tracks.findIndex(({ entries }) => entries.includes(under));
+  let active = singleTrack ? 0 : -1;
+  let firstHit = -1;
+  let frontTrack = -1;
+  if (!singleTrack) {
+    for (const [i, track] of tracks.entries()) {
+      if (!front && frozen && (track.frozen ?? false) !== inFrozenGutter) continue;
+      const under = point[across] >= track.start && point[across] <= track.end;
+      if (under && firstHit < 0) firstHit = i;
+      if (front && track.entries.some(({ child }) => child === front)) {
+        if (under) {
+          active = i;
+          break;
+        }
+        if (frontTrack < 0) frontTrack = i;
+      }
+    }
+    if (active < 0) active = firstHit;
+    // A pane can span a gutter or hang out of its track.
+    if ((grid || flex) && active < 0) active = frontTrack;
   }
   const row = (tracks[active]?.entries ?? []).flatMap(({ child }) => {
     const index = indices.get(child.id);
@@ -988,14 +1158,7 @@ function flowDropResolver(
     grid || flex || start === finish
       ? directedBackwards
       : start !== undefined && finish !== undefined && start > finish;
-  const resolve = (options: DropBands): DropIntent => {
-    if (options.stack || options.split) {
-      const front = frontmostChild(children, point, elements);
-      if (front) {
-        const hit = resolveDirectedIntent([front], point, axis, options, descending);
-        if (hit.kind === 'stack' || hit.kind === 'split') return hit;
-      }
-    }
+  const resolve = (): DropIntent => {
     const index = trackSeam(row, point, axis, descending);
     if (index === undefined) {
       const next =
@@ -1064,8 +1227,7 @@ export function useDropIntentTarget(
       const node = store.truth.getNode(parentId);
       if (strategyId === undefined || !node) return undefined;
       // The config of a container now under another strategy is not this one's to read.
-      const config =
-        strategy || strategyId === node.container?.strategyId ? node.container?.config : {};
+      const config = strategyId === node.container?.strategyId ? node.container?.config : {};
       return arrangementOf(
         store.truth,
         node,
@@ -1125,8 +1287,9 @@ export function useDropIntentTarget(
               scrollElement() ?? el,
             )
           : elements.flatMap(({ id, element, nodes }) => {
-              const rect = drawnBox(element, nodes, true);
-              return rect ? [{ id, rect }] : [];
+              const pieces = nodes.length > 1 ? [] : undefined;
+              const rect = drawnBox(element, nodes, true, pieces);
+              return rect ? [{ id, rect, ...(pieces ? { pieces } : {}) }] : [];
             });
         const front = frontmostChild(
           children,
@@ -1165,10 +1328,10 @@ export function useDropIntentTarget(
         const { scale } = frame;
         const scroller = scrollElement() ?? el;
         const anchor = frame.toScreen({ x: 0, y: 0, z: 0, w: 0, h: 0 });
-        const members = store.published
+        const visible = store.published
           .getChildren(parentId)
-          .filter((child) => child.lifecycle.state === 'visible')
-          .map(({ id }) => id);
+          .filter((child) => child.lifecycle.state === 'visible');
+        const members = visible.map(({ id }) => id);
         const liveIds = new Set<string>(members);
         const displaced =
           el.getAttribute('data-preview') === 'true' ||
@@ -1222,10 +1385,22 @@ export function useDropIntentTarget(
                 )
               : elements.flatMap(({ id, element }, at) => {
                   const nodes = drawnBy.get(id);
-                  const readDepth = stackOnDrop === true || splits || !!sticky?.size;
-                  const rect = nodes && drawnBox(element, nodes, readDepth);
+                  const pieces = nodes && nodes.length > 1 ? [] : undefined;
+                  const gridStyle =
+                    isGrid(css) && nodes?.length === 1
+                      ? layoutItemStyle(element, nodes)
+                      : undefined;
+                  const rect = nodes && drawnBox(element, nodes, true, pieces, gridStyle);
                   if (!rect) return [];
-                  return [{ id, rect, ...(isFlex(css) ? flexItemStyle(element, nodes, at) : {}) }];
+                  return [
+                    {
+                      id,
+                      rect,
+                      ...(pieces ? { pieces } : {}),
+                      ...(gridStyle ? { gridStyle } : {}),
+                      ...(isFlex(css) ? flexItemStyle(element, nodes, at) : {}),
+                    },
+                  ];
                 }),
           };
         }
@@ -1287,7 +1462,6 @@ export function useDropIntentTarget(
         const isPlacedGrid = arranged?.arranges === 'grid';
         const { matrix } = frame;
         const quarter =
-          (isRow || isFlow === true || isPlacedGrid) &&
           Math.abs(matrix.a) < 1e-7 &&
           Math.abs(matrix.d) < 1e-7 &&
           Math.abs(matrix.b) >= 1e-7 &&
@@ -1338,19 +1512,34 @@ export function useDropIntentTarget(
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
-        const layer = heldPanes && paneLayerAt(rects, heldPanes, point, sourceId, quarter);
-        const front = layer && 'pane' in layer ? (layer.pane as NodeId) : undefined;
-        const onSticky = front !== undefined && heldPanes?.has(front) === true;
-        // A sticky pane is out of line with the content it is drawn over, so the pointer reads
-        // seams from that pane alone, or from none of them where another covers it.
-        const targetRects = onSticky
-          ? mapped.filter(({ id }) => id === front)
-          : front !== undefined &&
-              mapped.some(
-                ({ id, rect }) => heldPanes?.has(id as NodeId) && containsPoint(rect, point),
-              )
-            ? mapped.filter(({ id }) => !heldPanes?.has(id as NodeId))
-            : mapped;
+        const originalPoint = transformed
+          ? onScreen({
+              x: baseline.x + (point.x - anchor.x) / scaleX,
+              y: baseline.y + (point.y - anchor.y) / scaleY,
+            })
+          : point;
+        const front = frontmostChild(
+          filtered,
+          point,
+          !freshBase && !displaced ? painted : undefined,
+          originalPoint,
+          heldPanes,
+        );
+        const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
+        const gutter = !front && heldPanes && stickyGutterAt(rects, heldPanes, point, quarter);
+        const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
+        const atSeam = ({ id, rect }: DropChild) =>
+          (!tiled || tiled.has(id)) &&
+          (onSticky
+            ? id === front?.id
+            : !front || !heldPanes?.has(id as NodeId) || !containsPoint(rect, point));
+        const scoped = tiled || (heldPanes && front);
+        const targetRects = scoped ? mapped.filter(atSeam) : mapped;
+        const trackRects = scoped
+          ? rects === filtered
+            ? targetRects
+            : rects.filter(atSeam)
+          : rects;
         const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid
@@ -1358,34 +1547,46 @@ export function useDropIntentTarget(
                 el,
                 frame,
                 css,
-                mapped,
-                rects,
+                targetRects,
+                trackRects,
                 point,
                 axis,
                 reflected,
                 quarter,
-                isPlacedGrid ? Math.max(0, Number(arranged.options.gap) || 0) : undefined,
+                isPlacedGrid ? Number(arranged.options.gap) || 0 : undefined,
                 isPlacedGrid && sticky?.size
                   ? (id) => sticky.get(id as NodeId)?.[heldAcross] !== undefined
                   : undefined,
-                layer !== undefined && 'held' in layer && layer.held === heldAcross,
-                isFlow && !displaced ? painted : undefined,
+                !!gutter && gutter.held === heldAcross,
+                front,
               )
             : undefined;
         const resolve = (bands?: DropBands): DropIntent => {
           const tuning = { ...options, ...bands };
-          const structural =
-            onSticky && (tuning.stack || tuning.split)
-              ? resolveDirectedIntent(mapped, point, axis, tuning, reflected)
+          const band =
+            front && (tuning.stack || tuning.split)
+              ? intentInPane(
+                  front,
+                  point,
+                  axis,
+                  { ...tuning, descending: flow?.descending ?? reflected },
+                  0,
+                )
               : undefined;
-          if (structural?.kind === 'split' || structural?.kind === 'stack') return structural;
-          const flowed = onSticky ? undefined : flow?.resolve(tuning);
+          if (band?.kind === 'split' || band?.kind === 'stack') return band;
+          const frontIndex =
+            front && band?.kind === 'insert' && !flow && !onSticky
+              ? targetRects.indexOf(front)
+              : -1;
           const intent =
-            flowed ??
-            resolveDirectedIntent(targetRects, point, axis, onSticky ? {} : tuning, reflected);
+            (frontIndex >= 0 && band?.kind === 'insert'
+              ? { kind: 'insert' as const, index: frontIndex + band.index }
+              : undefined) ??
+            (!onSticky ? flow?.resolve() : undefined) ??
+            resolveDirectedIntent(targetRects, point, axis, {}, reflected);
           if (intent.kind !== 'insert') return intent;
           let seam = intent.index;
-          if (!flowed && targetRects !== mapped) {
+          if (targetRects !== mapped) {
             const next = targetRects[seam];
             seam = next ? mapped.indexOf(next) : mapped.indexOf(targetRects[seam - 1]!) + 1;
           }
@@ -1418,9 +1619,9 @@ export function useDropIntentTarget(
   useDropRegistration(controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
   // A keyboard move asks the same policy, with or without a drag controller.
   useLayoutEffect(() => {
-    if (enabled === false || !hasPolicy) return;
+    if (enabled === false) return;
     return registerContainerControls(store, parentId, {
       acceptPolicy: () => latest.current.acceptPolicy,
     });
-  }, [store, parentId, enabled, hasPolicy, latest]);
+  }, [store, parentId, enabled, latest]);
 }

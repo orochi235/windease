@@ -35,6 +35,18 @@ export function isNativeModal(el: Element): boolean {
   }
 }
 
+/** The native modal the browser hit at a viewport point, including its backdrop. */
+export function nativeModalAt(document: Document, x: number, y: number): Element | undefined {
+  let hit = document.elementFromPoint?.(x, y) ?? null;
+  for (;;) {
+    const inside: Element | null | undefined = hit?.shadowRoot?.elementFromPoint?.(x, y);
+    if (!inside || inside === hit) break;
+    hit = inside;
+  }
+  for (; hit; hit = composedParent(hit)) if (isNativeModal(hit)) return hit;
+  return undefined;
+}
+
 /** Composed ancestry includes light-DOM content assigned into slots. */
 export function composedContains(parent: Element, child: Element): boolean {
   for (let item: Element | null = child; item; item = composedParent(item)) {

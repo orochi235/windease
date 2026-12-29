@@ -93,7 +93,18 @@ export function resolveDropIntent(
   }
   if (hit === -1) return insert();
 
-  const { id, rect } = rects[hit]!;
+  return intentInPane(rects[hit]!, cursor, axis, options, hit) ?? insert();
+}
+
+/** Read drop bands after the caller has resolved the painted pane. */
+export function intentInPane(
+  { id, rect }: { id: ItemId; rect: ScreenRectInput },
+  cursor: ScreenPointInput,
+  axis: 'x' | 'y',
+  options: DropIntentOptions,
+  hit: number,
+): DropIntent | undefined {
+  const main = cursor[axis];
   const band = Math.min(options.band ?? DEFAULT_BAND, MAX_BAND);
   const mainStart = axis === 'x' ? rect.x : rect.y;
   const mainExtent = axis === 'x' ? rect.w : rect.h;
@@ -119,5 +130,5 @@ export function resolveDropIntent(
   }
 
   if (options.stack) return { kind: 'stack', ontoId: id };
-  return insert();
+  return undefined;
 }

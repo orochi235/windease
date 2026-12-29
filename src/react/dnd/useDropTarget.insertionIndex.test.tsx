@@ -1,10 +1,10 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store } from '../../index.js';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { asNodeId, createNode, type ScreenPoint, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
-import { useDropTarget } from './useDropTarget.js';
+import { type UseDropTargetOptions, useDropTarget } from './useDropTarget.js';
 
 afterEach(cleanup);
 
@@ -171,4 +171,22 @@ describe('useDropTarget — getInsertionIndex', () => {
     rerender(view(false));
     expect(seen).toHaveBeenLastCalledWith(false);
   });
+});
+
+it('accepts screen-point and plain-point resolvers', () => {
+  const index = (point: ScreenPoint) => point.x;
+  const intent = (point: ScreenPoint) => ({ kind: 'insert' as const, index: point.x });
+  const plainIndex = (point: { x: number; y: number }) => point.x;
+  const plainIntent = (point: { x: number; y: number }) => ({
+    kind: 'insert' as const,
+    index: point.x,
+  });
+  expectTypeOf({
+    getInsertionIndex: index,
+    getDropIntent: intent,
+  }).toExtend<UseDropTargetOptions>();
+  expectTypeOf({
+    getInsertionIndex: plainIndex,
+    getDropIntent: plainIntent,
+  }).toExtend<UseDropTargetOptions>();
 });

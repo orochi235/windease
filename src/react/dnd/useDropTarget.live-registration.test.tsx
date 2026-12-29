@@ -317,6 +317,54 @@ describe('live drop target registrations', () => {
     await waitFor(() => expect(controller.state()?.hover).toBeNull());
   });
 
+  it('does not drop on a background pane through a native modal backdrop', async () => {
+    const store = fixture();
+    let controller!: ReturnType<typeof useDragController>;
+    function Targets() {
+      const ref = useRef<HTMLDivElement>(null);
+      controller = useDragController();
+      useDropTarget(target, ref);
+      return (
+        <>
+          <div ref={ref} data-testid="background" />
+          <dialog open data-testid="modal" />
+        </>
+      );
+    }
+    const view = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Targets />
+        </DragProvider>
+      </Provider>,
+    );
+    const dialog = view.getByTestId('modal');
+    const matches = dialog.matches.bind(dialog);
+    const match = vi
+      .spyOn(dialog, 'matches')
+      .mockImplementation((selector) => selector === 'dialog:modal' || matches(selector));
+    // The browser reports a native backdrop hit as a hit on its dialog.
+    const hit = vi.fn(() => dialog);
+    const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: hit });
+    box(view.getByTestId('background'));
+    try {
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(50, 50);
+      });
+      await waitFor(() => expect(controller.state()?.cursor).toBeDefined());
+      expect(controller.state()?.hover).toBeNull();
+      act(() => controller.drop({ x: 50, y: 50 }));
+      expect(store.truth.getNode(source)?.membership?.parentId).toBe(from);
+    } finally {
+      controller.cancel();
+      match.mockRestore();
+      if (original) Object.defineProperty(document, 'elementFromPoint', original);
+      else Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
   describe('under a still pointer', () => {
     async function still(
       Target: (props: { capture: (c: ReturnType<typeof useDragController>) => void }) => ReactNode,

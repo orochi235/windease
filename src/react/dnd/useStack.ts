@@ -115,7 +115,7 @@ export function useStack(containerId: NodeId): StackModel {
         registry: inputs?.registry,
         drag: undefined,
       },
-      { children: visible },
+      { children },
     );
   const noted = inputs?.noted;
   const state = drawnContainerState(storedState, noted);

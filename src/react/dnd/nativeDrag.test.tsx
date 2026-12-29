@@ -559,6 +559,22 @@ it.each([
     },
   },
   {
+    name: 'a class on a nested descendant',
+    css: 'section:has(.icon.expanded) span { display: block }',
+    change: (sibling: HTMLElement) =>
+      sibling.parentElement!.querySelector('.icon')!.classList.add('expanded'),
+  },
+  {
+    name: 'stylesheet text edited in place',
+    css: 'section span { display: inline }',
+    change: (_: HTMLElement, sheet: HTMLStyleElement) => {
+      sheet.firstChild!.nodeValue = 'section span { display: block }';
+      // Replace the CSSOM rule too because jsdom does not reparse character data edits.
+      sheet.sheet!.deleteRule(0);
+      sheet.sheet!.insertRule('section span { display: block }');
+    },
+  },
+  {
     name: 'a stylesheet that finishes loading',
     css: '',
     change: (_: HTMLElement, sheet: HTMLStyleElement) => {
@@ -570,7 +586,8 @@ it.each([
   const sheet = document.head.appendChild(document.createElement('style'));
   sheet.textContent = css;
   const section = document.body.appendChild(document.createElement('section'));
-  section.innerHTML = '<i></i><div><input type="checkbox"><span></span></div>';
+  section.innerHTML =
+    '<i></i><div><input type="checkbox"><span><b><i class="icon"></i></b></span></div>';
   const grip = section.querySelector('span')!;
   const release = bindGripDisplay(grip);
   try {
@@ -679,6 +696,44 @@ it('styles the content of a contents grip in the tree it moves to', async () => 
   } finally {
     release();
     expect(root.querySelector('style')).toBeNull();
+    grip.remove();
+  }
+});
+
+it('updates the grip policy when a text-only shadow grip gains an element', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  const shadow = grip.attachShadow({ mode: 'open' });
+  shadow.append('Drag');
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    const icon = shadow.appendChild(document.createElement('i'));
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+    expect(icon.hasAttribute('data-windease-grip-content')).toBe(true);
+  } finally {
+    release();
+    grip.remove();
+  }
+});
+
+it('stops refreshing a grip for custom elements it no longer renders', async () => {
+  const grip = document.body.appendChild(document.createElement('span'));
+  grip.style.display = 'contents';
+  const obsolete = grip.appendChild(document.createElement('obsolete-grip-content'));
+  const computed = vi.spyOn(window, 'getComputedStyle');
+  const release = bindGripDisplay(grip);
+  try {
+    obsolete.replaceWith(document.createElement('i'));
+    await new Promise((resolve) => setTimeout(resolve));
+    computed.mockClear();
+    customElements.define('obsolete-grip-content', class extends HTMLElement {});
+    await Promise.resolve();
+    expect(computed).not.toHaveBeenCalled();
+  } finally {
+    release();
+    computed.mockRestore();
     grip.remove();
   }
 });

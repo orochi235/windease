@@ -386,6 +386,29 @@ describe('config.reorder on <Container>', () => {
     }
   });
 
+  it('keeps an inline handle boxed when it moves to an earlier wrapper', async () => {
+    const { getAllByTestId } = containerTree(makeStore('handle'), () => (
+      <i data-testid="moving-grip" data-windease-handle style={{ display: 'inline' }}>
+        Grip
+      </i>
+    ));
+    const [first, second] = getAllByTestId('moving-grip');
+    const originalParent = second!.parentElement!;
+    const wrapper = first!.closest('[data-windease-reorder]')!;
+    try {
+      await act(async () => {
+        wrapper.append(second!);
+      });
+      expect(second!.getAttribute('data-windease-grip-policy')).toBe('claim');
+      expect(second!.hasAttribute('data-windease-inline-grip')).toBe(true);
+    } finally {
+      // Restore React's DOM ownership before unmounting.
+      await act(async () => {
+        originalParent.append(second!);
+      });
+    }
+  });
+
   it('refreshes the inline grip box after responsive display changes', async () => {
     let display = 'inline';
     const readStyle = window.getComputedStyle.bind(window);

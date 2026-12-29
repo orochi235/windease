@@ -3108,6 +3108,13 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+### React drop resolver points
+
+`useDropTarget` passes a `ScreenPoint` to its drop intent and insertion-index
+callbacks. If you invoke either callback directly, pass viewport coordinates
+through `screenPoint({ clientX, clientY })`. Existing callback implementations that accept
+plain coordinate objects still work.
+
 `emacsFrame` rejects opposed side fractions that leave no room for the main
 area. Reduce the left and right fractions or the top and bottom fractions so
 each pair totals less than 1. An unspecified side fraction defaults to 0.2

@@ -1,6 +1,6 @@
 import type { NodeId } from '../../node.js';
 import type { ScreenPoint, ScreenRectInput } from '../../space.js';
-import type { DropIntent } from '../dropIntent.js';
+import { type DropIntent, SPLIT_PREVIEW } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
 import { dropBranchVisible } from './branch.js';
 import { tearStrategyFor } from './tree.js';
@@ -294,7 +294,7 @@ export function hitTargetAt(
   let ceded: string | undefined;
   let resolution: Hit['resolution'];
   if (best.target.cedes?.(best.at)) {
-    resolution = { intent: readIntent(best.target, best.at) };
+    resolution = { intent: readIntent(world, best.id, best.target, best.at) };
   }
   if (resolution && resolution.intent?.kind !== 'split' && resolution.intent?.kind !== 'reject') {
     // An ancestor can take the handoff even when the host supplied no DOM
@@ -304,7 +304,7 @@ export function hitTargetAt(
     while (parent !== undefined) {
       const outer = byId.get(parent);
       if (outer?.target.splits) {
-        const asked = readIntent(outer.target, outer.at, true);
+        const asked = readIntent(world, outer.id, outer.target, outer.at, true);
         if (asked?.kind === 'split') {
           ceded = `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`;
           best = outer;
@@ -319,9 +319,19 @@ export function hitTargetAt(
   return { id: best.id, point: best.at, ...(resolution ? { resolution } : {}) };
 }
 
-function readIntent(target: DropTarget | undefined, point: ScreenPoint, splitOnly = false) {
+function readIntent(
+  world: DropWorld,
+  id: NodeId,
+  target: DropTarget | undefined,
+  point: ScreenPoint,
+  splitOnly = false,
+) {
   const resolved = target?.getDropIntent?.(point);
   if (splitOnly && resolved?.kind !== 'split') return undefined;
+  if (resolved?.kind === 'split' && resolved[SPLIT_PREVIEW] === undefined) {
+    const mode = world.splitPreviewOf?.(id);
+    if (mode !== undefined) return { ...resolved, [SPLIT_PREVIEW]: mode };
+  }
   // Resolvers can reuse their own mutable data. The candidate owns this sample.
   return resolved?.kind === 'cell'
     ? { ...resolved, cell: { ...resolved.cell } }
@@ -338,7 +348,9 @@ export function candidateFor(
   target: DropTarget | undefined,
   point: ScreenPoint,
 ): DropCandidate {
-  const intent = hit.resolution ? hit.resolution.intent : readIntent(target, hit.point);
+  const intent = hit.resolution
+    ? hit.resolution.intent
+    : readIntent(world, hit.id, target, hit.point);
   if (intent?.kind !== 'reject' && tearStrategyFor(world, draggingId, hit.id)) {
     return { targetId: hit.id, tear: true, cursor: point };
   }

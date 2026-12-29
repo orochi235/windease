@@ -4,11 +4,13 @@ import type { StickyInset } from '../layout-types.js';
 type Box = { x: number; y: number; z: number; w: number; h: number };
 
 /** What a point in a container with sticky panes is over. */
+type StickyGutter = { held: 'x' | 'y'; before: string };
+
 export type PaneLayer =
   /** The frontmost pane there. */
   | { pane: string }
   /** The space between two panes of a frozen row (`held: 'y'`) or column (`'x'`), and the one before it. */
-  | { held: 'x' | 'y'; before: string };
+  | StickyGutter;
 
 /**
  * The layer a point is on: the frontmost pane of all under it, else the frozen row or column
@@ -33,7 +35,16 @@ export function paneLayerAt(
     if (!front || rect.z > front.z || (rect.z === front.z && (stuck || !front.stuck)))
       front = { id, z: rect.z, stuck };
   }
-  if (front) return { pane: front.id };
+  return front ? { pane: front.id } : stickyGutterAt(panes, sticky, point, quarter);
+}
+
+/** The frozen track holding the point when no pane is under it. */
+export function stickyGutterAt(
+  panes: readonly { id: string; rect: Box }[],
+  sticky: ReadonlyMap<string, StickyInset>,
+  point: { x: number; y: number },
+  quarter = false,
+): StickyGutter | undefined {
   for (const held of ['y', 'x'] as const) {
     const across = quarter ? (held === 'x' ? 'y' : 'x') : held;
     const along = across === 'x' ? 'y' : 'x';

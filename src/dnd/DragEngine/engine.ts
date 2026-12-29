@@ -12,6 +12,14 @@ import { type DragMeasurements, preferDragMeasurements } from '../../tear/hosts.
 import { measuredSize } from '../../tear.js';
 import { trace, traceChanges } from '../../trace.js';
 import { type ChildOrderCommit, isStoreOrderCommit, storeOrderCommit } from '../controlledOrder.js';
+/**
+ * Tracks the active drag and dispatches `store.moveNode` on drop. Ownership,
+ * acceptance and hit-testing only — no pointers, no elements, no listeners.
+ * A host samples the cursor into `updateHoverByPoint`, calls `sampleFrame` once
+ * a frame while a drag is active, and calls `drop` / `cancel`; `DragController`
+ * is the DOM host that does that.
+ */
+import type { SplitPreviewMode } from '../dropIntent.js';
 import { forgetTargetRejections } from '../reject-trace.js';
 import { DropTrials } from './accept/outcomes.js';
 import { checkAccept, hoverOutcome } from './accept/trial.js';
@@ -42,14 +50,8 @@ import type {
   DropWorld,
   Listener,
 } from './types.js';
+import { withDropScope } from './types.js';
 
-/**
- * Tracks the active drag and dispatches `store.moveNode` on drop. Ownership,
- * acceptance and hit-testing only — no pointers, no elements, no listeners.
- * A host samples the cursor into `updateHoverByPoint`, calls `sampleFrame` once
- * a frame while a drag is active, and calls `drop` / `cancel`; `DragController`
- * is the DOM host that does that.
- */
 export class DragEngine {
   private active: DragState | null = null;
   private gesture: Gesture<DropCandidate> | null = null;
@@ -62,10 +64,12 @@ export class DragEngine {
   private publishedCandidate: DropCandidate | undefined;
   private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
+  private readonly previewModes = new Map<NodeId, { mode: SplitPreviewMode }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
   private readonly samples: SampleQueue;
   private readonly world: DropWorld;
+  private readonly withScope: DragEngineOptions[typeof withDropScope];
   private readonly makers: GroupMakers;
   private readonly trials: DropTrials;
   private verdictVersion = -1;
@@ -94,6 +98,7 @@ export class DragEngine {
     this.stackConfig = options.stackConfig;
     const readStackConfig = () => this.stackConfig;
     const readSplitConfig = () => this.makers.splitConfig;
+    this.withScope = options[withDropScope];
     this.world = {
       rejectTraces: new Set(),
       traceOver: traceChanges('dnd'),
@@ -106,6 +111,7 @@ export class DragEngine {
         measuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
+      splitPreviewOf: (id) => this.previewModes.get(id)?.at(-1)?.mode,
       get newStackConfig() {
         return readStackConfig();
       },
@@ -198,6 +204,22 @@ export class DragEngine {
 
   acceptPolicyFor(id: NodeId): DropTarget['acceptPolicy'] {
     return this.dropTargets.get(id)?.acceptPolicy;
+  }
+
+  /** Register preview policy independently of whether the host accepts drops. */
+  registerSplitPreview(id: NodeId, mode: SplitPreviewMode): () => void {
+    const modes = this.previewModes.get(id) ?? [];
+    const entry = { mode };
+    modes.push(entry);
+    this.previewModes.set(id, modes);
+    this.resample();
+    return () => {
+      const index = modes.indexOf(entry);
+      if (index < 0) return;
+      modes.splice(index, 1);
+      if (!modes.length) this.previewModes.delete(id);
+      this.resample();
+    };
   }
 
   /** The host callback currently responsible for committing the parent's order. */
@@ -485,6 +507,11 @@ export class DragEngine {
   }
 
   private sample(cursor: ScreenPoint, scrolling = true): void {
+    if (this.withScope) this.withScope(cursor, () => this.sampleInScope(cursor, scrolling));
+    else this.sampleInScope(cursor, scrolling);
+  }
+
+  private sampleInScope(cursor: ScreenPoint, scrolling: boolean): void {
     const gesture = this.gesture;
     if (!this.active || !gesture) return;
     this.checkVerdictVersion();
@@ -743,13 +770,15 @@ export class DragEngine {
       return sameCandidate(this.collapseCandidate, hover);
     };
     const live = () => sameRelease() && offered?.present?.() !== false && sameRelease();
-    const stillUnderPointer = () => {
-      if (!cursor) return true;
+    const checkPointer = (cursor: ScreenPoint) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
       if (hit?.id !== hover.targetId || !sameRelease()) return false;
       const current = candidateFor(this.world, source, hit, offered, cursor);
       return sameCandidate(current, hover) && sameRelease();
     };
+    const stillUnderPointer = () =>
+      !cursor ||
+      (this.withScope ? this.withScope(cursor, () => checkPointer(cursor)) : checkPointer(cursor));
     this.committing = true;
     try {
       return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer, admit);
