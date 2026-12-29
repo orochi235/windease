@@ -89,7 +89,7 @@ function TabStrip({
   stacked: boolean;
   headerSize: number;
   tabSize: number;
-  side?: string;
+  side: string | undefined;
 }) {
   const stack = useStack(node.id);
   const { tabs, activeId, activate, band } = stack;
