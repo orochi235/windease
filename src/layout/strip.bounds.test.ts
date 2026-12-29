@@ -146,7 +146,7 @@ it('allows cross-axis alignment space while capping the shaped pane itself', () 
     {
       id: 'a',
       placement: { size: { w: 100 } },
-      hints: { aspect: 2, maxSize: { w: 0, h: 40 } },
+      hints: { aspect: 2, maxSize: { w: 100, h: 40 } },
     },
   ];
   const options = { crossAlign: 'center' };

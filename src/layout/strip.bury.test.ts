@@ -62,7 +62,7 @@ it.each([false, true])('arms a stepped bury only at the pane floor (mirrored: %s
     [30, 100, true],
     [0, 150, true],
   ] as const) {
-    const total = min === 30 ? 150 : 140;
+    const total = armed ? 150 : 140;
     const row = [
       {
         id: 'victim',
