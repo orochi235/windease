@@ -38,6 +38,7 @@ section below.
 
 ### Fixed
 
+- Snap Fill starts without a reference window and can show the legend above or below it.
 - Snap Fill publishes pane 2’s split with its title and undo setting already configured.
 - In the Photoshop panel dock preset, tabs can dock into groups without becoming stranded between them.
 - Chrome's tab strip pans from a touch swipe, and closing a background tab keeps the local view and

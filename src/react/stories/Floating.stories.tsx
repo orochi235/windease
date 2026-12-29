@@ -27,6 +27,8 @@ const ZONE_ID = asNodeId('floating-zone');
 const LEGEND_ID = asNodeId('legend');
 const REFERENCE_ID = asNodeId('legend-reference');
 
+type LayerComparison = 'none' | 'legend-above' | 'reference-above';
+
 interface Args {
   handleSize: number;
   snapToPanes: boolean;
@@ -36,6 +38,7 @@ interface Args {
   bottomRight: boolean;
   /** Add a reference floater and put the legend on the top layer when true. */
   layer?: boolean;
+  layerComparison?: LayerComparison;
   snap?: FloatingSnap;
   /** Give the tiled panes span seams, which drag through to the grid. */
   resizable?: boolean;
@@ -57,7 +60,7 @@ function useZoneStore(
   handleSize: number,
   snapToPanes: boolean,
   corners: string,
-  layer: boolean | undefined,
+  layerComparison: LayerComparison,
   snap: FloatingSnap | undefined,
   resizable: boolean | undefined,
 ): Store {
@@ -100,14 +103,14 @@ function useZoneStore(
           placement: {
             floating: true,
             snapCorners: enabled.length > 0 ? enabled : undefined,
-            layer: layer ? 'top' : undefined,
+            layer: layerComparison === 'legend-above' ? 'top' : undefined,
           },
           hints: { preferredSize: { w: 180, h: 110 } },
         }),
       );
       s.showNode(LEGEND_ID);
     };
-    const compareLayers = layer !== undefined && (snap !== 'fill' || layer);
+    const compareLayers = layerComparison !== 'none';
     if (compareLayers) registerLegend();
     for (let i = 0; i < 4; i++) {
       const id = asNodeId(`panel-${i + 1}`);
@@ -136,7 +139,7 @@ function useZoneStore(
       s.showNode(REFERENCE_ID);
     }
     return s;
-  }, [handleSize, snapToPanes, corners, layer, snap, resizable]);
+  }, [handleSize, snapToPanes, corners, layerComparison, snap, resizable]);
 }
 
 function addPane(store: Store) {
@@ -184,11 +187,14 @@ function restoreAndSplitLegend(store: Store): Store {
 
 function FloatingZone(args: Args) {
   const corners = cornersFrom(args);
+  const layerComparison =
+    args.layerComparison ??
+    (args.layer === undefined ? 'none' : args.layer ? 'legend-above' : 'reference-above');
   const built = useZoneStore(
     args.handleSize,
     args.snapToPanes,
     corners.join(','),
-    args.layer,
+    layerComparison,
     args.snap,
     args.resizable,
   );
@@ -200,7 +206,7 @@ function FloatingZone(args: Args) {
     handleSize,
     snapToPanes,
     corners.join(','),
-    args.layer,
+    layerComparison,
     args.snap,
     args.resizable,
     store === built ? 'built' : 'restored',
@@ -352,7 +358,13 @@ TopLayer.args = { ...HandleBand.args, layer: true };
 
 /** `snap: 'fill'`, as FancyZones does it: a dropped legend fills the pane under the pointer. */
 export const SnapFill: Story<Args> = (args) => <FloatingZone {...args} />;
-SnapFill.args = { ...HandleBand.args, snap: 'fill', layer: false };
+SnapFill.args = { ...HandleBand.args, snap: 'fill', layerComparison: 'none' };
+SnapFill.argTypes = {
+  layerComparison: {
+    options: ['none', 'legend-above', 'reference-above'],
+    control: { type: 'select' },
+  },
+};
 
 /** The panes' span seams belong to the grid under the legend, and drag through to it. */
 export const ResizableTiles: Story<Args> = (args) => <FloatingZone {...args} />;
