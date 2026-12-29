@@ -1,7 +1,6 @@
 import {
   type ReactNode,
   useCallback,
-  useContext,
   useInsertionEffect,
   useLayoutEffect,
   useMemo,
@@ -24,6 +23,7 @@ import {
 import { type DragOverlayRenderer, defaultDragOverlay } from './defaultDragOverlay.js';
 import { useOverlayMount } from './overlayMount.js';
 import { documentForDrag } from './pointerDrag.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 export interface DragProviderProps {
   children: ReactNode;
@@ -181,7 +181,7 @@ function DragOverlayPortal({
  * @group Hooks
  */
 export function useDragController(): DragController {
-  const ctrl = useContext(DragContext);
+  const ctrl = useStoreDragController();
   if (!ctrl) {
     throw new Error('useDragController must be used inside <DragProvider>');
   }

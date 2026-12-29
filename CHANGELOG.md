@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Custom store providers keep drag handles and drop targets scoped to their own store.
+
 - The fallback drag ghost stays visible inside fullscreen custom elements with shadow roots.
 
 - A pending drag from a boxless handle stops if its pressed content becomes hidden.

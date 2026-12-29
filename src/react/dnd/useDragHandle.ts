@@ -13,7 +13,7 @@ import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
 import type { StoreView } from '../../store/index.js';
 import { useStore } from '../Provider.js';
-import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
+import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import {
   blockedByPendingPress,
   claimPointerDown,
@@ -24,6 +24,7 @@ import {
   type TrackedPress,
 } from './pointerDrag.js';
 import { bindHoldGrip } from './useReorderSources.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 /**
  * Props to spread onto the drag grip. After pointerdown the gesture is
@@ -99,7 +100,7 @@ function movablePane(view: StoreView, id: NodeId) {
  */
 export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): DragHandleHandlers {
   const enabled = options?.enabled !== false;
-  const controller = useContext(DragContext);
+  const controller = useStoreDragController();
   if (enabled && !controller) {
     throw new Error('useDragController must be used inside <DragProvider>');
   }

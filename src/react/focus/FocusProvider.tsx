@@ -25,7 +25,7 @@ import {
 } from '../../index.js';
 import { measuredCollapsed } from '../../showing.js';
 import { containerControl } from '../container-controls.js';
-import { DragContext } from '../dnd/DragContext.js';
+import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
@@ -140,7 +140,7 @@ export interface FocusProviderProps {
  */
 export function FocusProvider({ children, announce = true }: FocusProviderProps) {
   const store = useStore();
-  const drag = useContext(DragContext);
+  const drag = useStoreDragController();
   const applying = useRef(false);
   const applyingTarget = useRef<Element | null>(null);
   const caretOwner = useRef<NodeId | null>(null);

@@ -17,7 +17,7 @@ import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
 import { composedParent, isOrdinaryInline, renderedChildren } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
-import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
+import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import { preventNativeDrag } from './nativeDrag.js';
 import {
   blockedByPendingPress,
@@ -29,6 +29,7 @@ import {
   replaceTrackedPress,
   type TrackedPress,
 } from './pointerDrag.js';
+import { useStoreDragController } from './useStoreDragController.js';
 
 /** What a child's wrapper spreads to become a `reorder` drag source. */
 export interface ReorderSourceProps {
@@ -558,7 +559,7 @@ export function useReorderSources(
   parentId: NodeId | undefined,
 ): (childId: NodeId) => ReorderSourceProps {
   const store = useStore();
-  const controller = useContext(DragContext);
+  const controller = useStoreDragController();
   const threshold = useContext(DragThresholdContext);
   const touchHold = useContext(DragTouchHoldContext);
   const subscribe = useCallback((cb: () => void) => store.subscribe(cb), [store]);
