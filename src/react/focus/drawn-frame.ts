@@ -61,7 +61,7 @@ export function drawnFrame(
  * coming or going leaves the boxes of drawn panes usable, but can make room for
  * one the frame left out.
  */
-export function describesChild(frame: DrawnFrame, view: StoreView, id: NodeId): boolean {
+export function describesChild(frame: DrawnFrame, view: StoreView, id: NodeId, excluded = false): boolean {
   const parentId = view.getNode(id)?.membership?.parentId;
   if (parentId !== frame.parentId) return false;
   const parent = view.getNode(parentId);
@@ -77,7 +77,7 @@ export function describesChild(frame: DrawnFrame, view: StoreView, id: NodeId): 
     was.state === now.state &&
     was.placement === now.placement &&
     was.filled === now.filled &&
-    (childOrder === frame.order || !frame.unplaced.has(id))
+    (childOrder === frame.order || (!excluded && !frame.unplaced.has(id)))
   );
 }
 
@@ -87,6 +87,7 @@ export function sameChildFrame(
   a: DrawnFrame | undefined,
   b: DrawnFrame | undefined,
   id: NodeId,
+  excluded = false,
 ): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
@@ -103,6 +104,6 @@ export function sameChildFrame(
     prior?.placement === next?.placement &&
     prior?.filled === next?.filled &&
     unplaced === b.unplaced.has(id) &&
-    (!unplaced || a.order === b.order)
+    ((!excluded && !unplaced) || a.order === b.order)
   );
 }

@@ -117,7 +117,7 @@ function createRegistry(): GeometryRegistry {
         for (const [id, frames] of next) {
           const was = prior?.get(id);
           if (!was || was.length !== frames.length ||
-            frames.some((frame, index) => !sameChildFrame(was[index], frame, id))
+            frames.some((frame, index) => !sameChildFrame(was[index], frame, id, true))
           ) {
             changed = true;
             break;
@@ -266,7 +266,7 @@ export function useGeometrySource(): GeometrySource {
         const parent = view.getNode(id)?.membership?.parentId;
         if (parent === undefined) return undefined;
         const frames = exclusionFrames.get(registry)?.get(parent)?.get(id);
-        return frames?.some((source) => describesChild(source, view, id));
+        return frames?.some((source) => describesChild(source, view, id, true));
       },
     }),
     [registry, store],
