@@ -122,16 +122,38 @@ export function desktopGeometry<TInner>(
   return { icons, result, projected, shaded, placed, windowPreview };
 }
 
+/** Shades drawn since `shadesDrawn` began asking, by the desktop asked about. */
+let asked: { desktop: object; ids: Set<string> } | undefined;
+
+/**
+ * The windows `desktop` draws as shades while `layOut` runs, which its own layout alone can say:
+ * the icon layer turns them away. `layOut` lays out the strategy around it, so every wrapper hands
+ * the desktop what it would on screen. `desktop` is the mark `desktopStrategy` puts on itself.
+ */
+export function shadesDrawn(desktop: object, layOut: () => unknown): ReadonlySet<string> {
+  const outer = asked;
+  const ids = new Set<string>();
+  asked = { desktop, ids };
+  try {
+    layOut();
+  } finally {
+    asked = outer;
+  }
+  return ids;
+}
+
 /** `desktopStrategy`'s layout: the icon layer from `inner`, mirrored into its
  *  corner, with the windows placed over it. */
 export function composeDesktop<TInner>(
   inner: LayoutStrategy<TInner, string, unknown> | undefined,
   input: LayoutInput<DesktopState<TInner | undefined>>,
+  desktop: object,
 ): LayoutResult<string> {
   const { container, options } = input;
   const cfg = options as DesktopConfig;
   const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
   const { icons, result, projected, shaded, placed, windowPreview } = desktopGeometry(inner, input);
+  if (asked?.desktop === desktop) for (const id of shaded) asked.ids.add(id);
   const placements = new Map(result.placements);
   const restorations = new Map<string, LayoutResult<string>['affordances'][number]>();
   for (const icon of icons) {

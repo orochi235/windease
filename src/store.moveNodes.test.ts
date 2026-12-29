@@ -161,6 +161,23 @@ describe('Store — moveNodes', () => {
     expect(s.truth.getNode(child)?.membership?.transit.state).toBe('idle');
   });
 
+  it('rejects a reorder, a pin and a new child order under a destroyed parent', () => {
+    const s = seeded();
+    const src = id('src');
+    s.patchPlacement(id('a'), { cell: { col: 0, row: 0 } });
+    s.truth.getNode(src)!.lifecycle.send('destroy');
+
+    expect(() => s.reorderInParent(id('a'), 2, { clearCell: true })).toThrow(
+      'target src is destroyed',
+    );
+    expect(() => s.setChildOrder(src, ['d', 'c', 'b', 'a'].map(id))).toThrow(
+      'target src is destroyed',
+    );
+    expect(() => s.setPinned(id('a'))).toThrow('target src is destroyed');
+    expect(order(s, src)).toEqual(['a', 'b', 'c', 'd']);
+    expect(s.truth.getPlacement(id('a'))).toEqual({ cell: { col: 0, row: 0 } });
+  });
+
   it.each(['single', 'batch'] as const)(
     'finishes a %s move before a release listener destroys its target',
     (mode) => {

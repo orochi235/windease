@@ -491,6 +491,10 @@ export function reconcileChildOrder(
     }
   }
   if (same) return;
+  if (store.truth.getNode(parentId)?.lifecycle.state === 'destroyed') {
+    trace('layout', `sibling-order reconcile skipped for ${parentId}: destroyed`);
+    return;
+  }
   if (store.truth.isLocked(parentId, 'arrange')) {
     trace('layout', `sibling-order reconcile skipped for ${parentId}: locked (arrange)`);
     return;

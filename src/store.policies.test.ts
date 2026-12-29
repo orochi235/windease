@@ -16,6 +16,7 @@ import {
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { pendingArrivals } from './store/container.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
 
@@ -415,6 +416,58 @@ describe("config show: 'dropped'", () => {
     },
   );
 
+  it.each(['unregister', 'cascade', 'destroy'] as const)(
+    'forgets a pane waiting to be shown once it is gone: %s',
+    (how) => {
+      const store = stackSeeded({ show: 'dropped' });
+      const stack = id('st');
+      const pane = createNode({ id: id('n'), parentId: id('r') });
+      store.registerNode(pane);
+      const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (child) => child.lifecycle.state === 'visible',
+      });
+      store.moveNode(pane.id, stack);
+      expect(pendingArrivals.has(pane.lifecycle)).toBe(true);
+      const remove = () => {
+        if (how === 'destroy') pane.lifecycle.send('destroy');
+        else store.unregisterNode(how === 'cascade' ? stack : pane.id);
+      };
+
+      expect(() =>
+        store.transact(() => {
+          remove();
+          throw new Error('undo');
+        }),
+      ).toThrow('undo');
+      expect(pendingArrivals.has(pane.lifecycle)).toBe(true);
+      remove();
+
+      expect(pendingArrivals.has(pane.lifecycle)).toBe(false);
+      host.destroy();
+    },
+  );
+
+  it('selects a pane shown after its removal was rolled back', () => {
+    const store = stackSeeded({ show: 'dropped' });
+    const stack = id('st');
+    store.registerNode(createNode({ id: id('n'), parentId: id('r') }));
+    const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+      includeChild: (child) => child.lifecycle.state === 'visible',
+    });
+    store.moveNode(id('n'), stack);
+    expect(() =>
+      store.transact(() => {
+        store.unregisterNode(id('n'));
+        throw new Error('undo');
+      }),
+    ).toThrow('undo');
+
+    store.showNode(id('n'));
+
+    expect(activeOf(store, stack)).toBe('n');
+    host.destroy();
+  });
+
   it("activates through a locked stack, as a tab click would: 'arrange' does not govern which tab shows", () => {
     const s = stackSeeded({ show: 'dropped' });
     s.setLock(id('st'), { arrange: true });
@@ -461,6 +514,37 @@ it('shows an off-page tab in one transaction under an arrange lock', () => {
   expect(store.isLocked(stack, 'arrange')).toBe(true);
   const selected = { state: { page: 1 }, config: { inner: { activeId: id('c') } } };
   expect(observed).toMatchObject([selected, selected]);
+  host.destroy();
+});
+
+it.each([
+  ['hide', (s: Store) => s.hideNode(id('a'))],
+  ['unregister', (s: Store) => s.unregisterNode(id('a'))],
+  ['destroy', (s: Store) => s.truth.getNode(id('a'))?.lifecycle.send('destroy')],
+  ['move', (s: Store) => s.moveNode(id('a'), id('away'))],
+  ['batch', (s: Store) => s.moveNodes([id('a')], id('away'))],
+] as const)('falls back from the tab that showed when its page empties: %s', (_how, leave) => {
+  const store = seeded({ inner: { fallback: 'prev' } }, ['b', 'c', 'a'], 'paged-stack');
+  const stack = id('z');
+  store.registerNode(
+    createNode({ id: id('away'), container: { strategyId: 'strip', config: {} } }),
+  );
+  store.showNode(stack);
+  store.patchPlacement(id('a'), { page: 1 });
+  store.setContainerState(stack, { page: 1 });
+  const strategy = pageStrategy(stackStrategy);
+  const host = new ContainerHost(store, stack, new Map([['paged-stack', strategy as never]]));
+  host.setViewport({ w: 500, h: 400 });
+  expect([...host.layout().placements.keys()]).toEqual([id('a')]);
+  store.focusNode(id('a'));
+
+  leave(store);
+
+  expect(store.truth.getContainerView(stack)?.config).toEqual({
+    inner: { fallback: 'prev', activeId: 'c' },
+  });
+  expect([...host.layout().placements.keys()]).toEqual([id('c')]);
+  if (_how !== 'move' && _how !== 'batch') expect(store.focusedId).toBe('c');
   host.destroy();
 });
 
@@ -697,6 +781,47 @@ describe('config fallback', () => {
       s.showNode(id('a'));
       s.moveNode(id('b'), id('r'));
       expect(activeOf(s, id('st'))).toBe('a');
+    });
+
+    it('counts a tab shown by zoom, and the one zoom covered', () => {
+      const s = stackSeeded({ fallback: 'recent' });
+      const st = id('st');
+      s.updateContainerConfig(st, { zoom: 'b' });
+      expect(s.truth.getNode(st)?.container?.recentIds).toEqual(['a']);
+      // The zoom stays open over it, so this shows nothing new.
+      s.updateContainerConfig(st, { activeId: 'c' });
+      expect(s.truth.getNode(st)?.container?.recentIds).toEqual(['a']);
+      s.updateContainerConfig(st, { zoom: undefined, activeId: 'c' });
+      s.hideNode(id('c'));
+      expect(activeOf(s, st)).toBe('b');
+    });
+
+    it('counts the tab each page switch leaves, not one on the page it opens', () => {
+      const s = seeded({ inner: { fallback: 'recent' } }, ['a', 'c', 'b'], 'paged-stack');
+      const st = id('z');
+      for (const tab of ['b', 'c']) s.patchPlacement(id(tab), { page: 1 });
+      s.showNode(st);
+      const strategy = pageStrategy(stackStrategy);
+      const host = new ContainerHost(s, st, new Map([['paged-stack', strategy as never]]));
+      const recent = () => s.truth.getNode(st)?.container?.recentIds;
+
+      s.setActiveChild(st, id('b'));
+      expect(recent()).toEqual(['a']);
+      s.setActiveChild(st, id('a'));
+      expect(recent()).toEqual(['b']);
+
+      // The first tab drawn on a page nothing was selected on.
+      s.setContainerState(st, { page: 1 });
+      s.setActiveChild(st, id('a'));
+      expect(recent()).toEqual(['c', 'b']);
+      expect(() =>
+        s.transact(() => {
+          s.setActiveChild(st, id('b'));
+          throw new Error('undo');
+        }),
+      ).toThrow('undo');
+      expect(recent()).toEqual(['c', 'b']);
+      host.destroy();
     });
 
     it('counts the first tab a stack with no activeId was showing', () => {

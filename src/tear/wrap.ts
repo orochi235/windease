@@ -7,7 +7,7 @@ import {
 import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../layout/floating.js';
 import { itemSize, tearSizeOf } from '../layout/item-place.js';
 import { placementOf } from '../layout/placement-of.js';
-import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
+import { layoutItem } from '../layout-node-adapter.js';
 import type { FloatHook, LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { samePlacementValue, strategyOptions } from '../same-config.js';
@@ -104,7 +104,7 @@ function placeFloatSlot(
     hook.release ? hook.release({ id: incumbent.id, state }) : state;
   const released = release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
-  const renamed = row.rename().state !== undefined;
+  const renamed = 'state' in row.rename();
   if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
   const inheritsPlacement = !renamed && !implicit && !hook.release;
   const locate = (state: unknown) =>
@@ -207,7 +207,7 @@ function wrapDock(store: Store, id: NodeId, clearSplitSizes: boolean) {
   const placement = pane?.membership?.placement;
   if (!from || !pane || !placement) return undefined;
   const options = strategyOptions(from.parent.container?.config);
-  const item = () => layoutItem(store.truth, pane, layoutContextOf(store, from.parent));
+  const item = () => layoutItem(store.truth, pane, from.context);
   if (!holdsFloat(from.strategy, placement, item, options)) return undefined;
   const { record, patch } = dockPlacementFor(store, id, from.strategy);
   if (clearSplitSizes) delete patch.size;

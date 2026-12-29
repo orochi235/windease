@@ -1,5 +1,5 @@
 import { readRaiseConfig } from '../container-config.js';
-import { hasDesktopLayout } from '../layout/desktop/strategy.js';
+import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
 import {
   areaOf,
@@ -74,9 +74,13 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   while (strategy) {
     if (hasDesktopLayout(strategy)) {
+      const desktop = strategy;
       const ranking = iconRanking(strategy, options);
       return {
         options,
+        /** The minimized windows it shades, for want of room among its icons, when `layOut` runs
+         *  the container's whole strategy. */
+        shades: (layOut: () => unknown) => desktopShades(desktop, layOut),
         icons: wrappedStrategy(strategy) !== undefined,
         ranksIcons: ranking !== undefined,
         assigned,

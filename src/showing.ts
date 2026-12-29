@@ -4,6 +4,7 @@ import {
   collapseProjection,
   projectedRename,
   resolveCollapse,
+  zoomIsOpenIn,
 } from './collapse.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
@@ -234,11 +235,18 @@ function askHost(
       const child = read(departing);
       if (child?.lifecycle.state === 'visible' && stack.includes(child)) {
         const visible = new Set(stack.items(items).map(({ id }) => id as NodeId));
+        // The page showing now, which a pager may leave once this child has gone.
+        const before = stack.members(
+          order.flatMap((id) => {
+            const each = read(id);
+            return each && view.stateOf(each.lifecycle) === 'visible' ? each : [];
+          }),
+        );
         const active = effectiveStackActive(
           stack.options,
           order,
-          (id) => id === departing || visible.has(id),
-          (id) => resolveCollapse(view, { id, parentId: parent.id }) === null,
+          (id) => before.has(id),
+          zoomIsOpenIn(view, parent.id),
         );
         const selection = stackFallback(
           stack.options,

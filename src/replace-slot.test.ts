@@ -163,6 +163,94 @@ describe.each(Object.entries(KEEPERS))('%s', (_name, setup) => {
   });
 });
 
+describe('a strategy that resets its state when its selected child is replaced', () => {
+  /** Shows the child its state names, or its first without one. */
+  const selecting = {
+    name: 'selecting',
+    layout: ({ items, state, container }) => {
+      const shown = state ?? items[0]?.id;
+      const rect = { x: 0, y: 0, z: 0, ...container };
+      return { placements: new Map(shown ? [[shown, rect]] : []), affordances: [] };
+    },
+    renameChild: ({ from, state }) => (state === from ? { state: undefined } : {}),
+  } as LayoutStrategy<string | undefined> as Any;
+  const wraps = [
+    ['bare', selecting, 'b'],
+    ['in floating', floatingStrategy(selecting) as Any, { at: {}, inner: 'b' }],
+    ['in a page', pageStrategy(selecting) as Any, { page: 0, inner: 'b' }],
+  ] as const;
+
+  it.each(
+    wraps.flatMap(([name, ...rest]) => Object.keys(REPLACE).map((op) => [op, name, ...rest])),
+  )('%s drops the selection, %s', (op, _name, strategy, state) => {
+    const { s, host } = build({ strategy: strategy as Any, state, children: ROW });
+    expect([...host.layout().placements.keys()]).toEqual(['b']);
+
+    REPLACE[op as string]!(s, id('b'));
+
+    expect(JSON.stringify(s.truth.getContainerState(Z)) ?? '').not.toContain('"b"');
+    expect([...host.layout().placements.keys()]).toEqual(['a']);
+    host.destroy();
+  });
+});
+
+describe('a hidden child', () => {
+  it.each(Object.keys(REPLACE))('is in its slot when %s asks for its new name', (op) => {
+    type Input = Parameters<NonNullable<Any['renameChild']>>[0];
+    const asked: Input[] = [];
+    const strategy = {
+      ...(stripStrategy as Any),
+      renameChild: (input: Input) => {
+        asked.push(input);
+        return {};
+      },
+    } as Any;
+    const { s, host } = build({ strategy, children: { ...ROW, b: { key: 'kept' }, d: {} } });
+    for (const pane of ['a', 'b', 'c']) s.hideNode(id(pane));
+
+    REPLACE[op]!(s, id('b'));
+
+    const { items, hidden } = asked[0]!;
+    expect(items.map((item) => [item.id, item.placement?.key])).toEqual([
+      ['b', 'kept'],
+      ['d', undefined],
+    ]);
+    expect(hidden?.map(({ id, before }) => [id, before])).toEqual([
+      ['a', 0],
+      ['b', 0],
+      ['c', 1],
+    ]);
+    host.destroy();
+  });
+
+  it.each([
+    ['bare', stackStrategy as Any],
+    ['in floating', floatingOver(stackStrategy)],
+    ['in a page', pageStrategy(stackStrategy) as Any],
+  ])('leaves the stack on the tab it shows when split ahead of it, %s', (_name, strategy) => {
+    const { s, host } = build({ strategy, children: ROW });
+    s.hideNode(id('a'));
+    const tabs = () => [...host.layout().placements.keys()];
+    expect(tabs()).toEqual(['b']);
+
+    REPLACE.split!(s, id('a'));
+    expect(tabs()).toEqual(['b']);
+
+    s.showNode(id('a'));
+    s.unsplit(id('w'));
+    expect(tabs()).toEqual(['b']);
+    host.destroy();
+  });
+
+  it('keeps its place in a wrapped row, whose filter it passes', () => {
+    const { s, host } = build(KEEPERS['strip in desktop']!);
+    s.hideNode(id('b'));
+    REPLACE.split!(s, id('b'));
+    expect(kept(s)).not.toContain('"b"');
+    host.destroy();
+  });
+});
+
 describe('a pane other panes are anchored to, or fill', () => {
   it.each(Object.entries(REPLACE))('%s keeps them where they were', (_op, replace) => {
     const { s, host } = build({

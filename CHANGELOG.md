@@ -628,6 +628,36 @@ section below.
   one does. It used to leave its full size in the scroll range.
 - A JSX pane portaled out of its `<Zone>` or `<Panel>` no longer has a rect there. Arrow keys do not aim at the slot its
   strategy keeps for it, no control or shade is drawn for it, and a drop cannot split or stack onto it there.
+- `reorderInParent`, `setChildOrder` and `setPinned` refuse a container that has been destroyed, as a move into it does.
+- A container that follows a change to `hints.render: 'flow'` no longer has its strategy's `depart` run when a child leaves,
+  which could rewrite the state it keeps for when it is placed again.
+- A strategy's `depart` hook can move, remove or replace panes during a move or a removal, and the operation goes by where
+  they are afterwards. A rehome leaves alone a pane the hook moved away, and no longer fails on one it removed. A
+  container the hook moved is settled in the parent it was in when it went. A tab the hook put back stays selected, a
+  container registered in place of the source is neither pruned nor unsplit, and `floatNode` does not position a pane
+  the hook sent on to another container.
+- A container that loses a child to a strategy hook while a group in it is unsplitting, or that a hook moves a group into
+  before the group is pruned, is now pruned or unsplit in its turn. It used to be left empty, or holding one pane.
+- Removing a container keeps focus on a pane its strategy's `depart` hook moves out, and refuses, changing nothing, when
+  the hook puts a `destroy` lock on a pane still to go. Focus now leaves just before the focused pane is removed, so
+  `focus.successor` can follow the `node.unregistered` of panes removed ahead of it.
+- When the active tab of a paged stack leaves and its page goes with it, the stack's `fallback` picks that tab's nearest
+  neighbor. It used to take a tab on the page shown next for the active one, and select nothing.
+- A strategy whose `depart` hook puts back a later pane of a batch move is told that pane left before it is told it
+  arrived, so state that `land` appends to no longer holds the pane twice.
+- A stack's `fallback: 'recent'` goes back to a tab that was showing by zoom, and to the tab left behind by a switch to
+  another page of a pager. It used to forget the first, and to count a tab on the opened page for the second.
+- `store.raise`, and a desktop's `raise` setting, raise a window minimized to an icon that the full icon layer turned into
+  a shade: above the other shades of its layer, and still beneath the open windows. It used to do nothing.
+- Splitting or stacking onto a floating window shown by two views reads its slot from the measured one alone, so a second
+  view with a filter no longer moves the window or its neighbors. A drop preview over a strategy that reads the pointer
+  follows the pointer.
+- A custom strategy whose `renameChild` returns `{ state: undefined }` resets its state, in a wrapper and in a drop preview
+  too. It used to read as no change. Leave `state` out when nothing changes.
+- An unsplit gives the group's place and pin to the pane it held, not to one a strategy's `land` hook registered under
+  that pane's id. A group the hook registered under the dissolved one's id is no longer removed.
+- `renameChild` is handed the child being replaced in its slot even while it is hidden, with a `hidden` list naming the
+  children that are. Splitting a hidden first tab no longer brings the split to the front of a stack with no `activeId`.
 - A workspace root clipped by a `path()` whose arc flags run into the next number, as in `A50 50 0 0150 50`,
   keeps its seams inside the clip.
 - A `path()` clip on a workspace root is bounded by the subpaths that fill an area. A line, or an arc SVG

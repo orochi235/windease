@@ -258,7 +258,7 @@ export function floatContext(view: StoreView, id: NodeId, includeBuiltIn = true)
     parent,
     strategy,
     viewport: floatViewport(store, parent, strategy),
-    natural: floatDestinationHost(store, parent, strategy)?.natural(),
+    context: floatLayoutContext(store, parent, strategy),
   };
 }
 

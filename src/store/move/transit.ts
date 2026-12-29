@@ -18,6 +18,15 @@ export function assertMoveSource(source: Node): void {
   });
 }
 
+/** What a move, reorder or new order needs of the parent: one being destroyed takes no arrangement. */
+export function assertParentLives(parent: Node, sourceId?: NodeId): void {
+  if (parent.lifecycle.state !== 'destroyed') return;
+  throw new InvariantViolationError('move-destroyed-parent', `target ${parent.id} is destroyed`, {
+    newParentId: parent.id,
+    ...(sourceId === undefined ? {} : { id: sourceId }),
+  });
+}
+
 export function observeTransit(c: StoreCore, id: NodeId, transit: TransitCap): () => void {
   return observeTransitions(transit, (to, from, event) => {
     const live = c.nodes.get(id);

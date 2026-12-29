@@ -2371,7 +2371,7 @@ where they were drawn. Read from `store.truth`: under a `throttle`, `getNode` ca
 before. A drag canceled by Escape or a lost pointer puts everything it wrote back, and isn't reported.
 Neither is one that ends by hiding a pane, which puts the sizes back too. Hiding a pane from the keyboard is
 reported when keys before it were: Enter puts back sizes you may already have saved. A drag cut short because its panes
-changed or its seam went away keeps the sizes it reached, and is reported. A grid's tracks live in the
+changed, its seam went away, or a lock taken mid-drag forbids putting them back keeps the sizes it reached, and is reported. A grid's tracks live in the
 container's config, so for those both lists are empty and `parentId` names the grid.
 
 ### Sizing panes in steps
@@ -3134,6 +3134,11 @@ A pane dropped into a `desktop` from another container needs a size to be drawn 
 width or height is missing, zero or not finite used to be accepted and then not drawn; the drop is
 now refused. Give the pane a `hints.preferredSize` or a `placement.size`. Reordering a window
 already in the desktop, and dropping an icon, are not affected.
+### 3.1.0 — `focus.successor` can follow earlier removals
+
+When one operation removes several panes, `focus.successor` can now arrive after the
+`node.unregistered` of panes removed ahead of the focused one. A listener that expects it before
+every removal event should read the store instead, which already holds the final state.
 
 ### 3.1.0 — a grid's `dropIntent` gets the grid's own axis
 
@@ -3243,8 +3248,8 @@ keyed by a subset of the container's children.
 Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used
 to carry over the ids it knew a strategy kept, and missed some: a floating pane anchored to, or
 filling, the pane you split fell back to the container's corner. Now it asks the strategy, through
-`renameChild({ from, to, items, state, options })`, which returns the next state, a config patch, or
-neither.
+`renameChild({ from, to, items, hidden, state, options })`, which returns the next state, a config patch, or
+neither. Returning `state: undefined` resets the state; leave the key out to keep it.
 
 The built-in strategies implement it, and the wrappers pass it on. Two kinds of custom strategy need
 a change:

@@ -7,7 +7,7 @@ import {
   assertUnlocked,
   clampIndex,
   isDescendantOf,
-  isSameRecord,
+  isStillIn,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -27,8 +27,8 @@ import { release as releasePin } from '../pins.js';
 import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { fallback, settle, showArrival, standingIn } from './settle.js';
-import { assertMoveSource, release } from './transit.js';
+import { captureStandings, fallback, settle, showArrival } from './settle.js';
+import { assertMoveSource, assertParentLives, release } from './transit.js';
 
 export function moveNode(
   c: StoreCore,
@@ -69,7 +69,8 @@ function moveOne(
   assertMoveTarget(c, newParent, id);
 
   const fromParentId = node.membership.parentId;
-  const fromContainer = c.nodes.get(fromParentId)?.container;
+  const source = c.nodes.get(fromParentId);
+  const fromContainer = source?.container;
   if (!fromContainer) {
     throw new InvariantViolationError(
       'orphan-source',
@@ -98,7 +99,7 @@ function moveOne(
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
-  const departed = new Map([[id, standingIn(c.store.truth, requireNode(c, fromParentId), node)]]);
+  const departed = captureStandings(c.store.truth, source, [node]);
   const beforeDeparture = captureDeparture(c, fromParentId);
   // While the slot it reports is still the one it held.
   if (!newParent.container?.allowsPinning) releasePin(c, id);
@@ -122,13 +123,13 @@ function moveOne(
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 
-  fallback(c, fromParentId, departed, sourceOrder, 'moved');
+  fallback(c, source, departed, sourceOrder, 'moved');
   settle(c, {
-    removedFrom: [fromParentId],
+    removedFrom: [source],
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  const arrived = () => isSameRecord(c, id, node.lifecycle);
+  const arrived = () => isStillIn(c, node, newParentId);
   if (!arrived()) return;
   opts?.[PLACE_ARRIVAL]?.(id);
   landOn(c, newParentId, [id]);
@@ -147,13 +148,7 @@ export function assertMoveTarget(c: StoreCore, target: Node, sourceId?: NodeId):
       context,
     );
   }
-  if (target.lifecycle.state === 'destroyed') {
-    throw new InvariantViolationError(
-      'move-destroyed-parent',
-      `target ${target.id} is destroyed`,
-      context,
-    );
-  }
+  assertParentLives(target, sourceId);
   assertParentStays(c, target.id, sourceId);
 }
 
