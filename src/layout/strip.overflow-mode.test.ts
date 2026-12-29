@@ -244,10 +244,10 @@ it.each([
     unplaced: ['p1'],
   },
   {
-    name: 'a pane that would push an end-justified one off the edge',
+    name: 'a pane that would push an end-justified row past its edge',
     w: 100,
     options: { gap: -40, justify: 'end' },
-    panes: [80, 20],
+    panes: [80, 70],
     pinned: -1,
     unplaced: ['p1'],
   },
@@ -262,5 +262,18 @@ it.each([
     options: { overflowMode: 'unplaced', ...options },
   });
   expect(result.unplaced).toEqual(unplaced);
+  expect(result.overflow).toBeUndefined();
+});
+
+it('places a pane lying within an end-justified one under a negative gap', () => {
+  const result = stripStrategy.layout({
+    items: [80, 20].map((w, i) => ({ id: `p${i}`, placement: { size: { w } } })),
+    container: { w: 100, h: 100 },
+    state: undefined,
+    options: { overflowMode: 'unplaced', gap: -40, justify: 'end' },
+  });
+  expect(result.placements.get('p0')).toMatchObject({ x: 20, w: 80 });
+  expect(result.placements.get('p1')).toMatchObject({ x: 60, w: 20 });
+  expect(result.unplaced).toBeUndefined();
   expect(result.overflow).toBeUndefined();
 });
