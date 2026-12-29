@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Floating demos keep the legend button reachable below tall drag bands and after docking.
+  A docked legend describes its split placement.
 - Snap Fill omits the pane-corner snapping control.
 - Snap Fill starts without a reference window and can show the legend above or below it.
 - Snap Fill publishes pane 2’s split with its title and undo setting already configured.
