@@ -722,6 +722,7 @@ it('knows a moved pane’s still-published rect came from its former parent', as
   act(() => {
     store.moveNode(pane, destination);
     expect(source.rectOf(pane)).not.toBeNull();
+    expect(source.isPlaced?.(pane)).toBeUndefined();
     expect(source.isCurrent?.(pane, store.truth)).toBe(false);
   });
 });
@@ -1225,6 +1226,7 @@ it('keeps a rendered exclusion until the parent change is published', () => {
   act(() => store.moveNode(pane, target));
   expect(store.truth.getNode(pane)?.membership?.parentId).toBe(target);
   expect(geometry.isPlaced?.(pane)).toBe(false);
+  expect(geometry.isCurrent?.(pane, store.truth)).toBe(false);
   act(() => store.flushNow());
   expect(geometry.isPlaced?.(pane)).toBeUndefined();
 });

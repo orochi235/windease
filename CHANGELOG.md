@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Focus geometry reports placement and currency consistently while a pane moves between containers.
+
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.
 
 - Hiding a workspace root restores sizes the gesture wrote to siblings that joined while the seam was held.
