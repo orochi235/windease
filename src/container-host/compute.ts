@@ -9,8 +9,8 @@ import { projectedRows, recollapse, rowKey } from './inputs.js';
 import { type PreviewRun, runPreview } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
 import {
-  holdNotices,
   type HostState,
+  holdNotices,
   hostOptions,
   hostRow,
   recordNestedAdmissions,
