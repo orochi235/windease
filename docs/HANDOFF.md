@@ -5,6 +5,12 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
+## Broken build on `main` (2026-12-29)
+
+`HeadlessInputs` was not exported, so `npm run build` failed with TS4076, and with it CI and the Pages publish. Fixed.
+`npm run typecheck` had passed because only the build config turned on `declaration`; `tsconfig.json` now does, so
+skulkr's batch gate catches this kind of error. A batch cut before the fix fails to build until it merges `main`.
+
 ## Dependency upgrade, red nightly e2e, and stalled fix runs (2026-12-29)
 
 Mike, 2026-12-28 evening: "upgrade our deps and fix e2e", then "Push branch, test first", then "can we also land all the
