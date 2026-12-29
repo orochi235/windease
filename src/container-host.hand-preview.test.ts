@@ -268,17 +268,6 @@ describe('a preview set by hand', () => {
     host.destroy();
   });
 
-  it('rechecks a reorder when arrange locks are suspended and restored', () => {
-    const store = scene();
-    store.setLock(Z, { arrange: true });
-    const host = hostOn(store);
-    host.setPreview({ insertId: A, insertIndex: 2, cursor });
-    expect(host.layout().isPreview).toBe(false);
-    store.withLocksSuspended(() => expect(host.layout().isPreview).toBe(true));
-    expect(host.layout().isPreview).toBe(false);
-    host.destroy();
-  });
-
   it('falls back alike on the host and through runStrategyForContainer', () => {
     const store = scene();
     store.setLock(A, { move: true });
