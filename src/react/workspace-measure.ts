@@ -147,14 +147,14 @@ export function measure(
     const right = Number.parseFloat(style?.paddingRight ?? '') || 0;
     const top = Number.parseFloat(style?.paddingTop ?? '') || 0;
     const bottom = Number.parseFloat(style?.paddingBottom ?? '') || 0;
-    const matrix = frame;
-    const across = toLayoutDelta({ dx: matrix.a, dy: matrix.b } as ScreenDelta);
-    const down = toLayoutDelta({ dx: matrix.c, dy: matrix.d } as ScreenDelta);
+    const across = toLayoutDelta({ dx: frame.a, dy: frame.b } as ScreenDelta);
+    const down = toLayoutDelta({ dx: frame.c, dy: frame.d } as ScreenDelta);
     const flat = (...values: number[]) => values.every((value) => Math.abs(value) < 1e-4);
     const turned = !flat(across.dy, down.dx);
     const own = borderBoxSize(parent);
-    const outerW = parent.offsetWidth || own.w || (frame.a ? screen.width / Math.abs(frame.a) : 0);
-    const outerH = parent.offsetHeight || own.h || (frame.d ? screen.height / Math.abs(frame.d) : 0);
+    const upright = frame.b === 0 && frame.c === 0;
+    const outerW = parent.offsetWidth || (upright && frame.a ? screen.width / Math.abs(frame.a) : own.w);
+    const outerH = parent.offsetHeight || (upright && frame.d ? screen.height / Math.abs(frame.d) : own.h);
     const origin = toLayout(onScreen({ x: frame.x, y: frame.y }));
     const relative = { a: across.dx, b: across.dy, c: down.dx, d: down.dy };
     /** The workspace bounds of a box in the frame's own pixels, from its border corner. */
@@ -263,14 +263,18 @@ export function measure(
     const rect = clipBox(bounds, budget, !scrollsX, !scrollsY);
     // Compare the uncut border boxes at CSS precision. Rounded offsets make
     // the same unscaled pane report different scales during a subpixel drag.
-    const own = borderBoxSize(el);
-    const matrix = own.w === 0 || own.h === 0 ? linearTransform(el) : undefined;
+    // Bounds-only adapters may report a screen box without running layout.
+    // Their declared width does not necessarily describe that measured box.
+    const own = el.offsetWidth || el.offsetHeight || el.getClientRects().length
+      ? borderBoxSize(el)
+      : undefined;
+    const matrix = !own?.w || !own.h ? linearTransform(el) : undefined;
     const axisScale = (dx: number, dy: number) => {
       const delta = toLayoutDelta({ dx, dy } as ScreenDelta);
       return Math.hypot(delta.dx, delta.dy);
     };
-    const scaleX = relativeScale(own.w > 0 ? bounds.w / own.w : axisScale(matrix!.a, matrix!.b));
-    const scaleY = relativeScale(own.h > 0 ? bounds.h / own.h : axisScale(matrix!.c, matrix!.d));
+    const scaleX = relativeScale(own?.w ? bounds.w / own.w : axisScale(matrix!.a, matrix!.b));
+    const scaleY = relativeScale(own?.h ? bounds.h / own.h : axisScale(matrix!.c, matrix!.d));
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
     let clip = workspace.shape ? clipBox(budget, workspace.shape) : budget;

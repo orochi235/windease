@@ -48,7 +48,7 @@ it('keeps a shared quarter turn out of the resize scale and reflected clip', () 
     new DOMRect(0, 0, 400, 300),
     { offsetWidth: 300, offsetHeight: 400, clientLeft: 60, clientWidth: 240, clientHeight: 400 },
   );
-  const root = box(frame, 'width: 200px; height: 400px', new DOMRect(0, 0, 400, 200));
+  const root = box(frame, 'width: 200px; height: 400px', new DOMRect(0, 0, 400, 200), { offsetWidth: 200, offsetHeight: 400 });
   const id = asNodeId('root');
   const measured = measure(workspace, new Map([[id, root]])).get(id)!;
   expect(measured.scaleX).toBe(1);
