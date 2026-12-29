@@ -44,7 +44,7 @@ import { drawnFrame } from './drawn-frame.js';
 import { ignoreMoves, listenForMoves } from './geometry-moves.js';
 import { createGeometryOwner, updateGeometryViews } from './geometry-owner.js';
 import { drawsPaneDescendant, walkPaneTree } from './pane-tree.js';
-import { placementScroll, placementSlotBox, type StickyDirection } from './placement-scroll.js';
+import { placementScroll, placementSlotBox, stickyCorrection, type StickyDirection } from './placement-scroll.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -105,6 +105,7 @@ function retainRefreshFrame(registry: GeometryRegistry, win: Window) {
 type VisibleSlot = {
   x: number;
   y: number;
+  basis?: NonNullable<ReturnType<typeof placementScroll>['basis']>;
   sticky?: { direction: StickyDirection; box: ScreenRect };
 };
 type SlotGeometry = { hidden: true } | { boxless: true } | VisibleSlot;
@@ -140,11 +141,12 @@ function scrolledSlots(
           : { hidden: true });
         return true;
       }
-      const { x, y, sticky } = placementScroll(el, shell, layoutScroller);
+      const { x, y, basis, sticky } = placementScroll(el, shell, layoutScroller);
       const box = sticky ? screenBox(el) : undefined;
       offsets.set(id, {
         x,
         y,
+        ...(basis ? { basis } : {}),
         ...(sticky && box && (box.w > 0 || box.h > 0)
           ? { sticky: { direction: sticky, box } }
           : {}),
@@ -492,9 +494,16 @@ export function usePublishGeometry(
           if (!owns && !owner.supplies(key)) continue;
           const r = stuckRect(placed, layout.sticky?.get(key as NodeId), visible);
           const at = { ...r, x: r.x + shiftX, y: r.y + shiftY };
-          const projected = frame
-            ? frame.toScreen(at)
-            : onScreen({ ...transformedPlacementBounds(UNMEASURED.matrix, at), z: at.z });
+          const basis = slot?.basis;
+          const projected = basis
+            ? basis.frame.toScreen({
+                ...r,
+                x: at.x - scrolled.x + (basis.layoutScroll ? basis.frame.scroll.x : 0),
+                y: at.y - scrolled.y + (basis.layoutScroll ? basis.frame.scroll.y : 0),
+              })
+            : frame
+              ? frame.toScreen(at)
+              : onScreen({ ...transformedPlacementBounds(UNMEASURED.matrix, at), z: at.z });
           let x = projected.x - (slot?.x ?? 0);
           let y = projected.y - (slot?.y ?? 0);
           if (slot?.sticky) {
@@ -504,14 +513,9 @@ export function usePublishGeometry(
             const stickyPageY = placedBox ? page.scrollY : (win?.scrollY ?? 0);
             const dx = box.x + stickyPageX - page.scrollX - x;
             const dy = box.y + stickyPageY - page.scrollY - y;
-            if (direction === 'both') {
-              x += dx;
-              y += dy;
-            } else {
-              const distance = dx * direction.x + dy * direction.y;
-              x += distance * direction.x;
-              y += distance * direction.y;
-            }
+            const correction = stickyCorrection(direction, dx, dy);
+            x += correction.x;
+            y += correction.y;
           }
           const next: PagePane = {
             ...toPage(onScreen({ ...projected, x, y }), page),

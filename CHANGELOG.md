@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Placed focus rectangles account for transformed slot wrappers and correct sticky movement along the containing axes, including skewed and rotated layouts.
+
 - When several eligible views draw one container, the preferred view supplies the panes it draws and another view can supply panes it omits, including nested geometry.
 
 - Zoom footprints observe actual flex and grid siblings through boxless wrappers.

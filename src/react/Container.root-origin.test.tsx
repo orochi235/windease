@@ -1702,6 +1702,32 @@ it.each(['placed', 'flow'] as const)(
   },
 );
 
+it('projects a placement through a translated, scaled wrapper without sampling the settling slot', () => {
+  const root = asNodeId('root');
+  const pane = asNodeId('root-a');
+  const store = makeStore([root]);
+  stubRects({ root: { x: 0, y: 0, w: 300, h: 300 } });
+  let geometry!: GeometrySource;
+  render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={pane} place={{ x: 10, y: 15, z: 0, w: 20, h: 25 }}>
+          <div
+            style={{ translate: '100px', scale: '2', width: 100, height: 100 }}
+            ref={(element) => {
+              if (element) element.getBoundingClientRect = () => new DOMRect(100, 20, 200, 200);
+            }}
+          >
+            <div data-placement-box={pane} style={{ position: 'absolute' }} />
+          </div>
+        </PublishFixture>
+        <Probe onSource={(source) => { geometry = source; }} />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry.rectOf(pane)).toMatchObject({ x: 120, y: 50, w: 40, h: 50 });
+});
+
 it('composes a sticky pane against its moving container’s destination', () => {
   const root = asNodeId('root');
   const member = asNodeId('root-a');
