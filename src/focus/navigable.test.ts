@@ -861,6 +861,7 @@ it('rejects a measured leaf inside a subpixel ancestor', () => {
 
 it('can navigate to an open pane whose old rectangle is zero-width', () => {
   const store = row(['a', 'b']);
+  store.updateContainerConfig(id('z'), { fill: true });
   runStrategyForContainer(store, id('z'), { w: 400, h: 100 }, stripStrategy);
   const geometry = {
     ...rects({ a: [0, 0, 100, 100], b: [100, 0, 0, 100] }),

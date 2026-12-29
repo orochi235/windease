@@ -289,6 +289,7 @@ it('skips strategy and geometry navigation from a pane its host leaves out', () 
 
 it('honors strategy navigation to a pane the layout places before geometry arrives', () => {
   const { store, geometry } = scene(() => 'b');
+  store.updateContainerConfig(id('z'), { fill: true });
   const strategy = { ...stripStrategy, navigate: () => 'b' };
   const strategies = new Map([['custom', strategy as LayoutStrategy]]);
   runStrategyForContainer(store, id('z'), { w: 400, h: 100 }, strategy);
