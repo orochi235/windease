@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A pending drag from a boxless handle stops if its pressed content becomes hidden.
+
 - A touch drag preserves a mouse click from a press that overlapped the drag release.
 
 - Children can start drags from layout effects when Suspense reveals their drag provider.

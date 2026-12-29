@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, DragController, Store } from '../../index.js';
-import { currentGripPath, trackPress } from './pointerDrag.js';
+import { currentGripPath, gripShows, trackPress } from './pointerDrag.js';
 
 const A = asNodeId('a');
 const B = asNodeId('b');
@@ -32,6 +32,25 @@ function blocked(type: string): boolean {
 afterEach(() => {
   fireEvent.blur(window);
   vi.useRealTimers();
+});
+
+it('refuses a pending press once the contents of its boxless grip disappear', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  const button = grip.appendChild(document.createElement('button'));
+  const drag = controller();
+  const path = [button];
+  try {
+    expect(gripShows(path, grip)).toBe(true);
+    trackPress(drag, A, { ...start, currentTarget: grip, target: button, path }, 4, {
+      canBegin: () => gripShows(path, grip),
+    });
+    button.style.display = 'none';
+    move(1);
+    expect(drag.state()).toBeNull();
+  } finally {
+    grip.remove();
+  }
 });
 
 it.each(['pointerup', 'mouseup'] as const)(

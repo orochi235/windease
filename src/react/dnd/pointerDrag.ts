@@ -92,13 +92,13 @@ export function currentGripPath(path: readonly Element[], grip: Element): boolea
 }
 
 /**
- * Whether a pressed grip still shows. Either element will do: a handle may swap the icon that
- * was pressed, and a grip hidden by `visibility` may show the child that was.
+ * A grip can supply its own box after replacing the pressed icon. A boxless grip instead
+ * needs a visible box on the original press path.
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
-  const [pressed = grip] = path;
   return (
-    isVisibleFocusTarget(grip, true) || (pressed.isConnected && isVisibleFocusTarget(pressed, true))
+    isVisibleFocusTarget(grip) ||
+    path.some((element) => element.isConnected && isVisibleFocusTarget(element))
   );
 }
 
@@ -158,7 +158,7 @@ export function insideGrip(target: Element | null, grip: Element): Element[] | n
   return null;
 }
 
-/** A press that began after the drag's release and may make a click of its own. */
+/** A pointer that may make a click of its own after the drag's release. */
 interface LaterTap {
   id: number;
   touch: boolean;
