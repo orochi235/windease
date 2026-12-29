@@ -168,7 +168,7 @@ export class Store {
             }
           }
         },
-        onPending: (payload) => this.events.emit('throttle.pending', payload),
+        onPending: (payload, dropped) => c.emitter.emitPending(payload, dropped),
         onPublished: (payload) => this.events.emit('throttle.published', payload),
         batchEvents: (enqueue) => holdDelivery(c, enqueue),
         afterTransaction: (publish) => {

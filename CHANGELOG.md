@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reannounce still-pending throttle episodes whose pending event was discarded at the feedback cutoff.
+
 - Deliver a final subscriber notification when publication feedback reaches its limit. A flush requested during that sweep leaves writes scheduled.
 
 - Preserve transaction errors when a due publication also fails during rollback.

@@ -22,6 +22,7 @@ type DeliveryName = keyof StoreEvents | typeof MACHINE;
 interface Delivery {
   readonly name: DeliveryName;
   readonly run: () => void;
+  readonly dropped?: (() => void) | undefined;
   /** How many listener responses led to this one, known once it commits. */
   responses: number;
 }
@@ -295,19 +296,25 @@ function tell(c: StoreCore, tx: Transaction): void {
   c.publisher.commitChanges(changes, tx.links ?? [], tx.globals);
 }
 
-function queue(c: StoreCore, session: DeliverySession, name: DeliveryName, run: () => void): void {
+function queue(
+  c: StoreCore, session: DeliverySession, name: DeliveryName, run: () => void,
+  dropped: (() => void) | undefined,
+): void {
   const { current } = session;
   session.queue.push({
     name,
     run,
+    dropped,
     responses: current ? current.responses + 1 : (notifications.get(c)?.responses ?? 0),
   });
 }
 
 /** Queue a delivery for commit, or make it now when nothing is open. */
-export function afterCommit(c: StoreCore, name: DeliveryName, run: () => void): void {
-  if (c.transaction) c.transaction.queue.push({ name, run, responses: 0 });
-  else holdDelivery(c, (session) => queue(c, session, name, run));
+export function afterCommit(
+  c: StoreCore, name: DeliveryName, run: () => void, dropped?: () => void,
+): void {
+  if (c.transaction) c.transaction.queue.push({ name, run, dropped, responses: 0 });
+  else holdDelivery(c, (session) => queue(c, session, name, run, dropped));
 }
 
 /** Run `fn` with every event it emits held, then deliver them in order. */
@@ -378,12 +385,17 @@ function closePair(c: StoreCore, session: DeliverySession): void {
 
 /** Drop what is queued unheard. What committed stands. */
 function abandon(c: StoreCore, session: DeliverySession): void {
-  session.queue.length = session.at;
+  dropUnheard(session);
   // A history listener still needs its pair closed, or it would never record again.
   if (session.began) closePair(c, session);
-  session.queue.length = 0;
+  dropUnheard(session);
   session.pair = null;
   c.changes.undone();
+}
+
+function dropUnheard(session: DeliverySession): void {
+  for (let at = session.at; at < session.queue.length; at++) session.queue[at]?.dropped?.();
+  session.queue.length = session.at;
 }
 
 /** Stop a loop of listeners. */

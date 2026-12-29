@@ -2821,6 +2821,29 @@ describe('publication boundaries', () => {
     }
   });
 
+  it('reannounces a pending episode discarded by the feedback cutoff', () => {
+    const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.flushNow();
+    const edges: string[] = [];
+    store.events.on('throttle.pending', ({ id }) => { if (id === b) edges.push('pending'); });
+    store.events.on('throttle.published', ({ id }) => { if (id === b) edges.push('published'); });
+    let responses = 0;
+    const off = store.events.on('node.metaChanged', ({ id }) => {
+      if (id !== a) return;
+      if (++responses === 1001) store.setMeta(b, { n: 1 });
+      else store.setMeta(a, { n: responses });
+    });
+    expect(() => store.setMeta(a, { n: 0 })).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    off();
+    expect(edges).toEqual([]);
+    store.flushNow();
+    expect(edges).toEqual(['pending', 'published']);
+  });
+
   it('bounds synchronous publication feedback and recovers on the next flush', () => {
     const store = new Store();
     const id = nid('z');

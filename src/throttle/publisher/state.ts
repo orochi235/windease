@@ -84,7 +84,7 @@ export interface PublisherDeps {
    * Called when a node starts being withheld. Optional so test harnesses
    * and any future embedder can omit it; `Store` always supplies it.
    */
-  onPending?: (payload: ThrottlePendingPayload) => void;
+  onPending?: (payload: ThrottlePendingPayload, dropped: () => void) => void;
   /**
    * Called when a withheld node reaches the published view. Optional so
    * test harnesses and any future embedder can omit it; `Store` always
@@ -227,7 +227,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
         if (deliveringEpisodes) episodeEvents.push(notify);
         else notify();
       }),
-    onPending: onPending && ((payload) => emitEpisode(() => onPending(payload))),
+    onPending: onPending && ((payload, dropped) => emitEpisode(() => onPending(payload, dropped))),
     onPublished: onPublished && ((payload) => emitEpisode(() => onPublished(payload))),
     batchEpisodeEvents,
     publishedNodes: passthrough ? null : new Map(),
