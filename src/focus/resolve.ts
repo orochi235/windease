@@ -43,13 +43,15 @@ function directional(
   geometry: GeometrySource,
   check: NavigationCheck,
 ): NodeId | null {
+  const view = check.view ?? store.published;
+  if (geometry.isCurrent?.(from, view) === false) return null;
   const source = geometry.rectOf(from);
   if (!source) return null;
   const origin = center(source);
 
   let best: { id: NodeId; score: number } | null = null;
   for (const candidate of navigableLeaves(store, geometry, check)) {
-    if (candidate === from) continue;
+    if (candidate === from || geometry.isCurrent?.(candidate, view) === false) continue;
     const r = geometry.rectOf(candidate);
     if (!r) continue;
     const c = center(r);
@@ -98,16 +100,25 @@ export function cycleOrder(
   geometry: GeometrySource,
   check = navigationCheck(geometry),
 ): NodeId[] {
+  const view = check.view ?? store.published;
+  const leaves = navigableLeaves(store, geometry, check);
+  // Mixing old positions with new ones cannot give a coherent spatial order.
+  let dated = true;
   const created = new Map([...store.truth.nodes.keys()].map((id, index) => [id, index]));
-  return navigableLeaves(store, geometry, check)
-    .map((id) => ({ id, rect: geometry.rectOf(id), index: created.get(id) ?? 0 }))
-    .sort((a, b) => {
-      if (a.rect && b.rect) {
-        return a.rect.y - b.rect.y || a.rect.x - b.rect.x || a.index - b.index;
-      }
-      return a.index - b.index;
-    })
-    .map(({ id }) => id);
+  const positions = leaves.map((id) => {
+    if (geometry.isCurrent?.(id, view) === false) dated = false;
+    return { id, rect: geometry.rectOf(id), index: created.get(id) ?? 0 };
+  });
+  return dated
+    ? positions
+        .sort((a, b) => {
+          if (a.rect && b.rect) {
+            return a.rect.y - b.rect.y || a.rect.x - b.rect.x || a.index - b.index;
+          }
+          return a.index - b.index;
+        })
+        .map(({ id }) => id)
+    : leaves;
 }
 
 function builtinResolve(

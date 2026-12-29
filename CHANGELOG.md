@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Arrow fallback skips stale positions. Focus cycling uses document order while any participating pane has stale geometry.
+
 - Seeding measurements on a detached host preserves the active headless renderer’s measurements.
 
 - Headless focus queries retain the natural sizes from the last draw and honor drag adapters with instance methods.
