@@ -2752,6 +2752,28 @@ describe('publication boundaries', () => {
     },
   );
 
+  it('preserves the rollback error when a due publication hits the feedback limit', () => {
+    const clock = new FakeClock();
+    const store = new Store({ clock, throttle: { notifyMs: 10 } });
+    const id = nid('z');
+    store.registerNode(zone(id));
+    store.flushNow();
+    const off = store.events.on('node.metaChanged', () => {
+      store.setMeta(id, { n: Number(store.truth.getNode(id)?.meta?.n ?? 0) + 1 });
+    });
+    const stop = store.events.on('throttle.published', () => {
+      stop();
+      store.setMeta(id, { n: 1 });
+    });
+    store.patchActivity(id, { count: 1 });
+    const failure = new Error('validation failed');
+    expect(() => store.transact(() => {
+      clock.advance(10);
+      throw failure;
+    })).toThrow(failure);
+    off();
+  });
+
   it('bounds synchronous publication feedback and recovers on the next flush', () => {
     const store = new Store();
     const id = nid('z');

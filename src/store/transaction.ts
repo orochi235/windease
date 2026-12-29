@@ -115,9 +115,14 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     c.journal.clear();
     c.transaction = null;
     if (tx.queue.length > 0 && !c.trial) c.changes.undone();
-    if (tx.duePublication && c.trial) queueMicrotask(tx.duePublication);
-    else tx.duePublication?.();
-    settle(tx, false);
+    try {
+      if (tx.duePublication && c.trial) queueMicrotask(tx.duePublication);
+      else tx.duePublication?.();
+    } catch (publicationError) {
+      trace('store', 'publication after rollback threw', publicationError);
+    } finally {
+      settle(tx, false);
+    }
     throw error;
   }
   if (!c.trial && c.version !== version) c.changes.committed(c.journal, c.nodes);
