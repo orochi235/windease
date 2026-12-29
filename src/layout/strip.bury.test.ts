@@ -55,3 +55,28 @@ describe('strip bury declaration', () => {
     expect(seams({ axis: 'x', resizeMode: 'neighbor', overshoot: 'destroy' })).toHaveLength(2);
   });
 });
+
+it.each([false, true])('arms a stepped bury only at the pane floor (mirrored: %s)', (mirror) => {
+  for (const [min, cap, armed] of [
+    [0, 100, false],
+    [30, 100, true],
+    [0, 150, true],
+  ] as const) {
+    const total = armed ? 150 : 140;
+    const row = [
+      {
+        id: 'victim',
+        placement: { size: { w: total - 100 } },
+        hints: { minSize: { w: min, h: 0 } },
+      },
+      { id: 'cap', placement: { size: { w: 100 } }, hints: { maxSize: { w: cap, h: 0 } } },
+    ];
+    const [seam] = stripStrategy.layout({
+      items: mirror ? row.reverse() : row,
+      container: { w: total, h: 100 },
+      options: { resizeMode: 'neighbor', overshoot: 'hide', step: 50 },
+      state: undefined,
+    }).affordances;
+    expect(seam?.bury?.[mirror ? 'atMax' : 'atMin']).toBe(armed ? 'victim' : undefined);
+  }
+});

@@ -320,3 +320,27 @@ describe('strip step remainder', () => {
     expect(r.overflow).toBeUndefined();
   });
 });
+
+it.each(['squeeze', 'unplaced'])(
+  'preserves locked sizes when stepping a %s row',
+  (overflowMode) => {
+    const items = [56, 46].map((w, i) => ({
+      id: String(i),
+      placement: { size: { w } },
+      lock: { resize: true },
+    }));
+    for (const row of [
+      items,
+      [items[0]!, { ...items[1]!, lock: { resize: false } }],
+      [items[0]!, { id: '1', placement: { fill: true }, lock: { resize: true } }],
+    ]) {
+      const placed = stripStrategy.layout({
+        items: row,
+        container: { w: 102, h: 100 },
+        state: undefined,
+        options: { overflowMode, step: 10 },
+      });
+      expect([...placed.placements.values()].map(({ w }) => w)).toEqual([56, 46]);
+    }
+  },
+);

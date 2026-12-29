@@ -213,3 +213,57 @@ describe('strip overlap: a negative gap', () => {
     expect(place(200, [30, 30, 40], { justify: 'end' }).affordances[0]?.affects).toEqual(['p1']);
   });
 });
+
+it('uses the furthest edge to derive the limits of a row with negative gaps', () => {
+  const items = [100, 30].map((w, i) => ({
+    id: String(i),
+    hints: { minSize: { w, h: 0 }, maxSize: { w, h: 0 } },
+  }));
+  const options = { gap: -60 };
+  const limits = stripStrategy.limits?.({ items, options });
+  expect(limits).toEqual({ min: { w: 100 }, max: { w: 100 } });
+  const row = stripStrategy.layout({
+    items,
+    options,
+    container: { w: 100, h: 100 },
+    state: undefined,
+  });
+  expect(row.overflow).toBeUndefined();
+});
+
+it.each(['overlap', 'scroll', 'squeeze', 'unplaced'])(
+  'aligns an overlapping %s row without overshooting the viewport',
+  (overflowMode) => {
+    const items = [100, 30].map((w, i) => ({ id: String(i), placement: { size: { w } } }));
+    for (const [justify, x] of [
+      ['start', 0],
+      ['center', 10],
+      ['end', 20],
+      ['between', 0],
+    ] as const) {
+      const row = stripStrategy.layout({
+        items,
+        options: { justify, overflowMode, gap: -60 },
+        container: { w: 120, h: 100 },
+        state: undefined,
+      });
+      expect(row.placements.get('0')).toMatchObject({ x, w: 100 });
+      expect(row.unplaced ?? []).toEqual([]);
+      expect(row.overflow).toBeUndefined();
+    }
+  },
+);
+
+it('centers negative-gap panes whose leading edge precedes the first pane', () => {
+  const items = [30, 100].map((w, i) => ({ id: String(i), placement: { size: { w } } }));
+  const row = stripStrategy.layout({
+    items,
+    options: { justify: 'center', overflowMode: 'unplaced', gap: -60 },
+    container: { w: 120, h: 100 },
+    state: undefined,
+  });
+  expect(row.placements.get('0')).toMatchObject({ x: 40, w: 30 });
+  expect(row.placements.get('1')).toMatchObject({ x: 10, w: 100 });
+  expect(row.unplaced ?? []).toEqual([]);
+  expect(row.overflow).toBeUndefined();
+});

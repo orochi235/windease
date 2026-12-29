@@ -180,7 +180,11 @@ function scaleInto(
 
 /** An unconstrained item's floor: its min, unless a max sits under it. */
 function autoFloor(it: ClampItem): number {
-  return it.max !== undefined && it.max < it.min ? it.max : it.min;
+  return cappedFloor(it.min, it.max);
+}
+
+export function cappedFloor(min: number, max: number | undefined): number {
+  return max !== undefined && max < min ? max : min;
 }
 
 /**

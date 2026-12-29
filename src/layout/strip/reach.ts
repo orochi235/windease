@@ -13,7 +13,7 @@ import {
 import { effectiveMinAxis, fillsRow } from './extent.js';
 import { placedOf } from './placed.js';
 import { mainSizes, paneStart } from './row.js';
-import { stepOf } from './step.js';
+import { stepOf, stepUp } from './step.js';
 
 /** Farther than any row travels: a probe sent this far stops wherever the
  *  seam's own drag stops it. */
@@ -62,9 +62,11 @@ function landed(items: LayoutItem[], writes: unknown): LayoutItem[] {
   });
 }
 
+const MOVES_LOCKED_FILL = Symbol('moves locked strip fill');
+
 /** `proposeRow`, refusing writes that would resize a fill pane locked against it. No write can hold
  *  one still, since it takes what the others leave. */
-function proposeStrip(context: DispatchContext): DispatchResult {
+function proposeStrip(context: DispatchContext): DispatchResult | typeof MOVES_LOCKED_FILL {
   const { affordance, items, container, options } = context;
   const locked = items.filter((item) => item.lock?.resize === true && fillsRow(item));
   const writes = proposeRow(context, locked);
@@ -77,8 +79,27 @@ function proposeStrip(context: DispatchContext): DispatchResult {
   const to = at(landed(items, writes));
   const moved = locked.find(({ id }) => Math.abs((from?.get(id) ?? 0) - (to?.get(id) ?? 0)) > 1e-6);
   if (!moved) return writes;
-  trace('layout', `strip: seam after ${affordance.childId} would resize locked ${moved.id}`);
-  return undefined;
+  return MOVES_LOCKED_FILL;
+}
+
+/** Shorten a drag rejected by the fill lock to the last proposal that holds it.
+ * The proposal generator resolves stepped targets before the lock is checked. */
+function heldFillTravel(
+  probe: (distance: number) => DispatchResult | typeof MOVES_LOCKED_FILL,
+): DispatchResult {
+  let held = 0;
+  let rejected = PROBE;
+  let accepted: Exclude<DispatchResult, void> | undefined;
+  do {
+    const distance = (held + rejected) / 2;
+    const writes = probe(distance);
+    if (writes === MOVES_LOCKED_FILL) rejected = distance;
+    else {
+      held = distance;
+      accepted = writes ?? undefined;
+    }
+  } while (rejected - held > STILL / 16);
+  return accepted;
 }
 
 /** How many times a seam's drag is sent to its end again from where it landed.
@@ -106,15 +127,21 @@ function farthest(
   let items = context.items;
   let at = from;
   for (let round = 0; round < ROUNDS; round++) {
-    const writes = proposeStrip({
-      ...context,
-      items,
-      event: {
-        affordanceId: affordance.id,
-        kind: 'drag',
-        payload: axis === 'x' ? { dx: direction * PROBE, dy: 0 } : { dx: 0, dy: direction * PROBE },
-      },
-    });
+    const probe = (distance: number) =>
+      proposeStrip({
+        ...context,
+        items,
+        event: {
+          affordanceId: affordance.id,
+          kind: 'drag',
+          payload:
+            axis === 'x'
+              ? { dx: direction * distance, dy: 0 }
+              : { dx: 0, dy: direction * distance },
+        },
+      });
+    const far = probe(PROBE);
+    const writes = far === MOVES_LOCKED_FILL ? heldFillTravel(probe) : far;
     const next = landed(items, writes);
     const to = seamOf(next, cfg, axis, main, id);
     if (!to) {
@@ -147,9 +174,8 @@ function farthest(
  * takes it, so they cannot disagree with that drag or with the layout, whatever
  * the resize mode, justification, overflow mode, step, locks, or limits.
  *
- * `valueNow` is in the units the seam reports (a pane's extent, or the seam's
- * offset along the row); the range is the seam's travel either way, which is
- * what Home and End send.
+ * Justified and overlapping rows report the seam offset from the padding.
+ * The distance from the current value to either endpoint is what Home and End send.
  */
 export function seamBounds(
   items: LayoutItem[],
@@ -182,10 +208,10 @@ export function seamBounds(
   const atFloor = (sizes: Map<string, number> | undefined, id: string) => {
     const item = items.find((it) => it.id === id);
     const size = sizes?.get(id);
+    if (item === undefined || size === undefined) return false;
+    const floor = effectiveMinAxis(item, axis);
     return (
-      item !== undefined &&
-      size !== undefined &&
-      size < effectiveMinAxis(item, axis) + (step ?? 0) + STILL
+      size <= floor + STILL || (step !== undefined && Math.abs(size - stepUp(floor, step)) <= STILL)
     );
   };
   const locked = items.some(
@@ -237,16 +263,21 @@ export function dispatchStrip(context: DispatchContext): DispatchResult {
   });
 }
 
+function writableProposal(context: DispatchContext): DispatchResult {
+  const writes = proposeStrip(context);
+  return writes === MOVES_LOCKED_FILL ? undefined : writes;
+}
+
 function reachable(context: DispatchContext): DispatchResult {
   const travel = askedTravel(context);
-  if (travel === undefined || travel === 0) return proposeStrip(context);
+  if (travel === undefined || travel === 0) return writableProposal(context);
   const { affordance, items, container, options } = context;
   const cfg = options as StripConfig;
   const axis: 'x' | 'y' = affordance.kind === 'resize-x' ? 'x' : 'y';
   const main = axis === 'x' ? container.w : container.h;
   const id = affordance.childId!;
   const from = seamOf(items, cfg, axis, main, id);
-  if (!from) return proposeStrip(context);
+  if (!from) return writableProposal(context);
   const direction = Math.sign(travel);
   const moved = (writes: DispatchResult) => {
     const to = seamOf(landed(items, writes), cfg, axis, main, id);
@@ -259,7 +290,7 @@ function reachable(context: DispatchContext): DispatchResult {
   }
   const reach = end.travel * direction;
   if (Math.abs(travel) >= reach - STILL) return end.writes;
-  const writes = proposeStrip(context);
+  const writes = writableProposal(context);
   const went = moved(writes);
   if (went <= STILL) {
     if (Array.isArray(writes) && writes.length)

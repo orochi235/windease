@@ -3,7 +3,7 @@ import { isPinned, readCount, selectByCapacity } from '../capacity.js';
 import { fitsWithin } from '../pack.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
-import { intrinsicAxis, justified, mainSizes } from './row.js';
+import { intrinsicAxis, mainSizes, rowSpacing } from './row.js';
 
 /** A child collapsed to nothing, and how many placed panes precede it. It is
  *  out of the row — no extent, no gap, no seam — and placed at the seam it
@@ -17,6 +17,10 @@ interface Shut {
  *  policy's, so a drag on either side of one would store a size nothing reads. */
 export function seamed(item: LayoutItem, next: LayoutItem | undefined): boolean {
   return next !== undefined && collapseOf(item) === undefined && collapseOf(next) === undefined;
+}
+
+export function participatesInRow(item: LayoutItem): boolean {
+  return collapseOf(item) !== 0;
 }
 
 /** Capacity-selected subset both `layout` and `dispatchAffordance` must agree
@@ -34,8 +38,8 @@ export function placedOf(
   const shut: Shut[] = [];
   const open: LayoutItem[] = [];
   for (const item of counted.placed) {
-    if (collapseOf(item) === 0) shut.push({ item, before: open.length });
-    else open.push(item);
+    if (participatesInRow(item)) open.push(item);
+    else shut.push({ item, before: open.length });
   }
   const byCount = { placed: open, unplaced: counted.unplaced };
   if (cfg.overflowMode !== 'unplaced') return { ...byCount, shut };
@@ -58,12 +62,7 @@ export function placedOf(
         const row = open.filter((pane) => pane === item || retained.has(pane));
         const usable = main - 2 * padding - gap * (row.length - 1);
         const sizes = mainSizes(row, cfg, axis, usable);
-        const { lead, spacing } = justified(
-          cfg,
-          usable - sizes.reduce((sum, size) => sum + size, 0),
-          gap,
-          row.length,
-        );
+        const { lead, spacing } = rowSpacing(cfg, sizes, usable);
         let start = padding + lead;
         const crossesEdge = sizes.some((size) => {
           const outside = !fitsWithin(0, start) || !fitsWithin(start + size, main - padding);

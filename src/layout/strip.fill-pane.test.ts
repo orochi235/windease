@@ -235,3 +235,27 @@ describe('fill pane seam travel', () => {
     ).toEqual({ a: 80, b: 120, main: 100 });
   });
 });
+
+it.each(MODES)('uses the slack before a capped locked fill when resizing by %s', (resizeMode) => {
+  const row = [
+    sized('a', 100, 0),
+    sized('b', 100, 0),
+    main({ lock: { resize: true }, hints: { maxSize: { w: 50, h: 0 } } }),
+  ];
+  for (const step of [undefined, 10]) {
+    const options = { resizeMode, overflowMode: 'scroll', step };
+    const seam = stripStrategy.layout(input(row, 300, options)).affordances[0]!;
+    const reach = resizeMode === 'neighbor' ? 100 : 50;
+    expect(seam.bounds?.valueMax).toBeCloseTo(100 + reach);
+    expect(seam.bounds?.valueMin).toBeCloseTo(0);
+    for (const [dx, w] of [
+      [-20, 80],
+      [20, 120],
+      [300, 100 + reach],
+    ] as const) {
+      const resized = widths(drag(row, 'a', dx, 300, options).items, 300, options);
+      expect(resized.a).toBeCloseTo(w);
+      expect(resized.main).toBeCloseTo(50);
+    }
+  }
+});

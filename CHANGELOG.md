@@ -58,6 +58,22 @@ section below.
 - Dragging a window, seam or hidden pane's handle no longer freezes partway in Safari when the text under it is
   selected. Safari dragged the selection instead and stopped reporting the pointer. A held handle no longer
   selects the page's text either, which is how that selection usually came about.
+- Strip seams can use slack beside a capped, locked fill pane and stop where the fill would begin to resize.
+
+- Stepped strip seams only arm overshoot at a pane’s own floor or its first valid step.
+
+- Negative-gap strips use the furthest pane edge for nested limits and alignment, including when admitting panes under the unplaced policy.
+
+- A nested squeeze strip made entirely of visible collapsed headers reserves room for those headers and their gaps.
+
+- Nested strip limits exclude zero-width collapsed panes, honor pane ceilings below floors, and allow cross-axis alignment space around capped shaped panes.
+
+- Justified strip seams report their position along the row in accessibility values, so the announced bounds match where Home and End land.
+
+- Stepped strips preserve the resolved size of resize-locked panes, including when deciding what fits.
+
+- Collapsed strip headers no longer hide unsized siblings from headless focus queries.
+
 - React presets unmounted by a transaction-begin listener clean up their restored nodes.
 
 - In-place snapshot restore handles roots added or removed by departure hooks during teardown.

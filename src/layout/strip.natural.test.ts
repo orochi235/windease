@@ -112,3 +112,11 @@ describe('stripStrategy content-driven sizing', () => {
     expect(r.overflow).toEqual({ w: 0, h: 200 });
   });
 });
+
+it('keeps unsized headless focus candidates beside a collapsed rail', () => {
+  const items = [{ id: 'a' }, { id: 'rail', collapse: { extent: 32 } }, { id: 'b' }];
+  expect(stripStrategy.shownChildren?.({ items, options: {}, state: undefined })).toEqual([
+    'a',
+    'b',
+  ]);
+});

@@ -121,3 +121,41 @@ describe('stripStrategy resize affordance bounds', () => {
     });
   });
 });
+
+it('derives limits from the panes that participate in the row', () => {
+  const items = [
+    { id: 'a', hints: { minSize: { w: 100, h: 0 }, maxSize: { w: 75, h: 0 } } },
+    { id: 'hidden', collapse: { extent: 0 } },
+    { id: 'b', hints: { minSize: { w: 80, h: 0 }, maxSize: { w: 80, h: 0 } } },
+  ];
+  const options = { gap: 12 };
+  const limits = stripStrategy.limits?.({ items, options });
+  expect(limits).toEqual({ min: { w: 167 }, max: { w: 167 } });
+  const row = stripStrategy.layout({
+    items,
+    options,
+    container: { w: 167, h: 100 },
+    state: undefined,
+  });
+  expect(row.placements.get('b')).toMatchObject({ x: 87, w: 80 });
+  expect(row.overflow).toBeUndefined();
+});
+
+it('allows cross-axis alignment space while capping the shaped pane itself', () => {
+  const items = [
+    {
+      id: 'a',
+      placement: { size: { w: 100 } },
+      hints: { aspect: 2, maxSize: { w: 100, h: 40 } },
+    },
+  ];
+  const options = { crossAlign: 'center' };
+  expect(stripStrategy.limits?.({ items, options })?.max?.h).toBeUndefined();
+  const row = stripStrategy.layout({
+    items,
+    options,
+    container: { w: 100, h: 200 },
+    state: undefined,
+  });
+  expect(row.placements.get('a')).toMatchObject({ y: 80, h: 40 });
+});

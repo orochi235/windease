@@ -273,28 +273,59 @@ function overlapSpacing(
   });
 }
 
+/** The occupied bounds relative to the first pane's start. */
+export function occupiedBounds(sizes: readonly number[], gap: number, gaps?: readonly number[]) {
+  let first = 0;
+  let end = 0;
+  let start = 0;
+  for (let i = 0; i < sizes.length; i++) {
+    first = Math.min(first, start);
+    const edge = start + sizes[i]!;
+    end = Math.max(end, edge);
+    start = edge + (gaps?.[i] ?? gap);
+  }
+  return { first, end };
+}
+
+function occupiedLead(cfg: StripConfig, first: number, free: number): number {
+  if (free < 0) return 0;
+  switch (cfg.justify) {
+    case 'center':
+      return free / 2 - first;
+    case 'end':
+      return free - first;
+    default:
+      return 0;
+  }
+}
+
 /** Where a row of `sizes` puts its panes: the first one's offset, the gap after
  *  each, the free space left, and whether its seams resize the pane after them. */
 export function rowSpacing(cfg: StripConfig, sizes: number[], usableMain: number) {
   const gap = cfg.gap ?? 0;
-  const total = sizes.reduce((sum, v) => sum + v, 0);
   const overlapped = overlapSpacing(cfg, sizes, usableMain);
   if (overlapped === undefined) {
-    const free = usableMain - total;
+    // Between spreads the distance to the last pane. Center and end align
+    // the whole occupied row, which can extend past either of its outer panes.
+    if (gap < 0 && cfg.justify !== 'between') {
+      const { first, end } = occupiedBounds(sizes, gap);
+      const free = usableMain + gap * Math.max(0, sizes.length - 1) - (end - first);
+      const lead = occupiedLead(cfg, first, free);
+      return { lead, spacing: gap, overlapped, free, trailing: resizesTrailing(cfg, free) };
+    }
+    const free = usableMain - sizes.reduce((sum, v) => sum + v, 0);
     const { lead, spacing } = justified(cfg, free, gap, sizes.length);
     return { lead, spacing, overlapped, free, trailing: resizesTrailing(cfg, free) };
   }
   // A row that slid to fit leaves nothing for `justify`. One that only held a
   // peek against a negative gap can still have space to place.
-  let end = 0;
-  let start = 0;
-  sizes.forEach((size, i) => {
-    end = Math.max(end, start + size);
-    start += size + (overlapped[i] ?? 0);
-  });
+  const total = sizes.reduce((sum, v) => sum + v, 0);
+  const { first, end } = occupiedBounds(sizes, 0, overlapped);
   const viewport = usableMain + gap * overlapped.length;
-  const free = total <= usableMain + PACK_EPSILON ? Math.max(0, viewport - end) : 0;
-  const { lead } = justified(cfg, free, 0, sizes.length);
+  const fits = total <= usableMain + PACK_EPSILON;
+  const slack = viewport - (end - first);
+  const free = fits ? Math.max(0, slack) : 0;
+  const lead = fits ? occupiedLead(cfg, first, slack) : 0;
   const trailing = free > PACK_EPSILON && resizesTrailing(cfg, free);
   return { lead, spacing: 0, overlapped, free, trailing };
 }
