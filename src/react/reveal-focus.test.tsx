@@ -67,7 +67,7 @@ function revealRoot() {
       <div data-testid="root" data-workspace-root={ROOT} />
     </div>,
   );
-  const button = getByRole<HTMLButtonElement>('button');
+  const button = getByRole('button') as HTMLButtonElement;
   const root = getByTestId('root');
   button.focus();
   revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
