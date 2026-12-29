@@ -1064,8 +1064,7 @@ export function useDropIntentTarget(
       const node = store.truth.getNode(parentId);
       if (strategyId === undefined || !node) return undefined;
       // The config of a container now under another strategy is not this one's to read.
-      const config =
-        strategy || strategyId === node.container?.strategyId ? node.container?.config : {};
+      const config = strategyId === node.container?.strategyId ? node.container?.config : {};
       return arrangementOf(
         store.truth,
         node,

@@ -2756,3 +2756,36 @@ it('restructures the floating pane that covers a sticky member', async () => {
   await sample(controller, 50, 50);
   expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
 });
+
+it('keeps the registered strip axis while the store switches strategy', async () => {
+  const store = storeWithNodes();
+  const seen = vi.fn<(ctx: DropIntentContext) => void>();
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            observe={seen}
+            preview={false}
+            retarget={false}
+            strategyId="strip"
+          />
+        </StrategyRegistryProvider>
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target', 'header', 'body']) bounds(getByTestId(id), 0, 100, 100);
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 50, 50);
+  expect(seen.mock.lastCall?.[0].axis).toBe('x');
+  act(() => {
+    store.setStrategy(Z, 'desktop');
+    store.updateContainerConfig(Z, { axis: 'y' });
+  });
+  await sample(controller, 51, 50);
+  expect(seen.mock.lastCall?.[0].axis).toBe('x');
+});

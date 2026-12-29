@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A strategy switch keeps the new config out of the outgoing drop resolver.
+
 - An inline reorder handle keeps its touch styling when moved between wrappers.
 
 - Defining a custom element no longer refreshes a grip that has stopped rendering it.
