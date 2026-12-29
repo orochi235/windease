@@ -45,6 +45,11 @@ test.describe('one answer to what is showing', () => {
     await expect.poll(async () => (await boxOf(dock(page))).w).toBeLessThan(40);
   });
 
+  test('panes with different titles have distinct accessible names', async ({ page }) => {
+    await expect(pane(page, 'tab-one')).toHaveAccessibleName('tab-one');
+    await expect(pane(page, 'card-a')).toHaveAccessibleName('card-a');
+  });
+
   test('switching the tab or the page switches what the keys reach', async ({ page }) => {
     await page.getByRole('button', { name: 'Switch tab' }).click();
     await focusPane(page, 'card-a');

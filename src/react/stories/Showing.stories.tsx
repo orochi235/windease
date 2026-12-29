@@ -68,7 +68,13 @@ function makeStore(): Store {
   ];
   for (const [id, strategyId, config] of groups) {
     store.registerNode(
-      createNode({ kind: 'group', id, parentId: ROOT, container: { strategyId, config } }),
+      createNode({
+        kind: 'group',
+        id,
+        parentId: ROOT,
+        container: { strategyId, config },
+        meta: { title: id },
+      }),
     );
     store.showNode(id);
   }
@@ -80,6 +86,7 @@ function makeStore(): Store {
         id,
         parentId,
         focus: true,
+        meta: { title: name },
         ...(placement ? { placement } : {}),
       }),
     );
@@ -125,14 +132,14 @@ export const StackPagesAndDock: Story = () => {
     const chrome: ChromeMap = {
       group: ({ node }) => (
         <div className="cap-group" data-testid={`group-${node.id}`}>
-          <header className="cap-group__title">{String(node.id)}</header>
+          <header className="cap-group__title">{String(node.meta?.title)}</header>
           {body(node)}
         </div>
       ),
       panel: ({ node }) => (
         <div className="cap-pane">
           <DragHandle nodeId={node.id} className="cap-pane__title">
-            {String(node.id)}
+            {String(node.meta?.title)}
           </DragHandle>
         </div>
       ),
@@ -209,7 +216,7 @@ export const HiddenByContainerQuery: Story = () => {
   }, []);
   const chrome: ChromeMap = useMemo(() => {
     const panel: ChromeMap = {
-      panel: ({ node }) => <div className="cap-pane">{String(node.id)}</div>,
+      panel: ({ node }) => <div className="cap-pane">{String(node.meta?.title)}</div>,
     };
     return {
       group: () => (
