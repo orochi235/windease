@@ -29,6 +29,24 @@ describe('Machine', () => {
     }
   });
 
+  it('bounds standalone entry-hook loops and can send again afterward', () => {
+    let looping = true;
+    const machine = new Machine<S, E>({
+      ...def,
+      onEnter: {
+        a: (m) => {
+          if (looping) m.send('go');
+        },
+        b: (m) => {
+          if (looping) m.send('back');
+        },
+      },
+    });
+    expect(() => machine.send('go')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    looping = false;
+    expect(machine.send(machine.state === 'a' ? 'go' : 'back')).toBe(true);
+  });
+
   it('delivers nested entry-hook and subscriber transitions in order', () => {
     const m = new Machine<S, E>({
       ...def,

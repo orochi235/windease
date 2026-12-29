@@ -127,6 +127,8 @@ export class Machine<S extends string, E extends string = string> {
   private readonly observers = new Set<MachineObserver<S, E>>();
   private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
+  private readonly entries: Transition<S, E>[] = [];
+  private entering: Transition<S, E> | undefined;
   /** The transition whose subscribers are being told. */
   private current: Transition<S, E> | undefined;
   private nextIdentity = 0;
@@ -168,7 +170,7 @@ export class Machine<S extends string, E extends string = string> {
           report(error);
         }
       }
-      this.enter(transition);
+      this.runEntry(transition);
     });
     return true;
   }
@@ -192,7 +194,7 @@ export class Machine<S extends string, E extends string = string> {
     const announce = () => {
       if (!owed) return;
       owed = false;
-      owner.defer(() => this.deliver(transition, () => this.enter(transition)));
+      owner.defer(() => this.deliver(transition, () => this.runEntry(transition)));
     };
     for (const observer of [...this.observers]) observer(next, transition.prev, event, announce);
     announce();
@@ -204,15 +206,18 @@ export class Machine<S extends string, E extends string = string> {
    * that changes hands during a delivery still waits its turn.
    */
   private deliver(transition: Transition<S, E>, before: () => void): void {
-    if (this.current) transition.responses = this.current.responses + 1;
+    const responseTo = this.entering ?? this.current;
+    if (responseTo) transition.responses = responseTo.responses + 1;
     this.pending.push(transition);
     const outermost = !this.delivering;
     this.delivering = true;
     try {
       before();
-    } finally {
-      if (outermost) this.drain();
+    } catch (error) {
+      if (outermost) this.clearDelivery();
+      throw error;
     }
+    if (outermost) this.drain();
   }
 
   private drain(): void {
@@ -223,9 +228,32 @@ export class Machine<S extends string, E extends string = string> {
         this.tell(transition);
       }
     } finally {
-      this.pending.length = 0;
-      this.current = undefined;
-      this.delivering = false;
+      this.clearDelivery();
+    }
+  }
+
+  private clearDelivery(): void {
+    this.pending.length = 0;
+    this.current = undefined;
+    this.delivering = false;
+  }
+
+  private runEntry(transition: Transition<S, E>): void {
+    if (!this.def.onEnter) return;
+    if (this.entering) {
+      this.entries.push(transition);
+      return;
+    }
+    this.entering = transition;
+    try {
+      for (let i = 0; this.entering; i++) {
+        if (this.entering.responses > RESPONSE_LIMIT) throw loopError(this.entering);
+        this.enter(this.entering);
+        this.entering = this.entries[i];
+      }
+    } finally {
+      this.entries.length = 0;
+      this.entering = undefined;
     }
   }
 

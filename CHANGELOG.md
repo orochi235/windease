@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Standalone machines throw `event-loop` for looping entry hooks. A nested hook runs after the hook that sent its event returns.
+
 - Long-lived machines release their last delivery snapshot when its subscribers unsubscribe.
 
 - Gestures and undo keep their position when a standalone machine loops before a store write.
