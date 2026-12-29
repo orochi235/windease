@@ -132,7 +132,7 @@ export function useFlowGeometry(
     if (shared?.share(published, { drawn, unplaced, flow: 'measured', frame: committedFrame.current })) {
       queueMicrotask(() => registry.refreshFlowGeometry());
     }
-    if (owner?.owns() === false) {
+    if (shared ? !shared.available() : owner?.supplies(nodeId) === false) {
       clear();
       return;
     }
@@ -155,6 +155,7 @@ export function useFlowGeometry(
           };
     const current = new Map<string, PageRect>();
     for (const { id, box } of panes) {
+      if (shared && !shared.supplies(id)) continue;
       const rect = markFlowRect(toPage(box, page));
       registry.frameRect(id as NodeId, rect, committedFrame.current);
       current.set(id, rect);
@@ -168,7 +169,7 @@ export function useFlowGeometry(
       }
     }
     published.current = current;
-    shared?.publishExclusions();
+    registry.owners.get(nodeId)?.publishExclusions();
     registry.commit();
     if (removed) queueMicrotask(() => registry.refreshFlowGeometry());
   }, [

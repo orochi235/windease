@@ -2126,6 +2126,20 @@ describe('which of several renderers speaks for a container', () => {
     expect(seen.source.isPlaced?.(pane)).toBe(true);
   });
 
+  it.each([true, false])('publishes each pane that an equal-rank view draws (wide first: %s)', async (wideFirst) => {
+    const other = asNodeId('root-b');
+    const wide = <PublishFixture key="wide" id={root} child={pane} place={place} />;
+    const narrow = <PublishFixture key="narrow" id={root} child={other} place={place} unplaced={[pane]} />;
+    const { seen, update } = show(wideFirst ? [wide, narrow] : [narrow, wide]);
+    await act(async () => {});
+    expect(seen.source.rectOf(pane)).not.toBeNull();
+    expect(seen.source.rectOf(other)).not.toBeNull();
+    expect(seen.source.isPlaced?.(pane)).toBe(true);
+    await act(async () => update([narrow]));
+    expect(seen.source.rectOf(pane)).toBeNull();
+    expect(seen.source.isPlaced?.(pane)).toBe(false);
+  });
+
   it('counts a pane drawn by a nested renderer as placed, whichever mounts last', async () => {
     const nested = (
       <PublishFixture id={root} child={pane} place={place}>

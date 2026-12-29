@@ -16,6 +16,7 @@ export interface GeometryRegistry {
   rects: Map<string, PagePane>;
   unplaced: Map<NodeId, readonly NodeId[]>;
   owners: Map<NodeId, GeometryOwner>;
+  views: Map<NodeId, Set<GeometryOwner>>;
   /** Record the frame that supplied a rect, even when its dimensions did not change. */
   frameRect(id: NodeId, rect: PagePane, frame: DrawnFrame | undefined): boolean;
   /** Keep the frames of the shares that excluded each pane. */
@@ -50,6 +51,9 @@ export interface GeometryOwner {
   readonly registry: GeometryRegistry | null;
   readonly nodeId: NodeId;
   owns(): boolean;
+  available(): boolean;
+  draws(id: string): boolean;
+  supplies(id: string): boolean;
   rank(): GeometryRank;
   /** Replace or drop one renderer's share. True when the rank changed. */
   share(renderer: object, share: GeometryShare | null): boolean;
@@ -102,6 +106,7 @@ function createRegistry(): GeometryRegistry {
     rects,
     unplaced,
     owners: new Map(),
+    views: new Map(),
     frameRect(id, rect, frame) {
       const prior = rects.get(id);
       const changed = !sameChildFrame(prior && rectFrames.get(prior), frame, id);

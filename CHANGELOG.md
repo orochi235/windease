@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- When several eligible views draw one container, the preferred view supplies the panes it draws and another view can supply panes it omits, including nested geometry.
+
 - Zoom footprints observe actual flex and grid siblings through boxless wrappers.
 
 - Focus geometry tracks the arrangement that produced each rectangle and exclusion, including across pane moves and shared renderers. Subscribers hear when that arrangement changes with unchanged bounds.
