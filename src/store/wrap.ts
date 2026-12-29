@@ -13,7 +13,7 @@ import { mergeConfigRecord } from '../layout/inner-config.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
-import { applyStrictFloor, assertSplitIntoFits, paneLimits } from '../split.js';
+import { applyStrictFloor, assertSplitIntoFits, paneLimits, targetWasDrawn } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
 import { dockingInto, holdsFloat } from '../tear/metadata.js';
 import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
@@ -317,6 +317,7 @@ export function splitInto(
   const { strict } = opts;
   const panes = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
   const limits = strict && paneLimits(store, panes, strict.minSize);
+  const wasDrawn = strict && targetWasDrawn(store, ontoId, strict);
   store.transact(() => {
     const slot = captureSlot(c, ontoId, opts.id, { strict: opts.strict });
     // The configured source wrapper carries its own docking policy.
@@ -391,7 +392,7 @@ export function splitInto(
     activateSourceWrapper?.();
     activateWrapper();
     if (strict && limits) {
-      assertSplitIntoFits(store, ontoId, opts.id, opts.axis, strict, limits);
+      assertSplitIntoFits(store, ontoId, opts.id, opts.axis, strict, limits, wasDrawn);
     }
     trace(
       'store',

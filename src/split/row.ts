@@ -34,10 +34,17 @@ export function layOutRow(
   size: Size,
   strict: SplitStrict,
   limits: StrictLimits,
+  inputs = focusLayoutInputs(store, parent),
 ): LaidRow | undefined {
-  const { strategy, includeChild, pointer } = focusLayoutInputs(store, parent);
+  const { strategy, includeChild, pointer } = inputs;
   if (!strategy) return undefined;
-  const context = { ...strictContext(store, parent.id), includeChild, pointer };
+  const inherited = strictContext(store, parent.id);
+  const context = {
+    ...inherited,
+    includeChild,
+    pointer,
+    registry: inputs.registry ?? inherited.registry,
+  };
   const row = layoutRow(store.truth, parent.id, context, { readNatural: strictNatural(strict) });
   const options = strategyOptions(parent.container?.config);
   const { items } = row;
@@ -58,6 +65,36 @@ export function withheldShortfall(
   return available < ids.length ? { axis, needed: ids.length, available, unit: 'panes' } : null;
 }
 
+/** The siblings a row drew among its tiled panes before a split. */
+const drawnSiblings = (
+  own: readonly string[],
+  before: LaidRow,
+  tiledBefore: ReadonlySet<string>,
+): StrictPane[] =>
+  before.items.filter(
+    ({ id }) => !own.includes(id) && tiledBefore.has(id) && before.layout.placements.has(id),
+  );
+
+/** Whether a flattened split leaves out one of its own panes, or a sibling the row drew `before`. */
+export function flattenWithheldShortfall(
+  own: readonly string[],
+  after: LaidRow,
+  before: LaidRow,
+  tiled: ReadonlySet<string>,
+  tiledBefore: ReadonlySet<string>,
+  axis: 'x' | 'y',
+): SplitShortfall | null {
+  const withheld = withheldShortfall(after, own, axis);
+  if (withheld) return withheld;
+  const siblings = drawnSiblings(own, before, tiledBefore);
+  const available = siblings.filter(
+    ({ id }) => tiled.has(id) && after.layout.placements.has(id),
+  ).length;
+  return available < siblings.length
+    ? { axis, needed: siblings.length, available, unit: 'panes' }
+    : null;
+}
+
 const EPSILON = 1e-6;
 
 /** Whether `rect` gives a pane its floor on `key`. */
@@ -72,6 +109,8 @@ export function rowFlattenShortfall(
   own: readonly NodeId[],
   after: LaidRow,
   before: LaidRow,
+  tiled: ReadonlySet<string>,
+  tiledBefore: ReadonlySet<string>,
   area: { size: Size; dy: number },
   axis: 'x' | 'y',
   spacing: SplitSpacing,
@@ -79,17 +118,11 @@ export function rowFlattenShortfall(
 ): SplitShortfall | null {
   const padding = rowShortfall(area.size, axis, [], spacing);
   if (padding) return padding;
-  const { placements, overflow } = after.layout;
+  const { placements } = after.layout;
   const isOwn = new Set<string>(own);
   const was = before.layout.placements;
-  const siblings = after.items.filter(({ id }) => !isOwn.has(id) && was.has(id));
-  const withheld =
-    withheldShortfall(after, own, axis) ??
-    withheldShortfall(
-      after,
-      siblings.map(({ id }) => id),
-      axis,
-    );
+  const siblings = drawnSiblings(own, before, tiledBefore);
+  const withheld = flattenWithheldShortfall(own, after, before, tiled, tiledBefore, axis);
   if (withheld) return withheld;
 
   const [main, cross] = axis === 'x' ? (['w', 'h'] as const) : (['h', 'w'] as const);
@@ -97,7 +130,12 @@ export function rowFlattenShortfall(
   let start = 0;
   let end = 0;
   const drawn = new Map<string, PlacedRect>();
+  let allTiled = true;
   for (const [id, placed] of placements) {
+    if (!tiled.has(id)) {
+      allTiled = false;
+      continue;
+    }
     const rect = { ...placed, y: placed.y - area.dy };
     start = Math.min(start, rect[axis]);
     end = Math.max(end, rect[axis] + rect[main]);
@@ -106,6 +144,8 @@ export function rowFlattenShortfall(
   }
   // Only a scrolling row may run past its edges. A wrapper's margin can take up the overflow its
   // inner row reports, so the rects count too, with the padding due after the last one.
+  // A layer outside the row can contribute to the strategy's reported overflow.
+  const overflow = allTiled ? after.layout.overflow : undefined;
   const lead = (axis === 'x' ? overflow?.left : overflow?.top) ?? 0;
   const past = Math.max(0, overflow?.[main] ?? 0, end + spacing.padding - room);
   const excess = scrolls ? 0 : past + Math.max(0, lead, -start);
@@ -120,10 +160,10 @@ export function rowFlattenShortfall(
   if (short) return short;
 
   const floor = stripFloor(axis);
-  const earlier = new Map(before.items.map((item) => [item.id, item]));
-  for (const item of siblings) {
-    const rect = placements.get(item.id)!;
-    const old = earlier.get(item.id)!;
+  const current = new Map(after.items.map((item) => [item.id, item]));
+  for (const old of siblings) {
+    const item = current.get(old.id)!;
+    const rect = placements.get(old.id)!;
     for (const key of [main, cross]) {
       const needed = floor(item, key);
       if (meets(needed, rect, key) || !meets(floor(old, key), was.get(item.id)!, key)) continue;

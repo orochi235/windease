@@ -8,6 +8,8 @@ A decision here changes only by a new ruling; add its date.
 - **`applyReconfigure` merge-patches the container config**, so a key from the abandoned strategy
   survives (a `grid` root's `cols` outlives the switch to `strip`). Replacing wholesale would discard
   consumer intent like `gap`; a test pins it. Revisit only if a strategy ever rejects unknown keys.
+  When a split changes grid dimensions and activates a carried track cap that conflicts with the
+  carried `maxItems`, keep `maxItems` as the cap that was already in force (2026-12-28).
 - **Toggling `hints.sizing` on a preset pane remounts its content**, because the `MeasuredContent`
   wrapper comes and goes with it. Keeping it mounted puts a `display: contents` div inside every
   `.windease-panel`, which broke `presets-dnd`'s `:scope > div[data-windease-drag-handle]` and would break
