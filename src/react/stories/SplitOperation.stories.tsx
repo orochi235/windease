@@ -336,7 +336,7 @@ export const SplitAndUnsplit: Story = () => {
               checked={wholeRow}
               onChange={(e) => setWholeRow(e.target.checked)}
             />{' '}
-            take room from the whole row
+            splits along the row take room from the whole row
           </label>
         </div>
         <p className="story-split-refused" data-testid="split-refused" role="status">
