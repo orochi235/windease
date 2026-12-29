@@ -18,7 +18,7 @@ import {
 /**
  * A draggable seam between two roots the host arranges itself. Roots have no
  * parent to tile them, so nothing emits this seam for them: the host says
- * which two roots it lies between.
+ * which two roots it lies between. The first declaration for a pair is used.
  * @group Workspace
  */
 export interface WorkspaceSeam {
@@ -96,6 +96,16 @@ const ROUNDING = 1e-3;
 const seamPart = (id: NodeId) => id.replaceAll('%', '%25').replaceAll('-', '%2D');
 const seamId = (seam: WorkspaceSeam) =>
   `workspace-seam-${seamPart(seam.before)}-${seamPart(seam.after)}`;
+function declaredSeams(input: WorkspaceInput): WorkspaceSeam[] {
+  const byPair = new Map<string, WorkspaceSeam>();
+  for (const seam of input.seams) {
+    const id = seamId(seam);
+    if (byPair.has(id)) trace('workspace', `seam: ${id} duplicate ignored`);
+    else if (hasEndpoints(input, seam)) byPair.set(id, seam);
+  }
+  return [...byPair.values()];
+}
+
 const sizedOf = (seam: WorkspaceSeam) => (seam.sizes === 'after' ? seam.after : seam.before);
 const flexibleOf = (seam: WorkspaceSeam) => (seam.sizes === 'after' ? seam.before : seam.after);
 const dim = (axis: 'x' | 'y') => (axis === 'x' ? 'w' : 'h');
@@ -142,10 +152,11 @@ function revealResizeLocked(
   seam: WorkspaceSeam,
   input: WorkspaceInput,
   revealing: NodeId,
+  declared: readonly WorkspaceSeam[],
 ): boolean {
   const sized = sizedOf(seam);
-  return input.seams.some((other) => {
-    if (!hasEndpoints(input, other) || other.axis !== seam.axis || sizedOf(other) !== sized) {
+  return declared.some((other) => {
+    if (other.axis !== seam.axis || sizedOf(other) !== sized) {
       return false;
     }
     const before = read.getNode(other.before);
@@ -198,7 +209,8 @@ export function canCommitWorkspaceReveal(
   revealId: NodeId,
 ): boolean {
   const read: Read = input.store.truth;
-  const seam = input.seams.find(
+  const declared = declaredSeams(input);
+  const seam = declared.find(
     (current) =>
       current.axis === held.axis &&
       sizedOf(current) === sizedOf(held) &&
@@ -209,7 +221,7 @@ export function canCommitWorkspaceReveal(
   return (
     seam !== undefined &&
     zoomedOf(input, read) === undefined &&
-    revealHandles(input, read).get(seam)?.reveal?.id === revealId
+    revealHandles(input, read, declared).get(seam)?.reveal?.id === revealId
   );
 }
 
@@ -328,11 +340,10 @@ function groupColumns(members: readonly GroupMember[]): GroupMember[][] {
 }
 
 /** Group all seams that control the same dimension of the same root. */
-function workspaceSizing(input: WorkspaceInput, read: Read) {
+function workspaceSizing(input: WorkspaceInput, read: Read, declared: readonly WorkspaceSeam[]) {
   const limits = new Map<NodeId, Partial<Record<WorkspaceSeam['axis'], AxisLimits>>>();
   const geometries = new Map<WorkspaceSeam, SeamGeometry>();
-  for (const seam of input.seams) {
-    if (!hasEndpoints(input, seam)) continue;
+  for (const seam of declared) {
     const before = read.getNode(seam.before);
     const after = read.getNode(seam.after);
     if (before?.membership || after?.membership) continue;
@@ -528,7 +539,7 @@ export function workspaceAffordanceClip(
 ): Box | undefined {
   if (revealed !== undefined) {
     const edge = visibleAnchor(input, seam, revealed);
-    const handle = revealHandles(input, input.store.published).get(seam);
+    const handle = revealHandles(input, input.store.published, declaredSeams(input)).get(seam);
     if (!edge || handle?.reveal?.id !== revealed) return edge;
     const { x, y, w, h } = handle.rect;
     return seam.axis === 'x' ? { ...edge, y, h } : { ...edge, x, w };
@@ -607,15 +618,18 @@ function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance
   return bury.atMin === undefined && bury.atMax === undefined ? undefined : bury;
 }
 
-function liveResizeSeam(input: WorkspaceInput, id: string, read: Read): SeamGeometry | undefined {
+function liveResizeSeam(input: WorkspaceInput, id: string, read: Read) {
   if (zoomedOf(input, read) !== undefined) return undefined;
-  const seam = input.seams.find((current) => seamId(current) === id);
+  const declared = declaredSeams(input);
+  const seam = declared.find((current) => seamId(current) === id);
   if (!seam) return undefined;
-  const { limits, geometries } = workspaceSizing(input, read);
+  const sizing = workspaceSizing(input, read, declared);
+  const { limits, geometries } = sizing;
   const raw = geometries.get(seam);
   const byAxis = limits.get(sizedOf(seam))?.[seam.axis];
   if (byAxis?.liveLock) return undefined;
-  return raw && byAxis && constrainSeam(input, raw, byAxis);
+  const geometry = raw && byAxis && constrainSeam(input, raw, byAxis);
+  return geometry && { geometry, sizing };
 }
 
 /** The other roots whose drawn size the root `seam` sizes has a part in: those
@@ -641,9 +655,13 @@ function seamSiblings(seams: Iterable<WorkspaceSeam>, seam: WorkspaceSeam): Set<
 /** The saved sizes that sharing a flexible root draws scaled down or raised, at
  *  what they are drawn at. A drag saves them too: left as they were, the next
  *  arrange would share the room out again around the size the drag reached. */
-function sharedSiblings(input: WorkspaceInput, seam: WorkspaceSeam, read: Read) {
+function sharedSiblings(
+  input: WorkspaceInput,
+  seam: WorkspaceSeam,
+  read: Read,
+  { limits, geometries }: ReturnType<typeof workspaceSizing>,
+) {
   const { axis } = seam;
-  const { limits, geometries } = workspaceSizing(input, read);
   const out = new Map<NodeId, number>();
   for (const id of seamSiblings([...geometries.keys()], seam)) {
     const sibling = limits.get(id)?.[axis];
@@ -661,7 +679,7 @@ export function canCommitWorkspaceBury(
   victim: NodeId,
 ): boolean {
   const read: Read = input.store.truth;
-  const g = liveResizeSeam(input, affordanceId, read);
+  const g = liveResizeSeam(input, affordanceId, read)?.geometry;
   if (!g) return false;
   const bury = buryFor(input, g, read);
   return (
@@ -743,14 +761,18 @@ function revealAffordance(
 /** The reveal handles to draw, by the seam each stands in for. A hidden root gets
  *  the first of its seams that has an edge to show it on. Handles on one edge of
  *  one root divide it evenly, in the order the seams are declared. */
-function revealHandles(input: WorkspaceInput, read: Read): Map<WorkspaceSeam, Affordance> {
+function revealHandles(
+  input: WorkspaceInput,
+  read: Read,
+  declared: readonly WorkspaceSeam[],
+): Map<WorkspaceSeam, Affordance> {
   const out = new Map<WorkspaceSeam, Affordance>();
   const taken = new Set<NodeId>();
   const edges = new Map<string, WorkspaceSeam[]>();
-  for (const seam of input.seams) {
+  for (const seam of declared) {
     const hiddenId = hiddenEndpoint(input, read, seam);
     if (hiddenId === undefined || taken.has(hiddenId)) continue;
-    if (revealResizeLocked(read, seam, input, hiddenId)) continue;
+    if (revealResizeLocked(read, seam, input, hiddenId, declared)) continue;
     const handle = revealAffordance(input, seam, read);
     if (!handle) continue;
     taken.add(hiddenId);
@@ -827,10 +849,10 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   }
 
   const affordances: Affordance[] = [];
-  const reveals = revealHandles(input, read);
-  const { limits, geometries } = workspaceSizing(input, read);
-  const declared = input.seams.filter((seam) => hasEndpoints(input, seam));
-  for (const seam of input.seams) {
+  const declared = declaredSeams(input);
+  const reveals = revealHandles(input, read, declared);
+  const { limits, geometries } = workspaceSizing(input, read, declared);
+  for (const seam of declared) {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
     const constrained = g && axis && constrainSeam(input, g, axis);
@@ -897,21 +919,28 @@ export function dispatchWorkspaceSeam(
     permits?.(undefined);
     return;
   }
-  let g = liveResizeSeam(input, event.affordanceId, read);
-  if (!g) {
+  let resolved = liveResizeSeam(input, event.affordanceId, read);
+  if (!resolved) {
     permits?.(undefined);
     return;
   }
   if (permits) {
+    const g = resolved.geometry;
     const { before, after, axis } = g.seam;
     const target = sizedOf(g.seam);
     const prior = [read.getNode(before)?.lifecycle, read.getNode(after)?.lifecycle];
     if (!permits(seamAffordance(input, g, read))) return;
     if (read.getNode(before)?.lifecycle !== prior[0] || read.getNode(after)?.lifecycle !== prior[1])
       return;
-    g = liveResizeSeam(input, event.affordanceId, read);
-    if (!g || g.seam.axis !== axis || sizedOf(g.seam) !== target) return;
+    resolved = liveResizeSeam(input, event.affordanceId, read);
+    if (
+      !resolved ||
+      resolved.geometry.seam.axis !== axis ||
+      sizedOf(resolved.geometry.seam) !== target
+    )
+      return;
   }
+  const { geometry: g, sizing } = resolved;
   const { seam } = g;
   const endpoint = (event as EndpointResize)[RESIZE_ENDPOINT];
   const end = endpoint === 'min' ? g.min : g.max;
@@ -949,7 +978,7 @@ export function dispatchWorkspaceSeam(
     written?.add(id);
     if (log && root) logHint(log, root, to, hold);
   };
-  const siblings = sharedSiblings(input, seam, read);
+  const siblings = sharedSiblings(input, seam, read, sizing);
   if (siblings.size === 0) write(id, size, false);
   else
     input.store.transact(() => {

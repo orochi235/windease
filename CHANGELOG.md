@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve duplicate workspace seams consistently.
+
 - Keep workspace roots filling when a declared neighbor unregisters.
 
 - Honor locks on every row affected by a workspace reveal.

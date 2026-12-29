@@ -916,6 +916,32 @@ describe('roots sharing one flexible root', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it.each(['overshoot', 'target'])(
+    'uses the first declaration when a duplicate changes the %s',
+    (change) => {
+      const store = build({ side: { size: { w: 200 }, minSize: { w: 100, h: 0 } } });
+      const first: WorkspaceSeam =
+        change === 'target' ? { ...SIDE_SEAM, overshoot: 'hide' } : SIDE_SEAM;
+      const duplicate: WorkspaceSeam =
+        change === 'target' ? { ...first, sizes: 'after' } : { ...first, overshoot: 'hide' };
+      const workspace = input(store, { seams: [first, duplicate] });
+      const handles = arrangeWorkspace(workspace).affordances;
+      expect(handles).toHaveLength(1);
+      const id = handles[0]!.id;
+      dispatchWorkspaceSeam(workspace, drag(id, -500));
+      expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(100);
+      expect(store.truth.getNode(MAIN)?.hints?.size?.w).toBeUndefined();
+      expect(arrangeWorkspace(workspace).affordances[0]?.bury?.atMin).toBe(
+        change === 'target' ? SIDE : undefined,
+      );
+      expect(canCommitWorkspaceBury(workspace, id, SIDE)).toBe(change === 'target');
+      store.hideNode(SIDE);
+      expect(arrangeWorkspace(workspace).affordances).toHaveLength(change === 'target' ? 1 : 0);
+      expect(canCommitWorkspaceReveal(workspace, first, SIDE)).toBe(change === 'target');
+      expect(canCommitWorkspaceReveal(workspace, duplicate, SIDE)).toBe(false);
+    },
+  );
+
   it('keeps filling after the hidden neighbor unregisters', () => {
     const store = build({ side: { size: { w: 260 } } });
     const neighbor = store.truth.getNode(MAIN)!;
