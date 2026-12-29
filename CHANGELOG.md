@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Gestures and undo keep their position when a standalone machine loops before a store write.
+
 - The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
 
 - Desktop preset minimize glyphs align with the clickable controls when resize handles are enabled.

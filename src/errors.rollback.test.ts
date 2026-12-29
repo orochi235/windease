@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { Machine } from './fsm.js';
 import { Gesture } from './gesture.js';
 import { HistoryController } from './history.js';
 import { asNodeId, createNode, Store } from './index.js';
@@ -77,4 +78,22 @@ it('keeps the undo position when another store’s loop rolled the restore back'
   expect(read(store)).toBe(1);
   expect(history.current()).toBe(1);
   expect(history.canUndo()).toBe(true);
+});
+
+function standaloneLoop() {
+  const machine = new Machine({ initial: 'idle', transitions: { idle: { again: 'idle' } } });
+  machine.subscribe(() => machine.send('again'));
+  machine.send('again');
+}
+
+it('cancels a gesture when a standalone machine loops before the write', () => {
+  expect(release(standaloneLoop)).toHaveBeenCalledExactlyOnceWith('cancel');
+});
+
+it('keeps the undo position when a standalone machine loops before the restore', () => {
+  const history = new HistoryController<number>();
+  history.push(0);
+  history.push(1);
+  expect(() => history.undo(standaloneLoop)).toThrow(loop);
+  expect(history.current()).toBe(1);
 });

@@ -73,10 +73,16 @@ export class WindeaseError extends Error {
   }
 }
 
+const committedWrite = new WeakSet<WindeaseError>();
 const rolledBack = new WeakSet<WindeaseError>();
 
 const isEventLoop = (error: unknown): error is WindeaseError =>
   error instanceof WindeaseError && error.code === 'event-loop';
+
+/** @internal Record an event loop reported after committing a store write. */
+export function noteCommittedWrite(error: unknown): void {
+  if (isEventLoop(error)) committedWrite.add(error);
+}
 
 /** @internal Record that a store took back its writes because `error` was thrown through it. */
 export function noteRolledBack(error: unknown): void {
@@ -86,7 +92,7 @@ export function noteRolledBack(error: unknown): void {
 /** @internal Whether an operation that threw `error` still changed the store: listeners looped
  *  while hearing of a change that had already committed, and nothing around it was undone. */
 export function changeStands(error: unknown): boolean {
-  return isEventLoop(error) && !rolledBack.has(error);
+  return isEventLoop(error) && committedWrite.has(error) && !rolledBack.has(error);
 }
 
 /**
