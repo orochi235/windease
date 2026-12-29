@@ -44,7 +44,7 @@ export function isFullscreen(element: Element): boolean {
 }
 
 function isOpenPopover(element: Element): boolean {
-  if (!element.hasAttribute('popover')) return false;
+  if (!element.hasAttribute?.('popover')) return false;
   try {
     return element.matches(':popover-open');
   } catch {
