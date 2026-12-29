@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Releasing a zoom footprint preserves newly authored longhands when restoring a variable shorthand.
+
 - Zoom footprints keep consumer transitions active for unrelated properties and release superseded transition overrides during zoom.
 
 - Zoom footprints preserve a flex item’s main-axis size when a change on either axis requires neutralizing its flex basis.

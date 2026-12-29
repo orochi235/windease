@@ -64,7 +64,28 @@ class StyleOverlay {
       if (style.getPropertyPriority(property) !== 'important') continue;
       if (style.getPropertyValue(property) !== value) continue;
       style.removeProperty(property);
-      if (under.value) style.setProperty(under.property, under.value, under.priority);
+      if (!under.value) continue;
+      if (under.property === property) {
+        style.setProperty(property, under.value, under.priority);
+      } else {
+        // A saved variable shorthand expands over its longhands. Keep the
+        // authored declarations around that expansion, while the other held
+        // longhands keep their overlays until their own entries are stripped.
+        const prefix = `${under.property}-`;
+        const preserved: { property: string; value: string; priority: string }[] = [];
+        for (let index = 0; index < style.length; index++) {
+          const name = style.item(index);
+          if (!name.startsWith(prefix)) continue;
+          preserved.push({
+            property: name,
+            value: style.getPropertyValue(name),
+            priority: style.getPropertyPriority(name),
+          });
+        }
+        style.setProperty(under.property, under.value, under.priority);
+        for (const entry of preserved)
+          style.setProperty(entry.property, entry.value, entry.priority);
+      }
     }
   }
 }
