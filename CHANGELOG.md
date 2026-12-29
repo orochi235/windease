@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Releasing Meta on non-Apple platforms lets a held arrow finish its resize on its own keyup.
+
 ### Added
 
 - A gesture released inside an open `store.transact` reports its end once that call settles: `onEnd` gets

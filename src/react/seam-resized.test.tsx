@@ -155,6 +155,24 @@ describe('seam.resized', () => {
     expect(heard).toHaveLength(1);
   });
 
+  it.each([
+    ['Win32', false],
+    ['MacIntel', true],
+  ])('settles held keys on Meta release only where keyup can be lost (%s)', async (platform, lost) => {
+    const platformGetter = vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform);
+    try {
+      const { heard, seam } = renderRow();
+      const el = seam('a');
+      await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight', metaKey: true }));
+      await act(async () => fireEvent.keyUp(el, { key: 'Meta' }));
+      expect(heard).toHaveLength(lost ? 1 : 0);
+      if (!lost) await act(async () => fireEvent.keyUp(el, { key: 'ArrowRight' }));
+      expect(heard).toHaveLength(1);
+    } finally {
+      platformGetter.mockRestore();
+    }
+  });
+
   it('stays silent for a drag that hides a pane, and reports sizes a key bury puts back', async () => {
     const config = { overshoot: 'hide' };
     const pointer = renderRow({ config });

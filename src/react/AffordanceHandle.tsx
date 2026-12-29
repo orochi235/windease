@@ -942,8 +942,10 @@ export function AffordanceHandle({
   const onKeyUp = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
       const keys = stepKeys.current;
-      // While Meta is down macOS sends no keyup for the keys pressed with it.
-      if (e.key === 'Meta') keys.clear();
+      // Apple browsers may omit keyup while Command is down. On Meta release we
+      // cannot distinguish an arrow still held from one whose keyup was lost.
+      const platform = e.currentTarget.ownerDocument.defaultView?.navigator.platform ?? '';
+      if (e.key === 'Meta' && /^(Mac|iPhone|iPad|iPod)/.test(platform)) keys.clear();
       else if (!keys.delete(keyOf(e))) return;
       if (keys.size === 0 && !pointer.current) reportResize();
     },
