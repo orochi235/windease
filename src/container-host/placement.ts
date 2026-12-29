@@ -127,6 +127,8 @@ export function holdsRenderedSize(
   });
 }
 
+export const PLACEMENTS_REFUSED = Symbol('placements refused');
+
 /** Commit placement and state together before notifying any placement owner. */
 export function applyPlacements(
   s: HostState,
@@ -136,11 +138,11 @@ export function applyPlacements(
   isCurrent: () => boolean,
   fresh: () => boolean,
   written?: Set<NodeId>,
-  prepareState?: () => (() => void) | undefined,
+  prepareState?: () => (() => void) | typeof PLACEMENTS_REFUSED | undefined,
   held?: Set<NodeId>,
   log?: DragLog,
-): (() => void) | undefined {
-  if (s.destroyed || !isCurrent()) return;
+): (() => void) | typeof PLACEMENTS_REFUSED | undefined {
+  if (s.destroyed || !isCurrent()) return PLACEMENTS_REFUSED;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const moving = proposals[REQUIRES_UNLOCKED_MOVE];
   const atomicWrites = atomic && new Map<NodeId, Node['lifecycle']>();
@@ -173,12 +175,12 @@ export function applyPlacements(
   };
   for (const [id, patch] of patches) {
     const node = s.store.truth.getNode(id);
-    if (!node || node.membership?.parentId !== s.parentId) return;
+    if (!node || node.membership?.parentId !== s.parentId) return PLACEMENTS_REFUSED;
     const { membership } = node;
     const locked = isResizePatch(patch) && s.store.truth.isLocked(id, 'resize');
     if (locked && !holdsRenderedSize(membership.placement, patch, rendered(id))) {
       trace('layout', `affordance ${affordanceId}: resize proposal refused for locked child ${id}`);
-      return;
+      return PLACEMENTS_REFUSED;
     }
     s.store.assertPlacementPatch(id, patch, locked ? { force: true } : undefined);
     planned.push({ id, patch, lifecycle: node.lifecycle });
@@ -229,6 +231,7 @@ export function applyPlacements(
       } else writes.push({ ...entry, hold });
     }
     const write = () => {
+      started = true;
       // Once admitted, listeners cannot split the batch by changing its strategy or locks.
       for (const { id, patch, hold, lifecycle } of writes) {
         const before = currentMembership(id, lifecycle)?.placement;
@@ -242,7 +245,6 @@ export function applyPlacements(
       }
       commitState?.();
     };
-    started = true;
     if (atomic) {
       atomic(write);
       return;
@@ -253,7 +255,8 @@ export function applyPlacements(
   if (atomic || planned.length > 1 || (planned.length === 1 && commitState)) {
     s.store.transact(commit, affordanceId);
   } else commit();
-  if (!atomic || !started) return;
+  if (!started) return PLACEMENTS_REFUSED;
+  if (!atomic) return;
   return () => {
     for (const [id, lifecycle] of atomicWrites ?? []) {
       if (s.destroyed || !isCurrent()) return;

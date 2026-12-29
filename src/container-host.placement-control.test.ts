@@ -1038,3 +1038,46 @@ it('dispatches a permitted seam against updated child limits', () => {
   };
   expect(run(true)).toEqual(run(false));
 });
+
+it.each(['config', 'state'] as const)('rolls back a refused gutter’s %s write', (kind) => {
+  const store = build();
+  store.setLock(P2, { resize: true });
+  const strategy: LayoutStrategy = {
+    name: 'indirect resize',
+    layout: () => ({
+      placements: new Map(),
+      affordances: [
+        { id: 'resize', kind: 'gutter', affects: [P1], rect: { x: 0, y: 0, z: 0, w: 10, h: 10 } },
+      ],
+    }),
+    dispatchAffordance: () => {
+      if (kind === 'config') store.updateContainerConfig(Z, { marker: true });
+      else store.setContainerState(Z, { marker: true });
+      return [{ id: P2, patch: { size: { h: 30 } } }];
+    },
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+  h.setViewport({ w: 200, h: 400 });
+  const before = store.truth.getNode(Z)?.container;
+  const delivered = vi.fn();
+  const configChanged = vi.fn();
+  store.events.on('container.configChanged', configChanged);
+  const dispatch = () =>
+    h.dispatchAffordance(
+      { affordanceId: 'resize', kind: 'drag', payload: { dx: 0, dy: 10 } },
+      undefined,
+      undefined,
+      undefined,
+      delivered,
+    );
+  expect(dispatch()).toBe(false);
+  store.transact(() => {
+    expect(dispatch()).toBe(false);
+    store.setMeta(P1, { title: 'outer write' });
+  });
+  expect(store.truth.getNode(Z)?.container).toBe(before);
+  expect(store.truth.getNode(P1)?.meta?.title).toBe('outer write');
+  expect(delivered).not.toHaveBeenCalled();
+  expect(configChanged).not.toHaveBeenCalled();
+  h.destroy();
+});

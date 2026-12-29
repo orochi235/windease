@@ -31,7 +31,12 @@ import { capturingTrialInputs, readTrialSize, recordTrialInput } from '../store/
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { visibleRect } from '../view.js';
-import { affectsResizeLocked, applyPlacements, writePlacement } from './placement.js';
+import {
+  affectsResizeLocked,
+  applyPlacements,
+  PLACEMENTS_REFUSED,
+  writePlacement,
+} from './placement.js';
 import {
   contextOf,
   currentState,
@@ -399,69 +404,77 @@ export function dispatchAffordance(
   const currentHolds = held && new Set<NodeId>();
   const step = log && createDragLog();
   let handOff: (() => void) | undefined;
-  const changed = mutate(c, () => {
-    const proposed = strategy.dispatchAffordance?.({
-      event,
-      affordance: aff,
-      store: s.store,
-      parentId: s.parentId,
-      container: viewport,
-      options,
-      items,
-      ...(hidden.length ? { hidden } : {}),
-      state: current,
-    });
-    // Track a synchronous strategy's own config and state writes separately from pane
-    // placements. The placement log is also used to restore hidden panes.
-    const updated = !arrangeLocked() && hook.afterHook();
-    if (!updated) return false;
-    const { config, state } = updated;
-    const configChanged = !Object.is(config, container.config);
-    if (step && configChanged) logConfig(step, container.config, config);
-    const reduce = strategy.reduce?.bind(strategy);
-    let stateChanged = !Object.is(state, container.state);
-    if (step && stateChanged) logState(step, container.state, state);
-    const prepareState = () => {
-      if (!reduce || !isCurrent()) return;
-      const read = () => s.store.truth.getContainerState(s.parentId);
-      const reduceWith = (state: unknown) =>
-        reduce(state, event, {
-          container: viewport,
-          options,
-          items,
-          affordance: aff,
-          ...(hidden.length ? { hidden } : {}),
-        });
-      const start = read();
-      const base = start === undefined ? current : start;
-      const next = reduceWith(base);
-      if (next === base) return;
-      return () => {
-        if (!isCurrent()) return;
-        const live = read();
-        const before = live === undefined ? current : live;
-        const final = live === start ? next : reduceWith(before);
-        if (final !== before && isCurrent()) {
-          s.store.setContainerState(s.parentId, final, { force: true });
-          stateChanged = true;
-          if (step) logState(step, live, final);
-        }
+  let changed: boolean;
+  try {
+    changed = mutate(c, () => {
+      const proposed = strategy.dispatchAffordance?.({
+        event,
+        affordance: aff,
+        store: s.store,
+        parentId: s.parentId,
+        container: viewport,
+        options,
+        items,
+        ...(hidden.length ? { hidden } : {}),
+        state: current,
+      });
+      // Track a synchronous strategy's own config and state writes separately from pane
+      // placements. The placement log is also used to restore hidden panes.
+      const updated = !arrangeLocked() && hook.afterHook();
+      if (!updated) return false;
+      const { config, state } = updated;
+      const configChanged = !Object.is(config, container.config);
+      if (step && configChanged) logConfig(step, container.config, config);
+      const reduce = strategy.reduce?.bind(strategy);
+      let stateChanged = !Object.is(state, container.state);
+      if (step && stateChanged) logState(step, container.state, state);
+      const prepareState = () => {
+        if (!reduce || !isCurrent()) return;
+        const read = () => s.store.truth.getContainerState(s.parentId);
+        const reduceWith = (state: unknown) =>
+          reduce(state, event, {
+            container: viewport,
+            options,
+            items,
+            affordance: aff,
+            ...(hidden.length ? { hidden } : {}),
+          });
+        const start = read();
+        const base = start === undefined ? current : start;
+        const next = reduceWith(base);
+        if (next === base) return;
+        return () => {
+          if (!isCurrent()) return;
+          const live = read();
+          const before = live === undefined ? current : live;
+          const final = live === start ? next : reduceWith(before);
+          if (final !== before && isCurrent()) {
+            s.store.setContainerState(s.parentId, final, { force: true });
+            stateChanged = true;
+            if (step) logState(step, live, final);
+          }
+        };
       };
-    };
-    handOff = applyPlacements(
-      s,
-      proposed ?? [],
-      event.affordanceId,
-      (id) => unwarpedPlacement(currentLayout, id),
-      isCurrent,
-      fresh,
-      currentWrites,
-      prepareState,
-      currentHolds,
-      step,
-    );
-    return configChanged || stateChanged;
-  });
+      const result = applyPlacements(
+        s,
+        proposed ?? [],
+        event.affordanceId,
+        (id) => unwarpedPlacement(currentLayout, id),
+        isCurrent,
+        fresh,
+        currentWrites,
+        prepareState,
+        currentHolds,
+        step,
+      );
+      if (result === PLACEMENTS_REFUSED) throw PLACEMENTS_REFUSED;
+      handOff = result;
+      return configChanged || stateChanged;
+    });
+  } catch (error) {
+    if (error === PLACEMENTS_REFUSED) return false;
+    throw error;
+  }
   if (written && currentWrites) for (const id of currentWrites) noteDragWrite(s.store, written, id);
   if (held && currentHolds) for (const id of currentHolds) noteDragWrite(s.store, held, id);
   if (log && step) mergeDragLog(log, step, s.store);
