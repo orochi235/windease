@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { placementScroll } from './placement-scroll.js';
+import { placementScroll, stickyCorrection } from './placement-scroll.js';
 
 it('reads both the scroll and the sticky correction of the placement slot', () => {
   const shell = document.createElement('div');
@@ -9,7 +9,10 @@ it('reads both the scroll and the sticky correction of the placement slot', () =
   scroller.scrollTop = 40;
   document.body.append(shell);
   try {
-    expect(placementScroll(slot, shell)).toEqual({ x: 0, y: 40, sticky: { x: 0, y: 1 } });
+    slot.style.rotate = '90deg';
+    const { x, y, sticky } = placementScroll(slot, shell);
+    expect({ x, y }).toEqual({ x: 0, y: 40 });
+    expect(stickyCorrection(sticky!, 20, 40)).toEqual({ x: 0, y: 40 });
   } finally {
     shell.remove();
   }
@@ -44,11 +47,21 @@ it('maps a sticky local axis into screen axes through a rotated scroller', () =>
   scroller.scrollTop = 40;
   document.body.append(shell);
   try {
-    const { x, y, sticky } = placementScroll(slot, shell);
-    expect(x).toBeCloseTo(-40);
-    expect(y).toBeCloseTo(0);
-    expect(sticky).toEqual({ x: expect.closeTo(-1), y: expect.closeTo(0) });
+    const { basis, sticky } = placementScroll(slot, shell);
+    const projected = basis!.frame.toScreen({ x: 0, y: 0, z: 0, w: 0, h: 0 });
+    expect(projected.x).toBeCloseTo(40);
+    expect(projected.y).toBeCloseTo(0);
+    expect(stickyCorrection(sticky!, -40, 20)).toEqual({
+      x: expect.closeTo(-40),
+      y: expect.closeTo(0),
+    });
   } finally {
     shell.remove();
   }
+});
+
+it('keeps skewed movement along the unconstrained local axis', () => {
+  const direction = { axis: 'y', matrix: { a: 1, b: 0.5, c: 0, d: 1 } } as const;
+  // A 30px horizontal settle introduces a 15px screen Y component.
+  expect(stickyCorrection(direction, 30, 35)).toEqual({ x: 0, y: 20 });
 });

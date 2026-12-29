@@ -1,10 +1,45 @@
 import type { NodeId } from '../../index.js';
+import type { DrawnFrame } from './drawn-frame.js';
 import type {
   GeometryOwner,
   GeometryRank,
   GeometryRegistry,
   GeometryShare,
 } from './useGeometrySource.js';
+
+const NO_FRAMES = new Map<NodeId, readonly DrawnFrame[]>();
+
+/** Keep the preferred view and the other eligible sources for its panes. */
+export function updateGeometryViews(
+  registry: GeometryRegistry,
+  owner: GeometryOwner,
+  eligible: boolean,
+  newest = false,
+): void {
+  const { nodeId } = owner;
+  let views = registry.views.get(nodeId);
+  if (eligible) {
+    if (!views) {
+      views = new Set();
+      registry.views.set(nodeId, views);
+    }
+    if (newest) views.delete(owner);
+    views.add(owner);
+  } else views?.delete(owner);
+  if (!views?.size) registry.views.delete(nodeId);
+  let preferred: GeometryOwner | undefined;
+  let rank = -1;
+  for (const source of views ?? []) {
+    if (!source.available()) continue;
+    const candidate = source.rank();
+    if (candidate >= rank) {
+      rank = candidate;
+      preferred = source;
+    }
+  }
+  if (preferred) registry.owners.set(nodeId, preferred);
+  else registry.owners.delete(nodeId);
+}
 
 /**
  * The record every renderer of `nodeId` nested in one view reports to. They
@@ -33,20 +68,53 @@ export function createGeometryOwner(
     return excludes ? 1 : 0;
   };
 
-  const exclusions = (): NodeId[] => {
-    const ids = new Set<NodeId>();
-    for (const { unplaced } of shares.values()) for (const id of unplaced ?? []) ids.add(id);
-    if (ids.size === 0) return [];
-    for (const { drawn } of shares.values()) {
-      for (const id of ids) if (drawn.has(id)) ids.delete(id);
+  const exclusions = () => {
+    let frames: Map<NodeId, DrawnFrame[]> | undefined;
+    for (const { unplaced, frame } of shares.values()) {
+      if (!unplaced?.length) continue;
+      frames ??= new Map();
+      for (const id of unplaced) {
+        const sources = frames.get(id);
+        if (!sources) frames.set(id, frame ? [frame] : []);
+        else if (frame) sources.push(frame);
+      }
     }
-    return [...ids];
+    if (!frames) return;
+    for (const { drawn } of shares.values()) {
+      for (const id of frames.keys()) if (drawn.has(id)) frames.delete(id);
+    }
+    return frames;
   };
 
+  const draws = (id: string) => {
+    for (const share of shares.values()) if (share.drawn.has(id)) return true;
+    return false;
+  };
   const owner: GeometryOwner = {
     nodeId,
     registry,
-    owns: () => registry?.owners.get(nodeId) === owner && enclosing?.owns() !== false,
+    owns: () => registry?.owners.get(nodeId) === owner && owner.available(),
+    available: () =>
+      registry?.views.get(nodeId)?.has(owner) === true && enclosing?.supplies(nodeId) !== false,
+    draws,
+    supplies(id) {
+      const preferred = registry?.owners.get(nodeId);
+      if (!owner.available()) return false;
+      if (preferred === owner && draws(id)) return true;
+      if (preferred?.available() && preferred.draws(id)) return false;
+      let best: GeometryOwner | undefined;
+      let rank = -1;
+      for (const candidate of registry?.views.get(nodeId) ?? []) {
+        if (!candidate.draws(id) || !candidate.available()) continue;
+        const score = candidate.rank();
+        if (score >= rank) {
+          rank = score;
+          best = candidate;
+        }
+      }
+      // An unmeasured or boxless child follows the preferred view.
+      return best ? best === owner : preferred === owner;
+    },
     rank,
     share(renderer, share) {
       const before = rank();
@@ -58,22 +126,37 @@ export function createGeometryOwner(
       if (!registry) return false;
       const live = registry.unplaced.get(nodeId);
       const owns = owner.owns();
-      const next = owns ? exclusions() : [];
-      if (next.length > 0) {
+      const frames = owns ? exclusions() : undefined;
+      const views = registry.views.get(nodeId);
+      if (frames && views && views.size > 1) {
+        for (const id of frames.keys()) {
+          for (const candidate of views) {
+            if (candidate === owner || !candidate.draws(id) || !candidate.available()) continue;
+            frames.delete(id);
+            break;
+          }
+        }
+      }
+      if (frames?.size) {
+        const next = [...frames.keys()];
+        const changed = registry.frameExclusions(nodeId, frames);
         if (
           live &&
           live === written &&
           live.length === next.length &&
           live.every((id, index) => id === next[index])
         )
-          return false;
+          return changed;
         written = next;
         registry.unplaced.set(nodeId, next);
         return true;
       }
       const withdraws = live !== undefined && (owns || live === written);
       written = undefined;
-      if (withdraws) registry.unplaced.delete(nodeId);
+      if (withdraws) {
+        registry.unplaced.delete(nodeId);
+        registry.frameExclusions(nodeId, NO_FRAMES);
+      }
       return withdraws;
     },
   };

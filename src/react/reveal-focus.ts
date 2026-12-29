@@ -7,33 +7,17 @@ import {
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
+  isRenderedFor,
   isVisibleFocusTarget,
   openShadowAncestry,
   visibleFocusWrapper,
   watchFocusRoot,
 } from './focus/domFocusAdapter.js';
-import { watchStylesheets } from './stylesheet-watch.js';
+import { watchStyleInputs } from './stylesheet-watch.js';
 
 /** How long a shown pane may take to mount, or its first focusable child to register,
  *  before its reveal gives up the caret. */
 const HANDOFF_MS = 2000;
-
-const ELIGIBILITY: MutationObserverInit = {
-  attributes: true,
-  attributeFilter: [
-    'class',
-    'style',
-    'hidden',
-    'inert',
-    'data-node',
-    'data-workspace-state',
-    'open',
-    'slot',
-    'name',
-  ],
-};
-const SUBTREE: MutationObserverInit = { ...ELIGIBILITY, childList: true, subtree: true };
-const STRUCTURE: MutationObserverInit = { childList: true, subtree: true };
 
 type Tree = Document | ShadowRoot;
 
@@ -62,7 +46,7 @@ function neverFocusable(store: Store, id: NodeId): boolean {
 }
 
 /** The open shadow trees and slotted elements a wrapper search from `root` passes through. */
-function searchedTrees(root: Element): { shadows: Set<ShadowRoot>; slotted: Set<Element> } {
+function searchedTrees(root: Element): Set<ShadowRoot> {
   const shadows = new Set<ShadowRoot>();
   const slotted = new Set<Element>();
   const walk = (scope: Element | ShadowRoot) => {
@@ -83,7 +67,7 @@ function searchedTrees(root: Element): { shadows: Set<ShadowRoot>; slotted: Set<
     for (const element of scope.querySelectorAll('*')) visit(element);
   };
   walk(root);
-  return { shadows, slotted };
+  return shadows;
 }
 
 /**
@@ -99,7 +83,6 @@ export function revealAndFocus(
   hold?: (cancel: () => void) => () => void,
 ): void {
   const doc = button.ownerDocument;
-  const view = doc.defaultView;
   const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
   const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
   const workspace = store.truth.getNode(id)?.membership === undefined ? workspaceScope : null;
@@ -127,13 +110,11 @@ export function revealAndFocus(
   let cancelled = false;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let trees = new Set<Tree>();
-  let observed = new Map<Node, MutationObserverInit>();
   const releases: (() => void)[] = [];
   const cancel = () => {
     if (cancelled) return;
     cancelled = true;
     for (const release of releases) release();
-    observer?.disconnect();
     clearTimeout(expiry);
     for (const tree of trees) unlisten(tree);
   };
@@ -161,19 +142,17 @@ export function revealAndFocus(
     tree.addEventListener('focusout', onBlur, true);
     tree.addEventListener('pointerdown', cancel, true);
     tree.addEventListener('keydown', onKey, true);
-    tree.addEventListener('slotchange', retry, true);
   };
   const unlisten = (tree: Tree) => {
     tree.removeEventListener('focusin', onFocus, true);
     tree.removeEventListener('focusout', onBlur, true);
     tree.removeEventListener('pointerdown', cancel, true);
     tree.removeEventListener('keydown', onKey, true);
-    tree.removeEventListener('slotchange', retry, true);
   };
   /** Follow every tree and ancestor that can make the wrapper eligible, and no detached one. */
   const track = () => {
-    const root = fallback ?? scope;
-    const { shadows, slotted } = searchedTrees(root);
+    const root = binding ?? fallback ?? scope;
+    const shadows = searchedTrees(root);
     const next = new Set<Tree>([
       doc,
       ...openShadowAncestry(button),
@@ -183,21 +162,7 @@ export function revealAndFocus(
     for (const tree of trees) if (!next.has(tree)) unlisten(tree);
     for (const tree of next) if (!trees.has(tree)) listen(tree);
     trees = next;
-    sheets.follow([...next].filter((tree): tree is ShadowRoot => tree !== doc));
-    if (!observer) return;
-    const targets = new Map<Node, MutationObserverInit>();
-    for (let el = composedParent(scope); el; el = composedParent(el)) targets.set(el, ELIGIBILITY);
-    for (const el of slotted) targets.set(el, SUBTREE);
-    for (const tree of next) targets.set(tree, tree === doc ? STRUCTURE : SUBTREE);
-    targets.set(scope, SUBTREE);
-    if (
-      targets.size === observed.size &&
-      [...targets].every(([target, options]) => observed.get(target) === options)
-    )
-      return;
-    observer.disconnect();
-    for (const [target, options] of targets) observer.observe(target, options);
-    observed = targets;
+    styles.follow([...next].filter((tree): tree is ShadowRoot => tree !== doc));
   };
   const retry = () => {
     if (cancelled) return;
@@ -227,6 +192,7 @@ export function revealAndFocus(
             rootSelector,
             (candidate) =>
               isVisibleFocusTarget(candidate) &&
+              isRenderedFor(store, candidate) &&
               closestInComposedTree(candidate, '.windease-workspace') === workspace,
           );
       if (fallback) takeCaret(fallback);
@@ -240,26 +206,32 @@ export function revealAndFocus(
     const wrapperOf = (candidate: NodeId) => {
       if (binding) return visibleFocusWrapper(binding, candidate);
       if (!search) return null;
-      return findInDomScope(search, `[data-node="${CSS.escape(candidate)}"]`, isVisibleFocusTarget);
+      return findInDomScope(
+        search,
+        `[data-node="${CSS.escape(candidate)}"]`,
+        (element) => isRenderedFor(store, element) && isVisibleFocusTarget(element),
+      );
     };
     const target = revealedFocusTarget(store, id, (candidate) => wrapperOf(candidate) !== null);
     if (target !== undefined) {
       cancel();
       store.focusNode(target);
-      // A focus binding moves the caret itself, and a revealed root already holds it.
-      if (binding || fallback || store.truth.focusedId !== target || !caretUnclaimed()) return;
+      // Preserve provisional root focus while the root still holds it.
+      if (
+        binding ||
+        (fallback && activeElementFor(fallback) === fallback) ||
+        store.truth.focusedId !== target ||
+        !caretUnclaimed()
+      )
+        return;
       const wrapper = wrapperOf(target);
       if (wrapper) takeCaret(wrapper);
     } else if ((!workspace || fallback) && neverFocusable(store, id)) {
       cancel();
     }
   };
-  const observer = view?.MutationObserver && new view.MutationObserver(retry);
-  // A rule can show the pane without touching an element the observer follows.
-  const sheets = watchStylesheets(doc, retry);
-  releases.push(sheets.stop);
-  view?.addEventListener('resize', retry);
-  releases.push(() => view?.removeEventListener('resize', retry));
+  const styles = watchStyleInputs(doc, retry);
+  releases.push(styles.stop);
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
   if (hold) releases.push(hold(cancel));

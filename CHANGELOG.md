@@ -107,6 +107,43 @@ section below.
 - Reconfiguring a grid keeps the existing item cap when clearing a dimension activates a conflicting
   track cap.
 
+- Placed focus rectangles account for transformed slot wrappers and correct sticky movement along the containing axes, including skewed and rotated layouts.
+
+- When several eligible views draw one container, the preferred view supplies the panes it draws and another view can supply panes it omits, including nested geometry.
+
+- Zoom footprints observe actual flex and grid siblings through boxless wrappers.
+
+- Focus geometry tracks the arrangement that produced each rectangle and exclusion, including across pane moves and shared renderers. Subscribers hear when that arrangement changes with unchanged bounds.
+
+- Geometry can navigate visible children of boxless groups and of shells with overridden CSS visibility.
+
+- Releasing a zoom footprint preserves newly authored longhands when restoring a variable shorthand.
+
+- Zoom footprints keep consumer transitions active for unrelated properties and release superseded transition overrides during zoom.
+
+- Zoom footprints preserve a flex item’s main-axis size when a change on either axis requires neutralizing its flex basis.
+
+- Flow panes registered after their DOM markers mount are measured again when they resize.
+
+- Geometry subscribers are notified when a flow renderer withdraws its last pane exclusion, even with no rectangles to withdraw.
+
+- Placed geometry tracks the visibility of pane shells rendered inside an open shadow tree.
+
+- Workspace seams use the bounds of the transformed CSS clip shape, including rotated circles, polygons and paths.
+
+- Workspace seams respect an overflow frame whose scrollbar leaves zero visible content.
+
+- Flow geometry includes panes with an empty ID and withdraws panes whose shadow slot stops projecting them.
+
+- An unbound workspace reveal restores the caret after a provisional root loses focus while hidden.
+
+- Unbound workspace reveals wait for panes rendered by their own store when an embedded store uses the same ID.
+
+- Workspace seams use the correct clip edge and resize scale when a workspace shares a rotation with its roots or frames.
+
+- Pending keyboard reveals and zoom footprints respond to selector changes across their observed trees,
+  including slot reassignment and stylesheet titles. Reveal also retries when a CSS effect ends.
+
 - `destroyBlockedBy` requires a truth view, so its subtree walk and lock
   checks use the same live tree while publication is throttled.
 

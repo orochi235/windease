@@ -62,3 +62,9 @@ A decision here changes only by a new ruling; add its date.
   from a call that never resolves (starvation; a bigger budget only makes it slow), and a geometry read
   mid-layout, the one that looks like a real regression. The rule against that last one is on `boxOf` in
   `e2e/fixtures.ts` and enforced by `e2e/raw-geometry.grit`.
+
+## Workspace seam clipping
+
+Workspace seams are clipped to the bounding rectangle of each transformed CSS clip.
+Rounded, concave, and slanted clips can leave excess seam outside the shape.
+Unresolved CSS clips, including `url()` references, are traced and skipped.
