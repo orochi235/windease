@@ -42,6 +42,8 @@ section below.
 
 ### Fixed
 
+- A Panel’s placement control follows moves immediately within a store transaction.
+
 - A mounted focus root restores its caret when reattached if focus stayed with the layout.
 
 - Replacing the store and remounting its panes keeps focus outside when the previous pane loses its caret.
