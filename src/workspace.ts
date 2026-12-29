@@ -403,8 +403,8 @@ function workspaceSizing(input: WorkspaceInput, read: Read, declared: readonly W
   // project each seam against those sizes.
   const groups = sharedGroups(input, geometries.keys(), read);
   const sizes = {
-    x: drawnSizes(input, 'x', limits, groups, read),
-    y: drawnSizes(input, 'y', limits, groups, read),
+    x: drawnSizes('x', limits, groups, read),
+    y: drawnSizes('y', limits, groups, read),
   };
   for (const [id, root] of limits) {
     for (const axis of ['x', 'y'] as const) {
@@ -445,7 +445,6 @@ const NO_SIZES: ReadonlyMap<NodeId, number> = new Map();
 
 /** The size each saved root is drawn at on one axis. */
 function drawnSizes(
-  input: WorkspaceInput,
   axis: WorkspaceSeam['axis'],
   limits: ReadonlyMap<NodeId, Partial<Record<WorkspaceSeam['axis'], AxisLimits>>>,
   groups: ReadonlyMap<string, SharedGroup>,

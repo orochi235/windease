@@ -5,6 +5,8 @@ import { columnExtent, type SharedGroup, type SizedRoot, solveSizes } from './wo
 const member = (id: string, measured = 0) => ({
   id: asNodeId(id),
   measured,
+  along: 0,
+  outside: 0,
   after: false,
   start: 0,
   end: 100,
@@ -21,13 +23,34 @@ const saved = (entries: Record<string, [number, number, number?]>) =>
   new Map(
     Object.entries(entries).map(
       ([id, [size, max, min = 0]]) =>
-        [asNodeId(id), { size, min, max, locked: false } satisfies SizedRoot] as const,
+        [
+          asNodeId(id),
+          {
+            size: Math.max(size, min),
+            savedAtZero: size === 0,
+            min,
+            max,
+            locked: false,
+          } satisfies SizedRoot,
+        ] as const,
     ),
   );
 const extent = (row: SharedGroup, sizes: ReturnType<typeof solveSizes>) =>
   row.columns.reduce((sum, column) => sum + columnExtent(column, sizes), 0);
 
 describe('shared workspace ceilings', () => {
+  it('trades room between positive saved roots before growing a zero-saved root at its floor', () => {
+    const top = group('top', 300, 400, ['zero'], ['shared']);
+    const lower = group('lower', 0, 200, ['shared'], ['other']);
+    const result = solveSizes(
+      [top, lower],
+      saved({ zero: [0, 300, 100], shared: [100, 200], other: [100, 100] }),
+    );
+    expect(result.get(asNodeId('zero'))).toBe(100);
+    expect(result.get(asNodeId('shared'))).toBe(200);
+    expect(result.get(asNodeId('other'))).toBe(0);
+  });
+
   it('widens inside a column even when its row already exceeds the floor budget', () => {
     const top = group('top', 180, 400, ['s']);
     const lower = group('lower', 0, 150, ['s', 'stacked']);

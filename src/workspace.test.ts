@@ -983,14 +983,14 @@ describe('dispatchWorkspaceSeam', () => {
     (reverse) => {
       const store = build({
         side: { size: { w: 100 } },
-        main: { maxSize: { w: 200 } },
+        main: { maxSize: { w: 200, h: 0 } },
         dock: { size: { w: 100 } },
       });
       const extra = asNodeId('extra');
       const center = asNodeId('center');
       for (const [id, hints] of [
         [extra, { size: { w: 0 } }],
-        [center, { maxSize: { w: 350 } }],
+        [center, { maxSize: { w: 350, h: 0 } }],
       ] as const) {
         store.registerNode(createNode({ id, hints }));
         store.showNode(id);
@@ -1021,12 +1021,12 @@ describe('dispatchWorkspaceSeam', () => {
     (shared) => {
       const store = build({
         side: { size: { w: 0 }, minSize: { w: 100, h: 0 } },
-        main: { maxSize: { w: 200 } },
-        dock: { size: { w: 100 }, maxSize: { w: 300 } },
+        main: { maxSize: { w: 200, h: 0 } },
+        dock: { size: { w: 100 }, maxSize: { w: 300, h: 0 } },
       });
       const lower = asNodeId('lower');
       if (shared) {
-        store.registerNode(createNode({ id: lower, hints: { maxSize: { w: 200 } } }));
+        store.registerNode(createNode({ id: lower, hints: { maxSize: { w: 200, h: 0 } } }));
         store.showNode(lower);
       }
       const workspace = input(store, {
@@ -1085,7 +1085,7 @@ describe('dispatchWorkspaceSeam', () => {
     (reverse) => {
       const store = build({
         side: { size: { w: 200 } },
-        main: { maxSize: { w: 250 } },
+        main: { maxSize: { w: 250, h: 0 } },
         dock: { minSize: { w: 270, h: 0 } },
       });
       const lower = { ...SIDE_SEAM, after: DOCK, overshoot: 'hide' } as const;
