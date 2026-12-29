@@ -26,7 +26,7 @@ import {
   sizeOf as floatingSize,
   type SizedFloatHook,
 } from '../floating.js';
-import { recordFlatPlacements } from '../frame-fields.js';
+import { copyWithLazyBounds, recordFlatPlacements } from '../frame-fields.js';
 
 export { unwarpedPlacement } from '../frame-fields.js';
 
@@ -262,17 +262,12 @@ export function warp<TState, TMeta = unknown>(
         ...result,
         affordances: result.affordances.map((a): WarpedAffordance => {
           const mapped = frames.get(a.id);
-          return mapped?.frames.length === passes.length + 1
-            ? {
-                ...a,
-                [WARPED_AFFORDANCE]: {
-                  ...mapped,
-                  ...(unscopedAffordanceId(a.id).startsWith(FLOATING_DRAG_PREFIX)
-                    ? { shown: result.placements, sticky: result.sticky }
-                    : {}),
-                },
-              }
-            : a;
+          if (mapped?.frames.length !== passes.length + 1) return a;
+          const tagged: WarpedAffordance = copyWithLazyBounds(a);
+          tagged[WARPED_AFFORDANCE] = unscopedAffordanceId(a.id).startsWith(FLOATING_DRAG_PREFIX)
+            ? { ...mapped, shown: result.placements, sticky: result.sticky }
+            : mapped;
+          return tagged;
         }),
       };
     }
@@ -307,9 +302,9 @@ export function warp<TState, TMeta = unknown>(
         ...result,
         affordances: result.affordances.map((drawn) => {
           const original = frames.get(drawn.id)?.original;
-          const bounds = original?.bounds;
-          const bury = original?.bury;
-          if (!original || !bounds || !bury || !drawn.buryTravel) return drawn;
+          if (!original?.bury || !drawn.buryTravel) return drawn;
+          const { bounds, bury } = original;
+          if (!bounds) return drawn;
           const axis = bounds.orientation === 'horizontal' ? 'x' : 'y';
           const deltaKey = axis === 'x' ? 'dx' : 'dy';
           const extent = axis === 'x' ? 'w' : 'h';

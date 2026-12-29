@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Warped seams defer measuring resize limits until a consumer reads the bounds.
+
 - Warped navigation, commands, lifecycle hooks, and visibility queries use the same pointer frame as layout.
 
 - Warped cell drops and previews use the same hidden slots as the drawn layout.

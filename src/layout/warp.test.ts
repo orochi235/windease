@@ -26,6 +26,7 @@ import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
+import { withLazyBounds } from './strip/reach.js';
 import { invertEvent, invertFloatPoint } from './warp/invert.js';
 import { splitGridSeams } from './warp/map-result.js';
 import {
@@ -804,6 +805,28 @@ describe('warp uses the geometry that is drawn', () => {
     expect(risen.w).toBeGreaterThan(flat.w);
     expect(risen.turn!.w).toBeGreaterThan(flat.turn!.w);
     expect(risen.turn!.h).toBeCloseTo(risen.w);
+  });
+
+  it('keeps seam bounds lazy across a moving pass', () => {
+    let measured = 0;
+    const base = fixedStrategy({ a: rect(0, 0, 100, 100) });
+    const flat = base.layout(args());
+    const bounds = {
+      orientation: 'horizontal' as const,
+      valueNow: 100,
+      valueMin: 0,
+      valueMax: 200,
+    };
+    const seam = withLazyBounds({ id: 'seam', kind: 'resize-x', rect: rect(98, 0, 4, 100) }, () => {
+      measured++;
+      return bounds;
+    });
+    base.layout = () => ({ ...flat, affordances: [seam] });
+    const shown = warp(base, [swell({ gain: 2 })]).layout(args({ pointer: { x: 50, y: 50 } }));
+    expect(measured).toBe(0);
+    expect(shown.affordances[0]?.bounds).toEqual(bounds);
+    expect(shown.affordances[0]?.bounds).toEqual(bounds);
+    expect(measured).toBe(1);
   });
 
   it('gives a swelling row seam one hit region per visible column and one keyboard group', () => {

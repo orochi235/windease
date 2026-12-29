@@ -9,7 +9,13 @@ import type {
 } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
 import { mapChannelRects, readChannelRect } from '../channel-rects.js';
-import { AFFORDANCE_FIELDS, carryFields, type Handlers, RESULT_FIELDS } from '../frame-fields.js';
+import {
+  AFFORDANCE_FIELDS,
+  carryFields,
+  copyWithLazyBounds,
+  type Handlers,
+  RESULT_FIELDS,
+} from '../frame-fields.js';
 import {
   GRID_SEAM_BANDS,
   GRID_SEAM_NEIGHBORS,
@@ -61,8 +67,9 @@ type RectMapping = (
 };
 
 function mapBuryTravel(affordance: Affordance, map: RectMapping): Affordance['buryTravel'] {
+  if (!affordance.bury) return undefined;
   const { bounds, rect, id } = affordance;
-  if (!bounds || !affordance.bury) return undefined;
+  if (!bounds) return undefined;
   const axis = bounds.orientation === 'horizontal' ? 'x' : 'y';
   const extent = axis === 'x' ? 'w' : 'h';
   const center = (mapped: Rect) => mapped[axis] + mapped[extent] / 2;
@@ -535,17 +542,17 @@ export function splitGridSeams(
   return {
     ...result,
     affordances: result.affordances.flatMap((affordance: GridSeam): Affordance[] => {
-      const { [GRID_SEAM_BANDS]: bands, ...seam } = affordance;
+      const bands = affordance[GRID_SEAM_BANDS];
       if (!bands?.length || affordance.kind !== `resize-${axis}`) return [affordance];
       return bands.map(
-        ({ sticky, ...rect }, row): TrackBand => ({
-          ...seam,
-          id: `${seam.id}:${axis === 'x' ? 'row' : 'col'}-${row}`,
-          rect: { ...rect, z: seam.rect.z },
-          keyboardGroup: seam.keyboardGroup ?? seam.id,
-          ...(sticky ? { sticky } : {}),
-          [FLAT_TRACK_SEAM]: affordance,
-        }),
+        ({ sticky, ...rect }, row): TrackBand =>
+          Object.assign(copyWithLazyBounds(affordance, undefined, GRID_SEAM_BANDS), {
+            id: `${affordance.id}:${axis === 'x' ? 'row' : 'col'}-${row}`,
+            rect: { ...rect, z: affordance.rect.z },
+            keyboardGroup: affordance.keyboardGroup ?? affordance.id,
+            ...(sticky ? { sticky } : {}),
+            [FLAT_TRACK_SEAM]: affordance,
+          }),
       );
     }),
   };
