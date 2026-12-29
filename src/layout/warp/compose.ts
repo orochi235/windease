@@ -268,7 +268,8 @@ export function warp<TState, TMeta = unknown>(
         if (flat) floatFrames.set(shown, { id, flat });
       }
     }
-    if (!moved && !inheritedContent) return result;
+    if (!moved && !inheritedContent && (allContent || result.overflow === base.overflow))
+      return result;
     const flatBase = inheritedContent?.base ?? base;
     let content = replays ? flatBase : result;
     if (replays) {

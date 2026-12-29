@@ -1316,6 +1316,25 @@ describe('warp preserves strategy geometry', () => {
     expect(run().overflow).toEqual(clear ? undefined : { w: 40, h: 0 });
   });
 
+  it.each([undefined, { w: 90, h: 0 }])('ignores viewport-only overflow %j', (overflow) => {
+    const base = fixedStrategy({});
+    base.layout = () => ({ ...resultOf({}), overflow: { w: 20, h: 0 } });
+    const viewport: Pass = {
+      name: 'viewport',
+      moves: false,
+      affectsOverflow: false,
+      apply: ({ overflow: _overflow, ...result }) => ({ ...result, ...(overflow && { overflow }) }),
+    };
+    const content: Pass = {
+      name: 'content',
+      moves: false,
+      apply: (result) => ({ ...result, overflow: { w: 40, h: 0 } }),
+    };
+    expect(warp(base, [viewport]).layout(args()).overflow).toEqual({ w: 20, h: 0 });
+    expect(warp(base, [viewport, content]).layout(args()).overflow).toEqual({ w: 40, h: 0 });
+    expect(warp(base, [content, viewport]).layout(args()).overflow).toEqual({ w: 40, h: 0 });
+  });
+
   it.each([0, 20])('keeps paged swell overflow under outer tilt (bar %s)', (bar) => {
     const page = pageStrategy(warp(gridStrategy, [swell()]));
     const items = [item('a'), item('b')];

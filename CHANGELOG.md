@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Viewport-only warp passes preserve scroll overflow even when no pane moves.
+
 - The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
 
 - Desktop preset minimize glyphs align with the clickable controls when resize handles are enabled.
