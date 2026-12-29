@@ -1,10 +1,12 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ContainerHost } from '../../container-host/index.js';
 import { DragController } from '../../dnd/DragController.js';
 import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../index.js';
 import { coreOf } from '../../store/core.js';
+import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
+import { StrategyRegistryProvider } from '../strategies.js';
 import { DragContext } from './DragContext.js';
 import {
   type DropPreviewState,
@@ -15,6 +17,7 @@ import {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 
@@ -78,21 +81,23 @@ async function nestedSplit(mode: SplitPreviewMode = 'layout', hovered = H) {
     getDropIntent: () => ({ kind: 'split', ontoId: A, edge: 'start', axis: 'x' }),
   });
   const seen = new Map<NodeId, DropPreviewState>();
-  render(
+  const tree = () => (
     <Provider store={store}>
       <DragContext.Provider value={controller}>
         {[H, M, T, O].map((id) => (
           <Probe key={id} id={id} seen={seen} mode={id === T ? mode : 'layout'} />
         ))}
       </DragContext.Provider>
-    </Provider>,
+    </Provider>
   );
+  const view = render(tree());
+  const rerender = () => act(async () => view.rerender(tree()));
   await act(async () => {
     controller.tryBegin(P);
     controller.updateHoverByPoint(10, 10);
   });
   await settle();
-  return { store, controller, seen, pane };
+  return { store, controller, seen, pane, rerender };
 }
 
 it('hands the trial to every host from a nested split target up to the hovered one', async () => {
@@ -179,4 +184,51 @@ it('hands no preview for an accepted hover the engine has no trial of', async ()
   host.setPreview(handed ? previewInLayout(handed, null) : null);
   expect(host.layout().isPreview).toBe(false);
   host.destroy();
+});
+
+it('keeps one preview across renders until the hover or the store changes', async () => {
+  const { store, seen, pane, rerender } = await nestedSplit();
+  const before = seen.get(T)?.preview;
+  expect(before).toBeDefined();
+  await rerender();
+  expect(seen.get(T)?.preview).toBe(before);
+  await act(async () => pane(asNodeId('n'), T));
+  await settle();
+  expect(seen.get(T)?.preview).not.toBe(before);
+  expect(seen.get(T)?.preview?.screen.outcome?.version).toBe(coreOf(store).version);
+});
+
+it('settles while an animation moves the hovered container between two commits', async () => {
+  const store = new Store();
+  for (const id of [T, O]) {
+    store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(id);
+  }
+  store.registerNode(createNode({ id: P, parentId: O }));
+  store.showNode(P);
+  const controller = new DragController(store, () => stripStrategy as never);
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { container } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <DragContext.Provider value={controller}>
+          <Container parentId={T} chrome={() => null} viewport={{ w: 400, h: 100 }} />
+        </DragContext.Provider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const box = container.querySelector<HTMLElement>(`[data-node-container="${T}"]`);
+  if (!box) throw new Error('no container box');
+  // WebKit advances a running animation within one task, so every read finds the box elsewhere.
+  let reads = 0;
+  box.getBoundingClientRect = () => new DOMRect(-0.01 * ++reads, 0, 400, 100);
+  await act(async () => {
+    controller.tryBegin(P);
+    controller.updateHoverByPoint(10, 10);
+  });
+  await settle();
+  expect(controller.state()?.hover).toMatchObject({ targetId: T, accepted: true });
+  expect(errors).not.toHaveBeenCalled();
+  expect(container.querySelector(`[data-node-container="${T}"]`)).toBe(box);
+  act(() => controller.cancel());
 });

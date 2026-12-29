@@ -52,6 +52,11 @@ export function dropAt(p: { x: number; y: number }): { x: number; y: number } {
  * Press at `from`, move to `to` in steps, release. Stepping matters: a single
  * jump produces one pointermove, which cannot exercise the incremental dx/dy
  * accumulation a real drag depends on.
+ *
+ * Both ends have to be inside the viewport. Past its edge Playwright's Firefox
+ * reports the mouse at (0, -85) with no button down, which rightly cancels a drag,
+ * and WebKit can drop the release. To push a pane past an edge, stop just short of
+ * the viewport's own: a pane grabbed inside its box still overshoots.
  */
 export async function dragMouse(
   page: Page,
@@ -59,6 +64,13 @@ export async function dragMouse(
   to: { x: number; y: number },
   steps = 12,
 ): Promise<void> {
+  const view = page.viewportSize();
+  for (const p of view ? [from, to] : []) {
+    if (view && (p.x < 0 || p.y < 0 || p.x >= view.width || p.y >= view.height))
+      throw new Error(
+        `drag point (${p.x}, ${p.y}) is outside the ${view.width}×${view.height} viewport`,
+      );
+  }
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps });

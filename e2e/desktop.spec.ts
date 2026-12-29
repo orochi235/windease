@@ -201,8 +201,12 @@ test.describe('desktop behavior keys', () => {
   test("clamp: 'all' stops a dragged window at the desktop's edge", async ({ page }) => {
     await openStory(page, `${BEHAVIOR}&arg-clamp=all`);
     const desk = await deskOf(page);
-    const { at } = await barOf(page, 'win-1');
-    await dragMouse(page, at, { x: at.x - 200, y: at.y - 100 });
+    const { box, at } = await barOf(page, 'win-1');
+    const to = { x: 1, y: 1 };
+    // Far enough that only the clamp keeps the window on the desktop.
+    expect(box.x + to.x - at.x).toBeLessThan(desk.x - 20);
+    expect(box.y + to.y - at.y).toBeLessThan(desk.y - 5);
+    await dragMouse(page, at, to);
     const win = () => boxOf(node(page, 'win-1'));
     await expect.poll(async () => (await win()).x).toBeCloseTo(desk.x, 0);
     await expect.poll(async () => (await win()).y).toBeCloseTo(desk.y, 0);
@@ -256,8 +260,13 @@ test.describe('desktop behavior keys', () => {
   }) => {
     await openStory(page, BEHAVIOR);
     const before = await othersGap(page);
-    const { at } = await barOf(page, 'win-1');
-    await dragMouse(page, at, { x: at.x - 150, y: at.y });
+    const { box, at } = await barOf(page, 'win-1');
+    const lead = (await settledBox(node(page, 'win-2'))).x - box.x;
+    await dragMouse(page, at, { x: 1, y: at.y });
+    // The drag has to have landed, or the others stayed put for want of one.
+    await expect
+      .poll(async () => (await boxOf(node(page, 'win-2'))).x - (await boxOf(node(page, 'win-1'))).x)
+      .toBeGreaterThan(lead + 30);
     await expectStill(page, () => othersGap(page), before);
   });
 
