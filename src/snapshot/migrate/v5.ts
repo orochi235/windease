@@ -318,13 +318,34 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       return groupId;
     };
 
-    const order = [convert(state.a, [0], sn.id), convert(state.b, [1], sn.id), ...omitted];
-    const children = directChildren(order);
+    const first = convert(state.a, [0], sn.id);
+    const second = convert(state.b, [1], sn.id);
+    const children = directChildren([first, second, ...omitted]);
     restoreSplitSizing(
       state.direction,
       children,
       state.a.kind === 'leaf' && state.b.kind === 'leaf' ? [children[0], children[1]] : undefined,
     );
+    let order = [first, second];
+    if (omitted.length > 0) {
+      const indexOf = new Map(originalChildOrder.map((id, index) => [id, index]));
+      const firstLeafIndex = (node: LegacySplitTree): number =>
+        node.kind === 'leaf'
+          ? indexOf.get(node.id)!
+          : Math.min(firstLeafIndex(node.a), firstLeafIndex(node.b));
+      const firstIndex = firstLeafIndex(state.a);
+      const secondIndex = firstLeafIndex(state.b);
+      const beforeFirst: string[] = [];
+      const beforeSecond: string[] = [];
+      const afterBoth: string[] = [];
+      for (const id of omitted) {
+        const index = indexOf.get(id)!;
+        if (index < firstIndex) beforeFirst.push(id);
+        else if (index < secondIndex) beforeSecond.push(id);
+        else afterBoth.push(id);
+      }
+      order = [...beforeFirst, first, ...beforeSecond, second, ...afterBoth];
+    }
     if (!container.allowsPinning || omitted.length === 0) {
       container.childOrder = order;
       continue;

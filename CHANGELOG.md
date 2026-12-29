@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Migrating legacy splits keeps omitted siblings in saved order where the split branches allow it, preserving direct pins.
+
 - A lone pane in a migrated legacy split fills the split axis as it did before migration.
 
 - Legacy split snapshots keep their nested layout when state was reset, panes are
