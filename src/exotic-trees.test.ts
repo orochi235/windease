@@ -1285,6 +1285,44 @@ describe('Dockview layouts', () => {
     expect(find(presetTree(preset), 'group-b')?.placement?.share).toEqual({ w: Number.EPSILON });
   });
 
+  it('keeps hidden Dockview tabs out of the split and initial focus', () => {
+    const hiddenGroup = {
+      type: 'leaf' as const,
+      visible: false,
+      size: 300,
+      data: { id: 'tools', views: ['tools'], activeView: 'tools' },
+    };
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 800,
+          height: 600,
+          root: {
+            type: 'branch',
+            data: [
+              { type: 'leaf', size: 400, data: { id: 'editor', views: ['editor'] } },
+              hiddenGroup,
+              { type: 'leaf', data: { id: 'logs', views: ['logs'] } },
+            ],
+          },
+        },
+        panels: {},
+        activeGroup: 'tools',
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    const { rects } = laidOut(preset, store);
+    expect(store.getNode(id('group-tools'))?.lifecycle.state).toBe('hidden');
+    expect(store.getParent(id('tools'))?.id).toBe('group-tools');
+    expect(preset.data?.initialFocus).toBeUndefined();
+    expect(rects.has(id('group-tools'))).toBe(false);
+    expect(rects.has(id('tools'))).toBe(false);
+    expect(rectOf(rects, 'group-editor').w).toBeCloseTo(400);
+    expect(rectOf(rects, 'group-logs').w).toBeCloseTo(400);
+  });
+
   it('uses the parent extent to apportion omitted sizes, including in nested branches', () => {
     const leaf = (name: string, size?: number) => ({
       type: 'leaf' as const,

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Dockview imports keep hidden groups and their tabs out of the visible split.
+
 - Dockview imports preserve zero-sized panes and give omitted sizes only the remaining saved extent.
 
 - Golden Layout imports restore tab-header placement and visibility, divider widths, and a maximised stack with its original split sizes available on restore.

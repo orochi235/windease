@@ -9,6 +9,7 @@ export type DockviewGridNode =
       type: 'leaf';
       data: { views: string[]; activeView?: string; id: string };
       size?: number;
+      visible?: boolean;
     };
 
 /** Dockview's `SerializedDockview` (`api.toJSON()`), trimmed to what layout reads. */
@@ -29,15 +30,29 @@ export interface DockviewLayout {
 /** Dockview's default tab strip height. */
 export const DOCKVIEW_TAB_HEIGHT = 35;
 
-function childShares(children: readonly DockviewGridNode[], extent: number): number[] {
-  const sizes = children.map(({ size }) =>
-    size !== undefined && Number.isFinite(size) && size >= 0 ? size : undefined,
-  );
-  const known = sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0);
-  const missing = sizes.filter((size) => size === undefined).length;
+const isHidden = (node: DockviewGridNode) => node.type === 'leaf' && node.visible === false;
+
+function childShares(children: readonly DockviewGridNode[], extent: number): (number | undefined)[] {
+  let known = 0;
+  let missing = 0;
+  let visible = 0;
+  const sizes = children.map((child) => {
+    const { size } = child;
+    const saved = size !== undefined && Number.isFinite(size) && size >= 0 ? size : undefined;
+    if (!isHidden(child)) {
+      visible++;
+      if (saved === undefined) missing++;
+      else known += saved;
+    }
+    return saved;
+  });
   const fallback = missing > 0 ? Math.max(0, extent - known) / missing : 0;
   const total = known + fallback * missing;
-  return sizes.map((size) => (total > 0 ? (size ?? fallback) / total : 1 / sizes.length));
+  return sizes.map((size, i) => {
+    // A hidden group's cached size is useful when shown, but consumes none of the saved extent.
+    if (isHidden(children[i]!)) return size !== undefined && total > 0 ? size / total : undefined;
+    return total > 0 ? (size ?? fallback) / total : 1 / visible;
+  });
 }
 
 /**
@@ -97,13 +112,15 @@ export function fromDockview(
         };
         return { id: v, kind: 'panel' };
       });
-      if (node.data.id === layout.activeGroup) {
+      const hidden = isHidden(node);
+      if (!hidden && node.data.id === layout.activeGroup) {
         initialFocus = views.find((view) => view.id === node.data.activeView)?.id ?? views[0]?.id;
       }
       const out: PresetNode = {
         id: mint(`group-${node.data.id}`),
         kind: 'group',
         strategy: 'stack',
+        ...(hidden ? { hidden } : {}),
         autoPrune: true,
         config: {
           ...stack,
@@ -134,11 +151,11 @@ export function fromDockview(
         },
       },
       children: node.data.map((child, i) => {
-        const share = shares[i]!;
+        const share = shares[i];
         return walk(
           child,
           flip(orientation),
-          { ...box, [axis]: box[axis] * share },
+          { ...box, [axis]: box[axis] * (share ?? 0) },
           `${path}.${i}`,
           share,
         );
