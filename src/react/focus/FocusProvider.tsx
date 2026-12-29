@@ -29,18 +29,21 @@ import { DragContext } from '../dnd/DragContext.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
-import { watchAncestry } from './ancestry-watch.js';
+import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
   bindFocusRoot,
   closestInComposedTree,
   createDomFocusAdapter,
+  delegatesFocusTo,
   findInFocusScope,
   focusOwner,
   focusWrapper,
   inFocusScope,
+  isOpaqueFocusHost,
   isVisibleFocusTarget,
   markRenderer,
+  nativeModalFor,
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
@@ -49,14 +52,18 @@ import { createPaneScopes } from './pane-scopes.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 import { watchVisibility } from './visibility-watch.js';
 
-function visibleGeometry(root: HTMLElement, geometry: GeometrySource): GeometrySource {
+function visibleGeometry(
+  root: HTMLElement,
+  geometry: GeometrySource,
+  modal: Element | null,
+): GeometrySource {
   const visible = new Map<NodeId, ReturnType<GeometrySource['rectOf']>>();
   return {
     ...geometry,
     rectOf: (id) => {
       if (visible.has(id)) return visible.get(id) ?? null;
       const rect = geometry.rectOf(id);
-      const positioned = rect && visibleFocusWrapper(root, id) ? rect : null;
+      const positioned = rect && visibleFocusWrapper(root, id, undefined, modal) ? rect : null;
       visible.set(id, positioned);
       return positioned;
     },
@@ -149,6 +156,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const recomputeEntry = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const rebindHome = useRef<(() => void) | null>(null);
+  const rootAncestry = useRef<{ watch: AncestryWatch; refresh: () => void } | null>(null);
   // The DOM reports neither a rule such as `:checked` hiding a pane, nor a
   // pane's host gaining a shadow root, nor a boxless root landing in a shadow
   // tree. So the scopes and geometry are re-read when the tab stop is used.
@@ -198,6 +206,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
+    caretOurs.current = false;
+    caretOwner.current = null;
+    presentation.current = null;
     const aimedOutside = { current: false };
     const boundTrees = new Set<Node>();
     const provisional = new WeakMap<Event, () => void>();
@@ -237,8 +248,13 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }
     };
     const focusFrom = (initial: Element | null) => {
-      if (initial === applyingTarget.current || closestInComposedTree(initial, WITHHELD_ROOT))
+      const target = applyingTarget.current;
+      if (initial === target || closestInComposedTree(initial, WITHHELD_ROOT)) return;
+      if (target && delegatesFocusTo(target, initial)) {
+        // Only the first delegated focusin is ours. An application may redirect it again.
+        applyingTarget.current = null;
         return;
+      }
       const id = focusOwner(el, initial, (candidate) => store.truth.canFocus(candidate));
       if (id !== null && store.truth.focusedId !== id && isFocusable(store.truth, id))
         store.focusNode(id);
@@ -291,12 +307,20 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         return;
       }
       pendingBlur.current = blurred;
+      const ancestry = rootAncestry.current;
+      const removals = ancestry?.watch.removals();
       // A removing element may still be connected when focusout fires.
       // If it remains after the event, this was an explicit blur.
       queueMicrotask(() => {
         if (!blurred || pendingBlur.current !== blurred) return;
+        const rootMoved = ancestry && ancestry.watch.removals() !== removals;
         pendingBlur.current = null;
+        if (rootMoved) {
+          ancestry.refresh();
+          return;
+        }
         if (
+          blurred.isConnected &&
           inFocusScope(el, blurred) &&
           isVisibleFocusTarget(blurred) &&
           !closestInComposedTree(blurred, '[data-preview-source]')
@@ -415,9 +439,14 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       presentation.current = null;
       return;
     }
-    if (inFocusScope(root, pendingBlur.current) || !visibleFocusWrapper(root, request.id)) return;
+    const wrapper = visibleFocusWrapper(root, request.id);
+    if (inFocusScope(root, pendingBlur.current) || !wrapper) return;
     adapter.present(request.id);
-    if (focusOwner(root, activeElementFor(root), (id) => store.truth.canFocus(id)) === request.id) {
+    const active = activeElementFor(root);
+    if (
+      delegatesFocusTo(wrapper, active) ||
+      focusOwner(root, active, (id) => store.truth.canFocus(id)) === request.id
+    ) {
       presentation.current = null;
     }
   }, [store, adapter]);
@@ -444,10 +473,21 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    let watchedModal: Element | null = null;
+    const Observer = root.ownerDocument.defaultView?.MutationObserver;
+    const modalChanges = Observer && new Observer(() => recompute());
     const recompute = () => {
-      const visible = navigableLeaves(store, visibleGeometry(root, geometry));
+      const active = activeElementFor(root);
+      const modal = nativeModalFor(root, active);
+      if (modal !== watchedModal) {
+        modalChanges?.disconnect();
+        watchedModal = modal;
+        if (modal) modalChanges?.observe(modal, { attributes: true, attributeFilter: ['open'] });
+      }
+      const visible = navigableLeaves(store, visibleGeometry(root, geometry, modal));
       const current = store.published.focusedId;
-      const selected = current !== null ? visibleFocusWrapper(root, current) : null;
+      const selected =
+        current !== null ? visibleFocusWrapper(root, current, undefined, modal) : null;
       const selectedRect = current === null ? null : geometry.rectOf(current);
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
@@ -460,12 +500,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
           : (visible[0] ?? null);
       setEntryId(entry);
       const id = entry === undefined ? current : entry;
-      const active = activeElementFor(root);
       setEntryElement(
         id === null
           ? null
-          : (active && visibleFocusWrapper(root, id, active)) ||
-              (id === current ? selected : visibleFocusWrapper(root, id)),
+          : (active && visibleFocusWrapper(root, id, active, modal)) ||
+              (id === current ? selected : visibleFocusWrapper(root, id, undefined, modal)),
       );
     };
     recomputeEntry.current = recompute;
@@ -480,6 +519,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     onWrapperMount.current = onMount;
     const offGeometry = registry?.subscribe(onMount);
     const refreshVisible = () => {
+      if (!root.isConnected) return;
       onMount();
       const id = store.published.focusedId;
       const active = activeElementFor(root);
@@ -509,8 +549,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       rebindHome.current?.();
       observeVisibility();
       paneScopes.follow();
-      responsive();
+      registry?.refreshFlowGeometry();
+      refreshVisible();
     });
+    rootAncestry.current = { watch: ancestry, refresh: refreshVisible };
     const followDom = () => {
       if (ancestry.sync()) {
         rebindHome.current?.();
@@ -537,17 +579,15 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         settling = false;
       }
     };
-    const responsive = () => {
-      registry?.refreshFlowGeometry();
-      onMount();
-    };
     return () => {
       recomputeEntry.current = null;
       settle.current = null;
       onWrapperMount.current = null;
       unwatch();
+      rootAncestry.current = null;
       ancestry.stop();
       visibility.stop();
+      modalChanges?.disconnect();
       offStore();
       offGeometry?.();
     };
@@ -569,7 +609,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         : ((e.key === 'F6' && !target?.matches('[data-affordance-hit]')
             ? focusOwner(el, target, canFocus)
             : null) ?? store.truth.focusedId);
-    const navigationGeometry = visibleGeometry(el, geometry);
+    const modal = nativeModalFor(el);
+    const navigationGeometry = visibleGeometry(el, geometry, modal);
 
     const arrow: NavDirection | null =
       e.key === 'ArrowLeft'
@@ -624,7 +665,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (plan.kind === 'reparent') {
         const workspaceRoot = `[data-workspace-root="${CSS.escape(plan.parentId)}"]`;
         if (
-          !visibleFocusWrapper(el, plan.parentId) &&
+          !visibleFocusWrapper(el, plan.parentId, undefined, modal) &&
           !findInFocusScope(el, workspaceRoot, isVisibleFocusTarget) &&
           (focusWrapper(el, plan.parentId) || findInFocusScope(el, workspaceRoot))
         )
@@ -661,12 +702,29 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       sourceHost,
     });
     if (to === null) return;
-    const targetWrapper = visibleFocusWrapper(el, to);
+    const targetWrapper = visibleFocusWrapper(el, to, undefined, modal);
     if (!targetWrapper) return;
+    // A modal inside a closed tree is opaque here, but the browser still
+    // refuses to move focus out of it. Ask the browser before selecting.
+    const probe = cycling && target === activeElementFor(el) && isOpaqueFocusHost(target);
+    if (probe) {
+      const prior = applying.current;
+      const priorTarget = applyingTarget.current;
+      applying.current = true;
+      applyingTarget.current = targetWrapper;
+      try {
+        targetWrapper.focus({ preventScroll: true });
+      } finally {
+        applying.current = prior;
+        applyingTarget.current = priorTarget;
+      }
+      const active = activeElementFor(el);
+      if (active !== targetWrapper && !delegatesFocusTo(targetWrapper, active)) return;
+    }
     e.preventDefault();
     // Selecting the selected pane notifies nobody, so the caret moves here.
-    if (to === store.truth.focusedId) targetWrapper.focus();
-    else store.focusNode(to);
+    if (to !== store.truth.focusedId) store.focusNode(to);
+    else if (!probe) targetWrapper.focus();
   };
 
   return (

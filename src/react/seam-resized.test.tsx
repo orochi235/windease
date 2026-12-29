@@ -155,6 +155,29 @@ describe('seam.resized', () => {
     expect(heard).toHaveLength(1);
   });
 
+  it.each([
+    ['Win32', false],
+    ['MacIntel', true],
+  ])(
+    'settles held keys on Meta release only where keyup can be lost (%s)',
+    async (platform, lost) => {
+      const platformGetter = vi
+        .spyOn(window.navigator, 'platform', 'get')
+        .mockReturnValue(platform);
+      try {
+        const { heard, seam } = renderRow();
+        const el = seam('a');
+        await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight', metaKey: true }));
+        await act(async () => fireEvent.keyUp(el, { key: 'Meta' }));
+        expect(heard).toHaveLength(lost ? 1 : 0);
+        if (!lost) await act(async () => fireEvent.keyUp(el, { key: 'ArrowRight' }));
+        expect(heard).toHaveLength(1);
+      } finally {
+        platformGetter.mockRestore();
+      }
+    },
+  );
+
   it('stays silent for a drag that hides a pane, and reports sizes a key bury puts back', async () => {
     const config = { overshoot: 'hide' };
     const pointer = renderRow({ config });
@@ -181,6 +204,35 @@ describe('seam.resized', () => {
     expect(width(keys.store, 'b')).toBe(200);
     expect(keys.heard).toHaveLength(2);
     expect(keys.heard[1]!.resized).toEqual(['b']);
+  });
+
+  it('reports held panes restored by a key hide after later resize steps', async () => {
+    const { store, heard, seam } = renderRow({ w: 400, config: { overshoot: 'hide' } });
+    const press = async (key: string) => {
+      await act(async () => fireEvent.keyDown(seam('b'), { key }));
+      await act(async () => fireEvent.keyUp(seam('b'), { key }));
+    };
+    await press('ArrowLeft');
+    expect(heard[0]?.held).toEqual(['a']);
+    await press('Home');
+    expect(heard[1]?.held).toEqual([]);
+    for (let i = 0; i < 4; i++) await press('ArrowLeft');
+    await act(async () => fireEvent.keyDown(seam('b'), { key: 'Enter' }));
+    expect(store.truth.getNode(id('b'))?.lifecycle.state).toBe('hidden');
+    expect(width(store, 'a')).toBe(200);
+    expect(heard.at(-1)?.held).toEqual(['a']);
+  });
+
+  it('stays silent when a successful pointer hide detaches the seam', async () => {
+    const { store, heard, seam, setAffordances } = renderRow({ config: { overshoot: 'hide' } });
+    store.events.on('node.transitioned', ({ id: pane, to }) => {
+      if (pane === id('b') && to === 'hidden') flushSync(() => setAffordances(false));
+    });
+    await act(async () => fireEvent.pointerDown(seam('b'), at(400)));
+    await act(async () => fireEvent.pointerMove(window, at(250)));
+    await act(async () => fireEvent.pointerUp(window, { ...at(250), buttons: 0 }));
+    expect(width(store, 'b')).toBe(200);
+    expect(heard).toEqual([]);
   });
 
   it('leaves out a pane registered again under the id of one the drag resized', async () => {

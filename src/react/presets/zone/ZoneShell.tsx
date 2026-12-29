@@ -146,21 +146,21 @@ export function ZoneShell(props: ZoneShellProps) {
   };
   useOverflowOrigin(scroller, extent, style);
 
-  const flowLayout = usePresetFlowLayout(
-    props.id,
-    layout.mode === 'flow',
-    allChildren,
-    childrenRegistry,
-    props.sort !== undefined,
-    props.renderImperative !== undefined,
-  );
-  Object.assign(layoutInfo, flowLayout);
   const renderImperative = props.renderImperative;
   const imperative = new Set(
     renderImperative
       ? allChildren.filter((node) => !hasJSXOwner(store, node)).map(({ id }) => id)
       : [],
   );
+  const flowLayout = usePresetFlowLayout(
+    props.id,
+    layout.mode === 'flow',
+    allChildren,
+    childrenRegistry,
+    props.sort !== undefined,
+    imperative,
+  );
+  Object.assign(layoutInfo, flowLayout);
   const renders = presetRenders(childrenRegistry, imperative);
   const renderedLayout = renderedPresetLayout(layout, renders);
   const paint = presetPlacedPaint(

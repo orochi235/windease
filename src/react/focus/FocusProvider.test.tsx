@@ -47,7 +47,7 @@ function twoZoneStore(): Store {
   return s;
 }
 
-function twoZoneTree(store: Store, extra?: ReactNode) {
+function twoZoneTree(store: Store, extra?: ReactNode, paneKey?: string) {
   return (
     <Context.Provider value={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
@@ -55,6 +55,7 @@ function twoZoneTree(store: Store, extra?: ReactNode) {
           <FocusProvider>
             {extra}
             <Container
+              key={paneKey}
               parentId={asNodeId('z1')}
               chrome={() => null}
               viewport={{ w: 200, h: 100 }}
@@ -1285,16 +1286,116 @@ describe('FocusProvider', () => {
     expect(document.activeElement).toBe(outside);
   });
 
+  it('drops caret ownership when a store replacement remounts the selected pane', async () => {
+    const store = twoZoneStore();
+    const pane = asNodeId('a');
+    store.focusNode(pane);
+    const { container, rerender } = render(twoZoneTree(store, undefined, 'old'));
+    expect(document.activeElement).toBe(container.querySelector('[data-node="a"]'));
+    const replacement = twoZoneStore();
+    replacement.focusNode(pane);
+    rerender(twoZoneTree(replacement, undefined, 'new'));
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => replacement.setMeta(pane, { title: 'Renamed' }));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it.each([
+    [false, false],
+    [true, false],
+    [true, true],
+  ])(
+    'restores focus after the mounted root moves (focusout: %s, same turn: %s)',
+    async (out, sameTurn) => {
+      const store = twoZoneStore();
+      store.focusNode(asNodeId('a'));
+      const host = document.body.appendChild(document.createElement('div'));
+      const next = document.body.appendChild(document.createElement('div'));
+      const { container, unmount } = render(twoZoneTree(store), { container: host });
+      try {
+        const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+        expect(document.activeElement).toBe(pane);
+        await act(async () => {
+          if (out) fireEvent.focusOut(pane, { relatedTarget: null });
+          host.remove();
+          if (sameTurn) next.append(host);
+        });
+        if (!sameTurn) await act(async () => next.append(host));
+        expect(document.activeElement).toBe(pane);
+      } finally {
+        unmount();
+        host.remove();
+        next.remove();
+      }
+    },
+  );
+
   it('presents the replacement store selection while the caret is inside the layout', async () => {
     const store = twoZoneStore();
     store.focusNode(asNodeId('a'));
-    const { rerender, container } = render(twoZoneTree(store));
+    const caret = <div data-node="a" data-testid="retained-caret" tabIndex={-1} />;
+    const { rerender, container, getByTestId } = render(twoZoneTree(store, caret));
+    await act(async () => getByTestId('retained-caret').focus());
     const replacement = twoZoneStore();
     replacement.focusNode(asNodeId('b'));
-    rerender(twoZoneTree(replacement));
+    rerender(twoZoneTree(replacement, caret));
     await waitFor(() => {
       expect(document.activeElement).toBe(container.querySelector('[data-node="b"]'));
     });
+  });
+
+  it('keeps the pane entry inside a modal after its editor blurs', async () => {
+    const store = twoZoneStore();
+    store.moveNode(asNodeId('b'), asNodeId('z2'));
+    store.focusNode(asNodeId('a'));
+    const { container, getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Container
+                parentId={asNodeId('z1')}
+                chrome={() => null}
+                viewport={{ w: 200, h: 100 }}
+              />
+              <dialog open>
+                <input data-testid="modal-editor" />
+                <Container
+                  parentId={asNodeId('z2')}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                />
+              </dialog>
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const b = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    const modal = container.querySelector('dialog')!;
+    const editor = getByTestId('modal-editor');
+    const matches = Element.prototype.matches;
+    const native = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector,
+    ) {
+      return selector === ':modal' || selector === 'dialog:modal'
+        ? this === modal && modal.open
+        : matches.call(this, selector);
+    });
+    try {
+      await act(async () => editor.focus());
+      await waitFor(() => expect(b.tabIndex).toBe(0));
+      await act(async () => {
+        editor.blur();
+        modal.style.margin = '1px';
+      });
+      expect(b.tabIndex).toBe(0);
+      expect(a.tabIndex).toBe(-1);
+    } finally {
+      native.mockRestore();
+    }
   });
 
   it('starts cycling from a separator when no pane has been focused', async () => {
@@ -1546,6 +1647,57 @@ it('excludes scroll above a viewport-fixed placement frame', () => {
   } finally {
     shell.remove();
   }
+});
+
+it('keeps model focus on a wrapper that delegates focus into a nested pane', async () => {
+  const store = makeStore();
+  const a = asNodeId('a');
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <div data-node="a" data-testid="delegating" tabIndex={-1} />
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const wrapper = getByTestId('delegating');
+  const shadow = wrapper.attachShadow({ mode: 'open' });
+  Object.defineProperty(shadow, 'delegatesFocus', { value: true });
+  const child = shadow.appendChild(document.createElement('div'));
+  child.dataset.node = 'b';
+  const editor = child.appendChild(document.createElement('input'));
+  const focus = vi.spyOn(wrapper, 'focus').mockImplementation(() => editor.focus());
+  try {
+    await act(async () => store.focusNode(a));
+    expect(shadow.activeElement).toBe(editor);
+    expect(store.truth.focusedId).toBe(a);
+  } finally {
+    focus.mockRestore();
+  }
+});
+
+it('clears the caret of an editor in a closed shadow root', async () => {
+  const store = makeStore();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <div data-node="a" tabIndex={-1}>
+            <div data-testid="host" />
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const host = getByTestId('host');
+  const shadow = host.attachShadow({ mode: 'closed' });
+  const editor = shadow.appendChild(document.createElement('input'));
+  await act(async () => editor.focus());
+  expect(store.truth.focusedId).toBe(asNodeId('a'));
+  await act(async () => store.blurAll());
+  expect(store.truth.focusedId).toBeNull();
+  expect(document.activeElement).toBe(document.body);
 });
 
 it('adopts an app redirect during model-to-DOM focus presentation', async () => {

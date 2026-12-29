@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   desktopStrategy,
   type GeometrySource,
@@ -23,6 +24,7 @@ import {
 import { useNode } from './hooks.js';
 import { LayoutScope } from './LayoutContext.js';
 import { Context, Provider } from './Provider.js';
+import { registerPlacementHost } from './placement-hosts.js';
 import { dropBag } from './presets/drop-bag.js';
 import { Panel, Zone } from './presets/index.js';
 import { usePresetReconciler } from './presets/reconcile.js';
@@ -270,6 +272,90 @@ describe('declarative presets', () => {
     rerender(view(undefined, 0));
     expect(slots()).toEqual(['1', '0']);
   });
+
+  it('keeps authored order when an undrawn JSX pane moves into a flow zone', async () => {
+    const store = new Store();
+    const destination = asNodeId('destination');
+    const foreign = asNodeId('foreign');
+    const local = asNodeId('local');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone strategyId="flow">
+          <Panel id={foreign} />
+        </Zone>
+        <Zone
+          id={destination}
+          hints={{ render: 'flow' }}
+          style={{ display: 'flex' }}
+          renderImperative={(node) => node.id}
+        >
+          <Panel id={local} data-testid="local" style={{ order: 5 }} />
+        </Zone>
+      </Provider>,
+    );
+    await act(async () => {
+      store.moveNode(foreign, destination);
+      store.setLock(destination, { arrange: true });
+      store.setChildOrder(destination, [foreign, local], { force: true });
+      store.flushNow();
+    });
+    expect(getByTestId('local').style.order).toBe('5');
+  });
+
+  it.each(['commit', 'rollback', 'savepoint'])(
+    'keeps placement controlled during a batched move and %s',
+    async (outcome) => {
+      const store = new Store();
+      const source = asNodeId('source');
+      const target = asNodeId('target');
+      const pane = asNodeId('controlled');
+      const commit = vi.fn();
+      render(
+        <Provider store={store}>
+          <Zone id={source} hints={{ render: 'flow' }}>
+            <Panel id={pane} onPlacementChange={commit} />
+          </Zone>
+          <Zone id={target} hints={{ render: 'flow' }} />
+        </Provider>,
+      );
+      const registry = new Map([['strip', stripStrategy as never]]);
+      const from = new ContainerHost(store, source, registry);
+      const to = new ContainerHost(store, target, registry);
+      const offFrom = registerPlacementHost(
+        store,
+        source,
+        from.registerPlacementControl.bind(from),
+      );
+      const offTo = registerPlacementHost(store, target, to.registerPlacementControl.bind(to));
+      try {
+        const moveAndWrite = () => {
+          store.moveNode(pane, target);
+          to.writePlacement(pane, { size: { w: 75 } }, 'resize');
+          if (outcome !== 'commit') throw new Error('rollback');
+        };
+        await act(async () => {
+          if (outcome === 'commit') store.transact(moveAndWrite);
+          else if (outcome === 'rollback')
+            expect(() => store.transact(moveAndWrite)).toThrow('rollback');
+          else
+            store.transact(() => {
+              expect(() => store.transact(moveAndWrite)).toThrow('rollback');
+              from.writePlacement(pane, { size: { w: 95 } }, 'resize');
+            });
+        });
+        expect(commit).toHaveBeenCalledTimes(outcome === 'savepoint' ? 2 : 1);
+        expect(store.truth.getNode(pane)?.membership?.parentId).toBe(
+          outcome === 'commit' ? target : source,
+        );
+        expect(store.truth.getNode(pane)?.membership?.placement).not.toHaveProperty('size');
+      } finally {
+        offFrom();
+        offTo();
+        from.destroy();
+        to.destroy();
+      }
+    },
+  );
 
   it('draws a locked mixed flex zone in Store order', () => {
     const store = new Store();
@@ -831,6 +917,8 @@ describe('declarative presets', () => {
       strategyId: 'grid',
       config: { cols: 2 },
     });
+    rerender(tree(false));
+    expect(store.truth.getNode(pane)?.container).toBeUndefined();
   });
 
   it('stops the hidden mount transition after a visibility listener removes the pane', () => {

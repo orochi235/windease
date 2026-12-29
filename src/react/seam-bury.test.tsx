@@ -1004,7 +1004,10 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
   const CONFIG = { ...STRIP_CONFIG, overshoot: 'hide' };
   const HINTS = { minSize: { w: 80, h: 0 } };
 
-  function mountControlled(onResize?: () => void) {
+  function mountControlled(
+    onResize?: (id: string, width: number | undefined) => void,
+    uncontrolled?: string,
+  ) {
     const store = new Store();
     const host: { sizes: Record<string, number> } = { sizes: { a: 200, b: 200, c: 200 } };
     function Host() {
@@ -1018,24 +1021,31 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
           viewport={{ w: 600, h: 200 }}
           affordances
         >
-          {['a', 'b', 'c'].map((id) => (
-            <Panel
-              key={id}
-              id={asNodeId(id)}
-              hints={HINTS}
-              placement={{ size: { w: sizes[id] } }}
-              onPlacementChange={(next) => {
-                onResize?.();
-                const w = (next.size as { w?: number } | undefined)?.w;
-                if (w !== undefined) setSizes((prev) => ({ ...prev, [id]: w }));
-              }}
-            />
-          ))}
+          {['a', 'b', 'c'].map((id) => {
+            if (id === uncontrolled) return <Panel key={id} id={asNodeId(id)} hints={HINTS} />;
+            return (
+              <Panel
+                key={id}
+                id={asNodeId(id)}
+                hints={HINTS}
+                placement={{ size: { w: sizes[id] } }}
+                onPlacementChange={(next) => {
+                  const w = (next.size as { w?: number } | undefined)?.w;
+                  onResize?.(id, w);
+                  if (w !== undefined) setSizes((prev) => ({ ...prev, [id]: w }));
+                }}
+              />
+            );
+          })}
         </Zone>
       );
     }
     const { container } = render(withProviders(store, <Host />));
     const seam = container.querySelector('[data-affordance-hit="resize-x-a"]') as HTMLElement;
+    if (uncontrolled)
+      act(() => {
+        store.patchPlacement(asNodeId(uncontrolled), { size: { w: host.sizes[uncontrolled] } });
+      });
     return { store, host, seam };
   }
 
@@ -1054,6 +1064,37 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
     expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
     expect(host.sizes).toEqual({ a: 200, b: 200, c: 200 });
     expect(widthOf(store, 'a')).toBe(200);
+  });
+
+  it('reports the resize that stays when a controlled pointer hide fails', () => {
+    const failure = new Error('refused restoration');
+    const { store, seam } = mountControlled((id, width) => {
+      if (id === 'b' && width === 200) throw failure;
+    }, 'a');
+    const report = vi.fn();
+    store.events.on('seam.resized', report);
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      if (event.error !== failure) return;
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    try {
+      down(seam);
+      const x = move(seam, 30, move(seam, TO_CLAMP));
+      act(() => up(seam, x));
+      expect(errors).toEqual([failure]);
+      expect(store.truth.getNode(asNodeId('b'))?.lifecycle.state).toBe('visible');
+      expect(widthOf(store, 'a')).toBe(320);
+      expect(report).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resized: expect.arrayContaining([asNodeId('a')]),
+        }),
+      );
+    } finally {
+      window.removeEventListener('error', onError);
+    }
   });
 
   it('restores a controlled row from the keyboard, whose sizes land after each key', () => {

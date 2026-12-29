@@ -9,6 +9,7 @@ import {
   findInFocusScope,
   isRenderedFor,
   isVisibleFocusTarget,
+  nativeModalFor,
   openShadowAncestry,
   visibleFocusWrapper,
   watchFocusRoot,
@@ -183,10 +184,11 @@ export function revealAndFocus(
     }, HANDOFF_MS);
     // The host can replace the root's element while its pane loads.
     if (fallback && !(fallback.isConnected && fallback.matches(rootSelector))) fallback = null;
+    const modal = binding ? nativeModalFor(binding) : null;
     if (!fallback && workspace) {
       fallback = binding
         ? (findInFocusScope(binding, rootSelector, isVisibleFocusTarget) ??
-          visibleFocusWrapper(binding, id))
+          visibleFocusWrapper(binding, id, undefined, modal))
         : findInDomScope(
             workspace,
             rootSelector,
@@ -204,7 +206,7 @@ export function revealAndFocus(
     track();
     const search = workspace ? fallback : scope;
     const wrapperOf = (candidate: NodeId) => {
-      if (binding) return visibleFocusWrapper(binding, candidate);
+      if (binding) return visibleFocusWrapper(binding, candidate, undefined, modal);
       if (!search) return null;
       return findInDomScope(
         search,

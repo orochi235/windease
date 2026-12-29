@@ -127,6 +127,7 @@ export function Panel(props: PanelProps) {
       }
       const liveContainer = store.truth.getNode(id)?.container;
       if (container && liveContainer) {
+        declaredContainer.current = true;
         declaredStrategy.current = reconcileStrategy(
           store,
           id,
@@ -140,7 +141,12 @@ export function Panel(props: PanelProps) {
           declaredConfig.current,
           registry,
         );
-      } else if (!container && declaredContainer.current && !store.truth.isLocked(id, 'arrange')) {
+      } else if (
+        !container &&
+        declaredContainer.current &&
+        !liveContainer?.childOrder.length &&
+        !store.truth.isLocked(id, 'arrange')
+      ) {
         store.removeContainer(id);
         declaredStrategy.current = undefined;
         declaredConfig.current = {};

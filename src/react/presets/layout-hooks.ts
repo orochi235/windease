@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
 import type { Node, NodeHints, NodeId, PlacementCommit } from '../../index.js';
 import { paintDepthsFor, paintRankOf } from '../../paint-rank.js';
+import { type StoreChange, watchStoreChanges } from '../../store/changes.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
 import { type ChildRegistryAPI, useParentId } from '../ParentContext.js';
@@ -41,15 +42,13 @@ export function usePresetFlowLayout(
   children: readonly Node[],
   registry: ChildRegistryAPI,
   declaresSort = false,
-  rendersImperative = false,
+  imperative?: ReadonlySet<NodeId>,
 ): Pick<LayoutInfo, 'flowOrder' | 'flowDepth'> {
   const config = useNodeSelector(id, (node) => node.container?.config);
   const raises = readRaiseConfig(config) !== undefined;
   const ranked = isFlow && (raises || children.some((child) => paintRankOf(child) !== 0));
-  const firstImperative = rendersImperative
-    ? children.findIndex(
-        (child) => !registry.entry(child.id) && child.lifecycle.state === 'visible',
-      )
+  const firstImperative = imperative?.size
+    ? children.findIndex((child) => imperative.has(child.id) && child.lifecycle.state === 'visible')
     : -1;
   const mixedOrder =
     firstImperative >= 0 &&
@@ -96,10 +95,14 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
       const { pinned: _pinned, ...placement } = next;
       latest.current?.(placement, change);
     };
-    const registrations = new Map<RegisterPlacementControl, () => void>();
+    const registrations = new Map<
+      RegisterPlacementControl,
+      { lifecycle: Node['lifecycle']; off: () => void }
+    >();
     let parentId: NodeId | undefined;
-    const sync = () => {
-      parentId = store.truth.getNode(id)?.membership?.parentId;
+    const sync = (prune = true) => {
+      const node = store.truth.getNode(id);
+      parentId = node?.membership?.parentId;
       const registered = parentId === undefined ? undefined : placementHostsFor(store, parentId);
       // A custom LayoutScope can still provide its own registration API.
       const scoped =
@@ -108,37 +111,41 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
           : undefined;
       const active = new Set(registered);
       if (scoped) active.add(scoped);
-      for (const [register, off] of registrations) {
-        if (!active.has(register)) {
-          off();
+      if (prune) {
+        for (const [register, registration] of registrations) {
+          if (active.has(register)) continue;
+          registration.off();
           registrations.delete(register);
         }
       }
+      if (!node) return;
       for (const register of active) {
-        if (!registrations.has(register)) registrations.set(register, register(id, handler));
+        const registration = registrations.get(register);
+        if (registration?.lifecycle === node.lifecycle) continue;
+        registration?.off();
+        registrations.set(register, { lifecycle: node.lifecycle, off: register(id, handler) });
       }
     };
-    const changed = (event: { id: NodeId }) => {
-      if (event.id === id) sync();
-    };
-    const stopRegistration = store.events.on('node.registered', (event) => {
-      if (event.id !== id) return;
-      for (const off of registrations.values()) off();
-      registrations.clear();
-      sync();
+    const affectsParent = ({ name, payload }: StoreChange) =>
+      (name === 'node.registered' || name === 'node.unregistered' || name === 'node.moved') &&
+      payload.id === id;
+    const stopChanges = watchStoreChanges(store, {
+      changed(change) {
+        if (affectsParent(change)) sync(false);
+      },
+      settled(change) {
+        if (affectsParent(change)) sync();
+      },
+      undone: () => sync(),
     });
     const stopHosts = subscribePlacementHosts(store, (parent) => {
       if (parent === parentId) sync();
     });
-    const events = (['node.unregistered', 'node.moved'] as const).map((event) =>
-      store.events.on(event, changed),
-    );
     sync();
     return () => {
       stopHosts();
-      stopRegistration();
-      for (const off of events) off();
-      for (const off of registrations.values()) off();
+      stopChanges();
+      for (const { off } of registrations.values()) off();
     };
   }, [store, id, contextParent, containerId, registerPlacementControl, enabled]);
 }

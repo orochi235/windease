@@ -959,3 +959,55 @@ it('keeps memoized siblings in their slots while reordering observed children', 
   registry.observe(b);
   expect(registry.snapshot().map(({ id }) => id)).toEqual([a, d, e, c, b]);
 });
+
+it('reports changes in which registered shells are drawn through a slot', async () => {
+  const changed = vi.fn();
+  const { result } = renderHook(() => useChildRegistry(changed));
+  const registry = result.current;
+  const host = document.createElement('div');
+  const shadow = host.attachShadow({ mode: 'open' });
+  const slot = shadow.appendChild(document.createElement('slot'));
+  slot.name = 'pane';
+  const shell = host.appendChild(document.createElement('div'));
+  shell.slot = 'pane';
+  const id = asNodeId('slotted');
+  const off = registry.bind(host);
+  try {
+    registry.report({ id, element: shell, order: undefined });
+    expect(registry.drawsHere(id)).toBe(true);
+    changed.mockClear();
+    await act(async () => {
+      shell.slot = 'missing';
+    });
+    expect(registry.drawsHere(id)).toBe(false);
+    expect(changed).toHaveBeenCalled();
+    await act(async () => {
+      shell.slot = 'pane';
+    });
+    expect(registry.drawsHere(id)).toBe(true);
+  } finally {
+    off();
+  }
+});
+
+it('notifies the host when a drawn child disconnects its registration', () => {
+  const changed = vi.fn();
+  const { result } = renderHook(() => useChildRegistry(changed));
+  const registry = result.current;
+  const host = document.createElement('div');
+  const off = registry.bind(host);
+  try {
+    const id = asNodeId('disconnected');
+    registry.report({
+      id,
+      order: undefined,
+      element: host.appendChild(document.createElement('div')),
+    });
+    changed.mockClear();
+    registry.forget(id);
+    expect(registry.drawsHere(id)).toBe(false);
+    expect(changed).toHaveBeenCalledOnce();
+  } finally {
+    off();
+  }
+});

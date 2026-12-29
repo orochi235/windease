@@ -69,8 +69,8 @@ export interface ChildRegistryAPI {
   forget(id: NodeId): void;
   bind(parent: Element): () => void;
   entry(id: NodeId): ChildEntry | undefined;
-  /** Whether a reported child is drawn in the host, rather than portaled out of it. One whose
-   *  shell is not known yet counts as drawn. */
+  /** Whether a reported child is drawn in the host's flat tree. One whose shell is not
+   *  known yet counts as drawn. */
   drawsHere(id: NodeId): boolean;
   snapshot(): readonly ChildEntry[];
   reset(): void;
@@ -190,8 +190,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     // of its own and the component reordering them is below the host: React renders none of our
     // components and moves no DOM. Give such panes an `order` prop.
     const portaled = new Set<NodeId>();
-    /** `portaled` as the host last heard of it, which outlives a rebinding. */
-    let drawnElsewhere = new Set<NodeId>();
+    /** The drawn children as the host last heard of them, across bindings. */
+    let drawn = new Set<NodeId>();
     /** The children that have reported in this commit, in order. */
     const pass = new Set<NodeId>();
     /** The order of the last commit to cover every child, until it is applied. */
@@ -224,7 +224,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       // The host may not render with them, so nothing else would read this.
       queueMicrotask(() => {
         flushing = false;
-        closePass();
+        if (pass.size > 0 && !closePass()) askForPass();
         applyDeclared();
       });
     };
@@ -287,7 +287,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           return;
         }
         entries.set(entry.id, entry);
-        observeRoots?.();
+        if (observeRoots) observeRoots();
+        else drawn.add(entry.id);
         recordReport(entry.id);
         onChange();
       },
@@ -295,9 +296,9 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         observed.delete(id);
         entries.delete(id);
         portaled.delete(id);
-        drawnElsewhere.delete(id);
         pass.delete(id);
-        observeRoots?.();
+        if (observeRoots) observeRoots();
+        else if (drawn.delete(id)) onChange();
       },
       bind(host) {
         parent = host;
@@ -334,7 +335,9 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           const containers = new Set<Node>();
           const hostRoot = host.getRootNode();
           portaled.clear();
+          const nextDrawn = new Set<NodeId>();
           for (const { id, element } of entries.values()) {
+            if (!element || flatTreeContains(host, element)) nextDrawn.add(id);
             if (!element) continue;
             if (!composedContains(host, element)) {
               portaled.add(id);
@@ -352,11 +355,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
               if (el.parentElement?.shadowRoot) roots.add(el.parentElement.shadowRoot);
             }
           }
-          if (
-            portaled.size !== drawnElsewhere.size ||
-            [...portaled].some((id) => !drawnElsewhere.has(id))
-          ) {
-            drawnElsewhere = new Set(portaled);
+          if (nextDrawn.size !== drawn.size || [...nextDrawn].some((id) => !drawn.has(id))) {
+            drawn = nextDrawn;
             onChange();
           }
           if (
@@ -407,7 +407,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         return entries.get(id);
       },
       drawsHere(id) {
-        return entries.has(id) && !drawnElsewhere.has(id);
+        return drawn.has(id);
       },
       snapshot() {
         const known = closePass();

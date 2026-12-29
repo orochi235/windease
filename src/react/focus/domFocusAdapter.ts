@@ -195,17 +195,43 @@ function renderableBranch(wrapper: Element, descendants: boolean): boolean {
   return true;
 }
 
+const rememberedModals = new WeakMap<HTMLElement, Element>();
+
+/** Resolve the modal even when it has no focused descendant. */
+export function nativeModalFor(root: HTMLElement, active = activeElementFor(root)): Element | null {
+  for (let node = active; node; node = composedParent(node)) {
+    if (!isNativeModal(node)) continue;
+    rememberedModals.set(root, node);
+    return node;
+  }
+  const remembered = rememberedModals.get(root);
+  if (remembered && isNativeModal(remembered)) return remembered;
+  rememberedModals.delete(root);
+  const selector = 'dialog:modal';
+  let modal: Element | null;
+  try {
+    modal = root.ownerDocument.querySelector(selector);
+    if (!modal) {
+      for (const shadow of openShadowAncestry(root)) {
+        modal = shadow.querySelector(selector);
+        if (modal) break;
+      }
+    }
+    modal ??= findInDomScope(root, selector);
+  } catch {
+    // Older DOM implementations do not support the native modal selector.
+    return null;
+  }
+  if (modal) rememberedModals.set(root, modal);
+  return modal;
+}
+
 export function visibleFocusWrapper(
   root: HTMLElement,
   id: NodeId,
   within?: Element,
+  modal = nativeModalFor(root),
 ): HTMLElement | null {
-  let modal: Element | null = null;
-  try {
-    modal = closestInComposedTree(activeElementFor(root), ':modal');
-  } catch {
-    // Older DOM implementations do not support the native modal selector.
-  }
   return focusWrapper(root, id, (wrapper) => {
     if (within && !composedContains(wrapper, within)) return false;
     if (!isVisibleFocusTarget(wrapper) || (modal && !composedContains(modal, wrapper)))
@@ -227,6 +253,24 @@ export function activeElementFor(root: HTMLElement): Element | null {
       : root.ownerDocument.activeElement;
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active;
+}
+
+// Standard HTML elements that can host an author shadow root. Autonomous
+// custom elements can also host one.
+const shadowHosts =
+  /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
+
+export function isOpaqueFocusHost(target: Element | null): boolean {
+  if (!target || target.shadowRoot || target.hasAttribute('data-node')) return false;
+  const { localName } = target;
+  return localName.includes('-') || shadowHosts.test(localName);
+}
+
+/** Whether the wrapping element delegated its focus into its open shadow tree. */
+export function delegatesFocusTo(wrapper: Element, target: Element | null): boolean {
+  const shadow = wrapper.shadowRoot;
+  const active = shadow?.delegatesFocus ? shadow.activeElement : null;
+  return active !== null && target !== null && composedContains(active, target);
 }
 
 /** Focus inside nonfocusable nested panes belongs to its focusable ancestor. */
@@ -271,23 +315,57 @@ export function createDomFocusAdapter({
       const previous = lastPresented;
       lastPresented = id;
       if (id === null) {
-        if (
-          active &&
-          'blur' in active &&
-          typeof active.blur === 'function' &&
-          focusOwner(
-            el,
-            active,
-            (candidate) =>
-              candidate === previous || candidate === caretOwner?.current || canFocus(candidate),
-          ) !== null
-        ) {
-          active.blur();
+        if (!active || !('blur' in active) || typeof active.blur !== 'function') return;
+        const owner = focusOwner(
+          el,
+          active,
+          (candidate) =>
+            candidate === previous || candidate === caretOwner?.current || canFocus(candidate),
+        );
+        if (owner === null) return;
+        active.blur();
+        if (activeElementFor(el) !== active) return;
+        // Focus may be retargeted to the host of an opaque editor. Move it to a
+        // visible surface we can blur while suppressing the resulting focusin.
+        const wrapper = wrapperOf(el, owner);
+        const prior = applying.current;
+        const priorTarget = applyingTarget?.current ?? null;
+        applying.current = true;
+        try {
+          if (wrapper && wrapper !== active) {
+            if (applyingTarget) applyingTarget.current = wrapper;
+            wrapper.focus({ preventScroll: true });
+            const focused = activeElementFor(el);
+            if (
+              focused !== active &&
+              focused &&
+              composedContains(wrapper, focused) &&
+              'blur' in focused &&
+              typeof focused.blur === 'function'
+            )
+              focused.blur();
+          }
+          if (activeElementFor(el) === active) {
+            if (applyingTarget) applyingTarget.current = el;
+            const tabIndex = el.getAttribute('tabindex');
+            el.tabIndex = -1;
+            try {
+              el.focus({ preventScroll: true });
+              if (activeElementFor(el) === el) el.blur();
+            } finally {
+              if (tabIndex === null) el.removeAttribute('tabindex');
+              else el.setAttribute('tabindex', tabIndex);
+            }
+          }
+        } finally {
+          applying.current = prior;
+          if (applyingTarget) applyingTarget.current = priorTarget;
         }
         return;
       }
       const wrapper = wrapperOf(el, id);
-      if (!wrapper || focusOwner(el, active, canFocus) === id) return;
+      if (!wrapper || delegatesFocusTo(wrapper, active) || focusOwner(el, active, canFocus) === id)
+        return;
       const prior = applying.current;
       const priorTarget = applyingTarget?.current ?? null;
       applying.current = true;

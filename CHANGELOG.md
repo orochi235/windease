@@ -89,6 +89,39 @@ section below.
 - The Photoshop and FancyZones top-window readouts count floating windows and clear when none remain.
 - Dropping a Start screen tile beyond the last column appends it to the order.
 - Pack usage reflects the displayed reorder preview. Fixed atlases report fill against the whole bin.
+- Dropping a Panel’s container prop relinquishes an empty, unlocked capability it adopted from the store.
+
+- Releasing Meta on non-Apple platforms lets a held arrow finish its resize on its own keyup.
+
+- F6 keeps the selection in a closed-shadow modal when the browser blocks focus outside it.
+
+- A still-open modal keeps the pane tab stop inside it after its editor blurs.
+
+- Clearing model focus releases the caret inside a closed shadow editor.
+
+- A pane wrapper that delegates focus into its shadow tree keeps the model selection that requested its focus.
+
+- Keyboard hides report restored sizes for panes held by earlier resize steps.
+
+- Repeated keyboard resize proposals declined by a placement owner reuse their history entries.
+
+- A flow preset preserves authored CSS order when a pane moved there in the store is still rendered by JSX elsewhere.
+
+- Keyboard moves announce the position accepted by a placement owner or written by a floating strategy, without attributing later app moves to a clamped key.
+
+- Container geometry and handles now follow panes that disconnect or lose their shadow slot.
+
+- Moving a floating pane no longer emits a resize completion event.
+
+- A Panel’s placement control follows moves immediately within a store transaction.
+
+- A mounted focus root restores its caret when reattached if focus stayed with the layout.
+
+- Replacing the store and remounting its panes keeps focus outside when the previous pane loses its caret.
+
+- Pointer resize reports follow the hide outcome, including when a hide removes the handle or rolls back.
+
+- Reordering panes in separate portals updates their layout order when any pane reports the change.
 
 - Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
 
