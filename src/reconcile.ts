@@ -1,6 +1,7 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
 import { CONTAINER_CONFIG_KEYS } from './container-config.js';
 import { effectiveStack } from './focus/arrangement.js';
+import { containerStrategy } from './focus/strategy-visibility.js';
 import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
 import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
@@ -157,11 +158,17 @@ export function reconcileContainerConfig(
     trace('layout', `config reconcile skipped for ${id}: locked (arrange)`);
     return prev;
   }
-  const current = store.truth.getNode(id)?.container?.config;
+  const node = store.truth.getNode(id);
+  const current = node?.container?.config;
   const update =
     isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
-      : reconcileOptions(next, prev, current, innerOptions);
+      : reconcileOptions(
+          next,
+          prev,
+          current,
+          innerOptions ?? (node && reconciliationOptionsFor(containerStrategy(store, node))),
+        );
   const opts: ConfigWriteOptions = {
     [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
   };

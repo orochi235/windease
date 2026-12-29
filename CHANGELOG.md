@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Infer wrapper option scope when reconciling container configs.
+
 - Workspace sidebars share room across every row they serve, meeting center ceilings together wherever the floors leave enough room.
 
 - Hiding a workspace root restores sizes the gesture wrote to siblings that joined while the seam was held.

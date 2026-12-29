@@ -382,6 +382,20 @@ describe('reconcile decisions, with no binding present', () => {
 });
 
 describe('strategy options written between declarative changes', () => {
+  it.each(['page', 'desktop', 'unknown'])('infers the option scope for %s', (kind) => {
+    const store = new Store({
+      strategies: { page: pageStrategy(gridStrategy), desktop: desktopStrategy(gridStrategy) },
+    });
+    const previous = { inner: { resizable: true } };
+    const tracks = { cols: [130, 70] };
+    store.registerNode(createNode({ id: Z, container: { strategyId: kind, config: previous } }));
+    store.updateContainerConfig(Z, { inner: { ...previous.inner, tracks } });
+    reconcileContainerConfig(store, Z, {}, previous);
+    expect(store.truth.getNode(Z)?.container?.config).toEqual(
+      kind === 'page' ? { inner: { tracks } } : { tracks },
+    );
+  });
+
   it('ignores dormant flat tracks while reconciling an already nested live config', () => {
     const store = build();
     const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
