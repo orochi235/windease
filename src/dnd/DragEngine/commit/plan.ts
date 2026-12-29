@@ -165,15 +165,26 @@ export function planDrop(
   const controlled = Boolean(
     world.orderControls.get(targetId) || (source !== undefined && world.orderControls.get(source)),
   );
+  return insertPlan(world, draggingId, targetId, index, controlled, { clearCell: true });
+}
+
+/** Build the insert shared by pointer and keyboard moves into an existing container. */
+export function insertPlan(
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'>,
+  draggingId: NodeId,
+  targetId: NodeId,
+  index: number | undefined,
+  controlled: boolean,
+  options: Pick<Extract<DropPlan, { kind: 'insert' }>, 'clearCell' | 'select'>,
+): DropPlan | undefined {
   const dock = dockingFromFor(world, draggingId, targetId);
-  // A controlled parent's host commits by re-rendering, and cannot dock.
   if (controlled && dock) return undefined;
   return {
     kind: 'insert',
     draggingId,
     targetId,
     index,
-    clearCell: true,
+    ...options,
     ...(dock ? { dock } : {}),
   };
 }

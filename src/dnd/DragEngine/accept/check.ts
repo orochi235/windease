@@ -12,7 +12,7 @@ import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits, acceptsMax } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
-import type { DropPlan } from '../commit/plan.js';
+import { type DropPlan, insertPlan } from '../commit/plan.js';
 import { dropStrategyAt, isWithin } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, promotedMeasurement, targetOpen } from './site.js';
@@ -242,20 +242,26 @@ export function settledPlace(
 
 /** The insert a keyboard move of `source` to `index` in `parent` makes. A pane carrying focus
  *  is selected in the stack it joins, so focus stays on a pane that shows. */
-export function movePlan(store: Store, source: NodeId, parent: NodeId, index: number): DropPlan {
+export function movePlan(
+  world: MoveWorld,
+  source: NodeId,
+  parent: NodeId,
+  index: number,
+): DropPlan | undefined {
+  const { store } = world;
   const { focusedId } = store.truth;
-  const withinParent = store.truth.getNode(source)?.membership?.parentId === parent;
-  return {
-    kind: 'insert',
-    draggingId: source,
-    targetId: parent,
-    index,
+  const from = store.truth.getNode(source)?.membership?.parentId;
+  const withinParent = from === parent;
+  const controlled = Boolean(
+    world.orderControlFor(parent) || (from !== undefined && world.orderControlFor(from)),
+  );
+  return insertPlan({ ...world, newStackConfig: undefined }, source, parent, index, controlled, {
     clearCell: withinParent,
     select:
       !withinParent &&
       focusedId !== null &&
       (focusedId === source || isWithin({ store }, focusedId, source)),
-  };
+  });
 }
 
 /**
@@ -276,7 +282,7 @@ export function checkReparentPolicy(
   const outcome = runTrial(store, () =>
     applyDrop(
       { ...world, newStackConfig: undefined },
-      movePlan(store, source, parent, at),
+      () => movePlan(world, source, parent, at),
       reparentChecks(world, source, parent, acceptPolicyFor),
     ),
   );

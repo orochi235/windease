@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Moving a floating pane into tear-enabled tabs by keyboard docks it, restores its preferred size, and selects it if it holds focus.
+
 - Keyboard move plans report the settled parent and slot, and refuse stale destinations and reorders that would leave the pane in place.
 
 - Strategy registries require a visible seed when any hook needs concrete state.

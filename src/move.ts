@@ -312,7 +312,7 @@ export function applyMove(
     const checks = reparentChecks(world, plan.id, requestedParent, acceptPolicyFor);
     return applyDrop(
       { ...world, newStackConfig: undefined },
-      movePlan(store, plan.id, requestedParent, anchor),
+      () => movePlan(world, plan.id, requestedParent, anchor),
       {
         admits: (drop) => {
           if (verifySettlement) {
