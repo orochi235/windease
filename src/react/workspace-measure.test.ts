@@ -34,3 +34,25 @@ it('clips at the padding edge on the side a quarter turn draws the border', () =
   expect(clip.w).toBeCloseTo(100);
   expect(clip.h).toBeCloseTo(240);
 });
+
+it('keeps a shared quarter turn out of the resize scale and reflected clip', () => {
+  const workspace = box(
+    document.body,
+    'width: 600px; height: 400px; rotate: 90deg',
+    new DOMRect(0, 0, 400, 600),
+    { offsetWidth: 600, offsetHeight: 400, clientWidth: 600, clientHeight: 400 },
+  );
+  const frame = box(
+    workspace,
+    'box-sizing: border-box; width: 300px; height: 400px; border-left: 60px solid; scale: -1 1; overflow: hidden',
+    new DOMRect(0, 0, 400, 300),
+    { offsetWidth: 300, offsetHeight: 400, clientLeft: 60, clientWidth: 240, clientHeight: 400 },
+  );
+  const root = box(frame, 'width: 200px; height: 400px', new DOMRect(0, 0, 400, 200));
+  const id = asNodeId('root');
+  const measured = measure(workspace, new Map([[id, root]])).get(id)!;
+  expect(measured.scaleX).toBe(1);
+  expect(measured.scaleY).toBe(1);
+  expect(measured.clip.x).toBeCloseTo(0);
+  expect(measured.clip.w).toBeCloseTo(240);
+});

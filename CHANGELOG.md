@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Workspace seams use the correct clip edge and resize scale when a workspace shares a rotation with its roots or frames.
+
 - Pending keyboard reveals and zoom footprints respond to selector changes across their observed trees,
   including slot reassignment and stylesheet titles. Reveal also retries when a CSS effect ends.
 
