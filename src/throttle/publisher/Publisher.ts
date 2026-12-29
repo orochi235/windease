@@ -59,28 +59,40 @@ export class Publisher {
     return pendingOf(this.state, id);
   }
 
-  /** @internal Include deletion episodes that no longer have truth records. */
-  pendingEntries(): [NodeId, PendingPublish][] {
+  /** @internal Snapshot the withheld publications in the order they will be considered. */
+  snapshotWithheld() {
+    const { passthrough, dirty, scheduled, notifyAt, globalsDirty, focusEpisode } = this.state;
     const pending: [NodeId, PendingPublish][] = [];
-    for (const id of this.state.dirty?.keys() ?? []) {
-      const episode = this.getPending(id);
-      if (episode) pending.push([id, episode]);
-    }
-    return pending;
-  }
-
-  /** @internal What decides when the next flush runs, or undefined for a store that never withholds. */
-  pendingSchedule() {
-    const { passthrough, scheduled, notifyAt, globalsDirty } = this.state;
-    if (passthrough) return undefined;
+    const entries = [...(dirty?.values() ?? [])].map(({ group, ...entry }) => {
+      const episode = this.getPending(entry.id);
+      if (episode) pending.push([entry.id, episode]);
+      const members =
+        group &&
+        [...group]
+          .filter((member) => dirty?.get(member.id) === member)
+          .map(({ id }) => id)
+          .sort();
+      return { ...entry, unfocused: { ...entry.unfocused }, group: members };
+    });
     return {
-      scheduled: scheduled && {
-        kind: scheduled.kind,
-        at: scheduled.at,
-        hasTimer: scheduled.timer !== undefined,
-      },
-      notifyAt,
-      globalsDirty,
+      pending,
+      withheld: passthrough
+        ? undefined
+        : {
+            entries,
+            focusEpisode: focusEpisode && { ...focusEpisode },
+          },
+      schedule: passthrough
+        ? undefined
+        : {
+            scheduled: scheduled && {
+              kind: scheduled.kind,
+              at: scheduled.at,
+              hasTimer: scheduled.timer !== undefined,
+            },
+            notifyAt,
+            globalsDirty,
+          },
     };
   }
 

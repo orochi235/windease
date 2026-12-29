@@ -220,6 +220,25 @@ describe('captureStoreState', () => {
     });
   });
 
+  it('distinguishes a structural publication group from independent episodes with equal gates', () => {
+    const store = build(
+      new Store({
+        clock: new FakeClock(),
+        throttle: { notifyMs: 100, stagger: { batch: 1, ms: 10 } },
+      }),
+    );
+    store.flushNow();
+    store.setMeta(A, { title: 'first' });
+    store.setMeta(B, { title: 'second' });
+    const before = captureStoreState(store);
+    expect(before.published.pending.map(([id]) => id)).toEqual([A, B]);
+    coreOf(store).publisher.joinStructuralChanges([A, B]);
+    const after = captureStoreState(store);
+    expect(after.published.pending).toEqual(before.published.pending);
+    expect(after.published.schedule).toEqual(before.published.schedule);
+    expect(after).not.toEqual(before);
+  });
+
   it('distinguishes a canceled flush from a scheduled one with the same nodes pending', () => {
     const clock = new FakeClock();
     const store = build(new Store({ clock, throttle: { notifyMs: 100 } }));
