@@ -890,3 +890,13 @@ it('keeps the natural size used by the last draw when a caller updates its measu
   size.w = 120;
   expect(notedNaturalSizes(store, id('z'))?.get(id('search'))).toEqual({ w: 40, h: 40 });
 });
+
+it('keeps the headless natural size when a detached host measures a pane', () => {
+  const { store } = drawMeasuredContent();
+  const detached = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]), {
+    detached: true,
+  });
+  detached.setNaturalSize(id('search'), { w: 120, h: 40 });
+  expect(notedNaturalSizes(store, id('z'))?.get(id('search'))).toEqual({ w: 40, h: 40 });
+  detached.destroy();
+});

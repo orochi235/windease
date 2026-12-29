@@ -1,5 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
-import { nestedHostChanged } from '../focus/strategy-visibility.js';
+import { dropNotedNaturalSizes, nestedHostChanged } from '../focus/strategy-visibility.js';
 import { sameCell } from '../layout/same-cell.js';
 import {
   layoutRow,
@@ -23,6 +23,14 @@ import {
   republish,
 } from './state.js';
 
+function naturalChanged(s: HostState, key: string): void {
+  inputsChanged(s);
+  if (s.destroyed) return;
+  dropNotedNaturalSizes(s.store, s.parentId);
+  notifyNaturalSizeChange(s.store, s.parentId, key);
+  nestedHostChanged(s.store, s.parentId);
+}
+
 export function writeNatural(
   s: HostState,
   key: string,
@@ -32,17 +40,13 @@ export function writeNatural(
   if (size === null) {
     if (!prev) return;
     s.natural.delete(key);
-    inputsChanged(s);
-    notifyNaturalSizeChange(s.store, s.parentId, key);
-    nestedHostChanged(s.store, s.parentId);
+    naturalChanged(s, key);
     return;
   }
   if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
   s.natural.set(key, { w: size.w, h: size.h });
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
-  inputsChanged(s);
-  notifyNaturalSizeChange(s.store, s.parentId, key);
-  nestedHostChanged(s.store, s.parentId);
+  naturalChanged(s, key);
 }
 
 export function forgetNatural(s: HostState, key: string): void {
