@@ -398,6 +398,25 @@ describe('canceling a resize drag', () => {
     expect(heard).toEqual([]);
   });
 
+  it('announces the floating position written by a key and ignores a later app move', async () => {
+    const { container, store } = mount('floating', { snapThreshold: 0 }, [
+      ['a', { floating: true }, { hints: { preferredSize: { w: 100, h: 80 } } }],
+    ]);
+    const handle = container.querySelector<HTMLElement>('[data-affordance-hit="floating:drag:a"]')!;
+    const place = (x: number) => act(async () => {
+      const state = store.truth.getContainerState(Z) as { inner: unknown };
+      store.setContainerState(Z, { ...state, at: { a: { x, y: 40, anchor: null } } });
+    });
+    const said = () => handle.nextElementSibling?.textContent;
+    await place(0);
+    await act(async () => fireEvent.keyDown(handle, { key: 'ArrowLeft' }));
+    expect(said()).toBe('');
+    await place(100);
+    expect(said()).toBe('');
+    await act(async () => fireEvent.keyDown(handle, { key: 'ArrowRight' }));
+    expect(said()).toMatch(/ at 108, 40$/);
+  });
+
   it.each([
     ['grid', (config: object) => config],
     ['floating', (inner: object) => ({ inner })],

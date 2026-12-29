@@ -10,9 +10,9 @@ import { affectsResizeLocked } from '../container-host/placement.js';
 import {
   createDragLog,
   type DragLog,
+  dragMoveStands,
   dragPanes,
   dragResized,
-  dragWrites,
   mergeDragLog,
   startOver,
   undoDrag,
@@ -146,16 +146,6 @@ interface KeyMove {
   stands: (store: Store) => boolean;
   /** What to announce, once the move is drawn. */
   message?: string;
-}
-
-function writeStands(log: DragLog, id: NodeId): KeyMove['stands'] {
-  const written = [...(log[dragPanes].get(id)?.placement ?? [])].map(
-    ([key, { to }]) => [key, to] as const,
-  );
-  return (store) => {
-    const placement = store.truth.getNode(id)?.membership?.placement;
-    return written.every(([key, to]) => samePlacementValue(placement?.[key], to));
-  };
 }
 
 function sameSize(a: SeamCapture, b: SeamCapture, id: NodeId): boolean {
@@ -311,8 +301,6 @@ export function AffordanceHandle({
   const unreported = useRef<ResizeReport | null>(null);
   // What this keyboard gesture has reported, since a hiding bury then puts those sizes back.
   const reportedKeys = useRef<ResizeReport | null>(null);
-  // The log of the last step, when it wrote anything.
-  const stepLog = useRef<DragLog | null>(null);
   // A listener can end the gesture while a step lands. That step is logged once it has, so the
   // report waits for it.
   const landing = useRef<'no' | 'landing' | 'report due'>('no');
@@ -367,7 +355,12 @@ export function AffordanceHandle({
   }, [store, affordance]);
   const resizes = affordance.bounds !== undefined || affordance.kind.startsWith('resize-');
   const dispatch = useCallback(
-    (event: LayoutEvent, delta = 0, permits?: (live: Affordance | undefined) => boolean) => {
+    (
+      event: LayoutEvent,
+      delta = 0,
+      permits?: (live: Affordance | undefined) => boolean,
+      step?: DragLog,
+    ) => {
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
       stepWrites.clear();
@@ -381,18 +374,16 @@ export function AffordanceHandle({
       };
       unreported.current = report;
       const held = captured.current?.held;
-      const writes = report.log[dragWrites];
-      stepLog.current = null;
       const nested = landing.current !== 'no';
       if (!nested) landing.current = 'landing';
       let strategyChanged = false;
       try {
         strategyChanged =
-          dispatchAffordance(event, stepWrites, held, permits, undefined, report.log) === true;
+          dispatchAffordance(event, stepWrites, held, permits, undefined, step ?? report.log) === true;
         if (strategyChanged && resizes) report.strategyChanged = true;
         for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
-        if (report.log[dragWrites] !== writes) stepLog.current = report.log;
       } finally {
+        if (step) mergeDragLog(report.log, step);
         if (!nested) {
           const due = (landing.current as string) === 'report due';
           landing.current = 'no';
@@ -505,7 +496,7 @@ export function AffordanceHandle({
   }, [ensureBegun, store, affordance, parentId, registry, capture]);
   /** Dispatch one key's step. Answers whether the live handle accepted it. */
   const stepKeyboard = useCallback(
-    (event: LayoutEvent, delta = 0) => {
+    (event: LayoutEvent, delta = 0, step?: DragLog) => {
       beginKeyboardPress();
       const sizes = captured.current;
       const was = sizes && captureSeam(store, affordance);
@@ -517,7 +508,7 @@ export function AffordanceHandle({
           accepted = Boolean(live && press && samePress(press, store, live, parentId, registry));
           if (!accepted) endGesture(false, 'resize participants changed');
           return accepted;
-        });
+        }, step);
       } catch (error) {
         endGesture(false, 'resize dispatch failed');
         throw error;
@@ -878,10 +869,10 @@ export function AffordanceHandle({
         if ((dx === 0 || !travel.x) && (dy === 0 || !travel.y)) return;
         e.preventDefault();
         stepKeys.current.add(keyOf(e));
-        if (stepKeyboard({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } })) {
-          const log = stepLog.current;
-          if (log && movedId !== undefined)
-            setMoved({ x: atX, y: atY, stands: writeStands(log, movedId) });
+        const log = movedId === undefined ? undefined : createDragLog();
+        if (stepKeyboard({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } }, 0, log) &&
+          log && movedId !== undefined) {
+          setMoved({ x: atX, y: atY, stands: dragMoveStands(log, movedId, parentId) });
         }
         return;
       }
@@ -935,6 +926,7 @@ export function AffordanceHandle({
       atX,
       atY,
       movedId,
+      parentId,
       keyStep,
       advanceBury,
       endGesture,

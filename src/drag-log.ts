@@ -133,6 +133,29 @@ function handedAt(handoffs: readonly Handoff[], key: string, current: unknown): 
   );
 }
 
+/** Capture which writes can still explain the drawn position of a pane after a key. */
+export function dragMoveStands(
+  log: DragLog,
+  id: NodeId,
+  parentId: NodeId | undefined,
+): (store: Store) => boolean {
+  const state = log[dragState];
+  const pane = log[dragPanes].get(id);
+  const placements = [...(pane?.placement ?? [])];
+  return (store) => {
+    if (!state && placements.length === 0) return false;
+    const node = store.truth.getNode(id);
+    if (!node || node.membership?.parentId !== parentId) return false;
+    if (state && (parentId === undefined ||
+      !Object.is(store.truth.getNode(parentId)?.container?.state, state.to))) return false;
+    if (pane && node.lifecycle !== pane.lifecycle) return false;
+    return placements.every(([key, { to, handoffs }]) => {
+      const current = node.membership?.placement[key];
+      return handoffs ? handedAt(handoffs, key, current) >= 0 : samePlacementValue(current, to);
+    });
+  };
+}
+
 /**
  * What to put back over `current`: everything the drag wrote returns to what it was, and
  * everything else in it stays. The one rule for whose a value is, for a step that starts from

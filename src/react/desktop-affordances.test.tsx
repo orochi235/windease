@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, desktopStrategy, Store } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { AffordanceLayer } from './affordances.js';
-import { type ChromeMap, Container } from './index.js';
+import { type ChromeMap, Container, Panel, Zone } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -713,6 +713,35 @@ describe('desktop affordances in <Container>', () => {
     fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowRight' });
     expect(hit('desktop:drag:b').nextElementSibling?.textContent).toBe('b at 28, 0');
     expect(hit('desktop:drag:a').nextElementSibling?.textContent).toBe('');
+  });
+
+  it('announces the position accepted by a controlled desktop pane', () => {
+    const store = new Store();
+    function Desktop() {
+      const [x, setX] = useState(100);
+      return (
+        <Zone strategyId="desktop" config={{ drag: true }} viewport={{ w: 200, h: 100 }} affordances>
+          <Panel
+            id={asNodeId('a')}
+            title="Window"
+            placement={{ x, y: 0 }}
+            hints={{ preferredSize: { w: 50, h: 50 } }}
+            onPlacementChange={(next) => setX(Math.round(Number(next.x) / 10) * 10)}
+          />
+        </Zone>
+      );
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Desktop />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const handle = container.querySelector('[data-affordance-hit="desktop:drag:a"]')!;
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    expect(placementOf(store, 'a').x).toBe(110);
+    expect(handle.nextElementSibling?.textContent).toBe('Window at 110, 0');
   });
 
   it('says nothing when the app moves a window after a key moved it, or a clamped one could not', async () => {
