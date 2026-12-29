@@ -110,6 +110,9 @@ class Footprint {
   private readonly styles: ReturnType<typeof watchComputedStyle>;
   private readonly children: MutationObserver | undefined;
   private parent: Element | null = null;
+  private item = false;
+  private topologyDirty = true;
+  private readonly observedBoxes = new Set<Element>();
   private settled = '';
   private transitionsDirty = true;
   private heldTransitions = false;
@@ -128,11 +131,12 @@ class Footprint {
     this.children =
       win.MutationObserver &&
       new win.MutationObserver(() => {
-        this.parent = null;
+        this.topologyDirty = true;
         this.remeasure();
       });
     this.styles = watchComputedStyle(el, () => {
       this.transitionsDirty = true;
+      this.topologyDirty = true;
       this.remeasure();
     });
     el.addEventListener('transitionend', this.transitioned);
@@ -274,16 +278,41 @@ class Footprint {
   }
 
   private watch(parent: Element | null, item: boolean): void {
-    if (parent === this.parent) return;
+    if (parent === this.parent && item === this.item && !this.topologyDirty) return;
     this.parent = parent;
-    this.sizes?.disconnect();
+    this.item = item;
+    this.topologyDirty = false;
     this.children?.disconnect();
-    this.sizes?.observe(this.el, { box: 'border-box' });
-    if (!parent) return;
-    this.sizes?.observe(parent);
-    this.children?.observe(parent, { childList: true });
-    // An item's share of the line depends on its siblings.
-    if (item) for (const child of parent.children) this.sizes?.observe(child);
+    const boxes = new Set<Element>().add(this.el);
+    const childrenOf = (element: Element) => {
+      const tree = element.shadowRoot ?? element;
+      this.children?.observe(tree, { childList: true });
+      if (element.localName === 'slot' && 'assignedElements' in element) {
+        const assigned = (element as HTMLSlotElement).assignedElements({ flatten: true });
+        if (assigned.length > 0) return assigned;
+      }
+      return tree.children;
+    };
+    const add = (element: Element) => {
+      if (element === this.el) return;
+      if (this.css(element).display === 'contents') {
+        for (const child of childrenOf(element)) add(child);
+      } else boxes.add(element);
+    };
+    if (parent) {
+      boxes.add(parent);
+      if (item) for (const child of childrenOf(parent)) add(child);
+    }
+    for (const box of this.observedBoxes) {
+      if (boxes.has(box)) continue;
+      this.sizes?.unobserve(box);
+      this.observedBoxes.delete(box);
+    }
+    for (const box of boxes) {
+      if (this.observedBoxes.has(box)) continue;
+      this.sizes?.observe(box, { box: 'border-box' });
+      this.observedBoxes.add(box);
+    }
   }
 
   release(): void {
