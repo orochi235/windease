@@ -24,7 +24,8 @@ const FOOTPRINT_PROPERTIES = [
   'flex-shrink',
   'flex-basis',
 ];
-const FOOTPRINT_TRANSITION = /^(?:all|margin(?:-.+)?|flex(?:-(?:grow|shrink|basis))?|width|height|inline-size|block-size)$/;
+const FOOTPRINT_TRANSITION =
+  /^(?:all|margin(?:-.+)?|flex(?:-(?:grow|shrink|basis))?|width|height|inline-size|block-size)$/;
 const HELD_PROPERTIES = FOOTPRINT_PROPERTIES.join(', ');
 
 /**
