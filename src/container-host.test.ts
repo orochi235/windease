@@ -1280,8 +1280,8 @@ it('refreshes headless child limits after successful draws and rollbacks', () =>
     }),
     1,
   );
-  store.setHints(pane, { minSize: { w: 80 } });
-  store.setHints(other, { minSize: { w: 40 } });
+  store.setHints(pane, { minSize: { w: 80, h: 0 } });
+  store.setHints(other, { minSize: { w: 40, h: 0 } });
   const draw = (selected: typeof pane) =>
     runStrategyForContainer(
       store,

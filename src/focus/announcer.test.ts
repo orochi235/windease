@@ -1486,7 +1486,7 @@ it.each([undefined, null, 'no geometry'])(
         ? undefined
         : {
             rectOf: (node) => (node === drawer ? { ...BOX, w: 0, collapsed: true } : BOX),
-            ...(activeDrag === undefined ? {} : { activeDrag: () => activeDrag }),
+            ...(activeDrag === null ? { activeDrag: () => null } : {}),
           },
     );
     const total = activeDrag === null ? 2 : 3;
@@ -1537,6 +1537,7 @@ it.each([
   ['stack', stackStrategy, {}, 'reorder'],
   ['stack replaced in the transaction', stackStrategy, {}, 'redraw'],
   ['stack replaced by an earlier listener', stackStrategy, {}, 'listener'],
+  ['stack replaced twice', stackStrategy, {}, 'twice'],
   ['viewport-bound grid', gridStrategy, { cell: { w: 80 }, maxRows: 1 }, 'move'],
 ] as const)(
   'compares against the %s last drawn headless under an app id',
@@ -1559,15 +1560,21 @@ it.each([
     expect([...placements.keys()]).toEqual(['editor']);
     await Promise.resolve();
     const adapter = spyAdapter();
-    const redraw = () => runStrategyForContainer(store, source, { w: 500, h: 100 }, stripStrategy);
+    const redraw = () =>
+      runStrategyForContainer(store, source, { w: 500, h: 100 }, stripStrategy, undefined);
     if (how === 'listener') store.events.on('container.strategyChanged', redraw);
     bindAnnouncer(store, adapter);
     store.transact(() => {
       if (how === 'move') store.moveNode(id('editor'), id('other'));
-      store.setStrategy(source, 'strip');
-      if (how === 'redraw' || how === 'listener')
+      if (how === 'twice') {
+        store.setStrategy(source, 'intermediate');
         store.updateContainerConfig(source, { fill: true });
-      if (how === 'redraw') redraw();
+        redraw();
+      }
+      store.setStrategy(source, 'strip');
+      if (how === 'redraw' || how === 'listener' || how === 'twice')
+        store.updateContainerConfig(source, { fill: true });
+      if (how === 'redraw' || how === 'twice') redraw();
       if (how === 'move') store.moveNode(id('editor'), source, 0);
       else store.reorderInParent(id('logs'), 1);
     });
@@ -1580,9 +1587,14 @@ it.each([
   },
 );
 
-it.each([false, true])(
-  'ignores departing peers in a reorder comparison (measured: %s)',
-  (measured) => {
+it.each([
+  [false, 0],
+  [true, 0],
+  [false, 2],
+  [true, 2],
+] as const)(
+  'ignores the departing peer in a reorder comparison (measured: %s, slot: %i)',
+  (measured, slot) => {
     const s = row('z', ['a', 'editor', 'b']);
     row('target', [], s);
     const adapter = spyAdapter();
@@ -1593,10 +1605,10 @@ it.each([false, true])(
     );
     s.focusNode(id('editor'));
     s.transact(() => {
-      s.reorderInParent(id('editor'), 0);
+      s.reorderInParent(id('editor'), slot);
       s.moveNode(id('a'), id('target'));
     });
-    expect(adapter.spoken).toEqual([]);
+    expect(adapter.spoken).toEqual(slot === 0 ? [] : [expect.stringContaining('position 2 of 2')]);
   },
 );
 
@@ -1617,7 +1629,7 @@ it('counts an undrawn arrival that happened before focus was set', async () => {
   s.setMeta(id('editor'), { title: 'Editor' });
   s.setMeta(id('target'), { title: 'Target' });
   s.updateContainerConfig(id('target'), { fill: true });
-  runStrategyForContainer(s, id('target'), { w: 400, h: 100 }, stripStrategy);
+  runStrategyForContainer(s, id('target'), { w: 400, h: 100 }, stripStrategy, undefined);
   const adapter = spyAdapter();
   bindAnnouncer(s, adapter, {
     rectOf: () => null,
@@ -1647,20 +1659,36 @@ it('does not count undrawn arrivals when only geometry knows their placement', (
   expect(adapter.spoken).toEqual([expect.stringContaining('position 2 of 2')]);
 });
 
-it('does not announce a reorder for a replacement pane', () => {
-  const s = row('z', ['editor', 'a', 'b']);
-  const adapter = spyAdapter();
-  bindAnnouncer(s, adapter);
-  s.focusNode(id('editor'));
-  s.transact(() => {
-    s.reorderInParent(id('editor'), 2);
-    s.unregisterNode(id('editor'));
-    s.registerNode(createNode({ id: id('editor'), kind: 'panel', parentId: id('z'), focus: true }));
-    s.showNode(id('editor'));
+it.each(['transaction', 'listener'] as const)(
+  'does not announce a reorder for a replacement from a %s',
+  (when) => {
+    const s = row('z', ['editor', 'a', 'b']);
+    const replace = () => {
+      s.unregisterNode(id('editor'));
+      s.registerNode(
+        createNode({ id: id('editor'), kind: 'panel', parentId: id('z'), focus: true }),
+      );
+      s.showNode(id('editor'));
+      s.focusNode(id('editor'));
+    };
+    if (when === 'listener') {
+      const off = s.events.on('node.reordered', () => {
+        off();
+        replace();
+      });
+    }
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter);
     s.focusNode(id('editor'));
-  });
-  expect(adapter.spoken.filter((text) => text.includes('moved'))).toEqual([]);
-});
+    if (when === 'transaction') {
+      s.transact(() => {
+        s.reorderInParent(id('editor'), 2);
+        replace();
+      });
+    } else s.reorderInParent(id('editor'), 2);
+    expect(adapter.spoken.filter((text) => text.includes('moved'))).toEqual([]);
+  },
+);
 
 it('announces a round trip from the order before the first reorder', async () => {
   const s = row('z', ['editor', 'a']);
@@ -1701,7 +1729,13 @@ it.each(['reorder', 'hide', 'move and hide'] as const)(
     store.updateContainerConfig(target, { fill: true, maxItems: 2 });
     store.setMeta(target, { title: 'Target' });
     store.setMeta(id('editor'), { title: 'Editor' });
-    const draw = runStrategyForContainer(store, target, { w: 400, h: 100 }, stripStrategy);
+    const draw = runStrategyForContainer(
+      store,
+      target,
+      { w: 400, h: 100 },
+      stripStrategy,
+      undefined,
+    );
     expect([...draw.placements.keys()]).toEqual(['a', 'b']);
     const adapter = spyAdapter();
     bindAnnouncer(store, adapter, {
@@ -1775,7 +1809,7 @@ it('counts a branch opened by showing a resident child during a move', async () 
   store.registerNode(createNode({ id: resident, parentId: drawer }));
   store.setMeta(target, { title: 'Target' });
   store.setMeta(id('editor'), { title: 'Editor' });
-  const draw = runStrategyForContainer(store, target, { w: 400, h: 100 }, stripStrategy);
+  const draw = runStrategyForContainer(store, target, { w: 400, h: 100 }, stripStrategy, undefined);
   expect(draw.placements.get(drawer)?.collapsed).toBe(true);
   const adapter = spyAdapter();
   bindAnnouncer(store, adapter, { rectOf: (node) => draw.placements.get(node) ?? null });

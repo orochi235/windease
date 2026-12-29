@@ -292,7 +292,7 @@ it('honors strategy navigation to a pane the layout places before geometry arriv
   store.updateContainerConfig(id('z'), { fill: true });
   const strategy = { ...stripStrategy, navigate: () => 'b' };
   const strategies = new Map([['custom', strategy as LayoutStrategy]]);
-  runStrategyForContainer(store, id('z'), { w: 400, h: 100 }, strategy);
+  runStrategyForContainer(store, id('z'), { w: 400, h: 100 }, strategy, undefined);
   const input = { store, from: id('a'), intent: 'right', strategies } as const;
   const partial: GeometrySource = {
     rectOf: (child) => (child === id('b') ? null : geometry.rectOf(child)),
