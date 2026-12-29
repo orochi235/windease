@@ -3373,12 +3373,14 @@ describe('warp inverts the motion of an affordance', () => {
 
   it.each([
     'column gap',
+    'shared columns',
     'centered rows',
     'end aligned rows',
     'tilted row gap',
     'paged rows',
   ] as const)('keeps a warped grid divider under its cursor for %s', (variant) => {
-    const column = variant === 'column gap';
+    const shared = variant === 'shared columns';
+    const column = variant === 'column gap' || shared;
     const tilted = variant === 'tilted row gap';
     const paged = variant === 'paged rows';
     const axis = column ? 'x' : 'y';
@@ -3397,10 +3399,10 @@ describe('warp inverts the motion of an affordance', () => {
     const grid = {
       cols: variant === 'tilted row gap' ? 1 : 2,
       resizable: true,
-      gap: column || tilted ? 80 : 0,
+      gap: variant === 'column gap' || tilted ? 80 : 0,
       align: variant === 'end aligned rows' ? 'end' : column || tilted ? 'start' : 'center',
       tracks: {
-        cols: column ? [100, 100] : tilted ? [100] : [100, 100],
+        cols: shared ? [{ share: 0.5 }, { share: 0.5 }] : tilted ? [100] : [100, 100],
         rows: column ? [100] : [100, 100],
       },
     };
@@ -3416,7 +3418,8 @@ describe('warp inverts the motion of an affordance', () => {
     );
     const extent = axis === 'x' ? 'w' : 'h';
     const center = (rect: Rect) => rect[axis] + rect[extent] / 2;
-    const changedGrid = { ...grid, tracks: { ...grid.tracks, [track]: [140, 100] } };
+    const changedTrack = shared ? [{ share: 0.4 }, { share: 0.6 }] : [140, 100];
+    const changedGrid = { ...grid, tracks: { ...grid.tracks, [track]: changedTrack } };
     const changedOptions = paged ? { bar: 0, inner: changedGrid } : changedGrid;
     const target = strategy
       .layout({ ...input, options: changedOptions })

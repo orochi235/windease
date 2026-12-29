@@ -182,106 +182,99 @@ export function mapResult(
     h: rect.h * frameScale(original.h, shown.h),
     z: shown.z + (rect.z - original.z),
   });
-  const affordances: Affordance<unknown>[] = result.affordances.map(
-    (affordance: GridSeam & RevealAffordance) => {
-      const { childId, rect: at, id } = affordance;
-      const child = affordance[REVEAL_ANCHOR] ?? childId;
-      const oldPane = child === undefined ? undefined : result.placements.get(child);
-      const pane = child === undefined ? undefined : placements.get(child);
-      const project: RectMapping = (rect, id) =>
-        oldPane && pane ? { rect: paneMap(rect, oldPane, pane) } : map(rect, id);
-      const reach = mapBuryTravel(affordance, project) ?? affordance.buryTravel;
-      const neighbors = affordance[GRID_SEAM_NEIGHBORS];
-      const insetFor = (
-        from: Rect,
-        to: Rect,
-        inset: StickyInset | undefined,
-        owner: string | undefined,
-      ) => {
-        if (!inset) return undefined;
-        const next: TrackedInset = { ...inset };
-        const old = owner === undefined ? undefined : result.placements.get(owner);
-        const pane = owner === undefined ? undefined : placements.get(owner);
-        const paneInset = owner === undefined ? undefined : sticky?.insets.get(owner);
-        for (const axis of ['x', 'y'] as const) {
-          const start = inset[axis];
-          if (start === undefined) continue;
-          const track = next[STICKY_TRACK[axis]] ?? start;
-          next[STICKY_TRACK[axis]] = track;
-          const trailing = inset[axis === 'x' ? 'trailingX' : 'trailingY'] === true;
-          const extent = axis === 'x' ? 'w' : 'h';
-          const held = paneInset?.[axis];
-          if (old && pane && held !== undefined) {
-            next[axis] =
-              held +
-              (trailing
-                ? pane[axis] + pane[extent] - to[axis] - to[extent]
-                : to[axis] - pane[axis]);
-            continue;
-          }
-          const group = stickyGroupAt(sticky?.groups[axis] ?? [], track, from, axis, trailing);
-          if (group) {
-            const center = start - group.start + from[extent] / 2;
-            next[axis] = group.mappedStart + center * group.scale - to[extent] / 2;
-          }
+  const affordances = result.affordances.map((affordance: GridSeam & RevealAffordance) => {
+    const { childId, rect: at, id } = affordance;
+    const child = affordance[REVEAL_ANCHOR] ?? childId;
+    const oldPane = child === undefined ? undefined : result.placements.get(child);
+    const pane = child === undefined ? undefined : placements.get(child);
+    const project: RectMapping = (rect, id) =>
+      oldPane && pane ? { rect: paneMap(rect, oldPane, pane) } : map(rect, id);
+    const reach = mapBuryTravel(affordance, project) ?? affordance.buryTravel;
+    const neighbors = affordance[GRID_SEAM_NEIGHBORS];
+    const insetFor = (
+      from: Rect,
+      to: Rect,
+      inset: StickyInset | undefined,
+      owner: string | undefined,
+    ) => {
+      if (!inset) return undefined;
+      const next: TrackedInset = { ...inset };
+      const old = owner === undefined ? undefined : result.placements.get(owner);
+      const pane = owner === undefined ? undefined : placements.get(owner);
+      const paneInset = owner === undefined ? undefined : sticky?.insets.get(owner);
+      for (const axis of ['x', 'y'] as const) {
+        const start = inset[axis];
+        if (start === undefined) continue;
+        const track = next[STICKY_TRACK[axis]] ?? start;
+        next[STICKY_TRACK[axis]] = track;
+        const trailing = inset[axis === 'x' ? 'trailingX' : 'trailingY'] === true;
+        const extent = axis === 'x' ? 'w' : 'h';
+        const held = paneInset?.[axis];
+        if (old && pane && held !== undefined) {
+          next[axis] =
+            held +
+            (trailing ? pane[axis] + pane[extent] - to[axis] - to[extent] : to[axis] - pane[axis]);
+          continue;
         }
-        return next;
-      };
-      const axis = affordance.kind === 'resize-y' ? 'y' : 'x';
-      const cross = axis === 'x' ? 'y' : 'x';
-      const size = cross === 'x' ? 'w' : 'h';
-      const bandAt = (from: GridSeamBand, neighbor: string | undefined): GridSeamBand => {
-        const inset = from.sticky ?? affordance.sticky;
-        const old = neighbor === undefined ? undefined : result.placements.get(neighbor);
-        const pane = neighbor === undefined ? undefined : placements.get(neighbor);
-        const moved = project(from, id).rect;
-        const edge = old && pane ? paneMap(from, old, pane) : moved;
-        const span =
-          old && pane
-            ? paneSpan(from, old, pane, cross, size)
-            : seamSpan(from, moved, cross, neighbors, result.placements, placements);
-        const shown = { ...edge, [cross]: span.start, [size]: span.size, z: moved.z };
-        const next = insetFor(from, shown, inset, neighbor);
-        return { ...shown, ...(next ? { sticky: next } : {}) };
-      };
-      const bands = affordance[GRID_SEAM_BANDS]?.map((band) =>
-        bandAt(
-          band,
-          gridBandOwner(band, neighbors, result, band.sticky ?? affordance.sticky, axis),
-        ),
-      );
-      const split = (affordance as Partial<TrackBand>)[FLAT_TRACK_SEAM] !== undefined;
-      if (split) {
-        const owner = gridBandOwner(at, neighbors, result, affordance.sticky, axis) ?? child;
-        const { sticky: inset, ...rect } = bandAt(at, owner);
-        const seam = warpSeam(affordance, { rect, inset, bands, reach });
-        if (rememberSeamOwners && owner !== undefined) {
-          const flat = result.placements.get(owner);
-          const drawn = placements.get(owner);
-          if (flat && drawn) seamOwners.set(seam.rect, { flat, drawn });
+        const group = stickyGroupAt(sticky?.groups[axis] ?? [], track, from, axis, trailing);
+        if (group) {
+          const center = start - group.start + from[extent] / 2;
+          next[axis] = group.mappedStart + center * group.scale - to[extent] / 2;
         }
-        return seam;
       }
-      let rect = project(at, id).rect;
-      if (bands?.length) {
-        const start = Math.min(...bands.map((band) => band[cross]));
-        const end = Math.max(...bands.map((band) => band[cross] + band[size]));
-        rect = { ...rect, [cross]: start, [size]: end - start };
-      } else if (neighbors?.length) {
-        const span = seamSpan(at, rect, cross, neighbors, result.placements, placements);
-        rect =
-          cross === 'y'
-            ? { ...rect, y: span.start, h: span.size }
-            : { ...rect, x: span.start, w: span.size };
-      }
-      const inset = insetFor(at, rect, affordance.sticky, child);
+      return next;
+    };
+    const axis = affordance.kind === 'resize-y' ? 'y' : 'x';
+    const cross = axis === 'x' ? 'y' : 'x';
+    const size = cross === 'x' ? 'w' : 'h';
+    const bandAt = (from: GridSeamBand, neighbor: string | undefined): GridSeamBand => {
+      const inset = from.sticky ?? affordance.sticky;
+      const old = neighbor === undefined ? undefined : result.placements.get(neighbor);
+      const pane = neighbor === undefined ? undefined : placements.get(neighbor);
+      const moved = project(from, id).rect;
+      const edge = old && pane ? paneMap(from, old, pane) : moved;
+      const span =
+        old && pane
+          ? paneSpan(from, old, pane, cross, size)
+          : seamSpan(from, moved, cross, neighbors, result.placements, placements);
+      const shown = { ...edge, [cross]: span.start, [size]: span.size, z: moved.z };
+      const next = insetFor(from, shown, inset, neighbor);
+      return { ...shown, ...(next ? { sticky: next } : {}) };
+    };
+    const bands = affordance[GRID_SEAM_BANDS]?.map((band) =>
+      bandAt(band, gridBandOwner(band, neighbors, result, band.sticky ?? affordance.sticky, axis)),
+    );
+    const split = (affordance as Partial<TrackBand>)[FLAT_TRACK_SEAM] !== undefined;
+    if (split) {
+      const owner = gridBandOwner(at, neighbors, result, affordance.sticky, axis) ?? child;
+      const { sticky: inset, ...rect } = bandAt(at, owner);
       const seam = warpSeam(affordance, { rect, inset, bands, reach });
-      if (rememberSeamOwners && oldPane && pane && affordance.kind.startsWith('resize-')) {
-        seamOwners.set(seam.rect, { flat: oldPane, drawn: pane });
+      if (rememberSeamOwners && owner !== undefined) {
+        const flat = result.placements.get(owner);
+        const drawn = placements.get(owner);
+        if (flat && drawn) seamOwners.set(seam.rect, { flat, drawn });
       }
       return seam;
-    },
-  );
+    }
+    let rect = project(at, id).rect;
+    if (bands?.length) {
+      const start = Math.min(...bands.map((band) => band[cross]));
+      const end = Math.max(...bands.map((band) => band[cross] + band[size]));
+      rect = { ...rect, [cross]: start, [size]: end - start };
+    } else if (neighbors?.length) {
+      const span = seamSpan(at, rect, cross, neighbors, result.placements, placements);
+      rect =
+        cross === 'y'
+          ? { ...rect, y: span.start, h: span.size }
+          : { ...rect, x: span.start, w: span.size };
+    }
+    const inset = insetFor(at, rect, affordance.sticky, child);
+    const seam = warpSeam(affordance, { rect, inset, bands, reach });
+    if (rememberSeamOwners && oldPane && pane && affordance.kind.startsWith('resize-')) {
+      seamOwners.set(seam.rect, { flat: oldPane, drawn: pane });
+    }
+    return seam;
+  });
   const ownerKey = (key: string, { x, y, w, h }: Rect) => `${key},${x},${y},${w},${h}`;
   const channelOwners = new Map<string, string>();
   if (attachChannelsToPanes && result.channelRects) {
