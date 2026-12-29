@@ -52,10 +52,17 @@ const affordance = (s: Store, id: string, container = CONTAINER): Affordance => 
   if (!aff) throw new Error(`no affordance ${id}`);
   return aff;
 };
-const send = (s: Store, id: string, kind: 'click' | 'drag', payload = {}, container = CONTAINER) =>
+const send = (
+  s: Store,
+  id: string,
+  kind: 'click' | 'drag',
+  payload = {},
+  container = CONTAINER,
+  drawn = affordance(s, id, container),
+) =>
   dispatchStrategyAffordance(strategy, {
     event: { affordanceId: id, kind, payload },
-    affordance: affordance(s, id, container),
+    affordance: drawn,
     store: s,
     parentId: Z,
     container,
@@ -234,10 +241,12 @@ describe('desktop window controls', () => {
 describe('desktop close box', () => {
   const closing = (lock?: Record<string, boolean>) => {
     const s = desktop({ controls: ['close'] }, [{ id: 'a', placement: { x: 0, y: 0 } }]);
+    // Drawn before the lock, which withholds the box: a press on it can still arrive.
+    const drawn = affordance(s, 'desktop:close:a');
     if (lock) s.setLock(asNodeId('a'), lock);
     const heard: unknown[] = [];
     s.events.on('node.closeRequested', (e) => heard.push(e));
-    send(s, 'desktop:close:a', 'click');
+    send(s, 'desktop:close:a', 'click', {}, CONTAINER, drawn);
     return { s, heard };
   };
 
@@ -247,7 +256,7 @@ describe('desktop close box', () => {
     expect(s.getNode(asNodeId('a'))?.lifecycle.state).toBe('visible');
   });
 
-  it('refuses under lock.destroy or lock.hide', () => {
+  it('refuses a box drawn before lock.destroy or lock.hide', () => {
     expect(closing({ destroy: true }).heard).toEqual([]);
     expect(closing({ hide: true }).heard).toEqual([]);
   });

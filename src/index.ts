@@ -156,6 +156,7 @@ export {
   ZOOM_RECORD_KEY,
   type ZoomRecord,
 } from './layout/desktop/index.js';
+export { desktopResizeAnchor, desktopResizeEdge } from './layout/desktop/resize-edge.js';
 export {
   ANCHORS,
   type Anchor,

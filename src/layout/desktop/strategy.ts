@@ -1,6 +1,7 @@
 import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { RAISE_MODES } from '../../policies.js';
+import { trace } from '../../trace.js';
 import { booleanOrList, listOf } from '../config-check.js';
 import {
   DESKTOP_CONTROLS,
@@ -31,7 +32,7 @@ import {
 import { type DesktopGeometry, dispatchDesktop, holdMinimizedWindows } from './dispatch.js';
 import { composeDesktop, desktopGeometry } from './layout.js';
 import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
-import { isIcon, layers, windowHeight } from './place.js';
+import { isIcon, layers, projectedIcons, projectIcon, windowHeight, windowSize } from './place.js';
 import { EDGES } from './resize.js';
 
 const DESKTOP_LAYOUT = Symbol('desktopLayout');
@@ -154,9 +155,11 @@ export function desktopStrategy<TInner>(
               const current = { ...item, placement };
               const patch = patches.get(id);
               const position = held?.get(id);
-              return patch || position
-                ? withPlacement(current, { ...patch, ...position })
-                : current;
+              const updated =
+                patch || position ? withPlacement(current, { ...patch, ...position }) : current;
+              return projectedIcons.has(item) && item.natural
+                ? projectIcon(item, item.natural, updated.placement)
+                : updated;
             })
           : ordered;
         const state = ctx.state ?? initialState(items, options);
@@ -220,13 +223,15 @@ export function desktopStrategy<TInner>(
       return ids.length > 0 ? land({ ...ctx, ids }) : ctx.state;
     };
   }
-  if (canAccept) {
-    strategy.canAccept = (items, options, context) => {
-      const source = items.find((item) => item.id === context?.sourceId);
-      if (source && !isIcon(source.placement, options, hasInner)) return true;
-      return canAccept(items, options, context);
-    };
-  }
+  strategy.canAccept = (items, options, context) => {
+    const source = items.find((item) => item.id === context?.sourceId);
+    if (source && !isIcon(source.placement, options, hasInner)) {
+      if (context?.reorder || windowSize(source, { w: 1, h: 1 })) return true;
+      trace('layout', `desktop: ${source.id} refused without a usable window size`);
+      return false;
+    }
+    return canAccept?.(items, options, context) ?? true;
+  };
   if (cellAt) {
     strategy.cellAt = (input) => {
       const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);

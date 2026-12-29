@@ -183,7 +183,14 @@ describe('desktopStrategy icons', () => {
     const s = desktopStrategy(inner);
     expect(s.canAccept?.([win('w'), icon('i')], {})).toBe(false);
     expect(seen).toEqual([['i']]);
-    expect(desktopStrategy().canAccept).toBeUndefined();
+  });
+
+  it('without an inner strategy accepts any icon and refuses only a window it cannot size', () => {
+    const s = desktopStrategy();
+    const bare: LayoutItem = { id: 'bare' };
+    expect(s.canAccept?.([icon('i')], {}, { sourceId: 'i' })).toBe(true);
+    expect(s.canAccept?.([win('w')], {}, { sourceId: 'w' })).toBe(true);
+    expect(s.canAccept?.([bare], {}, { sourceId: 'bare' })).toBe(false);
   });
 });
 

@@ -228,6 +228,13 @@ function configPath(spec: ConfigSpec, key: string, depth: number): string[] {
   ];
 }
 
+function matchesNestedSpec(value: unknown, spec: ConfigSpec): value is Record<string, unknown> {
+  return (
+    isPlainObject(value) ||
+    (isOptionBag(value) && Object.keys(spec).some((key) => value[key] !== undefined))
+  );
+}
+
 function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[]): boolean {
   const [name, ...tail] = path;
   if (name === undefined || !isOptionBag(config) || !Object.hasOwn(spec, name)) return false;
@@ -250,7 +257,9 @@ function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[
       }
       return Array.isArray(nested) ? nested.length > 0 : nested !== undefined;
     }
-    return isNestedSpec(field) && isPlainObject(value) && hasValidValue(value, field, tail);
+    return (
+      isNestedSpec(field) && matchesNestedSpec(value, field) && hasValidValue(value, field, tail)
+    );
   }
   if (field instanceof EntriesSpec) return Array.isArray(value) && value.length > 0;
   if (field instanceof ListSpec) {
@@ -261,7 +270,8 @@ function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[
       : (field.boolean && typeof value === 'boolean') || (field.single && allowed(value));
   }
   if (Array.isArray(field)) return field.includes(value as string | boolean);
-  if (typeof field === 'object' || field === 'object') return isPlainObject(value);
+  if (isNestedSpec(field)) return matchesNestedSpec(value, field);
+  if (field === 'object') return isPlainObject(value);
   if (field === 'number >= 1') return validMinimumNumber(value);
   if (field === 'number > 0') return validPositiveNumber(value);
   return typeof value === field && (typeof value !== 'number' || Number.isFinite(value));
@@ -384,6 +394,7 @@ function checkKeys(
   spec: ConfigSpec,
   conflicts: readonly ConfigConflict[] | undefined,
   prefix: string,
+  requiredInForce = true,
 ): string[] {
   if (!isOptionBag(config)) return [];
   // Container-level keys belong to the container, not to a nested strategy.
@@ -399,7 +410,14 @@ function checkKeys(
         // Missing from both specs, it is reported once, by the wrapper's own below.
         if (config[name] === undefined && spec[name] instanceof RequiredFieldSpec) continue;
         problems.push(
-          ...checkKeys(inner.name, { [name]: config[name] }, { [name]: field }, undefined, prefix),
+          ...checkKeys(
+            inner.name,
+            { [name]: config[name] },
+            { [name]: field },
+            undefined,
+            prefix,
+            requiredInForce,
+          ),
         );
       }
     }
@@ -409,8 +427,8 @@ function checkKeys(
     const key = `${prefix}${name}`;
     const declared = Object.hasOwn(spec, name) ? spec[name] : undefined;
     const value = config[name];
+    const inForce = requiredInForce && (forwarding || !flatOnlyKeys.get(spec)?.has(name));
     if (value === undefined) {
-      const inForce = forwarding || !flatOnlyKeys.get(spec)?.has(name);
       if (declared instanceof RequiredFieldSpec && inForce) {
         problems.push(`${strategyName}: missing required config '${key}'`);
       }
@@ -434,7 +452,9 @@ function checkKeys(
           `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected an object`,
         );
       } else if (field.fields) {
-        problems.push(...checkKeys(strategyName, value, field.fields, undefined, `${key}.`));
+        problems.push(
+          ...checkKeys(strategyName, value, field.fields, undefined, `${key}.`, inForce),
+        );
       }
       continue;
     }
@@ -475,12 +495,12 @@ function checkKeys(
       continue;
     }
     if (isNestedSpec(field)) {
-      if (!isPlainObject(value)) {
+      if (!matchesNestedSpec(value, field)) {
         problems.push(
           `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected an object`,
         );
       } else {
-        problems.push(...checkKeys(strategyName, value, field, undefined, `${key}.`));
+        problems.push(...checkKeys(strategyName, value, field, undefined, `${key}.`, inForce));
       }
       continue;
     }

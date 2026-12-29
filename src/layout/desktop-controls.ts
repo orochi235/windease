@@ -3,6 +3,7 @@ import type { Affordance, LayoutItem, PlacementProposal, Rect, Size } from '../l
 import { asNodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
+import { isPinned } from './capacity.js';
 import type { ConfigConflict } from './config-check.js';
 import { itemSize } from './item-place.js';
 import { placementOf, withPlacement } from './placement-of.js';
@@ -32,6 +33,23 @@ const PREFIXES = [
 /** Placement key a zoomed window keeps its pre-zoom rect under. */
 export const ZOOM_RECORD_KEY = 'zoomRecord';
 
+/** Placement key a shade held away from its saved position keeps that position under. */
+export const SHADE_POSITION_KEY = 'shadePosition';
+
+interface ShadePosition {
+  wrote: Partial<Pick<Rect, 'x' | 'y'>>;
+  prior: Pick<Rect, 'x' | 'y'>;
+}
+
+function restoreShadePosition(placement: Record<string, unknown>) {
+  const record = placement[SHADE_POSITION_KEY] as ShadePosition | undefined;
+  if (!record?.wrote || !finite(record.prior?.x) || !finite(record.prior?.y)) return undefined;
+  return (record.wrote.x ?? record.prior.x) === placement.x &&
+    (record.wrote.y ?? record.prior.y) === placement.y
+    ? record.prior
+    : undefined;
+}
+
 /**
  * What `zoom` wrote and what it replaced, as `sizeRecord` keeps for a float.
  * A window counts as zoomed whenever its placement exactly matches `wrote`,
@@ -39,6 +57,8 @@ export const ZOOM_RECORD_KEY = 'zoomRecord';
  * the record by patching `ZOOM_RECORD_KEY` to `undefined` with its geometry update.
  */
 export interface ZoomRecord {
+  /** The size a content-sized window showed at, which its stored size does not say. */
+  displayedSize?: Size;
   wrote: { x: number; y: number; size: Size };
   /** The prior stored position, or the displayed position of a cascaded window. */
   prior: {
@@ -103,7 +123,16 @@ export function windowControls(item: LayoutItem, cfg: DesktopControlsConfig): De
     validList(placementOf(item).controls) ??
     validList(cfg.controls) ??
     (cfg.minimizable ? ['minimize'] : []);
-  return item.lock?.move || item.lock?.resize ? list.filter((control) => control !== 'zoom') : list;
+  const noZoom = item.lock?.move || item.lock?.resize;
+  const noClose = item.lock?.hide || item.lock?.destroy;
+  const noDepth = isPinned(item);
+  if (!noZoom && !noClose && !noDepth) return list;
+  return list.filter(
+    (control) =>
+      !(control === 'zoom' && noZoom) &&
+      !(control === 'close' && noClose) &&
+      !(control === 'depth' && noDepth),
+  );
 }
 
 function sameSize(a: unknown, b: Size): boolean {
@@ -163,15 +192,27 @@ export function zoomOf(placement: Record<string, unknown> | undefined): ZoomReco
   const { x, y, size } = rec.wrote;
   if (placement?.x !== x || placement?.y !== y || !sameSize(placement?.size, size))
     return undefined;
+  const { displayedSize } = rec;
+  if (
+    displayedSize !== undefined &&
+    (!finite(displayedSize?.w) ||
+      !finite(displayedSize?.h) ||
+      displayedSize.w <= 0 ||
+      displayedSize.h <= 0)
+  ) {
+    return { wrote: rec.wrote, prior: rec.prior };
+  }
   return rec;
 }
 
 /** Drop zoom metadata and restore the size only while the zoom still owns it. */
 export function discardDesktopZoom(placement: Record<string, unknown>): Record<string, unknown> {
-  if (placement[ZOOM_RECORD_KEY] === undefined) return {};
+  if (placement[ZOOM_RECORD_KEY] === undefined && placement[SHADE_POSITION_KEY] === undefined)
+    return {};
   const zoom = zoomOf(placement);
   return {
-    [ZOOM_RECORD_KEY]: undefined,
+    ...(placement[SHADE_POSITION_KEY] !== undefined ? { [SHADE_POSITION_KEY]: undefined } : {}),
+    ...(placement[ZOOM_RECORD_KEY] !== undefined ? { [ZOOM_RECORD_KEY]: undefined } : {}),
     ...(zoom ? { size: zoom.prior.size ?? undefined } : {}),
   };
 }
@@ -268,17 +309,12 @@ export function controlAffordances(
     for (const bottom of bottomEdges) consider(top, bottom);
   }
   if (best.side <= 0 && resize.north > 0) {
-    for (const bottom of bottomEdges) consider(0, bottom);
-    const grip = rect.w - best.start - best.end - list.length * best.side;
-    if (grip < Math.min(handleSize, rect.w / (list.length + 1))) best.side = 0;
+    // Partial overlap is intentional: leave a slot for the north resize grip.
+    for (const bottom of bottomEdges) consider(0, bottom, Math.max(slots, list.length + 1));
   }
   if (best.side <= 0) {
     const bottom = rect.h - resize.south;
     for (const top of topEdges) consider(top, bottom);
-  }
-  // A window with no clear body space still leaves a grip along its north edge.
-  if (best.side <= 0) {
-    for (const bottom of bottomEdges) consider(0, bottom, Math.max(slots, list.length + 1));
   }
   const { top, side, start: startInset, end: endInset } = best;
   if (side <= 0) return [];
@@ -307,6 +343,7 @@ export function dispatchControl(
   shown: (id: string) => Rect | undefined,
   container: Size,
   maxSize?: Size,
+  sizing?: NonNullable<LayoutItem['hints']>['sizing'],
 ): readonly PlacementProposal[] | void {
   const parsed = parseControl(affordanceId);
   if (!parsed) return;
@@ -320,7 +357,11 @@ export function dispatchControl(
   if (parsed.control === 'minimize') {
     const minimized = placement.minimized === true;
     trace('layout', `desktop: ${id} ${minimized ? 'restored' : 'minimized'} by its toggle`);
-    return [{ id, patch: { minimized: !minimized } }];
+    const patch: Record<string, unknown> = { minimized: !minimized };
+    if (minimized && placement[SHADE_POSITION_KEY] !== undefined) {
+      Object.assign(patch, restoreShadePosition(placement), { [SHADE_POSITION_KEY]: undefined });
+    }
+    return [{ id, patch }];
   }
   for (const axis of ['move', 'resize'] as const) {
     if (store.truth.isLocked(id, axis)) {
@@ -346,11 +387,14 @@ export function dispatchControl(
   const size = zoomSize(container, maxSize);
   if (!size) return;
   const prior = priorSize(placement.size);
-  const { x, y } = placement;
+  const { x, y } = restoreShadePosition(placement) ?? placement;
   const storedX = finite(x) ? x : undefined;
   const storedY = finite(y) ? y : undefined;
   const record: ZoomRecord = {
     wrote: { x: 0, y: 0, size },
+    ...(placement.minimized !== true && (sizing?.w === 'content' || sizing?.h === 'content')
+      ? { displayedSize: { w: rect.w, h: rect.h } }
+      : {}),
     prior:
       storedX !== undefined && storedY !== undefined
         ? { x: storedX, y: storedY, size: prior }
@@ -365,6 +409,7 @@ export function dispatchControl(
   };
   const patch: Record<string, unknown> = { x: 0, y: 0, size, [ZOOM_RECORD_KEY]: record };
   if (placement.minimized === true) patch.minimized = undefined;
+  if (placement[SHADE_POSITION_KEY] !== undefined) patch[SHADE_POSITION_KEY] = undefined;
   trace('layout', `desktop: ${id} zoomed to ${size.w}x${size.h} from ${rect.x},${rect.y}`);
   return [{ id, patch }];
 }
@@ -387,6 +432,7 @@ export function unzoomForDrag(
   pointer:
     | { x?: { point: number; start: number }; y?: { point: number; start: number } }
     | undefined,
+  handleGrabY?: number,
 ): { at: { x: number; y: number }; size: Size | null; patch: Record<string, unknown> } | null {
   const placement = placementOf(item);
   if (placement[ZOOM_RECORD_KEY] === undefined) return null;
@@ -399,7 +445,13 @@ export function unzoomForDrag(
   }
   const prior = zoomed.prior.size;
   const restored = withPlacement(item, {});
-  if (prior) restored.placement = { ...restored.placement, size: prior };
+  const display = zoomed.displayedSize;
+  if (display)
+    restored.placement = {
+      ...restored.placement,
+      size: { w: prior?.w ?? display.w, h: prior?.h ?? display.h },
+    };
+  else if (prior) restored.placement = { ...restored.placement, size: prior };
   else delete restored.placement?.size;
   const size = itemSize(restored);
   const grip = (start: number, origin: number, extent: number) =>
@@ -411,7 +463,8 @@ export function unzoomForDrag(
   const y =
     pointer?.y && size && band.h > 0
       ? pointer.y.point -
-        grip(pointer.y.start, band.y, band.h) * Math.min(handleSize, shadeHeight ?? size.h)
+        (handleGrabY ?? grip(pointer.y.start, band.y, band.h)) *
+          Math.min(handleSize, shadeHeight ?? size.h)
       : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
   return { at: { x, y }, size, patch: { ...clear, size: prior ?? undefined } };

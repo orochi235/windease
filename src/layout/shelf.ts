@@ -16,6 +16,7 @@ import {
   packResult,
   packRotate,
   packTurns,
+  pocketSpec,
   setPackRule,
 } from './pack.js';
 
@@ -58,7 +59,7 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
     sort: PACK_SORT_SPEC,
     rotate: 'boolean',
     overflowMode: PACK_OVERFLOW_MODES,
-    pocket: 'object',
+    pocket: pocketSpec,
   },
   shownChildren({ container, items, options }) {
     if (!container) return undefined;

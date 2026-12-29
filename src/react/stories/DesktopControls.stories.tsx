@@ -41,6 +41,7 @@ function showsLight(parts: Box[], button: Box): boolean {
 
 const STRATEGIES = { desktop: uncoveredDesktopStrategy(showsLight) as never };
 const ZONE = asNodeId('controls-desktop');
+const MAIL = asNodeId('mail');
 const BAR = 26;
 
 /** What the host does with a close request: the strategy only asks. */
@@ -52,6 +53,8 @@ interface Args {
   zoom: boolean;
   side: 'start' | 'end';
   onClose: CloseAction;
+  /** Locks the mail window against hiding, which withholds its Close light. */
+  lockMail: boolean;
 }
 
 const WINDOWS = [
@@ -120,6 +123,9 @@ function useControlsStore(args: Args): Store {
       }
     }
   }, [store, key]);
+  useLayoutEffect(() => {
+    if (store.getNode(MAIL)) store.setLock(MAIL, { hide: args.lockMail });
+  }, [store, args.lockMail]);
   return store;
 }
 
@@ -249,6 +255,7 @@ function ControlsDesktop(args: Args) {
     if (gone.includes(id)) {
       const w = WINDOWS.find((x) => x.id === id);
       if (w) addWindow(store, w);
+      if (id === MAIL) store.setLock(MAIL, { hide: args.lockMail });
       setGone((g) => g.filter((x) => x !== id));
     } else {
       store.showNode(id);
@@ -337,6 +344,7 @@ WindowControls.args = {
   zoom: true,
   side: 'start',
   onClose: 'hide',
+  lockMail: false,
 };
 WindowControls.argTypes = {
   side: { options: ['start', 'end'], control: { type: 'radio' } },

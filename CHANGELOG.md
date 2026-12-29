@@ -38,6 +38,36 @@ section below.
 
 ### Fixed
 
+- Dragging a desktop window out of zoom preserves the title grip through content remeasurement and later pointer moves.
+
+- Restoring a clamped desktop shade recovers its original saved position if the shade has stayed put.
+
+- Headless hosts can use exported desktop resize helpers to keep a stable edge grip.
+
+- Minimized desktop icons on another page or behind an active tab or zoom stay hidden until their view returns.
+
+- Desktop drops refuse incoming windows that have no usable size.
+
+- Iconified windows use icon sizing in both layout and nested desktop controls, even when their open placement fills a strip or has zero width.
+
+- Nested icon layers omit Zoom controls that would overwrite a minimized window’s geometry.
+
+- Desktop previews include incoming windows and their icon Restore controls, and recognize resident shade reorders.
+
+- Desktop resize edges stop at either viewport border, including when the opposite edge starts offscreen.
+
+- A controlled desktop window receives its minimize proposal when its shade needs a position hold.
+
+- Grid diagnostics validate cell dimensions, and shelf and skyline diagnostics validate pocket dimensions.
+
+- Config diagnostics suppress missing required fields throughout flat options superseded by an inner config.
+
+- Config diagnostics accept class-backed sizes that expose the declared fields.
+
+- Desktop title controls stay in the title band when they can share it with a north resize grip.
+
+- Desktop title bars hide Depth on pinned windows and Close on windows locked against hiding or destruction.
+
 - `destroyBlockedBy` requires a truth view, so its subtree walk and lock
   checks use the same live tree while publication is throttled.
 

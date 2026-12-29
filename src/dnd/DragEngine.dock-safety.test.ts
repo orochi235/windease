@@ -51,7 +51,9 @@ function setup(intent: 'insert' | 'stack') {
   return { engine, store };
 }
 
-function startDock(engine: DragEngine) {
+function startDock(engine: DragEngine, store: Store) {
+  // The desktop refuses a window with no size of its own.
+  store.setHints(pane, { preferredSize: { w: 100, h: 50 } });
   expect(engine.tryBegin(pane)).toBe(true);
   engine.updateHoverByPoint(100, 100);
   expect(engine.state()?.hover).toMatchObject({ targetId: stackId, accepted: true });
@@ -83,7 +85,7 @@ describe('DragEngine — dock and controlled release', () => {
           bounds: () => bounds,
           getDropIntent: () => ({ kind: 'stack', ontoId: first }),
         });
-        startDock(engine);
+        startDock(engine, store);
         engine.drop();
       }
       expect(store.truth.getParent(pane)?.id).toBe(stackId);
@@ -121,7 +123,7 @@ describe('DragEngine — dock and controlled release', () => {
     const engine = new DragEngine(store, { getStrategy: (id) => strategies[id] as never });
     const dropOn = (intent: DropIntent) => {
       engine.addDropTarget(stackId, { bounds: () => bounds, getDropIntent: () => intent });
-      startDock(engine);
+      startDock(engine, store);
       engine.drop();
     };
     return { store, drop: dropOn };
@@ -246,7 +248,7 @@ describe('DragEngine — dock and controlled release', () => {
     store.events.on('node.moved', ({ id, toParentId }) => {
       if (id === pane && toParentId === stackId) store.setActiveChild(stackId, second);
     });
-    startDock(engine);
+    startDock(engine, store);
     engine.drop();
 
     expect(store.truth.getParent(pane)?.id).toBe(stackId);
@@ -260,7 +262,7 @@ describe('DragEngine — dock and controlled release', () => {
       if (id === pane && toParentId === stackId) store.hideNode(pane);
     });
     const traces = captureTrace('dnd');
-    startDock(engine);
+    startDock(engine, store);
     engine.drop();
 
     expect(store.truth.getNode(pane)?.lifecycle.state).toBe('hidden');
@@ -276,7 +278,7 @@ describe('DragEngine — dock and controlled release', () => {
       if (label === 'dockNode') store.updateContainerConfig(stackId, { accepts: false });
     });
 
-    startDock(engine);
+    startDock(engine, store);
     engine.drop();
 
     expect(store.getContainerView(stackId)?.config).toMatchObject({ accepts: false });
@@ -295,7 +297,7 @@ describe('DragEngine — dock and controlled release', () => {
     engine.registerOrderControl(stackId, destination);
     engine.registerOrderControl(desktopId, source);
 
-    startDock(engine);
+    startDock(engine, store);
     expect(() => engine.drop()).not.toThrow();
 
     const change = {

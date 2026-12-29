@@ -2012,11 +2012,15 @@ set there are no boxes, and `minimizable: true` is the older spelling of
 
 - **Minimize** flips the window's `placement.minimized`. A window iconified under
   `minimize: 'icon'` gets one over its icon, so pressing the icon restores it.
+  A clamped window can store a temporary shade position in
+  `placement.shadePosition`. Restoring an unmoved shade recovers the window's
+  saved position and clears the record.
 - **Close** does not remove anything: what closing means belongs to the app.
   It emits `node.closeRequested` with the window's `id` and `parentId`, and the
   host answers by hiding it, unregistering it, or asking first. The request
   requires the window to allow hiding and its entire subtree to allow
-  destruction. `requestClose(store, id)` sends the same request from a menu
+  destruction. The window's own hide or destroy lock hides its Close control.
+  A descendant's destroy lock is checked when Close is pressed. `requestClose(store, id)` sends the same request from a menu
   or a shortcut.
 - **Zoom** fills the desktop, up to the window's `hints.maxSize`, and keeps the
   rect it replaced in `placement.zoomRecord`. Pressing it again puts the window
@@ -2406,8 +2410,14 @@ target as `payload.point` less `payload.grabOffset`, the pointer's distance from
 the seam's center when it was pressed. Leave `grabOffset` out and the seam centers
 on `point`. An event with only `dx` / `dy` moves the seam by that much.
 
-`desktopStrategy` windows drag and resize the same way, but need both `point`
-and `grabOffset`: with either missing, a window moves by `dx` / `dy`.
+For a desktop title drag, send `point` and the center-relative `grabOffset`.
+Send how far down the title handle the press fell, as a fraction, in `handleGrabRatioY`
+to keep the vertical grip when a zoomed window restores to a shorter title band.
+For a desktop resize, get the edge from `desktopResizeEdge(affordance.id)` and
+its anchor from `desktopResizeAnchor(edge, affordance.rect, paneRect)`. Send
+`edgeGrabOffset` as the press point minus that anchor, alongside the current
+`point`. This keeps the pointer attached to the pane edge as the handle changes
+thickness. A delta-only event moves the window or edge by `dx` / `dy`.
 
 ### Zooming one pane
 
@@ -3117,6 +3127,13 @@ until the inner tree has its own:
 +   </DragProvider>
   </Provider>
 ```
+
+### 3.1.0 — a desktop refuses a window with no usable size
+
+A pane dropped into a `desktop` from another container needs a size to be drawn at. One whose
+width or height is missing, zero or not finite used to be accepted and then not drawn; the drop is
+now refused. Give the pane a `hints.preferredSize` or a `placement.size`. Reordering a window
+already in the desktop, and dropping an icon, are not affected.
 
 ### 3.1.0 — a grid's `dropIntent` gets the grid's own axis
 

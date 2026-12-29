@@ -123,6 +123,8 @@ describe('DragEngine — tear: float', () => {
       stackConfig: { inner: { tear: 'float', tearSize: { w: 240, h: 160 } } },
     });
     const a = id('a');
+    // The desktop refuses a window with no size of its own.
+    s.patchPlacement(a, { size: { w: 120, h: 90 } });
     if (mode === 'flow') s.setHints(STACK, { render: 'flow' });
     else s.patchPlacement(a, { floating: true });
 
@@ -277,6 +279,7 @@ describe('DragEngine — tear: float', () => {
           id: source,
           parentId: ROOT,
           placement: { x: 80, y: 50, ...(icon ? { icon: true, minimized: true } : {}) },
+          hints: { preferredSize: { w: 100, h: 80 } },
         }),
       );
       s.showNode(source);

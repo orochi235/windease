@@ -15,6 +15,7 @@ import {
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
 import { layerBaseline } from '../layer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
+import { withPreviewItem } from '../preview-items.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DESKTOP_DRAG_PREFIX,
@@ -42,17 +43,26 @@ export function dragAxes(item: LayoutItem, cfg: DesktopConfig): keyof typeof DRA
 export function desktopGeometry<TInner>(
   inner: LayoutStrategy<TInner, string, unknown> | undefined,
   {
-    items,
+    items: resident,
     container,
     state,
     options,
     preview,
-    hidden,
+    hidden: originalHidden,
     pointer,
   }: LayoutInput<DesktopState<TInner | undefined>>,
 ) {
   const hasInner = inner !== undefined;
   const cfg = options as DesktopConfig;
+  const arrival =
+    preview?.insertItem && !preview.split && !resident.some(({ id }) => id === preview.insertId);
+  const items = arrival ? withPreviewItem(resident, preview) : resident;
+  const at = arrival ? items.findIndex(({ id }) => id === preview.insertId) : -1;
+  const hidden = arrival
+    ? originalHidden?.map((entry) =>
+        entry.before > at ? { ...entry, before: entry.before + 1 } : entry,
+      )
+    : originalHidden;
   const { icons, windows } = layers(items, options, hasInner);
 
   const frame = mirrorFrame(cfg, container);
@@ -68,20 +78,12 @@ export function desktopGeometry<TInner>(
     ...(pointer ? { pointer: carryPoint(pointer, into) } : {}),
   };
   const insertIndex = preview ? icons.findIndex((icon) => icon.id === preview.insertId) : -1;
-  const arriving = preview?.insertItem;
-  const insertItem =
-    arriving && icon(arriving) && !items.some(({ id }) => id === preview.insertId)
-      ? layers([arriving], options, hasInner).icons[0]
-      : undefined;
   const innerPreview =
-    preview && (insertIndex !== -1 || insertItem)
+    preview && insertIndex !== -1
       ? {
           ...preview,
-          insertIndex:
-            insertIndex >= 0
-              ? insertIndex
-              : items.slice(0, preview.insertIndex ?? items.length).filter(icon).length,
-          ...(insertItem ? { insertItem } : {}),
+          insertIndex,
+          ...(arrival ? { reorder: preview.reorder ?? false } : {}),
           cursor: carryPoint(preview.cursor, into),
         }
       : undefined;
@@ -95,7 +97,9 @@ export function desktopGeometry<TInner>(
   const projected = new Set(
     icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
   );
-  const shaded = new Set([...projected].filter((id) => !result.placements.has(id)));
+  const shaded = new Set(
+    [...projected].filter((id) => !result.placements.has(id) && !result.withheld?.has(id)),
+  );
   let windowItems = windows;
   if (shaded.size > 0) {
     const open = new Set(windows);
@@ -112,7 +116,8 @@ export function desktopGeometry<TInner>(
     preview !== undefined &&
     !preview.split &&
     !preview.cell &&
-    !projected.has(preview.insertId) &&
+    (!projected.has(preview.insertId) ||
+      (!arrival && preview.reorder === true && shaded.has(preview.insertId))) &&
     placed.windows.some(({ item }) => item.id === preview.insertId);
   return { icons, result, projected, shaded, placed, windowPreview };
 }
@@ -146,6 +151,7 @@ export function composeDesktop<TInner>(
         );
       }
       const control = parseControl(unscopedAffordanceId(a.id));
+      if (control?.control === 'zoom' && projected.has(control.id)) return false;
       return control?.control !== 'minimize' || !restorations.has(control.id);
     })
     .map((a) => scopedAffordance(a, isOwnAffordance));

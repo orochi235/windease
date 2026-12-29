@@ -7,6 +7,7 @@ import {
   dispatchControl,
   moveZoomRecord,
   parseControl,
+  SHADE_POSITION_KEY,
   unzoomForDrag,
   ZOOM_RECORD_KEY,
   zoomOf,
@@ -124,12 +125,23 @@ export function holdMinimizedWindows(
   const changes = proposals.map(({ id, patch }) => {
     const position = holds.get(id);
     holds.delete(id);
-    return { id, patch: position ? { ...patch, ...position } : patch };
+    if (!position) return { id, patch };
+    const placement = ctx.store.truth.getNode(id)?.membership?.placement;
+    const prior = patch.minimized === true && placement ? itemWant({ id, placement }) : null;
+    const record =
+      prior &&
+      ((position.x !== undefined && position.x !== prior.x) ||
+        (position.y !== undefined && position.y !== prior.y))
+        ? { [SHADE_POSITION_KEY]: { wrote: position, prior } }
+        : {};
+    return { id, patch: { ...patch, ...position, ...record } };
   });
   for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
   const existing: AtomicPlacementProposals = proposals;
   return Object.assign(changes, {
-    [APPLY_ATOMIC_PLACEMENT]: existing[APPLY_ATOMIC_PLACEMENT] ?? ((write: () => void) => write()),
+    [APPLY_ATOMIC_PLACEMENT]:
+      existing[APPLY_ATOMIC_PLACEMENT] ??
+      (changes.length > 1 ? (write: () => void) => write() : undefined),
     [REQUIRES_UNLOCKED_MOVE]: existing[REQUIRES_UNLOCKED_MOVE],
   });
 }
@@ -165,11 +177,14 @@ function withCascadeHolds(
  *  the pointer, which then holds its fraction of it. */
 function gripDelta(label: string, { event, affordance }: DispatchContext, band?: Rect) {
   const delta = dragDelta(label, event.payload);
-  const { point, grabOffset, grabRatio } = event.payload;
+  const { point, grabOffset, grabRatio, handleGrabRatioY } = event.payload;
   if (!point || !grabOffset) return delta;
   const at = affordance.rect;
   const x = band && grabRatio ? band.x + grabRatio.x * band.w : at.x + at.w / 2 + grabOffset.x;
-  const y = at.y + at.h / 2 + grabOffset.y;
+  const y =
+    band && handleGrabRatioY !== undefined
+      ? at.y + at.h * handleGrabRatioY
+      : at.y + at.h / 2 + grabOffset.y;
   // A handle that kept up with the pointer moves by exactly the delta.
   const settle = (want: number, by: number) =>
     Number.isFinite(want) && Math.abs(want - by) > 1e-6 ? want : by;
@@ -299,12 +314,14 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     const windows = control.control === 'zoom' ? geometry().placed.windows : undefined;
     const shown = (id: string) =>
       (windows ?? geometry().placed.windows).find((p) => p.item.id === id)?.rect;
+    const hints = ctx.items.find(({ id }) => id === control.id)?.hints;
     const proposals = dispatchControl(
       store,
       event.affordanceId,
       shown,
       ctx.container,
-      ctx.items.find(({ id }) => id === control.id)?.hints?.maxSize,
+      hints?.maxSize,
+      hints?.sizing,
     );
     const zoom = proposals?.[0];
     const window = windows?.find(({ item }) => item.id === control.id);
@@ -349,7 +366,16 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
   const shadeHeight =
     placementOf(item).minimized === true ? (cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT) : undefined;
   const band = { ...rect, h: Math.min(handleSize, rect.h) };
-  const unzoom = unzoomForDrag(store, item, band, next, handleSize, shadeHeight, pointer);
+  const unzoom = unzoomForDrag(
+    store,
+    item,
+    band,
+    next,
+    handleSize,
+    shadeHeight,
+    pointer,
+    event.payload.handleGrabRatioY,
+  );
   if (unzoom) next = unzoom.at;
   const size = unzoom ? unzoom.size : rect;
   if (cfg.clamp && size) {
