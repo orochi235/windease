@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Releasing a natural-size binding restores the measurement box’s inline chrome properties.
+
 - Observed scroll clips update when padding changes the client size.
 
 - Hosts observing the page scroller follow document scroll events.

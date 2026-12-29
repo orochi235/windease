@@ -212,6 +212,12 @@ export function observeNatural(
   if (owns() && previousRelease) writeNatural(s, key, null);
   if (!owns()) return () => {};
   if (chrome) {
+    const style = chrome !== el ? (el as HTMLElement).style : undefined;
+    const prior = style && [CHROME_WIDTH, CHROME_HEIGHT].map((name) => ({
+      name,
+      value: style.getPropertyValue(name),
+      priority: style.getPropertyPriority(name),
+    }));
     if (chrome !== el) writeChrome(el, chrome);
     const reportChrome = () => {
       if (!owns()) return;
@@ -236,6 +242,12 @@ export function observeNatural(
       borderResize.disconnect();
       contentResize?.disconnect();
       mutation?.disconnect();
+      if (style && dom.naturalTargets.get(el) === owner) {
+        for (const { name, value, priority } of prior!) {
+          if (value) style.setProperty(name, value, priority);
+          else style.removeProperty(name);
+        }
+      }
     };
   }
   if (options?.width === 'max-content') {

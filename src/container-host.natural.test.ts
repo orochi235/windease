@@ -364,13 +364,22 @@ describe('ContainerHost content sizing', () => {
     const h = host(build());
     let padding = 10;
     try {
-      const content = {} as Element;
+      const properties = new Map([['--windease-chrome-width', ['3px', 'important']]]);
+      const content = {
+        style: {
+          getPropertyValue: (name: string) => properties.get(name)?.[0] ?? '',
+          getPropertyPriority: (name: string) => properties.get(name)?.[1] ?? '',
+          setProperty: (name: string, value: string, priority = '') =>
+            properties.set(name, [value, priority]),
+          removeProperty: (name: string) => properties.delete(name),
+        },
+      } as unknown as Element;
       const chrome = {
         ownerDocument: {
           defaultView: { getComputedStyle: () => ({ paddingLeft: `${padding}px` }) },
         },
       } as unknown as Element;
-      h.observeNatural(P1, content, chrome);
+      const release = h.observeNatural(P1, content, chrome);
       callbacks[0]?.(
         [{ target: content, contentRect: { width: 100, height: 40 } } as ResizeObserverEntry],
         {} as never,
@@ -380,6 +389,9 @@ describe('ContainerHost content sizing', () => {
       padding = 30;
       callbacks[2]?.([], {} as never);
       expect(h.naturalSize(P1)?.w).toBe(130);
+      expect(properties.get('--windease-chrome-width')).toEqual(['30px', '']);
+      release();
+      expect([...properties]).toEqual([['--windease-chrome-width', ['3px', 'important']]]);
     } finally {
       h.destroy();
       vi.unstubAllGlobals();
