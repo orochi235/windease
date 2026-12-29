@@ -3,7 +3,7 @@ import { isPinned, readCount, selectByCapacity } from '../capacity.js';
 import { fitsWithin } from '../pack.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
-import { intrinsicAxis, justified, mainSizes } from './row.js';
+import { intrinsicAxis, mainSizes, rowSpacing } from './row.js';
 
 /** A child collapsed to nothing, and how many placed panes precede it. It is
  *  out of the row — no extent, no gap, no seam — and placed at the seam it
@@ -62,12 +62,7 @@ export function placedOf(
         const row = open.filter((pane) => pane === item || retained.has(pane));
         const usable = main - 2 * padding - gap * (row.length - 1);
         const sizes = mainSizes(row, cfg, axis, usable);
-        const { lead, spacing } = justified(
-          cfg,
-          usable - sizes.reduce((sum, size) => sum + size, 0),
-          gap,
-          row.length,
-        );
+        const { lead, spacing } = rowSpacing(cfg, sizes, usable);
         let start = padding + lead;
         const crossesEdge = sizes.some((size) => {
           const outside = !fitsWithin(0, start) || !fitsWithin(start + size, main - padding);

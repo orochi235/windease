@@ -38,6 +38,8 @@ section below.
 
 ### Fixed
 
+- Negative-gap strips use the furthest pane edge for nested limits and alignment, including when admitting panes under the unplaced policy.
+
 - A nested squeeze strip made entirely of visible collapsed headers reserves room for those headers and their gaps.
 
 - Nested strip limits exclude zero-width collapsed panes, honor pane ceilings below floors, and allow cross-axis alignment space around capped shaped panes.

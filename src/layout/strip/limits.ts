@@ -5,6 +5,7 @@ import { cappedFloor } from '../resize.js';
 import type { StripConfig } from './config.js';
 import { collapseOf, effectiveMaxAxis, effectiveMinAxis } from './extent.js';
 import { participatesInRow } from './placed.js';
+import { occupiedBounds } from './row.js';
 import { crossCap, shapedCross } from './shape.js';
 
 /**
@@ -28,24 +29,23 @@ export function stripLimits({
   const axis = cfg.axis === 'y' ? 'y' : 'x';
   const [main, cross] = axis === 'x' ? (['w', 'h'] as const) : (['h', 'w'] as const);
   const padding = 2 * Math.max(0, cfg.padding ?? 0);
-  const spacing = padding + (cfg.gap ?? 0) * (placed.length - 1);
-  const sum = (extent: (item: LayoutItem) => number) =>
-    Math.max(
-      0,
-      placed.reduce((total, item) => total + extent(item), spacing),
-    );
+  const gap = cfg.gap ?? 0;
+  const occupied = (extent: (item: LayoutItem) => number) => {
+    const { first, end } = occupiedBounds(placed.map(extent), gap);
+    return padding + end - first;
+  };
 
   const min: NonNullable<LayoutLimits['min']> = {};
   const max: NonNullable<LayoutLimits['max']> = {};
   if ((cfg.overflowMode ?? 'squeeze') === 'squeeze') {
     const floor = (item: LayoutItem) =>
       cappedFloor(effectiveMinAxis(item, axis), effectiveMaxAxis(item, axis));
-    if (placed.some((item) => floor(item) > 0)) min[main] = sum(floor);
+    if (placed.some((item) => floor(item) > 0)) min[main] = occupied(floor);
     const capped = open.every((item) => effectiveMaxAxis(item, axis) !== undefined);
     // `justify` is a request for spare room, which a cap would take away.
     if (capped && (cfg.justify ?? 'start') === 'start') {
-      const most = sum((item) => effectiveMaxAxis(item, axis)!);
-      if (Number.isFinite(most)) max[main] = most;
+      const most = occupied((item) => effectiveMaxAxis(item, axis)!);
+      if (Number.isFinite(most)) max[main] = Math.max(min[main] ?? 0, most);
     }
   }
   const floor = Math.max(0, ...open.map((item) => floorIn(item, cross)));
