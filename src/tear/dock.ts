@@ -64,7 +64,7 @@ export function prepareDock(
   if (stackId === sourceParent && !inPlace)
     return { inPlace, applyMetadata: () => {}, release: () => {} };
   if (!inPlace) departureInto(store, id, stackId, 'dockNode');
-  const cleanup = dockPlacementFor(store, id, from);
+  const cleanup = dockPlacementFor(store, id, from, inPlace);
   assertDockUnlocked(store, id, cleanup, opts);
   const { patch, record } = cleanup;
   const release = prepareRelease(store, id, sourceParent, stackId, from, opts, inPlace);

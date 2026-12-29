@@ -1,5 +1,3 @@
-import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
-import { strategyOptions } from '../same-config.js';
 import { hasDesktopLayout } from '../layout/desktop/strategy.js';
 import {
   discardDesktopZoom,
@@ -14,8 +12,10 @@ import {
 } from '../layout/float-size-record.js';
 import { innerLayer } from '../layout/page.js';
 import { placementOf, withPlacement } from '../layout/placement-of.js';
+import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
+import { strategyOptions } from '../same-config.js';
 import { assertUnlocked, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import type { AnyStrategy } from './types.js';
@@ -65,13 +65,14 @@ export function dockPlacementFor(
   store: Store,
   id: NodeId,
   from?: AnyStrategy,
+  inPlace = false,
 ): { patch: Record<string, unknown>; record: FloatSizeRecord | undefined } {
   const hook = from?.float;
   const held = store.truth.getNode(id)?.membership?.placement ?? {};
   const { patch, placement } = withoutZoom(from, held);
   const saved = hook ? readFloatSizeRecord(placement) : undefined;
   for (const key of floatWrittenKeys(hook?.keys ?? [], placement, saved?.record)) {
-    patch[key] = undefined;
+    if (!inPlace || key !== 'page') patch[key] = undefined;
   }
   if (saved) {
     patch[saved.key] = undefined;
@@ -102,7 +103,9 @@ export function dockingInto(
   if (membership.parentId === stackId && stack.takesTab(pane)) return undefined;
   if (!stack.filtersTabs) return from;
   const placement = { ...membership.placement };
-  for (const [key, value] of Object.entries(dockPlacementFor(store, id, from).patch)) {
+  for (const [key, value] of Object.entries(
+    dockPlacementFor(store, id, from, membership.parentId === stackId).patch,
+  )) {
     if (value === undefined) delete placement[key];
     else placement[key] = value;
   }

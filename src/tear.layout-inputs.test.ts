@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dropStack } from './dnd/structuralDrop.js';
 import { projectDeparture } from './drop-departure.js';
 import {
   asNodeId,
@@ -128,6 +129,38 @@ describe('imperative docking and the layout layers', () => {
     }
     expect(s.getPlacement(A)).toEqual({ icon: true, x: 80, y: 60 });
   });
+
+  it.each(['dock', 'stack drop', 'other parent'] as const)(
+    'keeps the correct page on %s',
+    (way) => {
+      const strategy = pageStrategy(floatingStrategy(stackStrategy)) as AnyStrategy;
+      const s = makeStore(
+        'custom',
+        { mode: 'assigned', pages: 3, activeId: B },
+        new Store({
+          strategies: new Map([
+            ['custom', strategy],
+            ['stack', stackStrategy as AnyStrategy],
+          ]),
+        }),
+      );
+      s.moveNode(B, ROOT);
+      s.patchPlacement(B, { page: 2 });
+      s.setContainerState(ROOT, { page: 2, inner: { at: {}, inner: undefined } });
+      floatNode(s, strategy, A, ROOT, { at: { x: 80, y: 60 } });
+      expect(s.getPlacement(A)).toMatchObject({ floating: true, page: 2 });
+
+      if (way === 'stack drop') dropStack(s, A, B, WRAPPER, undefined, strategy);
+      else dockNode(s, A, way === 'dock' ? ROOT : STACK, { from: strategy });
+
+      expect(s.getPlacement(A)).toEqual(way === 'other parent' ? {} : { page: 2 });
+      if (way !== 'other parent') {
+        const placements = draw(s, strategy);
+        expect(placements.has(A)).toBe(true);
+        expect(placements.has(B)).toBe(false);
+      }
+    },
+  );
 });
 
 describe('a container drawn headless', () => {

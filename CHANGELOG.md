@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Docking back into the same paged stack keeps the tab on its assigned page.
+
 - Docking in place only selects a pane when it joins the tab layer, and moving authored desktop icons preserves their coordinates.
 
 - Configuration diagnostics catch misspelled inherited getters and ignore built-in object properties unless the config supplies a value.
