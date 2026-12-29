@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Switching pack presets drops conflicting destination options and cell-drop policies unsupported by the destination.
+
 - Configuration diagnostics catch misspelled inherited getters and ignore built-in object properties unless the config supplies a value.
 
 - Zooming from a shade preserves the original content height for drag restore, and unzooming uses the current intrinsic width.

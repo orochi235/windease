@@ -13,10 +13,12 @@ import {
 it.each(Object.keys(PACK_STRATEGIES) as PackStrategyId[])(
   'hands %s only config it reads when a preset switches to it',
   (strategy) => {
-    const { name, configSpec } = PACK_STRATEGIES[strategy];
+    const { name, configSpec, configConflicts } = PACK_STRATEGIES[strategy];
     for (const preset of STORY_PRESETS) {
       const { config } = withStrategy(preset, strategy).mechanics;
-      expect(checkStrategyConfig(name, config, configSpec!), preset.id).toEqual([]);
+      expect(checkStrategyConfig(name, config, configSpec!, configConflicts), preset.id).toEqual(
+        [],
+      );
     }
   },
 );
@@ -72,3 +74,25 @@ it.each([
   expect(packItemCount(preset)).toBe(1);
   expect(packItemCount(preset)).toBe(packScenario(preset, 'shelf').items.length);
 });
+
+it('reconciles conflicting column options after filtering', () => {
+  const config = { cols: 3, columnWidth: 120, cell: { w: 120 }, justify: 'center' };
+  expect(
+    withStrategy({ ...grid, mechanics: { ...grid.mechanics, config } }, 'column').mechanics.config,
+  ).toEqual({ cols: 3 });
+});
+
+it.each([{}, { split: true }])(
+  'drops cell policies while retaining structural options %j',
+  (structural) => {
+    const drop = { ...structural, cell: 'displace', fit: 'refuse' };
+    const source = { ...grid, mechanics: { ...grid.mechanics, config: { drop } } };
+    const { config } = withStrategy(source, 'shelf').mechanics;
+    expect(config).toEqual(Object.keys(structural).length ? { drop: structural } : {});
+    expect(source.mechanics.config.drop).toEqual({
+      ...structural,
+      cell: 'displace',
+      fit: 'refuse',
+    });
+  },
+);
