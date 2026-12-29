@@ -8,7 +8,7 @@ import {
   nodeToLayoutItem,
   UNHOSTED,
 } from '../../../layout-node-adapter.js';
-import type { Size } from '../../../layout-types.js';
+import type { LayoutItem, Size } from '../../../layout-types.js';
 import type { Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import type { Store } from '../../../store/index.js';
@@ -105,11 +105,11 @@ function flatten(store: Store, node: Node, parent: Node, axis: 'x' | 'y', viewpo
   const inner = measure(store, node, slot);
   const key = axis === 'x' ? 'w' : 'h';
   const fixed = explicitAxis(nodeToLayoutItem(node), axis) !== undefined;
-  const writeShare = (item: { id: string; placement?: unknown }, pixels: number) => {
-    const { share } = store.truth.getPlacement(item.id as NodeId);
+  const writeShare = (item: LayoutItem, pixels: number) => {
+    const { share } = placementOf(item);
     store.patchPlacement(
       item.id as NodeId,
-      { share: withShare(share as Parameters<typeof withShare>[0], axis, pixels) },
+      { share: withShare(share, axis, pixels) },
       { force: true },
     );
   };
@@ -126,7 +126,10 @@ function flatten(store: Store, node: Node, parent: Node, axis: 'x' | 'y', viewpo
     }
     if (shares === 0) return;
     for (const hidden of row.hidden) {
-      const item = { id: hidden.id, placement: hidden.placement };
+      const item: LayoutItem = {
+        id: hidden.id,
+        ...(hidden.placement && { placement: hidden.placement }),
+      };
       if (explicitAxis(item, axis) === undefined)
         writeShare(item, ((shareAxis(item, axis) ?? 1) * pixels) / shares);
     }

@@ -1,5 +1,5 @@
 import { columnStrategy } from '../../layout/column.js';
-import { checkStrategyConfig } from '../../layout/config-check.js';
+import { checkStrategyConfig, isOptionBag } from '../../layout/config-check.js';
 import { justifiedStrategy } from '../../layout/justified.js';
 import { shelfStrategy } from '../../layout/shelf.js';
 import { skylineStrategy } from '../../layout/skyline.js';
@@ -59,7 +59,7 @@ export function withStrategy(preset: Preset, strategy: PackStrategyId): Preset {
         delete config[conflict.key];
       }
     }
-    if (!destination.cellAt && config.drop && typeof config.drop === 'object') {
+    if (!destination.cellAt && isOptionBag(config.drop)) {
       const { cell: _cell, fit: _fit, ...structural } = config.drop;
       if (Object.keys(structural).length) config.drop = structural;
       else delete config.drop;
