@@ -189,7 +189,11 @@ function article(word: string): string {
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (!isOptionBag(value)) return false;
   const prototype = Object.getPrototypeOf(value);
-  if (prototype === null || prototype === Object.prototype) return true;
+  return prototype === null || isObjectPrototype(prototype);
+}
+
+function isObjectPrototype(prototype: object): boolean {
+  if (prototype === Object.prototype) return true;
   if (Object.getPrototypeOf(prototype) !== null) return false;
   const prototypeConstructor = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
   return (
@@ -197,6 +201,37 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
     Function.prototype.toString.call(prototypeConstructor) ===
       Function.prototype.toString.call(Object)
   );
+}
+
+/** Read a supplied key with its original receiver, stopping at the built-in root. */
+function suppliedValue(config: Record<string, unknown>, name: string): unknown {
+  for (
+    let owner = config;
+    owner !== null;
+    owner = Object.getPrototypeOf(owner)
+  ) {
+    if (owner !== config && isObjectPrototype(owner)) break;
+    if (Object.hasOwn(owner, name)) return config[name];
+  }
+  return undefined;
+}
+
+/** Include inherited getter names that may be misspellings of declared options. */
+function suppliedKeys(config: Record<string, unknown>, known: string[]): Set<string> {
+  const keys = new Set(Object.keys(config));
+  const seen = new Set(Object.getOwnPropertyNames(config));
+  for (
+    let owner = Object.getPrototypeOf(config);
+    owner !== null && !isObjectPrototype(owner);
+    owner = Object.getPrototypeOf(owner)
+  ) {
+    for (const name of Object.getOwnPropertyNames(owner)) {
+      if (name === 'constructor' || seen.has(name)) continue;
+      seen.add(name);
+      if (Object.getOwnPropertyDescriptor(owner, name)?.get && nearestKey(name, known)) keys.add(name);
+    }
+  }
+  return keys;
 }
 
 export function isOptionBag(value: unknown): value is Record<string, unknown> {
@@ -231,14 +266,14 @@ function configPath(spec: ConfigSpec, key: string, depth: number): string[] {
 function matchesNestedSpec(value: unknown, spec: ConfigSpec): value is Record<string, unknown> {
   return (
     isPlainObject(value) ||
-    (isOptionBag(value) && Object.keys(spec).some((key) => value[key] !== undefined))
+    (isOptionBag(value) && Object.keys(spec).some((key) => suppliedValue(value, key) !== undefined))
   );
 }
 
 function hasValidValue(config: unknown, spec: ConfigSpec, path: readonly string[]): boolean {
   const [name, ...tail] = path;
   if (name === undefined || !isOptionBag(config) || !Object.hasOwn(spec, name)) return false;
-  const value = config[name];
+  const value = suppliedValue(config, name);
   const field = valueSpec(spec[name]);
   if (value === undefined || field === undefined) return false;
   if (field instanceof OptionBagSpec) {
@@ -326,7 +361,7 @@ function bagAt(config: unknown, path: readonly string[]): unknown {
   let bag = config;
   for (const key of path) {
     if (!isOptionBag(bag)) return undefined;
-    bag = bag[key];
+    bag = suppliedValue(bag, key);
   }
   return bag;
 }
@@ -335,7 +370,7 @@ function appliesInBag(conflict: ConfigConflict, config: Record<string, unknown>)
   const scope = flatConflictScopes.get(conflict);
   if (!scope) return true;
   const bag = bagAt(config, scope.path);
-  return isOptionBag(bag) && !isOptionBag(bag.inner);
+  return isOptionBag(bag) && !isOptionBag(suppliedValue(bag, 'inner'));
 }
 
 /** Flat composite options can reach two schemas at the same key. */
@@ -403,16 +438,17 @@ function checkKeys(
   const problems: string[] = [];
 
   // The wrapped strategy reads this bag only without one of its own.
-  const forwarding = !isOptionBag(config.inner);
+  const forwarding = !isOptionBag(suppliedValue(config, 'inner'));
   if (forwarding) {
     for (const inner of flatInnerFields.get(spec) ?? []) {
       for (const [name, field] of Object.entries(inner.spec)) {
         // Missing from both specs, it is reported once, by the wrapper's own below.
-        if (config[name] === undefined && spec[name] instanceof RequiredFieldSpec) continue;
+        const value = suppliedValue(config, name);
+        if (value === undefined && spec[name] instanceof RequiredFieldSpec) continue;
         problems.push(
           ...checkKeys(
             inner.name,
-            { [name]: config[name] },
+            { [name]: value },
             { [name]: field },
             undefined,
             prefix,
@@ -423,10 +459,11 @@ function checkKeys(
     }
   }
 
-  for (const name of new Set([...Object.keys(config), ...Object.keys(spec)])) {
+  for (const name of new Set([...suppliedKeys(config, known), ...Object.keys(spec)])) {
     const key = `${prefix}${name}`;
     const declared = Object.hasOwn(spec, name) ? spec[name] : undefined;
-    const value = config[name];
+    const inheritedTypo = declared === undefined && !Object.hasOwn(config, name);
+    const value = inheritedTypo ? null : suppliedValue(config, name);
     const inForce = requiredInForce && (forwarding || !flatOnlyKeys.get(spec)?.has(name));
     if (value === undefined) {
       if (declared instanceof RequiredFieldSpec && inForce) {

@@ -823,3 +823,41 @@ it.each(['56', 0, NaN])('rejects grid cell width %s without disabling orientatio
   expect(check({ w: 56 })).toEqual([expect.stringMatching(/orientation.*ignored/)]);
   expect(check({ h: 56 })).toEqual([]);
 });
+
+it('checks misspelled inherited options without reading unrelated getters', () => {
+  class BaseOptions {
+    get columWidth() {
+      return 80;
+    }
+  }
+  class ColumnOptions extends BaseOptions {
+    get cols() {
+      return 2;
+    }
+    get unrelated() {
+      throw new Error('unrelated getter');
+    }
+    columWidt() {
+      return 90;
+    }
+  }
+  const strategy = desktopStrategy(columnStrategy);
+  expect(checkStrategyConfig(strategy.name, { inner: new ColumnOptions() }, strategy.configSpec!)).toEqual([
+    "desktop(column): unknown config key 'inner.columWidth' — did you mean 'inner.columnWidth'?",
+  ]);
+});
+
+it('treats Object.prototype keys as absent unless the config supplies them', () => {
+  const spec: ConfigSpec = { toString: 'string' };
+  const check = (config: unknown) => checkStrategyConfig('example', config, spec);
+  class Options {
+    get toString() {
+      return 'supplied';
+    }
+  }
+  expect(check({})).toEqual([]);
+  expect(check(runInNewContext('({})'))).toEqual([]);
+  expect(check(Object.assign(Object.create(null), { toString: 'supplied' }))).toEqual([]);
+  expect(check(new Options())).toEqual([]);
+  expect(check({ toString: 12 })).toEqual(["example: config 'toString' is a number, expected string"]);
+});
