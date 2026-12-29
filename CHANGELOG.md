@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refused previews retry when the destination becomes visible or the proposed split starts to fit.
+
 - Max-content measurements refresh when content assigned to a shadow DOM slot changes.
 
 - Releasing a natural-size binding restores the measurement box’s inline chrome properties.

@@ -86,6 +86,29 @@ describe('ContainerHost with a collapse policy', () => {
     expect(host.layout().placements.get(SIDE)?.w).toBe(70);
     host.destroy();
   });
+  it('retries a rejected split when a projected pane collapses', () => {
+    const wrapperId = asNodeId('split-preview');
+    const { store, host } = scene(({ id, parentId, drag }) =>
+      id === SIDE && parentId === wrapperId && drag?.accepts(id) ? { extent: 20 } : null,
+    );
+    store.moveNode(TOOL, MAIN);
+    for (const id of [SIDE, DOC])
+      store.setHints(id, { preferredSize: { w: 100, h: 70 } });
+    host.setViewport({ w: 300, h: 100 });
+    host.setPreview({
+      insertId: DOC,
+      cursor: { x: 0, y: 0 },
+      split: { ontoId: SIDE, wrapperId, edge: 'end', axis: 'y', config: { overflowMode: 'unplaced' } },
+    });
+    const refused = host.layout();
+    expect(refused.isPreview).toBe(false);
+    host.setDrag(dragging(false));
+    expect(host.layout()).toBe(refused);
+    host.setDrag(dragging(true));
+    expect(host.layout().isPreview).toBe(true);
+    host.destroy();
+  });
+
   it('reattaches without the destroyed binding’s preview or drag', () => {
     const { store, host } = scene(collapse({ to: 24, dragTo: 140 }));
     store.moveNode(TOOL, MAIN);

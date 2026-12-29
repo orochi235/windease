@@ -140,6 +140,8 @@ export function runPreview(
   trials: () => DropTrials,
   liveInputsKey?: object,
   onHandTrial?: (trial: DropTrial) => void,
+  onAttempt?: (outcome: PreviewOutcome) => void,
+  onPreflightRefusal?: (stillRefused: () => boolean) => void,
 ): PreviewRun | undefined {
   const { registry } = inputs;
   const supplied = preview.outcome;
@@ -147,9 +149,10 @@ export function runPreview(
     ? supplied.refresh
       ? supplied.refresh()
       : supplied
-    : tryHandPreview(store, parentId, preview, registry, trials(), onHandTrial);
+    : tryHandPreview(store, parentId, preview, registry, trials(), onHandTrial, onPreflightRefusal);
   const outcome = trial && usableOutcomeFor(store, parentId, registry, trial);
   if (!outcome) return undefined;
+  onAttempt?.(outcome);
   trace(
     'layout',
     `preview: ${parentId} from the outcome of ${preview.insertId} → ${outcome.targetId}`,

@@ -66,6 +66,7 @@ export function tryHandPreview(
   registry: StrategyRegistry,
   trials: DropTrials,
   onTrial?: (trial: DropTrial) => void,
+  onPreflightRefusal?: (stillRefused: () => boolean) => void,
 ): PreviewOutcome | undefined {
   const draggingId = preview.insertId as NodeId;
   if (!store.truth.getNode(draggingId)) {
@@ -74,18 +75,22 @@ export function tryHandPreview(
   }
   const world = createDropWorld(store, registry, preview.split?.config, trials);
   const hover = hoverFor(parentId, preview);
-  if (!sourceFree(store, draggingId) || !targetOpen(world, parentId)) {
-    trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} is hidden or locked`);
-    return undefined;
-  }
-  if (hover.intent?.kind === 'split') {
+  const preflight = () => {
+    if (!sourceFree(store, draggingId) || !targetOpen(world, parentId)) {
+      trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} is hidden or locked`);
+      return false;
+    }
+    if (hover.intent?.kind !== 'split') return true;
     const target = structuralTarget(world, hover.intent.ontoId as NodeId, parentId);
-    if (
-      target === undefined ||
-      (target !== parentId && !targetOpen(world, target)) ||
-      !checkIntent(world, target, draggingId, hover.intent)
-    )
-      return undefined;
+    return (
+      target !== undefined &&
+      (target === parentId || targetOpen(world, target)) &&
+      checkIntent(world, target, draggingId, hover.intent)
+    );
+  };
+  if (!preflight()) {
+    onPreflightRefusal?.(() => !preflight());
+    return undefined;
   }
 
   const wrapperId = preview.split?.wrapperId as NodeId | undefined;
