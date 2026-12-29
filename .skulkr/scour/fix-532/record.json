@@ -1,0 +1,269 @@
+{
+ "run": 532,
+ "areas": [
+  {
+   "area": "core.part2_4",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+     "defects": [
+      {
+       "id": "D72",
+       "recurrent": true,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts",
+        "src/workspace-sizes.ts",
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts",
+        "src/react/workspace-measure.ts",
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/workspace-sizes.ts",
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] Independent rows lose their proportional split (scour) — fixed 710fc0b6. Is one connectivity pass for multi-row solves acceptable? Each connected set now runs a smaller solve.",
+       "sha": "710fc0b6"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] Revealing a shared sidebar bypasses a neighbor’s resize lock (scour) — fixed acb61c15.",
+       "sha": "acb61c15"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] Staggered grid tracks are counted as one (scour) — fixed 01bd435b.",
+       "sha": "01bd435b"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] Unregistering a hidden neighbor drops fill (scour) — fixed 4019dbb3. Is filtering mounted roots on React arrangement updates acceptable to distinguish a pending registration from an unregistered neighbor?",
+       "sha": "4019dbb3"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] A positive minimum gives a zero-saved sidebar early growth (scour) — fixed ad70a298.",
+       "sha": "ad70a298"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] A stacked sidebar’s margin makes its resize range too small (scour) — fixed 348ce95f. Is reading four margin values per measured root acceptable? The adapter reuses the computed style it already reads.",
+       "sha": "348ce95f"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] A stacked sidebar can grow into space reserved for its margin (scour) — fixed 348ce95f.",
+       "sha": "348ce95f"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] A conflicting ceiling suppresses shared sidebar seams (scour) — fixed 76daddeb.",
+       "sha": "76daddeb"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] Duplicate seams disagree about hide and resize (scour) — fixed d36aa5ce. Is one deduplication pass per seam resolution acceptable? Dispatch now reuses the resulting size calculation for sibling holds.",
+       "sha": "d36aa5ce"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] Dispatch can write a resize target the guard did not approve (scour) — fixed 531ba410.",
+       "sha": "531ba410"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] Rolled-back dispatch leaves drag ownership records (scour) — fixed 68fea563. Is journaling the affected records during open transactions acceptable? The container-host dispatch now uses the same rollback rule.",
+       "sha": "68fea563"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] A resize lock on a held sidebar blocks drag cancellation (scour) — fixed 245f0e05.",
+       "sha": "245f0e05"
+      }
+     ],
+     "commits": 15,
+     "branch": "scour532-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "testFiles": {
+       "failed": 0,
+       "passed": 269,
+       "total": 269
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.78826832,
+     "minutes": 9.920146666666668
+    }
+   ]
+  },
+  {
+   "area": "core.part2_1",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+     "defects": [
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] Reconciliation moves live pager options out of their scope (scour) — fixed ad6f817d.",
+       "sha": "ad6f817d"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Moving a declaration into its applied scope overwrites a live edit (scour) — fixed 6a7734b7.",
+       "sha": "6a7734b7"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Flattening loses a distinct live option shared by both strategies (scour) — fixed 537aecb6.",
+       "sha": "537aecb6"
+      }
+     ],
+     "commits": 15,
+     "branch": "scour532-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "testFiles": {
+       "failed": 0,
+       "passed": 269,
+       "total": 269
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.19706708,
+     "minutes": 2.480036666666667
+    }
+   ]
+  }
+ ],
+ "commit": "3cbba0b35a411c6c024706d8271a0733aa020a71",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T16:20:31.286Z"
+}

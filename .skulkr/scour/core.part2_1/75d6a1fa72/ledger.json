@@ -9,8 +9,7 @@
   "src/pixel-ratio.ts",
   "src/policies.ts",
   "src/preview-outcome.ts",
-  "src/reconcile.ts",
-  "src/run-strategy.ts"
+  "src/reconcile.ts"
  ],
  "occasions": [
   {
@@ -94,6 +93,66 @@
    "costUsd": 0.46599179999999996,
    "minutes": 2.292183333333333,
    "at": "2026-12-26T05:49:31.768Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5081677,
+   "minutes": 2.8775999999999997,
+   "at": "2026-12-29T05:09:52.022Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5062599,
+   "minutes": 2.7274166666666666,
+   "at": "2026-12-29T05:12:44.176Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5994802,
+   "minutes": 3.2946833333333334,
+   "at": "2026-12-29T05:16:09.186Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5375389,
+   "minutes": 2.594883333333333,
+   "at": "2026-12-29T05:18:55.059Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5472052,
+   "minutes": 3.6748166666666666,
+   "at": "2026-12-29T05:22:59.605Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
   }
@@ -201,6 +260,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D130"
    }
   },
   {
@@ -227,6 +290,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D131"
    }
   },
   {
@@ -333,6 +400,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D132"
    }
   },
   {
@@ -401,6 +472,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D133"
    }
   },
   {
@@ -424,6 +499,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D134"
    }
   },
   {
@@ -534,6 +613,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D135"
    }
   },
   {
@@ -559,6 +642,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D136"
    }
   },
   {
@@ -579,6 +666,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D137"
    }
   },
   {
@@ -655,6 +746,10 @@
      7,
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D138"
    }
   },
   {
@@ -678,6 +773,10 @@
     "sightings": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D139"
    }
   },
   {
@@ -701,6 +800,10 @@
     "sightings": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D140"
    }
   },
   {
@@ -801,6 +904,10 @@
      23,
      29
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D141"
    }
   },
   {
@@ -845,6 +952,10 @@
     "sightings": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D142"
    }
   },
   {
@@ -865,6 +976,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D143"
    }
   },
   {
@@ -885,6 +1000,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D144"
    }
   },
   {
@@ -905,6 +1024,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D145"
    }
   },
   {
@@ -925,6 +1048,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D146"
    }
   },
   {
@@ -948,6 +1075,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D147"
    }
   },
   {
@@ -968,6 +1099,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D148"
    }
   },
   {
@@ -995,6 +1130,10 @@
      16,
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D149"
    }
   },
   {
@@ -1020,6 +1159,10 @@
      18,
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D150"
    }
   },
   {
@@ -1047,6 +1190,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D151"
    }
   },
   {
@@ -1075,6 +1222,10 @@
      16,
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D152"
    }
   },
   {
@@ -1101,6 +1252,10 @@
      16,
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D153"
    }
   },
   {
@@ -1123,6 +1278,10 @@
      16,
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D154"
    }
   },
   {
@@ -1258,6 +1417,10 @@
      18,
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D155"
    }
   },
   {
@@ -1279,6 +1442,10 @@
     "sightings": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D156"
    }
   },
   {
@@ -1320,6 +1487,10 @@
     "sightings": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D157"
    }
   },
   {
@@ -1363,6 +1534,10 @@
      20,
      23
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D158"
    }
   },
   {
@@ -1433,6 +1608,10 @@
     "sightings": [
      21
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D159"
    }
   },
   {
@@ -1477,6 +1656,10 @@
     "sightings": [
      22
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D160"
    }
   },
   {
@@ -1497,6 +1680,10 @@
     "sightings": [
      22
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D161"
    }
   },
   {
@@ -1517,6 +1704,10 @@
     "sightings": [
      22
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D162"
    }
   },
   {
@@ -1572,6 +1763,10 @@
      27,
      28
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D163"
    }
   },
   {
@@ -1620,6 +1815,10 @@
     "sightings": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D164"
    }
   },
   {
@@ -1689,6 +1888,10 @@
     "sightings": [
      28
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D165"
    }
   },
   {
@@ -1745,6 +1948,10 @@
      32,
      33
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D270"
    }
   },
   {
@@ -1772,6 +1979,10 @@
      32,
      33
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D271"
    }
   },
   {
@@ -1800,6 +2011,10 @@
      32,
      33
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D166"
    }
   },
   {
@@ -1889,6 +2104,10 @@
      30,
      31
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D167"
    }
   },
   {
@@ -2005,6 +2224,10 @@
      36,
      37
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D168"
    }
   },
   {
@@ -2030,6 +2253,10 @@
     "sightings": [
      34
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D169"
    }
   },
   {
@@ -2059,6 +2286,10 @@
      36,
      38
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D272"
    }
   },
   {
@@ -2163,6 +2394,10 @@
      3,
      6
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D170"
    }
   },
   {
@@ -2184,6 +2419,10 @@
      2,
      4
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D171"
    }
   },
   {
@@ -2257,7 +2496,11 @@
    },
    "fix": [
     "src/move.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D172"
+   }
   },
   {
    "id": "D91",
@@ -2278,6 +2521,10 @@
      2,
      4
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D173"
    }
   },
   {
@@ -2329,6 +2576,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D174"
    }
   },
   {
@@ -2399,6 +2650,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D175"
    }
   },
   {
@@ -2495,6 +2750,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D273"
    }
   },
   {
@@ -2531,6 +2790,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D274"
    }
   },
   {
@@ -2561,6 +2824,10 @@
       12
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D275"
    }
   },
   {
@@ -2589,6 +2856,10 @@
       17
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D276"
    }
   },
   {
@@ -2616,6 +2887,10 @@
       21
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D277"
    }
   },
   {
@@ -2650,6 +2925,10 @@
       28
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D278"
    }
   },
   {
@@ -2678,6 +2957,10 @@
       32
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D279"
    }
   },
   {
@@ -2706,6 +2989,10 @@
       38
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D280"
    }
   },
   {
@@ -2727,6 +3014,753 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D281"
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Keyboard move admission drops the current drag context",
+   "where": "src/move.ts:123 (moveWorld)",
+   "severity": "medium",
+   "scenario": "Mount a destination with an empty tray and a collapse policy that opens the tray for the current drag. Supply the live drag to the keyboard move and give the destination a canAccept that checks the tray's collapse extent. Navigation and live visibility use the supplied drag, but the prospective admission row uses the host's last layout drag. Before that host lays out the new drag, the policy receives the closed tray and can refuse a move it would accept once the host catches up.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "function",
+   "cause": "activeDrag omitted from the move world passed to reparentChecks",
+   "confidence": "sure",
+   "recurs": "D90",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     12
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D176"
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A delayed keyboard move can commit to a different parent at the same index",
+   "where": "src/move.ts:294 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a reparent onto the first child in B, then change B's hosted land hook inputs so it redirects the arriving pane to the first slot in C. If both parents admit the move, the slot check still sees 0 and commits to C, although the exposed plan said B at 0. A plan held for display or approval needs to refuse a changed destination.",
+   "fix": [
+    "src/move.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "settlement check compares the index without its parent",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     12
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D177"
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Move resolution can advertise a reorder that its store-backed owner changes",
+   "where": "src/move.ts:219 (resolveMove)",
+   "severity": "medium",
+   "scenario": "Use a store-backed child-order control that keeps a required pane first by rewriting the proposed same-parent order. Move that first pane right. The trial reports where the owner's actual order puts it, which can still be its original slot, but resolveMove reports the requested slot. Applying the plan then leaves that pane in place, or lands it in a different slot from the one advertised.",
+   "fix": [
+    "src/move.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "reorder path discards the settled slot from the admission trial",
+   "confidence": "sure",
+   "recurs": "D96",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D178"
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Config reconciliation can move a pager's live options into a bag it never reads",
+   "where": "src/reconcile.ts:164 (reconcileContainerConfig)",
+   "severity": "medium",
+   "scenario": "Register pageStrategy(gridStrategy), declare a grid option under inner, then resize a grid column so the live inner bag also holds tracks.cols. Call the exported reconcileContainerConfig with a next declaration that drops inner and omit its optional scope argument. The unscoped path moves the live tracks to the outer config and deletes inner. The pager only reads grid options from inner, so the column loses its resized width even though the declaration never owned tracks.cols.",
+   "fix": [
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "optional reconciliation scope is not inferred from the container's registered strategy",
+   "confidence": "sure",
+   "recurs": "D54",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "An explicit active drag can open a target for the move check while navigation still skips it",
+   "where": "src/move.ts:181 (resolveMove)",
+   "severity": "medium",
+   "scenario": "In a headless keyboard binding, supply geometry with rectOf and pass the current drag through the explicit activeDrag option. Let that drag open an empty tray through collapsePolicy. The move's truth checks use the explicit drag, but resolveNavigation only reads geometry.activeDrag. It can skip the open tray and select a farther pane even when the provided rectangles put the tray directly next to the source.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "function",
+   "cause": "separate drag sources for navigation and move visibility",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D179"
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Flattening a wrapper config drops a live option shared by both the wrapper and inner strategies",
+   "where": "src/reconcile.ts:349 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "A desktop wrapping a grid is declared as `{ inner: { tracks: { cols: [100, 100] } } }`. The host uses updateContainerConfig to set desktop `resizable: false` and grid `inner.resizable: true`, leaving the grid's seams enabled. The declaration then moves `tracks` to the flat form. The reconciler drops `inner`, and outerOwns discards the grid's live resizable setting. The grid now reads the desktop's false and loses its seams. Keeping `inner` would preserve both live values while applying the new declaration.",
+   "fix": [
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "flattening checks for deeper option bags but overlooks conflicting live values of shared keys",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A keyboard reparent plan reports the requested parent with the redirected parent's slot",
+   "where": "src/move.ts:239 (resolveMove)",
+   "severity": "medium",
+   "scenario": "A keyboard move targets a pane in B, whose strategy's `land` hook moves the arrival to C, like the redirect strategy in src/dnd/DragEngine.structural-safety.test.ts. The trial returns the index in C, but the plan pairs it with B. A host previewing the move shows the wrong parent. If the hook changes to redirect to D at the same index before applyMove, the stale plan passes its slot check and commits to D.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "settledSlot drops the settled parent identity",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D180"
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Moving a flat declaration into an already nested live config can overwrite a live edit",
+   "where": "src/reconcile.ts:329 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "With desktopStrategy(pageStrategy(gridStrategy)), declare `{ inner: { pages: 2, inner: { resizable: true } } }`, resize a grid track, then declare `{ pages: 2 }`. The live config stays nested to hold the resized track, as in src/reconcile.test.ts. An imperative update to the live pager bag changes pages to 3. The next JSX declaration moves the same pages: 2 back under inner. Reconciliation reasserts 2 even though the declared pages value is unchanged and was already applied to that live bag. The in-place edit should survive the declaration's shape change.",
+   "fix": [
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "value matching substitutes for option ownership when declaration and live scopes differ",
+   "confidence": "sure",
+   "recurs": "D85",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Moving a floated pane into tear-enabled tabs by keyboard skips docking",
+   "where": "src/move.ts:276 (applyMove)",
+   "severity": "medium",
+   "scenario": "Tear a tab out of a desktop's stack and then Shift-arrow from the floated pane toward a visible tab in that tear-enabled stack. The keyboard insert changes the parent without the dock hook, leaving the floating placement metadata and temporary preferred size on the returned tab. A pointer insert into the same stack picks dockingFromFor and restores that metadata.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "keyboard insert plan leaves out docking",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D181"
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Headless layout and focus each work out a different set of visible children",
+   "where": "src/run-strategy.ts:55 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A canvas host lays out a pager with an explicit page-2 state, keeping that state outside the store as the helper permits. The draw shows page 2. When the focused pane is removed, the remembered strategy is run for succession with persisted or initial state, so it can pick a pane on page 1. The same mismatch occurs if the canvas hides a pane via includeChild and the focus projection has no copy of the filter.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "headless visibility remembers the strategy and viewport but loses other layout inputs",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D270",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D69",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D92",
+      "sightings": [
+       29,
+       30,
+       31,
+       32,
+       33
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A headless layout that is rolled back still changes how focus passes to the next child later",
+   "where": "src/run-strategy.ts:55 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A canvas draws a bounded grid at 300px, then computes a provisional 100px layout inside a store transaction that throws. The installed strategy survives the rollback. Its remembered viewport remains 100px because noteHeadlessStrategy updates its cache outside the write journal. Focus succession can skip panes that still fit in the displayed 300px layout.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/store/write.ts"
+   ],
+   "size": "function",
+   "cause": "headless viewport publication bypasses the transaction journal",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D271",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D70",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D93",
+      "sightings": [
+       29,
+       31,
+       32,
+       33
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Headless layout and navigation use different collapse inputs during a drag",
+   "where": "src/run-strategy.ts:61 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A headless strip host passes a live drag to runStrategyForContainer and uses the resulting placements for keyboard geometry. With collapse({ to: 0, dragTo: 80 }), a target that accepts that drag opens to 80 pixels in the drawing. The recorded headless inputs omit the drag, so focus navigation's projection uses the resting zero extent and can reject the pane the layout just opened. An attached host's projection can read its drag.",
+   "fix": [
+    "src/run-strategy.ts",
+    "src/focus/strategy-visibility.ts",
+    "src/focus/navigable.ts",
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "recorded headless inputs omit the active collapse drag",
+   "confidence": "sure",
+   "recurs": "D92",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D272",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D82",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D106",
+      "sightings": [
+       34,
+       36,
+       38
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Config equality can match an own key against an inherited property",
+   "where": "src/same-config.ts:20 (sameConfig)",
+   "severity": "low",
+   "scenario": "A custom strategy accepts a JSON config dictionary keyed by user-provided names. A host replaces a declaration parsed from {\"gap\":8} with one parsed from {\"__proto__\":{}}. Both have one own key, and the inherited __proto__ on the old object reads as an empty object. Equality reports no change, so reconcile skips the update and leaves gap in effect.",
+   "size": "line",
+   "cause": "inherited property lookup in own-key comparison",
+   "confidence": "sure",
+   "fix": [
+    "src/same-config.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D273",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D100",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D122",
+      "sightings": [],
+      "from": {
+       "area": "core.node-machines",
+       "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+       "id": "D3",
+       "sightings": [
+        1,
+        2,
+        3
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Config comparison treats configs that differ only in Date values inside custom strategy options as equal, so the updates are dropped",
+   "where": "src/same-config.ts:11 (sameConfig)",
+   "severity": "medium",
+   "scenario": "A custom timeline strategy uses a `Date` option for its visible start. Changing a Zone's `config.start` from a Monday to the following Monday compares two objects with zero enumerable own keys, so reconciliation skips the write and the strategy keeps the old week. The same comparison suppresses the change through `store.updateContainerConfig`.",
+   "size": "function",
+   "cause": "enumerable-key comparison treats value objects as ordinary records",
+   "confidence": "sure",
+   "fix": [
+    "src/store/container.ts",
+    "src/reconcile.ts"
+   ],
+   "late": [
+    7,
+    9,
+    10,
+    11
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D274",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D101",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D123",
+      "sightings": [],
+      "from": {
+       "area": "core.node-machines",
+       "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+       "id": "D23",
+       "sightings": [
+        5
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A Date used as a whole strategy config is turned into an empty object when the config updates",
+   "where": "src/same-config.ts:5 (isRecord)",
+   "severity": "low",
+   "scenario": "A custom date-based strategy uses a Date as its config value, allowed by the public config type. Initialize it with Monday and update it to Tuesday through updateContainerConfig or a changed preset prop. Both Dates pass the bag guard, so the update merges enumerable keys and writes an empty ordinary object instead of Tuesday. Nested date values already have explicit value comparison.",
+   "fix": [
+    "src/store/container.ts",
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "merge-patch record guard includes Date instances",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D275",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D102",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D124",
+      "sightings": [],
+      "from": {
+       "area": "core.node-machines",
+       "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+       "id": "D46",
+       "sightings": [
+        12
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Config comparison treats configs that differ only in a RegExp value inside custom strategy options as equal, so the change is silently dropped",
+   "where": "src/same-config.ts:21 (sameConfig)",
+   "severity": "low",
+   "scenario": "A host supplies a custom strategy with a filter option and changes its config from { filter: /^inbox/ } to { filter: /^archive/ }. Both regular expressions have zero enumerable own keys, so both declarative reconciliation and an imperative config patch treat them as equal. The strategy keeps filtering with the old expression.",
+   "size": "function",
+   "cause": "structural comparison treats opaque objects as empty records",
+   "confidence": "sure",
+   "recurs": "D23",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D276",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D103",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D125",
+      "sightings": [],
+      "from": {
+       "area": "core.node-machines",
+       "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+       "id": "D50",
+       "sightings": [
+        13,
+        17
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Config equality treats configs that differ only in Map or Set option values as equal, so those changes are silently dropped",
+   "where": "src/same-config.ts:24 (sameConfig)",
+   "severity": "medium",
+   "scenario": "A custom strategy accepts an options bag with a `Map<NodeId, number>` for pane widths. The host replaces `{ widths: new Map([[a, 120]]) }` with `{ widths: new Map([[a, 240]]) }`. Both maps pass `isRecord` and have zero enumerable string keys, so reconciliation skips the update and the strategy still reads 120. The new width should reach the strategy. The config surface accepts `unknown` and already handles built-in object values such as Date and RegExp.",
+   "size": "function",
+   "cause": "enumerable-key comparison treats opaque containers as empty records",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D277",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D104",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D126",
+      "sightings": [],
+      "from": {
+       "area": "core.node-machines",
+       "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+       "id": "D73",
+       "sightings": [
+        20,
+        21
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "Config equality treats strategy configs that differ only in URL values as equal",
+   "where": "src/same-config.ts:58 (sameConfig)",
+   "severity": "low",
+   "scenario": "A custom layout reads an URL option through its URL properties, such as the query parameter for a tile source. Updating config from new URL('https://example.com/?tiles=a') to new URL('https://example.com/?tiles=b') is treated as equal because both URLs have zero enumerable own string keys. Store.updateContainerConfig suppresses the change and the strategy continues reading the previous source.",
+   "fix": [
+    "src/same-config.ts",
+    "src/reconcile.test.ts"
+   ],
+   "size": "function",
+   "cause": "Record equality applied to objects with internal value state",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D278",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D105",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D127",
+      "sightings": [],
+      "from": {
+       "area": "core.node-machines",
+       "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+       "id": "D86",
+       "sightings": [
+        24,
+        25,
+        26,
+        27,
+        28
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Config equality treats changes to opaque strategy option objects as no change, so the updates are dropped",
+   "where": "src/same-config.ts:85 (sameConfig)",
+   "severity": "medium",
+   "scenario": "A non-persisted custom strategy config carries an application settings instance with private fields and public readers. The host supplies a new instance with different settings through updateContainerConfig. Both instances have no enumerable own keys, so equality suppresses the update and layout keeps reading the old settings.",
+   "size": "function",
+   "cause": "structural comparison treats opaque instances as plain records",
+   "confidence": "sure",
+   "recurs": "D73",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D279",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D106",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D128",
+      "sightings": [],
+      "from": {
+       "area": "core.node-machines",
+       "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+       "id": "D97",
+       "sightings": [
+        29,
+        32
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Snapshotting a strategy config for a split preview loses the starting offset (lastIndex) of a stateful regex option",
+   "where": "src/same-config.ts:40 (snapshotConfig)",
+   "severity": "low",
+   "scenario": "A host sets a split preview with a custom strip config containing a sticky regex whose lastIndex points to the start of a selected token. The strategy uses the pattern and offset as read-only inputs to its own matcher. ContainerHost.setPreview snapshots that config using new RegExp(value), which resets the offset to zero, so the preview matches a different token than the supplied config. Changing just the offset on a later preview is also ignored by sameConfig.",
+   "size": "function",
+   "cause": "regex cloning and equality omit lastIndex",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D280",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D107",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D129",
+      "sightings": [
+       3
+      ],
+      "from": {
+       "area": "core.node-machines",
+       "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+       "id": "D108",
+       "sightings": [
+        38
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Config comparison ignores a global regular expression's start index (lastIndex), so updates to it are dropped",
+   "where": "src/same-config.ts:59 (sameConfig)",
+   "severity": "low",
+   "scenario": "A custom strategy reads an option containing a global or sticky RegExp and starts matching at its standard lastIndex. Updating config with an otherwise identical expression positioned at the next match is treated as a no-op, so the store keeps the previous expression and match position. The config sampler also resets lastIndex when copying the expression.",
+   "size": "function",
+   "cause": "regular expression state omitted from comparison and copy",
+   "confidence": "sure",
+   "recurs": "D125",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D281",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D108",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D261",
+      "sightings": [
+       2
+      ]
+     }
+    }
    }
   }
  ],
@@ -3158,14 +4192,49 @@
   "after": 38,
   "lines": 1470
  },
- "reviewAt": "070495b9deedadb40082d7dd8a6e5cd1448cfbb0",
+ "reviewAt": "d008fb11ca725c012a5a14390dd125cebc4952a5",
  "drifts": [
   {
    "after": 0,
    "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
    "to": "070495b9deedadb40082d7dd8a6e5cd1448cfbb0",
    "kept": 1
+  },
+  {
+   "after": 7,
+   "from": "342c6af7611d461849d2279123584291fcc990d3",
+   "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "kept": 0.995
   }
  ],
- "lines": 1516
+ "lines": 1516,
+ "fixMoves": [
+  {
+   "run": 474,
+   "after": 7,
+   "from": "070495b9deedadb40082d7dd8a6e5cd1448cfbb0",
+   "to": "342c6af7611d461849d2279123584291fcc990d3",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D84",
+   "run": null,
+   "verdict": "fixed",
+   "after": 7,
+   "from": "342c6af7611d461849d2279123584291fcc990d3",
+   "to": "342c6af7611d461849d2279123584291fcc990d3",
+   "changed": false
+  },
+  {
+   "id": "D111",
+   "run": null,
+   "verdict": "moved",
+   "after": 12,
+   "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "changed": false
+  }
+ ]
 }

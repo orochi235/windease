@@ -1,11 +1,11 @@
 # core.part2_1: saturation
 
-Repeated blind reviews of the area `core.part2_1` (9 files, 1516 lines) at the frozen commit
+Repeated blind reviews of the area `core.part2_1` (8 files, 1516 lines) at the frozen commit
 `75d6a1fa72`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D84 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report core.part2_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.41. `skulkr ledger report core.part2_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -22,6 +22,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   5 | codex  |        4 |   2 |       14 |   7 |   6 |       17.3 |    3.3 |    22.3% | $0.49 |    $0.21 |     2.8 |
 |   6 | codex  |        7 |   2 |       16 |   8 |   4 |       22.7 |    6.7 |    23.0% | $0.69 |    $0.22 |     3.5 |
 |   7 | codex  |        5 |   0 |       16 |   6 |   5 |       19.1 |    3.1 |    13.8% | $0.47 |    $0.25 |     2.3 |
+|   8 | codex  |        5 |   5 |       21 |  11 |   5 |       31.6 |   10.6 |    25.0% | $0.51 |    $0.22 |     2.9 |
+|   9 | codex  |        4 |   1 |       22 |   9 |   8 |       26.5 |    4.5 |    17.1% | $0.51 |    $0.23 |     2.7 |
+|  10 | codex  |        3 |   0 |       22 |   9 |   5 |       29.3 |    7.3 |    17.4% | $0.60 |    $0.26 |     3.3 |
+|  11 | codex  |        4 |   2 |       24 |  10 |   6 |       31.6 |    7.6 |    17.9% | $0.54 |    $0.26 |     2.6 |
+|  12 | codex  |        5 |   1 |       25 |  10 |   7 |       31.5 |    6.5 |    16.1% | $0.55 |    $0.27 |     3.7 |
 
 ## Estimates
 
@@ -30,8 +35,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        45 |      104 |      157.4 |   53.4 |    21.7% |       – |
-| all sources | Chao2     |        45 |      104 |        7.0 |   53.4 |    21.7% |       – |
+| codex       | Chao2     |         5 |        9 |       12.2 |    3.2 |    15.2% |       – |
+| all sources | Chao2     |        50 |      124 |       12.0 |   56.9 |    20.3% |       – |
 
 ## Defects
 
@@ -147,3 +152,24 @@ Each source's column counts the occasions that found the defect.
 | D106 | Config equality treats changes to opaque strategy option objects as no change, so the updates are dropped                                                  | src/same-config.ts:85 (sameConfig)                           |     – |     0 | medium   |
 | D107 | Snapshotting a strategy config for a split preview loses the starting offset (lastIndex) of a stateful regex option                                        | src/same-config.ts:40 (snapshotConfig)                       |     – |     0 | low      |
 | D108 | Config comparison ignores a global regular expression's start index (lastIndex), so updates to it are dropped                                              | src/same-config.ts:59 (sameConfig)                           |     – |     0 | low      |
+| D109 | Keyboard move admission drops the current drag context                                                                                                     | src/move.ts:123 (moveWorld)                                  |     8 |     4 | medium   |
+| D110 | A delayed keyboard move can commit to a different parent at the same index                                                                                 | src/move.ts:294 (applyMove)                                  |     8 |     4 | medium   |
+| D111 | Move resolution can advertise a reorder that its store-backed owner changes                                                                                | src/move.ts:219 (resolveMove)                                |     8 |     5 | medium   |
+| D112 | Config reconciliation can move a pager's live options into a bag it never reads                                                                            | src/reconcile.ts:164 (reconcileContainerConfig)              |     8 |     2 | medium   |
+| D113 | An explicit active drag can open a target for the move check while navigation still skips it                                                               | src/move.ts:181 (resolveMove)                                |     8 |     2 | medium   |
+| D114 | Flattening a wrapper config drops a live option shared by both the wrapper and inner strategies                                                            | src/reconcile.ts:349 (scopedConfigPatch)                     |     9 |     1 | medium   |
+| D115 | A keyboard reparent plan reports the requested parent with the redirected parent's slot                                                                    | src/move.ts:239 (resolveMove)                                |    11 |     1 | medium   |
+| D116 | Moving a flat declaration into an already nested live config can overwrite a live edit                                                                     | src/reconcile.ts:329 (scopedConfigPatch)                     |    11 |     1 | medium   |
+| D117 | Moving a floated pane into tear-enabled tabs by keyboard skips docking                                                                                     | src/move.ts:276 (applyMove)                                  |    12 |     1 | medium   |
+| D118 | Headless layout and focus each work out a different set of visible children                                                                                | src/run-strategy.ts:55 (runStrategyForContainer)             |     – |     0 | medium   |
+| D119 | A headless layout that is rolled back still changes how focus passes to the next child later                                                               | src/run-strategy.ts:55 (runStrategyForContainer)             |     – |     0 | medium   |
+| D120 | Headless layout and navigation use different collapse inputs during a drag                                                                                 | src/run-strategy.ts:61 (runStrategyForContainer)             |     – |     0 | medium   |
+| D121 | Config equality can match an own key against an inherited property                                                                                         | src/same-config.ts:20 (sameConfig)                           |     – |     0 | low      |
+| D122 | Config comparison treats configs that differ only in Date values inside custom strategy options as equal, so the updates are dropped                       | src/same-config.ts:11 (sameConfig)                           |     – |     0 | medium   |
+| D123 | A Date used as a whole strategy config is turned into an empty object when the config updates                                                              | src/same-config.ts:5 (isRecord)                              |     – |     0 | low      |
+| D124 | Config comparison treats configs that differ only in a RegExp value inside custom strategy options as equal, so the change is silently dropped             | src/same-config.ts:21 (sameConfig)                           |     – |     0 | low      |
+| D125 | Config equality treats configs that differ only in Map or Set option values as equal, so those changes are silently dropped                                | src/same-config.ts:24 (sameConfig)                           |     – |     0 | medium   |
+| D126 | Config equality treats strategy configs that differ only in URL values as equal                                                                            | src/same-config.ts:58 (sameConfig)                           |     – |     0 | low      |
+| D127 | Config equality treats changes to opaque strategy option objects as no change, so the updates are dropped                                                  | src/same-config.ts:85 (sameConfig)                           |     – |     0 | medium   |
+| D128 | Snapshotting a strategy config for a split preview loses the starting offset (lastIndex) of a stateful regex option                                        | src/same-config.ts:40 (snapshotConfig)                       |     – |     0 | low      |
+| D129 | Config comparison ignores a global regular expression's start index (lastIndex), so updates to it are dropped                                              | src/same-config.ts:59 (sameConfig)                           |     – |     0 | low      |

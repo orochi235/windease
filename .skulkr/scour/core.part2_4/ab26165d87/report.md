@@ -1,11 +1,11 @@
 # core.part2_4: saturation
 
-Repeated blind reviews of the area `core.part2_4` (3 files, 1373 lines) at the frozen commit
+Repeated blind reviews of the area `core.part2_4` (2 files, 1373 lines) at the frozen commit
 `ab26165d87`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D60 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr ledger report core.part2_4` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D72 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr ledger report core.part2_4` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        4 |   2 |        7 |   4 |   2 |        9.7 |    2.7 |    24.2% | $0.34 |    $0.16 |     2.4 |
 |   4 | codex  |        2 |   0 |        7 |   3 |   3 |        8.1 |    1.1 |    13.8% | $0.36 |    $0.21 |     2.6 |
 |   5 | codex  |        4 |   2 |        9 |   5 |   2 |       14.0 |    5.0 |    24.5% | $0.36 |    $0.20 |     2.5 |
+|   6 | codex  |        3 |   3 |       12 |   8 |   2 |       25.3 |   13.3 |    36.4% | $0.39 |    $0.18 |     2.5 |
+|   7 | codex  |        3 |   2 |       14 |   9 |   3 |       25.6 |   11.6 |    35.2% | $0.38 |    $0.18 |     2.3 |
+|   8 | codex  |        2 |   1 |       15 |   9 |   4 |       23.9 |    8.9 |    31.9% | $0.51 |    $0.21 |     3.8 |
+|   9 | codex  |        4 |   3 |       18 |  12 |   3 |       39.3 |   21.3 |    38.9% | $0.50 |    $0.20 |     3.1 |
+|  10 | codex  |        4 |   2 |       20 |  13 |   4 |       39.0 |   19.0 |    36.9% | $0.38 |    $0.20 |     2.1 |
+|  11 | codex  |        2 |   1 |       21 |  14 |   4 |       43.3 |   22.3 |    37.8% | $0.33 |    $0.21 |     2.3 |
 
 ## Estimates
 
@@ -28,8 +34,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        62 |       66 |      125.2 |   59.2 |    31.9% |       – |
-| all sources | Chao2     |        62 |       66 |        5.0 |   59.2 |    31.9% |       – |
+| codex       | Chao2     |         6 |       12 |       28.9 |   16.9 |    45.9% |       – |
+| all sources | Chao2     |        68 |       78 |       11.0 |   77.7 |    34.3% |       – |
 
 ## Defects
 
@@ -105,3 +111,15 @@ Each source's column counts the occasions that found the defect.
 | D66 | A scaled root's seam applies its child-derived floor in the wrong units                                                                                        | src/workspace.ts:121 (floorOf)                                                                                     |     3 |     1 | medium   |
 | D67 | Growing stacked sidebars together can break another row's minimum                                                                                              | src/workspace-sizes.ts:321 (roomFor)                                                                               |     5 |     1 | medium   |
 | D68 | Hiding with a held seam leaves a newly shown sibling's saved width changed                                                                                     | src/workspace.ts:908 (dispatchWorkspaceSeam)                                                                       |     5 |     1 | medium   |
+| D69 | A conflicting flexible-pane ceiling suppresses every seam on a shared sidebar                                                                                  | src/workspace.ts:482 (addLimits), src/workspace.ts:566 (constrainSeam)                                             |     6 |     2 | medium   |
+| D70 | A stacked sidebar's CSS margin makes the shared resize range too small                                                                                         | src/workspace.ts:472 (sharedGroups)                                                                                |     6 |     1 | medium   |
+| D71 | A positive minimum gives a sidebar saved at zero an early share of ceiling growth                                                                              | src/workspace.ts:413 (drawnSizes), src/workspace-sizes.ts:298 (riserOf)                                            |     6 |     2 | medium   |
+| D72 | An unrelated ceiling can remove the proportional split from a row                                                                                              | src/workspace-sizes.ts:103 (solveSizes)                                                                            |     7 |     5 | medium   |
+| D73 | A resize lock on a held sidebar prevents canceling the drag on the opposite sidebar                                                                            | src/workspace.ts:940 (dispatchWorkspaceSeam)                                                                       |     7 |     1 | medium   |
+| D74 | Separate CSS grid tracks are counted as one when their roots occupy different rows                                                                             | src/workspace.ts:313 (groupColumns)                                                                                |     8 |     1 | medium   |
+| D75 | A stacked sidebar can use room reserved for its larger seam gap                                                                                                | src/workspace.ts:472 (sharedGroups)                                                                                |     9 |     1 | medium   |
+| D76 | Repeated declarations for a root pair can render a hide action that dispatch refuses                                                                           | src/workspace.ts:603 (liveResizeSeam)                                                                              |     9 |     1 | low      |
+| D77 | A rolled-back seam dispatch leaves a write recorded in the caller's drag log                                                                                   | src/workspace.ts:939 (dispatchWorkspaceSeam)                                                                       |     9 |     1 | low      |
+| D78 | Unregistering a hidden neighbor drops the surviving root's fill state                                                                                          | src/workspace.ts:330 (workspaceSizing)                                                                             |    10 |     1 | low      |
+| D79 | A dispatch guard can approve one resize target while the dispatch writes to another                                                                            | src/workspace.ts:902 (dispatchWorkspaceSeam)                                                                       |    10 |     1 | low      |
+| D80 | Revealing a shared sidebar can resize a resize-locked neighbor                                                                                                 | src/workspace.ts:152 (revealResizeLocked)                                                                          |    11 |     1 | medium   |
