@@ -365,6 +365,7 @@ export function AffordanceHandle({
       if (unreported.current) startOver(unreported.current.log);
     }
   }, [store, affordance]);
+  const resizes = affordance.bounds !== undefined || affordance.kind.startsWith('resize-');
   const dispatch = useCallback(
     (event: LayoutEvent, delta = 0, permits?: (live: Affordance | undefined) => boolean) => {
       const written = captured.current?.written;
@@ -388,7 +389,7 @@ export function AffordanceHandle({
       try {
         strategyChanged =
           dispatchAffordance(event, stepWrites, held, permits, undefined, report.log) === true;
-        if (strategyChanged) report.strategyChanged = true;
+        if (strategyChanged && resizes) report.strategyChanged = true;
         for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
         if (report.log[dragWrites] !== writes) stepLog.current = report.log;
       } finally {
@@ -407,7 +408,7 @@ export function AffordanceHandle({
       if (written) for (const id of stepWrites) written.add(id);
       return resized;
     },
-    [dispatchAffordance, stepWrites, store, parentId, affordance.id, reportResize],
+    [dispatchAffordance, stepWrites, store, parentId, affordance.id, reportResize, resizes],
   );
 
   const permitsBury = (id: NodeId) =>

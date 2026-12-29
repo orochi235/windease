@@ -383,6 +383,21 @@ describe('canceling a resize drag', () => {
     }
   });
 
+  it('does not report a resize for floating pointer or keyboard moves', async () => {
+    const { container, heard, store } = mount('floating', {}, [
+      ['a', { floating: true }, { hints: { preferredSize: { w: 100, h: 80 } } }],
+    ]);
+    const name = 'floating:drag:a';
+    const handle = container.querySelector<HTMLElement>(`[data-affordance-hit="${name}"]`)!;
+    const before = store.truth.getContainerState(Z);
+    await act(async () => fireEvent.keyDown(handle, { key: 'ArrowRight' }));
+    await act(async () => fireEvent.keyUp(handle, { key: 'ArrowRight' }));
+    expect(store.truth.getContainerState(Z)).not.toBe(before);
+    await drag(container, name, [[10, 0]]);
+    await release();
+    expect(heard).toEqual([]);
+  });
+
   it.each([
     ['grid', (config: object) => config],
     ['floating', (inner: object) => ({ inner })],
