@@ -7,6 +7,7 @@ import { askPolicy } from '../store/transaction.js';
 import { trace } from '../trace.js';
 import {
   canNavigateTo,
+  hasNavigableRect,
   isNavigationFocusable,
   type NavigationCheck,
   navigableLeaves,
@@ -172,7 +173,7 @@ function builtinResolve(
               .find((node) => node.membership?.parentId === parentId);
             if (
               items.some((item) => item.id === (branch?.id ?? id)) &&
-              canNavigateTo(store, geometry, id, check)
+              canNavigateTo(store, geometry, id, check, 'strategy')
             )
               return id;
             trace(
@@ -249,7 +250,11 @@ export function resolveNavigation(input: ResolveInput): NodeId | null {
   } finally {
     consulting.delete(store);
   }
-  if (chosen != null && !canNavigateTo(store, input.geometry, chosen, check)) {
+  if (
+    chosen != null &&
+    (!hasNavigableRect(input.geometry, chosen) ||
+      !canNavigateTo(store, input.geometry, chosen, check))
+  ) {
     trace('workspace', `navigation policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }

@@ -10,7 +10,7 @@ import { asNodeId, type NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
-import { navigableLeaves } from './navigable.js';
+import { hasReachableRect, navigableLeaves } from './navigable.js';
 import { resolveNavigation } from './resolve.js';
 import { hasCurrentFocusLayout, noteHeadlessStrategy } from './strategy-visibility.js';
 import { chooseSuccessor } from './successor.js';
@@ -835,4 +835,23 @@ it('leaves a viewport-dependent grid the store registers to geometry', () => {
   store.setStrategy(id('z'), 'grid');
   store.updateContainerConfig(id('z'), { cell: { w: 80 } });
   expect(hasCurrentFocusLayout(store, store.truth.getNode(id('z'))!)).toBe(false);
+});
+
+it('rejects a measured leaf inside a subpixel ancestor', () => {
+  const store = row(['group', 'outside']);
+  store.ensureContainer(id('group'), 'strip', {});
+  store.registerNode(createNode({ id: id('leaf'), parentId: id('group'), focus: true }));
+  store.showNode(id('leaf'));
+  const geometry = rects({ group: [0, 0, 0.5, 100], leaf: [0, 0, 100, 100] });
+  expect(hasReachableRect(store, geometry, id('leaf'))).toBe(false);
+});
+
+it('can navigate to an open pane whose old rectangle is zero-width', () => {
+  const store = row(['a', 'b']);
+  runStrategyForContainer(store, id('z'), { w: 400, h: 100 }, stripStrategy);
+  const geometry = {
+    ...rects({ a: [0, 0, 100, 100], b: [100, 0, 0, 100] }),
+    isCurrent: (child: NodeId) => child !== id('b'),
+  };
+  expect(resolveNavigation({ store, geometry, from: id('a'), intent: 'next' })).toBe(id('b'));
 });

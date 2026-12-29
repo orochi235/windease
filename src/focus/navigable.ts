@@ -2,7 +2,14 @@ import type { CollapseDrag } from '../collapse.js';
 import { machineIdentity } from '../fsm.js';
 import type { StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
-import { ENTERABLE, type Showing, treeShowing, usableRect, withGeometry } from '../showing.js';
+import {
+  ENTERABLE,
+  measuredUnplaced,
+  type Showing,
+  treeShowing,
+  usableRect,
+  withGeometry,
+} from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
 import { isFocusable, rendersSubtree } from './successor.js';
@@ -35,8 +42,15 @@ export function hasReachableRect(
   geometry: GeometrySource,
   id: NodeId,
   check = navigationCheck(geometry),
+  target: 'measured' | 'strategy' = 'measured',
 ): boolean {
-  return hasNavigableRect(geometry, id) && canNavigateWithin(store, geometry, id, check);
+  const view = check.view ?? store.published;
+  if (!geometry.rectOf(id)) {
+    if (target === 'measured' || measuredUnplaced(geometry, id)) return false;
+    const parent = view.getParent(id);
+    if (!parent || navigationShowing(view, parent, id, check) !== 'open') return false;
+  }
+  return view.getAncestors(id).every((node) => canNavigateWithin(store, geometry, node.id, check));
 }
 
 function navigationShowing(
@@ -104,14 +118,9 @@ export function canNavigateTo(
   geometry: GeometrySource,
   id: NodeId,
   check = navigationCheck(geometry),
+  target: 'measured' | 'strategy' = 'measured',
 ): boolean {
-  return (
-    isNavigationFocusable(store, id) &&
-    hasReachableRect(store, geometry, id, check) &&
-    store.published
-      .getAncestors(id)
-      .every((node) => node.id === id || canNavigateWithin(store, geometry, node.id, check))
-  );
+  return isNavigationFocusable(store, id) && hasReachableRect(store, geometry, id, check, target);
 }
 
 /**

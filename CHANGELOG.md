@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Navigation honors current layout visibility for stale measurements and strategy-selected targets, and roving focus checks the entire branch.
+
 - Round-trip moves announce net reorders, and overlapping event batches announce the same position only once.
 
 - Replacement panes no longer inherit a reorder announcement from a pane that used the same ID.
