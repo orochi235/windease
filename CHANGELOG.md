@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Max-content measurements refresh when content assigned to a shadow DOM slot changes.
+
 - Releasing a natural-size binding restores the measurement box’s inline chrome properties.
 
 - Observed scroll clips update when padding changes the client size.

@@ -275,8 +275,8 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
   const win = el.ownerDocument.defaultView;
   const fonts = el.ownerDocument.fonts;
   let active = true;
-  let roots = new Set<ShadowRoot>();
-  const events = ['load', 'input', 'change'] as const;
+  let targets = new Set<Node>();
+  const events = ['load', 'input', 'change', 'slotchange'] as const;
   const refresh = () => {
     if (!active) return;
     refreshTargets();
@@ -332,32 +332,38 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
   };
   const refreshTargets = () => {
     ancestry.refresh();
-    const found = new Set<ShadowRoot>();
+    const found = new Set<Node>();
+    const enter = (target: Node) => {
+      if (found.has(target) || target === el) return;
+      found.add(target);
+      if (target.nodeType === 1 || target.nodeType === 11) visit(target as Element | ShadowRoot);
+    };
     const visit = (root: Element | ShadowRoot) => {
-      const enter = (host: Element) => {
-        if (!host.shadowRoot) return;
-        found.add(host.shadowRoot);
-        visit(host.shadowRoot);
+      const inspect = (element: Element) => {
+        if (element.shadowRoot) enter(element.shadowRoot);
+        if (element.localName === 'slot' && 'assignedNodes' in element) {
+          for (const assigned of (element as HTMLSlotElement).assignedNodes()) enter(assigned);
+        }
       };
-      if (root.nodeType === 1) enter(root as Element);
-      for (const host of root.querySelectorAll('*')) enter(host);
+      if (root.nodeType === 1) inspect(root as Element);
+      for (const element of root.querySelectorAll('*')) inspect(element);
     };
     visit(el);
     let removed = false;
-    for (const root of roots) {
-      if (found.has(root)) continue;
+    for (const target of targets) {
+      if (found.has(target)) continue;
       removed = true;
-      listen(root, false);
+      listen(target, false);
     }
     if (removed) {
       content?.disconnect();
       observeContent(el);
     }
-    for (const root of found) {
-      if (!roots.has(root)) listen(root, true);
-      if (removed || !roots.has(root)) observeContent(root);
+    for (const target of found) {
+      if (!targets.has(target)) listen(target, true);
+      if (removed || !targets.has(target)) observeContent(target);
     }
-    roots = found;
+    targets = found;
   };
   observeContent(el);
   refreshTargets();
@@ -378,8 +384,8 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
       fonts?.removeEventListener('loadingdone', refresh);
       fonts?.removeEventListener('loadingerror', refresh);
       listen(el, false);
-      for (const root of roots) listen(root, false);
-      roots.clear();
+      for (const target of targets) listen(target, false);
+      targets.clear();
     },
   };
 }
