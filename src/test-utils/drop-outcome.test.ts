@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { commitDrop, withDropOutcome } from './drop-outcome.js';
@@ -21,6 +23,19 @@ describe('drop outcomes and commits', () => {
     store.showNode(source);
     return store;
   }
+
+  it('rejects a hidden source before invoking the destination landing hook', () => {
+    const store = fixture();
+    const land = vi.fn(() => undefined);
+    const registry = new Map([['strip', { ...stripStrategy, land }]]);
+    const host = new ContainerHost(store, destination, registry);
+    store.hideNode(source);
+    expect(() => withDropOutcome(store, destination, request, registry)).toThrow('refused');
+    expect(land).not.toHaveBeenCalled();
+    expect(() => commitDrop(store, destination, request, registry)).toThrow('refused');
+    expect(land).not.toHaveBeenCalled();
+    host.destroy();
+  });
 
   it.each(['hidden source', 'refusing destination'])(
     'declines the same %s in both helpers',

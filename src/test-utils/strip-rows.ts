@@ -27,7 +27,7 @@ export function rowFor(seed: number): Row {
     const min = r() < 0.5 ? Math.round(20 + r() * 120) : undefined;
     const max = r() < 0.3 ? Math.round((min ?? 0) + 40 + r() * 300) : undefined;
     const placement: Record<string, unknown> = {};
-    if (kind === 'share') placement.share = { w: Math.round(1 + r() * 3) };
+    if (kind === 'share') placement.share = { w: pick([0.125, 0.25, 0.5, 1, 2, 3, 4]) };
     if (kind === 'size') placement.size = { w: Math.round(40 + r() * 300) };
     if (r() < 0.1) placement.pinned = true;
     return {

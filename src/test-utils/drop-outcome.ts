@@ -34,7 +34,9 @@ export function planOf(
 /** The checks a release over `hover` commits behind. */
 function checksAt(world: DropWorld, draggingId: NodeId, hover: DropCandidate): DropChecks {
   const site = siteFor(world, draggingId, hover);
-  return site ? acceptChecks(world, draggingId, hover, site) : { admits: () => false };
+  return site
+    ? acceptChecks(world, draggingId, hover, site)
+    : { ready: () => false, admits: () => false };
 }
 
 /** Commits the drop `preview` describes, as a release over `targetId` would. */

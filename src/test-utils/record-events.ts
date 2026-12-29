@@ -30,8 +30,9 @@ export function recordEvents<K extends EventName>(store: Store, ...names: K[]): 
   const watched = new Set<EventName>(names);
   const stop = tapStoreEmissions(store.events, (name, payload) => {
     if (!watched.has(name)) return;
-    const snapshot = copyPlain(payload);
-    carryEventContext(payload, snapshot);
+    const copies = new Map<object, unknown>();
+    const snapshot = copyPlain(payload, copies);
+    carryEventContext(payload, snapshot, (value) => copyPlain(value, copies));
     log.push({ name, payload: snapshot } as RecordedEvent<K>);
   });
   return {

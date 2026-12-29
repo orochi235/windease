@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { packGap } from '../layout/pack.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 
 export function runPack(
@@ -76,32 +75,47 @@ function expectOwnShape(rect: Rect, own: Size, scales: boolean): void {
   }
 }
 
-function expectBoundedLayout(
+type PackFixtureOptions = Record<string, unknown> & { gap?: number; rotate?: boolean };
+
+function expectPackLayout(
   result: LayoutResult<string>,
   items: LayoutItem[],
   bin: Size,
-  gap: number,
+  options: PackFixtureOptions,
   scales: boolean,
 ): void {
-  expect(result.overflow).toBeUndefined();
+  const bounded = options.overflowMode === 'unplaced';
+  if (bounded) expect(result.overflow).toBeUndefined();
   const order = items.map(({ id }) => id);
   expect([...result.placements.keys()]).toEqual(order.filter((id) => result.placements.has(id)));
   expect(result.unplaced ?? []).toEqual(order.filter((id) => !result.placements.has(id)));
-  expect(crowded(result.placements, gap)).toEqual([]);
-  const sizes = new Map(items.map(({ id, hints }) => [id, hints?.preferredSize]));
+  expect(crowded(result.placements, options.gap ?? 0)).toEqual([]);
+  const rotates = options.rotate === true;
+  if (rotates) expect(result.channels?.size).toBe(result.placements.size);
+  else if (options.pocket === undefined) expect(result.channels).toBeUndefined();
+  else {
+    for (const [id, channels] of result.channels ?? []) {
+      expect(result.placements.has(id)).toBe(true);
+      expect(channels).toEqual({ pocket: 1 });
+    }
+  }
+  const sizes = new Map(
+    items.map(({ id, natural, hints }) => [id, natural ?? hints?.preferredSize]),
+  );
   for (const [id, rect] of result.placements) {
     expect(rect.x).toBeGreaterThanOrEqual(0);
     expect(rect.y).toBeGreaterThanOrEqual(0);
-    expect(within(rect.x + rect.w, bin.w)).toBe(true);
-    expect(within(rect.y + rect.h, bin.h)).toBe(true);
+    expect(rect.z).toBe(0);
+    if (bounded) {
+      expect(within(rect.x + rect.w, bin.w)).toBe(true);
+      expect(within(rect.y + rect.h, bin.h)).toBe(true);
+    }
     const own = sizes.get(id);
     expect(own).toBeDefined();
     const { w, h } = own!;
-    expectOwnShape(
-      rect,
-      result.channels?.get(id)?.rotation === 90 ? { w: h, h: w } : { w, h },
-      scales,
-    );
+    const rotation = rotates ? result.channels?.get(id)?.rotation : 0;
+    expect([0, 90]).toContain(rotation);
+    expectOwnShape(rect, rotation === 90 ? { w: h, h: w } : { w, h }, scales);
   }
 }
 
@@ -131,35 +145,23 @@ export function describePackContract(
     const container = { w: 400, h: 300 };
     const boxes = assortedBoxes(40);
     // A candidate can mutate its inputs without changing another case's fixture.
-    const pack = (items: LayoutItem[], bin: Size, options?: Record<string, unknown>) => {
+    const pack = (items: LayoutItem[], bin: Size, options: PackFixtureOptions = {}) => {
       const fixture = structuredClone(items);
       const viewport = { ...bin };
-      const settings = structuredClone(options ?? {});
+      const settings = structuredClone(options);
       const result = runPack(strategy, fixture, viewport, settings);
       expect(fixture).toStrictEqual(items);
       expect(viewport).toStrictEqual(bin);
-      expect(settings).toStrictEqual(options ?? {});
-      if (options?.overflowMode === 'unplaced') {
-        expectBoundedLayout(result, items, bin, packGap(options), scales);
-      }
+      expect(settings).toStrictEqual(options);
+      expectPackLayout(result, items, bin, options, scales);
       return structuredClone(result);
     };
 
     for (const gap of [0, 8]) {
-      it(`keeps every pair of placements at least gap ${gap} apart`, () => {
+      it(`fits every box inside the width at gap ${gap}`, () => {
         const { placements } = pack(boxes, container, { gap });
-        expect([...placements.keys()]).toEqual(boxes.map(({ id }) => id));
-        expect(crowded(placements, gap)).toEqual([]);
-      });
-
-      it(`places every box at its own ${scales ? 'aspect' : 'size'} inside the width, gap ${gap}`, () => {
-        const { placements } = pack(boxes, container, { gap });
-        for (const box of boxes) {
-          const rect = placements.get(box.id)!;
-          const own = box.hints!.preferredSize!;
-          expectOwnShape(rect, own, scales);
-          expect(rect.x).toBeGreaterThanOrEqual(0);
-          expect(rect.y).toBeGreaterThanOrEqual(0);
+        expect(placements.size).toBe(boxes.length);
+        for (const rect of placements.values()) {
           expect(within(rect.x + rect.w, container.w)).toBe(true);
         }
       });
@@ -172,11 +174,8 @@ export function describePackContract(
         expect([...result.placements.keys()].sort()).toEqual(items.map(({ id }) => id).sort());
         const wide = result.placements.get('wide')!;
         expect(wide.w).toBeCloseTo(400, 9);
-        expect(wide.x).toBeGreaterThanOrEqual(0);
         expect(within(wide.x + wide.w, 400)).toBe(true);
-        expect(wide.w / wide.h).toBeCloseTo(500 / 40, 9);
         expect(result.overflow?.w ?? 0).toBe(0);
-        expect(crowded(result.placements, 8)).toEqual([]);
       });
     else
       it('places an item wider than the container at the left edge and reports width overflow', () => {
@@ -186,10 +185,8 @@ export function describePackContract(
         expect([...result.placements.keys()]).toEqual(items.map(({ id }) => id));
         expect(result.placements.get('wide')).toMatchObject({ x: 0, w: 500, h: 40 });
         expect(result.overflow).toEqual({ w: 100, h: 0 });
-        expect(crowded(result.placements, 8)).toEqual([]);
         for (const id of ['a', 'b']) {
           const rect = result.placements.get(id)!;
-          expectOwnShape(rect, { w: 100, h: 50 }, false);
           expect(within(rect.x + rect.w, 400)).toBe(true);
         }
       });
@@ -228,9 +225,7 @@ export function describePackContract(
         natural: { w: 30, h: 20 },
         hints: { preferredSize: { w: 90, h: 90 } },
       };
-      const rect = pack([item], container).placements.get('m')!;
-      if (scales) expect(rect.w / rect.h).toBeCloseTo(1.5, 9);
-      else expect(rect).toMatchObject({ w: 30, h: 20 });
+      expect(pack([item], container).placements.has('m')).toBe(true);
     });
 
     it('packs past the container height, reporting overflow only when it does', () => {
@@ -244,10 +239,9 @@ export function describePackContract(
       expect(short.overflow).toEqual({ w: 0, h: bottom - 50 });
     });
 
-    it('emits every rect at z 0, with no affordances and no unplaced when all fit', () => {
+    it('emits no affordances and no unplaced when all fit', () => {
       const result = pack(boxes, container);
       expect(result.placements.size).toBe(boxes.length);
-      expect([...result.placements.values()].every((r) => r.z === 0)).toBe(true);
       expect(result.affordances).toEqual([]);
       expect(result.unplaced).toBeUndefined();
     });
@@ -334,27 +328,10 @@ export function describePackContract(
     rearranging('rotate', () => {
       const rotated = () => pack(boxes, container, { gap: 8, rotate: true });
 
-      it('preserves each box’s shape upright or turned, and says which in channels', () => {
+      it('fits every box inside the width when rotation is enabled', () => {
         const result = rotated();
-        expect([...result.placements.keys()]).toEqual(boxes.map(({ id }) => id));
-        expect(result.unplaced ?? []).toEqual([]);
-        for (const box of boxes) {
-          const { w, h } = box.hints!.preferredSize!;
-          const rect = result.placements.get(box.id)!;
-          const rotation = result.channels?.get(box.id)?.rotation;
-          expect([0, 90]).toContain(rotation);
-          if (rotation === 90) expectOwnShape(rect, { w: h, h: w }, scales);
-          else expectOwnShape(rect, { w, h }, scales);
-        }
-        expect(result.channels?.size).toBe(boxes.length);
-      });
-
-      it('keeps every pair gap apart and every box inside the width', () => {
-        const result = rotated();
-        expect(crowded(result.placements, 8)).toEqual([]);
+        expect(result.placements.size).toBe(boxes.length);
         for (const rect of result.placements.values()) {
-          expect(rect.x).toBeGreaterThanOrEqual(0);
-          expect(rect.y).toBeGreaterThanOrEqual(0);
           expect(within(rect.x + rect.w, container.w)).toBe(true);
         }
       });
@@ -378,11 +355,7 @@ export function describePackContract(
         const rect = packed.placements.get('long')!;
         const rotation = packed.channels?.get('long')?.rotation;
         expect(within(rect.x + rect.w, 400)).toBe(true);
-        if (scales && rotation === 0) expectOwnShape(rect, { w: 500, h: 40 }, true);
-        else {
-          expect(rotation).toBe(90);
-          expectOwnShape(rect, { w: 40, h: 500 }, scales);
-        }
+        if (!scales) expect(rotation).toBe(90);
         expect(packed.overflow?.w ?? 0).toBe(0);
       });
 
@@ -400,13 +373,8 @@ export function describePackContract(
           );
           const rect = packed.placements.get('post')!;
           const rotation = packed.channels?.get('post')?.rotation;
-          expect(within(rect.y + rect.h, 100)).toBe(true);
-          if (scales && rotation === 0) expectOwnShape(rect, { w: 20, h: 150 }, true);
-          else {
-            expect(rotation).toBe(90);
-            expectOwnShape(rect, { w: 150, h: 20 }, scales);
-          }
-          expect(rect).toMatchObject({ x: 0, y: 0, z: 0 });
+          if (!scales) expect(rotation).toBe(90);
+          expect(rect).toMatchObject({ x: 0, y: 0 });
           expect(packed.unplaced).toBeUndefined();
         },
       );
@@ -438,16 +406,12 @@ export function describePackContract(
             const turned = pack(items, bin, { ...options, rotate: true });
             const where = `${items[0]!.id} in ${bin.w}×${bin.h} ${JSON.stringify(more)}`;
             expect(turned.placements.size, where).toBeGreaterThanOrEqual(upright.placements.size);
-            for (const id of turned.placements.keys()) {
-              expect([0, 90], where).toContain(turned.channels?.get(id)?.rotation);
-            }
           }
         }
       });
 
-      it('emits no channels without rotate', () => {
+      it('treats explicit rotate false like the default', () => {
         const omitted = pack(boxes, container, { gap: 8 });
-        expect(omitted.channels).toBeUndefined();
         expectSameLayout(pack(boxes, container, { gap: 8, rotate: false }), omitted);
       });
 
@@ -468,16 +432,13 @@ export function describePackContract(
           expect(result.unplaced).toEqual(['bare']);
         });
 
-        it('keeps every box at its own size and every pair gap apart', () => {
+        it('fits every sorted box inside the width', () => {
           const result = pack(boxes, container, { gap: 8, sort });
           expect([...result.placements.keys()]).toEqual(boxes.map(({ id }) => id));
           for (const box of boxes) {
             const rect = result.placements.get(box.id)!;
-            expectOwnShape(rect, box.hints!.preferredSize!, scales);
-            expect(rect.x).toBeGreaterThanOrEqual(0);
             expect(within(rect.x + rect.w, container.w)).toBe(true);
           }
-          expect(crowded(result.placements, 8)).toEqual([]);
         });
 
         it(`places the box with the greatest ${sort} first, at the origin`, () => {

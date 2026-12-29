@@ -142,6 +142,15 @@ describe('captureStoreState', () => {
     expect(before.published.nodes).toContainEqual(record);
   });
 
+  it('preserves null-prototype option bags in a snapshot', () => {
+    const store = build();
+    store.updateContainerConfig(Z, { inner: Object.assign(Object.create(null), { cols: 2 }) });
+    const zone = captureStoreState(store).nodes.find(({ id }) => id === Z);
+    const { config } = zone!.container as { config: { inner: object } };
+    expect(Object.getPrototypeOf(config.inner)).toBeNull();
+    expect('constructor' in config.inner).toBe(false);
+  });
+
   it('captures in-memory metadata containing a callback', () => {
     const store = build();
     const onOpen = () => 'editor';
@@ -209,6 +218,25 @@ describe('captureStoreState', () => {
     expect(captureStoreState(store)).toMatchObject({
       published: { pending: expect.arrayContaining([[B, pending]]) },
     });
+  });
+
+  it('distinguishes a structural publication group from independent episodes with equal gates', () => {
+    const store = build(
+      new Store({
+        clock: new FakeClock(),
+        throttle: { notifyMs: 100, stagger: { batch: 1, ms: 10 } },
+      }),
+    );
+    store.flushNow();
+    store.setMeta(A, { title: 'first' });
+    store.setMeta(B, { title: 'second' });
+    const before = captureStoreState(store);
+    expect(before.published.pending.map(([id]) => id)).toEqual([A, B]);
+    coreOf(store).publisher.joinStructuralChanges([A, B]);
+    const after = captureStoreState(store);
+    expect(after.published.pending).toEqual(before.published.pending);
+    expect(after.published.schedule).toEqual(before.published.schedule);
+    expect(after).not.toEqual(before);
   });
 
   it('distinguishes a canceled flush from a scheduled one with the same nodes pending', () => {

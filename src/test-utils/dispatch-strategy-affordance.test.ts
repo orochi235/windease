@@ -56,6 +56,32 @@ function fixture() {
   return { store, root, left, right, dispatch, seam };
 }
 
+it.each(['real', 'spy'] as const)('dispatches with initialized state on a %s store', (kind) => {
+  const { store, root } = fixture();
+  const seed = { offset: 100 };
+  const initialState = vi.fn(() => seed);
+  const layout = vi.fn<LayoutStrategy<typeof seed>['layout']>(() => ({
+    placements: new Map(),
+    affordances: [],
+  }));
+  const dispatchAffordance = vi.fn<NonNullable<LayoutStrategy<typeof seed>['dispatchAffordance']>>(
+    () => [],
+  );
+  const strategy = { name: 'fixture', initialState, layout, dispatchAffordance };
+  dispatchStrategyAffordance(strategy, {
+    event: { affordanceId: 'resize', kind: 'drag', payload: { dx: 20, dy: 0 } },
+    affordance: { id: 'resize', kind: 'resize-x', rect: { x: 0, y: 0, z: 0, w: 4, h: 50 } },
+    parentId: root,
+    store: kind === 'real' ? store : ({ patchPlacement: vi.fn() } as unknown as Store),
+    container: { w: 200, h: 50 },
+    items: [],
+    options: {},
+  });
+  expect(dispatchAffordance.mock.calls[0]?.[0].state).toBe(seed);
+  expect(initialState).toHaveBeenCalledTimes(1);
+  if (kind === 'real') expect(layout.mock.calls[0]?.[0].state).toBe(seed);
+});
+
 it('leaves both panes untouched when a direct seam patch is locked', () => {
   const { store, left, right, dispatch, seam } = fixture();
   store.setLock(right, { resize: true });

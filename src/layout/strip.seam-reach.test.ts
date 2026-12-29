@@ -54,6 +54,21 @@ function eachSeam(fn: (row: Row, seam: Affordance, seed: number) => void) {
 }
 
 describe('a strip seam reaches exactly what it advertises', () => {
+  it('samples shares below and above a full row alongside unsized panes', () => {
+    const totals = SEEDS.map(rowFor)
+      .filter(({ items }) => items.some(({ placement }) => !placement?.share && !placement?.size))
+      .map(({ items }) =>
+        items.reduce(
+          (total, { placement }) =>
+            total +
+            (typeof placement?.share === 'number' ? placement.share : (placement?.share?.w ?? 0)),
+          0,
+        ),
+      );
+    expect(totals.some((total) => total > 0 && total < 1)).toBe(true);
+    expect(totals.some((total) => total > 1)).toBe(true);
+  });
+
   it('reports the advertised value after Home and End in a centered row', () => {
     const row: Row = {
       items: [
