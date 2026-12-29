@@ -31,7 +31,13 @@ import { copyWithLazyBounds, recordFlatPlacements } from '../frame-fields.js';
 export { unwarpedPlacement } from '../frame-fields.js';
 
 import { forwardInner, type LayoutInput, unscopedAffordanceId } from '../forward.js';
-import { type GeometryHooks, GRID_CELLS, STRIP_PROPOSALS } from '../geometry-hooks.js';
+import {
+  type GeometryHooks,
+  GRID_CELLS,
+  GRID_TRACK_PROPOSAL,
+  STRIP_PROPOSALS,
+} from '../geometry-hooks.js';
+import { parseTrackSeam } from '../grid/seams.js';
 import { withInnerStrategy } from '../inner-config.js';
 import { itemSize } from '../item-place.js';
 import { withPlacement } from '../placement-of.js';
@@ -321,7 +327,7 @@ export function warp<TState, TMeta = unknown>(
           const distance = (delta: number, fallback: number) => {
             if (!Number.isFinite(delta)) return fallback;
             if (!delta) return 0;
-            const seam = projectStrip(input, original, drawn.id, {
+            const seam = projectResize(input, original, drawn.id, {
               affordanceId: original.id,
               kind: 'drag',
               payload: { [deltaKey]: delta },
@@ -358,12 +364,25 @@ export function warp<TState, TMeta = unknown>(
     return recordFlatPlacements(tagged, base);
   };
 
-  const projectStrip = (
+  const projectResize = (
     input: Omit<LayoutInput<TState>, 'state'> & { state: TState | undefined },
     original: Affordance,
     drawnId: string,
     event: LayoutEvent,
+    gridTrack = false,
   ): Affordance | undefined => {
+    if (gridTrack) {
+      const patch = geometry[GRID_TRACK_PROPOSAL]?.({
+        ...input,
+        affordance: original,
+        event,
+      });
+      if (!patch) return undefined;
+      const options = { ...input.options, ...patch };
+      const state = (input.state ?? strategy.initialState?.(input.items, options)) as TState;
+      const result = compose({ ...input, options, state }, undefined, false);
+      return result.affordances.find(({ id }) => id === drawnId);
+    }
     const writes = geometry[STRIP_PROPOSALS]?.({
       ...input,
       affordance: original,
@@ -383,7 +402,7 @@ export function warp<TState, TMeta = unknown>(
     return result.affordances.find(({ id }) => id === drawnId);
   };
 
-  const correctStripResize = (
+  const correctResize = (
     screen: LayoutEvent,
     flat: LayoutEvent,
     input: Omit<LayoutInput<TState>, 'state'> & { state: TState | undefined },
@@ -392,7 +411,7 @@ export function warp<TState, TMeta = unknown>(
   ): LayoutEvent => {
     const screenPoint = screen.payload.point;
     if (
-      !geometry[STRIP_PROPOSALS] ||
+      (!geometry[STRIP_PROPOSALS] && !geometry[GRID_TRACK_PROPOSAL]) ||
       !drawn ||
       !frames ||
       (drawn.kind !== 'resize-x' && drawn.kind !== 'resize-y') ||
@@ -407,15 +426,20 @@ export function warp<TState, TMeta = unknown>(
     // The seam may lag the pointer, so measure from the seam and not the last move.
     const change = flatPoint[axis] - (flatGrab?.[axis] ?? 0) - seamCenter(frames.original, axis);
     if (!change) return flat;
-    const child = input.items.find(({ id }) => id === drawn.childId);
+    const gridTrack = Boolean(
+      geometry[GRID_TRACK_PROPOSAL] && parseTrackSeam(unscopedAffordanceId(frames.original.id)),
+    );
+    if (!gridTrack && !geometry[STRIP_PROPOSALS]) return flat;
+    const child = gridTrack ? undefined : input.items.find(({ id }) => id === drawn.childId);
     const changingDepth =
-      axis === 'x' &&
-      (child?.hints?.aspect !== undefined || child?.hints?.turn !== undefined) &&
+      (gridTrack ||
+        (axis === 'x' &&
+          (child?.hints?.aspect !== undefined || child?.hints?.turn !== undefined))) &&
       passes.some((pass) => (pass as Partial<TiltPass>)[SPLIT_GRID_SEAMS]?.(input));
     const crossSwell = passes.some(
       (pass: Pass & { [SWELL_AXIS]?: (args: PassArgs) => 'x' | 'y' | undefined }) => {
         const swellAxis = pass[SWELL_AXIS]?.(input);
-        return swellAxis !== undefined && swellAxis !== axis;
+        return swellAxis !== undefined && (gridTrack || swellAxis !== axis);
       },
     );
     if (!changingDepth && !crossSwell) return flat;
@@ -436,12 +460,12 @@ export function warp<TState, TMeta = unknown>(
       };
     };
     const projectAt = (delta: number) => {
-      const seam = projectStrip(input, frames.original, drawn.id, trialAt(delta));
+      const seam = projectResize(input, frames.original, drawn.id, trialAt(delta), gridTrack);
       return seam ? seamCenter(seam, axis) : start;
     };
 
     // A resize can change the pane's depth and thus the scale of its seam.
-    // Try placement proposals in the pure strip dispatcher before committing one.
+    // Replay the strategy's proposed write before committing it.
     let best = change;
     let error = Infinity;
     let previous = { delta: 0, position: start };
@@ -714,7 +738,7 @@ export function warp<TState, TMeta = unknown>(
       strategy,
       {
         pointer: basePointer,
-        event: (e, { items, container, state, options, affordance }) => {
+        event: (e, { items, container, state, options, affordance, hidden }) => {
           const mapped = (affordance as WarpedAffordance | undefined)?.[WARPED_AFFORDANCE];
           const event = mapped ? { ...e, affordanceId: mapped.original.id } : e;
           const input = {
@@ -722,6 +746,7 @@ export function warp<TState, TMeta = unknown>(
             container,
             state,
             options,
+            ...(hidden ? { hidden } : {}),
             ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}),
           };
           const flat = invertEvent(passes, event, input, mapped, affordance);
@@ -784,7 +809,7 @@ export function warp<TState, TMeta = unknown>(
             }
             return { ...flat, payload };
           }
-          return correctStripResize(e, flat, input, affordance, mapped);
+          return correctResize(e, flat, input, affordance, mapped);
         },
         affordance: (affordance: WarpedAffordance) =>
           affordance[WARPED_AFFORDANCE]?.original ?? affordance,

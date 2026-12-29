@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Warped grid dividers track the pointer as gaps, alignment, and perspective change during resize.
+
 - Warped grid drops account for swell in empty cells and skip unrelated tracks when the projection shares an axis.
 
 - Warped strip reveal handles follow the pane beside the hidden slot.

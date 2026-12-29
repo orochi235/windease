@@ -10,7 +10,7 @@ import type {
 } from '../../layout-types.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { listOfAny } from '../config-check.js';
-import { type GeometryHooks, GRID_CELLS } from '../geometry-hooks.js';
+import { type GeometryHooks, GRID_CELLS, GRID_TRACK_PROPOSAL } from '../geometry-hooks.js';
 import { CELL_DROP_ORDER, type CellDropOrder, withPreviewCell } from '../preview-items.js';
 import { fitsCapacity, fitsCellDrop } from './admission.js';
 import { gridCellHeld, heldTracks, listedAxis, trackAt } from './axis.js';
@@ -20,7 +20,7 @@ import { fixedCell, gridUsesViewportForColumns } from './dims.js';
 import { projectGridDrop } from './drop.js';
 import { gridGeometry } from './geometry.js';
 import { layoutGrid } from './layout.js';
-import { dispatchGrid } from './resize.js';
+import { dispatchGrid, gridTrackProposal } from './resize.js';
 import { resolveTiling } from './tiling.js';
 import { listedTracks, resolveTracks } from './tracks.js';
 
@@ -335,5 +335,6 @@ export const gridStrategy: LayoutStrategy<void, string> & GeometryHooks<void> = 
     return cell;
   },
 
+  [GRID_TRACK_PROPOSAL]: gridTrackProposal,
   dispatchAffordance: dispatchGrid,
 };

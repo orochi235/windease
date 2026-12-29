@@ -22,7 +22,12 @@ import {
   inward,
   outward,
 } from './frame-fields.js';
-import { type GeometryHooks, GRID_CELLS, STRIP_PROPOSALS } from './geometry-hooks.js';
+import {
+  type GeometryHooks,
+  GRID_CELLS,
+  GRID_TRACK_PROPOSAL,
+  STRIP_PROPOSALS,
+} from './geometry-hooks.js';
 import { forwardDropConfig } from './inner-config.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
@@ -296,6 +301,26 @@ export function forwardInner<TState, TInner>(
       return local && to
         ? { ...local, at: (col, row) => carryRect(local.at(col, row), to) }
         : local;
+    };
+  }
+  const trackProposal = geometry[GRID_TRACK_PROPOSAL];
+  if (trackProposal && has('dispatchAffordance')) {
+    out[GRID_TRACK_PROPOSAL] = (input) => {
+      if (owned(input.event.affordanceId)) return;
+      const ctx = { ...input, pointer: input.event.layoutPointer };
+      const shown = items(ctx);
+      const hidden = input.hidden && (view.hidden?.(input.hidden, ctx, shown) ?? input.hidden);
+      const patch = trackProposal.call(inner, {
+        affordance: inwardAffordance(input.affordance, ctx),
+        event: event(originalEvent(input.event), ctx),
+        items: shown,
+        options: options(input.options),
+        container: container(input.container, input.options),
+        state: input.state === undefined ? undefined : unwrap(input.state),
+        ...(hidden?.length ? { hidden } : {}),
+      });
+      if (patch)
+        return (view.writeOptions?.(patch, input.options) ?? patch) as Record<string, unknown>;
     };
   }
   const proposals = geometry[STRIP_PROPOSALS];

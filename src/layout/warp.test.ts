@@ -3339,6 +3339,83 @@ describe('warp inverts the motion of an affordance', () => {
     },
   );
 
+  it.each([
+    'column gap',
+    'centered rows',
+    'end aligned rows',
+    'tilted row gap',
+    'paged rows',
+  ] as const)('keeps a warped grid divider under its cursor for %s', (variant) => {
+    const column = variant === 'column gap';
+    const tilted = variant === 'tilted row gap';
+    const paged = variant === 'paged rows';
+    const axis = column ? 'x' : 'y';
+    const track = column ? 'cols' : 'rows';
+    const page = pageStrategy(gridStrategy);
+    const base = (paged ? page : gridStrategy) as LayoutStrategy<unknown, string>;
+    const passes = column
+      ? [tilt({ tilt: 1 }), swell({ gain: 2, reach: 100 })]
+      : tilted
+        ? [tilt({ tilt: 2 }), swell({ lift: 30, reach: 10 })]
+        : [swell({ gain: 2 })];
+    const strategy = warp(base, passes);
+    const items = (column || tilted ? ['a', 'b'] : ['a', 'b', 'c', 'd']).map(item);
+    const container = { w: 400, h: column ? 100 : 400 };
+    const pointer = { x: tilted ? 500 : column ? 100 : 50, y: 30 };
+    const grid = {
+      cols: variant === 'tilted row gap' ? 1 : 2,
+      resizable: true,
+      gap: column || tilted ? 80 : 0,
+      align: variant === 'end aligned rows' ? 'end' : column || tilted ? 'start' : 'center',
+      tracks: {
+        cols: column ? [100, 100] : tilted ? [100] : [100, 100],
+        rows: column ? [100] : [100, 100],
+      },
+    };
+    const options = paged ? { bar: 0, inner: grid } : grid;
+    const state = base.initialState?.(items, options);
+    const input = { items, container, options, state, pointer };
+    const id = column ? 'track-x-0:row-0' : 'track-y-0:col-0';
+    const affordance = strategy.layout(input).affordances.find((handle) => handle.id === id)!;
+    const store = new Store();
+    const parentId = asNodeId('grid');
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: base.name, config: options } }),
+    );
+    const extent = axis === 'x' ? 'w' : 'h';
+    const center = (rect: Rect) => rect[axis] + rect[extent] / 2;
+    const changedGrid = { ...grid, tracks: { ...grid.tracks, [track]: [140, 100] } };
+    const changedOptions = paged ? { bar: 0, inner: changedGrid } : changedGrid;
+    const target = strategy
+      .layout({ ...input, options: changedOptions })
+      .affordances.find((handle) => handle.id === id)!;
+    const point = {
+      x: affordance.rect.x + affordance.rect.w / 2,
+      y: affordance.rect.y + affordance.rect.h / 2,
+      [axis]: center(target.rect),
+    };
+    dispatchStrategyAffordance(strategy, {
+      ...input,
+      store,
+      parentId,
+      affordance,
+      event: {
+        kind: 'drag',
+        affordanceId: id,
+        layoutPointer: pointer,
+        payload: {
+          point,
+          [axis === 'x' ? 'dx' : 'dy']: center(target.rect) - center(affordance.rect),
+        },
+      },
+    });
+    const actualOptions = store.truth.getNode(parentId)!.container!.config;
+    const actual = strategy
+      .layout({ ...input, options: actualOptions })
+      .affordances.find((handle) => handle.id === id)!;
+    expect(Math.abs(center(actual.rect) - center(target.rect))).toBeLessThan(1);
+  });
+
   it.each([false, true])(
     'keeps a swelled grid track divider under its cursor (tilt=%s)',
     (tilted) => {
