@@ -1,3 +1,4 @@
+import type { StackSide } from '../../../layout/stack.js';
 import type { Size } from '../../../layout-types.js';
 import { type Preset, type PresetNode, styled, withReorder } from '../../preset.js';
 import { idMint, type PresetNodeData } from './ids.js';
@@ -12,22 +13,39 @@ interface GoldenItemFields {
   id?: string;
   title?: string;
   componentType?: string;
-  activeItemIndex?: number;
   minSize?: string;
 }
 
-type GoldenComponent = GoldenItemFields & { type: 'component' };
+interface GoldenHeader {
+  show?: StackSide | false;
+}
+
+interface GoldenHeaderedItem extends GoldenItemFields {
+  header?: GoldenHeader;
+  maximised?: boolean;
+}
+
+type GoldenComponent = GoldenHeaderedItem & { type: 'component' };
 
 /** A Golden Layout v2 item, including v1 numeric sizes. Stacks contain component tabs. */
 export type GoldenItem =
   | GoldenComponent
-  | (GoldenItemFields & { type: 'stack'; content?: GoldenComponent[] })
-  | (GoldenItemFields & { type: 'row' | 'column'; content?: GoldenItem[] });
+  | (GoldenHeaderedItem & {
+      type: 'stack';
+      activeItemIndex?: number;
+      content?: readonly GoldenComponent[];
+    })
+  | (GoldenItemFields & { type: 'row' | 'column'; content?: readonly GoldenItem[] });
 
 export interface GoldenConfig {
   root: GoldenItem;
+  header?: GoldenHeader;
+  openPopouts?: readonly unknown[];
+  settings?: { responsiveMode?: string };
+
   dimensions?: {
     headerHeight?: number;
+    borderWidth?: number;
     defaultMinItemWidth?: string;
     defaultMinItemHeight?: string;
     minItemWidth?: number;
@@ -40,22 +58,24 @@ function goldenShares(items: readonly GoldenItem[], axis: 'x' | 'y'): number[] {
     const size = item.size?.trim();
     const value = Number.parseFloat(size ?? '');
     if (Number.isFinite(value) && value >= 0) {
-      if (size?.endsWith('%')) return { percent: value / 100 };
+      if (size?.endsWith('%')) return { percent: value };
       if (size?.endsWith('fr')) return { flex: value };
     }
     const legacy = axis === 'x' ? item.width : item.height;
     return typeof legacy === 'number' && Number.isFinite(legacy) && legacy >= 0
-      ? { percent: legacy / 100 }
+      ? { percent: legacy }
       : { flex: 1 };
   });
   const percent = specs.reduce((total, spec) => total + (spec.percent ?? 0), 0);
   const flex = specs.reduce((total, spec) => total + (spec.flex ?? 0), 0);
-  const remainder = percent > 1 ? 0.5 : percent === 1 ? 1 : 1 - percent;
+  // Sum in the declared unit. Values within floating-point noise of 100
+  // share the same flex budget as oversubscribed percentages.
+  const remainder = percent >= 100 - 1e-9 ? 50 : 100 - percent;
   // A positive share keeps a stated zero out of the strip's implicit allocation.
   // When every weight is zero, the strip divides the viewport equally.
   return specs.map((spec) => {
     const share = spec.percent ?? (flex > 0 ? ((spec.flex ?? 0) / flex) * remainder : 0);
-    return share || Number.EPSILON;
+    return share / 100 || Number.EPSILON;
   });
 }
 
@@ -71,8 +91,14 @@ function pixels(size: string | undefined): number | undefined {
  * on load, and a root that is not a row or column is placed in a row, whose
  * edges its tabs can split. Default and item minima constrain the split slots,
  * and a nested row or column needs room for the minima inside it. Percentages
- * and flex weights become `placement.share` on the parent split's axis. A stack shows a dropped tab, and
- * after the active tab closes shows the one before it, as Golden Layout does.
+ * and flex weights become `placement.share` on the parent split's axis. The
+ * importer restores the active tab, header side and visibility, divider width,
+ * and the path to a maximised stack. It rejects open popouts, multiple
+ * maximised stacks, and responsive modes that rearrange the split tree.
+ * Pass a LayoutConfig with string sizes. Resolved saveLayout output needs
+ * conversion to LayoutConfig first. Header controls and component state belong
+ * to the host. A stack shows a dropped tab and falls back to the preceding tab
+ * after the active tab closes.
  * A stack whose last tab leaves is removed, a nested row or column left with
  * one child collapses into its parent and one left with none is removed, and no container takes pins, which Golden Layout has no notion of.
  */
@@ -80,8 +106,17 @@ export function fromGoldenLayout(
   config: GoldenConfig,
   meta: { id: string; source: string; stress: string; description: string; viewport: Size },
 ): Preset {
+  if (config.openPopouts?.length)
+    throw new Error(
+      `fromGoldenLayout: openPopouts contains ${config.openPopouts.length} unsupported popouts`,
+    );
+  const responsiveMode = config.settings?.responsiveMode;
+  if (responsiveMode !== undefined && responsiveMode !== 'none')
+    throw new Error(`fromGoldenLayout: settings.responsiveMode ${responsiveMode} is unsupported`);
+
   const mint = idMint();
   const header = config.dimensions?.headerHeight ?? 20;
+  const gap = config.dimensions?.borderWidth;
   const minW =
     pixels(config.dimensions?.defaultMinItemWidth) ?? config.dimensions?.minItemWidth ?? 10;
   const minH =
@@ -95,8 +130,18 @@ export function fromGoldenLayout(
     return { id, kind: 'panel', hints: { minSize: { w: minW, h: minH } } };
   };
 
-  const stack = { headerSize: header, show: 'dropped', fallback: 'prev' };
-  const tabbed = { w: minW, h: minH + header };
+  const stackOptions = (item?: GoldenHeaderedItem, activeId?: string) => {
+    const side = item?.header?.show ?? config.header?.show;
+    return {
+      headerSize: side === false ? 0 : header,
+      ...(side ? { side } : {}),
+      ...(activeId !== undefined ? { activeId } : {}),
+      show: 'dropped',
+      fallback: 'prev',
+    };
+  };
+  const stack = stackOptions();
+  let maximised: string | undefined;
   const walk = (
     item: GoldenItem,
     parentAxis: 'x' | 'y' | undefined,
@@ -120,43 +165,43 @@ export function fromGoldenLayout(
       };
     };
 
-    if (item.type === 'component') {
-      const panel = leaf(item);
+    if (item.type === 'stack' || item.type === 'component') {
+      const tabs =
+        item.type === 'component'
+          ? [leaf(item)]
+          : (item.content ?? []).map((tab) => {
+              if (tab.type !== 'component') {
+                throw new Error(
+                  `fromGoldenLayout: stack ${item.id ?? item.title ?? '(unnamed)'} can only contain components`,
+                );
+              }
+              return leaf(tab);
+            });
+      const active =
+        (item.type === 'stack' ? tabs[item.activeItemIndex ?? 0] : undefined) ?? tabs[0];
+      const label = `stack-${tabs[0]?.id ?? 'empty'}`;
+      const id = mint(item.type === 'stack' ? (item.id ?? label) : label);
+      if (item.maximised) {
+        if (maximised !== undefined)
+          throw new Error(`fromGoldenLayout: multiple maximised stacks (${maximised}, ${id})`);
+        maximised = id;
+      }
+      const config = stackOptions(item, active?.id);
+      const vertical = config.side === 'left' || config.side === 'right';
       return slot(
         {
-          id: mint(`stack-${panel.id}`),
+          id,
           kind: 'group',
           strategy: 'stack',
           allowsPinning: false,
           autoPrune: true,
-          config: { ...stack, activeId: panel.id },
-          children: [panel],
-        },
-        tabbed,
-      );
-    }
-
-    if (item.type === 'stack') {
-      const tabs = (item.content ?? []).map((tab) => {
-        if (tab.type !== 'component') {
-          throw new Error(
-            `fromGoldenLayout: stack ${item.id ?? item.title ?? '(unnamed)'} can only contain components`,
-          );
-        }
-        return leaf(tab);
-      });
-      const active = tabs[item.activeItemIndex ?? 0] ?? tabs[0];
-      return slot(
-        {
-          id: mint(item.id ?? `stack-${tabs[0]?.id ?? 'empty'}`),
-          kind: 'group',
-          strategy: 'stack',
-          allowsPinning: false,
-          autoPrune: true,
-          config: active ? { ...stack, activeId: active.id } : stack,
+          config,
           children: tabs,
         },
-        tabbed,
+        {
+          w: minW + (vertical ? config.headerSize : 0),
+          h: minH + (vertical ? 0 : config.headerSize),
+        },
       );
     }
 
@@ -164,7 +209,13 @@ export function fromGoldenLayout(
     const axis = item.type === 'row' ? 'x' : 'y';
     const shares = goldenShares(content, axis);
     const id = mint(item.id ?? `${item.type}`);
-    const children = content.map((c, index) => walk(c, axis, shares[index]));
+    let zoom: string | undefined;
+    const children = content.map((c, index) => {
+      const previous = maximised;
+      const child = walk(c, axis, shares[index]);
+      if (maximised !== previous) zoom = child.id;
+      return child;
+    });
     const node: PresetNode = {
       id,
       kind: parentAxis ? 'group' : 'zone',
@@ -175,6 +226,8 @@ export function fromGoldenLayout(
       config: {
         axis,
         fill: true,
+        ...(gap !== undefined ? { gap } : {}),
+        ...(zoom !== undefined ? { zoom } : {}),
         drop: {
           split: true,
           wrap: { strategyId: 'stack', config: stack, autoPrune: true, allowsPinning: false },
@@ -287,7 +340,9 @@ export const GOLDEN_PRESET = withReorder(
   'handle',
 );
 
-/** The same IDE saved by Golden Layout 1.x, which spelled shares `width`/`height`. */
+/** Golden Layout 1.x numeric `width`/`height` shares in a v2 `root` wrapper.
+ * A native 1.x save uses top-level `content`.
+ */
 export const GOLDEN_V1_CONFIG: GoldenConfig = {
   root: {
     type: 'row',
@@ -309,10 +364,10 @@ export const GOLDEN_V1_PRESET = withReorder(
   styled(
     fromGoldenLayout(GOLDEN_V1_CONFIG, {
       id: 'golden-layout-v1',
-      source: 'Golden Layout 1.5 config (numeric width/height percentages), 1280x720',
+      source: 'Golden Layout 1.x numeric width/height percentages in a v2 root, 1280x720',
       stress: 'legacy percentage keys and a column nested in a row',
       description:
-        "A simpler app built on Golden Layout 1.x: a file tree on the left, and an editor above a console on the right. Golden Layout 1.x saved each panel's share of its row or column as a width or height percentage, and apps built on it still have saved layouts in that older format.",
+        "A simpler app built on Golden Layout 1.x: a file tree on the left, and an editor above a console on the right. Golden Layout 1.x saved each panel's share of its row or column as a width or height percentage, and this example adapts those numeric sizes to the v2 root wrapper.",
       viewport: { w: 1280, h: 720 },
     }),
     GOLDEN_CSS,

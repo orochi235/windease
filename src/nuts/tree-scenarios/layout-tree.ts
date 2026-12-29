@@ -8,7 +8,7 @@ import { skylineStrategy } from '../../layout/skyline.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { stripStrategy } from '../../layout/strip/index.js';
 import { layoutInput, layoutRow, UNHOSTED } from '../../layout-node-adapter.js';
-import type { LayoutResult, LayoutStrategy, Rect, Size } from '../../layout-types.js';
+import type { LayoutResult, Rect, Size, StrategyRegistryEntry } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import { strategyOptions } from '../../same-config.js';
 import type { Store } from '../../store/index.js';
@@ -20,19 +20,19 @@ import { childFrame, drawnBounds, type TurnedFrame, unturnedBox } from '../turne
  * `<wrapper>-<inner>` names the inner layer, the convention every exotic
  * fixture file shares.
  */
-export const TREE_STRATEGIES: Record<string, LayoutStrategy<unknown, string, unknown>> = {
-  strip: stripStrategy as never,
-  grid: gridStrategy as never,
-  stack: stackStrategy as never,
-  shelf: shelfStrategy as never,
-  skyline: skylineStrategy as never,
-  column: columnStrategy as never,
-  desktop: desktopStrategy() as never,
-  'desktop-shelf': desktopStrategy(shelfStrategy) as never,
-  'desktop-grid': desktopStrategy(gridStrategy) as never,
-  floating: floatingStrategy() as never,
-  'floating-grid': floatingStrategy(gridStrategy) as never,
-  'floating-strip': floatingStrategy(stripStrategy) as never,
+export const TREE_STRATEGIES: Record<string, StrategyRegistryEntry> = {
+  strip: stripStrategy,
+  grid: gridStrategy,
+  stack: stackStrategy,
+  shelf: shelfStrategy,
+  skyline: skylineStrategy,
+  column: columnStrategy,
+  desktop: desktopStrategy(),
+  'desktop-shelf': desktopStrategy(shelfStrategy),
+  'desktop-grid': desktopStrategy(gridStrategy),
+  floating: floatingStrategy(),
+  'floating-grid': floatingStrategy(gridStrategy),
+  'floating-strip': floatingStrategy(stripStrategy),
 };
 
 /** One container's pass in {@link layoutTree}: its own box and what its strategy returned. */
@@ -58,7 +58,7 @@ export function layoutTree(
   store: Store,
   rootId: string,
   viewport: Size,
-  strategies: Record<string, LayoutStrategy<unknown, string, unknown>> = TREE_STRATEGIES,
+  strategies: Record<string, StrategyRegistryEntry> = TREE_STRATEGIES,
 ): { passes: ContainerPass[]; rects: Map<string, Rect> } {
   const registry = new Map(Object.entries(strategies));
   const context = { ...UNHOSTED, registry, headlessRegistry: registry };

@@ -33,6 +33,32 @@ section below.
 - The Settings list preset omits disclosure chevrons on static rows.
 
 - Switching pack presets drops conflicting destination options and cell-drop policies unsupported by the destination.
+- Imported i3 panes carry their effective split fraction when moved to another split on the same axis.
+
+- Dockview imports keep hidden groups and their tabs out of the visible split.
+
+- Dockview imports preserve zero-sized panes and give omitted sizes only the remaining saved extent.
+
+- Golden Layout imports restore tab-header placement and visibility, divider widths, and a maximised stack with its original split sizes available on restore.
+- Golden Layout imports reject open popouts, responsive arrangements, and conflicting maximisation. See [Golden Layout saves with popouts or responsive layouts](README.md#golden-layout-saves-with-popouts-or-responsive-layouts).
+
+- Custom headless tree strategies follow the shared registry state contract. See [Headless tree strategies](README.md#headless-tree-strategies).
+
+- The i3 development workspace starts with focus on nvim and follows model focus when the active window changes.
+
+- Emacs frames accept a saved main placement whose share was cleared to null.
+
+- Imported i3 tabbed and stacked groups return to the most recently selected surviving window when the active window closes.
+
+- Unnamed i3 windows use saved class, title, or instance matchers for labels and preserve escaped punctuation.
+
+- The i3 importer documents that zero percentages are treated as unset.
+
+- The Golden Layout legacy example identifies its v2 root wrapper and its v1 numeric shares.
+
+- Golden Layout gives flex panes a 50-point budget when percentages reach or exceed 100, regardless of sibling order and whether sizes use legacy numeric keys.
+
+- Golden Layout tab selection is typed on stacks. See [Golden Layout tab selection](README.md#golden-layout-tab-selection).
 
 - Configuration diagnostics catch misspelled inherited getters and ignore built-in object properties unless the config supplies a value.
 

@@ -10,7 +10,8 @@ import { idMint, type PresetNodeData } from './ids.js';
 export interface I3Node {
   type?: 'con' | 'floating_con' | 'workspace';
   layout?: 'splith' | 'splitv' | 'tabbed' | 'stacked';
-  /** Share of the parent's split axis, 0–1. As in i3's `con_fix_percent`, each omission in
+  /** Share of the parent's split axis, up to 1. Zero means unset. As in i3's
+   * `con_fix_percent`, each unset share in
    * child order takes the running total, including earlier omissions, divided by the number
    * of stated shares. If no sibling states a share, the split is equal.
    */
@@ -28,12 +29,12 @@ export const I3_TITLE_BAR = 20;
 const statedPercent = ({ percent }: I3Node) =>
   typeof percent === 'number' && percent > 0 ? percent : undefined;
 
-/** Each child's percent, filled in as i3's `con_fix_percent` does. Undefined where none states one. */
-function percents(children: readonly I3Node[]): (number | undefined)[] {
+/** Complete the split as i3's `con_fix_percent` does and return fractions of the whole. */
+function percents(children: readonly I3Node[]): number[] {
   const stated = children.flatMap((child) => statedPercent(child) ?? []);
-  if (stated.length === 0) return children.map(() => undefined);
+  if (stated.length === 0) return children.map(() => 1 / children.length);
   let total = stated.reduce((sum, percent) => sum + percent, 0);
-  return children.map((child) => {
+  const shares = children.map((child) => {
     const percent = statedPercent(child);
     if (percent !== undefined) return percent;
     // i3 counts each share it hands out toward the next one.
@@ -41,12 +42,31 @@ function percents(children: readonly I3Node[]): (number | undefined)[] {
     total += filled;
     return filled;
   });
+  for (let i = 0; i < shares.length; i++) shares[i] = shares[i]! / total;
+  return shares;
+}
+
+/** A display label from the most useful saved window matcher. */
+function swallowLabel(swallows: NonNullable<I3Node['swallows']>): string | undefined {
+  for (const field of ['class', 'title', 'instance'] as const) {
+    for (const matcher of swallows) {
+      const pattern = matcher[field];
+      if (!pattern) continue;
+      // A trailing anchor is unescaped when preceded by an even number of backslashes.
+      const label = pattern
+        .replace(/^\^/, '')
+        .replace(/(^|[^\\])((?:\\\\)*)\$$/, '$1$2')
+        .replace(/\\([!-/:-@[-`{-~])/g, '$1');
+      if (label) return label;
+    }
+  }
+  return undefined;
 }
 
 /**
  * Translates an i3 tiled layout into a preset. Floating windows are rejected,
  * and a window saved on its own is placed in a split that fills the output.
- * `percent` becomes `placement.share`
+ * The completed, normalized `percent` becomes `placement.share`
  * on the parent split's axis, a fraction i3 keeps when the output resizes. A
  * moved window carries it into its new parent; in a split on the other axis it
  * reads as no share, as i3 resets it.
@@ -79,7 +99,7 @@ export function fromI3Layout(
         ? { share: parentLayout === 'splith' ? { w: percent } : { h: percent } }
         : undefined;
     if (isWindow(node)) {
-      const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;
+      const title = node.name ?? (node.swallows && swallowLabel(node.swallows)) ?? path;
       const id = mint(title);
       nodes[id] = { meta: { title } };
       return { id, kind: 'panel', ...(placement ? { placement } : {}) };
@@ -104,11 +124,12 @@ export function fromI3Layout(
         config: { axis: layout === 'splith' ? 'x' : 'y', fill: true },
       };
     }
-    // i3 focuses new arrivals and uses one title bar per window in stacked mode.
+    // i3 focuses new arrivals and returns to the most recently selected surviving tab.
+    const selection = { show: 'dropped', fallback: 'recent' };
     const config =
       layout === 'tabbed'
-        ? { headerSize: I3_TITLE_BAR, show: 'dropped' }
-        : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
+        ? { headerSize: I3_TITLE_BAR, ...selection }
+        : { tabs: 'stacked', tabSize: I3_TITLE_BAR, ...selection };
     return {
       id,
       kind,
@@ -214,22 +235,20 @@ const I3_CSS = `
 .xt-tab[aria-selected='true'] { background: #5f676a; color: #fff; }
 .xt-pane { border: 1px solid #333; background: #000; color: #ccc; }
 .xt-pane__title { padding: 2px 6px; border-bottom: 0; background: #222; color: #888; font: 11px 'DejaVu Sans Mono', monospace; }
-.xt-pane.i3-focused { border-color: #4c7899; }
-.i3-focused .xt-pane__title { background: #285577; color: #fff; }
+.xt-pane[data-focused] { border-color: #4c7899; }
+.xt-pane[data-focused] .xt-pane__title { background: #285577; color: #fff; }
 `;
 
+const devWorkspace = fromI3Layout(I3_DEV_WORKSPACE, {
+  id: 'i3-dev-workspace',
+  source: 'i3 4.x / sway append_layout JSON (i3-save-tree), 1920x1080 workspace',
+  stress: 'seven levels of splith/splitv/tabbed/stacked with percent shares as placement.share',
+  description:
+    'i3 and its Wayland counterpart sway are tiling window managers: windows never overlap but divide the screen between them, split side by side or one above the other, and any split can instead hold its windows as tabs or as a stack of title bars. This workspace has monitoring terminals on the left, an editor column with a browser tabbed against a devtools split, and chat apps tabbed on the right. Users resize a split by dragging its border or from the keyboard, and i3-save-tree saves the arrangement as JSON to restore later.',
+  viewport: { w: 1920, h: 1080 },
+});
+
 export const I3_PRESET = withReorder(
-  styled(
-    fromI3Layout(I3_DEV_WORKSPACE, {
-      id: 'i3-dev-workspace',
-      source: 'i3 4.x / sway append_layout JSON (i3-save-tree), 1920x1080 workspace',
-      stress: 'seven levels of splith/splitv/tabbed/stacked with percent shares as placement.share',
-      description:
-        'i3 and its Wayland counterpart sway are tiling window managers: windows never overlap but divide the screen between them, split side by side or one above the other, and any split can instead hold its windows as tabs or as a stack of title bars. This workspace has monitoring terminals on the left, an editor column with a browser tabbed against a devtools split, and chat apps tabbed on the right. Users resize a split by dragging its border or from the keyboard, and i3-save-tree saves the arrangement as JSON to restore later.',
-      viewport: { w: 1920, h: 1080 },
-    }),
-    I3_CSS,
-    { nvim: 'i3-focused' },
-  ),
+  styled({ ...devWorkspace, data: { ...devWorkspace.data, initialFocus: 'nvim' } }, I3_CSS),
   'handle',
 );

@@ -6,7 +6,7 @@ import { CycleError, WindeaseError } from './errors.js';
 import { floatingStrategy } from './layout/floating.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
-import type { LayoutStrategy, Rect, Size } from './layout-types.js';
+import type { LayoutStrategy, Rect, Size, StrategyRegistryEntry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { dropped, EPS, malformedRects } from './nuts/invariants.js';
 import {
@@ -29,6 +29,7 @@ import {
   fromI3Layout,
   GOLDEN_PRESET,
   GOLDEN_V1_PRESET,
+  type GoldenItem,
   I3_PRESET,
   type I3Node,
   LAPTOP,
@@ -38,7 +39,10 @@ import {
   TREE_STRATEGIES,
 } from './nuts/tree-scenarios/index.js';
 import { deserialize, serialize } from './snapshot/index.js';
+import { setActiveChild } from './store/container.js';
+import { coreOf } from './store/core.js';
 import { Store } from './store/index.js';
+import { mutate } from './store/transaction.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import * as tracing from './trace.js';
 
@@ -51,7 +55,7 @@ const TEST_PRESET = {
   description: 'Test an imported tree.',
   viewport: { w: 600, h: 500 },
 };
-type Strategies = Record<string, LayoutStrategy<unknown, string, unknown>>;
+type Strategies = Record<string, StrategyRegistryEntry>;
 
 /** Everything wrong with one laid-out tree, keyed so a failure names the container. */
 function treeProblems(store: Store, passes: ContainerPass[]) {
@@ -149,6 +153,40 @@ function dragSeam(
 }
 
 describe('i3 / sway trees', () => {
+  it('starts the development workspace focused on nvim', () => {
+    expect(presetToStore(I3_PRESET).focusedId).toBe('nvim');
+  });
+
+  it.each(['tabbed', 'stacked'] as const)(
+    'returns to the most recently selected %s window',
+    (layout) => {
+      const preset = fromI3Layout(
+        { layout, nodes: [{ name: 'first' }, { name: 'second' }, { name: 'third' }] },
+        TEST_PRESET,
+      );
+      const store = presetToStore(preset);
+      const core = coreOf(store);
+      for (const tab of ['first', 'second', 'third']) {
+        mutate(core, () => setActiveChild(core, id(preset.mechanics.id), id(tab)));
+      }
+      store.unregisterNode(id('third'));
+      expect(laidOut(preset, store).rects.has('second')).toBe(true);
+    },
+  );
+
+  it.each([
+    [[{ title: '^Build log$' }], 'Build log'],
+    [[{ title: '^Title$' }, { class: '^Later$' }], 'Later'],
+    [[{ class: String.raw`^Tool\$Preview$` }], 'Tool$Preview'],
+    [[{ class: '^$', instance: String.raw`^Tool\.Preview$` }], 'Tool.Preview'],
+    [[{ class: String.raw`\^Tool\$` }], '^Tool$'],
+    [[], '0.0'],
+  ] as const)('labels a saved window using %j', (swallows, title) => {
+    const preset = fromI3Layout({ swallows: [...swallows] }, TEST_PRESET);
+    const pane = preset.mechanics.children?.[0];
+    expect(preset.data?.nodes?.[pane!.id]?.meta?.title).toBe(title);
+  });
+
   const DEVTOOLS_TAB = 'splitv-0-1-0-0-1';
   const withDevtools = () => {
     const store = presetToStore(I3_PRESET);
@@ -164,6 +202,7 @@ describe('i3 / sway trees', () => {
       tabs: 'stacked',
       tabSize: 20,
       show: 'dropped',
+      fallback: 'recent',
       reorder: 'handle',
     });
   });
@@ -515,7 +554,7 @@ describe('tree layout inputs', () => {
       },
       drawn: {
         name: 'drawn',
-        layout: ({ container }) => {
+        layout: ({ container }: Parameters<LayoutStrategy['layout']>[0]) => {
           measured.push(container);
           return { placements: new Map(), affordances: [] };
         },
@@ -576,7 +615,7 @@ describe('tree layout inputs', () => {
       'terminal-2-2',
     ]);
     expect(preset.mechanics.children?.slice(0, 2).map(({ placement }) => placement?.share)).toEqual(
-      [{ w: 0.25 }, { w: 0.75 }],
+      [{ w: 1 / 6 }, { w: 0.5 }],
     );
     expect(() => presetToStore(preset)).not.toThrow();
   });
@@ -596,11 +635,43 @@ describe('tree layout inputs', () => {
       TEST_PRESET,
     );
     expect(preset.mechanics.children?.map((node) => node.placement?.share)).toEqual([
+      { w: 0.25 },
+      { w: 0.25 },
       { w: 0.5 },
-      { w: 0.5 },
-      { w: 1 },
     ]);
   });
+
+  it.each([
+    { windows: [{ name: 'a', percent: 0.5 }, { name: 'b' }, { name: 'c' }], share: 0.5 },
+    { windows: [{ name: 'a', percent: 0 }, { name: 'b' }, { name: 'c' }], share: 1 / 3 },
+  ])(
+    'carries the effective i3 fraction when a window moves into another split',
+    ({ windows, share }) => {
+      const preset = fromI3Layout(
+        {
+          layout: 'splitv',
+          nodes: [
+            { nodes: windows },
+            {
+              nodes: [
+                { name: 'd', percent: 0.5 },
+                { name: 'e', percent: 0.5 },
+              ],
+            },
+          ],
+        },
+        TEST_PRESET,
+      );
+      const store = presetToStore(preset);
+      expect(rectOf(laidOut(preset, store).rects, 'c').w).toBeCloseTo(preset.viewport.w * share);
+      store.moveNode(id('c'), id('splith-0-1'));
+      const { rects } = laidOut(preset, store);
+      expect(rectOf(rects, 'c').w).toBeCloseTo((preset.viewport.w * share) / (1 + share));
+      for (const name of ['d', 'e']) {
+        expect(rectOf(rects, name).w).toBeCloseTo((preset.viewport.w * 0.5) / (1 + share));
+      }
+    },
+  );
 
   it('prunes the i3 chat group when its last window closes', () => {
     const store = presetToStore(I3_PRESET);
@@ -691,7 +762,180 @@ describe('tree layout inputs', () => {
   });
 });
 
+it('requires stateful tree strategies to provide a seed', () => {
+  const store = new Store();
+  const stateful = {
+    name: 'custom',
+    layout: ({ state }: Parameters<LayoutStrategy<{ columns: number[] }>['layout']>[0]) => ({
+      placements: new Map(),
+      affordances: [],
+      contentSize: { w: state.columns.length, h: 0 },
+    }),
+  };
+  // @ts-expect-error The layout reads state and lacks a guaranteed seed.
+  const unseeded: NonNullable<Parameters<typeof layoutTree>[3]> = { custom: stateful };
+  const seeded = { ...stateful, initialState: () => ({ columns: [] }) };
+  const stateless = {
+    name: 'stateless',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+  };
+  expect(layoutTree(store, 'missing', TEST_PRESET.viewport, { seeded, stateless }).passes).toEqual(
+    [],
+  );
+  expect(unseeded.custom).toBe(stateful);
+});
+
 describe('Golden Layout configs', () => {
+  it.each([
+    ['top', { x: 0, y: 24, w: 600, h: 476 }, { w: 10, h: 34 }],
+    ['bottom', { x: 0, y: 0, w: 600, h: 476 }, { w: 10, h: 34 }],
+    ['left', { x: 24, y: 0, w: 576, h: 500 }, { w: 34, h: 10 }],
+    ['right', { x: 0, y: 0, w: 576, h: 500 }, { w: 34, h: 10 }],
+    [false, { x: 0, y: 0, w: 600, h: 500 }, { w: 10, h: 10 }],
+  ] as const)('restores the %s header and its minimum', (show, body, minimum) => {
+    const root = {
+      type: 'stack',
+      id: 'tools',
+      header: { show },
+      content: [{ type: 'component', id: 'log' }],
+    } as const;
+    const preset = fromGoldenLayout({ root, dimensions: { headerHeight: 24 } }, TEST_PRESET);
+    expect(rectOf(laidOut(preset).rects, 'log')).toMatchObject(body);
+    expect(find(preset.mechanics, 'tools')?.hints?.minSize).toEqual(minimum);
+  });
+
+  it('restores a nested maximised stack and preserves split shares and divider widths on restore', () => {
+    const stack = {
+      type: 'stack' as const,
+      id: 'editor',
+      maximised: true,
+      content: [{ type: 'component' as const, id: 'file' }],
+    };
+    const preset = fromGoldenLayout(
+      {
+        dimensions: { borderWidth: 12 },
+        root: {
+          type: 'row',
+          id: 'main',
+          content: [
+            { type: 'component', id: 'files' },
+            { type: 'column', id: 'work', content: [stack, { type: 'component', id: 'terminal' }] },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    const zoomed = laidOut(preset, store).rects;
+    expect(rectOf(zoomed, 'editor')).toMatchObject({ x: 0, y: 0, w: 600, h: 500 });
+    expect(zoomed.has('files')).toBe(false);
+    expect(zoomed.has('terminal')).toBe(false);
+    store.updateContainerConfig(id('main'), { zoom: undefined });
+    store.updateContainerConfig(id('work'), { zoom: undefined });
+    const restored = laidOut(preset, store).rects;
+    expect(rectOf(restored, 'work')).toMatchObject({ x: 306, w: 294 });
+    expect(rectOf(restored, 'stack-terminal')).toMatchObject({ y: 256, h: 244 });
+  });
+
+  it('reserves the saved divider width on an ordinary split', () => {
+    const config = {
+      dimensions: { headerHeight: 24, borderWidth: 12 },
+      root: {
+        type: 'row' as const,
+        content: [
+          { type: 'component' as const, id: 'a' },
+          { type: 'component' as const, id: 'b' },
+        ],
+      },
+    };
+    const rects = laidOut(fromGoldenLayout(config, TEST_PRESET)).rects;
+    expect(rectOf(rects, 'stack-a')).toMatchObject({ x: 0, w: 294 });
+    expect(rectOf(rects, 'stack-b')).toMatchObject({ x: 306, w: 294 });
+  });
+
+  it('inherits the layout header on a wrapped component', () => {
+    const preset = fromGoldenLayout(
+      {
+        root: { type: 'component', id: 'log' },
+        header: { show: 'right' },
+      },
+      TEST_PRESET,
+    );
+    expect(rectOf(laidOut(preset).rects, 'log')).toMatchObject({ x: 0, w: 580 });
+  });
+
+  it('rejects responsive rearrangement and conflicting maximisation', () => {
+    expect(() =>
+      fromGoldenLayout(
+        {
+          root: { type: 'component' },
+          settings: { responsiveMode: 'always' },
+        },
+        TEST_PRESET,
+      ),
+    ).toThrow(/settings.responsiveMode.*always/);
+    expect(() =>
+      fromGoldenLayout(
+        {
+          root: {
+            type: 'row',
+            content: [
+              { type: 'stack', id: 'first', maximised: true },
+              { type: 'stack', id: 'second', maximised: true },
+            ],
+          },
+        },
+        TEST_PRESET,
+      ),
+    ).toThrow(/maximised stacks.*first.*second/);
+  });
+
+  it('rejects open popouts before importing the root', () => {
+    const config = { root: { type: 'component' as const }, openPopouts: [{}, {}] };
+    expect(() => fromGoldenLayout(config, TEST_PRESET)).toThrow(/openPopouts.*2/);
+  });
+
+  it.each([[100], [10, 20, 70], [10, 70, 20], [70, 20, 10], [57, 29, 14], [33.3, 33.3, 33.4]])(
+    'budgets fifty points for flex at full commitment (%j)',
+    (...args) => {
+      const sizes = args as number[];
+      for (const legacy of [false, true]) {
+        const preset = fromGoldenLayout(
+          {
+            root: {
+              type: 'row',
+              content: [
+                ...sizes.map((size) => ({
+                  type: 'component' as const,
+                  ...(legacy ? { width: size } : { size: `${size}%` }),
+                })),
+                { type: 'component', id: 'flex', size: '1fr' },
+              ],
+            },
+          },
+          TEST_PRESET,
+        );
+        expect(rectOf(laidOut(preset).rects, 'stack-flex').w).toBeCloseTo(200);
+      }
+    },
+  );
+
+  it('allows activeItemIndex only on stacks', () => {
+    const stack: GoldenItem = { type: 'stack', activeItemIndex: 0 };
+    // @ts-expect-error Only stacks select a tab.
+    const component: GoldenItem = { type: 'component', activeItemIndex: 0 };
+    // @ts-expect-error Only stacks select a tab.
+    const row: GoldenItem = { type: 'row', activeItemIndex: 0 };
+    // @ts-expect-error Only stacks select a tab.
+    const column: GoldenItem = { type: 'column', activeItemIndex: 0 };
+    expect([stack, component, row, column].map(({ type }) => type)).toEqual([
+      'stack',
+      'component',
+      'row',
+      'column',
+    ]);
+  });
+
   it('rejects a nested split in a stack received from saved JSON', () => {
     const invalid = JSON.parse(
       '{"root":{"type":"stack","id":"tools","content":[{"type":"row","content":[{"type":"component","title":"Log"}]}]}}',
@@ -1002,6 +1246,115 @@ describe('Golden Layout configs', () => {
 });
 
 describe('Dockview layouts', () => {
+  it.each([
+    [800, 0, 800, 0, 800],
+    [1000, 1000, undefined, 1000, 0],
+    [800, 0, 0, 400, 400],
+  ])('restores a %ipx split with saved sizes %s and %s', (width, first, second, a, b) => {
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width,
+          height: 600,
+          root: {
+            type: 'branch',
+            data: [
+              {
+                type: 'leaf',
+                ...(first === undefined ? {} : { size: first }),
+                data: { id: 'a', views: ['a'] },
+              },
+              {
+                type: 'leaf',
+                ...(second === undefined ? {} : { size: second }),
+                data: { id: 'b', views: ['b'] },
+              },
+            ],
+          },
+        },
+        panels: {},
+      },
+      TEST_PRESET,
+    );
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'group-a').w).toBeCloseTo(a);
+    expect(rectOf(rects, 'group-b').w).toBeCloseTo(b);
+  });
+
+  it('keeps descendants of a zero-width branch at zero width', () => {
+    const leaf = (name: string, size?: number) => ({
+      type: 'leaf' as const,
+      data: { id: name, views: [name] },
+      ...(size === undefined ? {} : { size }),
+    });
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 800,
+          height: 600,
+          root: {
+            type: 'branch',
+            data: [
+              {
+                type: 'branch',
+                size: 0,
+                data: [{ type: 'branch', size: 600, data: [leaf('a', 1), leaf('b')] }],
+              },
+              leaf('editor', 800),
+            ],
+          },
+        },
+        panels: {},
+      },
+      TEST_PRESET,
+    );
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'group-a').w).toBeCloseTo(0);
+    expect(rectOf(rects, 'group-b').w).toBeCloseTo(0);
+    expect(rectOf(rects, 'group-editor').w).toBeCloseTo(800);
+    expect(find(presetTree(preset), 'group-b')?.placement?.share).toEqual({ w: Number.EPSILON });
+  });
+
+  it('keeps hidden Dockview tabs out of the split and initial focus', () => {
+    const hiddenGroup = {
+      type: 'leaf' as const,
+      visible: false,
+      size: 300,
+      data: { id: 'tools', views: ['tools'], activeView: 'tools' },
+    };
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 800,
+          height: 600,
+          root: {
+            type: 'branch',
+            data: [
+              { type: 'leaf', size: 400, data: { id: 'editor', views: ['editor'] } },
+              hiddenGroup,
+              { type: 'leaf', data: { id: 'logs', views: ['logs'] } },
+            ],
+          },
+        },
+        panels: {},
+        activeGroup: 'tools',
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    const { rects } = laidOut(preset, store);
+    expect(store.getNode(id('group-tools'))?.lifecycle.state).toBe('hidden');
+    expect(store.getParent(id('tools'))?.id).toBe('group-tools');
+    expect(preset.data?.initialFocus).toBeUndefined();
+    expect(rects.has(id('group-tools'))).toBe(false);
+    expect(rects.has(id('tools'))).toBe(false);
+    expect(rectOf(rects, 'group-editor').w).toBeCloseTo(400);
+    expect(rectOf(rects, 'group-logs').w).toBeCloseTo(400);
+  });
+
   it('uses the parent extent to apportion omitted sizes, including in nested branches', () => {
     const leaf = (name: string, size?: number) => ({
       type: 'leaf' as const,
@@ -1397,6 +1750,18 @@ describe('Emacs side windows', () => {
     expect(rectOf(rects, 'editor')).toMatchObject({ x: 400, w: 600 });
     store.unregisterNode(id('left'));
     expect(rectOf(laidOut(preset, store).rects, 'editor').w).toBe(1000);
+  });
+
+  it('fills the main area when its saved placement has a cleared share', () => {
+    const store = presetToStore(EMACS_PRESET);
+    store.patchPlacement(id('main-area'), { share: null });
+    const preset = emacsFrame({
+      id: 'emacs-cleared-share',
+      viewport: TEST_PRESET.viewport,
+      left: [{ buffer: 'tools', slot: 0 }],
+      main: { id: 'editor', placement: store.getPlacement(id('main-area')) },
+    });
+    expect(rectOf(laidOut(preset).rects, 'editor')).toMatchObject({ x: 120, w: 480 });
   });
 
   it('pins each side window at its slot', () => {
