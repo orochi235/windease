@@ -1060,6 +1060,42 @@ describe('nested strip resize permissions', () => {
     host.destroy();
   });
 
+  it.each([false, true])(
+    'refreshes nested locks when a secondary view changes its filter: throttled=%s',
+    (throttled) => {
+      const store = nested(
+        new Store(throttled ? { clock: new FakeClock(), throttle: { notifyMs: 120 } } : {}),
+      );
+      const unrelated = asNodeId('unrelated');
+      store.registerNode(createNode({ id: unrelated }));
+      store.setLock(locked, { resize: true });
+      store.flushNow();
+      let showLocked = true;
+      const older = new ContainerHost(store, group, registry, {
+        includeChild: (child) => child.id !== locked || showLocked,
+      });
+      const newer = new ContainerHost(store, group, registry, {
+        includeChild: (child) => child.id !== locked,
+      });
+      const host = outerHost(store);
+      const clamped = () => {
+        const bounds = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+        expect(bounds).toBeDefined();
+        return bounds?.valueMin === bounds?.valueMax;
+      };
+      expect(clamped()).toBe(true);
+      showLocked = false;
+      store.setMeta(unrelated, { title: 'hidden' });
+      expect(clamped()).toBe(false);
+      showLocked = true;
+      store.setMeta(unrelated, { title: 'shown' });
+      expect(clamped()).toBe(true);
+      host.destroy();
+      newer.destroy();
+      older.destroy();
+    },
+  );
+
   it('uses the new truth lock before the descendant publishes', () => {
     const clock = new FakeClock();
     const store = nested(new Store({ clock, throttle: { notifyMs: 120 } }));

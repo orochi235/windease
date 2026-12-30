@@ -130,6 +130,7 @@ type CollapseOf = (input: CollapseQuery) => CollapseAnswer | null;
 
 /** What differs from the tree for one child. */
 export type RecordNestedAdmission = (
+  tree: StoreView,
   id: NodeId,
   include: (node: Node) => boolean,
   admitted: readonly NodeId[],
@@ -375,8 +376,6 @@ function itemIn(
       item.lock = { ...item.lock, resize: root?.lock?.resize === true };
     if (item.lock?.resize) return item;
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
-    // Admissions are checked against the drawn tree, so a walk of another one must not record its own.
-    if (strip.tree !== tree) read.recordNestedAdmission = undefined;
     if (
       root?.container &&
       strip.tiles?.(root.id) !== false &&
@@ -452,7 +451,7 @@ function derivedLimits(
     admitted?.push(child.id);
     items.push(projectedItem(tree, child, node.id, inside, read));
   }
-  if (includeChild && admitted) read.recordNestedAdmission?.(node.id, includeChild, admitted);
+  if (includeChild && admitted) read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
   try {
     return strategy.limits({ items, options: strategyOptions(node.container.config) });
   } catch (error) {
@@ -544,13 +543,16 @@ function hasLockedStripDescendant(
     for (const host of hosts ??
       (next.around.headlessRegistry ? headlessRendering : inheritedRendering)) {
       const entered = entering(tree.store, node, next.around, host ?? undefined);
-      const { strategy, inside } = entered;
+      const { strategy, inside, includeChild } = entered;
       const selection = stripSelection(tree, node, strategy, host);
       if (!selection) continue;
       const children = tree
         .getChildren(node.id)
         .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
-      const members = selection.members(children);
+      const admitted = includeChild && read.recordNestedAdmission ? ([] as NodeId[]) : undefined;
+      const members = selection.members(children, admitted);
+      if (includeChild && admitted)
+        read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
       let drawn = children.filter((child) => members.has(child.id));
       // A flowed pager applies these to one page, and resizing the strip can move a child to
       // the page shown, so a lock on any page counts.

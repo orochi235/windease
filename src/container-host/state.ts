@@ -65,13 +65,7 @@ export interface HostState {
   readonly registry: StrategyRegistry;
   admittedChildren?: NodeId[];
   nestedAdmissions?:
-    | Map<
-        NodeId,
-        {
-          include: (node: Node) => boolean;
-          admitted: readonly NodeId[];
-        }
-      >
+    | Map<StoreView, Map<NodeId, Map<(node: Node) => boolean, readonly NodeId[]>>>
     | undefined;
   readonly includeChild: ((node: Node) => boolean) | undefined;
   readonly listeners: Set<() => void>;
@@ -236,12 +230,22 @@ export function hostRow(
   return layoutRow(view, s.parentId, contextOf(s), { recordNestedAdmission });
 }
 
-/** Record the filters that actually supply limits to this layout. */
+/** Record the filters that actually affect size limits or resize locks in this layout. */
 export function recordNestedAdmissions(s: HostState): RecordNestedAdmission {
   s.nestedAdmissions = undefined;
-  return (id, include, admitted) => {
+  return (tree, id, include, admitted) => {
     s.nestedAdmissions ??= new Map();
-    s.nestedAdmissions.set(id, { include, admitted });
+    let byContainer = s.nestedAdmissions.get(tree);
+    if (!byContainer) {
+      byContainer = new Map();
+      s.nestedAdmissions.set(tree, byContainer);
+    }
+    let byFilter = byContainer.get(id);
+    if (!byFilter) {
+      byFilter = new Map();
+      byContainer.set(id, byFilter);
+    }
+    byFilter.set(include, admitted);
   };
 }
 
@@ -331,17 +335,22 @@ export function filterChanged(s: HostState): boolean {
     if (index !== admittedChildren.length) return true;
   }
   if (nestedAdmissions) {
-    for (const [id, { include, admitted }] of nestedAdmissions) {
-      let index = 0;
-      for (const child of view.getChildren(id)) {
-        if (
-          include(child) &&
-          view.stateOf(child.lifecycle) === 'visible' &&
-          admitted[index++] !== child.id
-        )
-          return true;
+    for (const [tree, containers] of nestedAdmissions) {
+      for (const [id, filters] of containers) {
+        const children = tree.getChildren(id);
+        for (const [include, admitted] of filters) {
+          let index = 0;
+          for (const child of children) {
+            if (
+              tree.stateOf(child.lifecycle) === 'visible' &&
+              include(child) &&
+              admitted[index++] !== child.id
+            )
+              return true;
+          }
+          if (index !== admitted.length) return true;
+        }
       }
-      if (index !== admitted.length) return true;
     }
   }
   return false;

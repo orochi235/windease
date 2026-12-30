@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh outer strip seam bounds when any nested host changes which locked panes it shows.
+
 - Keep desktop window resize handles when only the icon strip inherits a nested resize lock.
 
 - Update strip seam bounds as soon as a pane is resize-locked or unlocked.
