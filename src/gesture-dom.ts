@@ -153,19 +153,25 @@ export function closeTo(a: ClientPoint, b: ClientPoint): boolean {
 /** A mouse chord may release one button without a pointerup. */
 function watchMouseUp(
   targetWindow: Window,
+  followed: PointerPress,
   button: number,
   release: (event: MouseEvent) => void,
 ): () => void {
   const bit = buttonBit(button);
   let pen: PointerEvent | undefined;
   let touched = false;
-  const onForeignRelease = (event: PointerEvent) => {
+  let mouseId: number | undefined;
+  const observePointer = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') mouseId = event.pointerId;
     if (event.pointerType === 'touch' && event.type === 'pointerup') touched = true;
     if (event.pointerType === 'pen' && event.button === button && !(event.buttons & bit))
       pen = event;
   };
   const onMouseUp = (event: MouseEvent) => {
     if (event.button !== button) return;
+    if (followed.pointerType && followed.pointerType !== 'mouse') return;
+    if (followed.pointerId !== undefined && mouseId !== undefined && mouseId !== followed.pointerId)
+      return;
     if ('pointerType' in event && event.pointerType && event.pointerType !== 'mouse') return;
     const capabilities = (
       event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
@@ -180,16 +186,24 @@ function watchMouseUp(
       !event.buttons
     )
       return;
-    if (!event.buttons && pen && event.timeStamp - pen.timeStamp < 64 && closeTo(event, pen))
+    if (
+      pen &&
+      event.buttons === pen.buttons &&
+      event.timeStamp >= pen.timeStamp &&
+      event.timeStamp - pen.timeStamp < 64 &&
+      closeTo(event, pen)
+    )
       return;
     release(event);
   };
-  targetWindow.addEventListener('pointermove', onForeignRelease, true);
-  targetWindow.addEventListener('pointerup', onForeignRelease, true);
+  targetWindow.addEventListener('pointerdown', observePointer, true);
+  targetWindow.addEventListener('pointermove', observePointer, true);
+  targetWindow.addEventListener('pointerup', observePointer, true);
   targetWindow.addEventListener('mouseup', onMouseUp, true);
   return () => {
-    targetWindow.removeEventListener('pointermove', onForeignRelease, true);
-    targetWindow.removeEventListener('pointerup', onForeignRelease, true);
+    targetWindow.removeEventListener('pointerdown', observePointer, true);
+    targetWindow.removeEventListener('pointermove', observePointer, true);
+    targetWindow.removeEventListener('pointerup', observePointer, true);
     targetWindow.removeEventListener('mouseup', onMouseUp, true);
   };
 }
@@ -361,11 +375,7 @@ export function startPointerSession(
   const couldBeMouse = () =>
     followed.pointerType === 'mouse' || (!followed.pointerType && pointerId !== undefined);
   const stopMouseUp =
-    targetWindow && couldBeMouse()
-      ? watchMouseUp(targetWindow, button, (event) => {
-          if (couldBeMouse()) release(event);
-        })
-      : null;
+    targetWindow && couldBeMouse() ? watchMouseUp(targetWindow, followed, button, release) : null;
   targetWindow?.addEventListener('pointermove', onMove, true);
   targetWindow?.addEventListener('lostpointercapture', onLostCapture, true);
   targetWindow?.addEventListener('pointerdown', onPress, true);

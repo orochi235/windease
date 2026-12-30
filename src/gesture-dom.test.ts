@@ -93,6 +93,32 @@ describe('startPointerSession', () => {
     expect(touch.held.active).toBe(true);
   });
 
+  it.each([false, true])(
+    'attributes legacy chord release to the right pointer (late %s)',
+    (late) => {
+      const mouseUp = () =>
+        window.dispatchEvent(new MouseEvent('mouseup', { button: 0, buttons: 2 }));
+      const unidentified = session({}, { pointerId: 9 });
+      const heldMouse = session();
+      const afterUnidentified = vi.fn();
+      const afterMouse = vi.fn();
+      if (late) {
+        unidentified.held.end(afterUnidentified);
+        heldMouse.held.end(afterMouse);
+      }
+
+      send('pointermove', { pointerId: 8, pointerType: 'pen', button: 0, buttons: 2 });
+      mouseUp();
+      expect(late ? afterMouse : heldMouse.release).not.toHaveBeenCalled();
+      expect(late ? afterUnidentified : unidentified.release).not.toHaveBeenCalled();
+
+      send('pointermove', { button: 0, buttons: 2 });
+      mouseUp();
+      expect(late ? afterMouse : heldMouse.release).toHaveBeenCalledOnce();
+      expect(late ? afterUnidentified : unidentified.release).not.toHaveBeenCalled();
+    },
+  );
+
   it('checks for button loss on a type-only press and ignores unbound hover', () => {
     const typed = session({}, { pointerType: 'mouse' });
     const unbound = session({}, {});

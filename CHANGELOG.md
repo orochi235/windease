@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep foreign mouse and pen chord releases from ending a pointer session.
+
 - Keep buffer resize limits, built-in properties, property visibility, accessors, and retained lookup identities in history comparisons.
 
 - Refresh pending publication deadlines when container layout inputs change.
