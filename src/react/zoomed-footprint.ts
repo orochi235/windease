@@ -141,6 +141,14 @@ function layoutParent(el: Element, css: (el: Element) => CSSStyleDeclaration): E
 
 const px = (value: string) => Number.parseFloat(value) || 0;
 
+const SIBLING_FOOTPRINT = [
+  'marginTop',
+  'marginRight',
+  'marginBottom',
+  'marginLeft',
+  'position',
+] as const;
+
 class Footprint {
   private readonly overlay: StyleOverlay;
   /** The wrapper the container renders around its box, `display: contents` until this needs it. */
@@ -152,7 +160,7 @@ class Footprint {
   private readonly styles: ReturnType<typeof watchComputedStyle>;
   private readonly children: MutationObserver | undefined;
   private readonly siblingStyles: MutationObserver | undefined;
-  private readonly siblingFootprints = new Map<Element, string>();
+  private readonly siblingFootprints = new Map<Element, readonly string[]>();
   private parent: Element | null = null;
   private item = false;
   private topologyDirty = true;
@@ -179,7 +187,15 @@ class Footprint {
       new win.MutationObserver((records) => {
         for (const { target } of records) {
           const sibling = target as Element;
-          if (this.siblingFootprints.get(sibling) !== this.siblingFootprint(sibling)) {
+          const previous = this.siblingFootprints.get(sibling);
+          const current = this.css(sibling);
+          let changed = !previous;
+          for (let index = 0; previous && index < SIBLING_FOOTPRINT.length; index++) {
+            if (current[SIBLING_FOOTPRINT[index]!] === previous[index]) continue;
+            changed = true;
+            break;
+          }
+          if (changed) {
             this.remeasure();
             break;
           }
@@ -372,8 +388,13 @@ class Footprint {
     } else if (this.heldTransitions) {
       this.restoreTransitions();
     }
-    for (const sibling of this.siblingFootprints.keys())
-      this.siblingFootprints.set(sibling, this.siblingFootprint(sibling));
+    for (const sibling of this.siblingFootprints.keys()) {
+      const css = this.css(sibling);
+      this.siblingFootprints.set(
+        sibling,
+        SIBLING_FOOTPRINT.map((property) => css[property]),
+      );
+    }
     this.siblingStyles?.takeRecords();
     this.settled = this.key();
     // Everything these would report has just been read.
@@ -416,11 +437,6 @@ class Footprint {
     this.transitions.put('transition-delay', delay);
     this.transitions.put('transition-timing-function', timing);
     this.heldTransitions = true;
-  }
-
-  private siblingFootprint(sibling: Element): string {
-    const { marginTop, marginRight, marginBottom, marginLeft, position } = this.css(sibling);
-    return `${marginTop}|${marginRight}|${marginBottom}|${marginLeft}|${position}`;
   }
 
   private watch(parent: Element | null, item: boolean): void {
@@ -467,7 +483,7 @@ class Footprint {
     for (const box of boxes) {
       if (box !== this.el && box !== parent && box !== this.frame && this.siblingStyles) {
         this.siblingStyles.observe(box, { attributeFilter: ['style'] });
-        this.siblingFootprints.set(box, '');
+        this.siblingFootprints.set(box, []);
       }
       if (this.observedBoxes.has(box)) continue;
       this.sizes?.observe(box, { box: 'border-box' });
