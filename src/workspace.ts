@@ -337,8 +337,16 @@ function sharesTrack(a: GroupMember, b: GroupMember): boolean {
   return aExtent === 0 || bExtent === 0 ? overlap >= -EPSILON : overlap > EPSILON;
 }
 
-function groupColumns(members: readonly GroupMember[]): GroupMember[][] {
-  const columns: GroupMember[][] = [];
+interface WorkspaceMember extends GroupMember {
+  facingGap: number;
+}
+
+interface WorkspaceGroup extends SharedGroup {
+  columns: WorkspaceMember[][];
+}
+
+function groupColumns(members: readonly WorkspaceMember[]): WorkspaceMember[][] {
+  const columns: WorkspaceMember[][] = [];
   const ordered = [...members].sort(
     (a, b) =>
       Number(a.after) - Number(b.after) ||
@@ -423,15 +431,24 @@ function workspaceSizing(input: WorkspaceInput, read: Read, declared: readonly W
     let total = group.total;
     let beside = 0;
     let outside = 0;
+    let shift = 0;
     for (const column of group.columns) {
       const member = column.find((member) => member.id === id);
       if (member) {
-        beside = columnExtent(column, drawn, id);
+        let gap = member.facingGap;
+        for (const peer of column) {
+          if (peer === member) continue;
+          beside = Math.max(beside, (drawn.get(peer.id) ?? peer.measured) + peer.outside);
+          gap = Math.min(gap, peer.facingGap);
+        }
+        // Keep the handle at the real gap from the edge its drag moves.
+        shift = (gap - member.facingGap) / (seam.sizes === 'after' ? -2 : 2);
         outside = member.outside;
         total -= outside;
       } else total -= columnExtent(column, drawn);
     }
     const pos = seam.sizes === 'after' ? total - (g.total - g.pos) : g.pos;
+    g.rect[seam.axis] += shift;
     const projected = {
       ...g,
       total,
@@ -498,9 +515,9 @@ function sharedGroups(
   input: WorkspaceInput,
   seams: Iterable<WorkspaceSeam>,
   read: Read,
-): Map<string, SharedGroup> {
-  const members = new Map<string, Map<NodeId, GroupMember>>();
-  const groups = new Map<string, SharedGroup>();
+): Map<string, WorkspaceGroup> {
+  const members = new Map<string, Map<NodeId, WorkspaceMember>>();
+  const groups = new Map<string, WorkspaceGroup>();
   for (const seam of seams) {
     const { axis } = seam;
     const key = groupKey(seam);
@@ -510,9 +527,15 @@ function sharedGroups(
     const space = input.outside?.get(id);
     const leading = (axis === 'x' ? space?.left : space?.top) ?? 0;
     const trailing = (axis === 'x' ? space?.right : space?.bottom) ?? 0;
-    const held = members.get(key) ?? new Map<NodeId, GroupMember>();
+    const held = members.get(key) ?? new Map<NodeId, WorkspaceMember>();
     members.set(key, held);
+    const other = input.rects.get(flexibleOf(seam))!;
+    const facingGap =
+      seam.sizes === 'after'
+        ? box[axis] - (other[axis] + other[dim(axis)])
+        : other[axis] - (box[axis] + box[dim(axis)]);
     held.set(id, {
+      facingGap,
       id,
       measured: box[dim(axis)],
       outside: leading + trailing,
@@ -736,7 +759,6 @@ function seamAffordance(input: WorkspaceInput, g: SeamGeometry, read: Read): Aff
   const { seam } = g;
   const x = seam.axis === 'x';
   const bury = buryFor(input, g, read);
-  const reportMax = seam.sizes === 'after' ? g.total - (g.beside ?? 0) : Infinity;
   return {
     id: seamId(seam),
     kind: x ? 'resize-x' : 'resize-y',
@@ -747,20 +769,13 @@ function seamAffordance(input: WorkspaceInput, g: SeamGeometry, read: Read): Aff
     affects: [seam.before, seam.after],
     bounds: {
       orientation: x ? 'horizontal' : 'vertical',
-      valueNow: Math.min(reportMax, g.pos),
-      valueMin: Math.min(reportMax, g.min, g.pos),
-      valueMax: Math.min(reportMax, Math.max(g.max, g.pos)),
+      valueNow: g.pos,
+      valueMin: Math.min(g.min, g.pos),
+      valueMax: Math.max(g.max, g.pos),
       atMin: g.pos <= g.min + EPSILON,
       atMax: g.pos >= g.max - EPSILON,
     },
-    ...(bury
-      ? {
-          bury,
-          ...(Math.max(g.pos, g.max) > reportMax
-            ? { buryTravel: { min: Math.max(0, g.pos - g.min), max: Math.max(0, g.max - g.pos) } }
-            : {}),
-        }
-      : {}),
+    ...(bury ? { bury } : {}),
   };
 }
 

@@ -85,3 +85,7 @@ allows the whole row of items, and there is no row cap. With a row cap and unit
 items, every pane fits if each column can hold its explicit items and the grid
 has room for the total count. Other compact grids still use the packer so
 admission preserves its answer for spans, capacity priority, and displacement.
+
+### Workspace separator values
+
+A workspace separator reports its position within the room its pair shares, in start-to-end order. A stacked neighbor can hold the flexible pane at a constant extent while the separator moves past that extent. The range includes that travel for keyboard and pointer input.

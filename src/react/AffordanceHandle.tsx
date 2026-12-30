@@ -559,7 +559,7 @@ export function AffordanceHandle({
       if (!bury || !b) return;
       const press = byPointer ? pointer.current : keyboardPress.current;
       if (press) press.buryAction ??= buryActionOf(affordance);
-      const travel = byPointer || tracksWorkspaceTravel ? affordance.buryTravel : undefined;
+      const travel = byPointer ? affordance.buryTravel : undefined;
       const trackWorkspace = byPointer && tracksWorkspaceTravel;
       const min = travel ? b.valueNow - travel.min : b.valueMin;
       const max = travel ? b.valueNow + travel.max : b.valueMax;
