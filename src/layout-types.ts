@@ -130,7 +130,8 @@ export interface LayoutItem {
    * strategy reads (`pinned`, `x`, `floating`, your own).
    * `size` is the public "fixed-px pane" API: set it via `store.patchPlacement`
    * to fix a pane's main-axis extent. A strip gutter drag writes the
-   * adjusted pixel size back. Either `Size` dimension is optional.
+   * adjusted pixel size or updates `share` for proportional panes. Either
+   * `Size` dimension is optional.
    *
    * `span` is grid's cell-count analog of `size` — `cols`/`rows` are counts,
    * not pixels. Only `gridStrategy` reads it.
