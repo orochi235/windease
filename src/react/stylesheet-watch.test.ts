@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { type StylesheetWatch, watchComputedStyle, watchStylesheets } from './stylesheet-watch.js';
 
-let watch: Pick<StylesheetWatch, 'stop'> | undefined;
+let watch: StylesheetWatch | undefined;
 
 afterEach(() => {
   watch?.stop();
@@ -130,18 +130,22 @@ it('follows sibling selectors and the composed ancestry after a slot changes', a
 it('reports interaction state without a DOM mutation', async () => {
   const el = document.body.appendChild(document.createElement('button'));
   const report = vi.fn();
-  watch = watchComputedStyle(el, report);
-  for (const type of [
-    'pointerover',
-    'pointerout',
-    'focusin',
-    'focusout',
-    'pointerdown',
-    'pointerup',
-    'pointercancel',
-  ]) {
-    el.dispatchEvent(new Event(type, { bubbles: true }));
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+  const { stop } = watchComputedStyle(el, report);
+  try {
+    for (const type of [
+      'pointerover',
+      'pointerout',
+      'focusin',
+      'focusout',
+      'pointerdown',
+      'pointerup',
+      'pointercancel',
+    ]) {
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    expect(report).toHaveBeenCalledTimes(7);
+  } finally {
+    stop();
   }
-  expect(report).toHaveBeenCalledTimes(7);
 });

@@ -752,7 +752,7 @@ describe('changing container presentation', () => {
     };
     register('old content');
     store.flushNow();
-    const chrome: ChromeMap = { panel: ({ node }) => <span>{node.meta?.title}</span> };
+    const chrome: ChromeMap = { panel: ({ node }) => <span>{String(node.meta?.title)}</span> };
     const tree = () => (
       <Provider store={store}>
         <StrategyRegistryProvider strategies={STRATEGIES}>
