@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hide workspace seam controls whose roots are hidden by CSS visibility.
+
 - Allow a fixed-width pane to hide when its strategy explicitly permits overshoot.
 
 - Clear the armed indicator when the active seam loses its overshoot action.

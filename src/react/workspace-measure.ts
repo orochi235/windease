@@ -282,6 +282,8 @@ export function measure(
     let escapesWorkspace = false;
     const view = el.ownerDocument.defaultView;
     const style = view?.getComputedStyle(el);
+    if (style?.visibility === 'hidden' || style?.visibility === 'collapse')
+      clip = { ...budget, w: 0, h: 0 };
     const ownClip = style?.clipPath;
     const ownShape = ownClip && ownClip !== 'none' ? contentOf(el).shape : undefined;
     if (ownShape) clip = clipBox(clip, ownShape);
