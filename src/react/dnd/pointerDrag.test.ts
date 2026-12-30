@@ -147,6 +147,27 @@ it('refuses native drags while a mouse holds a grip', () => {
   }
 });
 
+it('allows a native drag begun by another pointer while a pen holds a grip', () => {
+  const grip = document.body.appendChild(document.createElement('button'));
+  const image = document.body.appendChild(document.createElement('img'));
+  const pen = { ...start, pointerType: 'pen' };
+  const mouse = { ...start, pointerId: 2 };
+  const nativeDrag = () =>
+    image.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+  try {
+    trackPress(controller(), A, { ...pen, currentTarget: grip, target: grip }, 4);
+    expect(nativeDrag()).toBe(false);
+    fireEvent.pointerDown(image, mouse);
+    expect(nativeDrag()).toBe(true);
+    fireEvent.pointerCancel(image, mouse);
+    expect(nativeDrag()).toBe(false);
+  } finally {
+    fireEvent.pointerUp(window, pen);
+    grip.remove();
+    image.remove();
+  }
+});
+
 it.each(['span', 'input'])('handles pending selection on a shadow grip’s %s', (tag) => {
   const host = document.body.appendChild(document.createElement('div'));
   const grip = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
