@@ -200,6 +200,8 @@ function errorDescriptor(error: Error, key: PropertyKey): PropertyDescriptor | u
 }
 
 function sameErrorValue(first: Error, second: Error, key: PropertyKey): boolean {
+  const enumerable = Object.prototype.propertyIsEnumerable;
+  if (enumerable.call(first, key) !== enumerable.call(second, key)) return false;
   const a = errorDescriptor(first, key);
   const b = errorDescriptor(second, key);
   const aNative = key === 'stack' && nativeErrorStack && a?.get === nativeErrorStack;

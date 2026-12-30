@@ -218,7 +218,10 @@ describe('HistoryController', () => {
     const selected = (active: object, inactive: object) => ({
       active, inactive, selected: new Set([active]),
     });
+    const enumerableName = structuredClone(firstError);
+    Object.defineProperty(enumerableName, 'name', { value: 'Error', enumerable: true });
     const changes = [
+      [firstError, enumerableName],
       [swapped(left, right), swapped(right, left)],
       [swapped(left, right), demoted],
       [selected(left, right), selected(right, left)],

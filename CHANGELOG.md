@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Record undo when an Error field becomes enumerable or stops being enumerable.
+
 - Record undo when a retained object changes its role as a history snapshot lookup key.
 
 - Document that hosted departure hooks run only for persisted strategy state outside flow mode.
