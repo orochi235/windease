@@ -523,22 +523,24 @@ describe('floatNode', () => {
     expect(s.getContainerState(ROOT)).toMatchObject({ at: { b: { x: 40, y: 50 } } });
   });
 
-  it('preserves caller-owned sizeRecord through floating and docking with a preferred size', () => {
-    const s = makeStore();
-    const a = id('a');
-    const sizeRecord = { unit: 'px' };
-    const prior = { w: 80, h: 40 };
-    const size = { w: 140, h: 120 };
-    s.setHints(a, { preferredSize: prior });
-    s.patchPlacement(a, { sizeRecord, size: { w: 80 } });
-    floatNode(s, floating as never, a, ROOT, { at: { x: 10, y: 12 }, size });
-    expect(s.getPlacement(a).sizeRecord).toEqual(sizeRecord);
-    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(size);
+  it.each([{ unit: 'px' }, { prior: 'manual', priorPlacementSize: { w: 80 } }])(
+    'preserves caller-owned sizeRecord through floating and docking with a preferred size (%j)',
+    (sizeRecord) => {
+      const s = makeStore();
+      const a = id('a');
+      const prior = { w: 80, h: 40 };
+      const size = { w: 140, h: 120 };
+      s.setHints(a, { preferredSize: prior });
+      s.patchPlacement(a, { sizeRecord, size: { w: 80 } });
+      floatNode(s, floating as never, a, ROOT, { at: { x: 10, y: 12 }, size });
+      expect(s.getPlacement(a).sizeRecord).toEqual(sizeRecord);
+      expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(size);
 
-    dockNode(s, a, STACK, { from: floating as never });
-    expect(s.getPlacement(a)).toEqual({ sizeRecord, size: { w: 80 } });
-    expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(prior);
-  });
+      dockNode(s, a, STACK, { from: floating as never });
+      expect(s.getPlacement(a)).toEqual({ sizeRecord, size: { w: 80 } });
+      expect(s.truth.getNode(a)?.hints?.preferredSize).toEqual(prior);
+    },
+  );
 
   it('floats a tab in a floating container at the point, keeping the position in state', () => {
     const s = makeStore();

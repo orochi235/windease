@@ -25,7 +25,8 @@ function isSize(value: unknown): value is Size {
 function isFloatSizeRecord(value: unknown): value is FloatSizeRecord {
   if (!isRecord(value)) return false;
   return value.wrote === undefined
-    ? value.strategyPlacementSize !== undefined || value.priorPlacementSize !== undefined
+    ? value.prior === undefined &&
+        (value.strategyPlacementSize !== undefined || value.priorPlacementSize !== undefined)
     : isSize(value.wrote) && (value.prior === null || isSize(value.prior));
 }
 
