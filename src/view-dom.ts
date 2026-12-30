@@ -107,6 +107,40 @@ export function flatTreeContains(parent: Element, child: Element): boolean {
   return false;
 }
 
+/** Check that a composed branch is rendered up to, but excluding, its drawing container. */
+export function renderedBranch(
+  wrapper: Element,
+  stop?: Element,
+  descendants = false,
+  interactive = false,
+): boolean {
+  const view = wrapper.ownerDocument.defaultView;
+  let child: Element | null = null;
+  let escapesInert = false;
+  for (let node: Element | null = wrapper; node && node !== stop; node = composedParent(node)) {
+    const css = view?.getComputedStyle(node);
+    const parent = node.parentElement;
+    if (
+      (interactive && !escapesInert && node.hasAttribute('inert')) ||
+      css?.display === 'none' ||
+      ((child || descendants) && css?.contentVisibility === 'hidden') ||
+      (parent?.shadowRoot && !node.assignedSlot) ||
+      (parent?.localName === 'slot' &&
+        'assignedNodes' in parent &&
+        (parent as HTMLSlotElement).assignedNodes().length > 0) ||
+      (child &&
+        node.localName === 'details' &&
+        !node.hasAttribute('open') &&
+        node.querySelector(':scope > summary') !== child)
+    ) {
+      return false;
+    }
+    if (interactive && isNativeModal(node)) escapesInert = true;
+    child = node;
+  }
+  return true;
+}
+
 /** What an element renders inside it: its shadow tree, or what a slot is assigned, over its own children. */
 export function renderedChildren(parent: Element): Iterable<Node> {
   if (parent.localName === 'slot' && 'assignedNodes' in parent) {

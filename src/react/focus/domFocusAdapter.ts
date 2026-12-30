@@ -1,5 +1,5 @@
 import { asNodeId, type FocusAdapter, type NodeId, type Store } from '../../index.js';
-import { composedContains, composedParent, isNativeModal } from '../../view-dom.js';
+import { composedContains, composedParent, isNativeModal, renderedBranch } from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -172,31 +172,7 @@ export function canRenderFocusDescendants<T extends Element>(wrapper: T | null):
 
 function renderableBranch(wrapper: Element, descendants: boolean): boolean {
   if (closestInComposedTree(wrapper, WITHHELD_ROOT)) return false;
-  const view = wrapper.ownerDocument.defaultView;
-  let child: Element | null = null;
-  let escapesInert = false;
-  for (let node: Element | null = wrapper; node; node = composedParent(node)) {
-    const css = view?.getComputedStyle(node);
-    const parent = node.parentElement;
-    if (
-      (!escapesInert && node.hasAttribute('inert')) ||
-      css?.display === 'none' ||
-      ((child || descendants) && css?.contentVisibility === 'hidden') ||
-      (parent?.shadowRoot && !node.assignedSlot) ||
-      (parent?.localName === 'slot' &&
-        'assignedNodes' in parent &&
-        (parent as HTMLSlotElement).assignedNodes().length > 0) ||
-      (child &&
-        node.localName === 'details' &&
-        !node.hasAttribute('open') &&
-        node.querySelector(':scope > summary') !== child)
-    ) {
-      return false;
-    }
-    if (isNativeModal(node)) escapesInert = true;
-    child = node;
-  }
-  return true;
+  return renderedBranch(wrapper, undefined, descendants, true);
 }
 
 const rememberedModals = new WeakMap<HTMLElement, Element>();

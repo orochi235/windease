@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Exclude panes whose enclosing layer skips painting when resolving stack and split drops.
+
 - Allow an independent pointer to begin a native drag while a mouse or pen reorder press is pending.
 
 - Allow drags from visible parts of clipped, off-center and slotted handles when no new modal blocks the press.

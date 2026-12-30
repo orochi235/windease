@@ -21,7 +21,7 @@ import type { ContainerLayout, NodeId, StickyInset } from '../../index.js';
 import type { LayoutDropCell } from '../../layout-types.js';
 import type { LayoutPoint, ScreenPoint, ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
-import { bindingElement, type ElementInput } from '../../view-dom.js';
+import { bindingElement, type ElementInput, renderedBranch } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import {
@@ -144,10 +144,7 @@ function nearOwnEdge(el: Element, point: ScreenPoint): boolean {
 function isDrawn(pane: Element, container: Element, dragged: boolean): boolean {
   const view = pane.ownerDocument.defaultView;
   if (!view || (!dragged && pane.getAttribute('aria-hidden') === 'true')) return false;
-  for (let box: Element | null = pane; box && box !== container; box = box.parentElement) {
-    if (view.getComputedStyle(box).display === 'none') return false;
-  }
-  return view.getComputedStyle(pane).visibility === 'visible';
+  return renderedBranch(pane, container) && view.getComputedStyle(pane).visibility === 'visible';
 }
 
 /** A pane's box on screen. A `display: contents` one has the box around what it renders, if any. */

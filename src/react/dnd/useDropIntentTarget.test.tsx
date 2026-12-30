@@ -2502,6 +2502,7 @@ it.each([false, true])('uses the painted overlapping flex pane (hidden %s)', asy
 it.each([
   { name: 'placed', preview: false, hide: 'pane' },
   { name: 'placed', preview: false, hide: 'box' },
+  { name: 'placed', preview: false, hide: 'contents of box' },
   { name: 'placed', preview: true, hide: 'pane' },
   { name: 'flow', preview: false, hide: 'pane' },
 ])(
@@ -2559,8 +2560,9 @@ it.each([
     act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
     await sample(controller, 150, 50);
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
-    const hidden = hide === 'box' ? getByTestId('box') : body;
-    hidden.style.display = 'none';
+    const hidden = hide === 'pane' ? body : getByTestId('box');
+    if (hide === 'contents of box') hidden.style.contentVisibility = 'hidden';
+    else hidden.style.display = 'none';
     if (flow) body.getBoundingClientRect = () => new DOMRect();
     await sample(controller, 151, 50);
     expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
