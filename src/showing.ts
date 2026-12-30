@@ -2,6 +2,7 @@ import {
   type CollapseAnswer,
   type CollapseDrag,
   collapseProjection,
+  projectedDepartureState,
   projectedRename,
   resolveCollapse,
   zoomIsOpenIn,
@@ -27,7 +28,6 @@ import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
-import { departStrategies } from './store/participants.js';
 import type { StoreView } from './store/view.js';
 import { naturalSizeRevision } from './tear.js';
 import { trace } from './trace.js';
@@ -264,34 +264,19 @@ function askHost(
     const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
     let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {
-      if (state === undefined) return;
-      const strategies = departStrategies(store, parent.id);
-      const beforeDeparture =
-        viewport && strategies.length > 0
-          ? layoutRow(view, parent.id, ctx, {
-              children: order.flatMap((id) => read(id) ?? []),
-            })
-          : undefined;
-      for (const answering of strategies) {
-        try {
-          state = answering.depart?.(
-            id,
-            state,
-            viewport && beforeDeparture
-              ? {
-                  items: beforeDeparture.items,
-                  container: viewport,
-                  options: strategyOptions(container.config),
-                  ...(pointer ? { pointer } : {}),
-                  ...(beforeDeparture.hidden.length ? { hidden: beforeDeparture.hidden } : {}),
-                }
-              : undefined,
-          );
-          return;
-        } catch (error) {
-          trace('workspace', `${answering.name}.depart threw during focus projection: ${error}`);
-        }
-      }
+      state = projectedDepartureState(view, parent, state, id, () => {
+        if (!viewport) return undefined;
+        const beforeDeparture = layoutRow(view, parent.id, ctx, {
+          children: order.flatMap((child) => read(child) ?? []),
+        });
+        return {
+          items: beforeDeparture.items,
+          container: viewport,
+          options: strategyOptions(container.config),
+          ...(pointer ? { pointer } : {}),
+          ...(beforeDeparture.hidden.length ? { hidden: beforeDeparture.hidden } : {}),
+        };
+      });
     };
     if (
       projection.removeSlot &&

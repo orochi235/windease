@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Give collapse policies the settled strategy state, stack history, and membership of projected departures.
+
 - Preserve replacement containers’ configuration when canceling an earlier resize.
 
 - Preserve owner edits made during resize cancellation and ignore locks on panes with nothing to restore.

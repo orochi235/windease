@@ -1,13 +1,20 @@
 import { beforePromotion, type DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
-import { containerStrategy, reachesLayout } from './focus/strategy-visibility.js';
+import {
+  containerStrategy,
+  focusLayoutInputs,
+  reachesLayout,
+} from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
-import type { LayoutStrategy } from './layout-types.js';
+import { layoutRow } from './layout-node-adapter.js';
+import type { DepartureLayout, LayoutStrategy } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
+import { effectiveStackActive, recentAfter } from './store/fallback.js';
 import type { Store } from './store/index.js';
 import { captureStandings, departureSelection } from './store/move/settle.js';
+import { departStrategies } from './store/participants.js';
 import { type CapturedRow, captureRow } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
 import { ProjectedView, type StoreView } from './store/view.js';
@@ -197,33 +204,47 @@ function projectCollapseNodes(
         );
       }
     }
-    let config = container.config;
-    if (removed && departing) {
-      const leaving = container.childOrder.filter(leaves).flatMap((child) => read(child) ?? []);
-      const departed = captureStandings(view, node, leaving);
-      const selected = departureSelection(view, node, departed, container.childOrder, departing);
-      if (selected) config = mergeConfigRecord(strategyOptions(config), selected.patch);
-    }
-    let state = container.state;
+    const beforeOrder = removed
+      ? container.childOrder.filter((child) => !leaves(child))
+      : container.childOrder;
+    const departed =
+      removed && departing
+        ? projectContainerDeparture(view, read, node, beforeOrder, departing, leaves)
+        : container;
+    let { config, state, recentIds } = departed;
     if (replacement && replacement.group.membership?.parentId === id) {
       const renamed = projectedRename(
         view,
         read,
-        {
-          ...node,
-          container: {
-            ...container,
-            config,
-            childOrder: container.childOrder.filter((child) => !leaves(child)),
-          },
-        },
+        { ...node, container: departed },
         departing,
         replacement,
       );
+      const beforeConfig = config;
       if (renamed.options) config = mergeConfigRecord(strategyOptions(config), renamed.options);
       if ('state' in renamed) state = renamed.state;
+      state = projectedDepartureState(
+        view,
+        { ...node, container: departed },
+        state,
+        replacement.group.id,
+      );
+      if (recentIds?.includes(replacement.group.id)) {
+        recentIds = recentIds.map((child) =>
+          child === replacement.group.id ? replacement.survivor.id : child,
+        );
+      }
+      if (config !== beforeConfig && recentIds?.length) {
+        const next = { ...node, container: { ...departed, config, state, childOrder } };
+        const after = new ProjectedView(view, (key) =>
+          key === id ? next : key === replacement.survivor.id ? replacement.survivor : read(key),
+        );
+        const from = projectedShownTab(view, { ...node, container: departed });
+        const to = projectedShownTab(after, next);
+        const former = from === replacement.group.id ? replacement.survivor.id : from;
+        if (former !== to) recentIds = recentAfter(recentIds, former, to);
+      }
     }
-    const recentIds = projectedRecentIds(view, node, config, leaves, replacement);
     const projected =
       childOrder === container.childOrder &&
       config === container.config &&
@@ -265,7 +286,7 @@ export function projectedRename(
   const placed =
     replacement.parentState === undefined ? undefined : { state: replacement.parentState };
   if (!containerStrategy(store, parent, lookup)?.renameChild) return { ...placed };
-  const readBefore = beforePromotion(read, departing, replacement);
+  const readBefore = beforePromotion(view, read, departing, replacement);
   const before = new ProjectedView(view, (id) => (id === parent.id ? parent : readBefore(id)));
   // This tree holds no replacement, so asking about a pane in it cannot come back here. A pane
   // whose collapse is being resolved in the tree after the unsplit still gets its answer in this one.
@@ -287,30 +308,92 @@ export function projectedRename(
   }
 }
 
-/** The tabs a stack goes back to, once the departed have left it, the survivor
- *  has the group's place, and `config` has selected its tab. */
-function projectedRecentIds(
+function projectedShownTab(view: StoreView, node: Node): NodeId | undefined {
+  const stack = arrangementOf(view, node);
+  if (stack?.arranges !== 'stack' || stack.options.fallback !== 'recent') return undefined;
+  const order = node.container?.childOrder ?? [];
+  const visible = stack.members(
+    order.flatMap((id) => {
+      const child = view.getNode(id);
+      return child && view.stateOf(child.lifecycle) === 'visible' ? [child] : [];
+    }),
+  );
+  return effectiveStackActive(
+    stack.options,
+    order,
+    (id) => visible.has(id),
+    zoomIsOpenIn(view, node.id),
+  );
+}
+
+/** The strategy state a settled departure leaves, shared with the focus projection. */
+export function projectedDepartureState(
   view: StoreView,
-  node: Node,
-  config: unknown,
-  leaves: (child: NodeId) => boolean | undefined,
-  replacement: DepartureReplacement | undefined,
-): readonly NodeId[] | undefined {
-  const recentIds = node.container?.recentIds;
-  if (!recentIds?.length) return recentIds;
-  let next = recentIds;
-  if (next.some(leaves)) next = next.filter((id) => !leaves(id));
-  if (replacement && next.includes(replacement.group.id)) {
-    const { group, survivor } = replacement;
-    next = next.map((id) => (id === group.id ? survivor.id : id));
+  parent: Node,
+  state: unknown,
+  id: NodeId,
+  departureLayout?: () => DepartureLayout | undefined,
+): unknown {
+  if (state === undefined) return state;
+  const strategies = departStrategies(view.store, parent.id);
+  if (strategies.length === 0) return state;
+  const context = departureLayout
+    ? departureLayout()
+    : (() => {
+        const inputs = focusLayoutInputs(view.store, parent);
+        const { viewport, pointer } = inputs;
+        if (!viewport) return undefined;
+        const row = layoutRow(view, parent.id, inputs, {
+          children: (parent.container?.childOrder ?? []).flatMap(
+            (child) => view.getNode(child) ?? [],
+          ),
+        });
+        return {
+          items: row.items,
+          container: viewport,
+          options: strategyOptions(parent.container?.config),
+          ...(pointer ? { pointer } : {}),
+          ...(row.hidden.length ? { hidden: row.hidden } : {}),
+        };
+      })();
+  for (const strategy of strategies) {
+    try {
+      return strategy.depart?.(id, state, context);
+    } catch (error) {
+      trace('workspace', `${strategy.name}.depart threw during departure projection: ${error}`);
+    }
   }
-  if (config !== node.container?.config) {
-    const options = arrangementOf(view, node, config)?.options;
-    // The tab shown is not one to go back to.
-    if (options?.fallback === 'recent' && next.some((id) => id === options.activeId))
-      next = next.filter((id) => id !== options.activeId);
+  return state;
+}
+
+/** The container as a departure leaves it, before any surviving child takes its slot. */
+export function projectContainerDeparture(
+  view: StoreView,
+  read: (id: NodeId) => Node | undefined,
+  node: Node & { container?: NonNullable<Node['container']> },
+  childOrder: NonNullable<Node['container']>['childOrder'],
+  departing: ReadonlySet<NodeId>,
+  leaves: (id: NodeId) => boolean | undefined,
+): NonNullable<Node['container']> {
+  const container = node.container!;
+  const before = new ProjectedView(view, (id) => (id === node.id ? node : read(id)));
+  const leaving = container.childOrder.filter(leaves).flatMap((id) => read(id) ?? []);
+  const departed = captureStandings(before, node, leaving);
+  const selected = departureSelection(before, node, departed, container.childOrder, departing);
+  const config = selected
+    ? mergeConfigRecord(strategyOptions(container.config), selected.patch)
+    : container.config;
+  let { state, recentIds } = container;
+  for (const child of leaving) state = projectedDepartureState(before, node, state, child.id);
+  if (recentIds?.some(leaves)) recentIds = recentIds.filter((id) => !leaves(id));
+  if (selected && recentIds && selected.mode === 'recent') {
+    recentIds = recentAfter(
+      recentIds,
+      childOrder.includes(selected.from) ? selected.from : undefined,
+      selected.activeId,
+    );
   }
-  return next;
+  return { ...container, childOrder, config, state, ...(recentIds ? { recentIds } : {}) };
 }
 
 function resolveCollapseFor(

@@ -8,7 +8,7 @@ import {
 } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
-import { projectDeparture } from './drop-departure.js';
+import { beforePromotion, projectDeparture } from './drop-departure.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type ContainerCap } from './node.js';
@@ -289,6 +289,17 @@ describe('a policy reading the parent an unsplit lifts a pane into', () => {
     });
   });
 
+  it('keeps the promoted tab in recent history when zoom still shows a different tab', () => {
+    const store = lifting(
+      'stack',
+      { fallback: 'recent', activeId: GROUP },
+      opensWhen(({ recentIds }) => recentIds?.includes(TRAY) === true),
+    );
+    store.updateContainerConfig(PARENT, { zoom: OTHER });
+    expect(store.truth.getNode(PARENT)?.container?.recentIds).toContain(GROUP);
+    expect(extents(store)).toEqual([{ extent: 40 }, { extent: 40 }]);
+  });
+
   it('finds the zoom left behind when only a hidden pane remained', () => {
     const store = lifting(
       'strip',
@@ -548,4 +559,62 @@ describe('the built-in policies', () => {
     });
     expect(resolveCollapse(store.published, { id: SIDE })).toEqual({ extent: 0 });
   });
+});
+
+it('settles strategy state before a collapse policy reads a departed container', () => {
+  const strategy: LayoutStrategy<string[]> = {
+    name: 'custom',
+    layout: (input) => stripStrategy.layout({ ...input, state: undefined }),
+    initialState: () => [],
+    depart: (id, state) => state.filter((child) => child !== id),
+  };
+  const registry = new Map([['custom', strategy]]);
+  const store = scene(({ getNode }) => ({
+    extent: (getNode(ROOT)?.container?.state as string[] | undefined)?.includes(MAIN) ? 10 : 20,
+  }));
+  store.setStrategy(ROOT, 'custom');
+  const host = new ContainerHost(store, ROOT, registry);
+  host.setViewport({ w: 300, h: 200 });
+  store.setContainerState(ROOT, [MAIN]);
+  expect(resolveCollapse(store.truth, { id: SIDE }, new Set([MAIN]))).toEqual({ extent: 20 });
+  store.moveNode(MAIN, SIDE);
+  expect(store.truth.getNode(ROOT)?.container?.state).toEqual([]);
+  host.destroy();
+});
+
+it('shows the settled fallback in an unsplitting stack before promotion', () => {
+  const store = scene(undefined, { empty: false });
+  store.setStrategy(SIDE, 'stack');
+  store.moveNode(MAIN, SIDE);
+  store.updateContainerConfig(SIDE, { activeId: PANEL, fallback: 'next' });
+  const read = beforePromotion(store.truth, (id) => store.truth.getNode(id), new Set([PANEL]), {
+    group: store.truth.getNode(SIDE)!,
+    survivor: store.truth.getNode(MAIN)!,
+  });
+  expect(read(SIDE)?.container?.config).toMatchObject({ activeId: MAIN });
+  store.moveNode(PANEL, ROOT);
+  expect(read(SIDE)?.container?.config).toEqual(store.truth.getNode(SIDE)?.container?.config);
+});
+
+it('projects a matching membership for the survivor arriving from a pruned wrapper', () => {
+  const store = scene(undefined, { empty: false });
+  const wrapper = asNodeId('wrapper');
+  store.registerNode(
+    createNode({
+      id: wrapper,
+      parentId: SIDE,
+      container: { strategyId: 'strip', config: {}, autoPrune: true },
+    }),
+  );
+  store.showNode(wrapper);
+  store.moveNode(PANEL, wrapper);
+  const read = beforePromotion(
+    store.truth,
+    (id) => store.truth.getNode(id),
+    new Set([PANEL, wrapper]),
+    { group: store.truth.getNode(SIDE)!, survivor: store.truth.getNode(PANEL)! },
+  );
+  expect(read(SIDE)?.container?.childOrder).toEqual([PANEL]);
+  expect(read(PANEL)?.membership?.parentId).toBe(SIDE);
+  expect(read(wrapper)).toBeUndefined();
 });

@@ -1,3 +1,4 @@
+import { projectContainerDeparture } from './collapse.js';
 import { claimStrategySize, rebaseFloatSizeRecord } from './layout/float-size-record.js';
 import type { Node, NodeId } from './node.js';
 import { captureRow } from './store/replace-slot.js';
@@ -90,18 +91,39 @@ export function projectDeparture(view: StoreView, source: NodeId, destination?: 
 
 /** `read` as an unsplit finds it: the departed gone, and the survivor alone in the group. */
 export function beforePromotion(
+  view: StoreView,
   read: (id: NodeId) => Node | undefined,
   departed: ReadonlySet<NodeId> | undefined,
   { group, survivor }: DepartureReplacement,
 ): (id: NodeId) => Node | undefined {
-  const left = group.container && {
+  const shown =
+    survivor.membership && survivor.membership.parentId !== group.id
+      ? { ...survivor, membership: { ...survivor.membership, parentId: group.id } }
+      : survivor;
+  const original = group.container;
+  const parent =
+    original && !original.childOrder.includes(survivor.id)
+      ? { ...group, container: { ...original, childOrder: [...original.childOrder, survivor.id] } }
+      : group;
+  const leaving =
+    departed && !departed.has(survivor.id)
+      ? departed
+      : new Set([...(departed ?? [])].filter((id) => id !== survivor.id));
+  const left = original && {
     ...group,
-    container: { ...group.container, childOrder: [survivor.id] },
+    container: projectContainerDeparture(
+      view,
+      (id) => (id === survivor.id ? shown : read(id)),
+      parent,
+      [survivor.id],
+      leaving,
+      (id) => leaving.has(id),
+    ),
   };
   return (id) => {
     if (id === group.id) return left;
-    // The survivor may be the source itself, arriving in the group it dissolves.
-    return id !== survivor.id && departed?.has(id) ? undefined : read(id);
+    if (id === survivor.id) return shown;
+    return departed?.has(id) ? undefined : read(id);
   };
 }
 
@@ -121,7 +143,7 @@ function projectPromotion(
   const placement: Record<string, unknown> = { ...membership.placement };
   const before = new ProjectedView(
     view,
-    beforePromotion((id) => view.getNode(id), removed, { group, survivor }),
+    beforePromotion(view, (id) => view.getNode(id), removed, { group, survivor }),
   );
   const floats = floatContext(before, group.id, false) !== undefined;
   const row = floats ? captureRow(before, grandparent, group.id, survivor.id) : undefined;
