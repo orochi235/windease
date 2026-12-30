@@ -348,16 +348,18 @@ export function AffordanceHandle({
     const report = unreported.current;
     unreported.current = null;
     if (!report) return;
-    if (report.log[dragResized].size === 0 && !report.strategyChanged) {
+    if (report.log[dragResized].size === 0 && !report.wrote.size && !report.strategyChanged) {
       releaseDragHandoffs(report.store, report.log);
       return;
     }
     const later = { ...report, baseline: captureSeam(report.store, report.affordance) };
     if (
-      watchDragAnswers(report.store, report.log, (id) => {
+      watchDragAnswers(report.store, report.log, (id, answered, done) => {
         // An owner can answer synchronously inside a completion listener.
         queueMicrotask(() => {
-          if (pendingResize.current === report) emitResize(later, id);
+          if (pendingResize.current !== report) return;
+          if (done) pendingResize.current = null;
+          if (answered) emitResize(later, id);
         });
       })
     )
