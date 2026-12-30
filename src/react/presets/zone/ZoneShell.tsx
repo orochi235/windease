@@ -120,6 +120,7 @@ export function ZoneShell(props: ZoneShellProps) {
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.unplacedMeasureWidths) layoutInfo.unplacedMeasureWidths = layout.unplacedMeasureWidths;
+  if (layout.pageMembers) layoutInfo.pageMembers = layout.pageMembers;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.visible = layout.visible;

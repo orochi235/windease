@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Show only the current inner page’s tabs in stacks wrapped by nested pagers.
+
 - Refresh external stack tabs when a headless layout redraw changes its inputs.
 
 - Allow a stack tab model to select a tab admitted by another view of the same stack.

@@ -423,6 +423,17 @@ describe('useStack', () => {
     expect(external.current?.activeId).toBe('b');
   });
 
+  it.each(['assigned', 'flowed'])('uses the inner flowed page inside a %s pager', (mode) => {
+    const store = seeded({ mode, inner: { mode: 'flowed' } });
+    const stack = id('s1');
+    const nested = pageStrategy(pagedStack);
+    store.setStrategy(stack, 'nested-stack');
+    const drawn = runStrategyForContainer(store, stack, { w: 300, h: 160 }, nested);
+    expect(drawn.placements.has(id('a'))).toBe(true);
+    expect(drawn.placements.has(id('b'))).toBe(false);
+    expect(mount(store).current?.tabs.map(({ id }) => id)).toEqual(['a']);
+  });
+
   it('reports each tab its own bar under stacked tabs', () => {
     const channels = new Map([
       [id('a'), { ...band, bandH: 48, tabX: 0, tabY: 0, tabW: 300, tabH: 24 }],

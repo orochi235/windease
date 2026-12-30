@@ -137,6 +137,7 @@ export function useStack(containerId: NodeId): StackModel {
       ? strategy.layout(layoutInput(row, { pointer }, { ...query, container: viewport }))
       : undefined;
   const channels = scoped?.channels ?? projected?.channels;
+  const pageMembers = scoped?.pageMembers ?? projected?.pageMembers;
   const placements = scoped?.placements ?? projected?.placements;
   const shown = !projected && query ? strategy?.shownChildren?.(query) : undefined;
   const placedTab =
@@ -146,7 +147,13 @@ export function useStack(containerId: NodeId): StackModel {
   const pageId = showingIncoming && !placedTab ? previewSourceId : placedTab?.id;
   const page = pageId === undefined ? undefined : channels?.get(pageId)?.page;
   const tabs = candidates.flatMap((child) => {
-    if (stack?.flowed && page !== undefined && channels?.get(child.id)?.page !== page) return [];
+    if (
+      stack?.flowed &&
+      (pageMembers
+        ? !pageMembers.has(child.id)
+        : page !== undefined && channels?.get(child.id)?.page !== page)
+    )
+      return [];
     const tab: StackTab = { id: child.id, title: accessibleName(store.published, child.id) };
     const bar = rectOf(scoped?.channels?.get(child.id), 'tab');
     if (bar) tab.bar = bar;

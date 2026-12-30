@@ -537,6 +537,14 @@ export function previewLayout(
     });
   }
   if (isPreview !== undefined) out.isPreview = isPreview;
+  if (result.pageMembers) {
+    const members = new Set<NodeId>();
+    for (const id of result.pageMembers) {
+      const drawn = drawnAs(id);
+      if (drawn !== undefined) members.add(drawn);
+    }
+    out.pageMembers = members;
+  }
   const measurement = keyed(result.unplacedMeasureWidths);
   if (measurement) out.unplacedMeasureWidths = measurement;
   if (channels.size) out.channels = channels;

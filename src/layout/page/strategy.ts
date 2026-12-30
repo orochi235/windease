@@ -351,7 +351,12 @@ export function pageStrategy<TInner>(
       `page: ${cfg.mode ?? 'assigned'} page ${shown + 1}/${pages.length}, ` +
         `${placements.size} placed, ${unplaced.size} withheld`,
     );
-    const out: LayoutResult<string> = { ...result, affordances, channels };
+    const out: LayoutResult<string> = {
+      ...result,
+      affordances,
+      channels,
+      pageMembers: result.pageMembers ?? new Set(pages[shown]?.map(({ id }) => id)),
+    };
     if (withheld) out.withheld = withheld;
     delete out.unplaced;
     if (unplaced.size > 0) out.unplaced = [...unplaced];

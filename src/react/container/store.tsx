@@ -388,6 +388,7 @@ export function StoreContainer({
   if (previewSourceId !== undefined) layoutInfo.previewSourceId = previewSourceId;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.unplacedMeasureWidths) layoutInfo.unplacedMeasureWidths = layout.unplacedMeasureWidths;
+  if (layout.pageMembers) layoutInfo.pageMembers = layout.pageMembers;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.visible = layout.visible;
