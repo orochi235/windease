@@ -1,9 +1,16 @@
-import { type RefObject, useInsertionEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  type RefObject,
+  useContext,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { NodeId, Store } from '../../index.js';
 import { registerContainerControls } from '../container-controls.js';
-import { useStore } from '../Provider.js';
+import { Context } from '../Provider.js';
 import { useStoreDragController } from './useStoreDragController.js';
 
 /** Event callbacks read the latest committed inputs without replacing their registration. */
@@ -21,7 +28,7 @@ export function useCommittedOptions<T>(options: T): RefObject<T> {
  * have to be reported: other options, and another policy, whose answers are reused.
  */
 export function useDropRegistration(
-  store: Store,
+  store: Store | null,
   controller: DragController | null,
   id: NodeId,
   enabled: boolean,
@@ -31,7 +38,7 @@ export function useDropRegistration(
 ): void {
   const latest = useCommittedOptions({ ref, options, acceptPolicy });
   useLayoutEffect(() => {
-    if (!enabled) return;
+    if (!store || !enabled) return;
     return registerContainerControls(store, id, {
       acceptPolicy: () => latest.current.acceptPolicy,
     });
@@ -96,7 +103,7 @@ export function useDropTarget(
   options: UseDropTargetOptions = {},
 ): void {
   const { enabled } = options;
-  const store = useStore();
+  const store = useContext(Context);
   const latest = useCommittedOptions(options);
   const hasPolicy = options.acceptPolicy !== undefined;
   const hasIntent = options.getDropIntent !== undefined;

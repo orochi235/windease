@@ -2952,6 +2952,15 @@ it.each(
   },
 );
 
+it('leaves a disabled custom target inert without providers', () => {
+  function Target() {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropTarget(Z, ref, { enabled: false });
+    return <div ref={ref} />;
+  }
+  expect(() => render(<Target />)).not.toThrow();
+});
+
 it.each([false, true])('keeps keyboard target priority with custom target %s', (custom) => {
   const store = storeWithNodes();
   const accept = () => true;
