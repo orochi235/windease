@@ -71,7 +71,7 @@ function layerInside(strategy: object, options: Record<string, unknown>) {
   };
 }
 
-interface DesktopLayer {
+export interface DesktopLayer {
   strategy: object;
   options: Record<string, unknown>;
   assigned: boolean;
