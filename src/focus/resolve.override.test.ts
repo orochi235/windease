@@ -329,3 +329,43 @@ it.each([false, true, undefined])(
     ).toBe(current === false ? id('b') : null);
   },
 );
+
+it.each(['source first', 'source last', 'source unmeasured'])(
+  'checks an override against its own view: %s',
+  (mount) => {
+    const { store, geometry, strategies } = scene(() => 'c');
+    store.registerNode(createNode({ id: id('c'), parentId: id('z'), focus: true }));
+    store.showNode(id('c'));
+    const custom = strategies.get('custom')!;
+    const makeHost = (source: boolean) => {
+      const strategy: LayoutStrategy = {
+        ...custom,
+        layout: ({ items }) => ({
+          placements: new Map(
+            items
+              .filter(({ id }) => !source || id !== 'c')
+              .map(({ id }, index) => [id, { x: index * 110, y: 0, z: 0, w: 100, h: 100 }]),
+          ),
+          affordances: [],
+        }),
+      };
+      const host = new ContainerHost(store, id('z'), new Map([['custom', strategy]]));
+      if (!source || mount !== 'source unmeasured') host.setViewport({ w: 400, h: 100 });
+      return host;
+    };
+    const first = mount === 'source first';
+    const a = makeHost(first);
+    const b = makeHost(!first);
+    expect(
+      resolveNavigation({
+        store,
+        geometry,
+        from: id('a'),
+        intent: 'right',
+        sourceHost: first ? a : b,
+      }),
+    ).toBe(id('b'));
+    a.destroy();
+    b.destroy();
+  },
+);

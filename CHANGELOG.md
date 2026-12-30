@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Validate arrow navigation overrides in the view that supplied the strategy.
+
 - Compare round-trip moves with the peer placements and layout at departure.
 
 - Count newly shown panes in reorder positions before the next draw.

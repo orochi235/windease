@@ -8,6 +8,7 @@ import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { raiseModeFor } from './arrangement.js';
 import {
+  canNavigateFromStrategy,
   canNavigateTo,
   isNavigationFocusable,
   type NavigationCheck,
@@ -162,7 +163,7 @@ function builtinResolve(
             )
           : undefined;
       const strategy = inputs?.strategy;
-      if (strategy?.navigate && inputs && parentId !== undefined) {
+      if (strategy?.navigate && inputs && parent && parentId !== undefined) {
         try {
           const { items } = layoutRow(store.published, parentId, {
             natural: inputs.natural,
@@ -202,7 +203,7 @@ function builtinResolve(
               .find((node) => node.membership?.parentId === parentId);
             if (
               items.some((item) => item.id === (branch?.id ?? id)) &&
-              canNavigateTo(store, geometry, id, check, 'strategy')
+              canNavigateFromStrategy(store, geometry, id, check, parent, inputs.host)
             )
               return id;
             trace(
