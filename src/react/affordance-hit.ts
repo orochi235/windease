@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react';
-import { arrangementOf, raiseModeFor } from '../focus/arrangement.js';
+import { arrangementOf } from '../focus/arrangement.js';
 import type { Affordance, NodeId, Rect } from '../index.js';
 import { desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
 import { controlLayer, paintsWithOwner } from '../paint-rank.js';
+import { raiseOnClick } from '../store/focus/focus.js';
 import type { Store } from '../store/index.js';
 
 export const AFFORDANCE_BASE: CSSProperties = {
@@ -40,9 +41,7 @@ export function raiseOnPress(store: Store, affordance: Affordance, owner?: NodeI
   ) {
     return;
   }
-  if (raiseModeFor(store.truth, parent, undefined, child) !== 'click') return;
-  if (store.truth.isLocked(parentId, 'arrange')) return;
-  store.raise(id);
+  raiseOnClick(store, parentId, id);
 }
 
 export const CLICK_RESET: CSSProperties = {
@@ -138,12 +137,6 @@ export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id
   if (parentId === undefined) return undefined;
   return () => {
     const child = store.truth.getNode(id);
-    if (
-      child?.membership?.parentId === parentId &&
-      raiseModeFor(store.truth, store.truth.getNode(parentId), undefined, child) === 'click' &&
-      !store.truth.isLocked(parentId, 'arrange')
-    ) {
-      store.raise(id);
-    }
+    if (child?.membership?.parentId === parentId) raiseOnClick(store, parentId, id);
   };
 }

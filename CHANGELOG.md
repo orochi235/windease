@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Raise shaded windows in the nested desktop that draws them.
+
 - Open the flowed page containing a programmatically selected tab.
 
 - Keep keyboard cycling spatial after a raise while the host redraws.
