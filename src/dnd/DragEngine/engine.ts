@@ -62,7 +62,6 @@ export class DragEngine {
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
   private offeredTarget: DropTarget | undefined;
-  private offeredLayer: DropTarget | undefined;
   private collapseCandidate: DropCandidate | undefined;
   private publishedCandidate: DropCandidate | undefined;
   private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
@@ -383,7 +382,6 @@ export class DragEngine {
         return (
           offered !== undefined &&
           offered === this.dropTargets.get(c.targetId) &&
-          effectiveTarget(offered) === this.offeredLayer &&
           this.checkAccept(c) &&
           offered === this.dropTargets.get(c.targetId)
         );
@@ -588,13 +586,11 @@ export class DragEngine {
       const candidate = candidateFor(this.world, source, hit, target);
       if (current()) {
         this.offeredTarget = target;
-        this.offeredLayer = effectiveTarget(target);
         this.collapseCandidate = candidate;
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
-      this.offeredLayer = undefined;
       this.collapseCandidate = undefined;
       this.publishedCandidate = undefined;
       gesture.offer(null);
@@ -784,7 +780,6 @@ export class DragEngine {
     if (!release || release.gesture !== gesture) return false;
     const { revision } = release;
     const offered = this.offeredTarget;
-    const layer = this.offeredLayer;
     const cursor = this.lastSample;
     const source = this.active.draggingId;
     const sameRelease = () => {
@@ -805,15 +800,20 @@ export class DragEngine {
       return sameCandidate(this.collapseCandidate, hover);
     };
     const live = () => sameRelease() && offered?.present?.() !== false && sameRelease();
-    const checkPointer = (cursor: ScreenPoint) => {
+    const checkPointer = (cursor: ScreenPoint, layer: DropTarget | undefined) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
-      if (hit?.id !== hover.targetId || !sameRelease()) return false;
+      if (hit?.id !== hover.targetId || layer !== effectiveTarget(offered) || !sameRelease())
+        return false;
       const current = candidateFor(this.world, source, hit, offered);
       return sameCandidate(current, hover) && sameRelease();
     };
-    const stillUnderPointer = () =>
-      !cursor ||
-      (this.withScope ? this.withScope(cursor, () => checkPointer(cursor)) : checkPointer(cursor));
+    const stillUnderPointer = () => {
+      if (!cursor) return true;
+      const layer = effectiveTarget(offered);
+      return this.withScope
+        ? this.withScope(cursor, () => checkPointer(cursor, layer))
+        : checkPointer(cursor, layer);
+    };
     this.committing = true;
     try {
       return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer, admit);
@@ -842,7 +842,6 @@ export class DragEngine {
     this.lastSample = null;
     this.orderPreviewBefore = undefined;
     this.offeredTarget = undefined;
-    this.offeredLayer = undefined;
     this.collapseCandidate = undefined;
     this.publishedCandidate = undefined;
     this.inFlight = null;
@@ -925,6 +924,10 @@ function samePreview(a: PreviewOutcome | undefined, b: PreviewOutcome | undefine
       before.membership?.parentId === after.membership?.parentId &&
       sameConfig(before.membership?.placement, after.membership?.placement) &&
       a.reader.stateOf(before.lifecycle) === b.reader.stateOf(after.lifecycle) &&
+      (before.membership && a.reader.stateOf(before.membership.transit)) ===
+        (after.membership && b.reader.stateOf(after.membership.transit)) &&
+      (before.focus && a.reader.stateOf(before.focus)) ===
+        (after.focus && b.reader.stateOf(after.focus)) &&
       before.kind === after.kind &&
       before.order === after.order &&
       sameConfig(before.hints, after.hints) &&

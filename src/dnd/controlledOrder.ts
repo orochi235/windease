@@ -164,16 +164,19 @@ export function prepareControlled(
     if (admitted) {
       const landing = admitted.getNode(movedId)?.membership;
       if (!landing) return;
-      const change = proposal(admitted, landing);
+      const handoff = (commit: ChildOrderCommit | undefined, id: NodeId) =>
+        commit && !isStoreOrderCommit(commit)
+          ? { commit, order: order(id, admitted), change: proposal(admitted, landing) }
+          : undefined;
+      const destination = handoff(toCommit, toParentId);
+      const source = handoff(fromCommit, fromParentId);
+      const requested = handoff(requestedCommit, requestedParentId);
       store.transact(() => {
-        if (toCommit && !isStoreOrderCommit(toCommit))
-          toCommit(order(toParentId, admitted), change);
-        if (fromCommit && !isStoreOrderCommit(fromCommit))
-          fromCommit(order(fromParentId, admitted), change);
-        if (requestedCommit && !isStoreOrderCommit(requestedCommit))
-          requestedCommit(order(requestedParentId, admitted), change);
+        destination?.commit(destination.order, destination.change);
+        source?.commit(source.order, source.change);
+        requested?.commit(requested.order, requested.change);
       }, 'controlledDrop');
-      trace('dnd', `drop: ${movedId} → ${change.toParentId} (controlled)`);
+      trace('dnd', `drop: ${movedId} → ${landing.parentId} (controlled)`);
       return;
     }
     const matches = (commit: ChildOrderCommit) =>

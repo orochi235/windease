@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LayoutItem } from '../../layout-types.js';
 import type { GridConfig } from './config.js';
-import * as tiling from './tiling.js';
 import { gridStrategy, gridTiling } from './index.js';
+import * as tiling from './tiling.js';
 
 function units(n: number): LayoutItem[] {
   return Array.from({ length: n }, (_, i) => ({ id: `i${i}` }));
@@ -164,12 +164,12 @@ it('admits compact fixed-column grids without packing when every pane fits', () 
   try {
     for (const rows of [undefined, 3]) {
       for (const displace of [false, true]) {
-        const options: GridConfig = {
+        const options = {
           cols: 3,
           ...(rows === undefined ? {} : { rows }),
           compact: 'up',
           ...(displace ? { drop: { cell: 'displace' } } : {}),
-        };
+        } satisfies GridConfig;
         for (let offset = 0; offset < 9; offset++) {
           const items = units(8).map((item, index) => ({
             ...item,
