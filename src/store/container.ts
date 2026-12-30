@@ -14,7 +14,11 @@ import {
   type StoreCore,
 } from './core.js';
 import { effectiveStackActive, recentAfter } from './fallback.js';
-import { containerInstallations, strategyInstallations } from './installation.js';
+import {
+  containerInstallations,
+  strategyInstallations,
+  withInstalledStrategy,
+} from './installation.js';
 import { arrivalConfig } from './move/arrival-config.js';
 import { type ConfigWriteOptions, DECLARES_SELECTION, type MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
@@ -313,10 +317,14 @@ export function setStrategy(
   const from = node.container.strategyId;
   if (from === strategyId) return;
   const priorState = node.container.state;
-  writeIdentity(c, strategyInstallations, node.lifecycle, {});
+  const installation = {};
+  writeIdentity(c, strategyInstallations, node.lifecycle, installation);
   writeNode(c, id, {
     ...node,
-    container: { ...node.container, strategyId, state: undefined },
+    container: withInstalledStrategy(
+      { ...node.container, strategyId, state: undefined },
+      installation,
+    ),
   });
   markDirty(c, id);
   c.store.events.emit('container.strategyChanged', { id, from, to: strategyId });
@@ -337,7 +345,10 @@ export function ensureContainer(
   assertUnlocked(c, id, 'arrange', 'ensureContainer', opts);
   writeNode(c, id, {
     ...node,
-    container: { strategyId, config, childOrder: [], allowsPinning: true },
+    container: withInstalledStrategy(
+      { strategyId, config, childOrder: [], allowsPinning: true },
+      {},
+    ),
   });
   markPopulating(c, id);
   markDirty(c, id, { bypass: true });

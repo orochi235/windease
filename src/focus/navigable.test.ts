@@ -13,6 +13,7 @@ import { FakeClock } from '../test-utils/fake-clock.js';
 import { hasReachableRect, navigableLeaves } from './navigable.js';
 import { resolveNavigation } from './resolve.js';
 import {
+  focusLayoutInputs,
   hasCurrentFocusLayout,
   notedNaturalSizes,
   noteHeadlessStrategy,
@@ -919,3 +920,18 @@ it.each([false, true, undefined])(
     );
   },
 );
+
+it('does not stamp a throttled draw with a reinstalled strategy', () => {
+  const store = row(['a', 'b'], new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }));
+  const parent = id('z');
+  store.flushNow();
+  store.transact(() => {
+    store.setStrategy(parent, 'page');
+    store.setStrategy(parent, 'strip');
+    runStrategyForContainer(store, parent, { w: 100, h: 100 }, stripStrategy, undefined);
+  });
+  expect(focusLayoutInputs(store, store.truth.getNode(parent)!).drawn).toBe(false);
+  store.flushNow();
+  runStrategyForContainer(store, parent, { w: 100, h: 100 }, stripStrategy, undefined);
+  expect(focusLayoutInputs(store, store.truth.getNode(parent)!).drawn).toBe(true);
+});

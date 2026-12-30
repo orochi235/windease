@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep throttled headless draws from restoring a reinstalled strategy’s previous layout state.
+
 - Select dropped tabs using the measured view when another view is still attaching.
 
 - Reuse wrapped drop previews when admission still agrees with the projected placement.
