@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Apply an inner desktop’s raise setting to minimized windows it draws.
+
 - Only treat a pane as a tab when a host drawing a stack admits it.
 
 - Keep reorder announcements quiet when arrivals or replacement panes account for the position change.

@@ -1,4 +1,5 @@
 import { readRaiseConfig } from '../container-config.js';
+import { isIcon } from '../layout/desktop/place.js';
 import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
 import {
@@ -65,7 +66,9 @@ function layerInside(strategy: object, options: Record<string, unknown>) {
 function iconRanking(
   desktop: object,
   options: Record<string, unknown>,
-): { assigned: boolean; holds: (child: Node) => boolean } | undefined {
+):
+  | { assigned: boolean; holds: (child: Node) => boolean; options: Record<string, unknown> }
+  | undefined {
   let layer = layerInside(desktop, options);
   let assigned = false;
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
@@ -87,11 +90,12 @@ function iconRanking(
     filters.reduce((candidates, filter) => filter(candidates), [nodeToLayoutItem(child)]).length >
       0;
   if (!wrappedStrategy(layer.strategy) || layer.options.minimize !== 'icon')
-    return { assigned, holds };
+    return { assigned, holds, options: layer.options };
   const deeper = iconRanking(layer.strategy, layer.options);
   return (
     deeper && {
       assigned: assigned || deeper.assigned,
+      options: deeper.options,
       holds: (child) => holds(child) && deeper.holds(child),
     }
   );
@@ -149,7 +153,19 @@ export function raiseModeFor(
   if (!node) return undefined;
   const desktop = desktopArrangement(view, node, registry);
   const scoped = desktop && (!child || desktop.holds(child)) ? desktop.options : undefined;
-  return readRaiseConfig(scoped) ?? readRaiseConfig(node.container?.config);
+  const icons = desktop?.iconRanking;
+  const iconRaise =
+    icons &&
+    (!child ||
+      (scoped && isIcon(child.membership?.placement, scoped, desktop.icons) && icons.holds(child)))
+      ? readRaiseConfig(icons.options)
+      : undefined;
+  return (
+    (child ? iconRaise : undefined) ??
+    readRaiseConfig(scoped) ??
+    readRaiseConfig(node.container?.config) ??
+    iconRaise
+  );
 }
 
 export function effectiveStack(

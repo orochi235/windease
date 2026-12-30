@@ -314,3 +314,15 @@ it('only counts filtered tabs through hosts that draw a stack', () => {
   stack.destroy();
   strip.destroy();
 });
+
+it('raises minimized windows using the desktop layer that draws them', () => {
+  const { store, host } = hosted(
+    desktopStrategy(desktopStrategy()),
+    { minimize: 'icon', inner: { raise: 'focus' } },
+    { first: { minimized: true, x: 10, y: 10 }, second: { minimized: true, x: 10, y: 10 } },
+  );
+  const parent = store.truth.getNode(ROOT)!;
+  const first = store.truth.getNode(id('first'))!;
+  expect(raiseModeFor(store.truth, parent, undefined, first)).toBe('focus');
+  host.destroy();
+});
