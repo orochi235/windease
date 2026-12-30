@@ -105,7 +105,7 @@ function Fixture({
   flow?: boolean | 'inferred';
   flowOrder?: ReadonlyMap<ReturnType<typeof asNodeId>, number>;
   resolve?: (ctx: DropIntentContext) => DropIntent;
-  cellAt?: (point: { x: number; y: number }) => { col: number; row: number } | null | undefined;
+  cellAt?: DropIntentTargetOptions['cellAt'];
   requireCell?: boolean;
   readBaseLayout?: () => ContainerLayout;
   strategyId?: string;
@@ -3278,8 +3278,8 @@ it.each([false, true])(
     function Targets({ hideBoth }: { hideBoth: boolean }) {
       const visible = useRef<HTMLDivElement>(null);
       const hidden = useRef<HTMLDivElement>(null);
-      useDropTarget(Z, visible, {});
-      useDropTarget(Z, hidden, { acceptPolicy: refuse });
+      useDropIntentTarget(Z, visible, {});
+      useDropIntentTarget(Z, hidden, { acceptPolicy: refuse });
       return (
         <>
           <div ref={visible} style={{ display: hideBoth ? 'none' : 'block' }} />
