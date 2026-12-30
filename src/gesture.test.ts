@@ -34,7 +34,15 @@ it.each([
       name: 'sealed offer',
       interruptibleCommit,
       onArm,
-      ...(undo ? { undo: { transact: store.transact.bind(store), label: () => 'move' } } : {}),
+      ...(undo && {
+        undo: {
+          transact: (run, label) => {
+            store.transact(run, label);
+            return undefined;
+          },
+          label: () => 'move',
+        },
+      }),
       commit: (_, admit) => {
         if (interruptibleCommit && !admit()) return false;
         store.moveNode(pane, destination);
