@@ -134,6 +134,20 @@ describe('startPointerSession', () => {
     expect(on.cancel).toHaveBeenCalledWith('new pointer press', expect.any(Event));
   });
 
+  it.each([{ pointerType: 'mouse' }, { pointerId: 7, pointerType: 'touch' }])(
+    'ends a late release wait when a new primary press replaces %o',
+    (press) => {
+      const on = session({}, press);
+      const after = vi.fn();
+      on.held.end(after);
+      send('pointerdown', { pointerId: 9, pointerType: 'pen', isPrimary: true });
+      send('pointerdown', { pointerId: 9, pointerType: press.pointerType, isPrimary: false });
+      send('pointerdown', { pointerId: 9, pointerType: press.pointerType, isPrimary: true });
+      send('pointerup', { ...press, buttons: 0 });
+      expect(after).not.toHaveBeenCalled();
+    },
+  );
+
   it('cancels when the document becomes hidden', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get');
     onTestFinished(() => visibility.mockRestore());

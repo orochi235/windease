@@ -389,7 +389,7 @@ export function startPointerSession(
       pointerId !== undefined && (e.pointerId === undefined || e.pointerId === pointerId);
     if (
       again ||
-      (active && e.isPrimary && followed.pointerType && e.pointerType === followed.pointerType)
+      (e.isPrimary && followed.pointerType && e.pointerType === followed.pointerType)
     ) {
       cancel('new pointer press', e);
     }

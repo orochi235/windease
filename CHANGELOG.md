@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Stop waiting for a missed release when a new primary press of the same pointer type arrives.
+
 - Honor explicitly identified mouse releases even immediately after a pen release.
 
 - Use the original peer hints and placements when announcing reordered panes and return moves.
