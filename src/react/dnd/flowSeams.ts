@@ -89,7 +89,7 @@ export function seamInLines(
   front: DropChild | undefined,
   point: ScreenPoint,
   axis: 'x' | 'y',
-  { oneLine, gutter, descending, backwards }: FlowDirection,
+  { oneLine, gutter, spanningGutter, descending, backwards }: FlowDirection,
 ): number {
   const across = otherAxis(axis);
   const end = (rect: ScreenRect, on: 'x' | 'y') => rect[on] + (on === 'x' ? rect.w : rect.h);
@@ -100,19 +100,46 @@ export function seamInLines(
   let near = front;
   if (!near) {
     let under = oneLine ? panes : panes.filter((pane) => away(pane, across) === 0);
+    const isAhead = ({ rect }: DropChild) => rect[across] > point[across] !== backwards;
+    const firstOnLine = (next: DropChild): number => {
+      let first = next;
+      let start = next.rect[axis];
+      for (const pane of panes) {
+        if (!isAhead(pane) || !overlaps(pane, next)) continue;
+        const at = pane.rect[axis];
+        if (
+          (descending ? at > start : at < start) ||
+          (at === start && away(pane, across) < away(first, across))
+        ) {
+          first = pane;
+          start = at;
+        }
+      }
+      return panes.indexOf(first);
+    };
     if (!under.length) {
       const byDistance = [...panes].sort((a, b) => away(a, across) - away(b, across));
-      const isAhead = ({ rect }: DropChild) => rect[across] > point[across] !== backwards;
       const next = byDistance.find(isAhead);
       const last = byDistance.find((pane) => !isAhead(pane));
       if (!next) return panes.length;
-      if (!last || away(next, across) + away(last, across) <= gutter + 0.5) {
-        const first = byDistance
-          .filter((pane) => isAhead(pane) && overlaps(pane, next))
-          .sort((a, b) => (a.rect[axis] - b.rect[axis]) * (descending ? -1 : 1))[0]!;
-        return panes.indexOf(first);
-      }
+      if (!last || away(next, across) + away(last, across) <= gutter + 0.5)
+        return firstOnLine(next);
       under = [byDistance[0]!];
+    } else if (!oneLine && spanningGutter > 0) {
+      let next: DropChild | undefined;
+      let before = Infinity;
+      let after = Infinity;
+      for (const pane of panes) {
+        if (away(pane, axis) !== 0) continue;
+        const distance = away(pane, across);
+        if (distance === 0) continue;
+        if (!isAhead(pane)) before = Math.min(before, distance);
+        else if (distance < after) {
+          after = distance;
+          next = pane;
+        }
+      }
+      if (next && before + after <= spanningGutter + 0.5) return firstOnLine(next);
     }
     for (const pane of panes) {
       // A pane spanning two lines shares each with the panes beside it, but does not join them.
@@ -134,6 +161,7 @@ type FlowDirection = {
   oneLine: boolean;
   /** The widest space between two lines that is a gutter, on screen. */
   gutter: number;
+  spanningGutter: number;
   /** Along a line, and from one line to the next, panes run from high to low on screen. */
   descending: boolean;
   backwards: boolean;
@@ -143,7 +171,7 @@ type FlowDirection = {
 export function flowDirection(
   element: Element,
   css: CSSStyleDeclaration | undefined,
-  isPlacedGrid: boolean,
+  placedGap: number | undefined,
   layoutAxis: 'x' | 'y',
   axis: 'x' | 'y',
   sign: (screenAxis: 'x' | 'y') => number,
@@ -163,8 +191,9 @@ export function flowDirection(
       ? !css.flexWrap.startsWith('wrap')
       : grid
         ? grid.tracks === 1 && layoutAxis !== grid.preferred
-        : !isPlacedGrid && layoutAxis === (vertical ? 'x' : 'y'),
+        : placedGap === undefined && layoutAxis === (vertical ? 'x' : 'y'),
     gutter: gutter * Math.abs(across),
+    spanningGutter: (placedGap ?? (grid ? gutter : 0)) * Math.abs(across),
     descending: descendingFlow(css, layoutAxis) !== sign(axis) < 0,
     backwards:
       (descendingFlow(css, otherAxis(layoutAxis), false) !== across < 0) !==

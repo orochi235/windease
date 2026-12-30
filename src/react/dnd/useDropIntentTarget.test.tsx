@@ -958,19 +958,25 @@ it.each([
     point: [125, 50],
     index: 1,
   },
-  ...[
-    { point: [200, 110], index: 2 },
-    { point: [25, 110], index: 0 },
-  ].map((sample) => ({
-    name: `a pane spanning the gutter at x=${sample.point[0]}`,
-    strategyId: 'grid',
-    boxes: [
-      [0, 0, 150, 220],
-      [150, 0, 150, 100],
-      [150, 120, 150, 100],
-    ],
-    ...sample,
-  })),
+  ...['grid', 'css'].flatMap((layout) =>
+    [
+      { point: [175, 105], index: 2 },
+      { point: [175, 115], index: 2 },
+      { point: [25, 110], index: 0 },
+    ].map((sample) => ({
+      name: `a pane spanning the ${layout} gutter at ${sample.point}`,
+      ...(layout === 'grid'
+        ? { strategyId: 'grid', gap: 20 }
+        : { css: { display: 'grid', gridTemplateColumns: '150px 150px', rowGap: '20px' } }),
+      boxes: [
+        [0, 0, 150, 220],
+        [150, 0, 150, 100],
+        [150, 120, 150, 100],
+      ],
+      viewportHeight: 220,
+      ...sample,
+    })),
+  ),
   ...[
     { point: [70, 150], index: 2 },
     { point: [80, 150], index: 3 },
