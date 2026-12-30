@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Announce a settled move once when an announcement callback moves another waiting pane.
+
 - Keep announcements silent when a transaction hides and then restores the focused pane.
 
 - Keep forward and reverse focus cycling stable across roots, manual raises and flow reorders while geometry updates.

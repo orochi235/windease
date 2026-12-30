@@ -75,6 +75,15 @@ export function clearUndrawnChanges(changes: UndrawnChanges): void {
   for (const each of Object.values(changes)) each.clear();
 }
 
+/** Keep the first records from both bursts when a move is deferred again. */
+export function carryUndrawnChanges(earlier: UndrawnChanges, later: UndrawnChanges): void {
+  function carry<K extends keyof UndrawnChanges>(key: K) {
+    const next = later[key] as Map<unknown, unknown>;
+    for (const [id, value] of earlier[key]) next.set(id, value);
+  }
+  for (const key of Object.keys(earlier) as (keyof UndrawnChanges)[]) carry(key);
+}
+
 /** The tree the stale geometry describes, including records since removed. */
 class DrawnView extends ProjectedView {
   constructor(

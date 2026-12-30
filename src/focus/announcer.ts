@@ -19,6 +19,7 @@ import { reachableArrivals, reorderedPeers } from './announced-order.js';
 import { accessibleName } from './name.js';
 import {
   type ArrangementChanges,
+  carryUndrawnChanges,
   clearUndrawnChanges,
   createUndrawnChanges,
   previousArrangement,
@@ -121,16 +122,15 @@ export function bindAnnouncer(
     states: new Map(),
     placements: new Map(),
   });
-  const moved = new Map<
-    NodeId,
-    {
-      parent: NodeId | null;
-      lifecycle: Node['lifecycle'];
-      changes: ArrangementChanges;
-      fromTransaction: boolean;
-      before: NonNullable<ReturnType<typeof moveOriginOf>>;
-    }
-  >();
+  interface PendingMove {
+    parent: NodeId | null;
+    lifecycle: Node['lifecycle'];
+    changes: ArrangementChanges;
+    fromTransaction: boolean;
+    before: NonNullable<ReturnType<typeof moveOriginOf>>;
+  }
+  let moved = new Map<NodeId, PendingMove>();
+  let draining: { moves: Map<NodeId, PendingMove>; changes: UndrawnChanges } | undefined;
   const offTransition = store.events.on('node.transitioned', ({ id, machine, to }) => {
     if (geometry && machine === 'lifecycle' && to === 'visible')
       noteChange(undrawn.shown, id, true);
@@ -147,6 +147,7 @@ export function bindAnnouncer(
     };
     keep(transactionChanges);
     for (const origin of moved.values()) keep(origin.changes);
+    for (const origin of draining?.moves.values() ?? []) keep(origin.changes);
     noteChange(undrawn[field] as Map<NodeId, typeof from>, id, from);
   };
   /** Patches, moves and reorders each say what a pane held before. The first to is the earliest. */
@@ -184,6 +185,7 @@ export function bindAnnouncer(
   });
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
+    draining?.moves.delete(id);
     undrawn.arrivals.delete(id);
   });
   let spokenDepartures: Set<object> | undefined;
@@ -224,16 +226,24 @@ export function bindAnnouncer(
     const before = moveOriginOf(event);
     notePlacements(before?.placements);
     if (store.truth.focusedId === null) return;
+    const pending = draining?.moves.get(id);
+    if (draining && pending && store.truth.getNode(id)?.lifecycle === pending.lifecycle) {
+      draining.moves.delete(id);
+      carryUndrawnChanges(draining.changes, undrawn);
+      moved.set(id, pending);
+    }
     if (!queued) {
       queued = true;
       queueMicrotask(() => {
         queued = false;
-        const ready = [...moved];
+        const ready = moved;
         const changes = undrawn;
-        moved.clear();
+        moved = new Map();
+        draining = { moves: ready, changes };
         undrawn = createUndrawnChanges();
         for (const [child, origin] of ready) {
           if (!bound) break;
+          ready.delete(child);
           if (
             store.truth.getNode(child)?.lifecycle !== origin.lifecycle ||
             !isFocusInside(store, child) ||
@@ -280,6 +290,7 @@ export function bindAnnouncer(
             say(`${accessibleName(store.truth, child)} moved to ${where}`);
           });
         }
+        draining = undefined;
       });
     }
     if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
@@ -334,7 +345,7 @@ export function bindAnnouncer(
     const previous = previousOrderOfReorder(event);
     if (judgedOrders.get(finalOrder) === identity || (!previous && event.id !== node.id)) return;
     // The announcement waiting on its move gives the position it settles at.
-    if (moved.has(node.id)) return;
+    if (moved.has(node.id) || draining?.moves.has(node.id)) return;
 
     const before = changes && previousArrangement(parent, changes);
     const placements = previousPlacementsOfReorder(event);
