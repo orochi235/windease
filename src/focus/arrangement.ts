@@ -412,6 +412,7 @@ export function arrangementOf(
         state: unknown,
         candidates: LayoutItem[],
         viewport: Size | undefined,
+        pointer: { x: number; y: number } | undefined,
       ): unknown => {
         if (!strategy) return state;
         const layer = layerInside(strategy, options);
@@ -423,13 +424,18 @@ export function arrangementOf(
             state,
             layer.items?.(candidates, options) ?? candidates,
             viewport,
+            pointer,
           );
         const bag = isRecord(state) ? state : {};
         let page: number | undefined;
         let nextItems = layer.items?.(candidates, options) ?? candidates;
         let size = viewport;
         if (layer.kind === 'pager') {
-          if (size) size = areaOf(size, options).size;
+          if (size) {
+            const area = areaOf(size, options);
+            size = area.size;
+            if (pointer && area.dy) pointer = { x: pointer.x, y: pointer.y - area.dy };
+          }
           if (layer.assigned) {
             page = assignedPage(nodeToLayoutItem(child));
             nextItems = candidates.filter((item) => assignedPage(item) === page);
@@ -446,7 +452,7 @@ export function arrangementOf(
               },
               options,
               undefined,
-              pageLayout?.pointer,
+              pointer,
             );
             const index = pages.findIndex((items) => items.some((item) => item.id === child.id));
             if (index >= 0) {
@@ -455,7 +461,7 @@ export function arrangementOf(
             }
           }
         }
-        const inner = select(layer.strategy, layer.options, bag.inner, nextItems, size);
+        const inner = select(layer.strategy, layer.options, bag.inner, nextItems, size, pointer);
         const selectsPage = page !== undefined && page !== (bag.page ?? 0);
         if (!selectsPage && inner === bag.inner) return state;
         return {
@@ -470,6 +476,7 @@ export function arrangementOf(
         drawnState,
         items,
         pageLayout?.viewport ?? undefined,
+        pageLayout?.pointer,
       );
       if (next === drawnState) return stored;
       const initialize = (outerStrategy as Partial<LayoutStrategyHooks> | undefined)?.initialState;
@@ -486,6 +493,7 @@ export function arrangementOf(
         ),
         items,
         pageLayout?.viewport ?? undefined,
+        pageLayout?.pointer,
       );
     },
     writesActiveId(patch: unknown): boolean {

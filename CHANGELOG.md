@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Select the right page in flowed pagers whose layout depends on the pointer below a top bar.
+
 - Reclaim retired headless measurement entries for panes that move between containers.
 
 - Preserve headless content measurements when host measurement changes roll back.
