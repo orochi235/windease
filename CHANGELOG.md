@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Update desktop resize handles from live move and resize permissions while publication is held.
+
 - Require custom strategy hooks to handle the full range of inputs their types declare, including optional context and uninitialized state.
 
 - Use the last headless parent registry when resolving child limits through the public adapters.

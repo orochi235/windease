@@ -1122,6 +1122,21 @@ describe('nested strip resize permissions', () => {
     host.destroy();
   });
 
+  it.each([false, true])('draws desktop resize edges with live locks (%s)', (resize) => {
+    const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
+    store.updateContainerConfig(root, { resizable: true });
+    store.setLock(other, { resize: !resize });
+    store.flushNow();
+    const host = outerHost(store, new Map([...registry, ['outer-strip', desktopStrategy()]]));
+    host.layout();
+    store.setLock(other, { resize });
+    expect(!!store.published.getNode(other)?.lock?.resize).toBe(!resize);
+    const layout = host.layout();
+    expect(layout.affordances.some(({ childId, kind }) =>
+      childId === other && kind.startsWith('resize'))).toBe(!resize);
+    host.destroy();
+  });
+
   it.each([true, false])('draws direct pane resize locks before publication: %s', (lock) => {
     const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
     if (lock) {

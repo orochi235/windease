@@ -100,7 +100,12 @@ export interface LayoutPlacement {
   [key: string]: unknown;
 }
 
+/** @internal */
+export const drawnResizeLock = Symbol('drawnResizeLock');
+
 export interface LayoutItem {
+  /** @internal Resize lock of the record that supplied this item’s geometry. */
+  [drawnResizeLock]?: boolean;
   /** The source node’s kind, when projected from a store. */
   kind?: string;
   id: ItemId;

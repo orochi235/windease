@@ -1,3 +1,4 @@
+import { drawnResizeLock } from './layout-types.js';
 import {
   type CollapseAnswer,
   type CollapseDrag,
@@ -170,12 +171,14 @@ export function layoutItem(
 ): LayoutItem {
   const { parentId = child.membership?.parentId } = projection;
   const inside = insideOf(tree, parentId ?? child.id, ctx);
+  const lockTree = resizeLockTree(tree);
   return itemIn(
     tree,
     child,
     inside,
     { ...projection, parentId },
-    stripOver(tree, parentId, inside, ctx, undefined, child),
+    stripOver(tree, lockTree, parentId, inside, ctx, undefined, child),
+    lockTree,
   );
 }
 
@@ -197,7 +200,8 @@ export function layoutRow(
               ? projection.readNatural(read, id)
               : read();
   const inside = insideOf(tree, parentId, ctx);
-  const strip = stripOver(tree, parentId, inside, ctx, children, undefined, departing);
+  const lockTree = resizeLockTree(tree);
+  const strip = stripOver(tree, lockTree, parentId, inside, ctx, children, undefined, departing);
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {
@@ -207,7 +211,7 @@ export function layoutRow(
       const placement = child.membership?.placement;
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
     } else if (state === 'visible') {
-      items.push(itemIn(tree, child, inside, { ...projection, parentId, readNatural }, strip));
+      items.push(itemIn(tree, child, inside, { ...projection, parentId, readNatural }, strip, lockTree));
     }
   }
   return { items, hidden };
@@ -328,8 +332,16 @@ interface StripAbove {
 
 const axisOf = (options: Record<string, unknown>) => (options as StripConfig).axis ?? 'x';
 
+function resizeLockTree(tree: StoreView): StoreView {
+  const core = coreOf(tree.store);
+  return tree.view === 'published' && !core.publisher.passthrough && core.locksSuspended === 0
+    ? tree.store.truth
+    : tree;
+}
+
 function stripOver(
   tree: StoreView,
+  lockTree: StoreView,
   parentId: NodeId | undefined,
   inside: Inside,
   ctx: LayoutContext,
@@ -341,8 +353,6 @@ function stripOver(
   if (parentId === undefined || core.locksSuspended !== 0) return undefined;
   // A seam can be used immediately. Publication may hold the drawn topology back,
   // so decide which descendants can veto a resize in the same tree dispatch reads.
-  const lockTree =
-    tree.view === 'published' && !core.publisher.passthrough ? tree.store.truth : tree;
   const parent = lockTree.getNode(parentId);
   if (!parent) return undefined;
   const strategy = ctx.strategy ?? entering(tree.store, parent, inside).strategy;
@@ -403,6 +413,7 @@ function itemIn(
   inside: Inside,
   { parentId, collapse, readNatural, recordNestedAdmission }: ItemProjection,
   strip: StripAbove | undefined,
+  lockTree: StoreView,
 ): LayoutItem {
   const read: ItemReaders = {
     collapse:
@@ -413,8 +424,13 @@ function itemIn(
     recordNestedAdmission,
   };
   const item = projectedItem(tree, child, parentId, inside, read);
+  const root = lockTree === tree ? child : lockTree.getNode(child.id);
+  if (root && root !== child) {
+    if (!!item.lock?.resize !== !!root.lock?.resize) item[drawnResizeLock] = !!item.lock?.resize;
+    if (root.lock) item.lock = root.lock;
+    else delete item.lock;
+  }
   if (strip) {
-    const root = strip.tree === tree ? child : strip.tree.getNode(child.id);
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
     const inherited = root?.container && !root.lock?.resize && strip.tiles?.(root.id) !== false;
     const rootItem =
@@ -422,7 +438,7 @@ function itemIn(
         ? projectItemGeometry(strip.tree, root, parentId, inside, read, nodeToLayoutItem(root))
         : item;
     const resize = !!(
-      root?.lock?.resize ||
+      item.lock?.resize ||
       (inherited && hasLockedStripDescendant(strip.tree, root, rootItem, inside, strip, read))
     );
     if (resize !== !!item.lock?.resize) item.lock = { ...item.lock, resize };
