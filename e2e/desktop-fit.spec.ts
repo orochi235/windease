@@ -219,6 +219,20 @@ test('resolves moved and composed CSS in the authored box scope', async ({ page 
   await expect(box('no-transform')).toHaveCSS('transform', 'matrix(2, 0, 0, 2, 0, 0)');
 });
 
+test('hides and restores a fitted frame across a display media query', async ({ page }) => {
+  await page.goto('/?story=desktop--scoped-fit-styles');
+  const box = page.locator('[data-node-container="font-margin"]');
+  const frame = box.locator('..');
+  await expect(frame).toBeVisible({ timeout: 25_000 });
+  await page.addStyleTag({
+    content: '@media (max-width: 700px) { [data-node-container="font-margin"] { display: none; } }',
+  });
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(frame).toHaveCSS('display', 'none');
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(frame).toBeVisible();
+});
+
 test('lets class margins override overflow compensation and beats a universal reset', async ({
   page,
 }) => {

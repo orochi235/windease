@@ -69,13 +69,13 @@ function useBoxStyle(ref: RefObject<Element | null>, enabled: boolean): BoxStyle
     );
   }, []);
   const observeAxes = useCallback(
-    (el: Element) => watchComputedStyle(el, () => readAxes(el)).stop,
+    (el: Element) => {
+      readAxes(el);
+      return watchComputedStyle(el, () => readAxes(el)).stop;
+    },
     [readAxes],
   );
   useElementBinding(ref, enabled ? observeAxes : null);
-  useLayoutEffect(() => {
-    if (enabled && ref.current) readAxes(ref.current);
-  });
   return axes;
 }
 
