@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Give strategy navigation the options, state and resize locks of the host that drew the source pane.
+
 - Announce moves into replacement containers that reuse an ID.
 
 - Keep move announcements silent when focus leaves the host scope.
