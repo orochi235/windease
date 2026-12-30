@@ -391,7 +391,8 @@ describe('useStack', () => {
           options: { ...input.options, activeId: input.container.w < 200 ? 'b' : 'a' },
         }),
     };
-    const draw = (w: number) => runStrategyForContainer(store, stack, { w, h: 160 }, strategy);
+    const draw = (w: number) =>
+      runStrategyForContainer(store, stack, { w, h: 160 }, strategy, undefined);
     draw(300);
     const seen = mount(store);
     expect(seen.current?.activeId).toBe('a');
@@ -428,7 +429,7 @@ describe('useStack', () => {
     const stack = id('s1');
     const nested = pageStrategy(pagedStack);
     store.setStrategy(stack, 'nested-stack');
-    const drawn = runStrategyForContainer(store, stack, { w: 300, h: 160 }, nested);
+    const drawn = runStrategyForContainer(store, stack, { w: 300, h: 160 }, nested, undefined);
     expect(drawn.placements.has(id('a'))).toBe(true);
     expect(drawn.placements.has(id('b'))).toBe(false);
     expect(mount(store).current?.tabs.map(({ id }) => id)).toEqual(['a']);

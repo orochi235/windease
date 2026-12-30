@@ -966,9 +966,14 @@ it.each([
       { point: [25, 110], index: 0 },
     ].map((sample) => ({
       name: `a pane spanning the ${layout} gutter at ${sample.point}`,
-      ...(layout === 'grid'
-        ? { strategyId: 'grid', gap: 20 }
-        : { css: { display: 'grid', gridTemplateColumns: '150px 150px', rowGap: '20px' } }),
+      strategyId: layout === 'grid' ? 'grid' : undefined,
+      gap: layout === 'grid' ? 20 : undefined,
+      css:
+        layout === 'css'
+          ? { display: 'grid', gridTemplateColumns: '150px 150px', rowGap: '20px' }
+          : undefined,
+      margins: undefined,
+      positions: undefined,
       boxes: [
         [0, 0, 150, 220],
         [150, 0, 150, 100],

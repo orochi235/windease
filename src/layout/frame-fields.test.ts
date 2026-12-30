@@ -63,6 +63,7 @@ const result: Required<LayoutResult> = {
   placements: new Map([['a', { x: 1, y: 2, w: 3, h: 4, z: 5 }]]),
   affordances: [seam],
   unplaced: ['c'],
+  pageMembers: new Set(['pane']),
   withheld: new Set(['c']),
   unplacedMeasureWidths: new Map([['c', 50]]),
   overflow: { w: 60, h: 70, left: 80, top: 90 },
