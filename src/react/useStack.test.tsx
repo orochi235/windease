@@ -203,6 +203,42 @@ describe('useStack', () => {
     expect(seen.current?.activeId).toBe(id('b'));
   });
 
+  it('selects the tab the host draws under drag-dependent collapse', async () => {
+    const store = new Store({ collapsePolicy: ({ drag }) => (drag ? { extent: 20 } : null) });
+    const stack = id('s1');
+    const tab = id('b');
+    store.registerNode(
+      createNode({
+        id: stack,
+        kind: 'group',
+        container: { strategyId: 'stack', config: { activeId: 'a', zoom: 'b' } },
+      }),
+    );
+    store.registerNode(createNode({ id: id('a'), kind: 'panel', parentId: stack }));
+    store.registerNode(
+      createNode({
+        id: tab,
+        kind: 'group',
+        parentId: stack,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('a'));
+    store.showNode(tab);
+    const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    try {
+      const seen = mount(store);
+      expect(host.layout().placements.has(tab)).toBe(true);
+      expect(seen.current?.activeId).toBe(tab);
+      await act(async () => host.setDrag({ ids: [id('source')], accepts: () => false }));
+      expect(host.layout().placements.has(id('a'))).toBe(true);
+      expect(seen.current?.activeId).toBe(id('a'));
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('reports the first child when activeId names one that has left', () => {
     // Matches the strategy's own fallback, so the model and the body agree.
     expect(mount(seeded({ activeId: 'gone' })).current?.activeId).toBe(id('a'));

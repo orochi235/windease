@@ -226,7 +226,6 @@ export function recheck(s: HostState): void {
     if (s.attemptedOutcome) invalidate(s);
   } else if (projectedRows(s, recordNestedAdmissions(s)) !== laidOut) {
     // The live affordance layout was computed from the same older row inputs.
-    s.inputs = {};
-    invalidate(s);
+    inputsChanged(s);
   }
 }
