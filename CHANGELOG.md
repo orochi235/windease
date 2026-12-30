@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Stop refreshing a drop preview when its offering registration is removed or replaced.
+
 - Release cached collapse answers between probes of an ended drag.
 
 - Refuse saved collapse probes after the source pane is replaced.

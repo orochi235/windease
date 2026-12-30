@@ -197,12 +197,21 @@ export class DragEngine {
     this.checkVerdictVersion();
     if (!active || !verdicts || collapseCandidate !== this.publishedCandidate) return undefined;
     const gesture = this.gesture;
+    const offered = this.offeredTarget;
+    const live = () =>
+      this.gesture === gesture &&
+      this.offeredTarget === offered &&
+      this.publishedCandidate === collapseCandidate &&
+      collapseCandidate !== undefined &&
+      offered !== undefined &&
+      world.dropTargets.get(collapseCandidate.targetId) === offered;
+    if (!live()) return undefined;
     const outcome = hoverOutcome(world, active, collapseCandidate, verdicts);
     return (
-      outcome && {
+      outcome && live() ? {
         ...outcome,
-        refresh: () => (this.gesture === gesture ? this.previewOutcome : undefined),
-      }
+        refresh: () => (live() ? this.previewOutcome : undefined),
+      } : undefined
     );
   }
 
