@@ -1,6 +1,6 @@
 import { InvariantViolationError } from './errors.js';
 import type { NodeId } from './node.js';
-import { RESPONSE_LIMIT } from './response-limit.js';
+import { enterResponseDelivery, leaveResponseDelivery, RESPONSE_DELIVERY_LIMIT, RESPONSE_LIMIT, responseDeliveryExceeded } from './response-limit.js';
 import { trace } from './trace.js';
 
 function catchRejection(result: unknown, report: (error: unknown) => void): void {
@@ -49,11 +49,12 @@ interface Transition<S extends string, E extends string> {
 }
 
 /** Subscribers kept answering each other: what was accepted stands, and the rest goes unheard. */
-function loopError<S extends string, E extends string>({ prev, next }: Transition<S, E>) {
-  trace('store', `machine loop: stopped after ${RESPONSE_LIMIT} responses at ${prev} → ${next}`);
+function loopError<S extends string, E extends string>({ prev, next, responses }: Transition<S, E>) {
+  const limit = responses > RESPONSE_LIMIT ? RESPONSE_LIMIT : RESPONSE_DELIVERY_LIMIT;
+  trace('store', `machine loop: stopped after ${limit} responses at ${prev} → ${next}`);
   return new InvariantViolationError(
     'event-loop',
-    `machine subscribers kept answering each other past ${RESPONSE_LIMIT} changes: … → ${prev} → ${next}`,
+    `machine subscribers kept answering each other past ${limit} changes: … → ${prev} → ${next}`,
     { prev, next },
   );
 }
@@ -294,6 +295,7 @@ export class Machine<S extends string, E extends string = string> {
     const parent = responseChain;
     const chain = parent ?? { respondingTo: undefined };
     if (chain.error) return;
+    enterResponseDelivery();
     responseChain = chain;
     this.pending.push(transition);
     const outermost = !this.delivering;
@@ -305,6 +307,7 @@ export class Machine<S extends string, E extends string = string> {
     } finally {
       if (outermost) this.clearDelivery();
       responseChain = parent;
+      leaveResponseDelivery();
     }
   }
 
@@ -313,7 +316,7 @@ export class Machine<S extends string, E extends string = string> {
     try {
       for (const transition of this.pending) {
         if (chain.error) return;
-        if (transition.responses > RESPONSE_LIMIT) {
+        if (responseDeliveryExceeded(transition.responses)) {
           chain.error = loopError(transition);
           return;
         }

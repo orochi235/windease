@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report an event-loop error for branching listener feedback before its delivery queue can grow without bound.
+
 - Compare cross-realm snapshot data and handle detached buffers and out-of-bounds views in history.
 
 - Refuse cross-store machine registration until the previous store delivers owed transitions.

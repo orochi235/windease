@@ -6,7 +6,7 @@ import {
 } from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
-import { NOTIFICATION_LIMIT, RESPONSE_LIMIT } from '../response-limit.js';
+import { enterResponseDelivery, leaveResponseDelivery, NOTIFICATION_LIMIT, RESPONSE_DELIVERY_LIMIT, RESPONSE_LIMIT, responseDeliveryExceeded } from '../response-limit.js';
 import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
@@ -340,6 +340,15 @@ export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => voi
     fn(c.delivery);
     return;
   }
+  enterResponseDelivery();
+  try {
+    startDelivery(c, fn);
+  } finally {
+    leaveResponseDelivery();
+  }
+}
+
+function startDelivery(c: StoreCore, fn: (session: DeliverySession) => void): void {
   const session: DeliverySession = {
     queue: [],
     at: 0,
@@ -367,7 +376,7 @@ function deliver(c: StoreCore, session: DeliverySession): InvariantViolationErro
   for (;;) {
     const next = session.queue[session.at];
     if (next) {
-      if (next.responses > RESPONSE_LIMIT) return abandonLoop(c, session, next);
+      if (responseDeliveryExceeded(next.responses)) return abandonLoop(c, session, next);
       session.at += 1;
       session.current = next;
       try {
@@ -414,14 +423,15 @@ function abandonLoop(
   session: DeliverySession,
   next: Delivery,
 ): InvariantViolationError {
+  const limit = next.responses > RESPONSE_LIMIT ? RESPONSE_LIMIT : RESPONSE_DELIVERY_LIMIT;
   const events = [...session.queue.slice(Math.max(0, session.at - NAMED_IN_LOOP_ERROR), session.at)]
     .map(({ name }) => name)
     .concat(next.name);
   abandon(c, session);
-  trace('store', `event loop: stopped after ${RESPONSE_LIMIT} responses`, events);
+  trace('store', `event loop: stopped after ${limit} responses`, events);
   return new InvariantViolationError(
     'event-loop',
-    `listeners kept answering each other past ${RESPONSE_LIMIT} changes: … → ${events.join(' → ')}`,
+    `listeners kept answering each other past ${limit} changes: … → ${events.join(' → ')}`,
     { events },
   );
 }

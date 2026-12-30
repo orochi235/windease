@@ -630,6 +630,18 @@ describe('machine deliveries', () => {
     expect(heard).toHaveBeenCalledExactlyOnceWith('visible', 'hidden', 'toggle');
   });
 
+  it('bounds branching machine feedback before it can exhaust the queue', () => {
+    const machine = new Machine<Shown, 'show' | 'hide' | 'toggle'>(shownDef);
+    let heard = 0;
+    const stops = [0, 1].map(() => machine.subscribe(() => {
+      if (++heard <= 200_005) machine.send('toggle');
+    }));
+    expect(() => machine.send('show')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    expect(heard).toBeLessThanOrEqual(200_002);
+    for (const stop of stops) stop();
+    expect(machine.send('toggle')).toBe(true);
+  });
+
   it('counts responses along a chain, not every change a subscriber makes', () => {
     const machine = new Machine<Shown, 'show' | 'hide' | 'toggle'>(shownDef);
     let first = true;
