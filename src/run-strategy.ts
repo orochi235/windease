@@ -50,6 +50,9 @@ export function runStrategyForContainer<TState>(
 ): LayoutResult<NodeId, unknown> {
   const tree = store.published;
   const parent = tree.getNode(parentId);
+  if (parent?.container && parent.hints?.render === 'flow')
+    return { placements: new Map(), affordances: [] };
+
   const live = store.truth.getNode(parentId);
   const erased = strategy as LayoutStrategy<unknown, string, unknown>;
   const filter = guardChildFilter(store, includeChild, (node) =>

@@ -99,3 +99,11 @@ it('previews a split with the strip strategy registered on the store', () => {
   );
   expect([...placements.keys()].sort()).toEqual(['a', 'b', 'c']);
 });
+
+it.each([undefined, stale])('leaves flow containers to the host layout engine', (preview) => {
+  const store = scene({ z: ['a'] });
+  store.setHints(id('z'), { render: 'flow' });
+  expect(
+    runStrategyForContainer(store, id('z'), viewport, stripStrategy, undefined, preview),
+  ).toEqual({ placements: new Map(), affordances: [] });
+});

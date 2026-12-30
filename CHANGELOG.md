@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Return an empty strategy layout for headless flow containers, including during previews.
+
 - Respect pins and membership changes made by a custom sibling sort.
 
 - Speed up large multi-pane moves that respect pinned slots.
