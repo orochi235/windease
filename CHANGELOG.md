@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report when the browser declines a pointer capture request.
+
 - Cancel pointer sessions when the document becomes hidden.
 
 - Cancel stale type-only pointer sessions on a new primary press of that type.

@@ -139,6 +139,16 @@ describe('startPointerSession', () => {
     expect(on.cancel).toHaveBeenCalledWith('page hidden', expect.any(Event));
   });
 
+  it('reports a silently refused capture and still follows the window', () => {
+    const el = document.createElement('div');
+    el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => false;
+    const on = session();
+    expect(on.held.capture(el)).toBe(false);
+    send('pointerup');
+    expect(on.release).toHaveBeenCalledOnce();
+  });
+
   it('checks for button loss on a type-only press and ignores unbound hover', () => {
     const typed = session({}, { pointerType: 'mouse' });
     const unbound = session({}, {});
@@ -151,12 +161,14 @@ describe('startPointerSession', () => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
     el.setPointerCapture = vi.fn();
-    el.hasPointerCapture = () => false;
+    let holdsCapture = true;
+    el.hasPointerCapture = () => holdsCapture;
     const on = session();
     expect(on.held.capture(el)).toBe(true);
     const parent = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => parent.remove());
     parent.append(el);
+    holdsCapture = false;
     document.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
     expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
   });
@@ -272,8 +284,10 @@ describe('startPointerSession', () => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
     el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
     const on = session({ onLostCapture });
     on.held.capture(el);
+    el.hasPointerCapture = () => false;
     el.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
     expect(on.cancel).toHaveBeenCalledTimes(cancels);
     expect(on.held.active).toBe(cancels === 0);
@@ -349,8 +363,10 @@ describe('startPointerSession', () => {
     const shadow = host.attachShadow({ mode: 'open' });
     const el = shadow.appendChild(document.createElement('div'));
     el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
     const on = session();
     expect(on.held.capture(el)).toBe(true);
+    el.hasPointerCapture = () => false;
     el.dispatchEvent(
       new PointerEvent('lostpointercapture', { ...mouse, bubbles: true, composed: true }),
     );
@@ -364,8 +380,10 @@ describe('startPointerSession', () => {
     const el = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
     const child = el.appendChild(document.createElement('span'));
     el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
     const on = session();
     expect(on.held.capture(el)).toBe(true);
+    el.hasPointerCapture = () => false;
     const lose = (target: Element) =>
       target.dispatchEvent(
         new PointerEvent('lostpointercapture', { ...mouse, bubbles: true, composed: true }),
@@ -407,9 +425,11 @@ describe('startPointerSession', () => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
     el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
     const after = vi.fn();
     const on = session({ cancel: () => on.held.end(after) });
     on.held.capture(el);
+    el.hasPointerCapture = () => false;
     el.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
     send('pointerup');
     expect(after).toHaveBeenCalledOnce();

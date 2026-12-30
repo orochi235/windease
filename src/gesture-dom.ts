@@ -398,6 +398,7 @@ export function startPointerSession(
       if (!active || pointerId === undefined) return false;
       try {
         el.setPointerCapture(pointerId);
+        if (!el.hasPointerCapture(pointerId)) return false;
       } catch {
         // Detached, or the browser already ended this pointer.
         return false;
