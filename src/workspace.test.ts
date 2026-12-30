@@ -285,6 +285,25 @@ describe('workspace seam visibility', () => {
     },
   );
 
+  it('names every measured flexible pane served by a shared sidebar', () => {
+    const store = build();
+    const workspace = input(store, {
+      seams: [SIDE_SEAM, { before: SIDE, after: DOCK, axis: 'x' }],
+      rects: new Map([
+        [SIDE, rect(0, 0, 100, 200)],
+        [MAIN, rect(100, 0, 300, 100)],
+        [DOCK, rect(100, 100, 300, 100)],
+      ]),
+    });
+    const handles = arrangeWorkspace(workspace).affordances;
+    for (const handle of handles)
+      expect(new Set(handle.affects)).toEqual(new Set([SIDE, MAIN, DOCK]));
+    const accepted = vi.fn(() => true);
+    dispatchWorkspaceSeam(workspace, drag(handles[0]!.id, 30), undefined, accepted);
+    expect(accepted).toHaveBeenCalledWith(expect.objectContaining({ affects: [SIDE, MAIN, DOCK] }));
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(130);
+  });
+
   it('keeps a CSS-sized stacked root in the budget across measurements and drags', () => {
     const fixed = asNodeId('fixed');
     const member = (id: NodeId, measured: number) => ({

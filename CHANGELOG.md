@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report every flexible pane served by a shared workspace sidebar in its resize affordances.
+
 - Use current headless geometry and active drag when resolving and applying keyboard moves.
 
 - Keep keyboard moves inert when a pinned slot would leave the drawn pane order unchanged.
