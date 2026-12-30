@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep directional navigation on a measured view when another host with the same registry has yet to draw.
+
 - Give strategy navigation the options, state and resize locks of the host that drew the source pane.
 
 - Announce moves into replacement containers that reuse an ID.

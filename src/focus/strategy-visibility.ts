@@ -96,11 +96,15 @@ export function navigationHost(
 ): AttachedHost | undefined {
   if (!sourceHost && !registry) return focusHost(store, parentId);
   let matchingRegistry: AttachedHost | undefined;
+  let measuredMatch: AttachedHost | undefined;
   for (const host of attached.get(store)?.get(parentId)?.hosts ?? []) {
     if (host.identity === sourceHost) return host;
-    if (host.registry === registry) matchingRegistry = host;
+    if (host.registry === registry) {
+      matchingRegistry = host;
+      if (host.viewport()) measuredMatch = host;
+    }
   }
-  return matchingRegistry ?? focusHost(store, parentId);
+  return measuredMatch ?? matchingRegistry ?? focusHost(store, parentId);
 }
 
 /** Hear when the host `find` names for this container changes, or its `inputs` do. */
