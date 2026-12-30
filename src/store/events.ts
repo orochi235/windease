@@ -1,5 +1,4 @@
 import { type EventEmission, TypedEmitter } from '../events.js';
-import { machineIdentity } from '../fsm.js';
 import type { LockSet } from '../lock.js';
 import type { Node, NodeId, NodeKind } from '../node.js';
 import type {
