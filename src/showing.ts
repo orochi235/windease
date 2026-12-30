@@ -454,6 +454,20 @@ const SHOWN_ORDER: readonly Showing[] = [
 ];
 
 function hostLayouts(store: StoreView['store'], parent: Node, projection: ShowingProjection) {
+  if (projection.retired) {
+    const layouts = projection.retired.length ? projection.retired : [null];
+    return layouts.map((layout) =>
+      focusLayoutInputs(
+        store,
+        parent,
+        projection.strategies,
+        undefined,
+        layout,
+        false,
+        projection.drawnBy,
+      ),
+    );
+  }
   const hosts = projection.host ? [projection.host] : focusHosts(store, parent.id);
   const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
     focusLayoutInputs(
@@ -461,7 +475,7 @@ function hostLayouts(store: StoreView['store'], parent: Node, projection: Showin
       parent,
       projection.strategies,
       host,
-      projection.retired,
+      undefined,
       true,
       projection.drawnBy,
     ),

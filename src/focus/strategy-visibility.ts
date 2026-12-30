@@ -638,6 +638,43 @@ export function retiredLayout(store: Store, node: Node): HeadlessLayout | undefi
     : undefined;
 }
 
+/** Capture the renderers of an outgoing installation before commit listeners can draw again. */
+export function captureOutgoingLayouts(store: Store, node: Node): HeadlessLayout[] {
+  const container = node.container;
+  if (!container || node.hints?.render === 'flow') return [];
+  const strategyId = container.strategyId;
+  const installation = installedStrategy(container);
+  const layouts: HeadlessLayout[] = [];
+  for (const host of focusHosts(store, node.id)) {
+    const viewport = host.viewport();
+    const strategy = host.registry.get(strategyId);
+    if (!viewport || !strategy) continue;
+    const state = store.truth.getContainerState(node.id);
+    layouts.push({
+      strategyId,
+      installation,
+      strategy,
+      isCurrent: () => false,
+      inputs: rememberInputs(
+        {
+          viewport,
+          state,
+          storedState: state,
+          natural: undefined,
+          includeChild: host.includeChild,
+          pointer: host.pointer(),
+          drag: host.drag(),
+          registry: host.registry,
+        },
+        new Map(host.natural()),
+      ),
+    });
+  }
+  if (layouts.length > 0) return layouts;
+  const noted = retiredLayout(store, node);
+  return noted ? [noted] : [];
+}
+
 /** The last viewport measured for this strategy, even during host attachment. */
 export function notedViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
   const noted = notedLayout(store, parent);
@@ -771,19 +808,23 @@ export function focusLayoutInputs(
   parent: Node,
   supplied?: StrategyRegistry,
   host?: AttachedHost,
-  retired?: HeadlessLayout,
+  retired?: HeadlessLayout | null,
   trackSource = true,
   drawnBy?: StrategyRegistry,
 ) {
-  host ??= trackSource && !retired ? focusHost(store, parent.id) : defaultHost(store, parent.id);
-  const noted = host ? undefined : (retired ?? notedLayout(store, parent));
-  // A retired layout is settled, so a trial has nothing live to depend on.
-  const past = noted !== undefined && noted === retired;
+  const past = retired !== undefined;
+  if (past) host = undefined;
+  else host ??= trackSource ? focusHost(store, parent.id) : defaultHost(store, parent.id);
+  const noted = past ? (retired ?? undefined) : host ? undefined : notedLayout(store, parent);
   if (!past && trackSource) recordLayoutSource(store, parent, host, noted);
-  const strategy =
-    past && parent.hints?.render !== 'flow'
-      ? noted.strategy
-      : containerStrategy(store, parent, { drawnBy: host?.registry ?? drawnBy, supplied });
+  const strategy = past
+    ? parent.hints?.render === 'flow' || !parent.container
+      ? undefined
+      : (noted?.strategy ??
+        registeredStrategy(store, parent.container.strategyId, undefined, {
+          supplied: drawnBy ?? supplied,
+        }))
+    : containerStrategy(store, parent, { drawnBy: host?.registry ?? drawnBy, supplied });
   const drawn = noted?.inputs !== undefined;
   const includeChild = host ? host.includeChild : noted?.inputs?.includeChild;
   if ((host || drawn) && !past && trackSource && capturingTrialInputs(store)) {
@@ -859,8 +900,8 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
-  /** The headless layout that drew the container before its strategy changed. */
-  retired?: HeadlessLayout | undefined;
+  /** Renderers of the outgoing installation, including an empty list when none drew it. */
+  retired?: readonly HeadlessLayout[] | undefined;
 }
 
 export function projectedFocusPromotion(

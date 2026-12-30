@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Compare move and reorder positions against the renderers of the outgoing strategy installation.
+
 - Select tabs using the filters, pager and configuration path of the view that draws them.
 
 - Announce a settled move once when an announcement callback moves another waiting pane.

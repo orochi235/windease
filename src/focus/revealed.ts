@@ -18,8 +18,8 @@ export type ArrangementChanges = Pick<
 
 /** A strategy a container had, and the headless layout that drew it, if one did. */
 export interface PreviousStrategy {
-  id: string;
-  layout: HeadlessLayout | undefined;
+  container: ContainerCap;
+  layouts: readonly HeadlessLayout[];
 }
 
 /** `parent` as it was before `changes`, and what else to project its children with. */
@@ -29,14 +29,24 @@ export function previousArrangement(
 ): { parent: Node; projection: Pick<VisibilityProjection, 'placements' | 'retired'> } {
   const { id, container } = parent;
   const strategy = strategyChanges.get(id);
-  const projection = { placements, retired: strategy?.layout };
+  const projection = { placements, retired: strategy?.layouts };
   if (!container || !(strategy || configs.has(id) || states.has(id))) return { parent, projection };
   const before: Pick<ContainerCap, 'strategyId' | 'config' | 'state'> = {
-    strategyId: strategy?.id ?? container.strategyId,
+    strategyId: strategy?.container.strategyId ?? container.strategyId,
     config: configs.has(id) ? configs.get(id) : container.config,
     state: states.has(id) ? states.get(id) : container.state,
   };
-  return { parent: { ...parent, container: { ...container, ...before } }, projection };
+  return {
+    parent: {
+      ...parent,
+      container: {
+        ...(strategy?.container ?? container),
+        childOrder: container.childOrder,
+        ...before,
+      },
+    },
+    projection,
+  };
 }
 
 /**
@@ -138,7 +148,7 @@ export function undrawnGeometry(
         before?.container &&
         childrenShowing(drawn, before, {
           order: before.container.childOrder,
-          retired: retiredLayouts.get(parent.id)?.layout,
+          retired: retiredLayouts.get(parent.id)?.layouts,
           navigation,
         });
       const now = childrenShowing(store.truth, parent, { navigation });

@@ -22,11 +22,12 @@ import {
   carryUndrawnChanges,
   clearUndrawnChanges,
   createUndrawnChanges,
+  type PreviousStrategy,
   previousArrangement,
   type UndrawnChanges,
   undrawnGeometry,
 } from './revealed.js';
-import { retiredLayout } from './strategy-visibility.js';
+import { captureOutgoingLayouts } from './strategy-visibility.js';
 import { isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
@@ -156,22 +157,21 @@ export function bindAnnouncer(
   ) => {
     for (const [id, placement] of before) noteArrangement('placements', id, placement);
   };
-  const retired = new WeakMap<
-    StoreEvents['container.strategyChanged'],
-    NonNullable<ReturnType<typeof retiredLayout>>
-  >();
+  const retired = new WeakMap<StoreEvents['container.strategyChanged'], PreviousStrategy>();
   const offChanges = watchStoreChanges(store, {
     changed(change) {
       if (change.name !== 'container.strategyChanged') return;
       const node = beforeStrategyChange(change.payload);
-      const layout = node && retiredLayout(store, node);
-      if (layout) retired.set(change.payload, layout);
+      if (node?.container)
+        retired.set(change.payload, {
+          container: node.container,
+          layouts: captureOutgoingLayouts(store, node),
+        });
     },
   });
   const offStrategy = store.events.on('container.strategyChanged', (event) => {
-    const { id, from } = event;
-    const layout = retired.get(event);
-    noteArrangement('strategies', id, { id: from, layout });
+    const before = retired.get(event);
+    if (before) noteArrangement('strategies', event.id, before);
   });
   const offConfig = store.events.on('container.configChanged', ({ id, from }) =>
     noteArrangement('configs', id, from),
