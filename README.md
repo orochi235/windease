@@ -2889,6 +2889,9 @@ other than the one `view` holds. Such a measurement cannot close a pane that the
 layout now shows. `useGeometrySource()` reports it; a source without it is taken to
 be current.
 
+A source can report `isInFocusScope(id)` as `false` for panes that cannot take
+focus in its current scope. Navigation skips those panes even before a redraw.
+
 When a focused pane leaves, focus succession checks which siblings the
 parent's strategy actually shows. Assigned pages keep focus on the current
 page, stacks keep it on the shown tab, and grids skip panes they cannot place.

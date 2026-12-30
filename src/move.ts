@@ -193,6 +193,9 @@ export function resolveMove({
     geometry: activeDrag
       ? {
           rectOf: geometry.rectOf.bind(geometry),
+          ...(geometry.isInFocusScope && {
+            isInFocusScope: geometry.isInFocusScope.bind(geometry),
+          }),
           ...(geometry.isPlaced && { isPlaced: geometry.isPlaced.bind(geometry) }),
           ...(geometry.isCollapsed && { isCollapsed: geometry.isCollapsed.bind(geometry) }),
           ...(geometry.isCurrent && { isCurrent: geometry.isCurrent.bind(geometry) }),

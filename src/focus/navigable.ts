@@ -34,6 +34,7 @@ export function hasReachableRect(
 ): boolean {
   const view = check.view ?? store.published;
   const measured = geometry.rectOf(id) !== null;
+  if (geometry.isInFocusScope?.(id) === false) return false;
   if (!measured) {
     if (target === 'measured') return false;
     if (target === 'strategy') {

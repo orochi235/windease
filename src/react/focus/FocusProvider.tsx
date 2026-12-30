@@ -56,16 +56,18 @@ function visibleGeometry(
   geometry: GeometrySource,
   modal: Element | null,
 ): GeometrySource {
-  const visible = new Map<NodeId, ReturnType<GeometrySource['rectOf']>>();
+  const visible = new Map<NodeId, boolean>();
+  const isInFocusScope = (id: NodeId) => {
+    const cached = visible.get(id);
+    if (cached !== undefined) return cached;
+    const allowed = Boolean(visibleFocusWrapper(root, id, undefined, modal));
+    visible.set(id, allowed);
+    return allowed;
+  };
   return {
     ...geometry,
-    rectOf: (id) => {
-      if (visible.has(id)) return visible.get(id) ?? null;
-      const rect = geometry.rectOf(id);
-      const positioned = rect && visibleFocusWrapper(root, id, undefined, modal) ? rect : null;
-      visible.set(id, positioned);
-      return positioned;
-    },
+    isInFocusScope,
+    rectOf: (id) => (isInFocusScope(id) ? geometry.rectOf(id) : null),
   };
 }
 

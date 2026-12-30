@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.
+
 - Apply an inner desktop’s raise setting to minimized windows it draws.
 
 - Only treat a pane as a tab when a host drawing a stack admits it.
