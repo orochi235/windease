@@ -30,7 +30,12 @@ import { copyWithLazyBounds, recordFlatPlacements } from '../frame-fields.js';
 
 export { unwarpedPlacement } from '../frame-fields.js';
 
-import { forwardInner, type LayoutInput, unscopedAffordanceId } from '../forward.js';
+import {
+  forwardInner,
+  type LayoutInput,
+  mapLayoutViewport,
+  unscopedAffordanceId,
+} from '../forward.js';
 import {
   type GeometryHooks,
   GRID_CELLS,
@@ -741,6 +746,8 @@ export function warp<TState, TMeta = unknown>(
       strategy,
       {
         pointer: basePointer,
+        viewport: (area, ctx) =>
+          mapLayoutViewport(area, (p) => invertPoint(passes, p, { ...ctx, state: ctx.state })),
         event: (e, { items, container, state, options, affordance, hidden }) => {
           const mapped = (affordance as WarpedAffordance | undefined)?.[WARPED_AFFORDANCE];
           const event = mapped ? { ...e, affordanceId: mapped.original.id } : e;

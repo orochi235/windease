@@ -7,6 +7,7 @@ import type {
   Rect,
   Size,
   StickyInset,
+  VisibleRect,
 } from '../layout-types.js';
 import type { LayoutPoint } from '../space.js';
 import { mapChannelRects } from './channel-rects.js';
@@ -446,19 +447,21 @@ const eventHandlers = {
   payload: (payload: LayoutEvent['payload'], _e, frame) =>
     carryFields(payload, PAYLOAD_FIELDS, payloadHandlers, frame),
   point: (point: LayoutPoint | undefined, _e, frame) => point && carryPoint(point, frame),
-  area(view: LayoutEvent['layoutViewport'], _e, frame) {
-    if (!view) return undefined;
-    // The margins stay in view over the inner area, so they cover part of it.
-    const { x, y } = frame;
-    return {
-      ...view,
-      x: along(x, view.x, view.w) - x.lead,
-      y: along(y, view.y, view.h) - y.lead,
-      w: Math.max(0, view.w + x.lead + x.trail),
-      h: Math.max(0, view.h + y.lead + y.trail),
-    };
-  },
+  area: (view: LayoutEvent['layoutViewport'], _e, frame) => view && carryViewport(view, frame),
 } satisfies Handlers<typeof EVENT_FIELDS, LayoutEvent, Frame>;
+
+/** The margins stay in view over the inner area, so they cover part of it. */
+export function carryViewport(view: VisibleRect, frame: Frame): VisibleRect {
+  if (isIdentity(frame)) return view;
+  const { x, y } = frame;
+  return {
+    ...view,
+    x: along(x, view.x, view.w) - x.lead,
+    y: along(y, view.y, view.h) - y.lead,
+    w: Math.max(0, view.w + x.lead + x.trail),
+    h: Math.max(0, view.h + y.lead + y.trail),
+  };
+}
 
 /** A gesture in the wrapper's frame, in the inner strategy's. */
 export function carryEvent(e: LayoutEvent, frame: Frame): LayoutEvent {

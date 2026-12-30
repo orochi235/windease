@@ -25,7 +25,8 @@ function isSize(value: unknown): value is Size {
 function isFloatSizeRecord(value: unknown): value is FloatSizeRecord {
   if (!isRecord(value)) return false;
   return value.wrote === undefined
-    ? value.strategyPlacementSize !== undefined || value.priorPlacementSize !== undefined
+    ? value.prior === undefined &&
+        (value.strategyPlacementSize !== undefined || value.priorPlacementSize !== undefined)
     : isSize(value.wrote) && (value.prior === null || isSize(value.prior));
 }
 
@@ -90,7 +91,7 @@ export function claimStrategySize(
     keys.includes('size') ? placed.size : undefined,
     paneFixedSize(placement, saved?.record),
   );
-  if (!saved && placed.size === undefined) return placed;
+  if (!saved && written === undefined) return placed;
   const { wrote, prior } = saved?.record ?? {};
   return {
     ...placed,

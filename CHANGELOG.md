@@ -37,6 +37,19 @@ section below.
 - Refresh redirected drop admission when the resolved layout strategy changes.
 
 - Trace unusable acceptPolicy answers before deferring to the layout strategy.
+- Keep anchored and resize-locked floating panes at their displayed geometry when a tile leaves.
+
+- Keep warped resize trials on the same page and hidden slots as the actual drag.
+
+- Preserve size and share changes made by earlier placement owners during a seam hide.
+
+- Keep the longest exposed stretch when clipping a frozen seam without a viewport.
+
+- Restore root seam sizes on cancel when the affordance names its root through childId.
+
+- Restore a pane’s fixed size when docking after a float hook cleared it.
+
+- Preserve caller-owned sizeRecord metadata when floating and docking a pane.
 
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
 

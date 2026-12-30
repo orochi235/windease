@@ -131,6 +131,10 @@ export type SeamCapture = ReadonlyMap<NodeId, Partial<Record<(typeof SIZE_KEYS)[
 
 // Hiding a pane restores the axes a strip seam owns.
 const BURY_SIZE_KEYS = ['size', 'share'] as const;
+const restorationSources = new WeakMap<
+  SeamCapture,
+  { captured: SeamCapture; logs: readonly DragLog[] }
+>();
 const capturedNodes = new WeakMap<SeamCapture, Map<NodeId, Node>>();
 
 const asAxes = (value: unknown): Record<string, unknown> =>
@@ -184,7 +188,8 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
   const parentId = first ? store.truth.getNode(first as NodeId)?.membership?.parentId : undefined;
   if (!parentId) {
     const siblings = (affordance as { [SEAM_SIBLINGS]?: ReadonlySet<NodeId> })[SEAM_SIBLINGS];
-    for (const id of [...(affordance.affects ?? []), ...(siblings ?? [])]) {
+    const affected = affordance.affects?.length ? affordance.affects : first ? [first] : [];
+    for (const id of [...affected, ...(siblings ?? [])]) {
       const node = store.truth.getNode(id as NodeId);
       if (!node || node.membership) continue;
       nodes.set(node.id, node);
@@ -234,6 +239,7 @@ export function restorableSeam(
     }
   }
   if (identities) capturedNodes.set(out, identities);
+  restorationSources.set(out, { captured: before, logs });
   return out;
 }
 
@@ -380,6 +386,8 @@ export function commitBury(
   }
   if (store.truth.isLocked(victimId, 'hide')) return false;
   const axis = resizedAxis(affordance);
+  const along = (value: unknown) => (axis === undefined ? value : asAxes(value)[axis]);
+  const source = before && restorationSources.get(before);
   const hints = new Map<NodeId, NodeHints['size']>();
   type Patches = (placement: Record<string, unknown>) => Record<string, unknown>;
   const placements = new Map<NodeId, Patches>();
@@ -403,18 +411,28 @@ export function commitBury(
       }
       continue;
     }
-    if (onlyHeld) {
-      holds.set(id, (placement) => ({ size: restoredAxis(placement.size, was.size, axis) }));
-      continue;
-    }
+    const starting = node.membership.placement;
+    const captured = source?.captured.get(id);
     const patch: Patches = (placement) => {
+      const live = source && captured && store.truth.getNode(id);
+      const prior =
+        live && source && captured
+          ? withNewerValues(live, captured, source.logs, BURY_SIZE_KEYS, along)
+          : was;
       const edits: Record<string, unknown> = {};
       for (const k of BURY_SIZE_KEYS) {
-        const value = restoredAxis(placement[k], was[k], axis);
-        if (written || !samePlacementValue(placement[k], value)) edits[k] = value;
+        if (onlyHeld && k !== 'size') continue;
+        const current = placement[k];
+        const owned = live || samePlacementValue(along(current), along(starting[k]));
+        const value = owned ? restoredAxis(current, prior[k], axis) : current;
+        if (onlyHeld || written || !samePlacementValue(current, value)) edits[k] = value;
       }
       return edits;
     };
+    if (onlyHeld) {
+      holds.set(id, patch);
+      continue;
+    }
     if (Object.keys(patch(node.membership.placement)).length > 0) placements.set(id, patch);
   }
   const restoreIds = [...hints.keys(), ...placements.keys()];

@@ -14,6 +14,7 @@ import { floatNode } from '../tear.js';
 import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { FORWARDED_HOOKS, type ForwardedHook } from './forward.js';
+import { type GeometryHooks, STRIP_PROPOSALS } from './geometry-hooks.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
@@ -769,9 +770,9 @@ it.each([{ snap: 'fill' }, { snapToPanes: true }])(
   },
 );
 
-it('dispatches and reduces a flowed page using its drawn pointer context', () => {
-  const seen: string[][] = [];
-  const inner: LayoutStrategy<void, string> = {
+it('dispatches, reduces and trials a flowed page using its drawn pointer context', () => {
+  const seen: { ids: string[]; hidden: HiddenItem[] | undefined }[] = [];
+  const inner: LayoutStrategy<void, string> & GeometryHooks<void> = {
     name: 'pointer-page',
     layout({ items, pointer }) {
       const allowed = pointer?.y === 50 ? 2 : 1;
@@ -783,21 +784,32 @@ it('dispatches and reduces a flowed page using its drawn pointer context', () =>
         affordances: [{ id: 'control', kind: 'click', rect: { x: 0, y: 0, w: 20, h: 20, z: 0 } }],
       };
     },
-    dispatchAffordance({ items }) {
-      seen.push(items.map(({ id }) => id));
+    dispatchAffordance({ items, hidden }) {
+      seen.push({ ids: items.map(({ id }) => id), hidden });
     },
-    reduce(_state, _event, { items }) {
-      seen.push(items.map(({ id }) => id));
+    [STRIP_PROPOSALS]({ items, hidden }) {
+      seen.push({ ids: items.map(({ id }) => id), hidden });
+    },
+    reduce(_state, _event, { items, hidden }) {
+      seen.push({ ids: items.map(({ id }) => id), hidden });
     },
   };
-  const strategy = pageStrategy(inner);
-  const items = ['a', 'b', 'c'].map((id) => ({ id }));
-  const options = { mode: 'flowed', bar: 40, barSide: 'top' };
-  const state = { ...strategy.initialState(items, options), page: 1 };
-  const input = { items, container: { w: 100, h: 120 }, options, state };
+  const strategy = floatingStrategy(pageStrategy(inner));
+  const items: LayoutItem[] = [
+    { id: 'float', placement: { floating: true }, natural: { w: 40, h: 40 } },
+    ...['a', 'b', 'c'].map((id) => ({ id })),
+  ];
+  const hidden = [
+    { id: 'hidden-float', before: 1, placement: { floating: true } },
+    { id: 'hidden-tile', before: 3 },
+  ];
+  const options = { inner: { mode: 'flowed', bar: 40, barSide: 'top' } };
+  const initial = strategy.initialState(items, options);
+  const state = { ...initial, inner: { ...initial.inner!, page: 1 } };
+  const input = { items, hidden, container: { w: 100, h: 120 }, options, state };
   const pointer = { x: 40, y: 90 };
   const drawn = strategy.layout({ ...input, pointer });
-  expect([...drawn.placements.keys()]).toEqual(['c']);
+  expect([...drawn.placements.keys()]).toEqual(['c', 'float']);
   const affordance = drawn.affordances.find(({ id }) => id === 'control')!;
   const event = {
     kind: 'click',
@@ -807,7 +819,13 @@ it('dispatches and reduces a flowed page using its drawn pointer context', () =>
   } as const;
   strategy.dispatchAffordance!({ ...input, event, affordance, store: new Store(), parentId: Z });
   strategy.reduce!(state, event, input);
-  expect(seen).toEqual([['c'], ['c']]);
+  (strategy as typeof strategy & GeometryHooks<typeof state>)[STRIP_PROPOSALS]!({
+    ...input,
+    event,
+    affordance,
+  });
+  const expected = { ids: ['c'], hidden: [{ id: 'hidden-tile', before: 0 }] };
+  expect(seen).toEqual([expected, expected, expected]);
 });
 
 it.each([false, true])('floats from a scoped landing hook with nested wrappers %s', (nested) => {
@@ -845,61 +863,70 @@ it.each([false, true])('floats from a scoped landing hook with nested wrappers %
   expect(store.truth.getParent(pane)?.id).toBe(desktop);
 });
 
-it.each(['move', 'unregister'])(
-  'keeps an anchored float at its reflowed position on tile %s',
-  (action) => {
-    const store = new Store();
-    const target = asNodeId('target');
-    const tile = asNodeId('tile');
-    const floater = asNodeId('floater');
-    const inner: LayoutStrategy<void, string> = {
-      name: 'reflow',
-      layout: ({ items, container }) => ({
-        placements: new Map(
-          items.map(({ id }) => [id, { x: container.w / 2, y: 0, w: 100, h: 100, z: 0 }]),
-        ),
-        affordances: [],
-      }),
-    };
-    const strategy = floatingStrategy(inner);
-    store.registerNode(
-      createNode({ id: target, kind: 'zone', container: { strategyId: 'other', config: {} } }),
-    );
-    store.registerNode(
-      createNode({
-        id: Z,
-        kind: 'zone',
-        container: { strategyId: 'wrapped', config: { snapToPanes: true, inset: 0 } },
-      }),
-    );
-    store.registerNode(createNode({ id: tile, parentId: Z }));
-    store.registerNode(
-      createNode({
-        id: floater,
-        parentId: Z,
-        placement: { floating: true },
-        hints: { preferredSize: { w: 50, h: 50 } },
-      }),
-    );
-    store.showNode(tile);
-    store.showNode(floater);
-    store.setContainerState(Z, {
-      at: {
-        floater: { x: 300, y: 0, anchor: 'top-left', anchorTo: tile, anchoredAt: { x: 300, y: 0 } },
-      },
-      inner: undefined,
-    });
-    const host = new ContainerHost(store, Z, new Map([['wrapped', strategy as never]]));
-    host.setViewport({ w: 600, h: 200 });
-    expect(host.layout().placements.get(floater)?.x).toBe(300);
-    host.setViewport({ w: 900, h: 200 });
-    expect(host.layout().placements.get(floater)?.x).toBe(450);
-    if (action === 'move') store.moveNode(tile, target);
-    else store.unregisterNode(tile);
-    expect(host.layout().placements.get(floater)?.x).toBe(450);
-    host.destroy();
-  },
-);
+it.each([
+  ['move', false],
+  ['unregister', true],
+] as const)('keeps an anchored float at its reflowed position on tile %s', (action, trailing) => {
+  const store = new Store();
+  const target = asNodeId('target');
+  const tile = asNodeId('tile');
+  const floater = asNodeId('floater');
+  const inner: LayoutStrategy<void, string> = {
+    name: 'reflow',
+    layout: ({ items, container }) => ({
+      placements: new Map(
+        items.map(({ id }) => [
+          id,
+          { x: container.w / 2, y: trailing ? 800 : 0, w: 100, h: 100, z: 0 },
+        ]),
+      ),
+      sticky: new Map([[tile, { y: 0, trailingY: trailing }]]),
+      overflow: { w: 0, h: 800 },
+      affordances: [],
+    }),
+  };
+  const strategy = floatingStrategy(inner);
+  store.registerNode(
+    createNode({ id: target, kind: 'zone', container: { strategyId: 'other', config: {} } }),
+  );
+  store.registerNode(
+    createNode({
+      id: Z,
+      kind: 'zone',
+      container: { strategyId: 'wrapped', config: { snapToPanes: true, inset: 0 } },
+    }),
+  );
+  store.registerNode(createNode({ id: tile, parentId: Z }));
+  store.registerNode(
+    createNode({
+      id: floater,
+      parentId: Z,
+      placement: { floating: true },
+      hints: { preferredSize: { w: 50, h: 50 } },
+    }),
+  );
+  store.showNode(tile);
+  store.showNode(floater);
+  store.setContainerState(Z, {
+    at: {
+      floater: { x: 300, y: 0, anchor: 'top-left', anchorTo: tile, anchoredAt: { x: 300, y: 0 } },
+    },
+    inner: undefined,
+  });
+  const host = new ContainerHost(store, Z, new Map([['wrapped', strategy as never]]));
+  host.setViewport({ w: 600, h: 200 });
+  expect(host.layout().placements.get(floater)?.x).toBe(300);
+  host.setViewport({ w: 900, h: 200 });
+  expect(host.layout().placements.get(floater)?.x).toBe(450);
+  host.setScroll({ x: 0, y: 200 });
+  if (action === 'move') store.moveNode(tile, target);
+  else store.unregisterNode(tile);
+  expect(host.layout().placements.get(floater)).toMatchObject({
+    x: 450,
+    y: trailing ? 300 : 200,
+  });
+  host.destroy();
+});
 
 it('forwards the tiled strip minimum through floating', () => {
   const strategy = floatingStrategy(stripStrategy);
