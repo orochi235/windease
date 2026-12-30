@@ -29,6 +29,7 @@ import {
   flowAxis,
   flowDirection,
   flowInline,
+  gridFlow,
   otherAxis,
   seamInLines,
 } from './flowSeams.js';
@@ -416,11 +417,12 @@ export function useDropIntentTarget(
                 rect: { ...rect, x: rect.y, y: rect.x, w: rect.h, h: rect.w },
               }))
             : flowChildren;
+        const cssGrid = gridFlow(css);
         const loneInline = flowChildren.length === 1 && flowChildren[0]?.flowInline === true;
         const layoutAxis: 'x' | 'y' =
           declaredAxis ??
           (isFlow
-            ? flowAxis(localRects, css, loneInline)
+            ? flowAxis(localRects, css, loneInline, cssGrid)
             : isRow
               ? arranged.options.axis === 'y'
                 ? 'y'
@@ -492,6 +494,7 @@ export function useDropIntentTarget(
                 layoutAxis,
                 axis,
                 sign,
+                cssGrid,
               )
             : undefined;
         // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.

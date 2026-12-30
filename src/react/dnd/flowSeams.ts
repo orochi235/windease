@@ -14,6 +14,7 @@ export function flowAxis(
   rects: readonly { rect: ScreenRect }[],
   css: CSSStyleDeclaration | undefined,
   loneInline: boolean,
+  grid: ReturnType<typeof gridFlow>,
 ): 'x' | 'y' {
   const vertical = isVerticalWriting(css);
   if (isFlex(css)) {
@@ -21,22 +22,26 @@ export function flowAxis(
     return vertical === rows ? 'y' : 'x';
   }
   const block = vertical ? 'x' : 'y';
-  if (!isGrid(css)) {
+  if (!grid) {
     const inline = otherAxis(block);
     if (rects.length > 1) return axisFromRects(rects, inline, true);
     return loneInline ? inline : block;
   }
-  const { preferred, tracks } = gridFlow(css);
+  const { preferred, tracks } = grid;
   if (tracks > 1) return preferred;
   if (tracks === 1) return otherAxis(preferred);
   return rects.length < 2 ? preferred : axisFromRects(rects, preferred);
 }
 
-function gridFlow(css: CSSStyleDeclaration) {
+export function gridFlow(css: CSSStyleDeclaration | undefined) {
+  if (!isGrid(css)) return undefined;
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
   // A used auto-fit track that collapsed holds nothing.
-  const tracks = template.split(/\s+/).filter((size) => Number.parseFloat(size) > 0).length;
+  let tracks = 0;
+  for (const size of template.split(/\s+/)) {
+    if (Number.parseFloat(size) > 0 && ++tracks === 2) break;
+  }
   const block = isVerticalWriting(css) ? 'x' : 'y';
   return { preferred: columns ? block : otherAxis(block), tracks };
 }
@@ -184,12 +189,12 @@ export function flowDirection(
   layoutAxis: 'x' | 'y',
   axis: 'x' | 'y',
   sign: (screenAxis: 'x' | 'y') => number,
+  grid: ReturnType<typeof gridFlow>,
 ): FlowDirection {
   const vertical = isVerticalWriting(css);
   const across = sign(otherAxis(axis));
-  const grid = isGrid(css) ? gridFlow(css) : undefined;
   const rowGap = (layoutAxis === 'x') !== vertical;
-  const gap = isGrid(css) || isFlex(css) ? (rowGap ? css.rowGap : css.columnGap) : undefined;
+  const gap = css && (grid || isFlex(css)) ? (rowGap ? css.rowGap : css.columnGap) : undefined;
   let gutter = gap === undefined ? Infinity : Number.parseFloat(gap) || 0;
   if (gap?.endsWith('%')) {
     const { w, h } = contentBoxSize(element);
