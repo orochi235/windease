@@ -499,6 +499,7 @@ export function reparentChecks(
         hoveredId: parent,
         outerId: target?.membership?.parentId,
         sourceParentId,
+        sourceParentLifecycle: store.truth.getNode(sourceParentId)?.lifecycle,
         sourceKind: moving.kind,
         sourceLifecycle: moving.lifecycle,
         targetLifecycle: target.lifecycle,

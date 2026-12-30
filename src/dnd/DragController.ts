@@ -333,6 +333,8 @@ function ancestorDepth(el: Element): number {
   return n;
 }
 
+const unchangedChildPoint: ReturnType<NonNullable<DropTarget['childPoints']>> = (_, point) => point;
+
 interface DropElementRegistration {
   target?: DropTarget;
   readonly childPoints: DropTarget['childPoints'];
@@ -727,7 +729,7 @@ export class DragController {
       childPoints: () => {
         if (registration.childPoints) return registration.childPoints();
         const el = registration.element();
-        if (!el) return undefined;
+        if (!el) return unchangedChildPoint;
         for (let i = layers.length - 1; i >= 0; i--) {
           const layer = layers[i]!;
           if (!layer.childPoints) continue;
@@ -735,7 +737,7 @@ export class DragController {
           if (owner && (containsElement(owner, el) || containsElement(el, owner)))
             return layer.childPoints();
         }
-        return undefined;
+        return unchangedChildPoint;
       },
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
