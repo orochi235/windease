@@ -981,7 +981,8 @@ describe('DragController', () => {
   it('clips local horizontal overflow along screen Y after a quarter turn', () => {
     const store = buildStore();
     const controller = new DragController(store);
-    const style = { overflowX: 'clip', overflowY: 'visible', rotate: '90deg' };
+    const defaultStyle = { width: 'auto', height: 'auto' };
+    const style = { ...defaultStyle, overflowX: 'clip', overflowY: 'visible', rotate: '90deg' };
     const parent = Object.assign(makeFakeElement(0, 0, 80, 120), {
       offsetWidth: 120,
       offsetHeight: 80,
@@ -992,7 +993,7 @@ describe('DragController', () => {
     const doc = {
       defaultView: {
         HTMLElement: Object,
-        getComputedStyle: (el: Element) => (el === parent ? style : {}),
+        getComputedStyle: (el: Element) => (el === parent ? style : defaultStyle),
       },
     };
     Object.assign(parent, { ownerDocument: doc });

@@ -305,6 +305,7 @@ describe('controlled child order', () => {
     );
     engine.cancel();
 
+    s.updateContainerConfig(Z1, { activeId: moved });
     applyMove(s, { kind: 'reparent', id: moved, fromParentId: Z1, parentId: Z2, at: 1 });
     expect(s.truth.getNode(Z2)?.container?.config).toMatchObject({ activeId: moved });
   });

@@ -197,7 +197,15 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
         shadows.get(host),
       );
       if (front && !composedContains(front, grip)) return true;
-      for (const root of roots) if (closedModalAt(root)) return true;
+      for (const root of roots) {
+        if (closedModalAt(root)) return true;
+        // Some roots provide their own hit test without a document-level hit.
+        const local =
+          !front && root !== grip.ownerDocument
+            ? nativeModalAt(root, at.clientX, at.clientY)
+            : undefined;
+        if (local && !composedContains(local, grip)) return true;
+      }
       for (const modal of elsewhere(roots)) if (!behind.has(modal)) return true;
       return false;
     },
