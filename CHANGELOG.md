@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore drag-owned sizes on cancel when placement control changes during the resize.
+
 - Refuse keyboard grid reorders that would leave the pane in the same position.
 
 - Seed custom strategy state before admission and navigation, and require unseeded hooks to accept undefined state.

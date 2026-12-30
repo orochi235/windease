@@ -187,7 +187,14 @@ function putBack(written: Written, key: string, current: unknown): unknown {
 function chain(seen: Written | undefined, key: string, next: Written): Written {
   if (!seen) return next;
   const from = putBack(seen, key, next.from);
+  if (!next.handoffs) return { from, to: next.to };
   let { handoffs, latest } = seen;
+  if (!handoffs && !samePlacementValue(from, next.from)) {
+    // A newly controlled pane can still hold the value the drag wrote directly.
+    const direct = { [key]: next.from };
+    handoffs = [{ handoff: { patch: direct, answer: direct }, first: 0, last: 0 }];
+    latest = handoffs[0];
+  }
   if (handoffs) {
     const at = handedAt(handoffs, key, next.from);
     const landed = handoffs[at];

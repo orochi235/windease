@@ -40,3 +40,49 @@ describe('controlled drag history', () => {
     },
   );
 });
+
+function resizeHistory() {
+  const store = new Store();
+  const parent = asNodeId('parent');
+  const ids = ['a', 'b'].map(asNodeId);
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  for (const id of ids) {
+    store.registerNode(
+      createNode({ id, parentId: parent, placement: { size: { w: 100, h: 80 } } }),
+    );
+  }
+  const log = createDragLog();
+  const placement = (id: (typeof ids)[number]) => store.truth.getNode(id)!.membership!.placement;
+  function step(id: (typeof ids)[number], size: { w: number; h: number }, control = false) {
+    const node = store.truth.getNode(id)!;
+    const patch = { size };
+    logPlacement(log, id, node.lifecycle, placement(id), patch, {
+      hold: false,
+      ...(control ? { handoff: handOff(store, node, patch) } : {}),
+    });
+    if (!control) store.patchPlacement(id, patch);
+  }
+  return { store, parent, a: ids[0]!, b: ids[1]!, log, placement, step };
+}
+
+it.each([false, true])(
+  'restores a drag across a change of placement owner (controlled first: %s)',
+  (first) => {
+    const { store, parent, a, log, placement, step } = resizeHistory();
+    step(a, { w: 120, h: 80 }, first);
+    if (first) store.patchPlacement(a, { size: { w: 120, h: 80 } });
+    step(a, { w: 140, h: 80 }, !first);
+    expect(undoDrag(store, parent, log)).toBe(true);
+    expect(placement(a).size).toEqual({ w: 100, h: 80 });
+  },
+);
+
+it('keeps the application’s size across a change of placement owner', () => {
+  const { store, parent, a, log, placement, step } = resizeHistory();
+  step(a, { w: 120, h: 80 }, true);
+  store.patchPlacement(a, { size: { w: 120, h: 80 } });
+  store.patchPlacement(a, { size: { w: 130, h: 80 } });
+  step(a, { w: 140, h: 80 });
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(placement(a).size).toEqual({ w: 130, h: 80 });
+});
