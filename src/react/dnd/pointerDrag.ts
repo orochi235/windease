@@ -49,6 +49,8 @@ export interface TrackPressOptions {
   touchHold?: TouchHoldOptions;
   /** Recheck ownership when a pending press becomes a drag. */
   canBegin?: () => boolean;
+  /** The pressed grip, when currentTarget is a wrapper around it. */
+  modalGrip?: Element;
   onStop?: () => void;
 }
 
@@ -433,7 +435,8 @@ export function trackPress(
   const target = start.target;
   // What the press began on, or the grip once that has been replaced.
   const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
-  const underModal = grip && watchModals(grip, start, start.path?.[0]);
+  const modalGrip = options?.modalGrip ?? grip;
+  const underModal = modalGrip && watchModals(modalGrip, start, start.path?.[0]);
   const eligible = () => options?.canBegin?.() !== false && !underModal?.blocks();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;

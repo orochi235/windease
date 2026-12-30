@@ -559,6 +559,32 @@ describe('config.reorder on <Container>', () => {
   });
 
   it.each([false, true])(
+    'only starts a reorder on the interactive side of a modal (inside=%s)',
+    (inside) => {
+      const { getByTestId, controller } = containerTree(makeStore('handle'), ({ node }) => (
+        <div>
+          <span data-windease-handle data-testid={`outside-${node.id}`} />
+          <dialog data-testid={`dialog-${node.id}`}>
+            <span data-windease-handle data-testid={`inside-${node.id}`} />
+          </dialog>
+        </div>
+      ));
+      const dialog = getByTestId('dialog-a') as HTMLDialogElement;
+      const matches = dialog.matches.bind(dialog);
+      vi.spyOn(dialog, 'matches').mockImplementation((selector) =>
+        selector === 'dialog:modal' ? dialog.open : matches(selector),
+      );
+      dialog.open = inside;
+      const grip = getByTestId(inside ? 'inside-a' : 'outside-a');
+      fireEvent.pointerDown(grip, { clientX: 30, clientY: 25, pointerId: 1, button: 0 });
+      dialog.open = true;
+      fireEvent.pointerMove(window, { clientX: 70, clientY: 25, pointerId: 1, buttons: 1 });
+      expect(controller().state()?.draggingId).toBe(inside ? 'a' : undefined);
+      fireEvent.pointerUp(window, { clientX: 70, clientY: 25, pointerId: 1 });
+    },
+  );
+
+  it.each([false, true])(
     'refuses a stale wrapper before publication (DragHandle=%s)',
     async (explicit) => {
       const store = makeStore(

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Start a reorder from a grip inside its pane’s open modal while continuing to block presses behind it.
+
 - Reject presses from a stale reorder wrapper or drag handle while a replacement pane waits to publish.
 
 - Exclude panes whose enclosing layer skips painting when resolving stack and split drops.

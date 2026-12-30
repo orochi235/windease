@@ -630,7 +630,8 @@ export function useReorderSources(
       const path = gripEventPath(e.nativeEvent, grip);
       if (!path || !grip.hasAttribute('data-windease-reorder') || !claimPointerDown(e.nativeEvent))
         return;
-      if (!reorderGrip(path, grip, mode)) return;
+      const handle = reorderGrip(path, grip, mode);
+      if (!handle) return;
       if (
         controller.state() ||
         (touchScroll === true && e.pointerType === 'touch') ||
@@ -663,6 +664,7 @@ export function useReorderSources(
         threshold,
         {
           ...(touchScroll === 'hold' ? { touchHold } : {}),
+          modalGrip: mode === 'handle' ? handle : target,
           canBegin: () => {
             const child = store.truth.getNode(childId);
             const current = currentGripPath(path, grip);
