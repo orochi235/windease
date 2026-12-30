@@ -71,23 +71,27 @@ function countRow(
 ): number {
   const counted = countsChild(store, parent, draggingId);
   let count = 0;
-  for (const child of view.getChildren(parent.id))
-    if (counted(child) && visible(child)) count++;
+  for (const child of view.getChildren(parent.id)) if (counted(child) && visible(child)) count++;
   return count;
 }
 
 function promotedChild(store: Store, parentId: NodeId, { promoted }: Pick<DropSite, 'promoted'>) {
   if (promoted?.parent === parentId && promoted.admission) {
     const child = store.truth.getNode(promoted.id);
-    if (child?.membership) return { child, membership: child.membership, admission: promoted.admission };
+    if (child?.membership)
+      return { child, membership: child.membership, admission: promoted.admission };
   }
 }
 
 function countItems(store: Store, parentId: NodeId, draggingId: NodeId, site: DropSite): number {
   const parent = store.truth.getNode(parentId);
   return parent
-    ? countRow(store, store.truth, parent, draggingId, (child) =>
-        store.truth.stateOf(child.lifecycle) === 'visible',
+    ? countRow(
+        store,
+        store.truth,
+        parent,
+        draggingId,
+        (child) => store.truth.stateOf(child.lifecycle) === 'visible',
       )
     : Number(promotedChild(store, parentId, site) !== undefined);
 }
@@ -105,8 +109,12 @@ function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
     }
     const parent = view.getNode(id);
     if (!parent?.container) return 0;
-    return countRow(store, view, parent, draggingId, (child) =>
-      journal.stateBefore(child.lifecycle, start) === 'visible',
+    return countRow(
+      store,
+      view,
+      parent,
+      draggingId,
+      (child) => journal.stateBefore(child.lifecycle, start) === 'visible',
     );
   };
 }
@@ -380,7 +388,8 @@ export function reparentChecks(
           acceptPolicy,
           { targetId: parent },
           plan.kind,
-        ) && admitsRedirect(checked, source, site, plan, acceptPolicyFor)
+        ) &&
+        admitsRedirect(checked, source, site, plan, acceptPolicyFor)
       );
     },
   };
@@ -417,7 +426,11 @@ function itemsIn(
   if (!parent) {
     const promoted = promotedChild(store, parentId, site);
     if (!promoted) return [];
-    const { child, membership, admission: { host, placement, hints } } = promoted;
+    const {
+      child,
+      membership,
+      admission: { host, placement, hints },
+    } = promoted;
     const { hints: _promotedHints, ...survivor } = child;
     return [
       layoutItem(
@@ -509,8 +522,10 @@ function admitsTarget(
   const target = store.truth.getNode(targetId);
   const strategy = target ? dropStrategyAt(world, target) : site.originalStrategy;
   if (target)
-    recordTrialInputOnce(store, `drop-strategy:${targetId}`, () =>
-      () => dropStrategyAt(world, target) === strategy,
+    recordTrialInputOnce(
+      store,
+      `drop-strategy:${targetId}`,
+      () => () => dropStrategyAt(world, target) === strategy,
     );
   if (
     !override &&
@@ -559,7 +574,11 @@ function policyVerdict(
       () => undefined,
     );
     if (answer === true || answer === false || answer === undefined) return answer;
-    trace('dnd', `checkAccept ${targetId}: acceptPolicy returned unusable answer, deferring`, answer);
+    trace(
+      'dnd',
+      `checkAccept ${targetId}: acceptPolicy returned unusable answer, deferring`,
+      answer,
+    );
     return undefined;
   } catch (err) {
     trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);

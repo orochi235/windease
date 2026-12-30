@@ -978,6 +978,34 @@ describe('DragController', () => {
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
+  it('clips local horizontal overflow along screen Y after a quarter turn', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const style = { overflowX: 'clip', overflowY: 'visible', rotate: '90deg' };
+    const parent = Object.assign(makeFakeElement(0, 0, 80, 120), {
+      offsetWidth: 120,
+      offsetHeight: 80,
+      clientWidth: 120,
+      clientHeight: 80,
+    });
+    const target = Object.assign(makeFakeElement(0, 0, 150, 150), { parentElement: parent });
+    const doc = {
+      defaultView: {
+        HTMLElement: Object,
+        getComputedStyle: (el: Element) => (el === parent ? style : {}),
+      },
+    };
+    Object.assign(parent, { ownerDocument: doc });
+    Object.assign(target, { ownerDocument: doc });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 40, y: 130 });
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 100, y: 50 });
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
+  });
+
   it.each([
     ['90deg', '1', 80, 120, { x: 40, y: 10 }, { x: 5, y: 16 }],
     ['180deg', '1', 120, 80, { x: 110, y: 40 }, { x: 104, y: 5 }],

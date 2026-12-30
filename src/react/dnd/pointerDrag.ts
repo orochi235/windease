@@ -192,8 +192,7 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
       if (observer) forgetReopened(observer.takeRecords());
       const roots = rootsAroundGrip();
       const shadows = new Map<Element, ShadowRoot>();
-      for (const root of roots)
-        if ('host' in root) shadows.set(root.host, root);
+      for (const root of roots) if ('host' in root) shadows.set(root.host, root);
       const front = nativeModalAt(grip.ownerDocument, at.clientX, at.clientY, (host) =>
         shadows.get(host),
       );

@@ -199,7 +199,8 @@ describe('controlled child order', () => {
     const to = vi.fn();
     engine.registerOrderControl(Z1, storeOrderCommit(from));
     engine.registerOrderControl(Z2, to);
-    const acceptPolicy = () => (s.truth.getContainerState(Z1) as { left?: boolean } | undefined)?.left === true;
+    const acceptPolicy = () =>
+      (s.truth.getContainerState(Z1) as { left?: boolean } | undefined)?.left === true;
     engine.addDropTarget(Z2, {
       bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
       acceptPolicy,
@@ -222,7 +223,10 @@ describe('controlled child order', () => {
     const engine = new DragEngine(s);
     const source = vi.fn();
     engine.registerOrderControl(Z1, source);
-    engine.registerOrderControl(Z2, storeOrderCommit(() => s.moveNode(moved, overflow)));
+    engine.registerOrderControl(
+      Z2,
+      storeOrderCommit(() => s.moveNode(moved, overflow)),
+    );
     engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
     engine.tryBegin(moved);
     engine.updateHoverByPoint(50, 50);
@@ -230,7 +234,12 @@ describe('controlled child order', () => {
     engine.drop();
     expect(source).toHaveBeenCalledWith(
       expect.any(Array),
-      expect.objectContaining({ fromParentId: Z1, toParentId: overflow, toOrder: [moved], insertIndex: 0 }),
+      expect.objectContaining({
+        fromParentId: Z1,
+        toParentId: overflow,
+        toOrder: [moved],
+        insertIndex: 0,
+      }),
     );
   });
 

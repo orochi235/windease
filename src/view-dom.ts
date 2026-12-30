@@ -73,8 +73,7 @@ export function nativeModalAt(
 ): Element | undefined {
   let hit = root.elementFromPoint?.(x, y) ?? null;
   for (;;) {
-    const shadow: ShadowRoot | undefined | null =
-      hit && (hit.shadowRoot ?? knownRoot?.(hit));
+    const shadow: ShadowRoot | undefined | null = hit && (hit.shadowRoot ?? knownRoot?.(hit));
     const inside: Element | null | undefined = shadow?.elementFromPoint?.(x, y);
     if (!inside || inside === hit) break;
     hit = inside;

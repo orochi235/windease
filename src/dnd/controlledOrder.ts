@@ -148,7 +148,9 @@ export function prepareControlled(
       fromParentId,
       toParentId: destination,
       insertIndex:
-        destination === toParentId ? index : tree.getNode(destination)?.container?.childOrder.indexOf(movedId) ?? -1,
+        destination === toParentId
+          ? index
+          : (tree.getNode(destination)?.container?.childOrder.indexOf(movedId) ?? -1),
       ...(fromParentId !== destination ? { toOrder: order(destination, tree) } : {}),
       ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
     };
@@ -164,8 +166,10 @@ export function prepareControlled(
       if (!landing) return;
       const change = proposal(admitted, landing);
       store.transact(() => {
-        if (toCommit && !isStoreOrderCommit(toCommit)) toCommit(order(toParentId, admitted), change);
-        if (fromCommit && !isStoreOrderCommit(fromCommit)) fromCommit(order(fromParentId, admitted), change);
+        if (toCommit && !isStoreOrderCommit(toCommit))
+          toCommit(order(toParentId, admitted), change);
+        if (fromCommit && !isStoreOrderCommit(fromCommit))
+          fromCommit(order(fromParentId, admitted), change);
         if (requestedCommit && !isStoreOrderCommit(requestedCommit))
           requestedCommit(order(requestedParentId, admitted), change);
       }, 'controlledDrop');

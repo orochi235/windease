@@ -176,7 +176,13 @@ it('admits compact fixed-column grids without packing when every pane fits', () 
             placement: {
               pinned: index % 2 === 0,
               ...(index % 3 !== 2
-                ? { cell: { col: (index + Math.floor(index / 3) + offset) % 3, row: offset, before: 'i0' } }
+                ? {
+                    cell: {
+                      col: (index + Math.floor(index / 3) + offset) % 3,
+                      row: offset,
+                      before: 'i0',
+                    },
+                  }
                 : {}),
               ...(rows === undefined && index % 2 ? { span: { cols: 2, rows: 2 } } : {}),
             },

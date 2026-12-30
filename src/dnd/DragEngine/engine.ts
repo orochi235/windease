@@ -594,7 +594,7 @@ export class DragEngine {
       }
     } else {
       this.offeredTarget = undefined;
-    this.offeredLayer = undefined;
+      this.offeredLayer = undefined;
       this.collapseCandidate = undefined;
       this.publishedCandidate = undefined;
       gesture.offer(null);
