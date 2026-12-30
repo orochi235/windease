@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep warped resize trials on the same page and hidden slots as the actual drag.
+
 - Preserve size and share changes made by earlier placement owners during a seam hide.
 
 - Keep the longest exposed stretch when clipping a frozen seam without a viewport.

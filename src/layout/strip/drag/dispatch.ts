@@ -20,7 +20,7 @@ import { extentForTravel, overlapResizeTarget, pointerTarget, seamGrowth } from 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Pick<
   Parameters<Dispatch>[0],
-  'event' | 'affordance' | 'items' | 'container' | 'options'
+  'event' | 'affordance' | 'items' | 'container' | 'options' | 'hidden'
 >;
 export type DispatchResult = ReturnType<Dispatch>;
 export type { DispatchContext };

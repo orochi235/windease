@@ -323,18 +323,37 @@ export function forwardInner<TState, TInner>(
         return (view.writeOptions?.(patch, input.options) ?? patch) as Record<string, unknown>;
     };
   }
+  const innerDispatch = (
+    input: Parameters<NonNullable<GeometryHooks<TState>[typeof STRIP_PROPOSALS]>>[0],
+    state: TState | undefined,
+  ) => {
+    const ctx = {
+      items: input.items,
+      options: input.options,
+      container: input.container,
+      state,
+      affordance: input.affordance,
+      ...(input.event.layoutPointer ? { pointer: input.event.layoutPointer } : {}),
+      ...(input.hidden ? { hidden: input.hidden } : {}),
+    };
+    const affordance = inwardAffordance(input.affordance, ctx);
+    const shown = items(ctx);
+    const hidden = input.hidden && (view.hidden?.(input.hidden, ctx, shown) ?? input.hidden);
+    return {
+      event: event(originalEvent(input.event), ctx),
+      affordance,
+      container: container(input.container, input.options),
+      options: options(input.options),
+      items: shown,
+      state: state === undefined ? undefined : unwrap(state),
+      ...(hidden?.length ? { hidden } : {}),
+    };
+  };
   const proposals = geometry[STRIP_PROPOSALS];
   if (proposals && has('dispatchAffordance')) {
     out[STRIP_PROPOSALS] = (input) => {
       if (owned(input.event.affordanceId)) return;
-      return proposals.call(inner, {
-        affordance: inwardAffordance(input.affordance, input),
-        event: event(originalEvent(input.event), input),
-        items: items(input),
-        options: options(input.options),
-        container: container(input.container, input.options),
-        state: input.state === undefined ? undefined : unwrap(input.state),
-      });
+      return proposals.call(inner, innerDispatch(input, input.state));
     };
   }
 
@@ -365,29 +384,10 @@ export function forwardInner<TState, TInner>(
         'state' in dctx
           ? dctx.state
           : (dctx.store.truth.getContainerState(dctx.parentId) as TState | undefined);
-      const ctx = {
-        items: dctx.items,
-        options: dctx.options,
-        container: dctx.container,
-        state,
-        affordance: dctx.affordance,
-        ...(dctx.event.layoutPointer ? { pointer: dctx.event.layoutPointer } : {}),
-        ...(dctx.hidden ? { hidden: dctx.hidden } : {}),
-      };
-      const affordance = inwardAffordance(dctx.affordance, ctx);
-      const shown = items(ctx);
-      const { hidden, ...input } = dctx;
-      const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
       return dispatchAffordance.call(inner, {
-        ...input,
-        ...(localHidden?.length ? { hidden: localHidden } : {}),
+        ...innerDispatch(dctx, state),
         store: forwardConfig(dctx.store, dctx.parentId, view),
-        event: event(originalEvent(dctx.event), ctx),
-        affordance,
-        container: container(dctx.container, dctx.options),
-        options: options(dctx.options),
-        items: shown,
-        state: state === undefined ? undefined : unwrap(state),
+        parentId: dctx.parentId,
       });
     };
   }

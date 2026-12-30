@@ -14,6 +14,7 @@ import { floatNode } from '../tear.js';
 import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { FORWARDED_HOOKS, type ForwardedHook } from './forward.js';
+import { type GeometryHooks, STRIP_PROPOSALS } from './geometry-hooks.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
@@ -769,9 +770,9 @@ it.each([{ snap: 'fill' }, { snapToPanes: true }])(
   },
 );
 
-it('dispatches and reduces a flowed page using its drawn pointer context', () => {
+it('dispatches, reduces and trials a flowed page using its drawn pointer context', () => {
   const seen: string[][] = [];
-  const inner: LayoutStrategy<void, string> = {
+  const inner: LayoutStrategy<void, string> & GeometryHooks<void> = {
     name: 'pointer-page',
     layout({ items, pointer }) {
       const allowed = pointer?.y === 50 ? 2 : 1;
@@ -786,14 +787,18 @@ it('dispatches and reduces a flowed page using its drawn pointer context', () =>
     dispatchAffordance({ items }) {
       seen.push(items.map(({ id }) => id));
     },
+    [STRIP_PROPOSALS]({ items }) {
+      seen.push(items.map(({ id }) => id));
+    },
     reduce(_state, _event, { items }) {
       seen.push(items.map(({ id }) => id));
     },
   };
-  const strategy = pageStrategy(inner);
+  const strategy = floatingStrategy(pageStrategy(inner));
   const items = ['a', 'b', 'c'].map((id) => ({ id }));
-  const options = { mode: 'flowed', bar: 40, barSide: 'top' };
-  const state = { ...strategy.initialState(items, options), page: 1 };
+  const options = { inner: { mode: 'flowed', bar: 40, barSide: 'top' } };
+  const initial = strategy.initialState(items, options);
+  const state = { ...initial, inner: { ...initial.inner!, page: 1 } };
   const input = { items, container: { w: 100, h: 120 }, options, state };
   const pointer = { x: 40, y: 90 };
   const drawn = strategy.layout({ ...input, pointer });
@@ -807,7 +812,12 @@ it('dispatches and reduces a flowed page using its drawn pointer context', () =>
   } as const;
   strategy.dispatchAffordance!({ ...input, event, affordance, store: new Store(), parentId: Z });
   strategy.reduce!(state, event, input);
-  expect(seen).toEqual([['c'], ['c']]);
+  (strategy as typeof strategy & GeometryHooks<typeof state>)[STRIP_PROPOSALS]!({
+    ...input,
+    event,
+    affordance,
+  });
+  expect(seen).toEqual([['c'], ['c'], ['c']]);
 });
 
 it.each([false, true])('floats from a scoped landing hook with nested wrappers %s', (nested) => {
