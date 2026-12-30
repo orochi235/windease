@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow a split wrapper to preserve a resize-locked float’s sizing.
+
 - Refuse store-backed keyboard moves that would leave focus in a withheld tab.
 
 - Keep the source pane’s natural measurement during cross-container drop admission.

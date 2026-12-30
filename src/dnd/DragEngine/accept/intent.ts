@@ -7,6 +7,7 @@ import {
 } from '../../../store/wrap.js';
 import { assertFloatWrapPlacement } from '../../../tear.js';
 import type { DropIntent } from '../../dropIntent.js';
+import { splitDropWrap } from '../../structuralDrop.js';
 import { traceReject } from '../../reject-trace.js';
 import { dropBranchVisible } from '../branch.js';
 import { isWithin, wraps } from '../tree.js';
@@ -52,14 +53,21 @@ export function checkIntent(
   ) {
     return false;
   }
+  const wrapsSource =
+    intent.kind === 'split' &&
+    splitDropWrap(
+      store.truth.getNode(targetId)?.container?.config,
+      store.truth.getNode(draggingId)?.container?.strategyId,
+    ) !== undefined;
   if (
     intent.kind === 'split' &&
-    (splitClearsLockedExtent(store, draggingId) || splitClearsLockedExtent(store, ontoId))
+    ((!wrapsSource && splitClearsLockedExtent(store, draggingId)) ||
+      splitClearsLockedExtent(store, ontoId))
   )
     return false;
   if (wrap) {
     try {
-      assertFloatWrapPlacement(store, draggingId, intent.kind === 'split');
+      if (!wrapsSource) assertFloatWrapPlacement(store, draggingId, intent.kind === 'split');
       assertFloatWrapPlacement(store, ontoId, intent.kind === 'split');
     } catch (error) {
       traceReject(world.rejectTraces, targetId, String(error));
