@@ -30,6 +30,7 @@ function originOffsets(origin: string): [x: string, y: string] {
 
 export interface ComposedStyle {
   origin: string | undefined;
+  transform: string | undefined;
   individual: boolean;
 }
 
@@ -50,7 +51,7 @@ export function viewedStyle(
 ): CSSProperties {
   const shown = viewStyle(view);
   if (!shown || computed === null) return style ?? {};
-  const transform = transformValue(style?.transform);
+  const transform = transformValue(style?.transform ?? computed?.transform);
   if (
     !transform &&
     !computed?.individual &&
@@ -137,19 +138,22 @@ export function settleTransition(ms: number, sticky: boolean): string {
 }
 
 /**
- * `style` without its `undefined` entries, which spread over a generated style would
+ * `style` without empty declarations, which spread over a generated style would
  * erase it. The same object comes back when there are none.
  */
 export function authoredStyle(style: CSSProperties | undefined): CSSProperties | undefined {
   for (const key in style) {
-    if (style[key as keyof CSSProperties] === undefined) {
-      return Object.fromEntries(Object.entries(style).filter(([, value]) => value !== undefined));
+    const value = style[key as keyof CSSProperties];
+    if (value === undefined || value === '') {
+      return Object.fromEntries(
+        Object.entries(style).filter(([, entry]) => entry !== undefined && entry !== ''),
+      );
     }
   }
   return style;
 }
 
-export const FRAME_ITEM_STYLES = new Set([
+const FRAME_ITEM_STYLES = new Set([
   'margin',
   'marginTop',
   'marginRight',
@@ -179,6 +183,12 @@ export const FRAME_ITEM_STYLES = new Set([
   'zIndex',
   'position',
   'inset',
+  'insetInline',
+  'insetInlineStart',
+  'insetInlineEnd',
+  'insetBlock',
+  'insetBlockStart',
+  'insetBlockEnd',
   'top',
   'right',
   'bottom',
@@ -206,6 +216,12 @@ export const FRAME_ITEM_STYLES = new Set([
   'scrollMarginRight',
   'scrollMarginBottom',
   'scrollMarginLeft',
+  'scrollMarginInline',
+  'scrollMarginInlineStart',
+  'scrollMarginInlineEnd',
+  'scrollMarginBlock',
+  'scrollMarginBlockStart',
+  'scrollMarginBlockEnd',
   'scrollSnapAlign',
   'scrollSnapStop',
   'columnSpan',
@@ -214,6 +230,15 @@ export const FRAME_ITEM_STYLES = new Set([
   'breakInside',
   'mixBlendMode',
 ]);
+
+/** Whether a declaration is needed on the fitted frame. */
+export function frameItemStyle(key: string, value: unknown): boolean {
+  return (key === 'display' && value === 'none') || FRAME_ITEM_STYLES.has(key);
+}
+
+export function movesToFrame(key: string, value: unknown): boolean {
+  return frameItemStyle(key, value) || key.startsWith('transition');
+}
 
 /** What `position` resolves to when it leaves the box where the flow puts it. */
 const UNPOSITIONED = /^(static|initial|unset|revert|revert-layer)$/i;
@@ -233,9 +258,9 @@ export function splitFrameStyles(
   const box: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(style ? physicalEdges(style, axes) : {})) {
     // Hiding the box alone would leave its frame's slot in the parent layout.
-    const framed = key === 'display' ? value === 'none' : FRAME_ITEM_STYLES.has(key);
+    const framed = frameItemStyle(key, value);
     // Either element can hold a property that a transition animates.
-    if (framed || key.startsWith('transition')) frame[key] = value;
+    if (movesToFrame(key, value)) frame[key] = value;
     if (!framed) box[key] = value;
   }
   if (UNPOSITIONED.test(String(frame.position))) {

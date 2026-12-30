@@ -124,38 +124,74 @@ export function useOverflowExtent(
   const observe = useCallback(
     (element: Element) => {
       const el = element as HTMLElement;
+      const computed = () => el.ownerDocument.defaultView?.getComputedStyle(el);
       let cascade = false;
+      let transitions: string | undefined;
+      let hadLeft = false;
+      let hadTop = false;
       const read = (
         checkFallback: boolean,
         left = wanted.current.left,
         top = wanted.current.top,
       ) => {
-        if (!cascade && !checkFallback) return;
-        setLeadingMargin(el, 'left', left);
-        setLeadingMargin(el, 'top', top);
-        // A shadow descendant can inherit its ancestor's sentinel. Match our own token.
-        el.style.setProperty('--windease-overflow-token', token);
-        const css = el.ownerDocument.defaultView?.getComputedStyle(el);
-        cascade = css?.getPropertyValue('--windease-overflow-rule').trim() === token;
-        const next = cascade
-          ? {
-              cascade,
-              left: marginMatches(css?.marginLeft, left),
-              top: marginMatches(css?.marginTop, top),
-            }
-          : { cascade, ...fallbackMargins(el, css) };
-        if (!cascade) {
-          el.style.removeProperty('--windease-overflow-token');
-          setLeadingMargin(el, 'left', undefined);
-          setLeadingMargin(el, 'top', undefined);
+        const hasLeft = left !== undefined;
+        const hasTop = top !== undefined;
+        const checkStyle = checkFallback || hasLeft !== hadLeft || hasTop !== hadTop;
+        if (!checkStyle && !transitions) {
+          if (cascade) {
+            setLeadingMargin(el, 'left', left);
+            setLeadingMargin(el, 'top', top);
+          }
+          return;
         }
-        setMargin((previous) =>
-          previous.cascade === next.cascade &&
-          previous.left === next.left &&
-          previous.top === next.top
-            ? previous
-            : next,
-        );
+        let hold = transitions;
+        if (checkStyle) {
+          const css = computed();
+          transitions = marginTransitions(css, hasLeft, hasTop);
+          // A generated side also moves when it goes away.
+          hold =
+            (hadLeft && !hasLeft) || (hadTop && !hasTop)
+              ? marginTransitions(css, hadLeft || hasLeft, hadTop || hasTop)
+              : transitions;
+          el.style.setProperty('--windease-overflow-token', token);
+        }
+        hadLeft = hasLeft;
+        hadTop = hasTop;
+        const update = () => {
+          if (cascade || checkStyle) {
+            setLeadingMargin(el, 'left', left);
+            setLeadingMargin(el, 'top', top);
+          }
+          if (!checkStyle) return;
+          const css = computed();
+          cascade = css?.getPropertyValue('--windease-overflow-rule').trim() === token;
+          const currentLeft = css?.marginLeft;
+          const currentTop = css?.marginTop;
+          const next = cascade
+            ? {
+                cascade,
+                left: generatedMarginWins(el, computed, currentLeft, 'left', left),
+                top: generatedMarginWins(el, computed, currentTop, 'top', top),
+              }
+            : { cascade, ...fallbackMargins(el, css) };
+          if (!cascade) {
+            el.style.removeProperty('--windease-overflow-token');
+            setLeadingMargin(el, 'left', undefined);
+            setLeadingMargin(el, 'top', undefined);
+          }
+          setMargin((previous) =>
+            previous.cascade === next.cascade &&
+            previous.left === next.left &&
+            previous.top === next.top
+              ? previous
+              : next,
+          );
+        };
+        if (hold) {
+          holdTransitions(el, hold, computed, update);
+        } else {
+          update();
+        }
       };
       refresh.current = read;
       read(true);
@@ -164,16 +200,30 @@ export function useOverflowExtent(
         refresh.current = null;
         watch.stop();
         el.style.removeProperty('--windease-overflow-token');
-        setLeadingMargin(el, 'left', undefined);
-        setLeadingMargin(el, 'top', undefined);
+        const clear = () => {
+          setLeadingMargin(el, 'left', undefined);
+          setLeadingMargin(el, 'top', undefined);
+        };
+        if (transitions) holdTransitions(el, transitions, computed, clear);
+        else clear();
       };
     },
     [token],
   );
   useElementBinding(ref, leading ? observe : null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A change in cascade ownership can also write the inline fallback.
   useLayoutEffect(() => {
-    if (leading && margin.cascade) refresh.current?.(false, left, top);
-  }, [left, top, leading, margin.cascade]);
+    if (leading) refresh.current?.(false, left, top);
+  }, [left, top, leading, margin.cascade, margin.left, margin.top]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: React owns these inline transition declarations.
+  useLayoutEffect(() => {
+    refresh.current?.(true);
+  }, [
+    style?.transition,
+    style?.transitionProperty,
+    style?.transitionDuration,
+    style?.transitionDelay,
+  ]);
 
   if (!extent || !leading) return { css: extent, origin: undefined };
   const { marginLeft, marginTop, ...size } = extent;
@@ -197,8 +247,73 @@ function setLeadingMargin(el: HTMLElement, side: 'left' | 'top', value: number |
   }
 }
 
-function marginMatches(computed: string | undefined, generated: number | undefined): boolean {
-  return generated !== undefined && Math.abs(Number.parseFloat(computed ?? '') - generated) < 0.001;
+/** Ask which declaration wins by changing just the generated value. */
+function generatedMarginWins(
+  el: HTMLElement,
+  computed: () => CSSStyleDeclaration | undefined,
+  current: string | undefined,
+  side: 'left' | 'top',
+  generated: number | undefined,
+): boolean {
+  if (generated === undefined) return false;
+  const margin = side === 'left' ? 'marginLeft' : 'marginTop';
+  const probe = current === '0px' ? 1 : 0;
+  setLeadingMargin(el, side, probe);
+  const follows = Number.parseFloat(computed()?.[margin] ?? '') === probe;
+  setLeadingMargin(el, side, generated);
+  return follows;
+}
+
+function marginTransitions(
+  css: CSSStyleDeclaration | undefined,
+  left: boolean,
+  top: boolean,
+): string | undefined {
+  if (
+    !css?.transition ||
+    !listItems(css.transitionDuration).some((time) => Number.parseFloat(time) > 0)
+  )
+    return undefined;
+  if (
+    !listItems(css.transitionProperty).some(
+      (property) =>
+        property === 'all' ||
+        property === 'margin' ||
+        (left && property === 'margin-left') ||
+        (top && property === 'margin-top') ||
+        property.startsWith('margin-inline') ||
+        property.startsWith('margin-block'),
+    )
+  )
+    return undefined;
+  return `${css.transition}${left ? ', margin-left 0s' : ''}${top ? ', margin-top 0s' : ''}`;
+}
+
+function holdTransitions(
+  el: HTMLElement,
+  transition: string,
+  computed: () => CSSStyleDeclaration | undefined,
+  update: () => void,
+): void {
+  const { style } = el;
+  const inline = style.cssText;
+  style.setProperty('transition', transition, 'important');
+  // Commit the margin while its transition is held, before restoring the
+  // author's transition list. Keep any margin variables written by update.
+  update();
+  void computed()?.marginLeft;
+  const left = style.getPropertyValue('--windease-overflow-left');
+  const top = style.getPropertyValue('--windease-overflow-top');
+  const token = style.getPropertyValue('--windease-overflow-token');
+  style.cssText = inline;
+  for (const [property, value] of [
+    ['--windease-overflow-left', left],
+    ['--windease-overflow-top', top],
+    ['--windease-overflow-token', token],
+  ] as const) {
+    if (value) style.setProperty(property, value);
+    else style.removeProperty(property);
+  }
 }
 
 /** In a tree with no baseline stylesheet, preserve a nonzero authored margin
@@ -359,7 +474,9 @@ export function useOverflowOrigin(
       };
       known.current.set(el, { left: el.scrollLeft, top: el.scrollTop });
       compensate(el);
-      el.addEventListener('scroll', note, { passive: true });
+      const doc = el.ownerDocument;
+      const scrollTarget = doc.scrollingElement === el ? doc : el;
+      scrollTarget.addEventListener('scroll', note, { passive: true });
       // A resource can grow overflow without changing the scroller's own size.
       el.addEventListener('load', note, true);
       const view = el.ownerDocument.defaultView;
@@ -386,7 +503,7 @@ export function useOverflowOrigin(
       return () => {
         observer?.disconnect();
         changes?.disconnect();
-        el.removeEventListener('scroll', note);
+        scrollTarget.removeEventListener('scroll', note);
         el.removeEventListener('load', note, true);
         release(el);
       };

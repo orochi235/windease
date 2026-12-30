@@ -1105,6 +1105,66 @@ describe('<Workspace>', () => {
   });
 
   it.each([
+    { shape: 'skewed', a: 1, b: Math.tan((55 * Math.PI) / 180), c: 0, d: 1 },
+    { shape: 'turned', a: Math.sqrt(3) / 2, b: 0.5, c: -0.5, d: Math.sqrt(3) / 2 },
+  ])('holds both stored extents on a $shape root', ({ a, b, c, d }) => {
+    const store = build();
+    const below = asNodeId('below');
+    store.registerNode(createNode({ id: below, kind: 'zone' }));
+    store.showNode(below);
+    vi.stubGlobal(
+      'DOMMatrixReadOnly',
+      class {
+        a = a;
+        b = b;
+        c = c;
+        d = d;
+        e = 0;
+        f = 0;
+      },
+    );
+    const w = a * 180 + Math.abs(c) * 110;
+    const h = b * 180 + d * 110;
+    store.setHints(SIDE, { size: { w, h } });
+    stubRects(undefined, {
+      side: { ...BOXES.side!, w, h },
+      main: { ...BOXES.main!, x: FRAME.x + w + 8, w: FRAME.w - w - 8 },
+      below: { x: FRAME.x, y: FRAME.y + h + 8, w, h: FRAME.h - h - 8 },
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === SIDE ? Number.parseFloat(this.style.width) || 200 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === SIDE ? Number.parseFloat(this.style.height) || 100 : 0;
+    });
+    const { container, getAllByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={[...SEAMS, { before: SIDE, after: below, axis: 'y' }]}>
+          <WorkspaceRoot id={SIDE} style={{ transform: `matrix(${a}, ${b}, ${c}, ${d}, 0, 0)` }} />
+          <WorkspaceRoot id={MAIN} />
+          <WorkspaceRoot id={below} />
+        </Workspace>
+      </Provider>,
+    );
+    const { style } = rootEl(container, SIDE);
+    expect(Number.parseFloat(style.width)).toBeCloseTo(180);
+    expect(Number.parseFloat(style.height)).toBeCloseTo(110);
+    const horizontal = getAllByRole('separator').find(
+      (el) => el.getAttribute('aria-orientation') === 'vertical',
+    )!;
+    act(() => {
+      fireEvent.keyDown(horizontal, { key: 'ArrowRight' });
+      store.flushNow();
+    });
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBeCloseTo(w + 8);
+    expect(b * Number.parseFloat(style.width) + d * Number.parseFloat(style.height)).toBeCloseTo(h);
+  });
+
+  it.each([
     { angle: 90, w: 100, h: 200, dimension: 'height', size: 108 },
     {
       angle: 30,
@@ -1448,6 +1508,68 @@ describe('<Workspace>', () => {
     fireEvent.click(getByRole('button', { name: 'Hold seam' }));
     act(dispatch);
     expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 210 });
+  });
+
+  it('refuses a reveal drawn before the visible neighbor publishes', () => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    store.hideNode(SIDE);
+    store.flushNow();
+    stubRects();
+    const tree = () => (
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { getByRole, rerender } = render(tree());
+    act(() => {
+      store.unregisterNode(MAIN);
+      store.registerNode(createNode({ kind: 'zone', id: MAIN }));
+      store.showNode(MAIN);
+    });
+    rerender(tree());
+    fireEvent.click(getByRole('button', { name: 'show Sidebar' }));
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+    act(() => store.flushNow());
+    fireEvent.click(getByRole('button', { name: 'show Sidebar' }));
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
+  });
+
+  it('refuses seam resizing and burying until a replaced neighbor publishes', () => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    store.flushNow();
+    stubRects();
+    const tree = () => (
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { getByRole, rerender } = render(tree());
+    act(() => {
+      store.unregisterNode(MAIN);
+      store.registerNode(createNode({ id: MAIN, kind: 'zone' }));
+      store.showNode(MAIN);
+    });
+    rerender(tree());
+    const press = (key: string) => fireEvent.keyDown(getByRole('separator'), { key });
+    press('Home');
+    for (let i = 0; i < 4; i++) press('ArrowLeft');
+    press('Enter');
+    expect(store.truth.getNode(SIDE)?.hints?.size).toBeUndefined();
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
+
+    act(() => store.flushNow());
+    press('Home');
+    expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 120 });
+    act(() => store.flushNow());
+    for (let i = 0; i < 4; i++) press('ArrowLeft');
+    press('Enter');
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
   it('refuses a held reveal once the visible root beside it is replaced', () => {
@@ -2036,6 +2158,21 @@ describe('<Workspace>', () => {
       hidden.container.querySelector<HTMLElement>('.windease-workspace')!.style
         .containIntrinsicSize,
     ).toBe('800px 300px');
+  });
+
+  it('leaves a root in flow while its workspace has display contents', () => {
+    const store = build();
+    const tree = (display: string) => (
+      <Provider store={store}>
+        <Workspace style={{ display }} zoom={MAIN}>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { container, rerender } = render(tree('contents'));
+    expect(rootEl(container, MAIN).getAttribute('data-workspace-state')).toBe('placed');
+    rerender(tree('block'));
+    expect(rootEl(container, MAIN).getAttribute('data-workspace-state')).toBe('zoomed');
   });
 
   it('removes authored logical size limits only while a root is zoomed', () => {

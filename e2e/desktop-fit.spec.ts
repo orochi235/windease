@@ -219,6 +219,36 @@ test('resolves moved and composed CSS in the authored box scope', async ({ page 
   await expect(box('no-transform')).toHaveCSS('transform', 'matrix(2, 0, 0, 2, 0, 0)');
 });
 
+test('resolves fitted font lengths and interaction state in the box scope', async ({ page }) => {
+  await page.goto('/?story=desktop--scoped-fit-styles');
+  const box = page.locator('.scoped-edges[data-node-container]');
+  const frame = box.locator('..');
+  const button = page.getByRole('button', { name: 'Focus scoped edges' });
+  await expect(frame).toHaveCSS('left', '12px', { timeout: 25_000 });
+  await expect(frame).toHaveCSS('margin-right', '16px');
+  const fourGlyphs = await box.evaluate((el) => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;width:4ch';
+    el.append(probe);
+    const width = Number.parseFloat(getComputedStyle(probe).width);
+    probe.remove();
+    return width;
+  });
+  const margin = await frame.evaluate((el) => Number.parseFloat(getComputedStyle(el).marginLeft));
+  expect(margin).toBeCloseTo(fourGlyphs, 1);
+  await box.hover();
+  await expect(frame).toHaveCSS('left', '24px');
+  await page.mouse.down();
+  await expect(frame).toHaveCSS('left', '40px');
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
+  await expect(frame).toHaveCSS('left', '12px');
+  await button.focus();
+  await expect(frame).toHaveCSS('left', '32px');
+  await button.blur();
+  await expect(frame).toHaveCSS('left', '12px');
+});
+
 test('hides and restores a fitted frame across a display media query', async ({ page }) => {
   await page.goto('/?story=desktop--scoped-fit-styles');
   const box = page.locator('[data-node-container="font-margin"]');
@@ -247,6 +277,45 @@ test('lets class margins override overflow compensation and beats a universal re
   await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(0);
   await scroller.evaluate((el) => el.classList.remove('cascade-flush'));
   await expect(box).toHaveCSS('margin-left', '80px');
+});
+
+test('keeps an authored margin equal to the overflow extent visible', async ({ page }) => {
+  await page.goto('/?story=desktop--overflow-cascade');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  await expect(box).toHaveCSS('margin-left', '80px', { timeout: 25_000 });
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(80);
+  await page.addStyleTag({ content: '.authored-overflow-margin { margin-left: 80px; }' });
+  await box.evaluate((el) => el.classList.add('authored-overflow-margin'));
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(0);
+  await expect(box).toHaveCSS('margin-left', '80px');
+});
+
+test('applies an animated overflow margin and its scroll correction together', async ({ page }) => {
+  await page.goto('/?story=desktop--overflow-cascade');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  await expect(box).toHaveCSS('margin-left', '80px', { timeout: 25_000 });
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(80);
+  await box.evaluate((el) => el.classList.add('animated-margin'));
+  await expect(box).toHaveCSS('transition-duration', '0.2s, 20s');
+  const drift = await box.evaluate(async (el) => {
+    const origin = el.getBoundingClientRect().left;
+    const button = Array.from(document.querySelectorAll('button')).find(
+      (node) => node.textContent === 'Shrink leading overflow',
+    )!;
+    button.click();
+    let drift = 0;
+    const end = performance.now() + 250;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      drift = Math.max(drift, Math.abs(origin - el.getBoundingClientRect().left));
+    }
+    return drift;
+  });
+  expect(drift).toBeLessThan(1);
+  await expect(box).toHaveCSS('margin-left', '40px');
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(40);
 });
 
 test('keeps an opacity transition running during overflow style refresh', async ({ page }) => {

@@ -11,6 +11,7 @@
   "src/react/container-layout/layout.ts",
   "src/react/container-layout/logical.ts",
   "src/react/container-layout/overflow.ts",
+  "src/react/container-layout/scoped-styles.ts",
   "src/react/container-layout/styles.ts",
   "src/react/container/Container.tsx",
   "src/react/container/declarative.tsx",
@@ -869,6 +870,66 @@
    "at": "2026-12-30T00:08:56.828Z",
    "matcher": "claude-opus-5-6",
    "findings": 10
+  },
+  {
+   "n": 77,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/77-codex.md",
+   "costUsd": 0.7081790000000001,
+   "minutes": 3.2228,
+   "at": "2026-12-30T05:50:22.148Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 78,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/78-codex.md",
+   "costUsd": 0.7122259,
+   "minutes": 3.1740666666666666,
+   "at": "2026-12-30T05:53:49.461Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 79,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/79-codex.md",
+   "costUsd": 0.718098,
+   "minutes": 3.4726166666666667,
+   "at": "2026-12-30T05:57:30.938Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 80,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/80-codex.md",
+   "costUsd": 0.7593203,
+   "minutes": 3.3746333333333336,
+   "at": "2026-12-30T06:00:59.630Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 81,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/81-codex.md",
+   "costUsd": 0.8111100000000001,
+   "minutes": 3.8358166666666667,
+   "at": "2026-12-30T06:04:51.482Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -7477,7 +7538,7 @@
    "id": "D292",
    "claim": "A stable ref can move to another live element while its layout binding stays on the old one",
    "where": "src/react/container-layout/binding.ts:49 (useElementBinding)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Pass an object ref for a viewport or scroller and let a child component switch the ref between two permanently mounted divs of the same size using its own state. The component running the binding hook does not commit, and the old div does not resize or detach, so the binding keeps measuring or listening to the old div until an unrelated render.",
    "fix": [
     "src/react/container-layout/layout.ts",
@@ -7490,13 +7551,15 @@
    "sightings": [
     63,
     67,
-    70
+    70,
+    77
    ],
    "sources": {
     "codex": [
      63,
      67,
-     70
+     70,
+     77
     ]
    }
   },
@@ -8685,12 +8748,357 @@
      76
     ]
    }
+  },
+  {
+   "id": "D348",
+   "claim": "A workspace reveal can show a pane using a seam drawn against a replaced neighbor",
+   "where": "src/react/Workspace.tsx:342 (Workspace)",
+   "severity": "medium",
+   "scenario": "In a throttled store, leave a hidden root A unchanged and replace its visible neighbor B under the same ID while the old B is still published. Rerender Workspace from the parent before B publishes. The reveal geometry still comes from the old B, but the endpoint guard now records the replacement's truth identity. RevealHandle's own binding covers only hidden A, so activating that old seam can show A against the replacement B. It should refuse until the new neighbor has published and supplied the reveal geometry.",
+   "size": "line",
+   "cause": "truth identities attached to published geometry",
+   "confidence": "likely",
+   "recurs": "D262",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D349",
+   "claim": "A click affordance clears an unrelated pointer's pending press",
+   "where": "src/react/affordances.tsx:779 (ClickAffordance)",
+   "severity": "low",
+   "scenario": "A primary pointer presses a control and a second pointer on the same control is independently canceled. The cancel clears the shared flag. When the browser delivers the original pointer's click, the control discards it. The cancellation should apply to the pointer that was canceled.",
+   "size": "function",
+   "cause": "shared press flag across pointer IDs",
+   "confidence": "sure",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D350",
+   "claim": "Fitted containers resolve logical insets after they have left the scope needed to resolve them",
+   "where": "src/react/container-layout/scoped-styles.ts:45 (useScopedStyles)",
+   "severity": "medium",
+   "scenario": "Give a fitted Container a class that defines `--dock-inset: 12px` and set `style={{ position: 'absolute', insetInlineStart: 'var(--dock-inset)' }}`. The carrier test skips insetInlineStart, then physicalEdges converts it to left or right and splitFrameStyles moves it onto the enclosing frame. The class lives on the box, so the variable is undefined on the frame and the inset is lost. Logical inset values such as `2em` similarly use the frame's font when the class changes the box's font size.",
+   "size": "function",
+   "cause": "frame property classification runs before logical inset expansion",
+   "confidence": "sure",
+   "firstOccasion": 77,
+   "sightings": [
+    77,
+    78,
+    79,
+    80,
+    81
+   ],
+   "sources": {
+    "codex": [
+     77,
+     78,
+     79,
+     80,
+     81
+    ]
+   },
+   "fix": [
+    "src/react/container-layout/logical.ts",
+    "src/react/container-layout/styles.ts"
+   ]
+  },
+  {
+   "id": "D351",
+   "claim": "A stale pane click can raise a different registration with the same ID",
+   "where": "src/react/affordance-hit.ts:137 (clickRaiseHandler)",
+   "severity": "medium",
+   "scenario": "Press a pane in a desktop configured with `raise: 'click'`, then replace that pane under the same ID and parent while the old pane is still published. Releasing on the still-displayed pane raises the replacement in truth, because the wrapper's click handler checks only ID and parent. The click should apply only to the pane that supplied the pressed wrapper.",
+   "size": "function",
+   "cause": "click raise checks membership without registration identity",
+   "confidence": "sure",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D352",
+   "claim": "A store container can measure an old pane as its replacement",
+   "where": "src/react/container/store.tsx:543 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Replace a content-sized child under the same ID in a throttled store and rerender Container before the replacement publishes. The old chrome and sizing hints still come from the published child, but MeasuredContent gets the replacement's truth lifecycle. Its effect tears down and rebinds the natural-size observer to the old DOM under the reused ID, reporting the old content as the new pane's size. The measurement binding should follow the registration that produced the measured DOM.",
+   "fix": [
+    "src/react/measure.tsx",
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "measured chrome and observer registration taken from different store views",
+   "confidence": "likely",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D353",
+   "claim": "A CSS comment in a margin shorthand changes fitted edge sizes",
+   "where": "src/react/container-layout/logical.ts:56 (physicalEdges)",
+   "severity": "low",
+   "scenario": "Use a fitted Container with `margin: '8px /* vertical */ 16px'` and `marginInlineStart: 4` in LTR. The browser accepts this two-value margin. The splitter treats the comment and its words as three extra components, assigning invalid strings to physical margin sides and losing the 16px right margin and 8px bottom margin. It should resolve the logical override while retaining the other sides of the authored shorthand.",
+   "fix": [
+    "src/react/css-length.ts"
+   ],
+   "size": "function",
+   "cause": "shorthand tokenizer does not skip CSS comments",
+   "confidence": "sure",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D354",
+   "claim": "Applying a view erases a container's stylesheet transform",
+   "where": "src/react/container-layout/styles.ts:53 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Give a Container a class with `transform: rotate(10deg)`, then pan or zoom the Container with `view` → its rotation disappears when the view becomes nonidentity and returns at identity. The generated inline transform wins the cascade, and the composition path only reads the transform from the style prop. The authored transform should still apply around the view.",
+   "fix": [
+    "src/react/container-layout/scoped-styles.ts"
+   ],
+   "size": "design",
+   "cause": "transform composition omits the stylesheet transform",
+   "confidence": "sure",
+   "firstOccasion": 78,
+   "sightings": [
+    78,
+    79,
+    80,
+    81
+   ],
+   "sources": {
+    "codex": [
+     78,
+     79,
+     80,
+     81
+    ]
+   }
+  },
+  {
+   "id": "D355",
+   "claim": "Overflow compensation misses manual scrolling on the page",
+   "where": "src/react/container-layout/overflow.ts:362 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "Use the page's scrolling element as scrollRef for a desktop with leading overflow. After compensation records a large scroll offset, manually scroll back, then bring a window on the leading side inward so the scroll range shrinks to your current offset → the clamp recovery can use the old large offset and scroll the page the wrong way. Page scroll events target the document, so the cached offset never follows the user. The layout host's observeScroll already handles this event target.",
+   "fix": [
+    "src/react/container-layout/overflow.ts"
+   ],
+   "size": "line",
+   "cause": "page scroll listener attached to the scrolling element",
+   "confidence": "sure",
+   "firstOccasion": 78,
+   "sightings": [
+    78,
+    80
+   ],
+   "sources": {
+    "codex": [
+     78,
+     80
+    ]
+   }
+  },
+  {
+   "id": "D356",
+   "claim": "Resizing one workspace axis can overwrite the other axis's size",
+   "where": "src/react/Workspace.tsx:751 (WorkspaceRoot)",
+   "severity": "low",
+   "scenario": "Put a root at a workspace corner with resize seams on both axes and apply `transform: skewY(55deg)` to its box. The measured bounding width depends on CSS width, and the bounding height also depends more strongly on CSS width than height. Both projections select CSS width. After dragging the horizontal and vertical seams, both stored extents are present, but the second write replaces the width from the first and CSS height is left alone. The root cannot hold both seam sizes even though the two dimensions can be solved independently for this skew.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "design",
+   "cause": "independent axis projections can select the same CSS dimension",
+   "confidence": "sure",
+   "recurs": "D308",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D357",
+   "claim": "A fitted frame's variable-backed margin does not update when hover changes the variable",
+   "where": "src/react/container-layout/scoped-styles.ts:86 (useScopedStyles)",
+   "severity": "low",
+   "scenario": "Set style={{ marginLeft: 'var(--indent)' }} on a fitted Container and use its class to define --indent: 8px normally and --indent: 24px on :hover, without a transition. Hovering the box changes the browser's resolved custom property without a DOM mutation or box resize. The frame retains the old margin until another observed event, even though an unfitted container updates immediately.",
+   "size": "function",
+   "cause": "the resolved carrier is cached without observing interaction state changes",
+   "confidence": "sure",
+   "firstOccasion": 79,
+   "sightings": [
+    79
+   ],
+   "sources": {
+    "codex": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D358",
+   "claim": "A pane whose own click handler hides it is then raised by the wrapper's click-to-raise",
+   "where": "src/react/affordance-hit.ts:137 (clickRaiseHandler)",
+   "severity": "low",
+   "scenario": "In a CSS-flow Container with raise: 'click', click a pane's own button that calls store.hideNode(id). When the same event bubbles to the pane wrapper, its node still belongs to the parent, so the wrapper raises the already-hidden pane and changes its rank. Showing it again unexpectedly puts it above its siblings even though its last action was to hide.",
+   "size": "line",
+   "cause": "the wrapper checks live membership without checking live visibility",
+   "confidence": "sure",
+   "firstOccasion": 79,
+   "sightings": [
+    79
+   ],
+   "sources": {
+    "codex": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D359",
+   "claim": "A fitted frame's ch-unit margins resolve against the surrounding font instead of the container's own",
+   "where": "src/react/container-layout/scoped-styles.ts:50 (useScopedStyles)",
+   "severity": "low",
+   "scenario": "Give a fitted Container style={{ fontFamily: 'monospace', fontSize: 24, marginLeft: '4ch' }} in a 16px proportional-font parent. The margin moves to the frame as 4ch, where its width is based on the parent's zero glyph. The margin should be four zero glyphs of the 24px monospace font declared on the container.",
+   "size": "function",
+   "cause": "only em dimensions are resolved before moving styles across font scopes",
+   "confidence": "sure",
+   "firstOccasion": 79,
+   "sightings": [
+    79
+   ],
+   "sources": {
+    "codex": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D360",
+   "claim": "Zoom accepts a workspace that has no box to size the zoomed root into",
+   "where": "src/react/Workspace.tsx:224 (isLaidOut)",
+   "severity": "medium",
+   "scenario": "Render a Workspace with style={{ display: 'contents' }} inside a grid so its roots participate directly in that grid, then set zoom to a root ID. The footprint check accepts the boxless wrapper as laid out. Zoom takes the root out of grid flow and uses the wrapper's zero clientHeight. The workspace's documented pending-zoom behavior should keep the root in flow until the wrapper has a box.",
+   "size": "function",
+   "cause": "the footprint check only recognizes display none as preventing layout",
+   "confidence": "sure",
+   "firstOccasion": 79,
+   "sightings": [
+    79,
+    81
+   ],
+   "sources": {
+    "codex": [
+     79,
+     81
+    ]
+   }
+  },
+  {
+   "id": "D361",
+   "claim": "Resolving logical edges overwrites earlier declarations with empty values",
+   "where": "src/react/container-layout/logical.ts:69 (physicalEdges)",
+   "severity": "low",
+   "scenario": "A fitted Container renders with style `{ marginLeft: 16, marginInlineStart: '' }` in LTR. The empty logical longhand replaces the physical margin with undefined in the generated styles, although the browser would clear only the logical declaration and keep the 16px physical margin. The same input can allow an overflow-origin margin to replace the consumer's physical margin.",
+   "size": "line",
+   "cause": "empty declarations participate in edge precedence",
+   "confidence": "sure",
+   "recurs": "D325",
+   "firstOccasion": 80,
+   "sightings": [
+    80
+   ],
+   "sources": {
+    "codex": [
+     80
+    ]
+   }
+  },
+  {
+   "id": "D362",
+   "claim": "An animated overflow margin moves the origin before compensation kicks in",
+   "where": "src/react/container-layout/overflow.ts:143 (useOverflowExtent)",
+   "severity": "medium",
+   "scenario": "In a scrolled desktop using the shipped stylesheet, give the Container `transition: margin-left 200ms` and drag a window past the left edge. The generated margin starts moving the container and all its other windows to the right. Compensation waits until the computed, animated margin reaches the exact requested size, then scrolls by the full amount at once. The origin is supposed to stay fixed while the leading margin changes.",
+   "size": "function",
+   "cause": "an interpolated margin is treated as an authored override",
+   "confidence": "sure",
+   "firstOccasion": 80,
+   "sightings": [
+    80
+   ],
+   "sources": {
+    "codex": [
+     80
+    ]
+   }
+  },
+  {
+   "id": "D363",
+   "claim": "An authored margin equal to the overflow margin scrolls the container",
+   "where": "src/react/container-layout/overflow.ts:143 (useOverflowExtent)",
+   "severity": "medium",
+   "scenario": "A desktop in an external scroller has a class setting `margin-left: 16px` and a window extending 16px beyond the layout's left edge. With the baseline CSS installed, the class wins the margin cascade, but the computed 16px matches the generated 16px. The origin hook scrolls away the authored margin even though the layout added none. The authored margin should remain visible.",
+   "size": "function",
+   "cause": "matching computed values cannot identify the winning CSS declaration",
+   "confidence": "sure",
+   "firstOccasion": 81,
+   "sightings": [
+    81
+   ],
+   "sources": {
+    "codex": [
+     81
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "44f597c71a658c07742d29d2ca39f54e783f2db6",
+ "reviewAt": "570ed6e5d9f0f079b34141b886560195f74d6be6",
  "fixMoves": [
   {
    "run": 2,
@@ -8851,6 +9259,13 @@
    "after": 70,
    "from": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
    "to": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
+   "changed": true
+  },
+  {
+   "run": 577,
+   "after": 76,
+   "from": "44f597c71a658c07742d29d2ca39f54e783f2db6",
+   "to": "18f8086bdac700cac9294a614928a5da3393ff50",
    "changed": true
   }
  ],
@@ -9034,6 +9449,15 @@
    "from": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
    "to": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
    "changed": false
+  },
+  {
+   "id": "D327",
+   "run": null,
+   "verdict": "fixed",
+   "after": 76,
+   "from": "18f8086bdac700cac9294a614928a5da3393ff50",
+   "to": "18f8086bdac700cac9294a614928a5da3393ff50",
+   "changed": false
   }
  ],
  "drifts": [
@@ -9085,6 +9509,12 @@
    "from": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
    "to": "44f597c71a658c07742d29d2ca39f54e783f2db6",
    "kept": 0.988
+  },
+  {
+   "after": 76,
+   "from": "18f8086bdac700cac9294a614928a5da3393ff50",
+   "to": "570ed6e5d9f0f079b34141b886560195f74d6be6",
+   "kept": 0.996
   }
  ]
 }

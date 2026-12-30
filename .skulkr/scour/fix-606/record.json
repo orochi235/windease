@@ -1,0 +1,248 @@
+{
+ "run": 606,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+     "defects": [
+      {
+       "id": "D353",
+       "recurrent": false,
+       "files": [
+        "src/react/css-length.ts"
+       ]
+      },
+      {
+       "id": "D361",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/logical.ts"
+       ]
+      },
+      {
+       "id": "D350",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/logical.ts",
+        "src/react/container-layout/styles.ts"
+       ]
+      },
+      {
+       "id": "D359",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/scoped-styles.ts"
+       ]
+      },
+      {
+       "id": "D357",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/scoped-styles.ts"
+       ]
+      },
+      {
+       "id": "D354",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/scoped-styles.ts"
+       ]
+      },
+      {
+       "id": "D362",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D363",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D355",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D351",
+       "recurrent": false,
+       "files": [
+        "src/react/affordance-hit.ts"
+       ]
+      },
+      {
+       "id": "D358",
+       "recurrent": false,
+       "files": [
+        "src/react/affordance-hit.ts"
+       ]
+      },
+      {
+       "id": "D360",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D348",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D349",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D352",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx",
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D356",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D353",
+       "verdict": "fixed",
+       "line": "[D353] CSS comments in fitted margin shorthands (scour) — fixed 2e977306",
+       "sha": "2e977306"
+      },
+      {
+       "id": "D361",
+       "verdict": "fixed",
+       "line": "[D361] Empty logical edges overwrite physical declarations (scour) — fixed 2e977306",
+       "sha": "2e977306"
+      },
+      {
+       "id": "D350",
+       "verdict": "fixed",
+       "line": "[D350] Logical insets lose their authored CSS scope (scour) — fixed 2e977306",
+       "sha": "2e977306"
+      },
+      {
+       "id": "D359",
+       "verdict": "fixed",
+       "line": "[D359] Fitted margins use the frame’s font metrics (scour) — fixed 2e977306",
+       "sha": "2e977306"
+      },
+      {
+       "id": "D357",
+       "verdict": "fixed",
+       "line": "[D357] Fitted styles miss hover, focus, and active changes (scour) — fixed ee139e0a",
+       "sha": "ee139e0a"
+      },
+      {
+       "id": "D354",
+       "verdict": "fixed",
+       "line": "[D354] Applying a view drops the stylesheet transform (scour) — fixed d6f670f0",
+       "sha": "d6f670f0"
+      },
+      {
+       "id": "D362",
+       "verdict": "fixed",
+       "line": "[D362] Animated overflow margins move the scroll origin (scour) — fixed 396024b2. Updates with an active margin transition save and restore inline CSS and force a synchronous style read. Is that cost acceptable?",
+       "sha": "396024b2"
+      },
+      {
+       "id": "D363",
+       "verdict": "fixed",
+       "line": "[D363] Equal authored and generated margins trigger compensation (scour) — fixed 396024b2",
+       "sha": "396024b2"
+      },
+      {
+       "id": "D355",
+       "verdict": "fixed",
+       "line": "[D355] Overflow compensation misses manual page scrolling (scour) — fixed 3fe726d9",
+       "sha": "3fe726d9"
+      },
+      {
+       "id": "D351",
+       "verdict": "fixed",
+       "line": "[D351] A stale click raises a replacement pane (scour) — fixed 719e3931",
+       "sha": "719e3931"
+      },
+      {
+       "id": "D358",
+       "verdict": "fixed",
+       "line": "[D358] Click-to-raise raises a pane its click just hid (scour) — fixed 719e3931",
+       "sha": "719e3931"
+      },
+      {
+       "id": "D360",
+       "verdict": "fixed",
+       "line": "[D360] A boxless workspace accepts zoom (scour) — fixed 663fc4d2",
+       "sha": "663fc4d2"
+      },
+      {
+       "id": "D348",
+       "verdict": "fixed",
+       "line": "[D348] A stale workspace seam acts against a replaced neighbor (scour) — fixed 9b3237ec",
+       "sha": "9b3237ec"
+      },
+      {
+       "id": "D349",
+       "verdict": "fixed",
+       "line": "[D349] Canceling another pointer clears a click affordance press (scour) — fixed aec4b8bb",
+       "sha": "aec4b8bb"
+      },
+      {
+       "id": "D352",
+       "verdict": "fixed",
+       "line": "[D352] An old pane is measured under its replacement’s registration (scour) — fixed 2cfd8d9b",
+       "sha": "2cfd8d9b"
+      },
+      {
+       "id": "D356",
+       "verdict": "fixed",
+       "line": "[D356] Two workspace seam extents overwrite one CSS dimension (scour) — fixed 4f0e8f6e",
+       "sha": "4f0e8f6e"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour606-react.gesture-binding-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 205,
+       "total": 205
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5329523,
+     "minutes": 16.408033333333332
+    }
+   ]
+  }
+ ],
+ "commit": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+ "on": "main",
+ "started": "2026-12-30T15:21:17.665Z"
+}

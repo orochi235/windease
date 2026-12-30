@@ -3,6 +3,7 @@ import { type CSSProperties, useLayoutEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   desktopStrategy,
   type GeometrySource,
@@ -10,6 +11,7 @@ import {
   stripStrategy,
   type View,
 } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
 import { type ChromeMap, Container, Zone } from './index.js';
 import { Provider } from './Provider.js';
@@ -472,6 +474,30 @@ describe('container element bindings', () => {
     expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([caseIn.nextLeft, caseIn.nextTop]);
   });
 
+  it('uses the last manual page scroll when the range shrinks', () => {
+    const page = document.implementation.createHTMLDocument();
+    const scroller = page.documentElement;
+    const scrollTo = vi.fn();
+    let extent = 220;
+    Object.defineProperty(page, 'scrollingElement', { value: scroller });
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 100 },
+      scrollWidth: { get: () => extent },
+      scrollTo: { value: scrollTo },
+    });
+    scroller.scrollLeft = 120;
+    const { rerender } = renderHook(
+      (margin: number) => useOverflowOrigin(scroller, { marginLeft: margin }),
+      { initialProps: 50 },
+    );
+    scrollTo.mockClear();
+    scroller.scrollLeft = 70;
+    page.dispatchEvent(new Event('scroll'));
+    extent = 170;
+    rerender(20);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 40, top: 0, behavior: 'instant' });
+  });
+
   it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {
     const store = new Store();
     store.registerNode(
@@ -708,6 +734,51 @@ describe('changing container presentation', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('rebinds content measurement only once a replacement pane publishes', () => {
+    const store = new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } });
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    const register = (title: string) => {
+      store.registerNode(
+        createNode({
+          id,
+          parentId: ZONE,
+          kind: 'panel',
+          meta: { title },
+          hints: { sizing: { h: 'content' } },
+        }),
+      );
+      store.showNode(id);
+    };
+    register('old content');
+    store.flushNow();
+    const chrome: ChromeMap = { panel: ({ node }) => <span>{String(node.meta?.title)}</span> };
+    const tree = () => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Container parentId={ZONE} chrome={chrome} viewport={{ w: 400, h: 300 }} />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const measured: Array<string | null> = [];
+    vi.spyOn(ContainerHost.prototype, 'observeNatural').mockImplementation((_, el) => {
+      measured.push(el.textContent);
+      return () => {};
+    });
+    const { rerender, getByText } = render(tree());
+    expect(measured).toContain('old content');
+    measured.length = 0;
+    act(() => {
+      store.unregisterNode(id);
+      register('new content');
+    });
+    rerender(tree());
+    expect(getByText('old content')).toBeTruthy();
+    expect(measured).toEqual([]);
+    act(() => store.flushNow());
+    expect(measured).toContain('new content');
+  });
+
   it('keeps the view when fit lacks a designed viewport', () => {
     const store = new Store();
     store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
@@ -730,6 +801,37 @@ describe('changing container presentation', () => {
 });
 
 describe('<Container view>', () => {
+  it.each(['Container', 'Zone'])('composes a stylesheet transform on %s', (host) => {
+    const store = new Store();
+    if (host === 'Container') {
+      store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    }
+    const tree = (view: View, style?: CSSProperties) => {
+      const props = { view, className: 'authored-transform', ...(style ? { style } : {}) };
+      return (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={STRATEGIES}>
+            <style>{'.authored-transform { transform: rotate(10deg); }'}</style>
+            {host === 'Zone' ? (
+              <Zone id={ZONE} strategyId="strip" {...props} />
+            ) : (
+              <Container parentId={ZONE} {...props} />
+            )}
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+    };
+    const view = { x: 10, y: 4, scale: 0.5 };
+    const { container, rerender } = render(tree(view));
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+    expect(box.style.transform).toContain('rotate(10deg)');
+    rerender(tree(view, { transform: 'none' }));
+    expect(box.style.transform).toBe('translate(10px, 4px) scale(0.5)');
+    rerender(tree({ x: 0, y: 0, scale: 1 }));
+    expect(box.style.transform).toBe('');
+    expect(getComputedStyle(box).transform).toBe('rotate(10deg)');
+  });
+
   it('carries no transform at the identity', () => {
     const { box } = renderDesktop();
     expect(box.style.transform).toBe('');
@@ -1000,6 +1102,29 @@ describe('authored style on a fitted container', () => {
       }
     },
   );
+
+  it.each([
+    ['ltr', 'horizontal-tb', 'marginLeft', 'left'],
+    ['rtl', 'horizontal-tb', 'marginRight', 'right'],
+    ['ltr', 'vertical-rl', 'marginTop', 'top'],
+  ] as const)('resolves moved edges in %s %s', (direction, writingMode, marginSide, insetSide) => {
+    const { frame } = mountFitted({
+      direction,
+      writingMode,
+      position: 'absolute',
+      insetInlineStart: '12px',
+      margin: '8px /* vertical */ 16px',
+      marginInlineStart: 4,
+    } as CSSProperties);
+    expect(frame.style[insetSide]).toBe('12px');
+    expect(frame.style[marginSide]).toBe('4px');
+    expect(frame.style.marginBottom).toBe('8px');
+  });
+
+  it('keeps a physical margin when the logical declaration is empty', () => {
+    const { frame } = mountFitted({ marginLeft: 16, marginInlineStart: '' });
+    expect(frame.style.marginLeft).toBe('16px');
+  });
 
   it('keeps the frame positioned where the container is static, without its insets', () => {
     const { frame } = mountFitted({ position: 'static', left: 12 });

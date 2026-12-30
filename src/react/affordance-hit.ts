@@ -1,10 +1,11 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEvent, PointerEvent } from 'react';
 import { arrangementOf, raiseModeFor } from '../focus/arrangement.js';
 import type { Affordance, NodeId, Rect } from '../index.js';
 import { desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
 import { controlLayer, paintsWithOwner } from '../paint-rank.js';
 import type { Store } from '../store/index.js';
+import { type BoundPane, boundPane, paneIsLive, samePane } from './press-binding.js';
 
 export const AFFORDANCE_BASE: CSSProperties = {
   position: 'absolute',
@@ -133,17 +134,49 @@ export function buryArmed(on: boolean): Record<string, string> {
   return on ? { 'data-bury-armed': 'true' } : {};
 }
 
-/** Raise on click after the press has completed, keeping the pointer target stable. */
+const clickPresses = new WeakMap<Element, Map<number | undefined, BoundPane>>();
+
+function clearClickPress(event: PointerEvent<Element>): void {
+  clickPresses.get(event.currentTarget)?.delete(event.pointerId);
+}
+
+/** Raise the pane that drew the wrapper and, for pointer clicks, received the press. */
 export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id: NodeId) {
   if (parentId === undefined) return undefined;
-  return () => {
-    const child = store.truth.getNode(id);
-    if (
-      child?.membership?.parentId === parentId &&
-      raiseModeFor(store.truth, store.truth.getNode(parentId), undefined, child) === 'click' &&
-      !store.truth.isLocked(parentId, 'arrange')
-    ) {
-      store.raise(id);
-    }
+  const pane = boundPane(store.published, id);
+  return {
+    onPointerDownCapture(event: PointerEvent<Element>) {
+      if (event.button !== 0) return;
+      const el = event.currentTarget;
+      let presses = clickPresses.get(el);
+      if (!presses) {
+        presses = new Map();
+        clickPresses.set(el, presses);
+      }
+      presses.set(event.pointerId, pane);
+    },
+    onPointerCancelCapture: clearClickPress,
+    onClick(event: MouseEvent<Element>) {
+      if (event.detail > 0) {
+        const presses = clickPresses.get(event.currentTarget);
+        const pointer =
+          (event.nativeEvent as Partial<globalThis.PointerEvent>).pointerId ??
+          presses?.keys().next().value;
+        const pressed = presses?.get(pointer);
+        presses?.delete(pointer);
+        if (pressed && !samePane(pressed, pane)) return;
+      }
+      const live = store.truth;
+      const child = live.getNode(id);
+      if (
+        pane.state === 'visible' &&
+        pane.parentId === parentId &&
+        paneIsLive(pane, live) &&
+        raiseModeFor(live, live.getNode(parentId), undefined, child) === 'click' &&
+        !live.isLocked(parentId, 'arrange')
+      ) {
+        store.raise(id);
+      }
+    },
   };
 }

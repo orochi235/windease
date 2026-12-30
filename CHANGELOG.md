@@ -45,6 +45,27 @@ section below.
 - Avoid replaying a drag shadow attachment twice to observers added during notification.
 
 - Keep modal drop targets reachable outside their linked scroller.
+- Keep the scroll origin steady when generated overflow margins change, and preserve authored margins even when their sizes match.
+
+- Keep both stored workspace seam extents when a skewed or turned root is resized.
+
+- Keep logical insets, commented shorthands, and box-relative font lengths intact in fitted layouts, and ignore cleared edge declarations.
+
+- Update stylesheet-driven layout values when hover, focus or active state changes.
+
+- Preserve class transforms when panning or zooming a Container or Zone.
+
+- Ignore click-to-raise after the clicked pane is hidden or replaced.
+
+- Keep overflow compensation in sync with manual page scrolling.
+
+- Keep a click affordance armed when an unrelated pointer is canceled.
+
+- Keep content measurements bound to the displayed pane until its replacement publishes.
+
+- Defer workspace zoom while the workspace uses display: contents.
+
+- Refuse workspace seam actions drawn against a root whose replacement has yet to publish.
 
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
 
