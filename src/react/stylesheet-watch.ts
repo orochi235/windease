@@ -118,6 +118,7 @@ export function watchStyleInputs(
   report: (topologyChanged: boolean) => void,
   accepts: (record: MutationRecord) => boolean = () => true,
   stateEvents: readonly string[] = [],
+  deferState = false,
 ): StylesheetWatch & { settled(): void } {
   const view = doc.defaultView;
   const options = {
@@ -179,14 +180,16 @@ export function watchStyleInputs(
   };
   // Default actions and the browser's interaction state settle after dispatch.
   let frame: number | undefined;
-  const onState = () => {
-    if (frame !== undefined) return;
-    frame = view?.requestAnimationFrame(() => {
-      frame = undefined;
-      hearPending(false);
-    });
-    if (frame === undefined) hearPending(false);
-  };
+  const onState = deferState
+    ? () => {
+        if (frame !== undefined) return;
+        frame = view?.requestAnimationFrame(() => {
+          frame = undefined;
+          hearPending(false);
+        });
+        if (frame === undefined) hearPending(false);
+      }
+    : onEffect;
   const watched = new Set<Document | ShadowRoot>();
   const listen = (tree: Document | ShadowRoot) => {
     watched.add(tree);
@@ -275,6 +278,7 @@ export function watchComputedStyle(
       );
     },
     [...STYLE_INTERACTION_EVENTS, ...STYLE_PRESS_EVENTS],
+    true,
   );
   sync();
   return watch;
