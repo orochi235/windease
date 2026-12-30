@@ -137,13 +137,26 @@ export function useOverflowExtent(
         const hasLeft = left !== undefined;
         const hasTop = top !== undefined;
         const checkStyle = checkFallback || hasLeft !== hadLeft || hasTop !== hadTop;
-        hadLeft = hasLeft;
-        hadTop = hasTop;
+        if (!checkStyle && !transitions) {
+          if (cascade) {
+            setLeadingMargin(el, 'left', left);
+            setLeadingMargin(el, 'top', top);
+          }
+          return;
+        }
+        let hold = transitions;
         if (checkStyle) {
           const css = computed();
           transitions = marginTransitions(css, hasLeft, hasTop);
+          // A generated side also moves when it goes away.
+          hold =
+            (hadLeft && !hasLeft) || (hadTop && !hasTop)
+              ? marginTransitions(css, hadLeft || hasLeft, hadTop || hasTop)
+              : transitions;
           el.style.setProperty('--windease-overflow-token', token);
         }
+        hadLeft = hasLeft;
+        hadTop = hasTop;
         const update = () => {
           if (cascade || checkStyle) {
             setLeadingMargin(el, 'left', left);
@@ -174,8 +187,8 @@ export function useOverflowExtent(
               : next,
           );
         };
-        if (transitions) {
-          holdTransitions(el, transitions, computed, update);
+        if (hold) {
+          holdTransitions(el, hold, computed, update);
         } else {
           update();
         }
@@ -198,9 +211,11 @@ export function useOverflowExtent(
     [token],
   );
   useElementBinding(ref, leading ? observe : null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A change in cascade ownership can also write the inline fallback.
   useLayoutEffect(() => {
     if (leading) refresh.current?.(false, left, top);
   }, [left, top, leading, margin.cascade, margin.left, margin.top]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: React owns these inline transition declarations.
   useLayoutEffect(() => {
     refresh.current?.(true);
   }, [
@@ -242,7 +257,7 @@ function generatedMarginWins(
 ): boolean {
   if (generated === undefined) return false;
   const margin = side === 'left' ? 'marginLeft' : 'marginTop';
-  const probe = Math.round(Number.parseFloat(current ?? '') || 0) + 2;
+  const probe = current === '0px' ? 1 : 0;
   setLeadingMargin(el, side, probe);
   const follows = Number.parseFloat(computed()?.[margin] ?? '') === probe;
   setLeadingMargin(el, side, generated);
