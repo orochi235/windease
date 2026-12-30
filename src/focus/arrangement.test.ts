@@ -379,3 +379,16 @@ it('raises nested desktop shades among their own peers', () => {
   expect(get('first').membership?.placement.rank).toBe(1);
   host.destroy();
 });
+
+it('opens a flowed tab in the view that admits it', () => {
+  const pager = pageStrategy(stackStrategy);
+  const { store, host } = hosted(pager, { mode: 'flowed' }, { first: {}, second: {} });
+  const filtered = new ContainerHost(store, ROOT, new Map([['mine', pager as LayoutStrategy]]), {
+    includeChild: (child) => child.id === id('first'),
+  });
+  filtered.setViewport({ w: 600, h: 400 });
+  store.setActiveChild(ROOT, id('second'));
+  expect(host.layout().placements.has(id('second'))).toBe(true);
+  filtered.destroy();
+  host.destroy();
+});

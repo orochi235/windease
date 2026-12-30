@@ -28,6 +28,7 @@ import {
   type AttachedHost,
   containerStrategy,
   drawnContainerState,
+  focusHosts,
   focusLayoutInputs,
   layoutAdmissions,
   strategyNamed,
@@ -388,7 +389,23 @@ export function arrangementOf(
     /** Select the page containing the tab, preserving each wrapper's state. */
     pageStateFor(child: Node): unknown {
       if (!paged) return stored;
-      const { items } = layoutRow(view, node.id, layout ?? UNHOSTED);
+      let pageLayout = layout;
+      if (
+        flowed &&
+        host === undefined &&
+        (!layout?.viewport || layout.includeChild?.(child) === false)
+      ) {
+        for (const candidate of focusHosts(view.store, node.id)) {
+          if (candidate === layout?.host || candidate.includeChild?.(child) === false) continue;
+          const inputs = focusLayoutInputs(view.store, node, undefined, candidate);
+          if (inputs.viewport && inputs.strategy === outerStrategy) {
+            pageLayout = inputs;
+            break;
+          }
+        }
+      }
+      const items =
+        flowed && pageLayout?.viewport ? layoutRow(view, node.id, pageLayout).items : [];
       const select = (
         strategy: object | undefined,
         options: Record<string, unknown>,
@@ -418,15 +435,18 @@ export function arrangementOf(
             nextItems = candidates.filter((item) => assignedPage(item) === page);
           } else if (size && candidates.some((item) => item.id === child.id)) {
             const inner = layer.strategy as LayoutStrategy;
-            const seed = initialPageState(inner, candidates, options);
             const { pages } = paginate(
               inner,
               candidates,
               size,
-              { page: 0, inner: 'inner' in bag ? bag.inner : seed.inner },
+              {
+                page: 0,
+                inner:
+                  'inner' in bag ? bag.inner : initialPageState(inner, candidates, options).inner,
+              },
               options,
               undefined,
-              layout?.pointer,
+              pageLayout?.pointer,
             );
             const index = pages.findIndex((items) => items.some((item) => item.id === child.id));
             if (index >= 0) {
@@ -444,16 +464,28 @@ export function arrangementOf(
           ...(inner !== undefined ? { inner } : {}),
         };
       };
-      const next = select(outerStrategy, outer, drawnState, items, layout?.viewport ?? undefined);
+      const next = select(
+        outerStrategy,
+        outer,
+        drawnState,
+        items,
+        pageLayout?.viewport ?? undefined,
+      );
       if (next === drawnState) return stored;
       const initialize = (outerStrategy as Partial<LayoutStrategyHooks> | undefined)?.initialState;
       if (drawnState !== undefined || !initialize) return next;
       return select(
         outerStrategy,
         outer,
-        initialize.call(outerStrategy, items, outer),
+        initialize.call(
+          outerStrategy,
+          flowed && pageLayout?.viewport
+            ? items
+            : layoutRow(view, node.id, pageLayout ?? UNHOSTED).items,
+          outer,
+        ),
         items,
-        layout?.viewport ?? undefined,
+        pageLayout?.viewport ?? undefined,
       );
     },
     writesActiveId(patch: unknown): boolean {
