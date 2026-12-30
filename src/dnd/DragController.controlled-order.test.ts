@@ -285,6 +285,27 @@ describe('controlled child order', () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
+  it('publishes a controlled preview when only the pane hints change', () => {
+    const s = buildStore();
+    const engine = new DragEngine(s);
+    const notify = vi.fn();
+    engine.subscribe(notify);
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    const moved = asNodeId('b');
+    const owner = (minW: number) =>
+      storeOrderCommit(() => {
+        s.moveNode(moved, Z2);
+        s.setHints(moved, { preferredSize: { w: minW, h: 50 } });
+      });
+    engine.registerOrderControl(Z2, owner(10));
+    engine.tryBegin(moved);
+    engine.updateHoverByPoint(50, 50);
+    notify.mockClear();
+    engine.registerOrderControl(Z2, owner(20));
+    engine.sampleFrame();
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
   it('keeps a commit that is not declared out of the hover trial', () => {
     const s = buildStore();
     const engine = new DragEngine(s);

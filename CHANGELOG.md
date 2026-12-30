@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh stationary drop previews when a controlled owner changes pane hints or other layout inputs.
+
 - Refuse an arrival during hover if its landing hook removes or replaces the dragged pane.
 
 - Keep the active stack tab during a host-controlled insert preview.

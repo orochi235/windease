@@ -908,8 +908,13 @@ function samePreview(a: PreviewOutcome | undefined, b: PreviewOutcome | undefine
       before.membership?.parentId === after.membership?.parentId &&
       sameConfig(before.membership?.placement, after.membership?.placement) &&
       a.reader.stateOf(before.lifecycle) === b.reader.stateOf(after.lifecycle) &&
-      sameConfig(before.container?.childOrder, after.container?.childOrder) &&
-      sameConfig(before.container?.state, after.container?.state)
+      before.kind === after.kind &&
+      before.order === after.order &&
+      sameConfig(before.hints, after.hints) &&
+      sameConfig(before.meta, after.meta) &&
+      sameConfig(before.activity, after.activity) &&
+      sameConfig(before.lock, after.lock) &&
+      sameConfig(before.container, after.container)
     );
   };
   for (const id of a.touched) if (!matches(id)) return false;
