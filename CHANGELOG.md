@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep seam selection linear beside long, unwrapped flex rows.
+
 - Keep the insertion seam before a zero-height grid row when hovering in its preceding gutter.
 
 - Keep portaled drop targets under the pointer when a preview moves their logical slots.

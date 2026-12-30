@@ -110,7 +110,8 @@ export function seamInLines(
     }
     for (const pane of panes) {
       // A pane spanning two lines shares each with the panes beside it, but does not join them.
-      if (!under.includes(pane) && !under.every((other) => overlaps(pane, other))) continue;
+      if (!oneLine && !under.includes(pane) && !under.every((other) => overlaps(pane, other)))
+        continue;
       const closer = near
         ? away(near, axis) - away(pane, axis) || away(near, across) - away(pane, across)
         : 0;
