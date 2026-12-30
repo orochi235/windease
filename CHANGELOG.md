@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep newly mounted explicit children with a rekeyed Zone when its previous instance rehomes children.
+
 - Route provisional reveal focus to the owning workspace, including workspaces inside another store’s focus binding.
 
 - End a pending keyboard focus handoff when its reveal handle unmounts during show.
