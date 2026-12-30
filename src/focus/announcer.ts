@@ -4,7 +4,7 @@ import { ENTERABLE, firstRefused } from '../showing.js';
 import { watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
   beforeStrategyChange,
-  departedNameOf,
+  departureOf,
   focusBeforeReorder,
   moveOriginOf,
   placementBefore,
@@ -186,9 +186,29 @@ export function bindAnnouncer(
     moved.delete(id);
     undrawn.arrivals.delete(id);
   });
+  let spokenDepartures: Set<object> | undefined;
   const offSuccessor = store.events.on('focus.successor', (event) => {
     const { from, to, reason, refused } = event;
-    const name = departedNameOf(event) ?? accessibleName(store.truth, from);
+    const departure = departureOf(event);
+    if (!departure) return;
+    const identity = machineIdentity(departure.lifecycle);
+    if (spokenDepartures?.has(identity)) return;
+    const live = store.truth.getNode(from);
+    if (
+      live &&
+      machineIdentity(live.lifecycle) === identity &&
+      live.lifecycle.state !== 'destroyed'
+    ) {
+      if (
+        reason === 'destroyed' ||
+        !store.truth
+          .getAncestors(from)
+          .some(({ lifecycle }) => lifecycle.state === 'hidden' || lifecycle.state === 'destroyed')
+      )
+        return;
+    }
+    spokenDepartures?.add(identity);
+    const name = departure.name;
     const what = `${name} ${DEPARTURE[reason]}`;
     // `to` is what the close itself found. Its operation may have focused another pane since.
     const emptied = to === null && !refused && store.truth.focusedId === null;
@@ -343,6 +363,7 @@ export function bindAnnouncer(
   };
   const offReorderBegin = store.events.on('transaction.begin', () => {
     reorders = new Map();
+    spokenDepartures = new Set();
     transactionChanges = arrangementChanges();
   });
   const offReorderEnd = store.events.on('transaction.end', () => {
@@ -350,6 +371,7 @@ export function bindAnnouncer(
     const changes = transactionChanges;
     transactionChanges = undefined;
     reorders = undefined;
+    spokenDepartures = undefined;
     if (ready) for (const event of ready.values()) guarded(() => announceReorder(event, changes));
   });
   const offReordered = store.events.on('node.reordered', (event) => {

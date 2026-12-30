@@ -294,20 +294,20 @@ export function moveOriginOf(event: Moved): MoveOrigin | undefined {
 }
 
 type Succession = StoreEvents['focus.successor'];
-const departedNames = new WeakMap<Succession, string>();
+const departures = new WeakMap<Succession, { name: string; lifecycle: Node['lifecycle'] }>();
 
 /** Report a succession with the name the departing pane had before it lost focus. */
 export function emitSuccessor(
   events: TypedEmitter<StoreEvents>,
   event: Succession,
-  departedName: string,
+  departure: NonNullable<ReturnType<typeof departureOf>>,
 ): void {
-  departedNames.set(event, departedName);
+  departures.set(event, departure);
   events.emit('focus.successor', event);
 }
 
-export function departedNameOf(event: Succession): string | undefined {
-  return departedNames.get(event);
+export function departureOf(event: Succession) {
+  return departures.get(event);
 }
 
 /** @internal Let a copy of an event answer for its context as the event itself does. */
@@ -321,7 +321,7 @@ export function carryEventContext(
     removalParents,
     placementsBefore,
     moveOrigins,
-    departedNames,
+    departures,
   ];
   for (const context of contexts) {
     if (context.has(from)) context.set(to, copy(context.get(from)));

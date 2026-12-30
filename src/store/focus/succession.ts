@@ -76,6 +76,7 @@ function succeedFocus(
   const builtIn = () => chooseSuccessorForDeparture(store.truth, departure, accepts);
   const candidate = chosen === undefined ? builtIn() : chosen;
   // A successor can raise itself and change the old pane's ordinal name.
+  const departed = c.nodes.get(from);
   const departedName = accessibleName(store.truth, from);
   store.blurAll();
   if (c.focusedId === null && chosen !== null) {
@@ -84,11 +85,12 @@ function succeedFocus(
   }
   const to = c.focusedId;
   const refused = chosen === null && to === null;
-  emitSuccessor(
-    store.events,
-    { from, to, reason, ...(refused ? { refused: true } : {}) },
-    departedName,
-  );
+  if (departed)
+    emitSuccessor(
+      store.events,
+      { from, to, reason, ...(refused ? { refused: true } : {}) },
+      { name: departedName, lifecycle: departed.lifecycle },
+    );
   trace('store', `focus successor: ${from} → ${to ?? 'none'} (${reason})`);
 }
 
