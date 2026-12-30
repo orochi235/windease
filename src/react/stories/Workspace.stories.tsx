@@ -326,6 +326,75 @@ export const StackedSidebarsWithMargins: Story = () => {
   );
 };
 
+const AFTER_STACK: WorkspaceSeam[] = [SIDE, DOCK].map((after) => ({
+  before: MAIN,
+  after,
+  axis: 'x',
+  sizes: 'after',
+  overshoot: 'hide',
+}));
+
+export const StackedResizeSeams: Story = () => {
+  const [room, setRoom] = useState(false);
+  const store = useMemo(() => {
+    const store = new Store();
+    const hints: [NodeId, NodeHints][] = [
+      [MAIN, { minSize: { w: 300, h: 0 } }],
+      [SIDE, { size: { w: 100 }, maxSize: { w: 160, h: 0 } }],
+      [DOCK, { minSize: { w: 200, h: 0 }, maxSize: { w: 200, h: 0 } }],
+    ];
+    for (const [id, hint] of hints) {
+      store.registerNode(createNode({ id, kind: 'zone', hints: hint }));
+      store.showNode(id);
+    }
+    store.setLock(MAIN, { hide: true });
+    return store;
+  }, []);
+  return (
+    <Provider store={store}>
+      <DragProvider>
+        <button
+          type="button"
+          onClick={() => {
+            store.setHints(SIDE, { maxSize: { w: 240, h: 0 } });
+            setRoom(true);
+          }}
+        >
+          Allow the upper sidebar to overtake the lower one
+        </button>
+        <Workspace
+          className="ws-shell"
+          seams={AFTER_STACK}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(300px, 1fr) max-content',
+            gridTemplateRows: '80px 80px',
+            columnGap: 8,
+            width: room ? 548 : 508,
+            height: 'auto',
+          }}
+        >
+          <WorkspaceRoot id={MAIN} className="ws-panel" style={{ gridArea: '1 / 1 / span 2' }}>
+            Editor
+          </WorkspaceRoot>
+          <WorkspaceRoot
+            id={SIDE}
+            className="ws-panel"
+            style={{ gridArea: '1 / 2', justifySelf: 'end', width: 100 }}
+          >
+            Upper sidebar
+          </WorkspaceRoot>
+          <WorkspaceRoot id={DOCK} className="ws-panel" style={{ gridArea: '2 / 2', width: 200 }}>
+            Fixed-width lower sidebar
+          </WorkspaceRoot>
+        </Workspace>
+        <Readout id={SIDE} label="Upper sidebar saved size" />
+        <Readout id={DOCK} label="Lower sidebar saved size" />
+      </DragProvider>
+    </Provider>
+  );
+};
+
 /**
  * Two sidebars stacked beside one main area. Hide both and the main area's edge
  * is split between their handles, so each can be dragged back by itself.
