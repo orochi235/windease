@@ -172,7 +172,7 @@ export function peerIdentities(
 }
 
 interface ReorderContext {
-  peers?: ReadonlyMap<NodeId, object>;
+  peers?: ReadonlyMap<NodeId, object> | undefined;
   previousOrder: readonly NodeId[];
   focusedBefore: Node | null;
   raised?: boolean;
@@ -254,7 +254,7 @@ export function placementBefore(
 type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
-  peers?: ReadonlyMap<NodeId, object>;
+  peers?: ReadonlyMap<NodeId, object> | undefined;
   parent: Node;
   order: readonly NodeId[];
   containedFocus: boolean;

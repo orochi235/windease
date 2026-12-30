@@ -1882,3 +1882,58 @@ it.each([false, true])(
     expect(adapter.spoken).toEqual([]);
   },
 );
+
+it('keeps explicit exclusions when another headless host cannot answer', async () => {
+  const store = row('source', ['editor']);
+  row('target', ['a', 'notes'], store);
+  store.setStrategy(id('target'), 'custom');
+  const unknown = new ContainerHost(
+    store,
+    id('target'),
+    new Map([
+      [
+        'custom',
+        {
+          ...stripStrategy,
+          arranges: undefined,
+          shownChildren: undefined,
+        } as never,
+      ],
+    ]),
+    { includeChild: (node) => node.id === id('a') },
+  );
+  const stack = new ContainerHost(
+    store,
+    id('target'),
+    new Map([['custom', stackStrategy as never]]),
+    {
+      includeChild: (node) => node.id !== id('a'),
+    },
+  );
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.moveNode(id('editor'), id('target'), 1);
+  store.setActiveChild(id('target'), id('editor'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([expect.stringContaining('position 2 of 2')]);
+  stack.destroy();
+  unknown.destroy();
+});
+
+it('keeps a move silent when geometry withholds an unresolved destination', async () => {
+  const store = row('source', ['editor']);
+  row('target', ['dock'], store);
+  store.setStrategy(id('target'), 'custom');
+  store.ensureContainer(id('dock'), 'strip', { fill: true });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => (node === id('dock') ? null : BOX),
+    isPlaced: (node) => node !== id('dock'),
+    isCurrent: (node) => node !== id('dock'),
+  });
+  store.moveNode(id('editor'), id('dock'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([]);
+});
