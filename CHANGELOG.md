@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve the order of authored logical and physical margins and dimensions across zoom.
+
 - Refresh computed layout styles when descendant attributes or user-driven form state change.
 
 - Honor desktop raise-on-interaction when moving or resizing a window by keyboard.

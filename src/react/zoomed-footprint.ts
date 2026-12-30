@@ -39,6 +39,7 @@ class StyleOverlay {
     property: string;
     value: string;
     under: { property: string; value: string; priority: string };
+    followers: string[];
   }[] = [];
 
   constructor(private readonly style: CSSStyleDeclaration) {}
@@ -56,8 +57,27 @@ class StyleOverlay {
       value: style.getPropertyValue(under),
       priority: style.getPropertyPriority(under),
     };
+    const group = /^(width|height|inline-size|block-size)$/.test(property)
+      ? /^(width|height|inline-size|block-size)$/
+      : property.startsWith('margin-')
+        ? /^margin(?:-|$)/
+        : null;
+    const followers: string[] = [];
+    if (group && prior.value) {
+      let follows = false;
+      for (let index = 0; index < style.length; index++) {
+        const name = style.item(index);
+        if (follows && group.test(name)) followers.push(name);
+        if (name === under) follows = true;
+      }
+    }
     style.setProperty(property, value, 'important');
-    this.written.push({ property, value: style.getPropertyValue(property), under: prior });
+    this.written.push({
+      property,
+      value: style.getPropertyValue(property),
+      under: prior,
+      followers,
+    });
   }
 
   intact(): boolean {
@@ -71,7 +91,7 @@ class StyleOverlay {
   strip(): void {
     const { style } = this;
     for (let entry = this.written.pop(); entry; entry = this.written.pop()) {
-      const { property, value, under } = entry;
+      const { property, value, under, followers } = entry;
       if (style.getPropertyPriority(property) !== 'important') continue;
       if (style.getPropertyValue(property) !== value) continue;
       style.removeProperty(property);
@@ -98,6 +118,13 @@ class StyleOverlay {
         style.setProperty(under.property, under.value, under.priority);
         for (const entry of preserved)
           style.setProperty(entry.property, entry.value, entry.priority);
+      }
+      for (const name of followers) {
+        const value = style.getPropertyValue(name);
+        if (!value) continue;
+        const priority = style.getPropertyPriority(name);
+        style.removeProperty(name);
+        style.setProperty(name, value, priority);
       }
     }
   }
