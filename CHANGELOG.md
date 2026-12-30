@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Give segmented dividers a tab stop on an exposed segment when possible.
+
 - Hide a fitted container’s frame when a stylesheet hides its box.
 
 - Acknowledge workspace resize dispatches after the enclosing transaction commits.

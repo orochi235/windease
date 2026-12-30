@@ -467,12 +467,23 @@ export function AffordanceLayer({
     return covers.map(({ rect }) => rect);
   };
   /** Each handle where it is drawn, and what is left of it past the frozen panes. */
-  const drawn = ordered.map((aff) => {
+  const keyboardGroups = new Map<string, { index: number; exposed: boolean }>();
+  const drawn = ordered.map((aff, index) => {
     const across = seamAxis(aff);
     const rect = shownAt(aff.rect, aff.sticky);
     const bands = across ? frozenOver(aff, across) : [];
     const shown = across ? clipUnderBands(rect, across, bands, aff.sticky, visible) : rect;
-    return { across, rect, bands, shown, depth: affordancePaintDepth(aff) };
+    const id = unscopedAffordanceId(aff.id);
+    const group =
+      aff.keyboardGroup === undefined
+        ? undefined
+        : aff.id.slice(0, aff.id.length - id.length) + aff.keyboardGroup;
+    if (tabStop && group !== undefined) {
+      const holder = keyboardGroups.get(group);
+      const exposed = shown.w > 0 && shown.h > 0;
+      if (!holder || (!holder.exposed && exposed)) keyboardGroups.set(group, { index, exposed });
+    }
+    return { across, rect, bands, shown, depth: affordancePaintDepth(aff), id, group };
   });
   // The seams and reveals that can hide a reveal, by what of them is still drawn.
   const seams: { x: Cover[]; y: Cover[] } = { x: [], y: [] };
@@ -482,11 +493,10 @@ export function AffordanceLayer({
     if (!across || aff.reveal || !aff.kind.startsWith('resize-')) continue;
     if (shown.w > 0 && shown.h > 0) seams[across].push({ rect: shown, depth });
   }
-  const keyboardGroups = new Set<string>();
   return (
     <>
       {ordered.map((placed, index) => {
-        const { across, rect, bands, shown, depth } = drawn[index]!;
+        const { across, rect, bands, shown, depth, id, group } = drawn[index]!;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
         const binding = bindings.get(placed)!;
@@ -566,13 +576,8 @@ export function AffordanceLayer({
               covers.reduce((r, band) => clipFrozenHit(r, shown, across, band), hit);
           }
         }
-        const id = unscopedAffordanceId(aff.id);
-        const group =
-          aff.keyboardGroup === undefined
-            ? undefined
-            : aff.id.slice(0, aff.id.length - id.length) + aff.keyboardGroup;
-        const canTab = tabStop && (group === undefined || !keyboardGroups.has(group));
-        if (group !== undefined) keyboardGroups.add(group);
+        const canTab =
+          tabStop && (group === undefined || keyboardGroups.get(group)?.index === index);
         if (id.startsWith(DESKTOP_RESIZE_PREFIX)) {
           const rest = id.slice(DESKTOP_RESIZE_PREFIX.length);
           const colon = rest.indexOf(':');
