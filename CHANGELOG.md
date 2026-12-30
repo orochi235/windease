@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Exclude panes hidden during promotion from drop policy items and counts.
+
 - Check drag source visibility in linear time for deeply nested panes.
 
 - Release the initiating view when a source measurement lookup fails.

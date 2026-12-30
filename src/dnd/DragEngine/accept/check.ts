@@ -88,7 +88,7 @@ function countRow(
 function promotedChild(store: Store, parentId: NodeId, { promoted }: Pick<DropSite, 'promoted'>) {
   if (promoted?.parent === parentId && promoted.admission) {
     const child = store.truth.getNode(promoted.id);
-    if (child?.membership)
+    if (child?.membership && store.truth.stateOf(child.lifecycle) === 'visible')
       return { child, membership: child.membership, admission: promoted.admission };
   }
 }
