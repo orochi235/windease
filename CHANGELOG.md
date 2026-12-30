@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Recalculate a zoomed container’s footprint when a sibling changes its margins or positioning.
+
 - Hide workspace seam controls whose roots are hidden by CSS visibility.
 
 - Allow a fixed-width pane to hide when its strategy explicitly permits overshoot.

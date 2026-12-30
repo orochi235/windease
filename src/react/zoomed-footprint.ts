@@ -121,6 +121,8 @@ class Footprint {
   private readonly sizes: ResizeObserver | undefined;
   private readonly styles: ReturnType<typeof watchComputedStyle>;
   private readonly children: MutationObserver | undefined;
+  private readonly siblingStyles: MutationObserver | undefined;
+  private readonly siblingFootprints = new Map<Element, string>();
   private parent: Element | null = null;
   private item = false;
   private topologyDirty = true;
@@ -142,6 +144,17 @@ class Footprint {
     this.transitions = new StyleOverlay(el.style);
     this.sizes = win.ResizeObserver && new win.ResizeObserver(this.remeasure);
     this.children = win.MutationObserver && new win.MutationObserver(this.layoutChanged);
+    this.siblingStyles =
+      win.MutationObserver &&
+      new win.MutationObserver((records) => {
+        for (const { target } of records) {
+          const sibling = target as Element;
+          if (this.siblingFootprints.get(sibling) !== this.siblingFootprint(sibling)) {
+            this.remeasure();
+            break;
+          }
+        }
+      });
     this.styles = watchComputedStyle(el, () => {
       this.transitionsDirty = true;
       this.topologyDirty = true;
@@ -268,6 +281,9 @@ class Footprint {
     } else if (this.heldTransitions) {
       this.restoreTransitions();
     }
+    for (const sibling of this.siblingFootprints.keys())
+      this.siblingFootprints.set(sibling, this.siblingFootprint(sibling));
+    this.siblingStyles?.takeRecords();
     this.settled = this.key();
     // Everything these would report has just been read.
     this.styles.settled();
@@ -312,12 +328,19 @@ class Footprint {
     this.heldTransitions = true;
   }
 
+  private siblingFootprint(sibling: Element): string {
+    const { marginTop, marginRight, marginBottom, marginLeft, position } = this.css(sibling);
+    return `${marginTop}|${marginRight}|${marginBottom}|${marginLeft}|${position}`;
+  }
+
   private watch(parent: Element | null, item: boolean): void {
     if (parent === this.parent && item === this.item && !this.topologyDirty) return;
     this.parent = parent;
     this.item = item;
     this.topologyDirty = false;
     this.children?.disconnect();
+    this.siblingStyles?.disconnect();
+    this.siblingFootprints.clear();
     const boxes = new Set<Element>().add(this.el);
     const slots = new Set<Element>();
     const childrenOf = (element: Element) => {
@@ -352,6 +375,10 @@ class Footprint {
       this.observedBoxes.delete(box);
     }
     for (const box of boxes) {
+      if (box !== this.el && box !== parent && box !== this.frame && this.siblingStyles) {
+        this.siblingStyles.observe(box, { attributeFilter: ['style'] });
+        this.siblingFootprints.set(box, '');
+      }
       if (this.observedBoxes.has(box)) continue;
       this.sizes?.observe(box, { box: 'border-box' });
       this.observedBoxes.add(box);
@@ -361,6 +388,8 @@ class Footprint {
   release(): void {
     this.sizes?.disconnect();
     this.styles.stop();
+    this.siblingStyles?.disconnect();
+    this.siblingFootprints.clear();
     this.children?.disconnect();
     for (const slot of this.observedSlots)
       slot.removeEventListener('slotchange', this.layoutChanged);

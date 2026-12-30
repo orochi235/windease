@@ -242,7 +242,8 @@ export function watchStyleInputs(
  * of `el`. Like watchStylesheets, this cannot observe CSSOM changes. For
  * elements off the ancestor line, watch inline style attribute presence, but
  * skip value edits and changes inside `el`. The reader's ResizeObserver
- * handles their effects on box sizes.
+ * handles their effects on box sizes. Readers that depend on sibling margins
+ * must observe those separately.
  * `ownStyle: false` also leaves out the inline style of `el` itself.
  */
 export function watchComputedStyle(
