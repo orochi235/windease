@@ -4,6 +4,7 @@ import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { askPolicy } from '../store/transaction.js';
+import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { raiseModeFor } from './arrangement.js';
 import {
@@ -171,17 +172,25 @@ function builtinResolve(
             registry: inputs.registry,
           });
           // A strategy has no say over a move from a pane it does not arrange.
+          const options = strategyOptions(parent?.container?.config);
           const chosen = items.some((item) => item.id === from)
             ? strategy.navigate({
                 items,
                 from,
                 direction: intent,
-                options: strategyOptions(parent?.container?.config),
+                options,
                 ...(inputs.viewport ? { container: inputs.viewport } : {}),
                 ...(inputs.pointer ? { pointer: inputs.pointer } : {}),
-                state: drawnContainerState(
-                  store.published.getContainerState(parentId),
-                  inputs.noted,
+                state: strategyStateFor(
+                  {
+                    state: drawnContainerState(
+                      store.published.getContainerState(parentId),
+                      inputs.noted,
+                    ),
+                  },
+                  strategy,
+                  items,
+                  options,
                 ),
               })
             : undefined;

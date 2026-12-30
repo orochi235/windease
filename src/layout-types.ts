@@ -192,9 +192,30 @@ type HookParameters<T> = {
     : never;
 };
 
+declare const stateParameter: unique symbol;
+type StateParameter = typeof stateParameter;
+type HooksWithMarker = LayoutStrategyHooks<StateParameter>;
+type TakesState<Arg> = Arg extends StateParameter
+  ? true
+  : Arg extends { state?: infer State }
+    ? [State] extends [never]
+      ? false
+      : State extends StateParameter
+        ? true
+        : false
+    : false;
+type StatefulKeys<Hooks> = {
+  [K in keyof Hooks]-?: NonNullable<Hooks[K]> extends (...args: infer Args) => unknown
+    ? true extends TakesState<Args[number]>
+      ? K
+      : never
+    : never;
+}[keyof Hooks];
+
+// A never-valued affordance meta fits every strategy's own metadata type.
 type UnseededHooks = Pick<
-  LayoutStrategy<undefined>,
-  'layout' | 'shownChildren' | 'reduce' | 'command' | 'land' | 'depart' | 'renameChild'
+  LayoutStrategyHooks<undefined, string, never>,
+  StatefulKeys<HooksWithMarker>
 >;
 
 /** A registered strategy must seed its state or accept undefined in every state hook. */

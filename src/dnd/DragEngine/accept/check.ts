@@ -9,6 +9,7 @@ import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import { recordTrialInputOnce, runTrial } from '../../../store/trial.js';
 import { ProjectedView, type TruthView } from '../../../store/view.js';
+import { strategyStateFor } from '../../../strategy-state.js';
 import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
@@ -497,7 +498,7 @@ function admitsTarget(
     const items = prospective();
     if (
       !strategy.canAccept(items, options, {
-        state: container.state,
+        state: strategyStateFor(container, strategy, items, options),
         sourceId: draggingId,
         reorder: withinParent,
       })

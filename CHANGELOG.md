@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Seed custom strategy state before admission and navigation, and require unseeded hooks to accept undefined state.
+
 - Clip tracked box pointers to the viewport and to hidden, shaped, and overflowing ancestor boxes.
 
 - Refuse keyboard moves that would leave the focused pane outside the drawn layout.
