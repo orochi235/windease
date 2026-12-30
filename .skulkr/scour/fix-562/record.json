@@ -1,0 +1,334 @@
+{
+ "run": 562,
+ "areas": [
+  {
+   "area": "layout.warp_1",
+   "ledgerCommit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
+     "defects": [
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": true,
+       "files": [
+        "src/layout/geometry-hooks.ts",
+        "src/layout/grid/strategy.ts",
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D132",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/invert.ts"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/invert.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] Hidden slots in drop coordinates (scour) | fixed d22a7ee13",
+       "sha": "d22a7ee13"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] Viewport passes overriding content overflow (scour) | fixed f34524b5a",
+       "sha": "f34524b5a"
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] Unsized bow visibility losing the pointer (scour) | fixed 7364c4442",
+       "sha": "7364c4442"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] Forwarded hooks using the outer pointer (scour) | fixed 7364c4442",
+       "sha": "7364c4442"
+      },
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] Prototype floating hooks lost in warp (scour) | fixed f67eb9318",
+       "sha": "f67eb9318"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] Swell hit testing for empty cells (scour) | fixed 09ab1a784",
+       "sha": "09ab1a784"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Sparse grid hit tests projecting every cell (scour) | fixed 09ab1a784. The bounded scan applies when the passes share a projection axis. Mixed-axis and custom moving passes still use the full scan.",
+       "sha": "09ab1a784"
+      },
+      {
+       "id": "D132",
+       "verdict": "fixed",
+       "line": "[D132] Nested warp skipping the inner fill-grab inverse (scour) | fixed 4b4fb0a7e",
+       "sha": "4b4fb0a7e"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] Floating trials using the old pane origin (scour) | fixed e3505b54c",
+       "sha": "e3505b54c"
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] Raw-only drags skipping inversion (scour) | fixed 137af714c",
+       "sha": "137af714c"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour562-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.24271315,
+     "minutes": 16.778533333333332
+    }
+   ]
+  },
+  {
+   "area": "layout.warp_2",
+   "ledgerCommit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": true,
+       "files": [
+        "src/layout/frame-fields.ts",
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts",
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts",
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/handles.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/tilt.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] Eager measurement of lazy seam bounds (scour) | fixed 63c12dea0",
+       "sha": "63c12dea0"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Divider bands extending into overlapping rows (scour) | fixed 86781c7e8",
+       "sha": "86781c7e8"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] Frozen divider bands following body cells (scour) | fixed e055882aa",
+       "sha": "e055882aa"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] Pass channels colliding with rectangle coordinates (scour) | fixed 3bbb263f9",
+       "sha": "3bbb263f9"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] Swell replacing divider controls on pointer arrival (scour) | fixed 2e9fe301e",
+       "sha": "2e9fe301e"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] Resize inversion using the old gap width (scour) | fixed 4165d2061. Is up to eight trial layouts per drag sample an acceptable cost for the shared grid resize correction?",
+       "sha": "4165d2061"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] Centered swell dividers overshooting (scour) | fixed 4165d2061",
+       "sha": "4165d2061"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] Tilt inverting a gapped divider at the wrong depth (scour) | fixed 4165d2061",
+       "sha": "4165d2061"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] Reveal handles detached from their slots (scour) | fixed ad0649e4c",
+       "sha": "ad0649e4c"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] Sticky layers suppressing ordinary perspective depth (scour) | fixed 4a1339ca2",
+       "sha": "4a1339ca2"
+      }
+     ],
+     "commits": 22,
+     "branch": "scour562-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 20,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.24271315,
+     "minutes": 16.778533333333332
+    }
+   ]
+  }
+ ],
+ "commit": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-29T23:19:08.819Z"
+}

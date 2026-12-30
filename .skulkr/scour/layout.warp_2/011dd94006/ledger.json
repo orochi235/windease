@@ -67,6 +67,78 @@
    "at": "2026-12-26T08:24:14.703Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.38476010000000005,
+   "minutes": 2.6673166666666663,
+   "at": "2026-12-29T04:55:53.266Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4300507,
+   "minutes": 3.6281166666666667,
+   "at": "2026-12-29T04:59:53.204Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5925323,
+   "minutes": 4.346299999999999,
+   "at": "2026-12-29T05:04:30.719Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4225663,
+   "minutes": 3.4333333333333336,
+   "at": "2026-12-29T05:08:10.571Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.45391729999999997,
+   "minutes": 2.91585,
+   "at": "2026-12-29T05:11:17.841Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5506150000000001,
+   "minutes": 3.22715,
+   "at": "2026-12-29T05:14:39.402Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -318,6 +390,253 @@
    "sources": {
     "codex": [
      5
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Tilt projects pane-attached channel rectangles at a separate depth from their pane",
+   "where": "src/layout/warp/tilt.ts:192 (tilt.apply)",
+   "severity": "medium",
+   "scenario": "A custom strategy declares a badge rectangle with `enclosing: { pane: true }`, on the same channel ID as its placed pane, as documented in the README. In a 400 px high container with tilt 1, a 100 px tall pane starting at y=100 uses scale 2/3, while a 20 px tall badge starting at the same y uses scale 10/17. The badge drifts away from its offset inside the pane instead of inheriting the pane frame. Swell uses the pane frame for the same declaration.",
+   "fix": [
+    "src/layout/warp/map-result.ts"
+   ],
+   "size": "function",
+   "cause": "pane attachment is opt-in and tilt leaves it disabled",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Hovering a warped resizable strip computes every seam's lazy bounds",
+   "where": "src/layout/warp/map-result.ts:64 (mapBuryTravel and warpSeam)",
+   "severity": "medium",
+   "scenario": "Use the documented cursor-driven swell over a resizable strip and render only the panes, without affordances. Each pointer update reruns layout. The flat strip creates a lazy bounds getter for its ordinary seams, but warp reads every getter even when there is no bury gesture. The subsequent carryFields spread also reads the getter. Each seam computes limits in both directions over the row, so the pass incurs at least quadratic work in the number of panes on pointer updates even though the host never asks for any bounds.",
+   "fix": [
+    "src/layout/frame-fields.ts",
+    "src/layout/warp/compose.ts"
+   ],
+   "size": "function",
+   "cause": "eager bounds reads while mapping affordances",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A frozen grid heading disables perspective depth for unrelated cells",
+   "where": "src/layout/warp/tilt.ts:191 (tilt.apply)",
+   "severity": "medium",
+   "scenario": "Tilt a grid with overlapping rows, such as a grid with a negative gap, and add a sticky heading outside the overlap. Grid gives the heading a nonzero z to keep it over scrolling content. Tilt treats that one value as an explicit order for the entire grid and leaves all ordinary cells at z=0. Those overlapping cells then lose the depth ordering they had before the heading became sticky. Sticky cells already retain their own layer in mapResult, so ordinary cells can still receive their perspective depth.",
+   "size": "function",
+   "cause": "sticky layer mistaken for a pre-ranked result",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "A tilted column grip can follow a body cell across a frozen heading",
+   "where": "src/layout/warp/map-result.ts:211 (mapResult, gridBandOwner and bandAt)",
+   "severity": "medium",
+   "scenario": "In a 400px-high grid with 100px tracks and no gap, place a two-row body cell in the left column and a top-sticky heading in the right column's first row. List the body cell first, enable track resizing, and use tilt 1. The first band of the column divider takes its x from the deeper body cell (about 133px), although the frozen heading starts at about 143px. Its height also includes the body cell's projection, so its frozen y inset becomes about -5px instead of 0. Scrolling holds a grip beside and partly above the heading instead of carrying it with the heading's edge.",
+   "size": "function",
+   "cause": "band owner selection only considers stickiness on the resize axis",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Tilt inverts a gapped grid row divider at the wrong depth",
+   "where": "src/layout/warp/tilt.ts:269 (invertAffordance)",
+   "severity": "medium",
+   "scenario": "Compose tilt 2 with a horizontal lift-only swell, and keep its pointer outside the lift radius so swell splits the row handles without moving them. In a 400px-high grid with a 100px first row and an 80px row gap, the first row handle is drawn at project(100) plus 40 times the scale at 100. Drag it to the position a 140px first row would produce. The inverse measures that displacement from project(140), as though the original gap midpoint were the projected edge, and requests about 137px instead of 140px. The handle should follow the pointer.",
+   "fix": [
+    "src/layout/warp/map-result.ts"
+   ],
+   "size": "function",
+   "cause": "seam inversion projects the flat midpoint while rendering attaches it to a pane edge",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Swell uses the old gap width when dragging a split grid column divider",
+   "where": "src/layout/warp/swell.ts:317 (invertAffordance)",
+   "severity": "medium",
+   "scenario": "Use tilt followed by horizontal swell with gain 2 and reach 100. Put a single full-height row in a grid with 100px pixel columns and an 80px gap. Hold the swell pointer at x=100 while dragging the first column handle. Tilt splits the handle into row segments and the full-height pane itself sits at the fixed near edge. For a resize from 100px to 140px, the first pane's swell scale changes from 1.5 to about 1.586, so the drawn half-gap changes from 60px to about 63.4px. Dragging to the handle position for a 140px column subtracts the old 60px gap in the inverse and writes about 142px. The handle should land at the pointer.",
+   "fix": [
+    "src/layout/warp/map-result.ts",
+    "src/layout/warp/compose.ts"
+   ],
+   "size": "function",
+   "cause": "inverse freezes the gap while rendering scales it with the resized owner",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Swell replaces the grid divider control on the first touch movement",
+   "where": "src/layout/warp/swell.ts:156 (swell), src/layout/warp/map-result.ts:543 (splitGridSeams)",
+   "severity": "medium",
+   "scenario": "Render an affordance-enabled tracked grid with horizontal swell and the documented pointer input. Press a row divider with a finger before any hover. The pointer observer ignores touch enter, so the press belongs to the unsplit track-y control. The first touch move supplies a pointer and replaces that control with track-y column segment IDs. React keys the handles by those IDs, so the pressed element unmounts during the resize and the same press cannot continue on a segment. A keyboard-focused divider loses focus through the same ID transition when a mouse enters.",
+   "fix": [
+    "src/layout/warp/compose.ts",
+    "src/react/affordances.tsx"
+   ],
+   "size": "design",
+   "cause": "segmented handle identity depends on the transient pointer",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Tilt draws a hidden pane's reveal handle on the wrong side of its slot",
+   "where": "src/layout/warp/map-result.ts:156 (mapResult)",
+   "severity": "low",
+   "scenario": "Use a 400×400 horizontal strip with tilt 2, crossAlign 'start', zero gap, neighbor resizing, and overshoot 'hide'. Use three 100px square panes and hide the middle one. The remaining leading pane ends at flat x=100 and its resize seam follows the pane to x=160. The hidden pane's reveal handle starts at flat x=102. Since its child has no placement, the pass projects the full-height handle in its own frame, leaving it at x=102. It should sit just past the drawn resize seam where the hidden pane would open, as the README describes.",
+   "fix": [
+    "src/layout/strip/handles.ts"
+   ],
+   "size": "function",
+   "cause": "reveal handles have no visible pane anchor",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Tilted column-divider bands extend into neighboring rows when grid tracks overlap",
+   "where": "src/layout/warp/map-result.ts:208 (mapResult / bandAt)",
+   "severity": "low",
+   "scenario": "Tilt a resizable two-by-two grid with 100px tracks, a -20px gap, a 400px viewport height, tilt 1, and horizon 0.1. The first row's column-divider band takes its x from the first row's pane, but seamSpan also includes the portion of the second row's pane intersecting its flat y range. The first pane's drawn bottom is about 74.29px, and the second pane carries flat y=100 to about 78.71px. The first row's handle thus extends over 4px past its own divider while holding the first row's x. Each split handle should follow its own row's divider through the overlap.",
+   "size": "function",
+   "cause": "split band span includes neighbors from other rows",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A pass channel can overwrite a transformed rectangle coordinate",
+   "where": "src/layout/warp/map-result.ts:278 (mapResult)",
+   "severity": "medium",
+   "scenario": "A custom strategy declares a badge rectangle with channels `badgeX`, `badgeY`, `badgeW`, and `scale` for its height. These are four distinct keys, as required by the channel rectangle API. Wrap the strategy in tilt and draw a pane at half scale. The badge height is mapped geometrically and then replaced with the pane's scalar `scale` of 0.5. The result advertises that scalar as the badge's height instead of returning the transformed badge rectangle.",
+   "size": "design",
+   "cause": "pass scalars and declared rectangle coordinates share an unchecked key space",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A centered grid's swelled row divider overshoots the pointer",
+   "where": "src/layout/warp/swell.ts:329 (invertAffordance)",
+   "severity": "medium",
+   "scenario": "Wrap a resizable grid with two 100px rows in a 400px viewport, align: 'center', gap: 0, and horizontal swell with gain: 2. Drag the first row divider down 12px with the pointer over the center of its column. The first row's center stays fixed as it grows, so the drawn divider moves at twice the flat divider's speed. The inverse divides by 1.5 and requests 8 flat pixels, so the drawn divider moves 16px instead of 12px.",
+   "fix": [
+    "src/layout/warp/map-result.ts"
+   ],
+   "size": "function",
+   "cause": "cross-axis inverse assumes the owner's opposite edge stays fixed",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
     ]
    }
   }
@@ -739,14 +1058,40 @@
   "after": 37,
   "lines": 2167
  },
- "reviewAt": "70da6f04b9e9924728097b61081b873a768477a0",
+ "reviewAt": "be63f322ef8489b2217216cacb56eca0858b0de4",
  "drifts": [
   {
    "after": 0,
    "from": "011dd940061bfdb44ae214d65ca072224eb1b981",
    "to": "70da6f04b9e9924728097b61081b873a768477a0",
    "kept": 0.984
+  },
+  {
+   "after": 5,
+   "from": "c110a1f2b6472c657440e414a90661f6dafa3d07",
+   "to": "be63f322ef8489b2217216cacb56eca0858b0de4",
+   "kept": 1
   }
  ],
- "lines": 1175
+ "lines": 1175,
+ "fixMoves": [
+  {
+   "run": 486,
+   "after": 5,
+   "from": "70da6f04b9e9924728097b61081b873a768477a0",
+   "to": "c110a1f2b6472c657440e414a90661f6dafa3d07",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "c110a1f2b6472c657440e414a90661f6dafa3d07",
+   "to": "c110a1f2b6472c657440e414a90661f6dafa3d07",
+   "changed": false
+  }
+ ]
 }

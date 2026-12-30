@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.warp_1` (3 files, 989 lines) at the f
 `011dd94006`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D114 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr ledger report layout.warp_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D128 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.35. `skulkr ledger report layout.warp_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,6 +21,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |        7 |   2 |       20 |  15 |   2 |       62.2 |   42.2 |    49.2% | $0.59 |    $0.11 |     3.2 |
 |   5 | codex  |        8 |   2 |       22 |  13 |   6 |       33.3 |   11.3 |    29.3% | $0.58 |    $0.13 |     2.9 |
 |   6 | codex  |        6 |   1 |       23 |  13 |   4 |       40.6 |   17.6 |    27.6% | $0.51 |    $0.14 |     2.6 |
+|   7 | codex  |        5 |   5 |       28 |  18 |   4 |       62.7 |   34.7 |    35.7% | $0.57 |    $0.14 |     3.9 |
+|   8 | codex  |        5 |   2 |       31 |  19 |   6 |       57.3 |   26.3 |    33.5% | $0.49 |    $0.14 |     3.0 |
+|   9 | codex  |        4 |   0 |       31 |  17 |   6 |       52.4 |   21.4 |    27.9% | $0.52 |    $0.16 |     3.3 |
+|  10 | codex  |        5 |   2 |       33 |  19 |   4 |       73.6 |   40.6 |    29.8% | $0.46 |    $0.16 |     2.5 |
+|  11 | codex  |        5 |   1 |       34 |  20 |   4 |       79.5 |   45.5 |    29.1% | $0.45 |    $0.17 |     1.9 |
 
 ## Estimates
 
@@ -29,8 +34,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        43 |      124 |      194.9 |   70.9 |    28.7% |       – |
-| all sources | Chao2     |        43 |      124 |        6.0 |   70.9 |    28.7% |       – |
+| codex       | Chao2     |         5 |       11 |       27.8 |   16.8 |    26.9% |       – |
+| all sources | Chao2     |        48 |      134 |       11.0 |   79.6 |    28.0% |       – |
 
 ## Defects
 
@@ -129,7 +134,7 @@ Each source's column counts the occasions that found the defect.
 | D89  | Swell can move a tilted grid divider even when the pointer stays on its center                                                                                       | src/layout/warp.ts:256 (mapResult bandAt)                                                     |     – |     0 | medium   |
 | D90  | A lifted grid cell can make Warp reject a floating drop that requires no cell                                                                                        | src/layout/warp.ts:1588 (composed.cellAt)                                                     |     – |     0 | medium   |
 | D91  | Tearing a tab into a tilted floating layout uses one pane height for placement and a different one for drawing, so the pane lands away from the requested point      | src/layout/warp.ts:1722 (warp float.place)                                                    |     – |     0 | medium   |
-| D92  | Hit-testing on a tilted grid targets the lower row before the cursor reaches its drawn cell                                                                          | src/layout/warp.ts:1786 (pointOnCell)                                                         |     – |     0 | medium   |
+| D92  | Hit-testing on a tilted grid targets the lower row before the cursor reaches its drawn cell                                                                          | src/layout/warp.ts:1786 (pointOnCell)                                                         |     8 |     1 | medium   |
 | D93  | Warp discards the explicit overflow reported by a custom pass that moves placements                                                                                  | src/layout/warp.ts:1530 (compose)                                                             |     – |     0 | low      |
 | D94  | Under tilt, sticky cells can overlap when a frozen column spans rows                                                                                                 | src/layout/warp.ts:517 (mappedSticky)                                                         |     – |     0 | medium   |
 | D95  | A free floating pane in fill mode jumps away from the pointer under tilt                                                                                             | src/layout/warp.ts:1852 (warp)                                                                |     – |     0 | medium   |
@@ -162,3 +167,13 @@ Each source's column counts the occasions that found the defect.
 | D122 | Warp can give a nested floating handle a snap target from a different layer                                                                                          | src/layout/warp/compose.ts:611 (warp)                                                         |     5 |     1 | low      |
 | D123 | A page wrapper disables warped strip resize and bury endpoint correction                                                                                             | src/layout/warp/compose.ts:390 (correctStripResize), src/layout/warp/compose.ts:303 (compose) |     5 |     1 | medium   |
 | D124 | Outer Warp drops an inner page's swell overflow when replaying its passes                                                                                            | src/layout/warp/compose.ts:295 (compose)                                                      |     6 |     1 | medium   |
+| D125 | Warp forwards the outer pointer to navigation and commands                                                                                                           | src/layout/warp/compose.ts:619 (warp)                                                         |     7 |     4 | medium   |
+| D126 | A viewport-only pass can replace scroll overflow without moving any rectangles                                                                                       | src/layout/warp/compose.ts:271 (compose)                                                      |     7 |     4 | medium   |
+| D127 | A swell-only grid hit test misses visibly shifted empty cells                                                                                                        | src/layout/warp/compose.ts:510 (gridCellPoint)                                                |     7 |     4 | medium   |
+| D128 | A tilted sparse grid projects every empty cell on each cell-hit miss                                                                                                 | src/layout/warp/compose.ts:517 (gridCellPoint)                                                |     7 |     5 | medium   |
+| D129 | Warp omits hidden children while resolving a preview cursor                                                                                                          | src/layout/warp/compose.ts:183 (compose)                                                      |     7 |     1 | low      |
+| D130 | Warp drops floating hooks implemented as prototype methods                                                                                                           | src/layout/warp/compose.ts:470 (warp)                                                         |     8 |     1 | medium   |
+| D131 | A drag with only a raw pointer skips coordinate inversion                                                                                                            | src/layout/warp/invert.ts:195 (invertEvent)                                                   |     8 |     1 | low      |
+| D132 | A second warp can skip the free-size grab inverse when pulling a floating pane out of a fill zone                                                                    | src/layout/warp/compose.ts:632 (warp)                                                         |    10 |     1 | medium   |
+| D133 | A bow-only warp discards the visibility query's pointer when size is omitted                                                                                         | src/layout/warp/compose.ts:463 (warp)                                                         |    10 |     1 | low      |
+| D134 | Floating drag inversion replays passes at the pane's old position                                                                                                    | src/layout/warp/invert.ts:124 (invertFloatPoint)                                              |    11 |     1 | medium   |

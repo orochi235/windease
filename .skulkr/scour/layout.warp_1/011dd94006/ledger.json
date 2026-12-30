@@ -78,6 +78,66 @@
    "at": "2026-12-26T08:26:24.369Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5743794,
+   "minutes": 3.9188,
+   "at": "2026-12-29T05:07:34.716Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4931997,
+   "minutes": 3.0092666666666665,
+   "at": "2026-12-29T05:10:43.674Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5165864,
+   "minutes": 3.3467333333333333,
+   "at": "2026-12-29T05:14:16.884Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4571176,
+   "minutes": 2.4896000000000003,
+   "at": "2026-12-29T05:16:51.988Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4451062,
+   "minutes": 1.8627166666666668,
+   "at": "2026-12-29T05:18:49.302Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -2677,8 +2737,14 @@
    "cause": "global inverse fallback after projected row miss",
    "confidence": "sure",
    "recurs": "D56",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   },
    "carried": {
     "area": "layout.warp",
     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
@@ -2690,7 +2756,11 @@
    "movedTo": {
     "area": "layout_6",
     "id": "D92"
-   }
+   },
+   "firstOccasion": 8,
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ]
   },
   {
    "id": "D93",
@@ -3485,6 +3555,240 @@
      6
     ]
    }
+  },
+  {
+   "id": "D125",
+   "claim": "Warp forwards the outer pointer to navigation and commands",
+   "where": "src/layout/warp/compose.ts:619 (warp)",
+   "severity": "medium",
+   "scenario": "Wrap a flowed page strategy in a tilt and supply a hover pointer while navigating or issuing a page command. Layout and shownChildren give the pager the inverse-projected pointer, while the forwarded hooks receive the outer pointer. With a pointer-sensitive inner layout, the hooks can paginate a different set of children from the one displayed. The same forwarding gap applies to land and depart when their inputs include a pointer and container.",
+   "size": "function",
+   "cause": "missing pointer transform in the forwarding view",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/layout/warp/compose.ts"
+   ]
+  },
+  {
+   "id": "D126",
+   "claim": "A viewport-only pass can replace scroll overflow without moving any rectangles",
+   "where": "src/layout/warp/compose.ts:271 (compose)",
+   "severity": "medium",
+   "scenario": "Wrap a scrolling strip with a custom decoration pass that has moves: false and affectsOverflow: false and returns a result with its own overflow for its viewport. If no pass moves a rect, the early return exposes that overflow directly, so the host scrolls to the decoration's extent. The pass contract says viewport-only passes leave content overflow alone.",
+   "size": "function",
+   "cause": "overflow replay gated on rectangle movement",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     11
+    ]
+   },
+   "fix": [
+    "src/layout/warp/compose.ts"
+   ]
+  },
+  {
+   "id": "D127",
+   "claim": "A swell-only grid hit test misses visibly shifted empty cells",
+   "where": "src/layout/warp/compose.ts:510 (gridCellPoint)",
+   "severity": "medium",
+   "scenario": "Set up a two-by-two grid with 100px cells, one pane in the lower-left cell, and warp it with swell({ gain: 1, reach: 100, lift: 40 }). Hit the empty lower-right cell at (101, 175), supplying that same point as the hover pointer. That cell would lift by 20.4px because its center is x=150, so the point is within its projected y range of 79.6–179.6px. Without a tilt the empty-cell inverse is skipped, and the point inverse instead adds the full 40px of lift at x=101. The resulting y=215 is out of the grid, so the drop is refused.",
+   "size": "function",
+   "cause": "synthetic cell frames gated on tilt",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/layout/warp/compose.ts"
+   ]
+  },
+  {
+   "id": "D128",
+   "claim": "A tilted sparse grid projects every empty cell on each cell-hit miss",
+   "where": "src/layout/warp/compose.ts:517 (gridCellPoint)",
+   "severity": "medium",
+   "scenario": "Build a scrollable tile editor with fixed 20px cells, 1,000 columns and 1,000 retained rows (fill: false), and a few items at explicit cells. With tilt enabled, hovering empty space during cell drop creates and transforms one million rects and builds their channel maps for each hit query. The regular sparse layout only has to draw the occupied cells. This stalls drag and preview even when the viewport shows only a small slice.",
+   "fix": [
+    "src/layout/geometry-hooks.ts",
+    "src/layout/grid/strategy.ts",
+    "src/layout/warp/compose.ts"
+   ],
+   "size": "design",
+   "cause": "eager Cartesian expansion of a sparse grid",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Warp omits hidden children while resolving a preview cursor",
+   "where": "src/layout/warp/compose.ts:183 (compose)",
+   "severity": "low",
+   "scenario": "A custom strategy implements cellAt and uses the documented hidden input to reserve room for a reveal band, shifting the visible panes below it. Wrap it in tilt and render a drop preview while a child is hidden. The real preview layout receives hidden and draws the band. The internal layout used to choose the pane frame and invert the preview cursor gets no hidden list, so it can pick a different pane or invert against the wrong depth.",
+   "size": "function",
+   "cause": "preview frame lookup rebuilds an incomplete layout input",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "Warp drops floating hooks implemented as prototype methods",
+   "where": "src/layout/warp/compose.ts:470 (warp)",
+   "severity": "medium",
+   "scenario": "A custom floating strategy implements FloatHook as a class with an instance keys field and prototype place, floats and release methods. Docking a child out of the original strategy runs release and removes the child's remembered coordinates. Docking it out after wrapping the strategy in warp drops the optional release method during the spread, so its state retains the departed child. The same spread loses floats, so a mixed tiled and floating strategy can also treat a tiled child as floating on departure.",
+   "size": "function",
+   "cause": "object spread drops prototype hooks",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "A drag with only a raw pointer skips coordinate inversion",
+   "where": "src/layout/warp/invert.ts:195 (invertEvent)",
+   "severity": "low",
+   "scenario": "A headless adapter dispatches a drag for a custom strategy that reads only payload.rawPoint because it tracks the cursor independently of the handle. For a pass that translates everything 20px right, a raw x of 120 reaches the strategy as 120 instead of 100. Supplying the optional payload.point as well makes the same raw coordinate get inverted.",
+   "size": "function",
+   "cause": "raw pointer inversion gated on adjusted pointer",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "A second warp can skip the free-size grab inverse when pulling a floating pane out of a fill zone",
+   "where": "src/layout/warp/compose.ts:632 (warp)",
+   "severity": "medium",
+   "scenario": "Put `warp(floatingStrategy(gridStrategy), [tilt({ tilt: 1 })])` inside an assigned pager, then wrap the pager in another moving warp. With `snap: 'fill'`, drag a filled panel away from the tiles by its middle. The outside warp attaches a fill target of null. The inside warp sees that target and bypasses its free-size grab conversion, so the floating reducer detaches using a point inverted at the filled panel's depth or by the global inverse. The panel returns to its smaller free size at the wrong origin, moving its middle away from the grab.",
+   "size": "function",
+   "cause": "fill-target deduplication also skips the local grab inverse",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "A bow-only warp discards the visibility query's pointer when size is omitted",
+   "where": "src/layout/warp/compose.ts:463 (warp)",
+   "severity": "low",
+   "scenario": "Use the pointer-driven strategy from the visibility test in `src/layout/warp.test.ts`, which returns right at x=120 and idle without a pointer. Wrap it with `bow(0.4)` and call `shownChildren` with the test's pointer and without the optional container. The wrapper returns idle even though bow leaves the pointer frame untouched and the base query can answer right without a size.",
+   "size": "function",
+   "cause": "missing size clears the pointer even for an identity inverse",
+   "confidence": "sure",
+   "recurs": "D118",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Floating drag inversion replays passes at the pane's old position",
+   "where": "src/layout/warp/invert.ts:124 (invertFloatPoint)",
+   "severity": "medium",
+   "scenario": "Drag a free pane in warp(floatingStrategy(), [swell({ axis: 'y', gain: 1.5 }), tilt({ tilt: 1 })]) from outside the swell radius into it. The drag path supplies mapped.panes[0] as size, which also has x and y. Spreading it last overwrites the candidate origin, so tilt is repeatedly inverted with the height at the old position instead of the proposed one and the grab can drift.",
+   "fix": [
+    "src/layout/warp/invert.ts"
+   ],
+   "size": "line",
+   "cause": "rectangle spread overwrites candidate coordinates",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3904,14 +4208,40 @@
   "after": 37,
   "lines": 2167
  },
- "reviewAt": "2c5b6d54bb6d9da046dbca2b94f12bb5879e4358",
+ "reviewAt": "d008fb11ca725c012a5a14390dd125cebc4952a5",
  "drifts": [
   {
    "after": 0,
    "from": "011dd940061bfdb44ae214d65ca072224eb1b981",
    "to": "2c5b6d54bb6d9da046dbca2b94f12bb5879e4358",
    "kept": 0.985
+  },
+  {
+   "after": 6,
+   "from": "8bbe0c18f8a517c3b8928f97abd3088029ac8c60",
+   "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "kept": 0.975
   }
  ],
- "lines": 989
+ "lines": 989,
+ "fixMoves": [
+  {
+   "run": 485,
+   "after": 6,
+   "from": "2c5b6d54bb6d9da046dbca2b94f12bb5879e4358",
+   "to": "8bbe0c18f8a517c3b8928f97abd3088029ac8c60",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D114",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "8bbe0c18f8a517c3b8928f97abd3088029ac8c60",
+   "to": "8bbe0c18f8a517c3b8928f97abd3088029ac8c60",
+   "changed": false
+  }
+ ]
 }
