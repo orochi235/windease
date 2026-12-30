@@ -89,7 +89,7 @@ export interface HostState {
   /** Trials of a hand-set preview's drop, made on first use. */
   handTrials: DropTrials | undefined;
   handTrial: DropTrial | undefined;
-  handStillRefused: (() => boolean) | undefined;
+  handPreflightCurrent: (() => boolean) | undefined;
   attemptedOutcome: PreviewOutcome | undefined;
   /** The trial the last layout showed its preview from, if it showed one. */
   shownOutcome: PreviewOutcome | undefined;
@@ -137,7 +137,7 @@ export function createHostState(
     preview: null,
     handTrials: undefined,
     handTrial: undefined,
-    handStillRefused: undefined,
+    handPreflightCurrent: undefined,
     attemptedOutcome: undefined,
     shownOutcome: undefined,
     pointer: null,

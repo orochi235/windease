@@ -129,10 +129,10 @@ function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
 }
 
 /** The container the drop left the source in, or its new wrapper, when that is not where `plan` put it. */
-function redirectedTo(
+export function redirectedTo(
   store: Store,
   draggingId: NodeId,
-  { targetId, outerId, promoted }: DropSite,
+  { targetId, outerId, promoted }: Pick<DropSite, 'targetId' | 'outerId' | 'promoted'>,
   plan: DropPlan,
 ): NodeId | undefined {
   const wrapperId = plan.kind === 'stack' || plan.kind === 'split' ? plan.wrapperId : undefined;

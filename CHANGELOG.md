@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Discard hand-set drop previews when the destination is no longer placed or a redirect settles in a hidden or locked container.
+
 - Preserve floating placement when a hand-set split draws its wrapper with a custom non-stack strategy.
 
 - Treat empty tracks between sticky grid headers as scrolling content.
