@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Prefer the stack view containing the pressed grip over nearby mirrors when sizing a tear.
+
 - Keep drops inside a browser top layer from auto-scrolling the background.
 
 - Discard tear and wrapper plans when a host callback changes their destination or incumbent.

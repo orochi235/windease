@@ -885,7 +885,7 @@ export class DragController {
     const distance = (surface: Element): number => {
       for (let el: Element | null = surface; el; el = composedParent(el)) {
         const rank = ancestors.get(el);
-        if (rank !== undefined) return rank;
+        if (rank !== undefined) return el === surface ? rank : ancestors.size + rank;
       }
       return Infinity;
     };
