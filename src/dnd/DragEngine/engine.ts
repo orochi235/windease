@@ -844,6 +844,7 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
+    this.verdicts?.detach();
     this.verdicts = undefined;
     this.trials.clear();
     this.world.rejectTraces.clear();

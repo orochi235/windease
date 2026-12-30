@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Release cached collapse answers between probes of an ended drag.
+
 - Refuse saved collapse probes after the source pane is replaced.
 
 - Check the actual writes of store-backed order owners installed during release.
