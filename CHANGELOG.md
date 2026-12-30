@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep both stored workspace seam extents when a skewed or turned root is resized.
+
 - Keep logical insets, commented shorthands, and box-relative font lengths intact in fitted layouts, and ignore cleared edge declarations.
 
 - Update stylesheet-driven layout values when hover, focus or active state changes.

@@ -655,12 +655,13 @@ function writeDraggedSize(
   axis: 'w' | 'h',
   extent: number,
   measured: MeasuredRoot | undefined,
+  solved?: number,
 ): void {
   const projection = axis === 'w' ? measured?.widthAxis : measured?.heightAxis;
   const dimension = projection?.dimension ?? axis;
   const wide = dimension === 'w';
   delete style[wide === (measured?.vertical ?? false) ? 'blockSize' : 'inlineSize'];
-  const borderSize = projection ? projectExtent(projection, extent, true) : extent;
+  const borderSize = solved ?? (projection ? projectExtent(projection, extent, true) : extent);
   style[wide ? 'width' : 'height'] = Math.max(0, borderSize - (measured?.outset[dimension] ?? 0));
 }
 
@@ -750,8 +751,30 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
         }
       : { ...style };
   const measured = shared.rects.get(id);
-  if (size?.w !== undefined) writeDraggedSize(sized, 'w', size.w, measured);
-  if (size?.h !== undefined) writeDraggedSize(sized, 'h', size.h, measured);
+  if (size?.w !== undefined && size.h !== undefined && measured) {
+    const { widthAxis: x, heightAxis: y } = measured;
+    const direct = x.factor * y.factor;
+    const cross = x.cross * y.cross;
+    const determinant = direct - cross;
+    const independent = determinant > 1e-7 * Math.max(direct, cross);
+    writeDraggedSize(
+      sized,
+      'w',
+      size.w,
+      measured,
+      independent ? (size.w * y.factor - size.h * x.cross) / determinant : undefined,
+    );
+    writeDraggedSize(
+      sized,
+      'h',
+      size.h,
+      measured,
+      independent ? (size.h * x.factor - size.w * y.cross) / determinant : undefined,
+    );
+  } else {
+    if (size?.w !== undefined) writeDraggedSize(sized, 'w', size.w, measured);
+    if (size?.h !== undefined) writeDraggedSize(sized, 'h', size.h, measured);
+  }
   const concealed = state === 'hidden' || state === 'withheld';
   if (concealed) sized.display = 'none';
   const fill = state === 'placed' ? arranged?.fill : undefined;

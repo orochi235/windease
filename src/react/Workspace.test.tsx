@@ -1104,6 +1104,39 @@ describe('<Workspace>', () => {
     expect(rootEl(container, 'side').style.width).toBe('216px');
   });
 
+  it('holds both stored extents on a skewed root', () => {
+    const store = build();
+    const slope = Math.tan((55 * Math.PI) / 180);
+    store.setHints(SIDE, { size: { w: 208, h: slope * 208 + 110 } });
+    stubRects(undefined, BOXES, (el, box) => {
+      if (el.dataset.workspaceRoot !== SIDE || !box.w) return box;
+      const w = Number.parseFloat(el.style.width) || 200;
+      const h = Number.parseFloat(el.style.height) || 100;
+      return { ...box, w, h: slope * w + h };
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === SIDE ? Number.parseFloat(this.style.width) || 200 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === SIDE ? Number.parseFloat(this.style.height) || 100 : 0;
+    });
+    const { container } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} style={{ transform: 'skewY(55deg)' }} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const { style } = rootEl(container, SIDE);
+    expect(Number.parseFloat(style.width)).toBeCloseTo(208);
+    expect(Number.parseFloat(style.height)).toBeCloseTo(110);
+  });
+
   it.each([
     { angle: 90, w: 100, h: 200, dimension: 'height', size: 108 },
     {
