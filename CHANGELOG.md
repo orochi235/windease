@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use headless child admission when deciding whether a container collapses in an explicit headless layout.
+
 - Respect a desktop’s projected icon size when finding visible resize locks inside a strip.
 
 - Make drawn strip seams honor the current geometry of resize-locked subtrees before publication.

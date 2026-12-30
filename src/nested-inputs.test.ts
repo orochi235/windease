@@ -9,6 +9,7 @@ import { stripStrategy } from './layout/strip/index.js';
 import { childToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
+import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -395,6 +396,21 @@ describe('consistent projections for nested strip locks and collapse', () => {
     const inner = mount(store, GROUP, strategies, { w: 200, h: height });
     expect(inner.layout().placements.get(B)?.h).toBe(height === 150 ? 48 : 28);
     expect(reach(outer) === null).toBe(height === 150);
+    inner.destroy();
+    outer.destroy();
+  });
+
+  it('uses the headless registry for collapse even when a host excludes the child', () => {
+    const store = tree(
+      [root, { id: GROUP, in: ROOT, as: 'strip' }, side, { id: A, in: GROUP, hints: min(100) }],
+      { collapsePolicy: collapse() },
+    );
+    const outer = mount(store, ROOT, registry('strip'));
+    const inner = mount(store, GROUP, registry('strip'), BOX, () => false);
+    expect(outer.layout().placements.get(GROUP)?.w ?? 0).toBe(0);
+    const headless = layoutTree(store, ROOT, BOX, { strip: stripStrategy });
+    expect(headless.rects.get(GROUP)?.w).toBeGreaterThan(0);
+    expect(headless.rects.has(A)).toBe(true);
     inner.destroy();
     outer.destroy();
   });

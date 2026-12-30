@@ -3,6 +3,7 @@ import {
   type CollapseDrag,
   type CollapseQuery,
   resolveCollapse,
+  resolveHeadlessCollapse,
 } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
@@ -376,7 +377,10 @@ function stripOver(
     }),
     ...(lockTree === tree
       ? {}
-      : { truthCollapse: (input: CollapseQuery) => resolveCollapse(lockTree, input) }),
+      : {
+          truthCollapse: (input: CollapseQuery) =>
+            (ctx.headlessRegistry ? resolveHeadlessCollapse : resolveCollapse)(lockTree, input),
+        }),
   };
 }
 
@@ -388,7 +392,10 @@ function itemIn(
   strip: StripAbove | undefined,
 ): LayoutItem {
   const read: ItemReaders = {
-    collapse: collapse ?? ((input) => resolveCollapse(tree, input)),
+    collapse:
+      collapse ??
+      ((input) =>
+        (inside.headlessRegistry ? resolveHeadlessCollapse : resolveCollapse)(tree, input)),
     readNatural,
     recordNestedAdmission,
   };
