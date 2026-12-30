@@ -6,6 +6,8 @@ import { dropBranchVisible } from './branch.js';
 import { tearStrategyFor } from './tree.js';
 import type { ChildPoints, DropCandidate, DropTarget, DropWorld } from './types.js';
 
+const POINT_PENDING = Symbol();
+
 const effectiveTargets = new WeakMap<DropTarget, () => DropTarget | undefined>();
 
 /** The registration currently supplying a merged target's fields. */
@@ -179,26 +181,31 @@ export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
     const parent = parentOf(id);
     return parent === undefined ? point : through(id, parent, logical(parent));
   };
+  let cycle: NodeId | undefined;
   const pointIn = (id: NodeId): ScreenPoint | undefined => {
     if (points.has(id)) return points.get(id);
     const parent = parentOf(id);
     const at = parent === undefined ? point : through(id, parent, target(parent));
-    points.set(id, at);
-    return at;
+    const mapped = cycle === undefined ? at : logical(id);
+    points.set(id, mapped);
+    return mapped;
   };
-  const pending = Symbol();
-  const targets = new Map<NodeId, ScreenPoint | undefined | typeof pending>();
+  const targets = new Map<NodeId, ScreenPoint | undefined | typeof POINT_PENDING>();
   const target = (id: NodeId): ScreenPoint | undefined => {
     if (targets.has(id)) {
       const cached = targets.get(id);
-      return cached === pending ? logical(id) : cached;
+      if (cached !== POINT_PENDING) return cached;
+      cycle = id;
+      return undefined;
     }
     // A second rendering can carry its ancestor. Break that cycle in logical space.
-    targets.set(id, pending);
+    targets.set(id, POINT_PENDING);
     const carrier = world.dropTargets.get(id)?.geometryCarrier?.();
     const at = carrier === null ? point : pointIn(carrier ?? id);
-    targets.set(id, at);
-    return at;
+    const mapped = cycle === undefined ? at : logical(id);
+    if (cycle === id) cycle = undefined;
+    targets.set(id, mapped);
+    return mapped;
   };
   return Object.assign(pointIn, { target });
 }

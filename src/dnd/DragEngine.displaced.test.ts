@@ -532,3 +532,15 @@ it('restores child displacement when the separate bounds layer leaves', () => {
   expect(hoverAt(50, 10)).toBe(INNER);
   expect(hoverAt(50, 40)).toBeUndefined();
 });
+
+it('uses the logical point when a portal is carried by its own child', () => {
+  const { engine, hoverAt } = scene();
+  engine.addDropTarget(OUTER, { bounds: () => null, ...pushing(100) });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, 140, 100, 20),
+    geometryCarrier: () => INNER,
+    ...pushing(30),
+  });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 50)).toBe(MIDDLE);
+});
