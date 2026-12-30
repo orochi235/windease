@@ -114,10 +114,19 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
  * needs a visible box on the original press path.
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
-  return (
+  if (
     isVisibleFocusTarget(grip) ||
     path.some((element) => element.isConnected && isVisibleFocusTarget(element))
-  );
+  )
+    return true;
+  if (!isVisibleFocusTarget(grip as Element | null, true)) return false;
+  for (const node of renderedChildren(grip)) {
+    if (node.nodeType !== 3 || !node.textContent?.trim()) continue;
+    const range = grip.ownerDocument.createRange();
+    range.selectNodeContents(node);
+    if (range.getClientRects?.().length) return true;
+  }
+  return false;
 }
 
 /**

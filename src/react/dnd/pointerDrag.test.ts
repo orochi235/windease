@@ -1029,3 +1029,20 @@ it('blocks a pending press when a closed host takes hits across the viewport', (
     host.remove();
   }
 });
+
+it('accepts visible bare text in a boxless grip', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  grip.textContent = 'Move pane';
+  const range = document.createRange();
+  Object.defineProperty(range, 'getClientRects', { value: () => [new DOMRect(0, 0, 60, 10)] });
+  const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+  try {
+    expect(gripShows([], grip)).toBe(true);
+    grip.textContent = '';
+    expect(gripShows([], grip)).toBe(false);
+  } finally {
+    createRange.mockRestore();
+    grip.remove();
+  }
+});

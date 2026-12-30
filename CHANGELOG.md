@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow mouse dragging from visible text in a boxless drag handle.
+
 - Block pending drag presses covered by a native modal in the grip’s closed slot tree.
 
 - Keep external tab strips in sync with drag-dependent collapse policies.
