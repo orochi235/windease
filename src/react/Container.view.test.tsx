@@ -75,7 +75,7 @@ function fakeScaled(el: HTMLElement, scale: number, at = { x: 0, y: 0 }) {
     }) as DOMRect;
 }
 
-function renderDesktop(view?: View, className?: string) {
+function renderDesktop(view?: View) {
   const store = new Store();
   store.registerNode(
     createNode({
@@ -98,7 +98,6 @@ function renderDesktop(view?: View, className?: string) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <Container
-          {...(className ? { className } : {})}
           parentId={ZONE}
           chrome={CHROME}
           viewport={{ w: 400, h: 300 }}
@@ -802,16 +801,35 @@ describe('changing container presentation', () => {
 });
 
 describe('<Container view>', () => {
-  it('composes the stylesheet transform with the view', () => {
-    const rules = document.createElement('style');
-    rules.textContent = '.authored-transform { transform: rotate(10deg); }';
-    document.head.append(rules);
-    try {
-      const { box } = renderDesktop({ x: 10, y: 4, scale: 0.5 }, 'authored-transform');
-      expect(box.style.transform).toContain('rotate(10deg)');
-    } finally {
-      rules.remove();
+  it.each(['Container', 'Zone'])('composes a stylesheet transform on %s', (host) => {
+    const store = new Store();
+    if (host === 'Container') {
+      store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
     }
+    const tree = (view: View, style?: CSSProperties) => {
+      const props = { view, className: 'authored-transform', ...(style ? { style } : {}) };
+      return (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={STRATEGIES}>
+            <style>{'.authored-transform { transform: rotate(10deg); }'}</style>
+            {host === 'Zone' ? (
+              <Zone id={ZONE} strategyId="strip" {...props} />
+            ) : (
+              <Container parentId={ZONE} {...props} />
+            )}
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+    };
+    const view = { x: 10, y: 4, scale: 0.5 };
+    const { container, rerender } = render(tree(view));
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+    expect(box.style.transform).toContain('rotate(10deg)');
+    rerender(tree(view, { transform: 'none' }));
+    expect(box.style.transform).toBe('translate(10px, 4px) scale(0.5)');
+    rerender(tree({ x: 0, y: 0, scale: 1 }));
+    expect(box.style.transform).toBe('');
+    expect(getComputedStyle(box).transform).toBe('rotate(10deg)');
   });
 
   it('carries no transform at the identity', () => {
