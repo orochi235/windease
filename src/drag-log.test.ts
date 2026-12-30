@@ -86,3 +86,16 @@ it('keeps the application’s size across a change of placement owner', () => {
   expect(undoDrag(store, parent, log)).toBe(true);
   expect(placement(a).size).toEqual({ w: 130, h: 80 });
 });
+it.each([false, true])(
+  'refuses a resize lock only when the pane would change (changed by app: %s)',
+  (external) => {
+    const { store, parent, a, b, log, placement, step } = resizeHistory();
+    step(a, { w: 120, h: 80 });
+    step(b, { w: 110, h: 80 });
+    if (external) store.patchPlacement(a, { size: { w: 150, h: 80 } });
+    store.setLock(a, { resize: true });
+    expect(undoDrag(store, parent, log)).toBe(external);
+    expect(placement(a).size).toEqual({ w: external ? 150 : 120, h: 80 });
+    expect(placement(b).size).toEqual({ w: external ? 100 : 110, h: 80 });
+  },
+);

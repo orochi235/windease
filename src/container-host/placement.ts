@@ -98,6 +98,7 @@ export function writePlacement(
     const live = s.store.truth.getNode(id);
     if (live?.lifecycle !== node.lifecycle || live.membership?.parentId !== s.parentId) return;
     const current = delivery?.[REFRESH_PLACEMENT_PATCH]?.(live.membership.placement) ?? patch;
+    if (current !== patch && Object.keys(current).length === 0) return;
     const { placement } = s.store.assertPlacementPatch(id, current, opts);
     trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
     control.commit(patchedPlacement(placement, current), { affordanceId, parentId: s.parentId });

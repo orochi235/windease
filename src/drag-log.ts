@@ -1,6 +1,7 @@
 import {
   DEFER_PLACEMENT_OWNERS,
   type DeferredPlacementOptions,
+  REFRESH_PLACEMENT_PATCH,
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { isPlainRecord, isRecord, samePlacementValue } from './same-config.js';
@@ -408,6 +409,21 @@ type WritePlacement = (
   opts?: MutateOptions & DeferredPlacementOptions,
 ) => void;
 
+function restorePane(node: Node, pane: PaneLog, placement = node.membership?.placement) {
+  const now = node.hints?.size;
+  const size = pane.hint ? (putBack(pane.hint, 'size', now) as NodeHints['size']) : now;
+  const patch: Record<string, unknown> = {};
+  if (placement) {
+    for (const [key, written] of pane.placement) {
+      const back = putBack(written, key, placement[key]);
+      // An owner that has yet to answer can still commit what it was handed.
+      const pending = written.handoffs && samePlacementValue(back, written.from);
+      if (pending || !samePlacementValue(back, placement[key])) patch[key] = back;
+    }
+  }
+  return { size, restoreSize: !samePlacementValue(size, now), patch };
+}
+
 /**
  * Put back everything a canceled drag wrote, in one transaction. A value that is
  * no longer what the drag left belongs to whoever changed it, and stays. Returns
@@ -428,31 +444,29 @@ export function undoDrag(
       ? node
       : undefined;
   };
-  for (const [id, pane] of log[dragPanes])
-    if (!pane.hold && live(id, pane) && truth.isLocked(id, 'resize')) return false;
+  for (const [id, pane] of log[dragPanes]) {
+    if (pane.hold || !truth.isLocked(id, 'resize')) continue;
+    const node = live(id, pane);
+    if (!node) continue;
+    const { restoreSize, patch } = restorePane(node, pane);
+    if (restoreSize || Object.keys(patch).length > 0) return false;
+  }
 
   const owners: (() => void)[] = [];
   store.transact(() => {
     for (const [id, pane] of log[dragPanes]) {
       const node = live(id, pane);
       if (!node) continue;
-      if (pane.hint) {
-        const { size: now } = node.hints ?? {};
-        const size = putBack(pane.hint, 'size', now) as NodeHints['size'];
-        if (!samePlacementValue(size, now)) store.setHints(id, { size });
-      }
-      const placement = node.membership?.placement;
-      if (!placement) continue;
-      const patch: Record<string, unknown> = {};
-      for (const [key, written] of pane.placement) {
-        const back = putBack(written, key, placement[key]);
-        // An owner that has yet to answer would still commit what it was handed.
-        const pending = written.handoffs && samePlacementValue(back, written.from);
-        if (pending || !samePlacementValue(back, placement[key])) patch[key] = back;
-      }
+      const { size, restoreSize, patch } = restorePane(node, pane);
+      if (restoreSize) store.setHints(id, { size });
       if (Object.keys(patch).length === 0) continue;
-      if (write) write(id, patch, { force: true, [DEFER_PLACEMENT_OWNERS]: owners });
-      else store.patchPlacement(id, patch, { force: true });
+      if (write) {
+        write(id, patch, {
+          force: true,
+          [DEFER_PLACEMENT_OWNERS]: owners,
+          [REFRESH_PLACEMENT_PATCH]: (placement) => restorePane(node, pane, placement).patch,
+        });
+      } else store.patchPlacement(id, patch, { force: true });
     }
     const container = parentId === undefined ? undefined : truth.getNode(parentId)?.container;
     if (parentId === undefined || !container) return;
