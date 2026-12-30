@@ -203,6 +203,89 @@ describe('HistoryController', () => {
     expect(history.redo()?.nodes[0]?.meta?.title).toBe('after');
   });
 
+  it('compares attached properties, descriptors and retained lookup identities', () => {
+    const left = {};
+    const right = {};
+    const firstBuffer = new ArrayBuffer(8);
+    const secondBuffer = new ArrayBuffer(8);
+    const firstError = new Error('pane');
+    const secondError = structuredClone(firstError);
+    secondError.stack = 'updated stack';
+    const changes = [
+      [firstError, secondError],
+      [
+        Object.assign(new Map(), { selected: 'left' }),
+        Object.assign(new Map(), { selected: 'right' }),
+      ],
+      [Object.defineProperty({}, 'pane', { value: 1 }), { pane: 1 }],
+      [
+        new Map([
+          [left, 'red'],
+          [right, 'blue'],
+        ]),
+        new Map([
+          [right, 'red'],
+          [left, 'blue'],
+        ]),
+      ],
+      [new Set([left, right]), new Set([right, left])],
+      [
+        [firstBuffer, secondBuffer],
+        [secondBuffer, firstBuffer],
+      ],
+    ];
+    const resizable = Reflect.construct(ArrayBuffer, [8, { maxByteLength: 16 }]);
+    if (resizable.resizable)
+      changes.push([resizable, Reflect.construct(ArrayBuffer, [8, { maxByteLength: 32 }])]);
+    for (const [first, second] of changes) {
+      for (const [before, after] of [
+        [first, second],
+        [second, first],
+      ]) {
+        const history = new HistoryController<unknown>();
+        history.push(before);
+        history.beginTransaction();
+        history.endTransaction(after);
+        expect(history.canUndo()).toBe(true);
+        expect(history.undo()).toBe(before);
+        expect(history.redo()).toBe(after);
+      }
+    }
+  });
+
+  it('preserves redo for unchanged accessors and cloned built-ins', () => {
+    const get = () => {
+      throw new Error('getter must not run');
+    };
+    const accessor = () => Object.defineProperty({}, 'label', { get, enumerable: true });
+    const mapWithAccessor = () => Object.defineProperty(new Map([[1, 'red']]), 'size', { get });
+    const dateWithAccessor = () => Object.defineProperty(new Date(7), 'getTime', { get });
+    const builtIns = [
+      new Error('pane'),
+      new Date(7),
+      /abc/g,
+      new Map([[{}, 'red']]),
+      new Set([{}]),
+      new Uint8Array([1, 2]),
+      new DataView(new ArrayBuffer(4)),
+      new ArrayBuffer(8),
+    ];
+    for (const [before, after] of [
+      [accessor(), accessor()],
+      [mapWithAccessor(), mapWithAccessor()],
+      [dateWithAccessor(), dateWithAccessor()],
+      ...builtIns.map((value) => [value, structuredClone(value)]),
+    ]) {
+      const history = new HistoryController<unknown>();
+      history.push(before);
+      history.push('redo');
+      history.undo();
+      history.beginTransaction();
+      history.endTransaction(after);
+      expect(history.redo()).toBe('redo');
+    }
+  });
+
   it('preserves redo when a transaction snapshot equals the current entry', () => {
     const history = new HistoryController<{ value: number }>({
       equals: (a, b) => a.value === b.value,

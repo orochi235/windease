@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep buffer resize limits, built-in properties, property visibility, accessors, and retained lookup identities in history comparisons.
+
 - Refresh pending publication deadlines when container layout inputs change.
 
 - Place torn tabs using the destination coordinates rechecked at release.
