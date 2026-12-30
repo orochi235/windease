@@ -2,6 +2,8 @@ import { readRaiseConfig } from '../container-config.js';
 import { isIcon } from '../layout/desktop/place.js';
 import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
+import { paginate } from '../layout/page/paginate.js';
+import { initialPageState } from '../layout/page/state.js';
 import {
   areaOf,
   assignedPage,
@@ -10,7 +12,13 @@ import {
   pageInnerStrategy,
 } from '../layout/page.js';
 import { layoutRow, nodeToLayoutItem, UNHOSTED } from '../layout-node-adapter.js';
-import type { LayoutItem, LayoutStrategyHooks, Size, StrategyRegistry } from '../layout-types.js';
+import type {
+  LayoutItem,
+  LayoutStrategy,
+  LayoutStrategyHooks,
+  Size,
+  StrategyRegistry,
+} from '../layout-types.js';
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
 import type { StoreView } from '../store/view.js';
@@ -226,7 +234,6 @@ export function arrangementOf(
   let state = drawnState;
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
-  const stateFrames: ('assigned' | 'nested')[] = [];
   // Pager normalization adds layout-only options. Persist patches through the authored bags.
   let authoredOptions = outer;
   const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
@@ -243,7 +250,6 @@ export function arrangementOf(
       const config = options;
       const pageState = state;
       areas.push((size) => areaOf(size, config));
-      stateFrames.push(config.mode === 'flowed' ? 'nested' : 'assigned');
       if (config.mode === 'flowed') flowed = true;
       else {
         pageScoped = true;
@@ -265,7 +271,6 @@ export function arrangementOf(
       filters.push(select);
     }
     if (wrapper.options !== 'shared') {
-      stateFrames.push('nested');
       const authoredInner = innerConfig(authoredOptions, true);
       if (authoredInner !== authoredOptions)
         outerOptions.push({ options: authoredOptions, flat: true });
@@ -359,20 +364,58 @@ export function arrangementOf(
         },
         { size: container, dy: 0 },
       ),
-    /**
-     * The state to store so the selected child's assigned page shows, keeping each
-     * wrapper's own. The pages are read from the state last drawn, which a headless
-     * renderer may keep outside the store. The stored state when that page shows already.
-     */
+    /** Select the page containing the tab, preserving each wrapper's state. */
     pageStateFor(child: Node): unknown {
-      if (!pageScoped) return stored;
-      const page = assignedPage(nodeToLayoutItem(child));
-      const select = (index: number, state: unknown): unknown => {
-        const mode = stateFrames[index];
-        if (!mode) return state;
+      if (!paged) return stored;
+      const { items } = layoutRow(view, node.id, layout ?? UNHOSTED);
+      const select = (
+        strategy: object | undefined,
+        options: Record<string, unknown>,
+        state: unknown,
+        candidates: LayoutItem[],
+        viewport: Size | undefined,
+      ): unknown => {
+        if (!strategy) return state;
+        const layer = layerInside(strategy, options);
+        if (!layer) return state;
+        if (layer.kind === 'shared')
+          return select(
+            layer.strategy,
+            layer.options,
+            state,
+            layer.items?.(candidates, options) ?? candidates,
+            viewport,
+          );
         const bag = isRecord(state) ? state : {};
-        const inner = select(index + 1, bag.inner);
-        const selectsPage = mode === 'assigned' && page !== (bag.page ?? 0);
+        let page: number | undefined;
+        let nextItems = layer.items?.(candidates, options) ?? candidates;
+        let size = viewport;
+        if (layer.kind === 'pager') {
+          if (size) size = areaOf(size, options).size;
+          if (layer.assigned) {
+            page = assignedPage(nodeToLayoutItem(child));
+            nextItems = candidates.filter((item) => assignedPage(item) === page);
+          } else if (size && candidates.some((item) => item.id === child.id)) {
+            const inner = layer.strategy as LayoutStrategy;
+            const seed = initialPageState(inner, candidates, options);
+            const { pages } = paginate(
+              inner,
+              candidates,
+              size,
+              { page: 0, inner: 'inner' in bag ? bag.inner : seed.inner },
+              options,
+              undefined,
+              layout?.pointer,
+            );
+            const index = pages.findIndex((items) => items.some((item) => item.id === child.id));
+            if (index >= 0) {
+              page = index;
+              nextItems = pages[index]!;
+            }
+          }
+        }
+        const inner = select(layer.strategy, layer.options, bag.inner, nextItems, size);
+        const selectsPage = page !== undefined && page !== (bag.page ?? 0);
         if (!selectsPage && inner === bag.inner) return state;
         return {
           ...bag,
@@ -380,12 +423,17 @@ export function arrangementOf(
           ...(inner !== undefined ? { inner } : {}),
         };
       };
-      const next = select(0, drawnState);
+      const next = select(outerStrategy, outer, drawnState, items, layout?.viewport ?? undefined);
       if (next === drawnState) return stored;
       const initialize = (outerStrategy as Partial<LayoutStrategyHooks> | undefined)?.initialState;
       if (drawnState !== undefined || !initialize) return next;
-      const { items } = layoutRow(view, node.id, layout ?? UNHOSTED);
-      return select(0, initialize.call(outerStrategy, items, outer));
+      return select(
+        outerStrategy,
+        outer,
+        initialize.call(outerStrategy, items, outer),
+        items,
+        layout?.viewport ?? undefined,
+      );
     },
     writesActiveId(patch: unknown): boolean {
       let bag = patch;

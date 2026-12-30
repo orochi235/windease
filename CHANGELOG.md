@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Open the flowed page containing a programmatically selected tab.
+
 - Keep keyboard cycling spatial after a raise while the host redraws.
 
 - Validate arrow navigation overrides in the view that supplied the strategy.

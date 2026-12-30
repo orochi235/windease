@@ -336,3 +336,21 @@ it('raises minimized windows using the desktop layer that draws them', () => {
   expect(depth('first')).toBeGreaterThan(depth('second'));
   host.destroy();
 });
+
+it.each([false, true])('shows the selected stack tab on its flowed page (nested: %s)', (nested) => {
+  const pager = pageStrategy(stackStrategy);
+  const { store, host } = hosted(
+    nested ? pageStrategy(pager) : pager,
+    { mode: 'flowed' },
+    {
+      first: {},
+      second: {},
+    },
+  );
+  expect(host.layout().placements.has(id('first'))).toBe(true);
+  store.setActiveChild(ROOT, id('second'));
+  expect(host.layout().placements.has(id('second'))).toBe(true);
+  store.setActiveChild(ROOT, id('first'));
+  expect(host.layout().placements.has(id('first'))).toBe(true);
+  host.destroy();
+});
