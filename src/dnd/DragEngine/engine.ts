@@ -464,11 +464,11 @@ export class DragEngine {
       const cursor = current ? this.lastSample : null;
       if (!tearStrategyFor(world, sourceId, targetId))
         return checkAccept(world, sourceId, { targetId });
-      const at = cursor && drawnPoints(world, cursor)(targetId);
+      const at = cursor && drawnPoints(world, cursor).target(targetId);
       if (current)
         recordTrialInput(this.store, () => {
           const sample = this.lastSample;
-          const next = sample && drawnPoints(world, sample)(targetId);
+          const next = sample && drawnPoints(world, sample).target(targetId);
           return next?.x === at?.x && next?.y === at?.y;
         });
       return checkAccept(world, sourceId, { targetId, tear: true, ...(at ? { cursor: at } : {}) });
