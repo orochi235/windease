@@ -5,6 +5,7 @@ import { ContainerHost } from './container-host/index.js';
 import { storeOrderCommit } from './dnd/controlledOrder.js';
 import type { AcceptPolicy } from './dnd/DragEngine/types.js';
 import type { GeometrySource } from './focus/types.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -1184,6 +1185,29 @@ describe('resolveMove — pins', () => {
 });
 
 describe('live keyboard move admission', () => {
+  it.each([false, true])('refuses an in-place cell reorder (wrapped: %s)', (wrapped) => {
+    const strategy = wrapped ? pageStrategy(gridStrategy) : gridStrategy;
+    const { store, geometry } = row();
+    store.unregisterNode(id('c'));
+    store.setStrategy(id('z'), 'grid');
+    const options = { cols: 2, cell: { w: 100, h: 100 } };
+    store.updateContainerConfig(id('z'), wrapped ? { inner: options } : options);
+    const host = new ContainerHost(store, id('z'), new Map([['grid', strategy]]));
+    host.setViewport({ w: 200, h: 160 });
+    store.patchPlacement(id('b'), { cell: { col: 1, row: 0 } });
+    expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
+    applyMove(store, {
+      kind: 'reorder',
+      id: id('a'),
+      parentId: id('z'),
+      fromAt: 0,
+      at: 1,
+      occupant: id('b'),
+    });
+    expect(order(store, 'z')).toEqual(['a', 'b']);
+    host.destroy();
+  });
+
   it('checks sibling acceptance at both resolution and commit', () => {
     const { store, geometry } = row();
     const input = { store, from: id('a'), direction: 'right' as const, geometry };

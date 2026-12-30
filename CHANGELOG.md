@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse keyboard grid reorders that would leave the pane in the same position.
+
 - Seed custom strategy state before admission and navigation, and require unseeded hooks to accept undefined state.
 
 - Clip tracked box pointers to the viewport and to hidden, shaped, and overflowing ancestor boxes.
