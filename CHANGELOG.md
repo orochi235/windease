@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep frame transforms and fallback drag ghosts aligned inside the browser top layer.
+
 - Keep pending mouse and pen drags when touch-hold settings change.
 
 - Allow mouse dragging from visible text in a boxless drag handle.
