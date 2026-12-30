@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { type FitMode, trace } from '../../index.js';
 import { bindingElement, type ElementInput } from '../../view-dom.js';
-import { listItems } from '../css-length.js';
+import { canTransition } from '../css-transitions.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import type { ContainerLayout } from './layout.js';
@@ -269,13 +269,10 @@ function marginTransitions(
   left: boolean,
   top: boolean,
 ): string | undefined {
+  if (!css?.transition) return undefined;
   if (
-    !css?.transition ||
-    !listItems(css.transitionDuration).some((time) => Number.parseFloat(time) > 0)
-  )
-    return undefined;
-  if (
-    !listItems(css.transitionProperty).some(
+    !canTransition(
+      css,
       (property) =>
         property === 'all' ||
         property === 'margin' ||
@@ -330,11 +327,7 @@ function fallbackMargins(
   if (!style.marginLeft && !style.marginTop) return available(css);
   const read = () => el.ownerDocument.defaultView?.getComputedStyle(el);
   const inline = style.cssText;
-  const transition = css?.transition;
-  const held =
-    transition && listItems(css.transitionDuration).some((time) => Number.parseFloat(time) > 0)
-      ? `${transition}, margin-left 0s, margin-top 0s`
-      : undefined;
+  const held = marginTransitions(css, true, true);
   if (held) style.setProperty('transition', held, 'important');
   style.marginLeft = '';
   style.marginTop = '';

@@ -191,7 +191,10 @@ export function RevealHandle({
           trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
           latestFinish.current(true);
         },
-        cancel: (reason) => latestFinish.current(false, reason),
+        cancel: (reason, event) => {
+          if (reason === 'escape') event.preventDefault();
+          latestFinish.current(false, reason);
+        },
       });
       press.current = {
         session,
@@ -206,7 +209,7 @@ export function RevealHandle({
   );
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();
       if (!e.repeat && !press.current) revealWithKeyboard(e.currentTarget);
     },

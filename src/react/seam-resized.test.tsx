@@ -84,6 +84,34 @@ const width = (store: Store, name: string) =>
   (store.truth.getNode(id(name))?.membership?.placement.size as { w?: number } | undefined)?.w;
 
 describe('seam.resized', () => {
+  it('reports a released resize key while another is held', async () => {
+    const { heard, seam } = renderRow();
+    const el = seam('a');
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight' }));
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowLeft' }));
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowLeft', repeat: true }));
+    await act(async () => fireEvent.keyUp(el, { key: 'ArrowLeft' }));
+    expect(heard).toHaveLength(1);
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight', repeat: true }));
+    await act(async () => fireEvent.keyUp(el, { key: 'ArrowRight' }));
+    expect(heard).toHaveLength(2);
+  });
+
+  it('claims Escape during a pointer resize', async () => {
+    const { seam } = renderRow();
+    expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(true);
+    await act(async () => fireEvent.pointerDown(seam('a'), at(200)));
+    expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
+  });
+
+  it('leaves a claimed arrow key to its host', () => {
+    const { store, seam } = renderRow();
+    const el = seam('a');
+    el.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    fireEvent.keyDown(el, { key: 'ArrowRight' });
+    expect(width(store, 'a')).toBe(200);
+  });
+
   it('reports a pointer drag once, on release, with the panes it resized', async () => {
     const { store, heard, parents, seam } = renderRow();
     const el = seam('b');

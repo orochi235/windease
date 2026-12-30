@@ -1,7 +1,10 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
+import { elementFrame } from '../element-frame.js';
 import { trace, type View } from '../index.js';
+import { screenDelta } from '../space.js';
 import { borderBoxSize, composedParent, renderedChildren } from '../view-dom.js';
 import { listItems } from './css-length.js';
+import { canTransition } from './css-transitions.js';
 import { watchComputedStyle } from './stylesheet-watch.js';
 import { useElementBinding } from './useContainerLayout.js';
 
@@ -38,6 +41,7 @@ class StyleOverlay {
     property: string;
     value: string;
     under: { property: string; value: string; priority: string };
+    followers: string[];
   }[] = [];
 
   constructor(private readonly style: CSSStyleDeclaration) {}
@@ -55,8 +59,27 @@ class StyleOverlay {
       value: style.getPropertyValue(under),
       priority: style.getPropertyPriority(under),
     };
+    const group = /^(width|height|inline-size|block-size)$/.test(property)
+      ? /^(width|height|inline-size|block-size)$/
+      : property.startsWith('margin-')
+        ? /^margin(?:-|$)/
+        : null;
+    const followers: string[] = [];
+    if (group && prior.value) {
+      let follows = false;
+      for (let index = 0; index < style.length; index++) {
+        const name = style.item(index);
+        if (follows && group.test(name)) followers.push(name);
+        if (name === under) follows = true;
+      }
+    }
     style.setProperty(property, value, 'important');
-    this.written.push({ property, value: style.getPropertyValue(property), under: prior });
+    this.written.push({
+      property,
+      value: style.getPropertyValue(property),
+      under: prior,
+      followers,
+    });
   }
 
   intact(): boolean {
@@ -70,7 +93,7 @@ class StyleOverlay {
   strip(): void {
     const { style } = this;
     for (let entry = this.written.pop(); entry; entry = this.written.pop()) {
-      const { property, value, under } = entry;
+      const { property, value, under, followers } = entry;
       if (style.getPropertyPriority(property) !== 'important') continue;
       if (style.getPropertyValue(property) !== value) continue;
       style.removeProperty(property);
@@ -98,6 +121,13 @@ class StyleOverlay {
         for (const entry of preserved)
           style.setProperty(entry.property, entry.value, entry.priority);
       }
+      for (const name of followers) {
+        const value = style.getPropertyValue(name);
+        if (!value) continue;
+        const priority = style.getPropertyPriority(name);
+        style.removeProperty(name);
+        style.setProperty(name, value, priority);
+      }
     }
   }
 }
@@ -111,6 +141,14 @@ function layoutParent(el: Element, css: (el: Element) => CSSStyleDeclaration): E
 
 const px = (value: string) => Number.parseFloat(value) || 0;
 
+const SIBLING_FOOTPRINT = [
+  'marginTop',
+  'marginRight',
+  'marginBottom',
+  'marginLeft',
+  'position',
+] as const;
+
 class Footprint {
   private readonly overlay: StyleOverlay;
   /** The wrapper the container renders around its box, `display: contents` until this needs it. */
@@ -121,6 +159,8 @@ class Footprint {
   private readonly sizes: ResizeObserver | undefined;
   private readonly styles: ReturnType<typeof watchComputedStyle>;
   private readonly children: MutationObserver | undefined;
+  private readonly siblingStyles: MutationObserver | undefined;
+  private readonly siblingFootprints = new Map<Element, readonly string[]>();
   private parent: Element | null = null;
   private item = false;
   private topologyDirty = true;
@@ -142,6 +182,25 @@ class Footprint {
     this.transitions = new StyleOverlay(el.style);
     this.sizes = win.ResizeObserver && new win.ResizeObserver(this.remeasure);
     this.children = win.MutationObserver && new win.MutationObserver(this.layoutChanged);
+    this.siblingStyles =
+      win.MutationObserver &&
+      new win.MutationObserver((records) => {
+        for (const { target } of records) {
+          const sibling = target as Element;
+          const previous = this.siblingFootprints.get(sibling);
+          const current = this.css(sibling);
+          let changed = !previous;
+          for (let index = 0; previous && index < SIBLING_FOOTPRINT.length; index++) {
+            if (current[SIBLING_FOOTPRINT[index]!] === previous[index]) continue;
+            changed = true;
+            break;
+          }
+          if (changed) {
+            this.remeasure();
+            break;
+          }
+        }
+      });
     this.styles = watchComputedStyle(el, () => {
       this.transitionsDirty = true;
       this.topologyDirty = true;
@@ -197,6 +256,7 @@ class Footprint {
     ) {
       this.holdTransitions();
       const inline = !item && own.display.startsWith('inline');
+      const float = item ? 'none' : own.cssFloat || 'none';
       const writing = outer.writingMode ?? '';
       const vertical = /^(vertical|sideways)-/.test(writing);
       const rtl = outer.direction === 'rtl';
@@ -214,6 +274,20 @@ class Footprint {
         bottom: px(own.marginBottom),
         left: px(own.marginLeft),
       };
+      const flex = outer.display.includes('flex');
+      const mainIsInline = (outer.flexDirection || 'row').startsWith('row');
+      const mainIsX = mainIsInline !== vertical;
+      const needsAnchor = (value: string) => /(?:center|end|baseline|right|left)/.test(value);
+      const anchorAlign =
+        item &&
+        needsAnchor(!own.alignSelf || own.alignSelf === 'auto' ? outer.alignItems : own.alignSelf);
+      const anchorJustify =
+        item &&
+        !flex &&
+        needsAnchor(
+          !own.justifySelf || own.justifySelf === 'auto' ? outer.justifyItems : own.justifySelf,
+        );
+      const corner = anchorAlign || anchorJustify ? elementFrame(el).origin : undefined;
       const natural = borderBoxSize(el);
       const css = { w: own.width, h: own.height };
       if (item) {
@@ -224,7 +298,28 @@ class Footprint {
         // Firefox counts a block's child at its full size, negative margin or
         // not, each time something inside the child moves. A grid's it does not.
         this.frameOverlay.put('display', inline ? 'inline-grid' : 'grid');
-        this.frameOverlay.put('grid-template-columns', inline ? 'max-content' : '100%');
+        this.frameOverlay.put(
+          'grid-template-columns',
+          inline || float !== 'none' ? 'max-content' : '100%',
+        );
+        if (float !== 'none') {
+          this.frameOverlay.put('float', float);
+          overlay.put('float', 'none');
+        }
+        if (own.clear && own.clear !== 'none') {
+          this.frameOverlay.put('clear', own.clear);
+          overlay.put('clear', 'none');
+        }
+        if (own.position === 'sticky') {
+          this.frameOverlay.put('position', 'sticky');
+          for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+            this.frameOverlay.put(side, own[side] || 'auto');
+            overlay.put(side, 'auto');
+          }
+          this.frameOverlay.put('z-index', own.zIndex || 'auto');
+          overlay.put('position', 'relative');
+          overlay.put('z-index', 'auto');
+        }
         if (inline) this.frameOverlay.put('vertical-align', own.verticalAlign || 'baseline');
         this.frameOverlay.put('align-items', 'start');
         // On the frame these still collapse with the margins around it.
@@ -236,15 +331,29 @@ class Footprint {
       }
       // Elsewhere an end margin would undo `margin: auto` centering.
       const pullY =
-        inline || !vertical || item || fromBottom || margin.top + natural.h > room.h + 0.5;
+        inline ||
+        float !== 'none' ||
+        !vertical ||
+        item ||
+        fromBottom ||
+        margin.top + natural.h > room.h + 0.5;
       if (pullY) {
         overlay.put('margin-bottom', `${pulledMargin(margin.bottom, natural.h, y, scale)}px`);
-        // With less to scroll, a scrollbar may have gone and left more width.
-        natural.w = borderBoxSize(el).w;
-        css.w = this.css(el).width;
+        // A floated frame shrink-wraps its track. Keep the width read before
+        // a percentage switched from the containing block to that track.
+        if (float === 'none') {
+          // With less to scroll, a scrollbar may have gone and left more width.
+          natural.w = borderBoxSize(el).w;
+          css.w = this.css(el).width;
+        }
       }
       const pullX =
-        inline || vertical || item || fromRight || margin.left + natural.w > room.w + 0.5;
+        inline ||
+        float !== 'none' ||
+        vertical ||
+        item ||
+        fromRight ||
+        margin.left + natural.w > room.w + 0.5;
       if (pullX) {
         overlay.put('margin-right', `${pulledMargin(margin.right, natural.w, x, scale)}px`);
       }
@@ -252,14 +361,29 @@ class Footprint {
       const now = borderBoxSize(el);
       const movedX = Math.abs(now.w - natural.w) > 0.01;
       const movedY = Math.abs(now.h - natural.h) > 0.01;
-      const freezeFlex = (movedX || movedY) && outer.display.includes('flex');
-      const mainIsX = (outer.flexDirection || 'row').startsWith('row') !== vertical;
+      const freezeFlex = (movedX || movedY) && flex;
       if (movedX || (freezeFlex && mainIsX)) overlay.put('width', css.w);
       if (movedY || (freezeFlex && !mainIsX)) overlay.put('height', css.h);
       if (freezeFlex) {
         overlay.put('flex-grow', '0');
         overlay.put('flex-shrink', '0');
         overlay.put('flex-basis', 'auto');
+      }
+      if (corner) {
+        if (anchorAlign) overlay.put('align-self', 'start');
+        if (anchorJustify) overlay.put('justify-self', 'start');
+        const moved = elementFrame(el).origin;
+        const { dx, dy } = elementFrame(parent).toLayoutDelta(screenDelta(moved, corner));
+        // A self-aligned axis can hold its corner independently of the other items.
+        const pinX = (anchorAlign && (flex ? !mainIsX : vertical)) || (anchorJustify && !vertical);
+        const pinY = (anchorAlign && (flex ? mainIsX : !vertical)) || (anchorJustify && vertical);
+        const offset = (side: keyof typeof margin, distance: number) => {
+          const property = `margin-${side}`;
+          const placed = el.style.getPropertyValue(property);
+          overlay.put(property, `${(placed ? px(placed) : margin[side]) + distance}px`);
+        };
+        if (pinX) offset(fromRight ? 'right' : 'left', fromRight ? -dx : dx);
+        if (pinY) offset(fromBottom ? 'bottom' : 'top', fromBottom ? -dy : dy);
       }
       trace(
         'layout',
@@ -268,6 +392,14 @@ class Footprint {
     } else if (this.heldTransitions) {
       this.restoreTransitions();
     }
+    for (const sibling of this.siblingFootprints.keys()) {
+      const css = this.css(sibling);
+      this.siblingFootprints.set(
+        sibling,
+        SIBLING_FOOTPRINT.map((property) => css[property]),
+      );
+    }
+    this.siblingStyles?.takeRecords();
     this.settled = this.key();
     // Everything these would report has just been read.
     this.styles.settled();
@@ -280,10 +412,9 @@ class Footprint {
     this.transitions.strip();
     this.heldTransitions = false;
     const own = this.css(this.el);
+    if (!canTransition(own, (name) => FOOTPRINT_TRANSITION.test(name))) return;
     const duration = listItems(own.transitionDuration ?? '');
-    if (!duration.some((time) => px(time) > 0)) return;
     const properties = listItems(own.transitionProperty || 'all');
-    if (!properties.some((name) => FOOTPRINT_TRANSITION.test(name))) return;
     const append = (values: string[], fallback: string, held: string) =>
       [
         ...properties.map((_, index) => values[index % values.length] ?? fallback),
@@ -318,6 +449,8 @@ class Footprint {
     this.item = item;
     this.topologyDirty = false;
     this.children?.disconnect();
+    this.siblingStyles?.disconnect();
+    this.siblingFootprints.clear();
     const boxes = new Set<Element>().add(this.el);
     const slots = new Set<Element>();
     const childrenOf = (element: Element) => {
@@ -352,6 +485,10 @@ class Footprint {
       this.observedBoxes.delete(box);
     }
     for (const box of boxes) {
+      if (box !== this.el && box !== parent && box !== this.frame && this.siblingStyles) {
+        this.siblingStyles.observe(box, { attributeFilter: ['style'] });
+        this.siblingFootprints.set(box, []);
+      }
       if (this.observedBoxes.has(box)) continue;
       this.sizes?.observe(box, { box: 'border-box' });
       this.observedBoxes.add(box);
@@ -361,6 +498,8 @@ class Footprint {
   release(): void {
     this.sizes?.disconnect();
     this.styles.stop();
+    this.siblingStyles?.disconnect();
+    this.siblingFootprints.clear();
     this.children?.disconnect();
     for (const slot of this.observedSlots)
       slot.removeEventListener('slotchange', this.layoutChanged);

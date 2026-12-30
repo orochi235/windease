@@ -8,6 +8,62 @@ section below.
 
 ## Unreleased
 
+- Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
+
+- Keep the drawn corner of an aligned flex or grid item in place when zooming out.
+
+- Rehome panes mounted in the same commit as their explicit Zone is removed.
+
+- Respect SVG viewport clipping when drawing and targeting workspace seam handles.
+
+- Allow strategy factories to invalidate held presses when their captured behavior changes.
+
+- Count keyboard overshoot against live seam bounds during throttled store updates.
+
+- Keep publishing focus geometry for visible portals outside a concealed workspace root.
+
+- Announce unbounded separator sizes in pixels with a finite accessibility range.
+
+- Preserve sticky travel, floats, and clearing when zooming out a block container.
+
+- Announce a controlled window move when its owner accepts the position after key release.
+
+- Preserve the order of authored logical and physical margins and dimensions across zoom.
+
+- Refresh computed layout styles when descendant attributes or user-driven form state change.
+
+- Honor desktop raise-on-interaction when moving or resizing a window by keyboard.
+
+- Measure zoom and overflow styles without delayed zero-duration transitions masking their values.
+
+- Recalculate a zoomed container’s footprint when a sibling changes its margins or positioning.
+
+- Hide workspace seam controls whose roots are hidden by CSS visibility.
+
+- Allow a fixed-width pane to hide when its strategy explicitly permits overshoot.
+
+- Clear the armed indicator when the active seam loses its overshoot action.
+
+- Reject workspace roots attached to a workspace from a different store.
+
+- Reconcile pane order when a custom element attaches its shadow slots after mount.
+
+- Reconcile pane order when a portal moves into a host’s open shadow root.
+
+- Report a released resize key even while another resize key remains held.
+
+- Keep a native dialog open when Escape cancels a resize or reveal drag.
+
+- Honor keyboard shortcuts claimed by the host before a resize or reveal.
+
+- Remove a temporary reveal tab stop when the caret leaves it.
+
+- Wait for a revealed pane to have measurable width and height before handing it focus.
+
+- Release a keyboard reveal handoff if its show transaction rolls back.
+
+- Honor caret moves made by show listeners during a keyboard reveal.
+
 - Use the original peer hints and placements when announcing reordered panes and return moves.
 
 - Keep announcement geometry current across transient hides and refresh it when an enclosing branch becomes visible.

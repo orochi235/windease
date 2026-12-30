@@ -124,7 +124,7 @@ describe('grid gutters in the React layer', () => {
   });
 
   describe('when the provider changes the strategy under a held track seam', () => {
-    function hold() {
+    function hold(pressSignature?: string) {
       const store = makeStore();
       store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] } });
       const ui = (grid: typeof gridStrategy) => (
@@ -134,7 +134,9 @@ describe('grid gutters in the React layer', () => {
           </StrategyRegistryProvider>
         </Provider>
       );
-      const { container, rerender } = render(ui({ ...gridStrategy }));
+      const { container, rerender } = render(
+        ui({ ...gridStrategy, ...(pressSignature === undefined ? {} : { pressSignature }) }),
+      );
       const seam = () => container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
       const place = (x: number) => {
         seam().getBoundingClientRect = () => DOMRect.fromRect({ x: x - 6, width: 12, height: 400 });
@@ -170,6 +172,17 @@ describe('grid gutters in the React layer', () => {
       swap(Object.fromEntries(Object.entries(gridStrategy).reverse()) as typeof gridStrategy);
       move(150);
       expect(cols()[0]).toBe(150);
+    });
+
+    it.each([
+      ['equal', 'first', 150],
+      ['changed', 'second', 120],
+      ['missing', undefined, 150],
+    ] as const)('handles %s strategy press signatures', (_, signature, expected) => {
+      const { cols, move, swap } = hold('first');
+      swap({ ...gridStrategy, ...(signature === undefined ? {} : { pressSignature: signature }) });
+      move(150);
+      expect(cols()[0]).toBe(expected);
     });
 
     it('ends the press when the store switches the strategy away and back', () => {

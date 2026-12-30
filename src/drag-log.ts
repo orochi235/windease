@@ -17,6 +17,7 @@ interface Handoff {
   answer?: Readonly<Record<string, unknown>>;
   owner?: DragLog | undefined;
   control?: object | undefined;
+  onSettled?: (answered: boolean) => void;
 }
 
 /** A proposal's range in the write history, including repeated unanswered offers. */
@@ -88,9 +89,16 @@ const awaiting = new WeakMap<Store, Awaiting>();
 function watchAnswers(store: Store): Awaiting {
   const panes: Awaiting['panes'] = new Map();
   const settle = (id: NodeId) => {
-    if (!panes.delete(id) || panes.size > 0) return;
-    awaiting.delete(store);
-    for (const off of offs) off();
+    const handoff = panes.get(id);
+    if (!handoff) return;
+    panes.delete(id);
+    if (panes.size === 0) {
+      awaiting.delete(store);
+      for (const off of offs) off();
+    }
+    const notify = handoff.onSettled;
+    delete handoff.onSettled;
+    notify?.(handoff.answer !== undefined);
   };
   const offs = [
     store.events.on('node.placementChanged', ({ id, changes }) => {
@@ -124,6 +132,23 @@ export function releaseDragHandoffs(store: Store, log: DragLog): void {
   }
 }
 
+/** Observe outstanding answers owned by a completed drag, using the existing store listener. */
+export function watchDragAnswers(
+  store: Store,
+  log: DragLog,
+  report: (id: NodeId, answered: boolean, done: boolean) => void,
+): boolean {
+  let pending = 0;
+  for (const [id, handoff] of awaiting.get(store)?.panes ?? []) {
+    let owner = handoff.owner;
+    while (owner && owner !== log) owner = owner[dragHandoffParent];
+    if (owner !== log) continue;
+    pending++;
+    handoff.onSettled = (answered) => report(id, answered, --pending === 0);
+  }
+  return pending > 0;
+}
+
 /** Record `patch` as handed to the pane's owner, and watch for what the owner makes of it. */
 export function handOff(
   store: Store,
@@ -134,7 +159,11 @@ export function handOff(
 ): Handoff {
   const { panes } = awaiting.get(store) ?? watchAnswers(store);
   const handoff = { patch, lifecycle, owner, control };
+  const previous = panes.get(id);
+  const notify = previous?.onSettled;
+  if (previous) delete previous.onSettled;
   panes.set(id, handoff);
+  notify?.(false);
   return handoff;
 }
 

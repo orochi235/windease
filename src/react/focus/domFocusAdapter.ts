@@ -206,6 +206,11 @@ export function nativeModalFor(root: HTMLElement, active = activeElementFor(root
   return modal;
 }
 
+export function hasFocusBox(element: HTMLElement): boolean {
+  const box = element.getClientRects()[0];
+  return !box || (box.width > 0 && box.height > 0);
+}
+
 export function visibleFocusWrapper(
   root: HTMLElement,
   id: NodeId,
@@ -218,8 +223,7 @@ export function visibleFocusWrapper(
       return false;
     if (!isVisibleFocusTarget(wrapper) || (modal && !composedContains(modal, wrapper)))
       return false;
-    const box = wrapper.getClientRects()[0];
-    return !box || (box.width > 0 && box.height > 0);
+    return hasFocusBox(wrapper);
   });
 }
 

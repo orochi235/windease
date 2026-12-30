@@ -31,7 +31,20 @@ export interface GeometryRegistry {
 }
 
 const GeometryContext = createContext<((store: Store | null) => GeometryRegistry) | null>(null);
-export const GeometryConcealed = createContext(false);
+interface ConcealedRoot {
+  readonly ref: { readonly current: Element | null };
+  readonly parent: ConcealedRoot | null;
+}
+
+export const GeometryConcealed = createContext<ConcealedRoot | null>(null);
+
+export function isGeometryConcealed(root: ConcealedRoot | null, el: Element): boolean {
+  for (let at = root; at; at = at.parent) {
+    const boundary = at.ref.current;
+    if (boundary && composedContains(boundary, el)) return true;
+  }
+  return false;
+}
 
 /** What one renderer reports about its container's children. */
 export interface GeometryShare {

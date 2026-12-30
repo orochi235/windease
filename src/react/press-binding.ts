@@ -1,6 +1,6 @@
 import { containerStrategy } from '../focus/strategy-visibility.js';
 import { machineIdentity } from '../fsm.js';
-import type { Affordance, Node, NodeId, StrategyRegistry } from '../index.js';
+import type { Affordance, LayoutStrategyHooks, Node, NodeId, StrategyRegistry } from '../index.js';
 import type { LifecycleCap } from '../node.js';
 import type { Store } from '../store/index.js';
 import { strategyInstallation } from '../store/installation.js';
@@ -23,7 +23,24 @@ interface Definition {
 }
 
 const definitions = new Map<string, WeakRef<Definition>>();
-const definitionOf = new WeakMap<object, Definition>();
+export interface PressStrategy {
+  readonly definition: Definition;
+  readonly signature: string | undefined;
+}
+const definitionOf = new WeakMap<object, PressStrategy>();
+
+export function samePressStrategy(
+  a: PressStrategy | undefined,
+  b: PressStrategy | undefined,
+): boolean {
+  return (
+    a === b ||
+    (!!a &&
+      !!b &&
+      a.definition === b.definition &&
+      (a.signature === undefined || b.signature === undefined || a.signature === b.signature))
+  );
+}
 let nextDefinitionId = 0;
 const released = new FinalizationRegistry<string>((source) => {
   if (!definitions.get(source)?.deref()) definitions.delete(source);
@@ -35,32 +52,35 @@ const released = new FinalizationRegistry<string>((source) => {
  * last one did, so a held press outlives it. A strategy with another name or
  * another hook is a replacement.
  */
-function strategyDefinition(strategy: { name: string } | undefined): number | undefined {
+function strategyDefinition(
+  strategy: Pick<LayoutStrategyHooks, 'name' | 'pressSignature'> | undefined,
+): PressStrategy | undefined {
   if (!strategy) return undefined;
-  let definition = definitionOf.get(strategy);
+  const cached = definitionOf.get(strategy);
+  if (cached) return cached;
+  const source = JSON.stringify([
+    strategy.name,
+    Object.entries(strategy)
+      .filter(([key]) => key !== 'pressSignature')
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, value]) => [key, typeof value === 'function' ? String(value) : typeof value]),
+  ]);
+  let definition = definitions.get(source)?.deref();
   if (!definition) {
-    const source = JSON.stringify([
-      strategy.name,
-      Object.entries(strategy)
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(([key, value]) => [key, typeof value === 'function' ? String(value) : typeof value]),
-    ]);
-    definition = definitions.get(source)?.deref();
-    if (!definition) {
-      definition = { id: ++nextDefinitionId };
-      definitions.set(source, new WeakRef(definition));
-      released.register(definition, source);
-    }
-    definitionOf.set(strategy, definition);
+    definition = { id: ++nextDefinitionId };
+    definitions.set(source, new WeakRef(definition));
+    released.register(definition, source);
   }
-  return definition.id;
+  const binding = { definition, signature: strategy.pressSignature };
+  definitionOf.set(strategy, binding);
+  return binding;
 }
 
 function layoutStrategy(
   store: Store,
   parent: Node | undefined,
   registry: StrategyRegistry | null,
-): number | undefined {
+): PressStrategy | undefined {
   if (!parent?.container || !registry) return undefined;
   return strategyDefinition(containerStrategy(store, parent, { drawnBy: registry }));
 }
@@ -70,7 +90,7 @@ export function resolvedStrategy(
   store: Store,
   parentId: NodeId | undefined,
   registry: StrategyRegistry | null,
-): number | undefined {
+): PressStrategy | undefined {
   const parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
   return layoutStrategy(store, parent, registry);
 }
@@ -192,8 +212,13 @@ export function bindPress(
   return { container, id, kind, action: clickAction(affordance), reveal, panes };
 }
 
-const sameList = (a: readonly unknown[], b: readonly unknown[]) =>
-  a.length === b.length && a.every((value, index) => value === b[index]);
+const sameContainer = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length &&
+  a.every((value, index) =>
+    index === a.length - 1
+      ? samePressStrategy(value as PressStrategy | undefined, b[index] as PressStrategy | undefined)
+      : value === b[index],
+  );
 
 /** Whether a press begun under `a` is still a press of what `b` renders. */
 export function sameBinding(a: PressBinding, b: PressBinding): boolean {
@@ -204,7 +229,7 @@ export function sameBinding(a: PressBinding, b: PressBinding): boolean {
       a.action === b.action &&
       a.reveal?.id === b.reveal?.id &&
       a.reveal?.direction === b.reveal?.direction &&
-      sameList(a.container, b.container) &&
+      sameContainer(a.container, b.container) &&
       a.panes.length === b.panes.length &&
       a.panes.every((pane, index) => samePane(pane, b.panes[index]!)))
   );
@@ -217,7 +242,8 @@ export function isBound(
   view: StoreView,
 ): boolean {
   return (
-    sameList(binding.container, container) && binding.panes.every((pane) => paneIsLive(pane, view))
+    sameContainer(binding.container, container) &&
+    binding.panes.every((pane) => paneIsLive(pane, view))
   );
 }
 
@@ -225,7 +251,8 @@ export function isBound(
 export function bindingKey(binding: PressBinding, gesture: string): string {
   const { container, kind, action, reveal, panes } = binding;
   return JSON.stringify([
-    ...container,
+    ...container.slice(0, -1),
+    (container.at(-1) as PressStrategy | undefined)?.definition.id,
     gesture,
     kind,
     action,

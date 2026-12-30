@@ -12,6 +12,7 @@ import { reachesLayout } from '../focus/strategy-visibility.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { CELL_DROP_ORDER, type CellDropOrder } from '../layout/preview-items.js';
+import { isBuryEndpoint } from '../layout/seam-bury.js';
 import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
@@ -283,7 +284,7 @@ export function hasLiveBury(s: HostState, held: Affordance, victim: NodeId): boo
   const bury = live.bury;
   if (!bury || (bury.action ?? 'destroy') !== (expected.action ?? 'destroy')) return false;
   const { atMin, atMax } = live.bounds;
-  if (atMin && atMax) return false;
+  if (!isBuryEndpoint(live.bounds, bury, victim)) return false;
   return (
     (atMin && expected.atMin === victim && bury.atMin === victim) ||
     (atMax && expected.atMax === victim && bury.atMax === victim)

@@ -140,11 +140,39 @@ it('reports interaction state without a DOM mutation', async () => {
       'pointerdown',
       'pointerup',
       'pointercancel',
+      'input',
+      'change',
+      'reset',
+      'toggle',
     ]) {
       el.dispatchEvent(new Event(type, { bubbles: true }));
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    expect(report).toHaveBeenCalledTimes(7);
+    expect(report).toHaveBeenCalledTimes(11);
+  } finally {
+    stop();
+  }
+});
+
+it('batches descendant selector changes and ignores descendant frame writes', async () => {
+  const el = document.body.appendChild(document.createElement('div'));
+  const child = el.appendChild(document.createElement('div'));
+  const report = vi.fn();
+  const { stop } = watchComputedStyle(el, report);
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  try {
+    child.className = 'rtl';
+    child.classList.add('editor');
+    await deliver();
+    expect(report).not.toHaveBeenCalled();
+    await frame();
+    expect(report).toHaveBeenCalledTimes(1);
+    child.style.transform = 'scale(2)';
+    child.setAttribute('aria-valuenow', '12');
+    child.setAttribute('data-windease-overflow', '');
+    await deliver();
+    await frame();
+    expect(report).toHaveBeenCalledTimes(1);
   } finally {
     stop();
   }

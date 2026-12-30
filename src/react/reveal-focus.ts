@@ -1,12 +1,13 @@
 import { type NodeId, trace } from '../index.js';
 import { shownChildren } from '../showing.js';
-import type { Store } from '../store/index.js';
+import { type Store, whenTransactionSettles } from '../store/index.js';
 import { composedParent } from '../view-dom.js';
 import {
   activeElementFor,
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
+  hasFocusBox,
   isFocusRootFor,
   isRenderedFor,
   isVisibleFocusTarget,
@@ -164,6 +165,9 @@ export function revealAndFocus(
     return;
   }
   if (releaseHold) releases.push(releaseHold);
+  trees = new Set<Tree>([doc, ...openShadowAncestry(button)]);
+  if (scope) for (const tree of openShadowAncestry(scope)) trees.add(tree);
+  for (const tree of trees) listen(tree);
   try {
     show();
   } catch (error) {
@@ -233,7 +237,8 @@ export function revealAndFocus(
       return findInDomScope(
         search,
         `[data-node="${CSS.escape(candidate)}"]`,
-        (element) => isRenderedFor(store, element) && isVisibleFocusTarget(element),
+        (element) =>
+          isRenderedFor(store, element) && isVisibleFocusTarget(element) && hasFocusBox(element),
       );
     };
     const target = revealedFocusTarget(store, id, (candidate) => wrapperOf(candidate) !== null);
@@ -254,6 +259,9 @@ export function revealAndFocus(
       cancel();
     }
   };
+  whenTransactionSettles(store, (stood) => {
+    if (!stood) cancel();
+  });
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
   track();
@@ -262,6 +270,16 @@ export function revealAndFocus(
 }
 
 function takeCaret(element: HTMLElement): void {
-  if (!element.hasAttribute('tabindex')) element.tabIndex = -1;
+  if (element.hasAttribute('tabindex')) {
+    element.focus({ preventScroll: true });
+    return;
+  }
+  const restore = () => {
+    if (element.getAttribute('tabindex') === '-1') element.removeAttribute('tabindex');
+  };
+  element.tabIndex = -1;
   element.focus({ preventScroll: true });
+  if (activeElementFor(element) === element)
+    element.addEventListener('blur', restore, { once: true });
+  else restore();
 }

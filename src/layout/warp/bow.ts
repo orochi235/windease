@@ -25,6 +25,7 @@ const FULL_SWEEP = Math.PI / 2;
 export function bow(amount = 0, axis: 'x' | 'y' = 'x'): Pass {
   return {
     name: 'bow',
+    pressSignature: JSON.stringify([amount, axis]),
     moves: false,
     configSpec: { bow: 'number', bowAxis: ['x', 'y'] },
     apply(result, args) {

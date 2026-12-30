@@ -213,14 +213,17 @@ function CustomAffordance({
   onArm,
   onActive,
   store,
+  pressBinding,
   ...args
 }: Omit<AffordanceRenderArgs, 'onActive'> & {
   render: AffordanceRenderer;
   store: Store;
+  pressBinding: PressBinding;
   onActive: (active: boolean, finalResize?: boolean, writes?: ReadonlySet<NodeId>) => void;
 }) {
   const [binding, setBinding] = useState(() => ({ live: false, retired: false }));
   const latest = useRef({ dispatch, reveal, onArm, onActive });
+  const previous = useRef(pressBinding);
   const active = useRef<Set<NodeId> | null>(null);
   const armed = useRef<NodeId | null>(null);
   useInsertionEffect(() => {
@@ -247,6 +250,13 @@ function CustomAffordance({
       }
     };
   }, [binding]);
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = pressBinding;
+    if (sameBinding(before, pressBinding)) return;
+    binding.live = false;
+    setBinding({ live: false, retired: false });
+  }, [binding, pressBinding]);
   return render({
     ...args,
     dispatch: (...event) => {
@@ -636,6 +646,7 @@ export function AffordanceLayer({
             key={key}
             render={render}
             store={store}
+            pressBinding={binding}
             affordance={aff}
             dispatch={dispatchAtTrack}
             tabStop={canTab}

@@ -1,8 +1,8 @@
 import {
-  clipEdge,
+  clippingBorderSize,
+  clippingBoxes,
   containsPaint,
   overflowOf,
-  paddingClipBox,
   shapeReference,
 } from '../clip-box.js';
 import { clipPathBounds } from '../clip-path.js';
@@ -153,28 +153,27 @@ export function measure(
     return Math.abs(scale - 1) < 1e-4 ? 1 : scale;
   };
   const parents = new Map<
-    HTMLElement,
+    Element,
     { content: Box; edge: Box; paint: boolean; clipX: boolean; clipY: boolean; shape?: Box }
   >();
-  const contentOf = (parent: HTMLElement) => {
+  const contentOf = (parent: Element) => {
     const cached = parents.get(parent);
     if (cached) return cached;
     const { box: screen, matrix: frame, origin: screenOrigin } = elementFrame(parent);
     const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
-    const left = Number.parseFloat(style?.paddingLeft ?? '') || 0;
-    const right = Number.parseFloat(style?.paddingRight ?? '') || 0;
-    const top = Number.parseFloat(style?.paddingTop ?? '') || 0;
-    const bottom = Number.parseFloat(style?.paddingBottom ?? '') || 0;
     const across = toLayoutDelta({ dx: frame.a, dy: frame.b } as ScreenDelta);
     const down = toLayoutDelta({ dx: frame.c, dy: frame.d } as ScreenDelta);
     const flat = (...values: number[]) => values.every((value) => Math.abs(value) < 1e-4);
     const turned = !flat(across.dy, down.dx);
-    const own = borderBoxSize(parent);
+    const own = clippingBorderSize(parent);
+    const html = 'offsetWidth' in parent ? (parent as HTMLElement) : undefined;
     const upright = frame.b === 0 && frame.c === 0;
-    const outerW =
-      parent.offsetWidth || (upright && frame.a ? screen.w / Math.abs(frame.a) : own.w);
-    const outerH =
-      parent.offsetHeight || (upright && frame.d ? screen.h / Math.abs(frame.d) : own.h);
+    const outerW = html
+      ? html.offsetWidth || (upright && frame.a ? screen.w / Math.abs(frame.a) : own.w)
+      : own.w;
+    const outerH = html
+      ? html.offsetHeight || (upright && frame.d ? screen.h / Math.abs(frame.d) : own.h)
+      : own.h;
     const origin = toLayout(screenOrigin);
     const relative = { a: across.dx, b: across.dy, c: down.dx, d: down.dy };
     /** The workspace bounds of a box in the frame's own pixels, from its border corner. */
@@ -182,13 +181,7 @@ export function measure(
       const bounds = transformedBounds(relative, box);
       return { ...bounds, x: bounds.x + origin.x, y: bounds.y + origin.y };
     };
-    const padding = paddingClipBox(parent, style, outerW, outerH);
-    const content = {
-      x: padding.x + left,
-      y: padding.y + top,
-      w: Math.max(0, padding.w - left - right),
-      h: Math.max(0, padding.h - top - bottom),
-    };
+    const { content, edge } = clippingBoxes(parent, style, { w: outerW, h: outerH });
     const hasBox = style?.display !== 'contents';
     const clipsOverflow = hasBox && !(style && isOrdinaryInline(parent, style));
     const paint = clipsOverflow && containsPaint(style);
@@ -214,13 +207,7 @@ export function measure(
     const both = clips.x && clips.y;
     const bounds = {
       content: project(content),
-      edge: project(
-        clipEdge(style, {
-          'border-box': { x: 0, y: 0, w: outerW, h: outerH },
-          'padding-box': padding,
-          'content-box': content,
-        }),
-      ),
+      edge: project(edge),
       paint,
       clipX: swapped ? clips.y : turned ? both : clips.x,
       clipY: swapped ? clips.x : turned ? both : clips.y,
@@ -280,8 +267,9 @@ export function measure(
     // the workspace still determines the resize budget and starting size.
     let clip = budget;
     let escapesWorkspace = false;
-    const view = el.ownerDocument.defaultView;
-    const style = view?.getComputedStyle(el);
+    const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+    if (style?.visibility === 'hidden' || style?.visibility === 'collapse')
+      clip = { ...budget, w: 0, h: 0 };
     const ownClip = style?.clipPath;
     const ownShape = ownClip && ownClip !== 'none' ? contentOf(el).shape : undefined;
     if (ownShape) clip = clipBox(clip, ownShape);
@@ -291,7 +279,6 @@ export function measure(
         break;
       }
       if (parent === wrapper) break;
-      if (!view || !(parent instanceof view.HTMLElement)) continue;
       const bounds = contentOf(parent);
       clip = clipBox(
         clip,
