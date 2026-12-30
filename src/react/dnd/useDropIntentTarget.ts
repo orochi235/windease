@@ -453,7 +453,7 @@ export function useDropIntentTarget(
         const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid
-            ? flowDirection(css, isPlacedGrid, layoutAxis, axis, sign)
+            ? flowDirection(el, css, isPlacedGrid, layoutAxis, axis, sign)
             : undefined;
         // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.
         const inFrozen = !!gutter && gutter.held === heldAcross;

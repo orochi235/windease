@@ -1,5 +1,6 @@
 import { axisFromRects } from '../../dnd/insertionIndex.js';
 import type { ScreenPoint, ScreenRect } from '../../space.js';
+import { contentBoxSize } from '../../view-dom.js';
 
 /** A pane a drop can land beside, and its box on screen. */
 export type DropChild = { id: string; rect: ScreenRect };
@@ -140,6 +141,7 @@ type FlowDirection = {
 
 /** How panes run on screen, for a container CSS lays out, or without `css` a placed grid. */
 export function flowDirection(
+  element: Element,
   css: CSSStyleDeclaration | undefined,
   isPlacedGrid: boolean,
   layoutAxis: 'x' | 'y',
@@ -149,17 +151,20 @@ export function flowDirection(
   const vertical = isVerticalWriting(css);
   const across = sign(otherAxis(axis));
   const grid = isGrid(css) ? gridFlow(css) : undefined;
+  const rowGap = (layoutAxis === 'x') !== vertical;
+  const gap = isGrid(css) || isFlex(css) ? (rowGap ? css.rowGap : css.columnGap) : undefined;
+  let gutter = gap === undefined ? Infinity : Number.parseFloat(gap) || 0;
+  if (gap?.endsWith('%')) {
+    const { w, h } = contentBoxSize(element);
+    gutter *= (rowGap !== vertical ? h : w) / 100;
+  }
   return {
     oneLine: isFlex(css)
       ? !css.flexWrap.startsWith('wrap')
       : grid
         ? grid.tracks === 1 && layoutAxis !== grid.preferred
         : !isPlacedGrid && layoutAxis === (vertical ? 'x' : 'y'),
-    gutter:
-      isGrid(css) || isFlex(css)
-        ? (Number.parseFloat((layoutAxis === 'x') !== vertical ? css.rowGap : css.columnGap) || 0) *
-          Math.abs(across)
-        : Infinity,
+    gutter: gutter * Math.abs(across),
     descending: descendingFlow(css, layoutAxis) !== sign(axis) < 0,
     backwards:
       (descendingFlow(css, otherAxis(layoutAxis), false) !== across < 0) !==

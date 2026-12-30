@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve percentage flow gaps against the container content box when choosing insertion seams.
+
 - Preserve the insertion order in the side padding of a single-track flow grid.
 
 - Keep seam selection linear beside long, unwrapped flex rows.
