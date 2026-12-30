@@ -2,6 +2,7 @@ import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import { trace, type View } from '../index.js';
 import { borderBoxSize, composedParent, renderedChildren } from '../view-dom.js';
 import { listItems } from './css-length.js';
+import { canTransition } from './css-transitions.js';
 import { watchComputedStyle } from './stylesheet-watch.js';
 import { useElementBinding } from './useContainerLayout.js';
 
@@ -296,10 +297,9 @@ class Footprint {
     this.transitions.strip();
     this.heldTransitions = false;
     const own = this.css(this.el);
+    if (!canTransition(own, (name) => FOOTPRINT_TRANSITION.test(name))) return;
     const duration = listItems(own.transitionDuration ?? '');
-    if (!duration.some((time) => px(time) > 0)) return;
     const properties = listItems(own.transitionProperty || 'all');
-    if (!properties.some((name) => FOOTPRINT_TRANSITION.test(name))) return;
     const append = (values: string[], fallback: string, held: string) =>
       [
         ...properties.map((_, index) => values[index % values.length] ?? fallback),

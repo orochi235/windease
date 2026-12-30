@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Measure zoom and overflow styles without delayed zero-duration transitions masking their values.
+
 - Recalculate a zoomed container’s footprint when a sibling changes its margins or positioning.
 
 - Hide workspace seam controls whose roots are hidden by CSS visibility.
