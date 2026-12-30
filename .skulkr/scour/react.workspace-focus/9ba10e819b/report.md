@@ -1,11 +1,11 @@
 # react.workspace-focus: saturation
 
-Repeated blind reviews of the area `react.workspace-focus` (13 files, 1161 lines) at the frozen commit
+Repeated blind reviews of the area `react.workspace-focus` (12 files, 1161 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D184 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr ledger report react.workspace-focus` rewrites this file from the ledger.
+Stopped: D203 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr ledger report react.workspace-focus` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -57,14 +57,19 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  40 | codex  |        5 |   1 |      154 |  90 |  33 |      273.7 |  119.7 |    32.8% | $0.40 |    $0.13 |     2.6 |
 |  41 | codex  |       12 |  12 |      165 | 101 |  33 |      315.8 |  150.8 |    35.5% | $0.69 |    $0.12 |     4.4 |
 |  42 | codex  |       11 |   8 |      173 | 106 |  36 |      325.3 |  152.3 |    35.8% | $0.49 |    $0.12 |     3.0 |
-|  43 | codex  |        8 |   2 |      175 | 104 |  38 |      314.0 |  139.0 |    34.2% | $0.46 |    $0.12 |     2.6 |
-|  44 | codex  |        9 |   4 |      179 | 106 |  39 |      319.8 |  140.8 |    33.8% | $0.55 |    $0.12 |     3.4 |
-|  45 | codex  |        7 |   1 |      180 | 104 |  41 |      309.0 |  129.0 |    32.4% | $0.47 |    $0.12 |     2.9 |
-|  46 | codex  |        6 |   6 |      186 | 110 |  41 |      330.4 |  144.4 |    33.7% | $0.61 |    $0.12 |     3.7 |
-|  47 | codex  |        7 |   4 |      190 | 111 |  44 |      327.0 |  137.0 |    33.3% | $0.61 |    $0.12 |     3.1 |
-|  48 | codex  |        8 |   3 |      193 | 111 |  45 |      327.0 |  134.0 |    32.5% | $0.69 |    $0.13 |     3.7 |
-|  49 | codex  |        9 |   3 |      196 | 114 |  42 |      347.6 |  151.6 |    32.6% | $0.62 |    $0.13 |     3.4 |
-|  50 | codex  |        6 |   2 |      198 | 116 |  42 |      355.0 |  157.0 |    32.7% | $0.53 |    $0.13 |     2.9 |
+|  43 | codex  |        8 |   2 |      173 | 102 |  38 |      306.7 |  133.7 |    33.7% | $0.46 |    $0.12 |     2.6 |
+|  44 | codex  |        9 |   4 |      177 | 104 |  39 |      312.5 |  135.5 |    33.4% | $0.55 |    $0.12 |     3.4 |
+|  45 | codex  |        7 |   1 |      178 | 102 |  41 |      302.1 |  124.1 |    32.0% | $0.47 |    $0.13 |     2.9 |
+|  46 | codex  |        6 |   6 |      184 | 108 |  41 |      323.2 |  139.2 |    33.3% | $0.61 |    $0.12 |     3.7 |
+|  47 | codex  |        7 |   4 |      188 | 109 |  44 |      320.1 |  132.1 |    32.9% | $0.61 |    $0.13 |     3.1 |
+|  48 | codex  |        8 |   3 |      191 | 109 |  45 |      320.3 |  129.3 |    32.1% | $0.69 |    $0.13 |     3.7 |
+|  49 | codex  |        9 |   3 |      194 | 112 |  42 |      340.3 |  146.3 |    32.2% | $0.62 |    $0.13 |     3.4 |
+|  50 | codex  |        6 |   2 |      196 | 114 |  42 |      347.6 |  151.6 |    32.3% | $0.53 |    $0.13 |     2.9 |
+|  51 | codex  |        7 |   6 |      202 | 120 |  42 |      370.1 |  168.1 |    33.4% | $0.56 |    $0.13 |     2.8 |
+|  52 | codex  |        6 |   1 |      203 | 117 |  46 |      348.9 |  145.9 |    32.1% | $0.62 |    $0.13 |     3.4 |
+|  53 | codex  |        7 |   5 |      208 | 122 |  44 |      373.9 |  165.9 |    32.9% | $0.73 |    $0.13 |     4.2 |
+|  54 | codex  |        7 |   3 |      211 | 123 |  46 |      372.4 |  161.4 |    32.5% | $0.62 |    $0.13 |     3.3 |
+|  55 | codex  |        6 |   1 |      212 | 121 |  48 |      361.7 |  149.7 |    31.5% | $0.63 |    $0.13 |     3.4 |
 
 ## Estimates
 
@@ -73,8 +78,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       18 |       44.4 |   26.4 |    32.9% |       – |
-| all sources | Chao2     |        50 |      198 |       50.0 |  157.0 |    32.7% |       – |
+| codex       | Chao2     |         5 |       16 |       19.3 |    3.3 |    15.8% |       – |
+| all sources | Chao2     |        55 |      212 |       55.0 |  149.7 |    31.5% |       – |
 
 ## Defects
 
@@ -258,8 +263,8 @@ Each source's column counts the occasions that found the defect.
 | D174 | A stylesheet link's title can change eligibility without notifying workspace or reveal                                                                                                | src/react/stylesheet-watch.ts:3 (watchStylesheets)                                 |    42 |     1 | low      |
 | D175 | Rotating a circular clip can leave a workspace seam active outside the circle's bounds                                                                                                | src/react/workspace-measure.ts:248 (measure)                                       |    42 |     2 | medium   |
 | D176 | A pin listener can make a preset apply visibility to a replacement node                                                                                                               | src/react/useNodeBinding.ts:568 (useNodeBinding)                                   |    42 |     1 | medium   |
-| D177 | A slanted overflow clip is ignored for workspace seams                                                                                                                                | src/react/workspace-measure.ts:269 (measure)                                       |    43 |     1 | medium   |
-| D178 | Zooming out shifts a container in a reversed flex row                                                                                                                                 | src/react/zoomed-footprint.ts:189 (Footprint.settle)                               |    43 |     1 | medium   |
+| D177 | A slanted overflow clip is ignored for workspace seams                                                                                                                                | src/react/workspace-measure.ts:269 (measure)                                       |    43 |     2 | medium   |
+| D178 | Zooming out shifts a container in a reversed flex row                                                                                                                                 | src/react/zoomed-footprint.ts:189 (Footprint.settle)                               |    43 |     2 | medium   |
 | D179 | Sibling-driven CSS changes leave a fitted pane's footprint stale                                                                                                                      | src/react/stylesheet-watch.ts:96 (watchComputedStyle)                              |    44 |     2 | medium   |
 | D180 | A workspace seam stays interactive outside a rounded clipping shape                                                                                                                   | src/react/workspace-measure.ts:315 (measure)                                       |    44 |     1 | medium   |
 | D181 | A workspace seam ignores an SVG clip-path reference                                                                                                                                   | src/react/workspace-clip-path.ts:123 (clipPathBounds)                              |    44 |     2 | low      |
@@ -283,3 +288,19 @@ Each source's column counts the occasions that found the defect.
 | D199 | A visible pane can miss the reveal handoff when a popover changes CSS eligibility                                                                                                     | src/react/reveal-focus.ts:235 (revealAndFocus)                                     |    49 |     1 | low      |
 | D200 | A negative resolved xywh() width in a clip-path can create a nonempty clip                                                                                                            | src/react/workspace-clip-path.ts:143 (clipPathBounds)                              |    50 |     1 | low      |
 | D201 | A reveal misses a pane that becomes visible through a checkbox state change                                                                                                           | src/react/reveal-focus.ts:235 (revealAndFocus)                                     |    50 |     1 | low      |
+| D202 | A scrolled workspace loses seams that enter the viewport                                                                                                                              | src/react/workspace-measure.ts:281 (measure)                                       |    51 |     1 | medium   |
+| D203 | Keyboard toggles can leave a container using stale CSS direction                                                                                                                      | src/react/stylesheet-watch.ts:280 (watchComputedStyle)                             |    51 |     5 | medium   |
+| D204 | A delayed zero-duration width transition can corrupt the footprint measurement                                                                                                        | src/react/zoomed-footprint.ts:284 (Footprint.holdTransitions)                      |    51 |     2 | low      |
+| D205 | Footprint teardown changes the precedence of authored logical margins                                                                                                                 | src/react/zoomed-footprint.ts:76 (StyleOverlay.strip)                              |    51 |     2 | medium   |
+| D206 | Descendant class changes can leave the frame using stale writing axes                                                                                                                 | src/react/stylesheet-watch.ts:274 (watchComputedStyle)                             |    51 |     2 | medium   |
+| D207 | Keyboard reveal can finish on a zero-sized pane without a focus binding                                                                                                               | src/react/reveal-focus.ts:236 (revealAndFocus)                                     |    51 |     4 | medium   |
+| D208 | A reveal misses a caret move that occurs while the show transaction delivers events                                                                                                   | src/react/reveal-focus.ts:168 (revealAndFocus)                                     |    52 |     2 | medium   |
+| D209 | A pane added while its Zone is leaving misses the Zone's rehome                                                                                                                       | src/react/useNodeBinding.ts:186 (rehomeWaitsForDeletion)                           |    53 |     2 | medium   |
+| D210 | A zoomed sticky container loses its sticky range                                                                                                                                      | src/react/zoomed-footprint.ts:224 (Footprint.settle)                               |    53 |     3 | medium   |
+| D211 | Workspace seams ignore an SVG viewport that clips a workspace root                                                                                                                    | src/react/workspace-measure.ts:294 (measure)                                       |    53 |     2 | low      |
+| D212 | Revealing a workspace root permanently makes its shell focusable                                                                                                                      | src/react/reveal-focus.ts:264 (takeCaret)                                          |    53 |     1 | low      |
+| D213 | Rolling back a keyboard reveal leaves its focus handoff subscribed                                                                                                                    | src/react/reveal-focus.ts:204 (revealAndFocus)                                     |    53 |     1 | low      |
+| D214 | Zooming a floated container breaks text wrapping around it                                                                                                                            | src/react/zoomed-footprint.ts:226 (Footprint.settle)                               |    54 |     1 | medium   |
+| D215 | A fixed-size flex sibling's margin change leaves a zoomed container at the old width                                                                                                  | src/react/stylesheet-watch.ts:273 (watchComputedStyle)                             |    54 |     1 | medium   |
+| D216 | A CSS-hidden workspace root still exposes its resize seam                                                                                                                             | src/react/workspace-measure.ts:247 (measure)                                       |    54 |     1 | medium   |
+| D217 | Zooming out moves a centered flex item away from its original top edge                                                                                                                | src/react/zoomed-footprint.ts:241 (Footprint.settle)                               |    55 |     1 | medium   |

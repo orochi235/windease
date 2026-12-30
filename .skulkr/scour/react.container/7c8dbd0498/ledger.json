@@ -668,6 +668,78 @@
    "at": "2026-12-29T03:42:29.834Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.6405860000000001,
+   "minutes": 2.8983166666666667,
+   "at": "2026-12-30T19:41:55.027Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.5755352,
+   "minutes": 2.8877,
+   "at": "2026-12-30T19:44:51.081Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.7089226,
+   "minutes": 3.2967333333333335,
+   "at": "2026-12-30T19:48:13.311Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.7707537,
+   "minutes": 3.68075,
+   "at": "2026-12-30T19:51:59.261Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.5878372000000001,
+   "minutes": 2.6601166666666667,
+   "at": "2026-12-30T19:54:42.621Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 0.6506603,
+   "minutes": 3.1834,
+   "at": "2026-12-30T19:57:57.957Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -2455,7 +2527,9 @@
     42,
     55,
     56,
-    57
+    57,
+    60,
+    61
    ],
    "sources": {
     "codex": [
@@ -2467,7 +2541,9 @@
      42,
      55,
      56,
-     57
+     57,
+     60,
+     61
     ]
    }
   },
@@ -4342,11 +4418,13 @@
    "confidence": "sure",
    "firstOccasion": 50,
    "sightings": [
-    50
+    50,
+    60
    ],
    "sources": {
     "codex": [
-     50
+     50,
+     60
     ]
    }
   },
@@ -4634,18 +4712,20 @@
    "id": "D172",
    "claim": "A resize key released in another window can block later resize reports",
    "where": "src/react/AffordanceHandle.tsx:944 (AffordanceHandle.onKeyUp)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Hold Right on a focused separator to resize it, switch to another application while holding it, and release it there. On a browser that keeps the separator as the document's focused element across window deactivation, its React blur and keyup handlers do not run. Return to the window and press and release Left. The stale Right entry keeps the pressed-key set nonempty, so neither resize is reported to a seam.resized listener saving sizes until element focus finally moves or Right is pressed and released again.",
    "size": "function",
    "cause": "key bookkeeping has no window deactivation cleanup",
    "confidence": "likely",
    "firstOccasion": 57,
    "sightings": [
-    57
+    57,
+    63
    ],
    "sources": {
     "codex": [
-     57
+     57,
+     63
     ]
    }
   },
@@ -4762,12 +4842,337 @@
      59
     ]
    }
+  },
+  {
+   "id": "D178",
+   "claim": "A keyboard hide reports panes as resized whose sizes it did not restore",
+   "where": "src/react/AffordanceHandle.tsx:929 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "Use a keyboard seam to resize two panes and arm a hide, then have a seam.resized listener set a new width on the surviving pane while Enter reports the held arrow step. The hide preserves that listener's newer width, as exercised in seam-bury.test.tsx. The second seam.resized event still lists the surviving pane as resized by the restoration because it replays the original resize report. It should describe the panes the hide actually restored.",
+   "fix": [
+    "src/layout/seam-bury.ts"
+   ],
+   "size": "design",
+   "cause": "restoration report reuses pre-hide resize membership",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "A controlled keyboard move can lose its announcement when the owner answers after keyup",
+   "where": "src/react/AffordanceHandle.tsx:323 (reportResize)",
+   "severity": "medium",
+   "scenario": "Use the controlled desktop keyboard move from desktop-affordances.test.tsx, with its rounded x coordinate applied asynchronously after ArrowRight is released. Keyup releases the report log's handoffs because a move has no resized panes, even though the move announcement still awaits that same step's answer. When the owner applies 110 for the offered 108, dragMoveStands cannot recognize the rounded answer and the live region stays empty. It should announce the accepted position when drawn.",
+   "size": "function",
+   "cause": "keyup releases handoffs still owned by the move announcement",
+   "confidence": "sure",
+   "recurs": "D169",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    65
+   ],
+   "sources": {
+    "codex": [
+     60,
+     65
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "An unbounded strip gutter exposes an accessibility maximum of 100",
+   "where": "src/react/AffordanceHandle.tsx:1041 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "In a scroll-overflow strip, grow an uncapped pane past 100px with an unbounded seam. The focusable separator reports the current size in pixels but omits aria-valuemax, so the implicit maximum is 100 and the reported current value is outside the accessibility range.",
+   "size": "design",
+   "cause": "omitted maximum on an unbounded pixel range",
+   "confidence": "sure",
+   "firstOccasion": 61,
+   "sightings": [
+    61,
+    62
+   ],
+   "sources": {
+    "codex": [
+     61,
+     62
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "A custom element that upgrades late leaves the registry's child order in light-DOM order instead of its slot order",
+   "where": "src/react/ParentContext.tsx:333 (useChildRegistry.bind)",
+   "severity": "medium",
+   "scenario": "Render two panes in light-DOM order under a custom element inside a Zone, then load and define the element after mount. Its constructor attaches an open shadow root with named slots that draw the panes in reverse order. The registry bound before the root existed. Attaching the root produces no child-list mutation under the Zone, mutations inside the new root are unobserved, and its slotchange events stay inside the root. The Zone keeps the old order until some unrelated update runs discovery again, even though the open root exposes the new order.",
+   "size": "design",
+   "cause": "shadow-root discovery depends on mutations in already observed trees",
+   "confidence": "sure",
+   "firstOccasion": 61,
+   "sightings": [
+    61,
+    62,
+    63,
+    64,
+    65
+   ],
+   "sources": {
+    "codex": [
+     61,
+     62,
+     63,
+     64,
+     65
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "A throttled workspace drops keyboard overshoot that arrives before the floor is published, so it does not count toward arming the bury",
+   "where": "src/react/AffordanceHandle.tsx:562 (AffordanceHandle.advanceBury)",
+   "severity": "medium",
+   "scenario": "In a workspace with `overshoot: 'hide'`, a 120px sidebar floor and a published width of 140px, hold ArrowLeft with an 8px step. If a store notification window spans six repeats, truth reaches 120px and the keys ask for 28px more travel, enough to cross the default 24px threshold. Each key still subtracts the same published 20px of available travel, so none contributes overshoot. Enter leaves the sidebar visible. Pointer samples have a workspace-specific pending position, but the keyboard path excludes it.",
+   "size": "design",
+   "cause": "keyboard bury counts travel against stale published bounds",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    63
+   ],
+   "sources": {
+    "codex": [
+     62,
+     63
+    ]
+   },
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ]
+  },
+  {
+   "id": "D183",
+   "claim": "Keyboard movement of a window skips the desktop's configured raise-on-interaction step",
+   "where": "src/react/AffordanceHandle.tsx:886 (AffordanceHandle.onKeyDown)",
+   "severity": "medium",
+   "scenario": "Enable `raise: 'click'` on an overlapping desktop. Tab to the exposed title handle of a lower window and move it under a higher window with an arrow. Pointer manipulation of the same handle raises the window before moving it, while the key path dispatches without raising. With the repository's `uncoveredDesktopStrategy`, the focused handle disappears as soon as it is covered and keyboard movement stops. DesktopControls and DesktopOverlap supply an ancestor `raiseOnMoveKey` handler to keep this sequence working.",
+   "size": "function",
+   "cause": "raise-on-press exists only on the pointer path",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "A separator still resizes on a key event the host has already claimed",
+   "where": "src/react/AffordanceHandle.tsx:887 (AffordanceHandle.onKeyDown)",
+   "severity": "low",
+   "scenario": "Wrap an affordance-enabled container in a React element whose `onKeyDownCapture` handles Control+ArrowRight as an application shortcut and calls `preventDefault()`. With focus on a horizontal separator, the shortcut runs and the separator still changes pane sizes. The handler checks the key name without honoring the cancellation, unlike the focus navigation handler.",
+   "size": "line",
+   "cause": "keyboard handler ignores defaultPrevented",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "Turning off overshoot while a seam is held leaves the seam visibly armed",
+   "where": "src/react/AffordanceHandle.tsx:555 (AffordanceHandle.advanceBury)",
+   "severity": "medium",
+   "scenario": "Drag a neighbor seam past its bury threshold, then have the app remove overshoot from the strip config while the pointer remains down. The seam and its panes keep the same identities. samePress allows the new missing bury action, the layout effect skips keyboard revalidation during pointer presses, and subsequent pointer moves return early from advanceBury without withdrawing the offer. The seam and pane continue to display the armed marker even though releasing cannot bury the pane.",
+   "size": "function",
+   "cause": "a missing bury rule stops tracking without disarming the active pointer gesture",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A visible portal in a separate store inherits a hidden workspace root's geometry suppression",
+   "where": "src/react/ParentContext.tsx:134 (DetachedScope)",
+   "severity": "medium",
+   "scenario": "A workspace root renders an inspector through a React portal to document.body. The inspector uses a separate Provider and its own FocusProvider with side-by-side panels. Zoom another root in the outer workspace. The inspector stays visible because its DOM is outside the hidden root, but its layout and flow hooks stop publishing rects because GeometryConcealed survives the store boundary. Directional navigation in the visible inspector then has no pane rects.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "workspace concealment crosses the store boundary through React context",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "Releasing one resize key while another remains down suppresses its completion report",
+   "where": "src/react/AffordanceHandle.tsx:997 (AffordanceHandle.onKeyUp)",
+   "severity": "low",
+   "scenario": "On a strip separator, hold Right to resize, press Left, then release Left while Right stays down. A host saving sizes on seam.resized gets no report for the released key until Right also comes up or the handle blurs. The Events contract in docs/concepts.md says each resize key reports as it comes up.",
+   "size": "design",
+   "cause": "report gated on the entire pressed-key set becoming empty",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64,
+    65
+   ],
+   "sources": {
+    "codex": [
+     64,
+     65
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "A fixed-width strip pane arms for hiding but release and Enter refuse to hide it",
+   "where": "src/react/AffordanceHandle.tsx:443 (AffordanceHandle gesture commit)",
+   "severity": "medium",
+   "scenario": "Use the 800px strip from src/layout/strip.bury.test.ts with a 200px pane whose width floor and cap are both 200px, a flexible neighbor, and neighbor resizing with overshoot set to hide. A 30px push into the fixed pane arms it and announces the hide. In a standard store-backed Container, release or Enter goes through canCommitBury, whose live check rejects both endpoint flags being true, so the pane stays visible despite the strategy explicitly setting pushAtFixedExtent.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "line",
+   "cause": "live commit check drops the strategy's fixed-extent permission",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "A portal moved into a previously unobserved open shadow root stays classified as outside the host",
+   "where": "src/react/ParentContext.tsx:323 (useChildRegistry.bind)",
+   "severity": "low",
+   "scenario": "A Zone has a wrapper with an existing open shadow root containing an empty destination element. A Panel declared under the Zone portals into a separate mount element outside the Zone. Move that mount element into the shadow destination with appendChild without remounting the portal. The Zone host observer cannot see into that root and the portal observer sees only removal from the old location. Its addedNodes-only filter skips refreshing the binding, so drawsHere still excludes the now-drawn panel and its slot is not reconciled by the host. The old portal ancestors also remain observed until an unrelated refresh or teardown.",
+   "size": "function",
+   "cause": "portal observer ignores removals from the last known parent",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "Controlled resize reports can name a pane whose size never changed",
+   "where": "src/react/AffordanceHandle.tsx:315 (AffordanceHandle.reportResize)",
+   "severity": "medium",
+   "scenario": "Give a strip panel a controlled placement and have onPlacementChange reject a gutter resize while an editor is dirty by keeping the current placement. At keyup or pointerup, the drag log marks the proposed size as resized and reportResize emits seam.resized for the panel even though its size in store.truth is still the original. A handler following the event's guidance to save the final sizes also reads the old size when the owner accepts asynchronously. The report needs to describe the resize that actually took effect.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/drag-log.ts"
+   ],
+   "size": "design",
+   "cause": "unconfirmed placement proposals count as completed resizes",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "A workspace can register the wrong store's root under a shared ID",
+   "where": "src/react/ParentContext.tsx:134 (DetachedScope)",
+   "severity": "medium",
+   "scenario": "An outer store's workspace displays its \"sidebar\" root and also contains a separate Provider for a second document with its own \"sidebar\". If the inner document renders a WorkspaceRoot before mounting its own Workspace, it inherits the outer workspace's registration and layout contexts. It can replace the outer root's measured element and receive the outer sidebar's sizes, zoom or hidden state. A seam in the outer workspace can now act on the outer record using measurements from the inner document. The inner WorkspaceRoot should require a Workspace from its own store.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "workspace registration and layout cross the store boundary",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "Escape cancels a pointer resize and also dismisses the modal that contains it",
+   "where": "src/react/AffordanceHandle.tsx:764 (AffordanceHandle.onPointerDown)",
+   "severity": "medium",
+   "scenario": "Drag a separator inside a native modal dialog, then press Escape to cancel the resize. The pointer session's capturing Escape listener ends the drag and restores its sizes without preventing the default action. By the time the key reaches the separator, the drag and its armed state are already gone, so the separator leaves Escape alone and the browser can close the dialog. An Escape that cancels the active resize should leave the dialog open.",
+   "fix": [
+    "src/gesture-dom.ts"
+   ],
+   "size": "function",
+   "cause": "pointer cancellation leaves the Escape default action active",
+   "confidence": "likely",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "ab26165d878c31ce15897955a43dffe961758ea0",
+ "reviewAt": "bbbc02bb37fe94a08cd335bb0481af3365484424",
  "fixMoves": [
   {
    "run": 11,
@@ -4886,6 +5291,13 @@
    "after": 54,
    "from": "1851167e41fda960521d7c3b61e82985a7db2778",
    "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "changed": true
+  },
+  {
+   "run": 506,
+   "after": 59,
+   "from": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "to": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
    "changed": true
   }
  ],
@@ -5069,6 +5481,15 @@
    "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
    "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
    "changed": false
+  },
+  {
+   "id": "D166",
+   "run": null,
+   "verdict": "fixed",
+   "after": 59,
+   "from": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
+   "to": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5101,6 +5522,12 @@
    "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
    "to": "ab26165d878c31ce15897955a43dffe961758ea0",
    "kept": 0.963
+  },
+  {
+   "after": 59,
+   "from": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
+   "to": "bbbc02bb37fe94a08cd335bb0481af3365484424",
+   "kept": 0.974
   }
  ]
 }
