@@ -13,64 +13,95 @@ function make<T = string>(over: Partial<GestureOptions<T>> = {}) {
   return { g, commit };
 }
 
-it.each([false, true])('refuses offers once a commit is admitted (interruptible %s)', (interruptibleCommit) => {
-  const onArm = vi.fn();
-  const offers: boolean[] = [];
-  const gesture = new Gesture<string>({
-    name: 'sealed offer',
-    interruptibleCommit,
-    onArm,
-    commit: (_, admit) => {
-      if (interruptibleCommit && !admit()) return false;
-      offers.push(gesture.offer('B'), gesture.offer(null));
-      return true;
-    },
-  });
-  gesture.begin();
-  gesture.offer('A');
-  expect(gesture.release()).toBe(true);
-  expect(offers).toEqual([false, false]);
-  expect(onArm.mock.calls).toEqual([['A'], [null]]);
-});
-
-it.each(['begin', 'cancel', 'release', 'settled release'] as const)('bounds subscriber restart loops from %s', (start) => {
-  const onEnd = vi.fn();
-  const { g } = make({
-    onEnd,
-    ...(start === 'settled release' && {
-      settle: (done) => {
-        done(true);
+it.each([
+  { interruptibleCommit: false, undo: false },
+  { interruptibleCommit: true, undo: false },
+  { interruptibleCommit: false, undo: true },
+  { interruptibleCommit: true, undo: true },
+])(
+  'refuses offers during commit delivery ($interruptibleCommit, undo=$undo)',
+  ({ interruptibleCommit, undo }) => {
+    const store = new Store();
+    const pane = asNodeId('pane');
+    const source = asNodeId('source');
+    const destination = asNodeId('destination');
+    for (const id of [source, destination])
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: pane, parentId: source }));
+    const onArm = vi.fn();
+    const offers: boolean[] = [];
+    const gesture = new Gesture<string>({
+      name: 'sealed offer',
+      interruptibleCommit,
+      onArm,
+      ...(undo ? { undo: { transact: store.transact.bind(store), label: () => 'move' } } : {}),
+      commit: (_, admit) => {
+        if (interruptibleCommit && !admit()) return false;
+        store.moveNode(pane, destination);
         return true;
       },
-    }),
-  });
-  if (start !== 'begin') {
-    g.begin();
-    g.offer('A');
-  }
-  const count = vi.fn();
-  const stop = g.subscribe((state) => {
-    count();
-    if (state.active) g.cancel('source gone');
-    else g.begin();
-  });
-  const run = start === 'begin' ? () => g.begin()
-    : start === 'cancel' ? () => g.cancel('start loop') : () => g.release();
-  let thrown: unknown;
-  try {
-    run();
-  } catch (error) {
-    thrown = error;
-  }
-  expect(thrown).toMatchObject({ code: 'event-loop' });
-  expect(changeStands(thrown)).toBe(start === 'release' || start === 'settled release');
-  expect(count.mock.calls.length).toBeLessThanOrEqual(32);
-  expect(g.state().active).toBe(false);
-  if (start === 'release' || start === 'settled release')
-    expect(onEnd.mock.calls.filter(([how]) => how === 'commit')).toEqual([['commit']]);
-  stop();
-  expect(g.begin()).toBe(true);
-});
+    });
+    store.events.on('node.moved', () => {
+      offers.push(gesture.offer('B'), gesture.offer(null));
+    });
+    const afterTransaction: boolean[] = [];
+    store.events.on('transaction.end', () => {
+      if (gesture.state().active) afterTransaction.push(gesture.offer('B'), gesture.offer(null));
+    });
+    gesture.begin();
+    gesture.offer('A');
+    expect(gesture.release()).toBe(true);
+    expect(offers).toEqual([false, false]);
+    expect(afterTransaction).toEqual([false, false]);
+    expect(onArm.mock.calls).toEqual([['A'], [null]]);
+  },
+);
+
+it.each(['begin', 'cancel', 'release', 'settled release'] as const)(
+  'bounds subscriber restart loops from %s',
+  (start) => {
+    const onEnd = vi.fn();
+    const { g } = make({
+      onEnd,
+      ...(start === 'settled release' && {
+        settle: (done) => {
+          done(true);
+          return true;
+        },
+      }),
+    });
+    if (start !== 'begin') {
+      g.begin();
+      g.offer('A');
+    }
+    const count = vi.fn();
+    const stop = g.subscribe((state) => {
+      count();
+      if (state.active) g.cancel('source gone');
+      else g.begin();
+    });
+    const run =
+      start === 'begin'
+        ? () => g.begin()
+        : start === 'cancel'
+          ? () => g.cancel('start loop')
+          : () => g.release();
+    let thrown: unknown;
+    try {
+      run();
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({ code: 'event-loop' });
+    expect(changeStands(thrown)).toBe(start === 'release' || start === 'settled release');
+    expect(count.mock.calls.length).toBeLessThanOrEqual(32);
+    expect(g.state().active).toBe(false);
+    if (start === 'release' || start === 'settled release')
+      expect(onEnd.mock.calls.filter(([how]) => how === 'commit')).toEqual([['commit']]);
+    stop();
+    expect(g.begin()).toBe(true);
+  },
+);
 
 describe('Gesture — begin', () => {
   it('starts inactive and becomes active on begin', () => {

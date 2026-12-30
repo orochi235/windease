@@ -1,4 +1,9 @@
-import { changeStands, InvariantViolationError, noteCommittedWrite, runSynchronous } from './errors.js';
+import {
+  changeStands,
+  InvariantViolationError,
+  noteCommittedWrite,
+  runSynchronous,
+} from './errors.js';
 import { NOTIFICATION_LIMIT, RESPONSE_LIMIT } from './response-limit.js';
 import type { SynchronousCallback } from './store/core.js';
 import { isTraceEnabled, trace } from './trace.js';
@@ -116,9 +121,14 @@ export class Gesture<T> {
 
   begin(): boolean {
     const { name, refuse } = this.options;
-    if (this.notificationDepth >= NOTIFICATION_LIMIT || this.notificationError) {
+    // An admitted begin can immediately deliver both active and idle.
+    if (this.notificationDepth >= NOTIFICATION_LIMIT - 1 || this.notificationError) {
       if (!this.notificationError) {
-        this.notificationError = new InvariantViolationError('event-loop', `${name}: gesture subscriber loop`, {});
+        this.notificationError = new InvariantViolationError(
+          'event-loop',
+          `${name}: gesture subscriber loop`,
+          {},
+        );
         trace('dnd', this.notificationError.message);
       }
       return false;
