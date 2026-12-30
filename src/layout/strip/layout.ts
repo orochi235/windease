@@ -155,14 +155,10 @@ export function layoutStrip(
     // can bury measures its reach now. Any other measures it when read.
     if (!neighbor || !buryFor(cfg, item, next)) return withLazyBounds(seam, () => reach().bounds);
     const { bounds, floorBefore, floorAfter } = reach();
-    const fixed = bounds.atMin && bounds.atMax;
-    const fixedHide = fixed && cfg.overshoot === 'hide';
-    const canPush = fixedHide && floorBefore !== floorAfter;
-    const bury =
-      !fixedHide || canPush
-        ? buryFor(cfg, floorBefore ? item : undefined, floorAfter ? next : undefined)
-        : undefined;
-    if (bury && canPush) bury.pushAtFixedExtent = true;
+    const bury = buryFor(cfg, floorBefore ? item : undefined, floorAfter ? next : undefined);
+    if (bury?.action === 'hide' && bounds.atMin && bounds.atMax && floorBefore !== floorAfter) {
+      bury.pushAtFixedExtent = true;
+    }
     return { ...seam, bounds, ...(bury ? { bury } : {}) };
   };
 
