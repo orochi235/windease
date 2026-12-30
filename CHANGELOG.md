@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Clarify which panes custom resize affordances should list in affects.
+
 - Explain how strip seams persist proportional sizes in placement shares.
 
 - Keep the release target fixed once a gesture commit can no longer be interrupted.

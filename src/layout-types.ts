@@ -346,10 +346,8 @@ export interface Affordance<TMeta = unknown> {
    */
   childId?: NodeId | string;
   /**
-   * Every id whose rendered rect changes when this affordance is dragged.
-   * Populated on gutters (all leaves on both sides) and on single-child
-   * resize affordances (`[childId]`), so the React layer can suppress a
-   * drag when any affected pane is resize-locked without branching on kind.
+   * Every pane the gesture can resize. Omit panes that only change position.
+   * A `lock.resize` on any listed pane disables the affordance.
    */
   affects?: (NodeId | string)[];
   /**
