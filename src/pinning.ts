@@ -99,8 +99,9 @@ export function placeRunRespectingPins(
 ): NodeId[] {
   const n = order.length;
   const moving = new Set(movingIds);
+  const members = new Set(order);
   for (const id of moving) {
-    if (!order.includes(id)) {
+    if (!members.has(id)) {
       throw new InvariantViolationError(
         'pin-nonmember',
         `cannot place ${id}: not a member of order (length ${n})`,
@@ -122,7 +123,7 @@ export function placeRunRespectingPins(
   const free: number[] = [];
   for (let i = 0; i < n; i++) if (!held.has(i)) free.push(i);
 
-  const run = movingIds.filter((id, i) => movingIds.indexOf(id) === i);
+  const run = [...moving];
   const target = Math.min(Math.max(desired, 0), Math.max(n - 1, 0));
   const lastStart = free.length - run.length;
   let start = free.findIndex((slot, index) => {

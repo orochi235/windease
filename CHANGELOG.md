@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Speed up large multi-pane moves that respect pinned slots.
+
 - Clarify when splitting clears fixed pane sizes and how gutter drags save sizes.
 
 - Skip pin declarations when a destroyed container can no longer change child order.
