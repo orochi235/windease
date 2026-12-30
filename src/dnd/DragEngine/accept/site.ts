@@ -1,7 +1,8 @@
+import { focusHost, type AttachedHost } from '../../../focus/strategy-visibility.js';
 import { departureNodes } from '../../../drop-departure.js';
 import { layoutContextOf } from '../../../layout-node-adapter.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
-import { strategyOptions } from '../../../same-config.js';
+import { sameConfig, strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { dropBranchVisible } from '../branch.js';
@@ -33,6 +34,7 @@ export interface DropSite {
   /** The destination that offered the drop supplies its admission rules. */
   readonly originalTarget: ContainerCap;
   readonly originalPolicy: AcceptPolicy | undefined;
+  readonly originalHost?: AttachedHost | undefined;
   readonly originalStrategy: ReturnType<typeof dropStrategyAt>;
   readonly originalHover?: {
     container: ContainerCap;
@@ -112,7 +114,7 @@ export function targetOpen(
 }
 
 /** Whether a host callback left the identities the plan was made for in place. */
-export function sameSite(before: DropSite, after: DropSite): boolean {
+export function sameSite(before: DropSite, after: DropSite, treeChanged: boolean): boolean {
   return (
     before.sourceLifecycle === after.sourceLifecycle &&
     before.sourceParentId === after.sourceParentId &&
@@ -123,7 +125,10 @@ export function sameSite(before: DropSite, after: DropSite): boolean {
     before.originalHover?.lifecycle === after.originalHover?.lifecycle &&
     before.incumbent?.lifecycle === after.incumbent?.lifecycle &&
     before.structural === after.structural &&
-    before.originalStrategy === after.originalStrategy
+    before.originalHost === after.originalHost &&
+    // Supplied admission lookups may return a fresh object on every call.
+    ((!treeChanged && !before.originalHost) ||
+      sameConfig(before.originalStrategy, after.originalStrategy))
   );
 }
 
@@ -223,6 +228,7 @@ export function siteFor(
     targetLifecycle: target.lifecycle,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
+    originalHost: focusHost(store, targetId),
     originalStrategy: dropStrategyAt(world, target),
     ...(originalHover ? { originalHover } : {}),
     ...(promoted ? { promoted } : {}),

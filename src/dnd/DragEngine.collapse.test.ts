@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type CollapsePolicy, collapse } from '../collapse.js';
 import { ContainerHost } from '../container-host/index.js';
 import { asNodeId, createNode, type ScreenRectInput, Store, stripStrategy } from '../index.js';
@@ -87,6 +87,39 @@ describe('DragEngine with a collapse policy', () => {
       expect(saved?.accepts(SIDE)).toBe(true);
     });
     expect(saved?.accepts(SIDE)).toBe(true);
+  });
+
+  it('refuses a saved probe for a replacement with the same source ID', () => {
+    const { engine, store } = scene(collapse(), {}, MAIN_RECT);
+    engine.tryBegin(DOC);
+    const saved = engine.collapseDrag();
+    expect(saved?.accepts(SIDE)).toBe(true);
+    store.unregisterNode(DOC);
+    store.registerNode(createNode({ id: DOC, parentId: MAIN }));
+    store.showNode(DOC);
+    expect(saved?.accepts(SIDE)).toBe(false);
+  });
+
+  it('reuses ancestor layout until the collapse answer changes', () => {
+    let held = false;
+    const { engine, store } = scene(({ id }) => id === SIDE && held ? { extent: 30 } : null, {}, MAIN_RECT);
+    const layout = vi.fn(stripStrategy.layout);
+    const host = new ContainerHost(store, ROOT, new Map([['strip', { ...stripStrategy, layout } as never]]));
+    try {
+      host.setViewport({ w: 400, h: 300 });
+      engine.tryBegin(DOC, { x: 50, y: 50 });
+      engine.sampleFrame();
+      expect(layout).toHaveBeenCalled();
+      layout.mockClear();
+      for (let i = 0; i < 8; i++) engine.sampleFrame();
+      expect(layout).not.toHaveBeenCalled();
+      held = true;
+      engine.sampleFrame();
+      expect(layout).toHaveBeenCalled();
+    } finally {
+      engine.cancel();
+      host.destroy();
+    }
   });
 
   it('says whether a container would take the drag', () => {
