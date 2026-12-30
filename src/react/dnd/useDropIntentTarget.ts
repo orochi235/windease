@@ -544,12 +544,23 @@ function unionBoxes(a: ScreenRect, b: ScreenRect): ScreenRect {
   });
 }
 
+function previewDisplaces(element: Element): boolean {
+  return (
+    element.getAttribute('data-preview') === 'true' ||
+    element.getAttribute('data-split-preview') === 'true'
+  );
+}
+
 function frontmostChild(
   children: readonly DropChild[],
   point: ScreenPoint,
-  elements?: ReadonlyMap<string, Element>,
+  elements?:
+    | ReadonlyMap<string, Element>
+    | { id: string; element: Element; nodes: readonly Node[] }[],
   originalPoint = point,
   sticky?: ReadonlyMap<string, StickyInset>,
+  useBase = false,
+  drawnBy?: ReadonlyMap<string, readonly Node[]>,
 ): DropChild | undefined {
   const hits = children.filter(
     ({ rect, pieces }) =>
@@ -557,13 +568,36 @@ function frontmostChild(
       (!pieces || pieces.some((box) => containsPoint(box, originalPoint))),
   );
   if (elements && hits.length > 1) {
-    const top = topmostAt(
-      hits.map(({ id }) => id as NodeId),
-      point.x,
-      point.y,
-      (id) => elements.get(id) ?? null,
-    );
-    if (top !== undefined) return hits.find(({ id }) => id === top);
+    const lookup = (id: string) =>
+      Array.isArray(elements)
+        ? elements.find((entry) => entry.id === id)?.element
+        : elements.get(id);
+    const matchesBase =
+      !useBase ||
+      hits.every(({ id, rect }) => {
+        const element = lookup(id);
+        if (!element) return false;
+        const nodes =
+          drawnBy?.get(id) ??
+          (Array.isArray(elements) ? elements.find((entry) => entry.id === id)?.nodes : undefined);
+        const live = nodes ? drawnBox(element, nodes, false) : undefined;
+        return (
+          !!live &&
+          Math.abs(live.x - rect.x) < 0.5 &&
+          Math.abs(live.y - rect.y) < 0.5 &&
+          Math.abs(live.w - rect.w) < 0.5 &&
+          Math.abs(live.h - rect.h) < 0.5
+        );
+      });
+    if (matchesBase) {
+      const top = topmostAt(
+        hits.map(({ id }) => id as NodeId),
+        point.x,
+        point.y,
+        (id) => lookup(id) ?? null,
+      );
+      if (top !== undefined) return hits.find(({ id }) => id === top);
+    }
   }
   return hits.reduce<DropChild | undefined>(
     (front, hit) =>
@@ -1335,7 +1369,10 @@ export function useDropIntentTarget(
         const front = frontmostChild(
           children,
           point,
-          base ? undefined : new Map(elements.map(({ id, element }) => [id, element])),
+          previewDisplaces(el) ? undefined : elements,
+          point,
+          base?.sticky,
+          !!base,
         );
         if (front === undefined || !members.has(front.id)) return false;
         const edge = nearOwnEdge(el, point);
@@ -1374,9 +1411,7 @@ export function useDropIntentTarget(
           .filter((child) => child.lifecycle.state === 'visible');
         const members = visible.map(({ id }) => id);
         const liveIds = new Set<string>(members);
-        const displaced =
-          el.getAttribute('data-preview') === 'true' ||
-          el.getAttribute('data-split-preview') === 'true';
+        const displaced = previewDisplaces(el);
         // The layout without the preview, even once the preview is gone: its
         // panes are still sliding back, and a sample taken from where they are
         // drawn would bring it straight up again.
@@ -1563,9 +1598,11 @@ export function useDropIntentTarget(
         const front = frontmostChild(
           filtered,
           point,
-          !freshBase && !displaced ? painted : undefined,
+          displaced ? undefined : painted,
           originalPoint,
           heldPanes,
+          !!freshBase,
+          drawnBy,
         );
         const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const gutter = !front && heldPanes && stickyGutterAt(rects, heldPanes, point, quarter);

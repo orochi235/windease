@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Respect browser paint order where placed panes overlap at their base positions.
+
 - Keep unpainted gaps between wrapped text fragments out of split and stack hit regions.
 
 - Honor physical left and right alignment when inferring spanning grid areas.
