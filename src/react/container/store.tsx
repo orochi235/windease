@@ -103,7 +103,7 @@ export function StoreContainer({
   edgeScroll,
   pointer,
 }: StoreContainerProps) {
-  const style = authoredStyle(givenStyle);
+  const style = useMemo(() => authoredStyle(givenStyle), [givenStyle]);
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   // The one answer to whether something else scrolls this box, for what is measured and

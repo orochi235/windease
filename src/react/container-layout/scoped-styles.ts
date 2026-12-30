@@ -8,6 +8,16 @@ import { FRAME_ITEM_STYLES } from './styles.js';
 const SUBSTITUTION = /\b(?:var|env)\(/i;
 const COMPOSED_STYLES = new Set(['transform', 'transformOrigin', 'rotate', 'scale']);
 
+// Skip string, URL and identifier tokens when finding em dimensions in moved CSS.
+const FONT_TOKENS =
+  /url\((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[^)"'\\])*\)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|([-+]?(?:\d*\.\d+|\d+)(?:e[-+]?\d+)?)em(?![\w-])|[a-z_-][\w-]*/gi;
+
+function resolveFontUnits(value: string, pixels: number): string {
+  return value.replace(FONT_TOKENS, (token, em) =>
+    em === undefined ? token : `${Number(em) * pixels}px`,
+  );
+}
+
 /** Resolve values that leave the box's scope or need parsing by the layout. A
  * custom property lets the browser substitute tokens while preserving such
  * values as percentages, multi-part shorthands and auto. */
@@ -21,22 +31,28 @@ export function useScopedStyles(
   const bind = useMemo(() => {
     if (!style) return null;
     const logical = hasLogicalEdges(style);
-    const carriers = Object.entries(style).flatMap(([key, value]) =>
-      typeof value === 'string' &&
-      SUBSTITUTION.test(value) &&
-      ((fitted && (FRAME_ITEM_STYLES.has(key) || key.startsWith('transition'))) ||
-        (logical && key.startsWith('margin')) ||
-        (composed && COMPOSED_STYLES.has(key)))
-        ? [{ key, value, carrier: `--windease-scope-${key}` }]
-        : [],
-    );
+    if (!fitted && !composed && !logical) return null;
+    const carriers = Object.entries(style).flatMap(([key, value]) => {
+      if (typeof value !== 'string') return [];
+      const moved = fitted && (FRAME_ITEM_STYLES.has(key) || key.startsWith('transition'));
+      const substitute =
+        SUBSTITUTION.test(value) &&
+        (moved || (logical && key.startsWith('margin')) || (composed && COMPOSED_STYLES.has(key)));
+      if (!substitute && !(moved && /em\b/i.test(value))) return [];
+      return [{ key, value, moved, carrier: substitute ? `--windease-scope-${key}` : undefined }];
+    });
     if (carriers.length === 0) return null;
     return function attach(element: Element) {
       const el = element as HTMLElement;
-      for (const { carrier, value } of carriers) el.style.setProperty(carrier, value);
+      for (const { carrier, value } of carriers) if (carrier) el.style.setProperty(carrier, value);
       const read = () => {
         const css = el.ownerDocument.defaultView?.getComputedStyle(el);
-        const values = carriers.map(({ carrier }) => css?.getPropertyValue(carrier).trim() ?? '');
+        const font = css?.fontSize;
+        const pixels = font?.endsWith('px') ? Number.parseFloat(font) : undefined;
+        const values = carriers.map(({ carrier, value, moved }) => {
+          const scoped = carrier ? (css?.getPropertyValue(carrier).trim() ?? '') : value;
+          return moved && pixels !== undefined ? resolveFontUnits(scoped, pixels) : scoped;
+        });
         setResolved((previous) => {
           if (previous?.bind === attach && values.every((value, i) => value === previous.values[i]))
             return previous;
@@ -48,11 +64,11 @@ export function useScopedStyles(
           return { bind: attach, values, style: authored };
         });
       };
-      const watch = watchComputedStyle(el, read);
+      const watch = watchComputedStyle(el, read, { ownStyle: false });
       read();
       return () => {
         watch.stop();
-        for (const { carrier } of carriers) el.style.removeProperty(carrier);
+        for (const { carrier } of carriers) if (carrier) el.style.removeProperty(carrier);
       };
     };
   }, [style, fitted, composed]);

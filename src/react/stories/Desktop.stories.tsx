@@ -887,6 +887,7 @@ export const ScopedFitStyles: Story = () => {
       'physical-margin',
       'logical-margin',
       'local-margin',
+      'font-margin',
       'origin',
       'no-transform',
     ]) {
@@ -919,6 +920,12 @@ export const ScopedFitStyles: Story = () => {
             viewport={{ w: 400, h: 100 }}
             fit="width"
             style={local}
+          />
+          <Container
+            parentId={asNodeId('font-margin')}
+            viewport={{ w: 400, h: 100 }}
+            fit="width"
+            style={{ fontSize: 24, marginLeft: 'calc(2em + 4px)' }}
           />
           <Container
             parentId={asNodeId('origin')}

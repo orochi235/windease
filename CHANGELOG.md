@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve fitted frame lengths in em against their container’s font size.
+
 - Let stylesheet margins override generated overflow margins without interrupting unrelated transitions.
 
 - Resolve CSS variables in the container’s own scope before fitting or composing its view.

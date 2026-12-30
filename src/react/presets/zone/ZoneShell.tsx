@@ -1,4 +1,4 @@
-import { type CSSProperties, type RefObject, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useMemo, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
 import { IDENTITY_VIEW } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
@@ -59,7 +59,7 @@ export type ZoneShellProps = ZoneProps & {
 
 /** The same React shell owns descendants as a zone enters and leaves layout. */
 export function ZoneShell(props: ZoneShellProps) {
-  const style = authoredStyle(props.style);
+  const style = useMemo(() => authoredStyle(props.style), [props.style]);
   const store = useStore();
   const kind = useNodeSelector(props.id, (node) => node.kind) ?? props.kind ?? 'zone';
   const childrenRegistry = usePresetChildRegistry();
