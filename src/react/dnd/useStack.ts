@@ -122,7 +122,7 @@ export function useStack(containerId: NodeId): StackModel {
   const pointer = inputs?.pointer;
   const query = row && {
     items: row.items,
-    state: state ?? strategy?.initialState?.(row.items, options),
+    state: state === undefined ? strategy?.initialState?.(row.items, options) : state,
     options,
     ...(viewport ? { container: viewport } : {}),
     ...(pointer ? { pointer } : {}),

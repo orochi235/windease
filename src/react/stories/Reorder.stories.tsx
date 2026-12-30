@@ -148,9 +148,15 @@ export const Handle: Story = () => {
           >
             {ROWS.map((row) => (
               <Panel key={row.id} id={asNodeId(row.id)} className="ro-row">
-                <span className="ro-row__grip" data-windease-handle data-testid={`grip-${row.id}`}>
-                  ⋮⋮
-                </span>
+                <div>
+                  <span
+                    className="ro-row__grip"
+                    data-windease-handle
+                    data-testid={`grip-${row.id}`}
+                  >
+                    ⋮⋮
+                  </span>
+                </div>
                 <button
                   type="button"
                   className="ro-row__label"

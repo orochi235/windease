@@ -122,10 +122,17 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
     path.some((element) => element.isConnected && isVisibleFocusTarget(element))
   )
     return true;
-  if (!isVisibleFocusTarget(grip as Element | null, true)) return false;
-  for (const node of renderedChildren(grip)) {
-    if (node.nodeType !== 3 || !node.textContent?.trim()) continue;
-    const range = grip.ownerDocument.createRange();
+  return renderedGripText(grip);
+}
+
+function renderedGripText(holder: Element): boolean {
+  const view = holder.ownerDocument.defaultView;
+  if (view?.getComputedStyle(holder).display !== 'contents') return false;
+  for (const node of renderedChildren(holder)) {
+    if (node.nodeType === 1 && renderedGripText(node as Element)) return true;
+    if (node.nodeType !== 3 || !node.textContent?.trim() || !isVisibleFocusTarget(holder, true))
+      continue;
+    const range = holder.ownerDocument.createRange();
     range.selectNodeContents(node);
     if (range.getClientRects?.().length) return true;
   }
@@ -141,7 +148,10 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
   // A modal in a closed slot tree retargets both its content and its backdrop to
   // the host. This cannot see a backdrop with pointer-events:none or a closed
   // root outside the grip's route.
-  const closedModalAt = (root: Document | ShadowRoot) => {
+  const closedModalAt = (
+    root: Document | ShadowRoot,
+    knownShadows: ReadonlyMap<Element, ShadowRoot>,
+  ) => {
     const doc = grip.ownerDocument;
     if (!root.elementFromPoint || !doc.defaultView) return false;
     let box = grip.getBoundingClientRect();
@@ -153,7 +163,14 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
       Math.max(0, Math.min(w - 1, box.x + box.width / 2)),
       Math.max(0, Math.min(h - 1, box.y + box.height / 2)),
     );
-    if (!hit || hit === grip || hit.shadowRoot || !composedContains(hit, grip)) return false;
+    if (
+      !hit ||
+      hit === grip ||
+      hit.shadowRoot ||
+      knownShadows.has(hit) ||
+      !composedContains(hit, grip)
+    )
+      return false;
     return (
       root.elementFromPoint(0, 0) === hit &&
       root.elementFromPoint(w - 1, 0) === hit &&
@@ -198,7 +215,7 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
       );
       if (front && !composedContains(front, grip)) return true;
       for (const root of roots) {
-        if (closedModalAt(root)) return true;
+        if (closedModalAt(root, shadows)) return true;
         // Some roots provide their own hit test without a document-level hit.
         const local =
           !front && root !== grip.ownerDocument

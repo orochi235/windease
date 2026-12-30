@@ -26,6 +26,7 @@ import {
 } from './pointerDrag.js';
 import { bindHoldGrip } from './useReorderSources.js';
 import { useStoreDragController } from './useStoreDragController.js';
+import { watchDragLocks } from './watchDragLocks.js';
 
 /**
  * Props to spread onto the drag grip. After pointerdown the gesture is
@@ -113,10 +114,11 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   const subscribe = useCallback(
     (changed: () => void) => {
       const unsubscribe = store.subscribe(changed);
-      const unwatchLocks = store.events.on('node.lockChanged', ({ id }) => {
-        if (id === nodeId || id === store.published.getNode(nodeId)?.membership?.parentId)
-          changed();
-      });
+      const unwatchLocks = watchDragLocks(
+        store,
+        (id) => id === nodeId || id === store.published.getNode(nodeId)?.membership?.parentId,
+        changed,
+      );
       return () => {
         unsubscribe();
         unwatchLocks();

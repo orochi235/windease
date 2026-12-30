@@ -7,6 +7,7 @@ import { onScreen, toPage } from '../../space.js';
 import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Container } from '../Container.js';
 import { DragProvider } from '../dnd/DragProvider.js';
+import { useDropTarget } from '../dnd/useDropTarget.js';
 import { Context, Provider } from '../Provider.js';
 import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
@@ -558,9 +559,14 @@ describe('FocusProvider — the caret across a remount', () => {
     expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['a', 'b']);
   });
 
-  it.each([false, undefined])(
-    'asks the destination’s acceptPolicy about a Shift+Arrow move with no DragProvider (%s)',
-    async (answer) => {
+  it.each([
+    { answer: false, custom: false },
+    { answer: undefined, custom: false },
+    { answer: false, custom: true },
+    { answer: undefined, custom: true },
+  ])(
+    'uses the destination’s keyboard policy ($answer) with a custom target: $custom',
+    async ({ answer, custom }) => {
       const store = new Store();
       const row = { strategyId: 'strip', config: { axis: 'x', fill: true } };
       for (const [id, parent] of [
@@ -579,25 +585,36 @@ describe('FocusProvider — the caret across a remount', () => {
         );
         store.showNode(asNodeId(id!));
       }
+      function CustomTarget({ nodeId }: { nodeId: ReturnType<typeof asNodeId> }) {
+        const ref = useRef<HTMLDivElement>(null);
+        useDropTarget(nodeId, ref, { acceptPolicy: () => answer });
+        return <div ref={ref} />;
+      }
+      const root = (
+        <Container
+          parentId={asNodeId('root')}
+          viewport={{ w: 400, h: 100 }}
+          chrome={({ node }) =>
+            node.container ? (
+              <>
+                <Container
+                  parentId={node.id}
+                  viewport={{ w: 200, h: 100 }}
+                  chrome={() => null}
+                  {...(custom ? {} : { acceptPolicy: () => answer })}
+                />
+                {custom && <CustomTarget nodeId={node.id} />}
+              </>
+            ) : null
+          }
+        />
+      );
       const { container } = render(
         <Provider store={store}>
           <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
             <GeometryProvider>
               <FocusProvider>
-                <Container
-                  parentId={asNodeId('root')}
-                  viewport={{ w: 400, h: 100 }}
-                  chrome={({ node }) =>
-                    node.container ? (
-                      <Container
-                        parentId={node.id}
-                        viewport={{ w: 200, h: 100 }}
-                        chrome={() => null}
-                        acceptPolicy={() => answer}
-                      />
-                    ) : null
-                  }
-                />
+                {custom ? <DragProvider dragOverlay={null}>{root}</DragProvider> : root}
               </FocusProvider>
             </GeometryProvider>
           </StrategyRegistryProvider>

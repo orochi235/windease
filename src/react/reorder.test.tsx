@@ -12,9 +12,11 @@ import {
   Store,
   stripStrategy,
 } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { Container } from './Container.js';
 import { DragHandle } from './dnd/DragHandle.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
+import { useReorderSources } from './dnd/useReorderSources.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -27,8 +29,7 @@ afterEach(() => {
 const Z = asNodeId('z');
 const OTHER = asNodeId('other');
 
-function makeStore(reorder: unknown): Store {
-  const s = new Store();
+function makeStore(reorder: unknown, s = new Store()): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -185,6 +186,38 @@ describe('config.reorder on <Container>', () => {
       expect(claims('b')).toBe(true);
     },
   );
+
+  it('updates child and parent touch policy before throttled publication', async () => {
+    const store = makeStore(
+      true,
+      new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
+    );
+    store.flushNow();
+    const child = asNodeId('a');
+    function Source() {
+      const props = useReorderSources(Z)(child);
+      return <div {...props} data-testid="source" />;
+    }
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Source />
+        </DragProvider>
+      </Provider>,
+    );
+    const wrapper = getByTestId('source');
+    expect(wrapper.style.touchAction).toBe('none');
+    for (const [id, axis] of [
+      [child, 'move'],
+      [Z, 'dragOut'],
+    ] as const) {
+      await act(async () => store.setLock(id, { [axis]: true }));
+      expect(store.published.isLocked(id, axis)).toBe(false);
+      expect(wrapper.style.touchAction).toBe('');
+      await act(async () => store.setLock(id, { [axis]: false }));
+      expect(wrapper.style.touchAction).toBe('none');
+    }
+  });
 
   it('leaves touches to the page under touchScroll', () => {
     const s = makeStore(true);

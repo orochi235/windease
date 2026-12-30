@@ -71,13 +71,13 @@ export function scrollClip(el: Element): Size | null {
 
 /** An element's border box on screen. */
 export function screenBox(el: Element): ScreenRect {
-  return boxOf(el.getBoundingClientRect());
+  return screenRectOf(el.getBoundingClientRect());
 }
 
 /** Border geometry in the coordinates that lay out the element. */
 export function elementBorder(el: Element) {
   const rect = el.getBoundingClientRect();
-  return { box: boxOf(rect), ...ownBox(el, rect) };
+  return { box: screenRectOf(rect), ...ownBox(el, rect) };
 }
 
 /** The individual painted fragments of a text node, in screen coordinates. */
@@ -86,10 +86,17 @@ export function* textBoxes(node: Node): Iterable<ScreenRect> {
   range?.selectNodeContents(node);
   // jsdom has ranges but does not measure them.
   const rects = range?.getClientRects?.();
-  if (rects) for (const rect of rects) yield boxOf(rect);
+  if (rects) for (const rect of rects) yield screenRectOf(rect);
 }
 
-function boxOf({ left: x, top: y, right, bottom, width, height }: DOMRect): ScreenRect {
+export function screenRectOf({
+  left: x,
+  top: y,
+  right,
+  bottom,
+  width,
+  height,
+}: DOMRect): ScreenRect {
   // A headless host's element may report only its edges.
   return onScreen({ x, y, z: 0, w: width ?? right - x, h: height ?? bottom - y });
 }
@@ -134,7 +141,7 @@ export function elementFrame(el: Element): ElementFrame {
     y: (page ? 0 : scroll.y) - inset.y,
   };
   const origin = layoutOrigin(outer, scale);
-  const box = boxOf(outer);
+  const box = screenRectOf(outer);
 
   const contentPoint = (point: ScreenPoint): LayoutPoint => {
     if (!inverse) return toLocalPoint(point, origin, scale);

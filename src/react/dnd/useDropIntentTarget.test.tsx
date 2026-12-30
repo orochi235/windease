@@ -2991,6 +2991,48 @@ it.each(
   },
 );
 
+it('leaves a disabled custom target inert without providers', () => {
+  function Target() {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropTarget(Z, ref, { enabled: false });
+    return <div ref={ref} />;
+  }
+  expect(() => render(<Target />)).not.toThrow();
+});
+
+it.each([false, true])('keeps keyboard target priority with custom target %s', (custom) => {
+  const store = storeWithNodes();
+  const accept = () => true;
+  const refuse = () => false;
+  function Older({ enabled }: { enabled?: boolean }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, ref, { acceptPolicy: accept, ...(enabled ? { enabled } : {}) });
+    return <div ref={ref} />;
+  }
+  function Newer() {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropTarget(Z, ref, { acceptPolicy: refuse });
+    return <div ref={ref} />;
+  }
+  function NewerIntent() {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, ref, { acceptPolicy: refuse });
+    return <div ref={ref} />;
+  }
+  const tree = (explicit: boolean) => (
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Older {...(explicit ? { enabled: true } : {})} />
+        {custom ? <Newer /> : <NewerIntent />}
+      </DragProvider>
+    </Provider>
+  );
+  const view = render(tree(false));
+  expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
+  view.rerender(tree(true));
+  expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
+});
+
 it('keeps an older keyboard policy behind a newer view after clearing and restoring it', () => {
   const store = storeWithNodes();
   const accept = () => true;
@@ -3087,7 +3129,7 @@ it.each([
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: fragments ? 2 : 3 });
 });
 
-it('keeps the inline insertion axis with a single drawn pane', async () => {
+it('does not stack in the hole between the fragments of a wrapping inline pane', async () => {
   let controller!: DragController;
   const { getByTestId } = render(
     <Provider store={storeWithNodes()}>
@@ -3096,7 +3138,8 @@ it('keeps the inline insertion axis with a single drawn pane', async () => {
           capture={(value) => {
             controller = value;
           }}
-          flow="inferred"
+          flow
+          stackOnDrop
           observe={() => {}}
           preview={false}
           retarget={false}
@@ -3106,15 +3149,101 @@ it('keeps the inline insertion axis with a single drawn pane', async () => {
   );
   for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 100);
   const pane = getByTestId('header');
-  pane.style.display = 'inline-block';
-  bounds(pane, 0, 100, 50);
+  pane.style.display = 'inline';
+  bounds(pane, 0, 150, 40);
+  vi.spyOn(pane, 'getClientRects').mockReturnValue([
+    new DOMRect(0, 0, 150, 20),
+    new DOMRect(0, 20, 30, 20),
+  ] as unknown as DOMRectList);
   getByTestId('body').style.display = 'none';
   act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-  await sample(controller, 25, 25);
-  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
-  await sample(controller, 75, 25);
-  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  await sample(controller, 75, 10);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'stack', ontoId: HEADER });
+  await sample(controller, 75, 30);
+  expect(controller.state()?.hover?.intent?.kind).toBe('insert');
 });
+
+it.each(['absolute', 'boxless'] as const)(
+  'uses only occupied grid lines for a %s pane',
+  async (mode) => {
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={storeWithNodes()}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            flow="inferred"
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 300);
+    Object.assign(getByTestId('target').style, {
+      display: 'grid',
+      gridTemplateColumns: '100px 100px',
+    });
+    const header = getByTestId('header');
+    const body = getByTestId('body');
+    const place = (element: Element, x: number, y: number) => {
+      element.getBoundingClientRect = () => new DOMRect(x, y, 80, 50);
+    };
+    if (mode === 'absolute') {
+      header.style.position = 'absolute';
+      place(header, 0, 200);
+      place(body, 100, 0);
+    } else {
+      header.style.display = 'contents';
+      place(header.appendChild(document.createElement('div')), 0, 0);
+      place(header.appendChild(document.createElement('div')), 0, 200);
+      place(body, 100, 100);
+    }
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 10, mode === 'absolute' ? 225 : 125);
+    expect(controller.state()?.hover?.intent).toEqual({
+      kind: 'insert',
+      index: mode === 'absolute' ? 2 : 1,
+    });
+  },
+);
+
+it.each([false, true])(
+  'keeps the inline insertion axis with one pane, boxless: %s',
+  async (boxless) => {
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={storeWithNodes()}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            flow="inferred"
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 100);
+    const pane = getByTestId('header');
+    const item = boxless ? pane.appendChild(document.createElement('span')) : pane;
+    if (boxless) pane.style.display = 'contents';
+    item.style.display = 'inline-block';
+    bounds(item, 0, 100, 50);
+    getByTestId('body').style.display = 'none';
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 25, 25);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+    await sample(controller, 75, 25);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);
 
 it('uses placed paint order only while overlapping panes match their base rects', async () => {
   let controller!: DragController;

@@ -408,6 +408,28 @@ describe('useStack', () => {
     }
   });
 
+  it('uses the same explicit null state as the host', () => {
+    const store = seeded();
+    store.setContainerState(id('s1'), null);
+    const strategy = {
+      ...stackStrategy,
+      initialState: () => ({}),
+      layout: (input: Parameters<typeof stackStrategy.layout>[0]) =>
+        stackStrategy.layout({
+          ...input,
+          options: { ...input.options, activeId: input.state === null ? 'b' : 'a' },
+        }),
+    };
+    const host = new ContainerHost(store, id('s1'), new Map([['stack', strategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    try {
+      expect(host.layout().placements.has(id('b'))).toBe(true);
+      expect(mount(store).current?.activeId).toBe(id('b'));
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('follows the host of a stack it draws outside of', async () => {
     const store = seeded();
     const seen = mount(store);

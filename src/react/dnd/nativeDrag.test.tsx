@@ -916,3 +916,97 @@ it.each(
     }
   },
 );
+
+it('keeps the last shadow grip as the last child when installing styles', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({ mode: 'open' });
+  const grip = root.appendChild(document.createElement('button'));
+  Object.defineProperty(root, 'adoptedStyleSheets', { value: [], writable: true });
+  const replaceSync = vi.fn();
+  Object.defineProperty(CSSStyleSheet.prototype, 'replaceSync', {
+    configurable: true,
+    value: replaceSync,
+  });
+  const release = bindGripDisplay(grip);
+  try {
+    expect(root.lastElementChild).toBe(grip);
+    expect(root.adoptedStyleSheets).toHaveLength(1);
+    expect(replaceSync).toHaveBeenCalledWith(expect.stringContaining('touch-action: none'));
+  } finally {
+    release();
+    Reflect.deleteProperty(CSSStyleSheet.prototype, 'replaceSync');
+    host.remove();
+  }
+  expect(root.adoptedStyleSheets).toHaveLength(0);
+});
+
+it('checks a text-only grip when an undefined child gains a box on upgrade', async () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  grip.append('Move pane', document.createElement('upgrade-boxless-grip-child'));
+  const child = grip.lastElementChild!;
+  const read = window.getComputedStyle.bind(window);
+  const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const css = read(element, pseudo);
+    if (element === child)
+      Object.defineProperty(css, 'display', {
+        value: customElements.get(child.localName) ? 'block' : 'none',
+      });
+    return css;
+  });
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    customElements.define(child.localName, class extends HTMLElement {});
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+  } finally {
+    release();
+    style.mockRestore();
+    grip.remove();
+  }
+});
+
+it('refreshes a grip whose display changes with hover', () => {
+  const row = document.body.appendChild(document.createElement('div'));
+  const grip = row.appendChild(document.createElement('span'));
+  let hovered = false;
+  const read = window.getComputedStyle.bind(window);
+  const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const css = read(element, pseudo);
+    if (element === grip)
+      Object.defineProperty(css, 'display', { value: hovered ? 'inline-flex' : 'inline' });
+    return css;
+  });
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    hovered = true;
+    fireEvent.pointerOver(row);
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+  } finally {
+    release();
+    style.mockRestore();
+    row.remove();
+  }
+});
+
+it('keeps the touch box while a second boxless grip owns it', () => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  const inner = outer.appendChild(document.createElement('span'));
+  const content = inner.appendChild(document.createElement('span'));
+  outer.style.display = 'contents';
+  inner.style.display = 'contents';
+  content.style.display = 'inline';
+  const releaseOuter = bindGripDisplay(outer);
+  const releaseInner = bindGripDisplay(inner);
+  try {
+    releaseOuter();
+    expect(content.hasAttribute('data-windease-inline-grip-content')).toBe(true);
+    expect(content.hasAttribute('data-windease-grip-content')).toBe(true);
+  } finally {
+    releaseInner();
+    outer.remove();
+  }
+  expect(content.hasAttribute('data-windease-grip-content')).toBe(false);
+});

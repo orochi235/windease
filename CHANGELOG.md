@@ -73,6 +73,25 @@ section below.
 - Include unpublished children in the full order reported for pinned drop previews.
 
 - Keep mutations to a controlled order proposal from leaking from a drop trial into release.
+- Resolve flow insertion from in-flow boxes, including boxes drawn inside display-contents panes.
+
+- Keep reorder grips aligned with hovered and upgraded content, and preserve touch styling shared by nested grips.
+
+- Preserve structural selectors in shadow-root reorder grips where constructable stylesheets are supported.
+
+- Keep holes between wrapped inline fragments out of pane stack and split hit testing.
+
+- Keep fallback drag ghosts above preexisting popovers under the cursor and order newly opened layers correctly.
+
+- Refresh reorder grips when moves are locked or unlocked, including before throttled store publication.
+
+- Start drags from visible text nested inside boxless grip wrappers.
+
+- Allow dragging inside viewport-filling closed shadow roots when no modal blocks the grip.
+
+- Apply custom drop target policies to keyboard moves and preserve view priority when enablement is unchanged.
+
+- Keep the active tab in external stack strips when a strategy uses explicit null state.
 
 - Refresh pending publication deadlines when container layout inputs change.
 

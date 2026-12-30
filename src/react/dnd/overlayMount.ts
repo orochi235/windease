@@ -146,7 +146,16 @@ export function useOverlayMount(
       return fullscreen ?? undefined;
     };
     let uncertainOrder = false;
+    const preexisting = new Set<Element>();
+    const discoverLayers = (root: Document | ShadowRoot) => {
+      for (const element of root.querySelectorAll<HTMLElement>('dialog[open], [popover]')) {
+        if (!dragOverlays.has(element) && !observed.includes(element) && isTopLayer(element))
+          preexisting.add(element);
+      }
+    };
     let provisional = false;
+    let lastX: number | undefined;
+    let lastY: number | undefined;
     let front: Element | undefined;
     let currentFullscreen: Element | null = null;
     const resolveMount = (joined?: 'start' | ShadowRoot, frameOnly = false) => {
@@ -159,11 +168,24 @@ export function useOverlayMount(
             (front === currentFullscreen || isTopLayer(front))))
       ) {
         if (!provisional) return;
+        const at = controller.state()?.cursor;
+        if (!at || (at.x === lastX && at.y === lastY)) return;
+        lastX = at.x;
+        lastY = at.y;
         frameHit = layerAtCursor(currentFullscreen);
         if (!frameHit) return;
       }
       const fullscreen = fullscreenIn(target, seen);
       currentFullscreen = fullscreen;
+      if (joined === 'start') {
+        discoverLayers(target);
+        for (const root of seen) discoverLayers(root);
+      } else if (joined) discoverLayers(joined);
+      if (joined && fullscreen && !observed.includes(fullscreen)) preexisting.add(fullscreen);
+      for (const element of preexisting) {
+        if (element.ownerDocument !== target || !element.isConnected || !isTopLayer(element))
+          preexisting.delete(element);
+      }
       // One found deeper in the root now joining was open all along.
       if (
         joined &&
@@ -185,7 +207,10 @@ export function useOverlayMount(
       const hit =
         frameHit ?? (uncertainOrder || !observed.length ? layerAtCursor(fullscreen) : undefined);
       if (hit && uncertainOrder) {
-        if (hit !== observed.at(-1)) observed.length = 0;
+        if (hit !== observed.at(-1)) {
+          for (const layer of observed) preexisting.add(layer);
+          observed.length = 0;
+        }
         uncertainOrder = false;
       }
       front =
@@ -194,9 +219,18 @@ export function useOverlayMount(
         (joined === 'start'
           ? topLayerAncestor(controller.dragSourceElement, fullscreen)
           : undefined) ??
-        likelyLayer(fullscreen);
+        likelyLayer(fullscreen) ??
+        (front && preexisting.has(front) ? front : undefined);
       if (!front) uncertainOrder = false;
-      provisional = front !== undefined && (uncertainOrder || (!observed.length && !hit));
+      provisional =
+        uncertainOrder ||
+        (!observed.length &&
+          (preexisting.size > (front && preexisting.has(front) ? 1 : 0) || (!!front && !hit)));
+      if (!frameOnly) {
+        const at = controller.state()?.cursor;
+        lastX = at?.x;
+        lastY = at?.y;
+      }
       // A shadow host counts as fullscreen for the element inside it that really is.
       if (front && fullscreen && !isNativeModal(front) && composedContains(front, fullscreen))
         front = fullscreen;
@@ -217,14 +251,14 @@ export function useOverlayMount(
         return true;
       }
     };
-    const raise = (opening?: Element) => {
+    const raise = () => {
       if (!popover) return;
       try {
         host.hidePopover();
       } catch {
         // The document or popover can be removed while a modal is opening.
       }
-      if (!openPopover()) startFallback(opening);
+      if (!openPopover()) startFallback();
     };
     const recordFullscreen = () => {
       const fullscreen = fullscreenIn(target, seen);
@@ -235,21 +269,20 @@ export function useOverlayMount(
         enter(fullscreen);
       }
     };
-    const respond = (opened: boolean, joined?: ShadowRoot, opening?: Element) => {
+    const respond = (opened: boolean, joined?: ShadowRoot) => {
       if (!popover) {
-        if (opening) enter(opening);
         resolveMount(joined);
         return;
       }
       const detached = !host.isConnected || host.ownerDocument !== target;
       if (detached) target.body?.append(host);
-      if (opened || detached) raise(opening);
+      if (opened || detached) raise();
     };
     const onFullscreen = () => {
-      if (!popover) recordFullscreen();
+      recordFullscreen();
       respond(true);
     };
-    const onToggle = (event: Event) => {
+    const toggledPopover = (event: Event) => {
       const toggled = event.composedPath()[0];
       if (!toggled || !('nodeType' in toggled) || toggled.nodeType !== 1) return;
       const element = toggled as HTMLElement;
@@ -260,8 +293,22 @@ export function useOverlayMount(
         !element.hasAttribute('popover')
       )
         return;
+      return element;
+    };
+    const onToggle = (event: Event) => {
+      const element = toggledPopover(event);
+      if (!element) return;
       const opened = (event as ToggleEvent).newState === 'open';
-      respond(opened, undefined, opened ? element : undefined);
+      if (opened && !observed.includes(element) && isTopLayer(element)) enter(element);
+      respond(opened);
+    };
+    const onBeforeToggle = (event: Event) => {
+      const element = toggledPopover(event);
+      if (!element || (event as ToggleEvent).newState !== 'open') return;
+      const changes = observer?.takeRecords();
+      if (changes?.length) onMutations(changes);
+      preexisting.delete(element);
+      enter(element);
     };
     const options = {
       subtree: true,
@@ -275,6 +322,7 @@ export function useOverlayMount(
       for (const root of seen) {
         if (root.host.isConnected && root.host.ownerDocument === target) continue;
         root.removeEventListener('toggle', onToggle, true);
+        root.removeEventListener('beforetoggle', onBeforeToggle, true);
         seen.delete(root);
         pruned = true;
       }
@@ -285,8 +333,7 @@ export function useOverlayMount(
         for (const root of seen) observer.observe(root, options);
       }
       let opened = false;
-      let opening: Element | undefined;
-      if (!popover) recordFullscreen();
+      recordFullscreen();
       for (const { type, target: node, oldValue } of changes) {
         if (type !== 'attributes') continue;
         const dialog = node as HTMLDialogElement;
@@ -300,11 +347,11 @@ export function useOverlayMount(
           continue;
         opened = true;
         if (isNativeModal(dialog)) {
-          if (popover) opening = dialog;
-          else enter(dialog);
+          preexisting.delete(dialog);
+          enter(dialog);
         }
       }
-      respond(opened, undefined, opening);
+      respond(opened);
     };
     const observer =
       view && typeof view.MutationObserver === 'function'
@@ -312,6 +359,7 @@ export function useOverlayMount(
         : null;
     observer?.observe(target, options);
     target.addEventListener('toggle', onToggle, true);
+    target.addEventListener('beforetoggle', onBeforeToggle, true);
     let started = false;
     const unwatch = controller.watchDragShadows((root, present) => {
       if (!present) {
@@ -321,6 +369,7 @@ export function useOverlayMount(
         seen.add(root);
         observer?.observe(root, options);
         root.addEventListener('toggle', onToggle, true);
+        root.addEventListener('beforetoggle', onBeforeToggle, true);
         // What opened in this root before it was watched went unseen.
         if (started) respond(true, root);
       }
@@ -333,9 +382,8 @@ export function useOverlayMount(
       alignFallback(host, view);
       frame = view.requestAnimationFrame(follow);
     };
-    const startFallback = (opening?: Element) => {
+    const startFallback = () => {
       popover = false;
-      if (opening) enter(opening);
       host.removeAttribute('popover');
       resolveMount('start');
       if (view) frame = view.requestAnimationFrame(follow);
@@ -355,12 +403,16 @@ export function useOverlayMount(
       unwatch();
       observer?.disconnect();
       target.removeEventListener('toggle', onToggle, true);
+      target.removeEventListener('beforetoggle', onBeforeToggle, true);
       target.removeEventListener('fullscreenchange', onFullscreen, true);
       visual?.removeEventListener('resize', publish);
       visual?.removeEventListener('scroll', publish);
       view?.removeEventListener('resize', publish);
       view?.cancelAnimationFrame(frame);
-      for (const shadow of seen) shadow.removeEventListener('toggle', onToggle, true);
+      for (const shadow of seen) {
+        shadow.removeEventListener('toggle', onToggle, true);
+        shadow.removeEventListener('beforetoggle', onBeforeToggle, true);
+      }
       host.remove();
     };
   }, [controller, target]);
