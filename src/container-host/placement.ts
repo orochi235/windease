@@ -1,4 +1,10 @@
-import { type DragLog, dragResized, handOff, logPlacement } from '../drag-log.js';
+import {
+  type DragLog,
+  dragResized,
+  handOff,
+  logPlacement,
+  releasePlacementHandoff,
+} from '../drag-log.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
@@ -64,10 +70,14 @@ export function registerPlacementControl(
 ): () => void {
   if (s.placementControlsClosed) return () => {};
   const registration = { commit };
+  releasePlacementHandoff(s.store, id);
   s.placementControls.set(id, registration);
   trace('layout', `registerPlacementControl: ${id} (total: ${s.placementControls.size})`);
   return () => {
-    if (s.placementControls.get(id) === registration) s.placementControls.delete(id);
+    if (s.placementControls.get(id) === registration) {
+      s.placementControls.delete(id);
+      releasePlacementHandoff(s.store, id);
+    }
   };
 }
 
@@ -205,7 +215,7 @@ export function applyPlacements(
       }
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
-      const handoff = log && handOff(s.store, { id, lifecycle }, patch);
+      const handoff = log && handOff(s.store, { id, lifecycle }, patch, log);
       control.commit(next, { affordanceId, parentId: s.parentId });
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);

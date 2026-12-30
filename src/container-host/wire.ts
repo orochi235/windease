@@ -1,3 +1,4 @@
+import { releasePlacementHandoff } from '../drag-log.js';
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { nestedLayoutDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
@@ -148,7 +149,10 @@ export function wire(s: HostState, identity: object): boolean {
         writeNatural(s, id, null);
       }
     }
-    if (s.placementControls.get(id) === binding.control) s.placementControls.delete(id);
+    if (s.placementControls.get(id) === binding.control) {
+      s.placementControls.delete(id);
+      releasePlacementHandoff(s.store, id);
+    }
   };
   const finishPublishedMoves = () => {
     for (const [id, binding] of pendingMoves) {

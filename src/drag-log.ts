@@ -15,6 +15,7 @@ interface Handoff {
   readonly patch: Readonly<Record<string, unknown>>;
   /** The first change its owner made to a value it was handed, which can be a clamped one. */
   answer?: Readonly<Record<string, unknown>>;
+  owner?: DragLog | undefined;
 }
 
 /** A proposal's range in the write history, including repeated unanswered offers. */
@@ -73,14 +74,16 @@ export function createDragLog(): DragLog {
   };
 }
 
-type Awaiting = Map<NodeId, Handoff & { lifecycle: Node['lifecycle'] }>;
+type Awaiting = {
+  panes: Map<NodeId, Handoff & { lifecycle: Node['lifecycle'] }>;
+  settle(id: NodeId): void;
+};
 /** Each store's panes whose owner has not answered its last handoff. */
 const awaiting = new WeakMap<Store, Awaiting>();
 
 /** Listen for as long as any pane of `store` awaits its owner. */
 function watchAnswers(store: Store): Awaiting {
-  const panes: Awaiting = new Map();
-  awaiting.set(store, panes);
+  const panes: Awaiting['panes'] = new Map();
   const settle = (id: NodeId) => {
     if (!panes.delete(id) || panes.size > 0) return;
     awaiting.delete(store);
@@ -98,7 +101,21 @@ function watchAnswers(store: Store): Awaiting {
     }),
     store.events.on('node.unregistered', ({ id }) => settle(id)),
   ];
-  return panes;
+  const watching = { panes, settle };
+  awaiting.set(store, watching);
+  return watching;
+}
+
+export function releasePlacementHandoff(store: Store, id: NodeId): void {
+  awaiting.get(store)?.settle(id);
+}
+
+export function releaseDragHandoffs(store: Store, log: DragLog): void {
+  const waiting = awaiting.get(store);
+  if (!waiting) return;
+  for (const [id, handoff] of waiting.panes) {
+    if (handoff.owner === log) waiting.settle(id);
+  }
 }
 
 /** Record `patch` as handed to the pane's owner, and watch for what the owner makes of it. */
@@ -106,9 +123,10 @@ export function handOff(
   store: Store,
   { id, lifecycle }: Pick<Node, 'id' | 'lifecycle'>,
   patch: Readonly<Record<string, unknown>>,
+  owner?: DragLog,
 ): Handoff {
-  const panes = awaiting.get(store) ?? watchAnswers(store);
-  const handoff = { patch, lifecycle };
+  const { panes } = awaiting.get(store) ?? watchAnswers(store);
+  const handoff = { patch, lifecycle, owner };
   panes.set(id, handoff);
   return handoff;
 }
@@ -355,6 +373,10 @@ export function mergeDragLog(into: DragLog, step: DragLog, store?: Store): void 
   for (const id of step[dragResized]) into[dragResized].add(id);
   const writes = into[dragWrites] + step[dragWrites];
   for (const [id, pane] of step[dragPanes]) {
+    for (const written of pane.placement.values()) {
+      const handoff = written.latest?.handoff;
+      if (handoff?.owner === step) handoff.owner = into;
+    }
     const seen = into[dragPanes].get(id);
     if (!seen) {
       into[dragPanes].set(id, pane);
@@ -448,7 +470,7 @@ function restorePane(node: Node, pane: PaneLog, placement = node.membership?.pla
  * no longer what the drag left belongs to whoever changed it, and stays. Returns
  * false, having written nothing, when a lock taken since the press forbids it.
  */
-export function undoDrag(
+function restoreDrag(
   store: Store,
   parentId: NodeId | undefined,
   log: DragLog,
@@ -516,4 +538,17 @@ export function undoDrag(
   for (const notify of owners) notify();
   trace('layout', `drag canceled: put back [${[...log[dragPanes].keys()]}]`);
   return true;
+}
+
+export function undoDrag(
+  store: Store,
+  parentId: NodeId | undefined,
+  log: DragLog,
+  write?: WritePlacement,
+): boolean {
+  try {
+    return restoreDrag(store, parentId, log, write);
+  } finally {
+    releaseDragHandoffs(store, log);
+  }
 }

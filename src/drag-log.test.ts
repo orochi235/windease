@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
-import { createDragLog, dragPanes, handOff, logPlacement, undoDrag } from './drag-log.js';
+import {
+  createDragLog,
+  dragPanes,
+  handOff,
+  logPlacement,
+  releaseDragHandoffs,
+  undoDrag,
+} from './drag-log.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
@@ -58,7 +65,7 @@ function resizeHistory() {
     const patch = { size };
     logPlacement(log, id, node.lifecycle, placement(id), patch, {
       hold: false,
-      ...(control ? { handoff: handOff(store, node, patch) } : {}),
+      ...(control ? { handoff: handOff(store, node, patch, log) } : {}),
     });
     if (!control) store.patchPlacement(id, patch);
   }
@@ -99,3 +106,18 @@ it.each([false, true])(
     expect(placement(b).size).toEqual({ w: external ? 100 : 110, h: 80 });
   },
 );
+
+it('stops tracking unanswered offers when their gesture ends', () => {
+  const { store, a, log, step } = resizeHistory();
+  step(a, { w: 120, h: 80 }, true);
+  const offer = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
+  expect(offer).toBeDefined();
+  releaseDragHandoffs(store, log);
+  store.patchPlacement(a, { size: { w: 115, h: 80 } });
+  expect(offer?.answer).toBeUndefined();
+
+  step(a, { w: 130, h: 80 }, true);
+  const active = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
+  store.patchPlacement(a, { size: { w: 125, h: 80 } });
+  expect(active?.answer).toEqual({ size: { w: 125, h: 80 } });
+});
