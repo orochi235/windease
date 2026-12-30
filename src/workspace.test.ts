@@ -1095,6 +1095,62 @@ describe('dispatchWorkspaceSeam', () => {
     },
   );
 
+  it.each(['x', 'y'] as const)('matches stacked tracks by margin boxes on %s', (axis) => {
+    const key = axis === 'x' ? 'w' : 'h';
+    const box = (at: number, across: number, extent: number, cross: number) =>
+      axis === 'x' ? rect(at, across, extent, cross) : rect(across, at, cross, extent);
+    const leading = axis === 'x' ? 'left' : 'top';
+    const trailing = axis === 'x' ? 'right' : 'bottom';
+    const seams = [SIDE, DOCK].map((after) => ({
+      before: MAIN,
+      after,
+      axis,
+      sizes: 'after' as const,
+    }));
+    for (const [position, max] of [
+      [276, 0],
+      [300, 100],
+      [400, 100],
+    ] as const) {
+      const store = build({
+        main: { minSize: { w: axis === 'x' ? 300 : 0, h: axis === 'y' ? 300 : 0 } },
+        side: { size: { [key]: 0 } },
+      });
+      const workspace = input(store, {
+        seams,
+        rects: new Map([
+          [MAIN, box(0, 0, 300, 200)],
+          [SIDE, box(position, 0, 0, 100)],
+          [DOCK, box(300, 100, 100, 100)],
+        ]),
+      });
+      const handle = arrangeWorkspace(workspace).affordances[0]!;
+      dispatchWorkspaceSeam(workspace, drag(handle.id, -100, -100));
+      expect(store.truth.getNode(SIDE)?.hints?.size?.[key]).toBe(max);
+    }
+
+    for (const content of [0, 50]) {
+      const store = build({
+        main: { maxSize: { w: axis === 'x' ? 250 : 500, h: axis === 'y' ? 250 : 500 } },
+        side: { size: { [key]: content } },
+        dock: { size: { [key]: 50 } },
+      });
+      const workspace = input(store, {
+        seams,
+        rects: new Map([
+          [MAIN, box(0, 0, 300, 200)],
+          [SIDE, box(450 - content, 0, content, 100)],
+          [DOCK, box(300, 100, 50, 100)],
+        ]),
+        outside: new Map([
+          [SIDE, { [leading]: 150 - content }],
+          [DOCK, { [trailing]: 100 }],
+        ]),
+      });
+      expect(arrangeWorkspace(workspace).roots.get(DOCK)?.size?.[key]).toBe(100);
+    }
+  });
+
   it.each(['x', 'y'] as const)(
     'charges staggered tracks separately when sizing after on %s',
     (axis) => {

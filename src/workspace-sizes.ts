@@ -13,7 +13,7 @@ export interface GroupMember {
   /** Where the root lies across the axis. */
   start: number;
   end: number;
-  /** Where the measured root lies along the resize axis. */
+  /** Where the root’s margin box starts along the resize axis. */
   along: number;
 }
 

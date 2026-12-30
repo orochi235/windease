@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep collapsed and margin-bearing sidebars in the correct workspace track.
+
 - Keep shared sidebar widths stable when workspace root IDs change.
 
 - Restore seam sizes on cancel even when a resize listener dispatches another sample.
