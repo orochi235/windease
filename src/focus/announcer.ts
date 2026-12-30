@@ -132,10 +132,6 @@ export function bindAnnouncer(
   }
   let moved = new Map<NodeId, PendingMove>();
   let draining: { moves: Map<NodeId, PendingMove>; changes: UndrawnChanges } | undefined;
-  const offTransition = store.events.on('node.transitioned', ({ id, machine, to }) => {
-    if (geometry && machine === 'lifecycle' && to === 'visible')
-      noteChange(undrawn.shown, id, true);
-  });
   let transactionChanges: ArrangementChanges | undefined;
   const noteArrangement = <K extends keyof ArrangementChanges>(
     field: K,
@@ -186,7 +182,6 @@ export function bindAnnouncer(
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
     draining?.moves.delete(id);
-    undrawn.arrivals.delete(id);
   });
   let spokenDepartures: Set<object> | undefined;
   const offSuccessor = store.events.on('focus.successor', (event) => {
@@ -220,8 +215,7 @@ export function bindAnnouncer(
   let queued = false;
   const offMoved = store.events.on('node.moved', (event) => {
     if (!bound) return;
-    const { id, fromParentId, toParentId } = event;
-    undrawn.arrivals.set(id, toParentId);
+    const { id, fromParentId } = event;
     scheduleExpiry();
     const before = moveOriginOf(event);
     notePlacements(before?.placements);
@@ -258,11 +252,10 @@ export function bindAnnouncer(
             const sameParent =
               parent.id === origin.parent &&
               machineIdentity(parent.lifecycle) === machineIdentity(origin.before.parent.lifecycle);
-            const returned = sameParent ? child : undefined;
             const order = reachableArrivals(
               store,
               parent,
-              geometry && undrawnGeometry(store, geometry, changes, returned),
+              geometry && undrawnGeometry(store, geometry, changes),
             );
             if (sameParent) {
               const baseline = previousArrangement(
@@ -274,7 +267,7 @@ export function bindAnnouncer(
                 store,
                 parent,
                 { order: origin.before.order, peers: origin.before.peers, ...baseline.projection },
-                geometry && undrawnGeometry(store, geometry, changes, returned, true),
+                geometry && undrawnGeometry(store, geometry, changes, true),
                 source,
               );
               if (
@@ -357,7 +350,7 @@ export function bindAnnouncer(
         peers: previousPeersOfReorder(event),
         ...(before ? before.projection : placements && { placements }),
       },
-      geometry && undrawnGeometry(store, geometry, undrawn, undefined, true),
+      geometry && undrawnGeometry(store, geometry, undrawn, true),
       before?.parent,
     );
     judgedOrders.set(finalOrder, identity);
@@ -411,7 +404,6 @@ export function bindAnnouncer(
     reorders?.clear();
     offReorderBegin();
     offReorderEnd();
-    offTransition();
     offStrategy();
     offChanges();
     offHistory?.();

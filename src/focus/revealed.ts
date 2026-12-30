@@ -57,10 +57,6 @@ export interface UndrawnChanges {
   /** The first record and machine state written during the undrawn burst. */
   records: Map<NodeId, Node | undefined>;
   lifecycle: Map<object, string>;
-  /** Nodes that became visible. */
-  shown: Map<NodeId, true>;
-  /** Where each moved node arrived. */
-  arrivals: Map<NodeId, NodeId>;
   /** Each container's strategy, config, and state before its first change, and each placement. */
   strategies: Map<NodeId, PreviousStrategy>;
   configs: Map<NodeId, unknown>;
@@ -72,8 +68,6 @@ export function createUndrawnChanges(): UndrawnChanges {
   return {
     records: new Map(),
     lifecycle: new Map(),
-    shown: new Map(),
-    arrivals: new Map(),
     strategies: new Map(),
     configs: new Map(),
     states: new Map(),
@@ -111,14 +105,12 @@ class DrawnView extends ProjectedView {
 }
 /**
  * `geometry`, able to say which of its measurements `changes` has overtaken. A
- * definite source answer takes precedence. `returned` names a pane that
- * left and came back to the parent it was drawn in, so its box still holds.
+ * definite source answer takes precedence.
  */
 export function undrawnGeometry(
   store: Store,
   geometry: GeometrySource,
   changes: UndrawnChanges,
-  returned?: NodeId,
   comparison = false,
 ): GeometrySource {
   // All panes in a branch share the same old tree and parent layout comparisons.
@@ -139,18 +131,38 @@ export function undrawnGeometry(
     const rect = geometry.rectOf(id);
     return rect !== null && !usableRect(rect) ? 'small' : undefined;
   };
+  const pastLayouts = new Map<NodeId, ReturnType<typeof childrenShowing>>();
+  const oldLayout = (parent: Node) => {
+    let layout = pastLayouts.get(parent.id);
+    if (!layout) {
+      layout = childrenShowing(drawn, parent, {
+        retired: retiredLayouts.get(parent.id)?.layouts,
+        navigation,
+      });
+      pastLayouts.set(parent.id, layout);
+    }
+    return layout;
+  };
+  const wasDrawn = new Map<NodeId, boolean>();
+  const drawnBranch = (id: NodeId): boolean => {
+    const cached = wasDrawn.get(id);
+    if (cached !== undefined) return cached;
+    const before = drawn.getNode(id);
+    const parent = drawn.getParent(id);
+    const old = parent && oldLayout(parent).get(id);
+    const visible =
+      before !== undefined &&
+      drawn.stateOf(before.lifecycle) === 'visible' &&
+      (!parent || (drawnBranch(parent.id) && (old === 'open' || old === 'unknown')));
+    wasDrawn.set(id, visible);
+    return visible;
+  };
   const intoView = (id: NodeId, parent: Node): boolean => {
     if (!affected.has(parent.id)) return false;
     let revealed = rearranged.get(parent.id);
     if (!revealed) {
       const before = drawn.getNode(parent.id);
-      const old =
-        before?.container &&
-        childrenShowing(drawn, before, {
-          order: before.container.childOrder,
-          retired: retiredLayouts.get(parent.id)?.layouts,
-          navigation,
-        });
+      const old = before?.container ? oldLayout(before) : undefined;
       const now = childrenShowing(store.truth, parent, { navigation });
       revealed = (child) => {
         if (now.get(child) !== 'open') return false;
@@ -170,11 +182,16 @@ export function undrawnGeometry(
   };
   const tracked = (id: NodeId): boolean | undefined => {
     const parent = store.truth.getParent(id);
-    const shown = changes.shown.has(id);
-    if (
-      shown ||
-      (id !== returned && parent !== undefined && changes.arrivals.get(id) === parent.id)
-    ) {
+    const before = drawn.getNode(id);
+    const now = store.truth.getNode(id);
+    const sameRegistration = before?.lifecycle === now?.lifecycle;
+    const shown =
+      !!now &&
+      (!sameRegistration ||
+        (before && drawn.stateOf(before.lifecycle) !== 'visible') ||
+        (parent && !drawnBranch(parent.id)));
+    const arrived = !!parent && before?.membership?.parentId !== parent.id;
+    if (shown || arrived) {
       const { host, noted, strategy } = parent ? focusLayoutInputs(store, parent) : {};
       if (host || noted || (parent && hasCurrentFocusLayout(store, parent))) return false;
       const old = refusal(id, true);
