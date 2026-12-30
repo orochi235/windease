@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Defer workspace zoom while the workspace uses display: contents.
+
 - Refuse workspace seam actions drawn against a root whose replacement has yet to publish.
 
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.

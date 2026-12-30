@@ -225,8 +225,10 @@ function isLaidOut(el: HTMLElement, { w, h }: Size): boolean {
   if (w > 0 || h > 0) return true;
   if (!el.isConnected) return false;
   const view = el.ownerDocument.defaultView;
-  for (let at: Element | null = el; at; at = composedParent(at))
-    if (view?.getComputedStyle(at).display === 'none') return false;
+  for (let at: Element | null = el; at; at = composedParent(at)) {
+    const display = view?.getComputedStyle(at).display;
+    if (display === 'none' || (at === el && display === 'contents')) return false;
+  }
   return true;
 }
 

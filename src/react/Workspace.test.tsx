@@ -2065,6 +2065,21 @@ describe('<Workspace>', () => {
     ).toBe('800px 300px');
   });
 
+  it('leaves a root in flow while its workspace has display contents', () => {
+    const store = build();
+    const tree = (display: string) => (
+      <Provider store={store}>
+        <Workspace style={{ display }} zoom={MAIN}>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { container, rerender } = render(tree('contents'));
+    expect(rootEl(container, MAIN).getAttribute('data-workspace-state')).toBe('placed');
+    rerender(tree('block'));
+    expect(rootEl(container, MAIN).getAttribute('data-workspace-state')).toBe('zoomed');
+  });
+
   it('removes authored logical size limits only while a root is zoomed', () => {
     const store = build();
     const tree = (zoom: NodeId | null) => (
