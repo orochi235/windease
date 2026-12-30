@@ -80,6 +80,11 @@ An oblique band that is unbounded on both screen axes adds no rectangular clip.
 Rounded, concave, and slanted clips can leave excess seam outside the shape.
 Unresolved CSS clips, including `url()` references, are traced and skipped.
 
+### Accessibility range for unbounded separators
+
+An unbounded pixel separator exposes a finite ARIA maximum based on the strip reach probe.
+Its value text gives the current size in pixels, and End leaves the size in place.
+
 ### 2026-12-29 — Admission of mixed controlled drops
 
 Store-backed owners run before host-backed owners at release. The drop checks

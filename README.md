@@ -3185,6 +3185,12 @@ until the inner tree has its own:
   </Provider>
 ```
 
+### 3.1.0 — a workspace root needs a workspace from the same store
+
+When another `<Provider>` introduces a new store, wrap its `<WorkspaceRoot>` elements
+in a `<Workspace>` that uses that store. A workspace root now throws if its enclosing
+workspace belongs to a different store.
+
 ### 3.1.0 — a desktop refuses a window with no usable size
 
 A pane dropped into a `desktop` from another container needs a size to be drawn at. One whose
