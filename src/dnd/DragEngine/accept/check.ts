@@ -1,4 +1,6 @@
+import { isShownInAncestors } from '../../../focus/successor.js';
 import { layoutContextOf, layoutItem, layoutRow } from '../../../layout-node-adapter.js';
+import type { StrategyRegistry } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { wrapperSlotNaturalSize } from '../../../split-fit.js';
@@ -214,7 +216,10 @@ export function admitsOutcome(
 }
 
 /** What a keyboard move is tried and committed in. */
-export type MoveWorld = PolicyWorld & Pick<DropApplyWorld, 'orderControlFor'>;
+export type MoveWorld = PolicyWorld &
+  Pick<DropApplyWorld, 'orderControlFor'> & {
+    readonly strategies?: StrategyRegistry | undefined;
+  };
 
 /** Where `source` sits in `view` once moved out of `from`, or undefined if it never left. */
 export interface SettledPlace {
@@ -287,7 +292,7 @@ export function checkReparentPolicy(
 
 /** The checks a keyboard move of `source` into `parent` commits behind. */
 export function reparentChecks(
-  world: PolicyWorld,
+  world: MoveWorld,
   source: NodeId,
   parent: NodeId,
   acceptPolicyFor: (id: NodeId) => AcceptPolicy | undefined = () => undefined,
@@ -313,6 +318,18 @@ export function reparentChecks(
       const checked = { ...measured, before: rowCountsBefore(store, source, start) };
       const container = store.truth.getNode(parent)?.container;
       if (!originalTarget || sourceParentId === undefined) return false;
+      const focused = store.truth.focusedId;
+      if (
+        focused !== null &&
+        !world.orderControlFor(parent) &&
+        !world.orderControlFor(sourceParentId) &&
+        (focused === source || isWithin({ store }, focused, source)) &&
+        !isShownInAncestors(store.truth, focused, {
+          strategies: world.strategies,
+          navigation: { drag: world.readCollapseDrag?.() },
+        })
+      )
+        return false;
       const site: DropSite = {
         targetId: parent,
         hoveredId: parent,

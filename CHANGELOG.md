@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse keyboard moves that would leave the focused pane outside the drawn layout.
+
 - Refuse keyboard transfers into hidden destinations and saved moves blocked by a new lock.
 
 - Defer keyboard moves until ancestor moves and reorders are published.

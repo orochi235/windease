@@ -148,6 +148,7 @@ function moveWorld(
     // Only the caller's registry: `containerStrategy` puts each container's host,
     // headless layout, and the store's registry around it.
     getStrategy: strategyGetter(strategies),
+    strategies,
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
     orderControlFor: orderControlFor ?? (() => undefined),
