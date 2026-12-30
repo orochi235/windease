@@ -212,7 +212,7 @@ export function RevealHandle({
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      if (!press.current) revealWithKeyboard(e.currentTarget);
+      if (!e.repeat && !press.current) revealWithKeyboard(e.currentTarget);
     },
     [revealWithKeyboard],
   );

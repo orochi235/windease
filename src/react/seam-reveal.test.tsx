@@ -701,6 +701,15 @@ describe('reveal handle — keyboard', () => {
     expect(stateOf(store, SIDE)).toBe('hidden');
   });
 
+  it.each(['Enter', ' '])('ignores a repeating %s press that began elsewhere', (key) => {
+    const store = seed(['side']);
+    const { handle } = mount(store, 'side');
+    expect(fireEvent.keyDown(handle, { key, repeat: true })).toBe(false);
+    expect(stateOf(store, SIDE)).toBe('hidden');
+    fireEvent.keyDown(handle, { key });
+    expect(stateOf(store, SIDE)).toBe('visible');
+  });
+
   it('leaves the reveal unarmed when Space is pressed while the pointer owns it', () => {
     const store = seed(['side']);
     const { handle } = mount(store, 'side');

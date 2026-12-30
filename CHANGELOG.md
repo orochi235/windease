@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Ignore held activation keys when focus moves to a reveal button.
+
 - Land a tab on the shown page when stacking it onto a tab in the same paged container.
 
 - Roll back a split or new stack when a layout hook moves or replaces a pane before the wrap completes.
