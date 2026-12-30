@@ -305,9 +305,14 @@ describe('controlled child order', () => {
     );
     engine.cancel();
 
-    s.updateContainerConfig(Z1, { activeId: moved });
-    applyMove(s, { kind: 'reparent', id: moved, fromParentId: Z1, parentId: Z2, at: 1 });
-    expect(s.truth.getNode(Z2)?.container?.config).toMatchObject({ activeId: moved });
+    const keyboard = buildStore();
+    keyboard.registerNode(createNode({ id: active, parentId: Z2 }));
+    for (const id of [Z1, Z2, moved, active]) keyboard.showNode(id);
+    keyboard.updateContainerConfig(Z1, { activeId: moved });
+    keyboard.updateContainerConfig(Z2, { show: 'dropped', activeId: active });
+    applyMove(keyboard, { kind: 'reparent', id: moved, fromParentId: Z1, parentId: Z2, at: 1 });
+    expect(keyboard.truth.getParent(moved)?.id).toBe(Z2);
+    expect(keyboard.truth.getNode(Z2)?.container?.config).toMatchObject({ activeId: moved });
   });
 
   it('publishes a changed order preview at a stationary pointer', () => {
