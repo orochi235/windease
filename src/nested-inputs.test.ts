@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CollapseDrag, CollapsePolicy } from './collapse.js';
+import { type CollapseDrag, type CollapsePolicy, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -10,6 +10,7 @@ import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-type
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 const strip = stripStrategy as unknown as AnyStrategy;
@@ -333,4 +334,37 @@ describe('consistent projections for nested strip locks and collapse', () => {
     expect(projected().lock?.resize).toBe(true);
     host.destroy();
   });
+
+  it.each([{ turn: 90 }, { aspect: 2 }])(
+    'uses truth axis coupling for the drawn seam and dispatch before a flush (%o)',
+    (hints) => {
+      const store = tree(
+        [
+          { ...root, config: { ...root.config, crossAlign: 'center' } },
+          { id: GROUP, in: ROOT, as: 'strip', config: { axis: 'y', overflowMode: 'unplaced' } },
+          side,
+          { id: A, in: GROUP, hints: { preferredSize: { w: 150, h: 150 } } },
+          { id: B, in: GROUP, hints: { preferredSize: { w: 150, h: 150 } }, locked: true },
+        ],
+        { clock: new FakeClock(), throttle: { notifyMs: 120 } },
+      );
+      store.flushNow();
+      const outer = mount(store, ROOT, registry('strip'));
+      const inner = mount(store, GROUP, registry('strip'), { w: 200, h: 200 });
+      const seam = outer.layout().affordances.find(({ affects }) => affects?.includes(GROUP))!;
+      expect(reach(outer)).not.toBeNull();
+      store.setHints(GROUP, hints);
+      expect(store.published.getNode(GROUP)?.hints).toBeUndefined();
+      expect(reach(outer)).toBeNull();
+      expect(
+        outer.dispatchAffordance({
+          affordanceId: seam.id,
+          kind: 'drag',
+          payload: { dx: 25, dy: 0 },
+        }),
+      ).toBe(false);
+      inner.destroy();
+      outer.destroy();
+    },
+  );
 });

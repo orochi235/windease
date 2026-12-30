@@ -395,16 +395,17 @@ function itemIn(
   const item = projectedItem(tree, child, parentId, inside, read);
   if (strip) {
     const root = strip.tree === tree ? child : strip.tree.getNode(child.id);
-    if (strip.tree !== tree && !!item.lock?.resize !== !!root?.lock?.resize)
-      item.lock = { ...item.lock, resize: root?.lock?.resize === true };
-    if (item.lock?.resize) return item;
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
-    if (
-      root?.container &&
-      strip.tiles?.(root.id) !== false &&
-      hasLockedStripDescendant(strip.tree, root, item, inside, strip, read)
-    )
-      item.lock = { ...item.lock, resize: true };
+    const inherited = root?.container && !root.lock?.resize && strip.tiles?.(root.id) !== false;
+    const rootItem =
+      inherited && strip.tree !== tree
+        ? projectItemGeometry(strip.tree, root, parentId, inside, read, nodeToLayoutItem(root))
+        : item;
+    const resize = !!(
+      root?.lock?.resize ||
+      (inherited && hasLockedStripDescendant(strip.tree, root, rootItem, inside, strip, read))
+    );
+    if (resize !== !!item.lock?.resize) item.lock = { ...item.lock, resize };
   }
   return item;
 }
@@ -423,7 +424,25 @@ function projectedItem(
   inside: Inside,
   read: ItemReaders,
 ): LayoutItem {
-  const item = limitedItem(tree, child, inside, read);
+  return projectItemGeometry(
+    tree,
+    child,
+    parentId,
+    inside,
+    read,
+    limitedItem(tree, child, inside, read),
+  );
+}
+
+/** The coupling check reads drawn shape, independent of child-derived limits. */
+function projectItemGeometry(
+  tree: StoreView,
+  child: Node,
+  parentId: NodeId | undefined,
+  inside: Inside,
+  read: ItemReaders,
+  item: LayoutItem,
+): LayoutItem {
   const { drag, natural } = inside;
   const held = read.collapse({
     id: child.id,

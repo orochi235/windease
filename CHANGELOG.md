@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Make drawn strip seams honor the current geometry of resize-locked subtrees before publication.
+
 - Use the projected children and page state when deciding which nested strip locks hold a seam.
 
 - Prevent native drag and text selection from interrupting active pointer sessions such as custom seams.
