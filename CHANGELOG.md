@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Select tabs using the filters, pager and configuration path of the view that draws them.
+
 - Announce a settled move once when an announcement callback moves another waiting pane.
 
 - Keep announcements silent when a transaction hides and then restores the focused pane.
