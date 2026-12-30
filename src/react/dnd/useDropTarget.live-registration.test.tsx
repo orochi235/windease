@@ -375,6 +375,7 @@ describe('live drop target registrations', () => {
       const shadow =
         surface === 'closed shadow' ? host.attachShadow({ mode: 'closed' }) : undefined;
       const dialog = (shadow ?? host).appendChild(document.createElement('dialog'));
+      dialog.open = true;
       const front = dialog.appendChild(document.createElement('div'));
       const back = host.appendChild(document.createElement('div'));
       const matches = dialog.matches.bind(dialog);
