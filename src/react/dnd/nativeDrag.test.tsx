@@ -286,6 +286,7 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
   it.each([
     ['abandons', 'replace node'],
     ['keeps', 'replace target'],
+    ['abandons', 'begin editing'],
   ])('%s a pending explicit press after %s', (outcome, change) => {
     const store = new Store();
     const id = asNodeId('p');
@@ -316,7 +317,9 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     const { getByTestId, rerender } = render(tree(0));
     const press = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: 1 };
     fireEvent.pointerDown(getByTestId('target'), press);
-    if (change === 'replace target') rerender(tree(1));
+    if (change === 'begin editing') {
+      getByTestId('target').setAttribute('contenteditable', 'true');
+    } else if (change === 'replace target') rerender(tree(1));
     else {
       act(() => {
         store.unregisterNode(id);

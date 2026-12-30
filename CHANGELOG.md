@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep text selection and editing gestures inside explicit drag handles.
+
 - Recheck pending drags against the pressed element’s current rendered grip.
 
 - Respect the pressed element’s editability in slotted content and design-mode documents.

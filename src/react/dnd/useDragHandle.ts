@@ -14,6 +14,7 @@ import { screenPoint } from '../../space.js';
 import type { StoreView } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
+import { isEditable } from './nativeDrag.js';
 import {
   blockedByPendingPress,
   claimPointerDown,
@@ -145,7 +146,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       // Claimed before anything can refuse it: an outer source sees only a closed root's host,
       // not the grip that tells it to leave this press alone.
       if (!path || !isGripOf(grip, nodeId) || !claimPointerDown(e.nativeEvent)) return;
-      if (!ownsPress(path, grip, nodeId)) return;
+      if (!ownsPress(path, grip, nodeId) || isEditable(path, grip)) return;
       if (
         ((leavesTouch || !available) && e.pointerType === 'touch') ||
         controller.state() ||
@@ -172,6 +173,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
             return (
               current !== null &&
               ownsPress(current, grip, nodeId) &&
+              !isEditable(current, grip) &&
               child?.lifecycle === source.lifecycle &&
               child.membership?.parentId === pressParent &&
               gripShows(current, grip)
