@@ -32,6 +32,12 @@ interface FrameCase {
 const SCROLLER: CSSProperties = { width: 400, height: 300, overflow: 'auto' };
 
 const CASES: FrameCase[] = [
+  {
+    id: 'inline',
+    label: 'inline-block with an inline neighbor',
+    parent: SCROLLER,
+    box: 'display: inline-block; vertical-align: top; width: 200px !important; height: 120px !important;',
+  },
   { id: 'fill', label: 'no size of its own', parent: SCROLLER, box: '' },
   {
     id: 'wide-percent',
@@ -159,7 +165,8 @@ function Scroller({
     scrollRef: scroller,
     view: { x: 0, y: 0, scale },
     className: `zoom-case-${id}`,
-    style: flow ? { display: 'flex', gap: stripConfig.gap } : {},
+    // The panes stretch to the box's height only as flex items.
+    style: flow ? { display: id === 'inline' ? 'inline-flex' : 'flex', gap: stripConfig.gap } : {},
   };
   const pane = flow ? { flex: 1, minHeight: 200 } : {};
   const zoomed = preset ? (
@@ -186,7 +193,16 @@ function Scroller({
       <style>{`.zoom-case-${id} { ${box} box-sizing: border-box; background: #7aa2d2; }`}</style>
       <div ref={scroller} data-zoom-case={id} style={{ ...parent, outline: '1px solid #8888' }}>
         {frameCase.wrapped ? <div>{zoomed}</div> : zoomed}
-        <div data-zoom-next style={{ width: 10, height: 10, flex: 'none', background: 'tomato' }} />
+        <div
+          data-zoom-next
+          style={{
+            width: 10,
+            height: 10,
+            flex: 'none',
+            background: 'tomato',
+            ...(id === 'inline' ? { display: 'inline-block', verticalAlign: 'top' } : {}),
+          }}
+        />
       </div>
     </figure>
   );

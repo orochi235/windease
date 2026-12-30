@@ -217,8 +217,9 @@ export function watchStyleInputs(
 /**
  * Report stylesheet, viewport, and DOM changes that can affect the computed style
  * of `el`. Like watchStylesheets, this cannot observe CSSOM changes. For
- * elements off the ancestor line, ignore inline styles and changes inside
- * `el`: the reader's ResizeObserver handles their effects on box sizes.
+ * elements off the ancestor line, watch inline style attribute presence, but
+ * skip value edits and changes inside `el`. The reader's ResizeObserver
+ * handles their effects on box sizes.
  * `ownStyle: false` also leaves out the inline style of `el` itself.
  */
 export function watchComputedStyle(
@@ -243,10 +244,15 @@ export function watchComputedStyle(
       if (topologyChanged) sync();
       report();
     },
-    ({ target, attributeName }) => {
+    ({ target, attributeName, oldValue }) => {
       if (target === el) return ownStyle || attributeName !== 'style';
       if (ancestors.has(target as Element)) return true;
-      return attributeName !== 'style' && !el.contains(target);
+      return (
+        !el.contains(target) &&
+        (attributeName !== 'style' ||
+          oldValue === null ||
+          !(target as Element).hasAttribute('style'))
+      );
     },
   );
   sync();

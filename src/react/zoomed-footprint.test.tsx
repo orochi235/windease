@@ -119,3 +119,21 @@ it('observes a layout sibling behind a boxless wrapper and refreshes when its cl
   await waitFor(() => expect(box.style.marginBottom).toBe('-30px'));
   unmount();
 });
+
+it('preserves width transitions while the zoomed box is out of flow', async () => {
+  const { box, ref } = fixture();
+  box.style.position = 'absolute';
+  box.style.transitionProperty = 'width';
+  box.style.transitionDuration = '150ms';
+  zoom(ref);
+  expect(getComputedStyle(box).transitionProperty).toBe('width');
+  await act(async () => {
+    box.style.position = 'static';
+  });
+  expect(getComputedStyle(box).transitionProperty).toMatch(/^width, margin-top/);
+  await act(async () => {
+    box.style.position = 'absolute';
+  });
+  expect(getComputedStyle(box).transitionProperty).toBe('width');
+  expect(getComputedStyle(box).transitionDuration).toBe('150ms');
+});

@@ -1,0 +1,379 @@
+{
+ "run": 583,
+ "areas": [
+  {
+   "area": "react.stories.board-cards",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+     "defects": [
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/themes/people.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "[D59] Joint Filing leaves its pile choice unresolved (scour) | fixed f3625c50e",
+       "sha": "f3625c50e"
+      }
+     ],
+     "commits": 14,
+     "branch": "scour583-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 84,
+       "total": 84
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.079821695,
+     "minutes": 0.89406
+    }
+   ]
+  },
+  {
+   "area": "react.presets_2",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+     "defects": [
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D139",
+       "verdict": "not a defect",
+       "line": "[D139] CSS-hidden panes receive placed drops (scour) | not a defect (no longer applies). Placed drop hit testing and ceding already exclude panes hidden by `display: none` on the pane or an ancestor.",
+       "sha": null
+      }
+     ],
+     "commits": 14,
+     "branch": "scour583-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 84,
+       "total": 84
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.079821695,
+     "minutes": 0.89406
+    }
+   ]
+  },
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+     "defects": [
+      {
+       "id": "D197",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D193",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D196",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D199",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D195",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D190",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D194",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D198",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D192",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-clip-path.ts"
+       ]
+      },
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-clip-path.ts"
+       ]
+      },
+      {
+       "id": "D191",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D197",
+       "verdict": "fixed",
+       "line": "[D197] Reveal owner retires during `show()` (scour) | fixed 5c115926f",
+       "sha": "5c115926f"
+      },
+      {
+       "id": "D193",
+       "verdict": "fixed",
+       "line": "[D193] Reveal misses a newly attached shadow root (scour) | fixed e4675cee4. Is one eligibility scan per pending animation frame, for up to two seconds, acceptable for these five reveal cases?",
+       "sha": "e4675cee4"
+      },
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] Reveal misses a pane that gains height after image layout (scour) | fixed e4675cee4",
+       "sha": "e4675cee4"
+      },
+      {
+       "id": "D196",
+       "verdict": "fixed",
+       "line": "[D196] Reveal misses a hover-driven visibility change (scour) | fixed e4675cee4",
+       "sha": "e4675cee4"
+      },
+      {
+       "id": "D199",
+       "verdict": "fixed",
+       "line": "[D199] Reveal misses a popover-driven visibility change (scour) | fixed e4675cee4",
+       "sha": "e4675cee4"
+      },
+      {
+       "id": "D201",
+       "verdict": "fixed",
+       "line": "[D201] Reveal misses a checkbox-driven visibility change (scour) | fixed e4675cee4",
+       "sha": "e4675cee4"
+      },
+      {
+       "id": "D195",
+       "verdict": "fixed",
+       "line": "[D195] Reveal keeps using a root moved outside its workspace (scour) | fixed 2900e8728",
+       "sha": "2900e8728"
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] Bound reveal can focus another workspace’s root (scour) | fixed 2900e8728",
+       "sha": "2900e8728"
+      },
+      {
+       "id": "D190",
+       "verdict": "fixed",
+       "line": "[D190] A foreign focus binding cancels a nested workspace’s reveal (scour) | fixed 2900e8728",
+       "sha": "2900e8728"
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] Sibling style-attribute changes leave computed margins stale (scour) | fixed fc8ac8275",
+       "sha": "fc8ac8275"
+      },
+      {
+       "id": "D194",
+       "verdict": "fixed",
+       "line": "[D194] A new explicit pane is rehomed away from its replacement Zone (scour) | fixed f62d94ca7",
+       "sha": "f62d94ca7"
+      },
+      {
+       "id": "D198",
+       "verdict": "fixed",
+       "line": "[D198] Descendant layout effects see the outgoing Zone record (scour) | fixed 4286e70db",
+       "sha": "4286e70db"
+      },
+      {
+       "id": "D192",
+       "verdict": "fixed",
+       "line": "[D192] Negative calculated clip radii produce a nonempty allowance (scour) | fixed 4b77427e4",
+       "sha": "4b77427e4"
+      },
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "[D200] Negative calculated `xywh()` dimensions produce a nonempty clip (scour) | fixed 4b77427e4",
+       "sha": "4b77427e4"
+      },
+      {
+       "id": "D191",
+       "verdict": "fixed",
+       "line": "[D191] Out-of-flow zoomed containers lose authored size transitions (scour) | fixed 27d5b885d",
+       "sha": "27d5b885d"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] Zooming breaks inline placement (scour) | fixed 8ffdcc01c",
+       "sha": "8ffdcc01c"
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] An ordinary inline wrapper falsely clips a workspace seam (scour) | fixed 22d2fbbc5",
+       "sha": "22d2fbbc5"
+      },
+      {
+       "id": "D186",
+       "verdict": "not a defect",
+       "line": "[D186] A rotated root resizes along the wrong CSS axis (scour) | not a defect (no longer applies). The current seam code projects the dragged extent onto the root’s corresponding CSS dimension and applies that dimension’s outset.",
+       "sha": null
+      }
+     ],
+     "commits": 14,
+     "branch": "scour583-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 84,
+       "total": 84
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.4367905100000002,
+     "minutes": 16.093080000000004
+    }
+   ]
+  }
+ ],
+ "commit": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T03:29:04.779Z",
+ "landing": "left out: scour583-group-b1 is not in main; red: batch/2026-12-30-scour583 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-30-scour583; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-583",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 19,
+    "testFiles": {
+     "failed": 0,
+     "passed": 84,
+     "total": 84
+    }
+   },
+   "costUsd": 0.37770299999999996,
+   "at": "2026-12-30T04:23:06.250Z"
+  }
+ ]
+}

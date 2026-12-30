@@ -78,6 +78,9 @@ it('clips a root to zero when a scrollbar consumes the frame’s full height', (
 
 it.each([
   ['circle(40px at 100px 100px)', 45, 80, 80],
+  ['circle(calc(20% - 100px))', 90, 0, 0],
+  ['ellipse(calc(20% - 100px) 30px)', 90, 60, 0],
+  ['xywh(50px 0 calc(10% - 30px) 100%)', 90, 200, 0],
   ['polygon(0 0, 100px 0, 0 100px)', 30, (100 * (Math.sqrt(3) + 1)) / 2, (100 * Math.sqrt(3)) / 2],
 ] as const)('bounds the transformed shape %s once', (clip, turn, width, height) => {
   const workspace = box(document.body, 'width: 600px; height: 600px', new DOMRect(0, 0, 600, 600), {
@@ -110,4 +113,19 @@ it('measures fixed margins at workspace scale and tracks changes to them', () =>
   expect(first.get(id)).toMatchObject({ left: 0, right: 40, top: 5, bottom: 0 });
   root.style.marginRight = '10px';
   expect(sameRects(first, measure(workspace, roots))).toBe(false);
+});
+
+it.each([
+  ['inline', 200],
+  ['inline-block', 20],
+] as const)('measures overflow clipping through a %s ancestor', (display, width) => {
+  const workspace = box(document.body, 'width: 200px; height: 200px', new DOMRect(0, 0, 200, 200));
+  const frame = box(
+    workspace,
+    `display: ${display}; overflow-x: hidden; overflow-y: hidden; width: 20px; height: 100px`,
+    new DOMRect(0, 0, 20, 100),
+  );
+  const root = box(frame, 'width: 100px; height: 100px', new DOMRect(0, 0, 100, 100));
+  const id = asNodeId('root');
+  expect(measure(workspace, new Map([[id, root]])).get(id)?.clip.w).toBe(width);
 });

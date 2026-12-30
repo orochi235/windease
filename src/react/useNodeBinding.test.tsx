@@ -688,6 +688,87 @@ it.each([false, true])(
   },
 );
 
+it.each([false, true])(
+  'attaches a new explicit pane to the replacement Zone (pane first = %s)',
+  async (paneFirst) => {
+    const store = setupStore();
+    const zone = asNodeId('zone');
+    const retained = asNodeId('retained');
+    const added = asNodeId('added');
+    const archive = asNodeId('archive');
+    store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+    const view = (next: boolean) => {
+      const parent = <Zone key={String(next)} id={zone} strategyId="strip" rehome={archive} />;
+      const existing = <Panel key="retained" id={retained} parentId={zone} />;
+      const child = next && <Panel key="added" id={added} parentId={zone} />;
+      return (
+        <Provider store={store}>
+          {paneFirst ? [existing, child, parent] : [parent, existing, child]}
+        </Provider>
+      );
+    };
+    const { rerender } = render(view(false));
+    await act(async () => rerender(view(true)));
+    expect(store.truth.getParent(added)?.id).toBe(zone);
+    expect(store.truth.getParent(retained)?.id).toBe(archive);
+  },
+);
+
+it('rehomes a new explicit pane when its departing Zone has no replacement', async () => {
+  const store = setupStore();
+  const zone = asNodeId('zone');
+  const retained = asNodeId('retained');
+  const added = asNodeId('added');
+  const archive = asNodeId('archive');
+  store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+  const view = (next: boolean) => (
+    <Provider store={store}>
+      {!next && <Zone id={zone} strategyId="strip" rehome={archive} />}
+      <Panel id={retained} parentId={zone} />
+      {next && <Panel id={added} parentId={zone} />}
+    </Provider>
+  );
+  const { rerender } = render(view(false));
+  await act(async () => rerender(view(true)));
+  expect(store.truth.getNode(zone)).toBeUndefined();
+  expect(store.truth.getParent(retained)?.id).toBe(archive);
+  expect(store.truth.getParent(added)?.id).toBe(archive);
+});
+
+it('publishes a replacement Zone to descendant layout effects after deferred teardown', async () => {
+  const store = setupStore();
+  const zone = asNodeId('zone');
+  const retained = asNodeId('retained');
+  const archive = asNodeId('archive');
+  const read = vi.fn();
+  store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+  function ReadZone() {
+    useLayoutEffect(() => {
+      read(store.truth.getNode(zone));
+    }, []);
+    return null;
+  }
+  const view = (next: boolean) => (
+    <StrictMode>
+      <Provider store={store}>
+        <Zone key={String(next)} id={zone} strategyId="strip" rehome={archive}>
+          {next && <ReadZone />}
+        </Zone>
+        <Panel id={retained} parentId={zone} />
+      </Provider>
+    </StrictMode>
+  );
+  const { rerender } = render(view(false));
+  const before = store.truth.getNode(zone)?.lifecycle;
+  await act(async () => rerender(view(true)));
+  expect(read).toHaveBeenCalled();
+  for (const [node] of read.mock.calls) {
+    expect(node?.lifecycle).toBe(store.truth.getNode(zone)?.lifecycle);
+    expect(node?.lifecycle).not.toBe(before);
+    expect(node?.container?.childOrder).toEqual([]);
+  }
+});
+
 it('rehomes a group’s last pane when the auto-pruning group in it unmounts first', async () => {
   const store = setupStore();
   const outer = asNodeId('outer');

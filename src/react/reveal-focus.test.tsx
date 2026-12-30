@@ -121,6 +121,88 @@ describe('keyboard reveal focus handoff', () => {
     await waitFor(() => expect(document.activeElement).toBe(pane));
   });
 
+  it('does not hand off focus after the owner retires during show', async () => {
+    const store = new Store();
+    store.registerNode(createNode({ id: PANE, kind: 'panel', focus: true }));
+    store.showNode(PANE);
+    store.hideNode(PANE);
+    const { container, getByRole } = render(<button type="button">Show pane</button>);
+    const button = getByRole('button') as HTMLButtonElement;
+    const held = new Set<() => void>();
+    button.focus();
+    revealAndFocus(
+      store,
+      PANE,
+      button,
+      () => {
+        store.showNode(PANE);
+        for (const cancel of held) cancel();
+      },
+      (cancel) => {
+        held.add(cancel);
+        return () => held.delete(cancel);
+      },
+    );
+    mountPane(container);
+    await act(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(held.size).toBe(0);
+    expect(document.activeElement).toBe(button);
+    expect(store.truth.focusedId).toBeNull();
+  });
+
+  it('retries when a bound wrapper gains height without a mutation', async () => {
+    const { store, root, unbind } = revealRoot(true);
+    const pane = mountPane(root);
+    let height = 0;
+    vi.spyOn(pane, 'getClientRects').mockImplementation(
+      () => [new DOMRect(0, 0, 100, height)] as unknown as DOMRectList,
+    );
+    try {
+      await settle();
+      expect(store.truth.focusedId).toBeNull();
+      height = 100;
+      await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+    } finally {
+      unbind();
+    }
+  });
+
+  it('retries when computed visibility changes without an event', async () => {
+    const { store, scope } = mount();
+    const pane = mountPane(scope);
+    let hidden = true;
+    const read = window.getComputedStyle.bind(window);
+    const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = read(element, pseudo);
+      if (element !== pane) return style;
+      return new Proxy(style, {
+        get(target, key) {
+          if (key === 'visibility' && hidden) return 'hidden';
+          return Reflect.get(target, key);
+        },
+      });
+    });
+    try {
+      await settle();
+      expect(store.truth.focusedId).toBeNull();
+      hidden = false;
+      await waitFor(() => expect(document.activeElement).toBe(pane));
+    } finally {
+      styles.mockRestore();
+    }
+  });
+
+  it('finds a pane in a shadow root attached to an existing host', async () => {
+    const { store, root } = revealRoot();
+    const host = root.appendChild(document.createElement('div'));
+    await settle();
+    expect(store.truth.focusedId).toBeNull();
+    mountPane(host.attachShadow({ mode: 'open' }));
+    await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+  });
+
   it('waits for a stylesheet edit to make the pane visible', async () => {
     const sheet = document.head.appendChild(document.createElement('style'));
     const rule = sheet.appendChild(document.createTextNode('.late { visibility: hidden }'));
@@ -196,16 +278,70 @@ describe('keyboard reveal focus handoff', () => {
     const outer = attach(scope);
     await settle();
     const removed = attach(outer);
-    await settle();
+    const followed = vi.spyOn(removed, 'addEventListener');
+    await waitFor(() => expect(followed).toHaveBeenCalled());
     const released = vi.spyOn(removed, 'removeEventListener');
     removed.host.remove();
     await settle();
-    expect(released).toHaveBeenCalled();
+    await waitFor(() => expect(released).toHaveBeenCalled());
     const inner = attach(outer);
     await settle();
     const pane = mountPane(inner);
     await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
     expect(inner.activeElement).toBe(pane);
+  });
+
+  it.each(['same binding', 'foreign binding'] as const)(
+    'takes provisional focus in the owning workspace under a %s',
+    (kind) => {
+      const store = new Store();
+      const foreign = new Store();
+      store.registerNode(
+        createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(ROOT);
+      store.hideNode(ROOT);
+      const { container, getByRole } = render(
+        <div className="windease-focus-root">
+          <div className="windease-workspace">
+            <div data-workspace-root={ROOT} />
+          </div>
+          <div className="windease-workspace">
+            <button type="button">Show root</button>
+            <div data-workspace-root={ROOT} />
+          </div>
+        </div>,
+      );
+      const binding = container.firstElementChild!;
+      const [other, own] = binding.querySelectorAll<HTMLElement>('[data-workspace-root]');
+      markRenderer(other!, foreign);
+      markRenderer(own!, store);
+      const unbind = bindFocusRoot(binding, kind === 'same binding' ? store : foreign);
+      try {
+        const button = getByRole('button') as HTMLButtonElement;
+        button.focus();
+        revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+        expect(document.activeElement).toBe(own);
+      } finally {
+        unbind();
+      }
+    },
+  );
+
+  it('stops using a provisional root moved out of its workspace', async () => {
+    const { store, root } = revealRoot();
+    const foreign = document.body.appendChild(document.createElement('div'));
+    foreign.className = 'windease-workspace';
+    try {
+      foreign.append(root);
+      root.focus();
+      expect(document.activeElement).toBe(root);
+      mountPane(root);
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      expect(store.truth.focusedId).toBeNull();
+    } finally {
+      foreign.remove();
+    }
   });
 
   it('keeps watching a binding’s portal after the provisional root takes focus', async () => {
@@ -243,6 +379,40 @@ describe('keyboard reveal focus handoff', () => {
     await waitFor(() => expect(document.activeElement).toBe(pane));
     expect(store.truth.focusedId).toBe(PANE);
   });
+
+  it.each(['success', 'cancel', 'expiry'] as const)(
+    'clears the pending reveal frame after %s',
+    async (end) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      let next = 0;
+      const frames = new Map<number, FrameRequestCallback>();
+      const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+        frames.set(++next, callback);
+        return next;
+      });
+      const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        frames.delete(id);
+      });
+      try {
+        const { store, scope } = mount();
+        await settle();
+        expect(frames.size).toBe(1);
+        if (end === 'success') {
+          mountPane(scope);
+          const [id, retry] = frames.entries().next().value!;
+          frames.delete(id);
+          retry(0);
+          expect(store.truth.focusedId).toBe(PANE);
+        }
+        if (end === 'cancel') document.dispatchEvent(new Event('pointerdown'));
+        if (end === 'expiry') vi.advanceTimersByTime(2000);
+        expect(frames.size).toBe(0);
+      } finally {
+        request.mockRestore();
+        cancel.mockRestore();
+      }
+    },
+  );
 
   it('gives up when the shown pane never mounts', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

@@ -408,6 +408,41 @@
    "at": "2026-12-18T22:21:36.391Z",
    "matcher": "claude-opus-5-5",
    "findings": 2
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.25971849999999996,
+   "minutes": 1.1318333333333335,
+   "at": "2026-12-26T07:35:30.561Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.28535750000000004,
+   "minutes": 1.65645,
+   "at": "2026-12-26T07:37:13.459Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.1560944,
+   "minutes": 1.0877666666666668,
+   "at": "2026-12-26T07:38:22.620Z",
+   "findings": 0
   }
  ],
  "defects": [
@@ -1708,7 +1743,7 @@
    "id": "D55",
    "claim": "A second theme in the same expansion can overwrite a slot's dealt kind",
    "where": "src/react/stories/board-cards/pool.ts:171 (cardPool)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Follow the live-theme registration pattern in board-cards.test.ts and add a 1% run to Mature Audiences using DAD_JOKES.names in reverse order. Both runs fit the pool. The first name in the original list is assigned to units there and to spells in the reversed list. When both runs draw that name, the later slot receives the earlier printing's kind, type and text. The deal should preserve the slot's kind and keep conflicting printings from sharing a name in the same expansion.",
    "fix": [
     "src/react/stories/board-cards/themes/index.ts",
@@ -1724,7 +1759,8 @@
     32,
     33,
     34,
-    36
+    36,
+    37
    ],
    "sources": {
     "codex": [
@@ -1732,7 +1768,8 @@
      32,
      33,
      34,
-     36
+     36,
+     37
     ]
    }
   },
@@ -1806,6 +1843,27 @@
      32
     ]
    }
+  },
+  {
+   "id": "D59",
+   "claim": "The Joint Filing pile-splitting spell gives the opponent a choice of piles but never states what happens as a result",
+   "where": "src/react/stories/board-cards/themes/people.ts:127 (DIVORCE)",
+   "severity": "low",
+   "scenario": "Draw a Joint Filing spell that prints “Divide your permanents into two piles. Your opponent chooses one.” After the opponent picks a pile, the text gives no instruction for either pile. The board leaves rules resolution to players, so the card needs to say what happens after the choice.",
+   "size": "line",
+   "cause": "spell text omits the result of its choice",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     37,
+     38
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1850,7 +1908,7 @@
   "lines": 1246
  },
  "lines": 1091,
- "reviewAt": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+ "reviewAt": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
  "fixMoves": [
   {
    "run": 152,
@@ -1906,6 +1964,13 @@
    "after": 29,
    "from": "a6b8f8d88716b965dfd54450e8a02cdbd3d88b4d",
    "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
+  },
+  {
+   "run": 360,
+   "after": 36,
+   "from": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+   "to": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
    "changed": true
   }
  ],
@@ -1982,6 +2047,12 @@
    "after": 29,
    "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
    "to": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
+   "kept": 1
+  },
+  {
+   "after": 36,
+   "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "to": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
    "kept": 1
   }
  ]
