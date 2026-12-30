@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Give the Joint Filing spell an outcome for the chosen pile.
+
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
 
 - Keep insertion seams on authored CSS grid areas with named lines, sizing functions and implicit tracks.
