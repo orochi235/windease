@@ -263,6 +263,7 @@ export function placementBefore(
 type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
+  node: Node;
   peers?: ReadonlyMap<NodeId, Node> | undefined;
   parent: Node;
   order: readonly NodeId[];
@@ -296,6 +297,10 @@ export function emitSuccessor(
 ): void {
   departures.set(event, departure);
   events.emit('focus.successor', event);
+}
+
+export function departedNameOf(event: Succession): string | undefined {
+  return departureOf(event)?.name;
 }
 
 export function departureOf(event: Succession) {

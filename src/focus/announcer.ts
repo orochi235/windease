@@ -1,7 +1,7 @@
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, firstRefused } from '../showing.js';
-import { watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
+import { historyOperationOf, watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
   beforeStrategyChange,
   departureOf,
@@ -96,7 +96,6 @@ export function bindAnnouncer(
   /** Changes outlive a synchronous burst only while a move waits to read them. */
   const expire = () => {
     expiring = false;
-    latestRecords = new Map();
     if (moved.size === 0) clearUndrawnChanges(undrawn);
   };
   const scheduleExpiry = () => {
@@ -108,19 +107,29 @@ export function bindAnnouncer(
     changes.set(id, from);
     scheduleExpiry();
   };
-  let latestRecords = new Map<NodeId, Node | undefined>();
-  const offHistory = watchCommittedHistory(store, (records, states) => {
-    latestRecords = new Map();
-    for (const [id, node] of records) {
-      if (!latestRecords.has(id)) latestRecords.set(id, node);
-      if (transactionChanges && !transactionChanges.records.has(id))
-        transactionChanges.records.set(id, node);
-      if (geometry) noteChange(undrawn.records, id, node);
+  const operationRecords = new WeakMap<object, Map<NodeId, Node | undefined>>();
+  const recordsFor = (operation: object) => {
+    let records = operationRecords.get(operation);
+    if (!records) {
+      records = new Map();
+      operationRecords.set(operation, records);
     }
-    scheduleExpiry();
+    return records;
+  };
+  const offHistory = watchCommittedHistory(store, (records, states, operation) => {
+    const baseline = operation && recordsFor(operation);
+    if (baseline || geometry) {
+      for (const [id, node] of records) {
+        if (baseline && !baseline.has(id)) baseline.set(id, node);
+        if (geometry) noteChange(undrawn.records, id, node);
+      }
+    }
     if (geometry) {
       for (const [machine, state] of states) {
-        if (!undrawn.lifecycle.has(machine)) undrawn.lifecycle.set(machine, state);
+        if (!undrawn.lifecycle.has(machine)) {
+          undrawn.lifecycle.set(machine, state);
+          scheduleExpiry();
+        }
       }
     }
   });
@@ -356,10 +365,12 @@ export function bindAnnouncer(
       return;
     say(`${accessibleName(store.truth, node.id)} moved to ${describePosition(order, node.id)}`);
   };
-  const offReorderBegin = store.events.on('transaction.begin', () => {
+  const offReorderBegin = store.events.on('transaction.begin', (event) => {
     reorders = new Map();
     spokenDepartures = new Set();
-    transactionChanges = { ...arrangementChanges(), records: latestRecords };
+    transactionChanges = arrangementChanges();
+    const operation = historyOperationOf(event);
+    if (operation) transactionChanges.records = recordsFor(operation);
   });
   const offReorderEnd = store.events.on('transaction.end', () => {
     const ready = reorders;

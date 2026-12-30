@@ -414,10 +414,12 @@ export function noteHeadlessStrategy(
     if (measured && !unbindMeasurements) {
       const ref = new WeakRef(measured);
       const releases = sources.map((byParent) => {
-        for (const [id, source] of byParent) {
-          if (!source.deref()) byParent.delete(id);
-        }
         const prior = byParent.get(parent.id);
+        if (!prior) {
+          for (const [id, source] of byParent) {
+            if (!source.deref()) byParent.delete(id);
+          }
+        }
         const restore = () => {
           if (prior) byParent.set(parent.id, prior);
           else byParent.delete(parent.id);
@@ -649,7 +651,7 @@ export function captureOutgoingLayouts(store: Store, node: Node): HeadlessLayout
     const viewport = host.viewport();
     const strategy = host.registry.get(strategyId);
     if (!viewport || !strategy) continue;
-    const state = store.truth.getContainerState(node.id);
+    const state = container.state;
     layouts.push({
       strategyId,
       installation,
@@ -672,7 +674,15 @@ export function captureOutgoingLayouts(store: Store, node: Node): HeadlessLayout
   }
   if (layouts.length > 0) return layouts;
   const noted = retiredLayout(store, node);
-  return noted ? [noted] : [];
+  if (!noted) return [];
+  const inputs = noted.inputs;
+  if (!inputs) return [noted];
+  return [
+    {
+      ...noted,
+      inputs: rememberInputs(inputs, inputs.natural && new Map(inputs.natural)),
+    },
+  ];
 }
 
 /** The last viewport measured for this strategy, even during host attachment. */
@@ -900,7 +910,7 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
-  records?: ReadonlyMap<NodeId, Node | undefined>;
+  records?: ReadonlyMap<NodeId, Node | undefined> | undefined;
   /** Renderers of the outgoing installation, including an empty list when none drew it. */
   retired?: readonly HeadlessLayout[] | undefined;
 }

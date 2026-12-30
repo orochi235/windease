@@ -2062,7 +2062,7 @@ it.each([
       const resize = () =>
         field === 'placement'
           ? store.patchPlacement(id('logs'), { size: { w: 0 } })
-          : store.setHints(id('logs'), { maxSize: { w: 0 } });
+          : store.setHints(id('logs'), { maxSize: { w: 0, h: 100 } });
       const move = (parent: string) =>
         operation === 'moveNode'
           ? store.moveNode(id('editor'), id(parent), 0)
@@ -2116,3 +2116,65 @@ it('announces a move into a replacement container with the same ID', async () =>
   await Promise.resolve();
   expect(adapter.spoken).toEqual(['Editor moved to Replacement, position 1 of 1']);
 });
+
+it.each(['restored', 'refocused', 'ancestor', 'hidden again'] as const)(
+  'evaluates a hidden departure against the committed lifecycle (%s)',
+  (outcome) => {
+    const store = row('source', ['editor']);
+    row('other', ['notes'], store);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    const hidden = id(outcome === 'ancestor' ? 'source' : 'editor');
+    store.transact(() => {
+      store.hideNode(hidden);
+      store.showNode(hidden);
+      if (outcome === 'refocused' || outcome === 'hidden again') store.focusNode(id('editor'));
+      if (outcome === 'hidden again') store.hideNode(hidden);
+    });
+    expect(adapter.spoken).toEqual(outcome === 'hidden again' ? ['Editor hidden'] : []);
+  },
+);
+
+it.each(['move', 'reorder', 'return', 'unregister'] as const)(
+  'settles a waiting group when an earlier announcement callback requests %s',
+  async (operation) => {
+    const store = row('source', ['editor']);
+    row('original', ['group'], store);
+    row('middle', ['peer'], store);
+    row('final', [], store);
+    store.ensureContainer(id('group'), 'strip', {});
+    for (const [node, title] of [
+      ['editor', 'Editor'],
+      ['group', 'Group'],
+      ['middle', 'Middle'],
+      ['final', 'Final'],
+    ] as const)
+      store.setMeta(id(node), { title });
+    const spoken: string[] = [];
+    bindAnnouncer(store, {
+      present() {},
+      announce(text) {
+        spoken.push(text);
+        if (spoken.length !== 1) return;
+        if (operation === 'move') store.moveNode(id('group'), id('final'));
+        if (operation === 'reorder') store.reorderInParent(id('group'), 0);
+        if (operation === 'return') store.moveNode(id('group'), id('original'), 0);
+        if (operation === 'unregister') store.unregisterNode(id('group'));
+      },
+    });
+    store.focusNode(id('editor'));
+    store.moveNode(id('editor'), id('group'));
+    store.moveNode(id('group'), id('middle'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(spoken.filter((line) => line.startsWith('Group moved'))).toEqual(
+      operation === 'move'
+        ? ['Group moved to Final, position 1 of 1']
+        : operation === 'reorder'
+          ? ['Group moved to Middle, position 1 of 2']
+          : [],
+    );
+  },
+);

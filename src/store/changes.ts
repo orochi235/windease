@@ -23,6 +23,7 @@ export interface ChangeHandler {
 type CommittedHistory = (
   records: Iterable<readonly [NodeId, Node | undefined]>,
   states: Iterable<readonly [object, string]>,
+  operation: object | null,
 ) => void;
 
 /** Calls each handler still watching, logging a throw so the change stands. */
@@ -36,10 +37,10 @@ export class ChangeChannel {
     return () => this.#history.delete(remember);
   }
 
-  committed(journal: Journal, nodes: ReadonlyMap<NodeId, Node>): void {
+  committed(journal: Journal, nodes: ReadonlyMap<NodeId, Node>, operation: object | null): void {
     for (const remember of this.#history) {
       try {
-        remember(journal.replaced(nodes, 0), journal.previousStates());
+        remember(journal.replaced(nodes, 0), journal.previousStates(), operation);
       } catch (error) {
         trace('store', `committed history observer threw: ${error}`);
       }
@@ -107,4 +108,16 @@ export function watchCommittedHistory(store: Store, remember: CommittedHistory):
   const channel = channels.get(store.events);
   if (!channel) throw new TypeError('Expected a Store event emitter');
   return channel.watchHistory(remember);
+}
+
+const historyOperations = new WeakMap<StoreEvents['transaction.begin'], object>();
+
+export function beginHistoryEvent(operation: StoreEvents['transaction.begin']) {
+  const event = { ...operation };
+  historyOperations.set(event, operation);
+  return event;
+}
+
+export function historyOperationOf(event: StoreEvents['transaction.begin']) {
+  return historyOperations.get(event);
 }

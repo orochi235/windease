@@ -117,11 +117,7 @@ export function moveNodes(
       sources.size === 1
         ? [...run].sort((a, b) => (fromIndexOf.get(a) ?? -1) - (fromIndexOf.get(b) ?? -1))
         : run;
-    const previousPlacements = new Map<NodeId, Readonly<Record<string, unknown>>>();
-    for (const id of ordered) {
-      const placement = c.nodes.get(id)?.membership?.placement;
-      if (placement) previousPlacements.set(id, placement);
-    }
+    const previousNodes = new Map(ordered.map((id) => [id, requireNode(c, id)]));
     const focusPath = new Set<NodeId>();
     let focused = c.focusedId ?? undefined;
     while (focused !== undefined) {
@@ -164,7 +160,7 @@ export function moveNodes(
       const previousPlacement = c.nodes.get(id)?.membership?.placement;
       const releasesCell =
         (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) &&
-        previousPlacement?.cell === previousPlacements.get(id)?.cell;
+        previousPlacement?.cell === previousNodes.get(id)?.membership?.placement.cell;
       if (applyArrival(c, id, arrival, releasesCell)) placementDependents.push(id);
     }
     if (placementDependents.length > 0) {
@@ -186,6 +182,7 @@ export function moveNodes(
           { id, fromParentId: from, toParentId, fromIndex, toIndex },
           {
             parent: sourceRecords.get(from)!,
+            node: previousNodes.get(id)!,
             peers: peers.get(from),
             order,
             containedFocus: focusPath.has(id),

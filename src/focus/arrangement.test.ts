@@ -411,3 +411,24 @@ it('selects a plain tab that the default view draws as a floater', () => {
   floating.destroy();
   host.destroy();
 });
+
+it('selects a flowed tab using the pointer below the pager bar', () => {
+  const pointerStack = {
+    ...stackStrategy,
+    layout(input: Parameters<typeof stackStrategy.layout>[0]) {
+      const layout = stackStrategy.layout(input);
+      return input.pointer && input.pointer.y < 16 && input.items.length > 1
+        ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
+        : layout;
+    },
+  };
+  const { store, host } = hosted(
+    pageStrategy(pointerStack),
+    { mode: 'flowed', bar: 32, barSide: 'top' },
+    { first: {}, second: {} },
+  );
+  host.setPointer({ x: 10, y: 40 });
+  store.setActiveChild(ROOT, id('second'));
+  expect(host.layout().placements.has(id('second'))).toBe(true);
+  host.destroy();
+});

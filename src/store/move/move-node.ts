@@ -127,6 +127,7 @@ function moveOne(
     { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
     {
       parent: source,
+      node,
       order: sourceOrder,
       peers,
       containedFocus,

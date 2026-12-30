@@ -146,12 +146,21 @@ export function undrawnGeometry(
     const cached = wasDrawn.get(id);
     if (cached !== undefined) return cached;
     const before = drawn.getNode(id);
+    const now = store.truth.getNode(id);
     const parent = drawn.getParent(id);
-    const old = parent && oldLayout(parent).get(id);
-    const visible =
+    const locallyVisible =
       before !== undefined &&
-      drawn.stateOf(before.lifecycle) === 'visible' &&
-      (!parent || (drawnBranch(parent.id) && (old === 'open' || old === 'unknown')));
+      now?.lifecycle === before.lifecycle &&
+      now.membership?.parentId === before.membership?.parentId &&
+      drawn.stateOf(before.lifecycle) === 'visible';
+    let visible = locallyVisible;
+    if (visible && parent) {
+      visible = drawnBranch(parent.id);
+      if (visible && affected.has(parent.id)) {
+        const old = oldLayout(parent).get(id);
+        visible = old === 'open' || old === 'unknown';
+      }
+    }
     wasDrawn.set(id, visible);
     return visible;
   };

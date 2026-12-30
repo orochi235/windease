@@ -544,10 +544,54 @@ it.each(['floating', 'strip'])(
 it.each(['a', 'z'])('rejects an explicitly unplaced directional origin at %s', (unplaced) => {
   const { store, geometry } = grid();
   store.setStrategy(id('z'), 'external-layout');
-  expect(resolveNavigation({
-    store,
-    from: id('a'),
-    intent: 'right',
-    geometry: { ...geometry, isPlaced: (node) => node !== id(unplaced) },
-  })).toBeNull();
+  expect(
+    resolveNavigation({
+      store,
+      from: id('a'),
+      intent: 'right',
+      geometry: { ...geometry, isPlaced: (node) => node !== id(unplaced) },
+    }),
+  ).toBeNull();
 });
+
+it.each(['cycleNext', 'cyclePrev'] as const)('keeps current roots spatial for %s', (intent) => {
+  const { store, geometry } = grid();
+  const upper = id('upper');
+  const pane = id('top');
+  store.registerNode(createNode({ id: upper, container: { strategyId: 'grid', config: {} } }));
+  store.showNode(upper);
+  store.registerNode(createNode({ id: pane, parentId: upper, focus: true }));
+  store.showNode(pane);
+  const box = geometry.rectOf(id('a'))!;
+  const dated = {
+    rectOf: (node: NodeId) =>
+      node === upper || node === pane
+        ? { ...box, y: -200 }
+        : node === id('z')
+          ? box
+          : geometry.rectOf(node),
+    isCurrent: (node: NodeId) => node !== id('c'),
+  };
+  store.reorderInParent(id('c'), 0);
+  expect(resolveNavigation({ store, geometry: dated, from: null, intent })).toBe(
+    intent === 'cycleNext' ? pane : id('b'),
+  );
+});
+
+it.each(['cycleNext', 'cyclePrev'] as const)(
+  'keeps flow child order for %s with stale boxes',
+  (intent) => {
+    const { store, geometry } = grid();
+    store.setHints(id('z'), { render: 'flow' });
+    store.updateContainerConfig(id('z'), { raise: 'focus' });
+    store.reorderInParent(id('c'), 0);
+    expect(
+      resolveNavigation({
+        store,
+        from: id('b'),
+        intent,
+        geometry: { ...geometry, isCurrent: () => false },
+      }),
+    ).toBe(intent === 'cycleNext' ? id('c') : id('a'));
+  },
+);
