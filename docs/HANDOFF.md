@@ -5,24 +5,16 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## Next: make `useDropIntentTarget.ts` small (asked 2026-12-29, late evening)
+## `useDropIntentTarget.ts` is small (2026-12-29)
 
-Mike: "how the fuck is useDropIntentTarget 1600 lines?"; "definitely split it"; then, asked whether odd CSS layouts need exact drop
-targets: "exact is preferable but i refuse to believe we need 1500 lines of code to do it". So rewrite first, then split what is left.
-**The number it moves:** `wc -l src/react/dnd/useDropIntentTarget.ts` plus any module cut from it. No code is written yet.
+The CSS track rebuilding is gone: 1,876 lines and `gridDropLines.ts` (171) became about 1,050. `seamInLines` reads the seam from the
+drawn boxes: the near half of the pane under the pointer, or else the nearest pane on the nearest line.
 
-- **Where the lines are.** The hook, with `getDropIntent` inside it, is about a quarter. Most of the rest rebuilds CSS tracks and wrapped
-  lines from drawn boxes, for containers CSS lays out: `cssGridTracks`, `gridAreasOnTracks`, `gridAreaFit`, `drawnGridTracks`,
-  `stretchedFlexTracks`, `flowDropResolver`. `stretchedFlexTracks` tries each count of filled lines and keeps the one that fits best.
-- **The idea to test, not yet tried.** All of it yields one integer, the insert index. Group the panes into lines by their boxes, pick the
-  line under or nearest the pointer, and compare midpoints along the main axis. The rebuilt tracks should then matter only where the
-  pointer is in empty space inside a line or between two.
-- **How to test it.** Write that resolver beside the old one and run `useDropIntentTarget.test.tsx` and the drop specs in `e2e/` on it. Each
-  failure is a case to look at: a wrong index is real; a boundary that moves within empty space goes to Mike with a picture. Then delete the
-  old code. Do not carry a case over only because a scour fix once added it.
-- Hit-testing (what is painted on top, `frontmostChild` and `drawnNodes`) is a separate question; read it after the tracks.
-- **Fix runs will collide.** Check for one on the area holding `src/react/dnd` before starting and before merging
-  (`pgrep -fl "skulkr.mjs fix run"`). New files can change scour's area ids: run `skulkr area migrate --dry` after adding any.
+- **Checked in Chromium** against the old code on 192 random grid, flex and inline layouts. On a pane the two agree, but for pointers
+  within half a pixel of an edge. In blank space they differ under stretched lines, margins, aligned cards and spans.
+- **Mike accepted the blank-space changes from a picture** (2026-12-29). Don't bring the tracks back for a scour defect about blank space;
+  rule it dismissed and cite this.
+- **Not looked at:** hit-testing (`frontmostChild`, `drawnNodes`), which is a good part of what is left.
 
 ## State (2026-12-29 evening)
 

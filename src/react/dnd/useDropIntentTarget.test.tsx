@@ -1078,6 +1078,28 @@ it.each([
     index: 0,
   },
   {
+    name: 'the declared gutter between two lines',
+    css: { display: 'flex', flexWrap: 'wrap', rowGap: '20px' },
+    boxes: [
+      [0, 0, 150, 90],
+      [150, 0, 150, 90],
+      [0, 110, 150, 90],
+    ],
+    point: [25, 95],
+    index: 2,
+  },
+  {
+    name: 'space between two lines that no gap declares',
+    css: { display: 'flex', flexWrap: 'wrap', rowGap: '0px' },
+    boxes: [
+      [0, 0, 150, 90],
+      [150, 0, 150, 90],
+      [0, 110, 150, 90],
+    ],
+    point: [25, 95],
+    index: 0,
+  },
+  {
     name: 'a multirow occupant',
     css: { display: 'grid', gridTemplateRows: '100px 100px', gridTemplateColumns: '150px 150px' },
     boxes: [
@@ -1097,7 +1119,7 @@ it.each([
       [0, 120, 150, 80],
     ],
     point: [260, 10],
-    index: 2,
+    index: 1,
   },
   {
     name: 'an overflowing centered grid',
@@ -1201,41 +1223,6 @@ it.each([
     expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
   },
 );
-
-it('groups wrapping flex items on one line despite disjoint cross-axis boxes', async () => {
-  const store = storeWithNodes();
-  store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
-  store.showNode(THIRD);
-  let controller!: DragController;
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(ctl) => {
-            controller = ctl;
-          }}
-          preview={false}
-          retarget={false}
-          observe={() => {}}
-          flow="inferred"
-          measureThird
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  Object.assign(target.style, { display: 'flex', flexWrap: 'wrap', alignContent: 'stretch' });
-  bounds(getByTestId('inner'), 0, 200, 200);
-  bounds(target, 0, 200, 200);
-  bounds(getByTestId('header'), 0, 200, 20);
-  bounds(getByTestId('body'), 100, 100, 20);
-  getByTestId('third').getBoundingClientRect = () => new DOMRect(100, 180, 100, 20);
-  act(() => {
-    expect(controller.tryBegin(SOURCE)).toBe(true);
-  });
-  await sample(controller, 25, 190);
-  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
-});
 
 it.each([
   { cssScale: '-1 1', point: { x: 2, y: 30 }, expected: { kind: 'insert', index: 2 } },
@@ -1651,7 +1638,7 @@ it.each([
     bounds(getByTestId('inner'), 0, 200, 230);
     const target = getByTestId('target');
     bounds(target, 0, 200, 230);
-    if (reverse) target.style.flexWrap = 'wrap-reverse';
+    if (reverse) Object.assign(target.style, { display: 'flex', flexWrap: 'wrap-reverse' });
     getByTestId('header').getBoundingClientRect = () =>
       new DOMRect(100, shortY, 100, reverse ? 40 : 100);
     getByTestId('body').getBoundingClientRect = () => new DOMRect(0, shortY, 100, 40);
@@ -2181,7 +2168,10 @@ it.each([
       [0, 0, 300, 150],
       [0, 200, 300, 50],
     ],
-    samples: [[275, 175, 2]],
+    samples: [
+      [275, 165, 1],
+      [275, 185, 2],
+    ],
   },
   {
     name: 'fixed-height flex items under default stretch alignment',
@@ -2213,8 +2203,10 @@ it.each([
       [0, 165, 300, 135],
     ],
     samples: [
-      [275, 140, 1],
-      [25, 140, 0],
+      [275, 100, 1],
+      [25, 100, 0],
+      [275, 140, 2],
+      [25, 140, 1],
     ],
   },
   {
@@ -2225,7 +2217,10 @@ it.each([
       [0, 240, 300, 50],
       [0, 0, 300, 130],
     ],
-    samples: [[25, 160, 0]],
+    samples: [
+      [25, 200, 0],
+      [25, 160, 1],
+    ],
   },
   {
     name: 'the vertical seams beside block children',
@@ -2351,7 +2346,8 @@ it.each([
     samples: [
       [20, at[0], 0],
       [280, at[0], 2],
-      [20, at[1], 2],
+      // Past the last line's panes is the end.
+      [20, at[1], 4],
       [280, at[1], 4],
     ],
   })),
@@ -2368,7 +2364,7 @@ it.each([
     samples: [
       [250, 280, 2],
       [250, 20, 0],
-      [190, 20, 2],
+      [190, 20, 4],
     ],
   },
   {
@@ -2385,7 +2381,7 @@ it.each([
     samples: [
       [250, 280, 2],
       [250, 20, 0],
-      [190, 20, 2],
+      [190, 20, 4],
     ],
   },
   {
@@ -2956,91 +2952,6 @@ it.each(
   },
 );
 
-it.each(
-  [
-    { align: 'start', placement: ['1', '3'], paintAt: 0, aim: 150 },
-    { align: 'center', placement: ['auto', 'span 2'], paintAt: 85, aim: 150 },
-    { align: 'end', placement: ['span 2', 'auto'], paintAt: 170, aim: 50 },
-    { align: 'start', placement: ['-3', '-1'], paintAt: 0, aim: 150, implicit: true },
-  ].flatMap((scene) => [false, true].map((columns) => ({ ...scene, columns }))),
-)(
-  'keeps seams on the whole grid area for $align $placement (columns=$columns)',
-  async ({ align, placement, paintAt, aim, columns, implicit }) => {
-    let controller!: DragController;
-    const { getByTestId } = render(
-      <Provider store={storeWithNodes()}>
-        <DragProvider dragOverlay={null}>
-          <Fixture
-            capture={(value) => {
-              controller = value;
-            }}
-            observe={() => {}}
-            preview={false}
-            retarget={false}
-            flow="inferred"
-          />
-        </DragProvider>
-      </Provider>,
-    );
-    const target = getByTestId('target');
-    Object.assign(target.style, {
-      display: 'grid',
-      gridTemplateRows: columns ? '100px 100px' : '120px 80px',
-      gridTemplateColumns: columns ? '120px 80px' : '100px 100px',
-      gridAutoFlow: columns ? 'column' : 'row',
-      direction: columns ? 'rtl' : 'ltr',
-      rotate: columns ? '90deg' : '',
-    });
-    const cross = implicit ? 230 : 200;
-    const offset = implicit ? 20 : 0;
-    bounds(target, 0, 200, cross);
-    bounds(getByTestId('inner'), 0, 200, cross);
-    const pane = getByTestId('header');
-    const [start, end] = placement;
-    if (columns) {
-      Object.assign(pane.style, { justifySelf: align, gridColumnStart: start, gridColumnEnd: end });
-    } else {
-      Object.assign(pane.style, { alignSelf: align, gridRowStart: start, gridRowEnd: end });
-    }
-    pane.getBoundingClientRect = () =>
-      new DOMRect(
-        columns ? 100 : 0,
-        columns ? cross - offset - 30 - paintAt : offset + paintAt,
-        100,
-        30,
-      );
-    const other = aim > 120 ? 120 : 0;
-    getByTestId('body').getBoundingClientRect = () =>
-      columns
-        ? new DOMRect(0, cross - offset - other - (other ? 80 : 120), 100, other ? 80 : 120)
-        : new DOMRect(100, offset + other, 100, other ? 80 : 120);
-    const readStyle = window.getComputedStyle.bind(window);
-    // jsdom omits implicit tracks from the used template and rejects negative line assignments.
-    const computed = implicit
-      ? vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
-          const style = readStyle(el, pseudo);
-          if (el === target)
-            Object.defineProperty(style, columns ? 'gridTemplateColumns' : 'gridTemplateRows', {
-              value: '20px 120px 80px 10px',
-            });
-          if (el === pane)
-            Object.defineProperties(style, {
-              [columns ? 'gridColumnStart' : 'gridRowStart']: { value: start },
-              [columns ? 'gridColumnEnd' : 'gridRowEnd']: { value: end },
-            });
-          return style;
-        })
-      : undefined;
-    try {
-      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-      await sample(controller, columns ? 175 : 25, columns ? cross - offset - aim : offset + aim);
-      expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
-    } finally {
-      computed?.mockRestore();
-    }
-  },
-);
-
 it('keeps an older keyboard policy behind a newer view after clearing and restoring it', () => {
   const store = storeWithNodes();
   const accept = () => true;
@@ -3137,94 +3048,6 @@ it.each([
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: fragments ? 2 : 3 });
 });
 
-it.each(
-  [
-    { name: 'a functional repeat', template: 'repeat(2, minmax(80px, 1fr))', negative: true },
-    { name: 'a stylesheet template', template: '100px 100px', negative: true, stylesheet: true },
-    {
-      name: 'a named area',
-      template: '100px 100px',
-      areas: '"pane ." "pane ."',
-      start: 'pane',
-      end: 'pane',
-    },
-    {
-      name: 'a named span',
-      template: '[start] 100px [start] 100px [edge]',
-      start: 'start 1',
-      end: 'span edge',
-    },
-    {
-      name: 'an automatic repeat with implicit rows',
-      template: 'repeat(auto-fit, 100px)',
-      negative: true,
-    },
-  ].flatMap((scene) => [false, true].map((typed) => ({ ...scene, typed }))),
-)(
-  'projects the grid lines of $name (Typed OM $typed)',
-  async ({ template, negative, stylesheet, areas, start, end, typed }) => {
-    let controller!: DragController;
-    const { getByTestId } = render(
-      <Provider store={storeWithNodes()}>
-        <DragProvider dragOverlay={null}>
-          <Fixture
-            capture={(value) => {
-              controller = value;
-            }}
-            observe={() => {}}
-            preview={false}
-            retarget={false}
-            flow="inferred"
-          />
-        </DragProvider>
-      </Provider>,
-    );
-    const target = getByTestId('target');
-    Object.assign(target.style, {
-      display: 'grid',
-      gridTemplateColumns: '100px 100px',
-      gridTemplateRows: stylesheet || typed ? '' : template,
-    });
-    if (typed)
-      Object.defineProperty(target, 'computedStyleMap', {
-        value: () => ({ get: () => template }),
-      });
-    const pane = getByTestId('header');
-    const body = getByTestId('body');
-    const cross = negative ? 300 : 200;
-    bounds(target, 0, 200, cross);
-    bounds(getByTestId('inner'), 0, 200, cross);
-    bounds(pane, 0, 100, negative ? 200 : 30);
-    body.getBoundingClientRect = () => new DOMRect(100, negative ? 200 : 100, 100, 100);
-    const read = window.getComputedStyle.bind(window);
-    const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-      const style = read(element, pseudo);
-      if (element === target)
-        Object.defineProperties(style, {
-          gridTemplateRows: { value: negative ? '100px 100px 100px' : template },
-          gridTemplateAreas: { value: areas ?? 'none' },
-        });
-      if (element === pane)
-        Object.defineProperties(style, {
-          gridRowStart: { value: negative ? '1' : start },
-          gridRowEnd: { value: negative ? '-1' : end },
-          alignSelf: { value: negative ? 'stretch' : 'start' },
-        });
-      return style;
-    });
-    try {
-      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-      await sample(controller, 25, negative ? 250 : 150);
-      expect(controller.state()?.hover?.intent).toEqual({
-        kind: 'insert',
-        index: negative ? 1 : 0,
-      });
-    } finally {
-      computed.mockRestore();
-    }
-  },
-);
-
 it('keeps the inline insertion axis with a single drawn pane', async () => {
   let controller!: DragController;
   const { getByTestId } = render(
@@ -3252,41 +3075,6 @@ it('keeps the inline insertion axis with a single drawn pane', async () => {
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
   await sample(controller, 75, 25);
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
-});
-
-it('puts the seam of a physically left-aligned RTL span on its occupied columns', async () => {
-  let controller!: DragController;
-  const { getByTestId } = render(
-    <Provider store={storeWithNodes()}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(value) => {
-            controller = value;
-          }}
-          flow="inferred"
-          observe={() => {}}
-          preview={false}
-          retarget={false}
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  Object.assign(target.style, {
-    display: 'grid',
-    direction: 'rtl',
-    gridAutoFlow: 'column',
-    gridTemplateRows: '100px 100px',
-    gridTemplateColumns: '100px 100px 100px',
-  });
-  for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 200);
-  const pane = getByTestId('header');
-  Object.assign(pane.style, { gridColumnEnd: 'span 2', justifySelf: 'left' });
-  pane.getBoundingClientRect = () => new DOMRect(100, 0, 30, 100);
-  getByTestId('body').getBoundingClientRect = () => new DOMRect(200, 100, 100, 100);
-  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-  await sample(controller, 250, 25);
-  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
 });
 
 it('uses placed paint order only while overlapping panes match their base rects', async () => {

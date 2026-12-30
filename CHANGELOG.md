@@ -10,15 +10,9 @@ section below.
 
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
 
-- Keep insertion seams on authored CSS grid areas with named lines, sizing functions and implicit tracks.
-
-- Use actual CSS flex items to find wrapped drop lines and pane seams.
-
 - Respect browser paint order where placed panes overlap at their base positions.
 
 - Keep unpainted gaps between wrapped text fragments out of split and stack hit regions.
-
-- Honor physical left and right alignment when inferring spanning grid areas.
 
 - Preserve inline-flow insertion when a Zone has a single inline pane left.
 
@@ -1444,6 +1438,9 @@ section below.
 
 ### Changed
 
+- In a container that CSS lays out, a drop in blank space picks its seam from the panes' boxes alone. On a pane, and
+  in the declared gap between two lines, nothing changes. Wider space between lines (stretched lines, margins)
+  goes to the nearer line, and anywhere past the last line's panes is the end.
 - A `<Provider>` or `<Root>` of another store, nested inside a `<DragProvider>`, needs its own `<DragProvider>`.
   A handle there used to drag the outer store's pane when both stores had one with the same id. The outer
   `<FocusProvider>`'s tab stop no longer reaches into it either. See
