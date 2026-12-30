@@ -380,6 +380,40 @@ describe('keyboard reveal focus handoff', () => {
     expect(store.truth.focusedId).toBe(PANE);
   });
 
+  it.each(['success', 'cancel', 'expiry'] as const)(
+    'clears the pending reveal frame after %s',
+    async (end) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      let next = 0;
+      const frames = new Map<number, FrameRequestCallback>();
+      const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+        frames.set(++next, callback);
+        return next;
+      });
+      const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        frames.delete(id);
+      });
+      try {
+        const { store, scope } = mount();
+        await settle();
+        expect(frames.size).toBe(1);
+        if (end === 'success') {
+          mountPane(scope);
+          const [id, retry] = frames.entries().next().value!;
+          frames.delete(id);
+          retry(0);
+          expect(store.truth.focusedId).toBe(PANE);
+        }
+        if (end === 'cancel') document.dispatchEvent(new Event('pointerdown'));
+        if (end === 'expiry') vi.advanceTimersByTime(2000);
+        expect(frames.size).toBe(0);
+      } finally {
+        request.mockRestore();
+        cancel.mockRestore();
+      }
+    },
+  );
+
   it('gives up when the shown pane never mounts', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { store, scope } = mount();
