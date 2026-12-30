@@ -104,7 +104,8 @@ function placeFloatSlot(
     hook.release ? hook.release({ id: incumbent.id, state }) : state;
   const released = release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
-  const renamed = 'state' in row.rename();
+  const rename = row.rename();
+  const renamed = 'state' in rename;
   if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
   const inheritsPlacement = !renamed && !implicit && !hook.release;
   const locate = (state: unknown) =>
@@ -114,6 +115,7 @@ function placeFloatSlot(
   const residents = items.filter((item) => item.id !== incumbent.id);
   return {
     position,
+    rename,
     renamed,
     place(id: NodeId, state: unknown, keepPosition = false) {
       const at = keepPosition || state === seeded ? position : locate(state);

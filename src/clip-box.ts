@@ -1,5 +1,5 @@
 import { clipPathBounds } from './clip-path.js';
-import { elementFrame, holdingAncestors } from './element-frame.js';
+import { elementBorder, elementFrame, holdingAncestors } from './element-frame.js';
 import type { Rect } from './layout-types.js';
 import { onScreen, type ScreenPoint, type ScreenRect } from './space.js';
 import { trace } from './trace.js';
@@ -141,19 +141,19 @@ function clipsAway(point: ScreenPoint, parent: Element, style: CSSStyleDeclarati
   const clipX = paint || overflowOf(style, 'x') !== 'visible';
   const clipY = paint || overflowOf(style, 'y') !== 'visible';
   if (!clipX && !clipY) return false;
-  const { w, h } = borderBoxSize(parent);
-  const frame = elementFrame(parent);
-  // SVG viewports expose their border frame separately from their viewBox coordinates.
   const svgViewport = parent.namespaceURI === SVG_NS && parent.localName === 'svg';
-  const width = svgViewport ? parent.clientWidth || w : w;
-  const height = svgViewport ? parent.clientHeight || h : h;
-  const padding = svgViewport
-    ? { x: 0, y: 0, w: width, h: height }
-    : paddingClipBox(parent, style, width, height);
+  // The viewport itself is sized in its parent's units. Its viewBox scales only its contents.
+  const { w, h } = svgViewport ? elementBorder(parent).size() : borderBoxSize(parent);
+  const frame = elementFrame(parent);
+  const nested =
+    svgViewport &&
+    parent.parentElement?.namespaceURI === SVG_NS &&
+    parent.parentElement.localName !== 'foreignObject';
+  const padding = nested ? { x: 0, y: 0, w, h } : paddingClipBox(parent, style, w, h);
   const left = px(style.paddingLeft);
   const top = px(style.paddingTop);
   const edge = clipEdge(style, {
-    'border-box': { x: 0, y: 0, w: width, h: height },
+    'border-box': { x: 0, y: 0, w, h },
     'padding-box': padding,
     'content-box': {
       x: padding.x + left,

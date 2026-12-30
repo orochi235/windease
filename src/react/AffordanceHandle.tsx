@@ -870,6 +870,9 @@ export function AffordanceHandle({
   // A move a key wrote, and what to say of it once it has been drawn. A clamped window takes the
   // key and writes nothing, and a later move by the app is not the key's to announce.
   const [moved, setMoved] = useState<KeyMove | null>(null);
+  useLayoutEffect(() => {
+    if (moved?.message !== undefined) finishKeyMove();
+  }, [finishKeyMove, moved?.message]);
   const { x: atX, y: atY } = affordance.rect;
   const movedId = affordance.childId as NodeId | undefined;
   if (

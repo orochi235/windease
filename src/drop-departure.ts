@@ -168,7 +168,7 @@ function projectPromotion(
   const viewport = row?.float?.viewport;
   const parent = grandparent.container;
   if (held && viewport && row && parent) {
-    const renamed = slot?.slot?.renamed ? row.rename() : {};
+    const renamed = slot?.slot?.rename ?? {};
     const config = renamed.options
       ? mergeConfigRecord(strategyOptions(parent.config), renamed.options)
       : parent.config;
