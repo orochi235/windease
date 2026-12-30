@@ -225,6 +225,11 @@ function refused(): false {
 function write(world: DropApplyWorld, plan: DropPlan): void {
   const { store } = world;
   const { draggingId } = plan;
+  if (plan.kind === 'stack' || plan.kind === 'split') {
+    const sourceParent = store.truth.getNode(draggingId)?.membership?.parentId;
+    if (sourceParent !== undefined && sourceParent !== plan.parentId)
+      noteDropStrategy(world, sourceParent);
+  }
   switch (plan.kind) {
     case 'tear': {
       floatNode(store, plan.strategy, draggingId, plan.targetId, plan.input);

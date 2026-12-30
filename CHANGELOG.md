@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Release floating placement and state when structural drops dock panes from headless containers.
+
 - Refuse hand-set previews whose landing hooks remove or replace the dragged pane.
 
 - Clear drop highlights correctly when element attribute callbacks update a registration.
