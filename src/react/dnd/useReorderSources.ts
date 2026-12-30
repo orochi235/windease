@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useSyncExternalStore,
 } from 'react';
@@ -31,6 +32,7 @@ import {
   type TrackedPress,
 } from './pointerDrag.js';
 import { useStoreDragController } from './useStoreDragController.js';
+import { watchDragLocks } from './watchDragLocks.js';
 
 /** What a child's wrapper spreads to become a `reorder` drag source. */
 export interface ReorderSourceProps {
@@ -525,10 +527,20 @@ export function useReorderSources(
     parentId === undefined ? undefined : store.published.getNode(parentId)?.container?.config;
   const readMode = () => readReorderConfig(config());
   const readScroll = () => readTouchScroll(config());
-  const readCanDragOut = () => parentId === undefined || !store.truth.isLocked(parentId, 'dragOut');
+  const [lockVersion, locksChanged] = useReducer((version: number) => version + 1, 0);
+  useLayoutEffect(() => {
+    if (parentId === undefined) return;
+    return watchDragLocks(
+      store,
+      (id) =>
+        id === parentId ||
+        store.published.getNode(id)?.membership?.parentId === parentId ||
+        store.truth.getNode(id)?.membership?.parentId === parentId,
+      locksChanged,
+    );
+  }, [parentId, store]);
   const mode = useSyncExternalStore(subscribe, readMode, readMode);
   const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
-  const canDragOut = useSyncExternalStore(subscribe, readCanDragOut, readCanDragOut);
   const press = useRef<TrackedPress | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changes to the reorder owner dispose its outstanding press.
@@ -631,9 +643,10 @@ export function useReorderSources(
     return undefined;
   }, [mode, touchScroll]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: lock changes rebuild the per-child props for memoized consumers.
   return useCallback(
     (childId: NodeId) => {
-      const claimsTouch = canDragOut && canReorder(childId);
+      const claimsTouch = canReorder(childId);
       return mode && controller
         ? {
             onPointerDown: onPress(childId),
@@ -660,6 +673,6 @@ export function useReorderSources(
           }
         : NONE;
     },
-    [mode, controller, onPress, touchScroll, bindSource, canReorder, canDragOut],
+    [mode, controller, onPress, touchScroll, bindSource, canReorder, lockVersion],
   );
 }

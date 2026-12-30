@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh reorder grips when moves are locked or unlocked, including before throttled store publication.
+
 - Start drags from visible text nested inside boxless grip wrappers.
 
 - Allow dragging inside viewport-filling closed shadow roots when no modal blocks the grip.
