@@ -356,10 +356,13 @@ export function startPointerSession(
     if (targetWindow) captured?.addEventListener('lostpointercapture', listener, true);
   };
   const onPress = (e: PointerEvent) => {
-    if (pointerId === undefined) return;
     // A pointer id pressed again was let go, whatever type it has now.
-    const again = e.pointerId === undefined || e.pointerId === pointerId;
-    if (again || (active && e.isPrimary && e.pointerType === followed.pointerType)) {
+    const again =
+      pointerId !== undefined && (e.pointerId === undefined || e.pointerId === pointerId);
+    if (
+      again ||
+      (active && e.isPrimary && followed.pointerType && e.pointerType === followed.pointerType)
+    ) {
       cancel('new pointer press', e);
     }
   };

@@ -119,6 +119,14 @@ describe('startPointerSession', () => {
     },
   );
 
+  it('cancels a type-only session on a new primary mouse press', () => {
+    const on = session({}, { pointerType: 'mouse' });
+    send('pointerdown', { pointerType: 'pen', isPrimary: true });
+    expect(on.held.active).toBe(true);
+    send('pointerdown', { isPrimary: true });
+    expect(on.cancel).toHaveBeenCalledWith('new pointer press', expect.any(Event));
+  });
+
   it('checks for button loss on a type-only press and ignores unbound hover', () => {
     const typed = session({}, { pointerType: 'mouse' });
     const unbound = session({}, {});
