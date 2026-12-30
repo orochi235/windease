@@ -340,7 +340,7 @@ export function Workspace({
     ...(buryThreshold !== undefined ? { buryThreshold } : {}),
   };
   const endpoints = new Map(
-    watched.map((id) => [id, rootIdentity(store.truth.getNode(id)?.lifecycle)]),
+    watched.map((id) => [id, rootIdentity(store.published.getNode(id)?.lifecycle)]),
   );
   const gestureIdentity = (affordance: WorkspaceLayout['affordances'][number]) =>
     workspaceGestureIdentity(affordance, (id) => endpoints.get(id));

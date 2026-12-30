@@ -1450,6 +1450,33 @@ describe('<Workspace>', () => {
     expect(store.truth.getNode(SIDE)?.hints?.size).toEqual({ w: 210 });
   });
 
+  it('refuses a reveal drawn before the visible neighbor publishes', () => {
+    const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+    store.hideNode(SIDE);
+    store.flushNow();
+    stubRects();
+    const tree = () => (
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { getByRole, rerender } = render(tree());
+    act(() => {
+      store.unregisterNode(MAIN);
+      store.registerNode(createNode({ kind: 'zone', id: MAIN }));
+      store.showNode(MAIN);
+    });
+    rerender(tree());
+    fireEvent.click(getByRole('button', { name: 'show Sidebar' }));
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+    act(() => store.flushNow());
+    fireEvent.click(getByRole('button', { name: 'show Sidebar' }));
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
+  });
+
   it('refuses a held reveal once the visible root beside it is replaced', () => {
     const store = build();
     store.hideNode(SIDE);

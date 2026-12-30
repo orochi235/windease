@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse workspace seam actions drawn against a root whose replacement has yet to publish.
+
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
 
 - Allow pushing a fixed-size pane past its floor to hide it when its neighbor has room.
