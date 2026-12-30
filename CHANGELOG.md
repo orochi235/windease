@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep fallback drag overlays aligned when CSS zoom scales their fixed coordinates.
+
 - Release closed or removed top-layer elements from the drag overlay’s layer history.
 
 - Pick the next row’s seam in grid gutters beside a pane spanning both rows.

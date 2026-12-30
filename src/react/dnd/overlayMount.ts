@@ -53,8 +53,16 @@ function alignFallback(host: HTMLElement, view: Window): void {
   host.style.transform = '';
   host.style.width = '0';
   host.style.height = '0';
-  // The host is fixed, so the first ancestor that holds it is its containing block.
-  if (![...holdingAncestors(host)].some(({ holds }) => holds)) return;
+  // CSS zoom scales fixed descendants even when their containing block is the viewport.
+  let needsAlignment = false;
+  for (const { holds, style } of holdingAncestors(host)) {
+    const zoom = Number.parseFloat(style.zoom);
+    if (holds || (zoom > 0 && zoom !== (style.zoom.endsWith('%') ? 100 : 1))) {
+      needsAlignment = true;
+      break;
+    }
+  }
+  if (!needsAlignment) return;
   host.style.width = `${view.innerWidth}px`;
   host.style.height = `${view.innerHeight}px`;
   host.style.transformOrigin = '0 0';
