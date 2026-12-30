@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Include panes with an empty string ID in flow drop geometry.
+
 - Use the replacement drop target’s coordinates and scale for torn panes.
 
 - Include unpublished children in the full order reported for pinned drop previews.

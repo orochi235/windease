@@ -62,7 +62,7 @@ export function childElementsForContainer(container: Element): { id: string; ele
     )
       continue;
     const id = element.getAttribute('data-node');
-    if (!id) continue;
+    if (id === null) continue;
     out.push({ id, element });
   }
   return out;
