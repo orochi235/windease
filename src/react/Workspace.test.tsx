@@ -133,6 +133,12 @@ describe('<Workspace>', () => {
     expect(side.getAttribute('data-workspace-fill')).toBe('w');
     await act(async () => store.unregisterNode(MAIN));
     expect(side.getAttribute('data-workspace-fill')).toBe('w');
+    expect(rootEl(container, MAIN).dataset.workspaceState).toBe('hidden');
+    await act(async () => {
+      store.registerNode(createNode({ id: MAIN, kind: 'zone' }));
+      store.showNode(MAIN);
+    });
+    expect(rootEl(container, MAIN).dataset.workspaceState).toBe('placed');
   });
 
   it('follows a shadow frame’s scroll and observes clips across its host', async () => {
@@ -1781,12 +1787,16 @@ describe('<Workspace>', () => {
     for (const id of [...roots, ...panes]) expect(registry!.rects.has(id)).toBe(true);
   });
 
-  it('lays a zoomed root over the rest and draws no seams', () => {
-    const { container } = mount(build(), MAIN);
+  it('lays a zoomed root over the rest and draws no seams', async () => {
+    const store = build();
+    const { container } = mount(store, MAIN);
     expect(rootEl(container, 'main').getAttribute('data-workspace-state')).toBe('zoomed');
     expect(rootEl(container, 'main').style.position).toBe('absolute');
     expect(rootEl(container, 'side').getAttribute('data-workspace-state')).toBe('withheld');
     expect(container.querySelector('[role="separator"]')).toBeNull();
+    await act(async () => store.unregisterNode(MAIN));
+    expect(rootEl(container, MAIN).dataset.workspaceState).toBe('hidden');
+    expect(rootEl(container, SIDE).dataset.workspaceState).toBe('placed');
   });
 
   it('keeps the footprint of a root shown straight into zoom', () => {

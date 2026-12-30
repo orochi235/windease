@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Release a workspace root’s slot when its node is unregistered.
+
 - Resolve fitted frame lengths in em against their container’s font size.
 
 - Let stylesheet margins override generated overflow margins without interrupting unrelated transitions.

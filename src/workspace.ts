@@ -877,13 +877,15 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   const roots = new Map<NodeId, WorkspaceRootLayout>();
   const zoomed = zoomedOf(input, read);
   for (const id of input.roots) {
-    const state = isHidden(read.getNode(id))
-      ? 'hidden'
-      : zoomed === undefined
-        ? 'placed'
-        : id === zoomed
-          ? 'zoomed'
-          : 'withheld';
+    const node = read.getNode(id);
+    const state =
+      !node || isHidden(node)
+        ? 'hidden'
+        : zoomed === undefined
+          ? 'placed'
+          : id === zoomed
+            ? 'zoomed'
+            : 'withheld';
     roots.set(id, { state });
   }
   if (zoomed !== undefined) {
