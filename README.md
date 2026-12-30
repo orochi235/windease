@@ -3308,6 +3308,8 @@ filling, the pane you split fell back to the container's corner. Now it asks the
 `renameChild({ from, to, items, hidden, state, options })`, which returns the next state, a config patch, or
 neither. Returning `state: undefined` resets the state; leave the key out to keep it.
 
+Strategy factories can set `pressSignature` to a stable string describing captured options. If both versions of a strategy provide a signature, changing it ends a held affordance press. Equal signatures preserve presses across equivalent factory calls.
+
 The built-in strategies implement it, and the wrappers pass it on. Two kinds of custom strategy need
 a change:
 
@@ -3931,5 +3933,3 @@ npm run ladle    # opens the playground at http://localhost:61000/
 
 Design / planning docs live under `docs/superpowers/`. Canonical reference:
 [`docs/concepts.md`](docs/concepts.md).
-
-Strategy factories can set `pressSignature` to a stable string describing captured options. If both versions of a strategy provide a signature, changing it ends a held affordance press. Equal signatures preserve presses across equivalent factory calls.

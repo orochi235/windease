@@ -58,24 +58,22 @@ function strategyDefinition(
   if (!strategy) return undefined;
   const cached = definitionOf.get(strategy);
   if (cached) return cached;
-  {
-    const source = JSON.stringify([
-      strategy.name,
-      Object.entries(strategy)
-        .filter(([key]) => key !== 'pressSignature')
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(([key, value]) => [key, typeof value === 'function' ? String(value) : typeof value]),
-    ]);
-    let definition = definitions.get(source)?.deref();
-    if (!definition) {
-      definition = { id: ++nextDefinitionId };
-      definitions.set(source, new WeakRef(definition));
-      released.register(definition, source);
-    }
-    const binding = { definition, signature: strategy.pressSignature };
-    definitionOf.set(strategy, binding);
-    return binding;
+  const source = JSON.stringify([
+    strategy.name,
+    Object.entries(strategy)
+      .filter(([key]) => key !== 'pressSignature')
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, value]) => [key, typeof value === 'function' ? String(value) : typeof value]),
+  ]);
+  let definition = definitions.get(source)?.deref();
+  if (!definition) {
+    definition = { id: ++nextDefinitionId };
+    definitions.set(source, new WeakRef(definition));
+    released.register(definition, source);
   }
+  const binding = { definition, signature: strategy.pressSignature };
+  definitionOf.set(strategy, binding);
+  return binding;
 }
 
 function layoutStrategy(
