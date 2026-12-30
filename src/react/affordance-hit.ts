@@ -1,9 +1,10 @@
 import type { CSSProperties, MouseEvent, PointerEvent } from 'react';
-import { arrangementOf, raiseModeFor } from '../focus/arrangement.js';
+import { arrangementOf } from '../focus/arrangement.js';
 import type { Affordance, NodeId, Rect } from '../index.js';
 import { desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
 import { controlLayer, paintsWithOwner } from '../paint-rank.js';
+import { raiseOnClick } from '../store/focus/focus.js';
 import type { Store } from '../store/index.js';
 import { type BoundPane, boundPane, paneIsLive, samePane } from './press-binding.js';
 
@@ -41,9 +42,7 @@ export function raiseOnPress(store: Store, affordance: Affordance, owner?: NodeI
   ) {
     return;
   }
-  if (raiseModeFor(store.truth, parent, undefined, child) !== 'click') return;
-  if (store.truth.isLocked(parentId, 'arrange')) return;
-  store.raise(id);
+  raiseOnClick(store, parentId, id);
 }
 
 export const CLICK_RESET: CSSProperties = {
@@ -166,16 +165,8 @@ export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id
         presses?.delete(pointer);
         if (pressed && !samePane(pressed, pane)) return;
       }
-      const live = store.truth;
-      const child = live.getNode(id);
-      if (
-        pane.state === 'visible' &&
-        pane.parentId === parentId &&
-        paneIsLive(pane, live) &&
-        raiseModeFor(live, live.getNode(parentId), undefined, child) === 'click' &&
-        !live.isLocked(parentId, 'arrange')
-      ) {
-        store.raise(id);
+      if (pane.state === 'visible' && pane.parentId === parentId && paneIsLive(pane, store.truth)) {
+        raiseOnClick(store, parentId, id);
       }
     },
   };

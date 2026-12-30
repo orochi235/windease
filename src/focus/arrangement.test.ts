@@ -212,7 +212,7 @@ it.each([
   [warp(stripStrategy, [tilt()]), false],
 ] as const)('reads icon ranking through shared wrappers (%s)', (inner, ranked) => {
   const { store, host } = hosted(desktopStrategy<unknown>(inner), { minimize: 'icon' }, {});
-  expect(Boolean(desktopArrangement(store.truth, store.truth.getNode(ROOT)!)?.iconRanking)).toBe(
+  expect((desktopArrangement(store.truth, store.truth.getNode(ROOT)!)?.length ?? 0) > 1).toBe(
     ranked,
   );
   host.destroy();
@@ -334,5 +334,66 @@ it('raises minimized windows using the desktop layer that draws them', () => {
   expect(depth('first')).toBeLessThan(depth('second'));
   store.focusNode(id('first'));
   expect(depth('first')).toBeGreaterThan(depth('second'));
+  host.destroy();
+});
+
+it.each([false, true])('shows the selected stack tab on its flowed page (nested: %s)', (nested) => {
+  const pager = pageStrategy(stackStrategy);
+  const { store, host } = hosted(
+    nested ? pageStrategy(pager) : pager,
+    { mode: 'flowed' },
+    {
+      first: {},
+      second: {},
+    },
+  );
+  expect(host.layout().placements.has(id('first'))).toBe(true);
+  store.setActiveChild(ROOT, id('second'));
+  expect(host.layout().placements.has(id('second'))).toBe(true);
+  store.setActiveChild(ROOT, id('first'));
+  expect(host.layout().placements.has(id('first'))).toBe(true);
+  host.destroy();
+});
+
+it('raises nested desktop shades among their own peers', () => {
+  const { store, host } = hosted(
+    desktopStrategy(desktopStrategy(gridStrategy)),
+    {
+      minimize: 'icon',
+      inner: { minimize: 'icon', raise: 'click', inner: { maxItems: 1, cols: 1 } },
+    },
+    {
+      icon: { minimized: true, rank: 10, size: { w: 100, h: 100 } },
+      first: { minimized: true, size: { w: 100, h: 100 } },
+      second: { minimized: true, size: { w: 100, h: 100 } },
+    },
+  );
+  store.showNode(ROOT);
+  const depth = (pane: string) => host.layout().placements.get(id(pane))!.z;
+  expect(depth('first')).toBeLessThan(depth('second'));
+  const get = (pane: string) => store.truth.getNode(id(pane))!;
+  expect(raiseModeFor(store.truth, get('root'), undefined, get('first'))).toBe('click');
+  expect(raiseModeFor(store.truth, get('root'), undefined, get('icon'))).toBeUndefined();
+  store.raise(id('first'));
+  expect(depth('first')).toBeGreaterThan(depth('second'));
+  expect(get('first').membership?.placement.rank).toBe(1);
+  host.destroy();
+});
+
+it('opens a flowed tab in the view that admits it', () => {
+  const pager = pageStrategy(stackStrategy);
+  const { store, host } = hosted(pager, { mode: 'flowed' }, { first: {}, second: {} });
+  const filtered = new ContainerHost(
+    store,
+    ROOT,
+    new Map([['mine', pager as LayoutStrategy<unknown>]]),
+    {
+      includeChild: (child) => child.id === id('first'),
+    },
+  );
+  filtered.setViewport({ w: 600, h: 400 });
+  store.setActiveChild(ROOT, id('second'));
+  expect(host.layout().placements.has(id('second'))).toBe(true);
+  filtered.destroy();
   host.destroy();
 });

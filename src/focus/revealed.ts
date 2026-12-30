@@ -100,6 +100,7 @@ export function undrawnGeometry(
   geometry: GeometrySource,
   changes: UndrawnChanges,
   returned?: NodeId,
+  comparison = false,
 ): GeometrySource {
   // All panes in a branch share the same old tree and parent layout comparisons.
   const drawn = new DrawnView(store, changes);
@@ -148,7 +149,7 @@ export function undrawnGeometry(
     }
     return revealed(id);
   };
-  const tracked = (id: NodeId): boolean => {
+  const tracked = (id: NodeId): boolean | undefined => {
     const parent = store.truth.getParent(id);
     const shown = changes.shown.has(id);
     if (
@@ -160,9 +161,12 @@ export function undrawnGeometry(
       const old = refusal(id, true);
       // A known destination lays out its arrivals anew, even before it has a viewport.
       // A newly shown resident, or an arrival in an opaque layout, can still be collapsed.
-      return old === 'unplaced' || (old === 'collapsed' && (shown || !strategy));
+      return old === 'unplaced' || (old === 'collapsed' && (shown || !strategy))
+        ? undefined
+        : false;
     }
-    return !parent || !intoView(id, parent);
+    // A comparison has its own pair of layouts for inferring which one an undated box describes.
+    return !comparison && parent && intoView(id, parent) ? false : undefined;
   };
   return {
     rectOf: (id) => geometry.rectOf(id),
@@ -170,6 +174,7 @@ export function undrawnGeometry(
     ...(geometry.isPlaced ? { isPlaced: (id) => geometry.isPlaced?.(id) } : {}),
     ...(geometry.isCollapsed ? { isCollapsed: (id) => geometry.isCollapsed?.(id) } : {}),
     ...(geometry.activeDrag ? { activeDrag: () => geometry.activeDrag?.() ?? null } : {}),
-    isCurrent: (id, view) => geometry.isCurrent?.(id, view) ?? tracked(id),
+    isCurrent: (id, view) =>
+      geometry.isCurrent?.(id, view) ?? tracked(id) ?? (comparison ? undefined : true),
   };
 }

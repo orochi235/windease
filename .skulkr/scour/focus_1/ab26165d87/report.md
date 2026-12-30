@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus_1` (8 files, 1206 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D176 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report focus_1` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.57, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.57. `skulkr ledger report focus_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -30,6 +30,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  13 | codex  |        4 |   2 |       30 |  20 |   4 |       76.2 |   46.2 |    39.5% | $0.55 |    $0.26 |     3.0 |
 |  14 | codex  |        4 |   0 |       30 |  18 |   6 |       55.1 |   25.1 |    32.3% | $0.61 |    $0.28 |     3.2 |
 |  15 | codex  |        4 |   2 |       32 |  19 |   7 |       56.1 |   24.1 |    31.7% | $0.49 |    $0.28 |     2.6 |
+|  16 | codex  |        3 |   3 |       35 |  22 |   7 |       67.4 |   32.4 |    35.2% | $0.61 |    $0.27 |     3.6 |
+|  17 | codex  |        3 |   2 |       37 |  23 |   8 |       68.1 |   31.1 |    35.0% | $0.56 |    $0.27 |     3.8 |
+|  18 | codex  |        2 |   2 |       39 |  25 |   8 |       75.9 |   36.9 |    37.1% | $0.60 |    $0.27 |     4.2 |
+|  19 | codex  |        3 |   0 |       39 |  24 |   7 |       78.0 |   39.0 |    34.2% | $0.68 |    $0.29 |     3.9 |
+|  20 | codex  |        1 |   0 |       39 |  24 |   7 |       78.1 |   39.1 |    33.7% | $0.62 |    $0.31 |     4.1 |
 
 ## Estimates
 
@@ -38,8 +43,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       14 |       16.6 |    2.6 |    16.7% |       – |
-| all sources | Chao2     |        93 |      187 |       15.0 |  160.3 |    31.2% |       – |
+| codex       | Chao2     |         5 |        8 |       14.0 |    6.0 |    46.2% |       – |
+| all sources | Chao2     |        98 |      194 |       20.0 |  170.8 |    31.5% |       – |
 
 ## Defects
 
@@ -190,7 +195,7 @@ Each source's column counts the occasions that found the defect.
 | D141 | A move announcement uses resting layout visibility during an active drag                                                                                        | src/focus/announced-order.ts:44 (reachableArrivals)                                                               |     – |     0 | low      |
 | D142 | Selecting a tab on another page can leave a floating wrapper with invalid state                                                                                 | src/focus/arrangement.ts:203 (arrangementOf)                                                                      |     – |     0 | high     |
 | D143 | Reorder announcements trust measurements explicitly marked stale for the final arrangement                                                                      | src/focus/announced-order.ts:67 (reorderedPeers)                                                                  |     – |     0 | medium   |
-| D144 | A move out and back ignores the original container settings when deciding whether to announce                                                                   | src/focus/announcer.ts:177 (bindAnnouncer)                                                                        |     1 |     2 | medium   |
+| D144 | A move out and back ignores the original container settings when deciding whether to announce                                                                   | src/focus/announcer.ts:177 (bindAnnouncer)                                                                        |     1 |     3 | medium   |
 | D145 | Wrapping a desktop icon layer in Warp disables rank-based raising in that layer                                                                                 | src/focus/arrangement.ts:27 (ranksIcons)                                                                          |     – |     0 | medium   |
 | D146 | Directional navigation can start from a pane hidden by the published layout                                                                                     | src/focus/resolve.ts:128 (builtinResolve)                                                                         |     – |     0 | medium   |
 | D147 | A late-mounted view can take over arrow navigation for a different view                                                                                         | src/focus/resolve.ts:134 (builtinResolve)                                                                         |     – |     0 | medium   |
@@ -236,3 +241,10 @@ Each source's column counts the occasions that found the defect.
 | D187 | A reorder announcement counts a newly admitted pane even when its undated rectangle is zero-width                                                               | src/focus/announced-order.ts:123 (reorderedPeers)                                                                 |    13 |     2 | medium   |
 | D188 | A replacement sibling is read as though it occupied the old order                                                                                               | src/focus/announced-order.ts:74 (reorderedPeers)                                                                  |    15 |     1 | low      |
 | D189 | A policy rejects a pane that the built-in navigation accepts as open                                                                                            | src/focus/resolve.ts:266 (resolveNavigation)                                                                      |    15 |     1 | medium   |
+| D190 | An earlier resize makes a round trip to the same slot sound like a move                                                                                         | src/focus/announcer.ts:229 (bindAnnouncer)                                                                        |    16 |     4 | medium   |
+| D191 | Selecting a tab on another flowed page leaves the old tab on screen                                                                                             | src/focus/arrangement.ts:359 (pageStateFor)                                                                       |    16 |     1 | medium   |
+| D192 | Arrow navigation can select a pane drawn only in a different view                                                                                               | src/focus/resolve.ts:206 (builtinResolve)                                                                         |    16 |     2 | medium   |
+| D193 | Move and reorder announcements count peers outside the host's focus scope, so the spoken position and total are wrong                                           | src/focus/announced-order.ts:55 (reachableArrivals)                                                               |    17 |     1 | medium   |
+| D194 | Cycling can change order after a manual raise that leaves boxes in place                                                                                        | src/focus/resolve.ts:129 (cycleOrder)                                                                             |    17 |     1 | medium   |
+| D195 | A newly shown pane can be left out of the next reorder announcement                                                                                             | src/focus/announcer.ts:296 (announceReorder)                                                                      |    18 |     1 | medium   |
+| D196 | A nested desktop loses its raise mode for windows it shades                                                                                                     | src/focus/arrangement.ts:92 (iconRanking)                                                                         |    18 |     1 | low      |
