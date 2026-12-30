@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { readReorderConfig, readTouchScroll } from '../../container-config.js';
 import { retainGripTouchGuard } from '../../dnd/touchHold-dom.js';
+import { machineIdentity } from '../../fsm.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
@@ -647,8 +648,11 @@ export function useReorderSources(
         return;
       }
       const target = path[0] ?? grip;
-      const lifecycle = store.truth.getNode(childId)?.lifecycle;
-      if (!lifecycle) return;
+      const drawn = store.published.getNode(childId);
+      const live = store.truth.getNode(childId);
+      if (!drawn || !live) return;
+      const identity = machineIdentity(drawn.lifecycle);
+      if (identity !== machineIdentity(live.lifecycle)) return;
       const at = screenPoint(e);
       trace('dnd', `pointerDown on reorder child ${childId} at (${at.x},${at.y})`);
       replaceTrackedPress(
@@ -668,8 +672,8 @@ export function useReorderSources(
               handle?.isConnected === true &&
               !isEditable(current, grip) &&
               canReorder(childId) &&
-              child?.lifecycle === lifecycle &&
-              lifecycle.state === 'visible' &&
+              child?.lifecycle.state === 'visible' &&
+              machineIdentity(child.lifecycle) === identity &&
               child.membership?.parentId === parentId &&
               gripShows(current, handle)
             );

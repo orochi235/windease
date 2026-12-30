@@ -558,6 +558,42 @@ describe('config.reorder on <Container>', () => {
     expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
   });
 
+  it.each([false, true])(
+    'refuses a stale wrapper before publication (DragHandle=%s)',
+    async (explicit) => {
+      const store = makeStore(
+        true,
+        new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
+      );
+      store.flushNow();
+      const a = asNodeId('a');
+      const { getByTestId, controller } = containerTree(
+        store,
+        explicit
+          ? ({ node }) => (
+              <DragHandle nodeId={asNodeId(node.id)}>
+                <span data-testid={`tab-${node.id}`} />
+              </DragHandle>
+            )
+          : tabChrome(() => {}),
+      );
+      const grip = getByTestId('tab-a');
+      const drawn = store.published.getNode(a);
+      await act(async () => {
+        store.transact(() => {
+          store.unregisterNode(a);
+          store.registerNode(createNode({ id: a, kind: 'panel', parentId: Z }));
+          store.showNode(a);
+        });
+      });
+      expect(store.published.getNode(a)).toBe(drawn);
+      fireEvent.pointerDown(grip, { clientX: 30, clientY: 25, pointerId: 1, button: 0 });
+      fireEvent.pointerMove(window, { clientX: 70, clientY: 25, pointerId: 1, buttons: 1 });
+      expect(controller().state()).toBeNull();
+      fireEvent.pointerUp(window, { clientX: 70, clientY: 25, pointerId: 1 });
+    },
+  );
+
   it('does not start a pending reorder of a replacement with the same id', async () => {
     const store = makeStore(true);
     const { getByTestId, controller } = containerTree(

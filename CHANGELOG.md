@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reject presses from a stale reorder wrapper or drag handle while a replacement pane waits to publish.
+
 - Exclude panes whose enclosing layer skips painting when resolving stack and split drops.
 
 - Allow an independent pointer to begin a native drag while a mouse or pen reorder press is pending.
