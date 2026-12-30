@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { noteDragWrite } from '../drag-log.js';
 import {
   type Affordance,
   accessibleName,
@@ -211,11 +212,16 @@ function CustomAffordance({
   reveal,
   onArm,
   onActive,
+  store,
   ...args
-}: AffordanceRenderArgs & { render: AffordanceRenderer }) {
+}: Omit<AffordanceRenderArgs, 'onActive'> & {
+  render: AffordanceRenderer;
+  store: Store;
+  onActive: (active: boolean, finalResize?: boolean, writes?: ReadonlySet<NodeId>) => void;
+}) {
   const [binding, setBinding] = useState(() => ({ live: false, retired: false }));
   const latest = useRef({ dispatch, reveal, onArm, onActive });
-  const active = useRef(false);
+  const active = useRef<Set<NodeId> | null>(null);
   const armed = useRef<NodeId | null>(null);
   useInsertionEffect(() => {
     latest.current = { dispatch, reveal, onArm, onActive };
@@ -232,7 +238,7 @@ function CustomAffordance({
       binding.live = false;
       binding.retired = true;
       if (active.current) {
-        active.current = false;
+        active.current = null;
         latest.current.onActive(false);
       }
       if (armed.current !== null) {
@@ -244,7 +250,14 @@ function CustomAffordance({
   return render({
     ...args,
     dispatch: (...event) => {
-      if (binding.live) return latest.current.dispatch(...event);
+      if (!binding.live) return;
+      const writes = active.current;
+      if (!writes || event[0].kind !== 'drag') return latest.current.dispatch(...event);
+      const callerWrites = event[1];
+      event[1] ??= writes;
+      const result = latest.current.dispatch(...event);
+      if (callerWrites) for (const id of callerWrites) noteDragWrite(store, writes, id);
+      return result;
     },
     ...(reveal
       ? {
@@ -260,8 +273,9 @@ function CustomAffordance({
     },
     onActive: (on, finalResize) => {
       if (!binding.live) return;
-      active.current = on;
-      latest.current.onActive(on, finalResize);
+      const writes = active.current;
+      active.current = on ? (writes ?? new Set()) : null;
+      latest.current.onActive(on, finalResize, writes ?? undefined);
     },
   });
 }
@@ -338,6 +352,7 @@ export function AffordanceLayer({
     affordance: Affordance,
     active: boolean,
     finalResize?: boolean,
+    writes?: ReadonlySet<NodeId>,
   ) => {
     const handles = activeIds.current;
     if (active) {
@@ -349,7 +364,8 @@ export function AffordanceLayer({
       onActiveChange(last, finalResize);
       return;
     }
-    const affected = new Set((affordance.affects ?? []) as readonly NodeId[]);
+    const affected = new Set(writes);
+    for (const id of affordance.affects ?? []) affected.add(id as NodeId);
     if (affordance.childId !== undefined) affected.add(affordance.childId as NodeId);
     if (parentId !== undefined) affected.add(parentId);
     onActiveChange(last, finalResize, [...affected]);
@@ -619,6 +635,7 @@ export function AffordanceLayer({
           <CustomAffordance
             key={key}
             render={render}
+            store={store}
             affordance={aff}
             dispatch={dispatchAtTrack}
             tabStop={canTab}
@@ -632,7 +649,9 @@ export function AffordanceLayer({
                 : undefined
             }
             onArm={onBuryArmChange}
-            onActive={(active, finalResize) => reportActive(key, aff, active, finalResize)}
+            onActive={(active, finalResize, writes) =>
+              reportActive(key, aff, active, finalResize, writes)
+            }
           />
         ) : aff.kind === 'click' ? (
           <ClickAffordance
@@ -671,7 +690,9 @@ export function AffordanceLayer({
             keyStep={keyStep}
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active, finalResize) => reportActive(key, aff, active, finalResize)}
+            onActiveChange={(active, finalResize, writes) =>
+              reportActive(key, aff, active, finalResize, writes)
+            }
             onBuryArmChange={onBuryArmChange}
             canBury={permitsBury}
             canCommitBury={permitsBuryCommit}

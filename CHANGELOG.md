@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep workspace resize transitions suppressed until every root written by the drag publishes.
+
 - Keep a custom resize drag bound to the seam participants it started with.
 
 - Give segmented dividers a tab stop on an exposed segment when possible.
