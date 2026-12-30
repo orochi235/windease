@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Prevent native drag and text selection in the press’s shadow roots throughout a pointer session, including across refused capture transfers.
+
 - Recognize mouse chord releases for drags started without pointer metadata.
 
 - Stop waiting for a missed release when a new primary press of the same pointer type arrives.

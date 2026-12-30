@@ -180,6 +180,38 @@ describe('startPointerSession', () => {
     expect(dispatch(shadow)).toBe(true);
   });
 
+  it.each(['open', 'closed'] as const)('guards a press in a %s shadow root through capture transfers', (mode) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const grip = host.attachShadow({ mode }).appendChild(document.createElement('div'));
+    const replacement = grip.appendChild(document.createElement('div'))
+      .attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
+    const check = (target: Element, prevented: boolean) => {
+      for (const type of ['dragstart', 'selectstart'])
+        expect(target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })))
+          .toBe(!prevented);
+    };
+    const press = new PointerEvent('pointerdown', mouse);
+    grip.dispatchEvent(press);
+    const on = session({}, press);
+    const detached = document.createElement('div');
+    const before = ['dragstart', 'selectstart'].map((type) =>
+      grip.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),
+    );
+    expect(on.held.capture(detached)).toBe(false);
+    const after = ['dragstart', 'selectstart'].map((type) =>
+      grip.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),
+    );
+    replacement.setPointerCapture = vi.fn();
+    expect(on.held.capture(replacement)).toBe(true);
+    check(grip, true);
+    check(replacement, true);
+    on.held.end();
+    check(grip, false);
+    check(replacement, false);
+    expect([before, after]).toEqual([[false, false], [false, false]]);
+  });
+
   it('reports a silently refused capture and still follows the window', () => {
     const el = document.createElement('div');
     el.setPointerCapture = vi.fn();
