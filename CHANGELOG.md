@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh resting drag previews when a tracked landing input changes the outcome.
+
 - Keep the original drop target’s acceptance rules through landing hooks, layer changes and destination replacement.
 
 - Avoid sizing a torn tab from an unrelated floating pane.
