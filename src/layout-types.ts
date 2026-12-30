@@ -693,6 +693,8 @@ export interface DepartureLayout {
 /** {@link LayoutStrategy}'s members, with `initialState` optional whatever the state. */
 export interface LayoutStrategyHooks<TState = void, TId extends string = string, TMeta = unknown> {
   name: string;
+  /** Stable signature of behavior captured by the factory. Held presses compare it when both strategies provide one. */
+  pressSignature?: string;
   /** How this strategy arranges the children it tiles. See {@link Arrangement}. */
   arranges?: Arrangement;
   /**

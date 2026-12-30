@@ -3930,3 +3930,5 @@ npm run ladle    # opens the playground at http://localhost:61000/
 
 Design / planning docs live under `docs/superpowers/`. Canonical reference:
 [`docs/concepts.md`](docs/concepts.md).
+
+Strategy factories can set `pressSignature` to a stable string describing captured options. If both versions of a strategy provide a signature, changing it ends a held affordance press. Equal signatures preserve presses across equivalent factory calls.

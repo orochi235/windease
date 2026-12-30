@@ -47,7 +47,13 @@ import { RESIZE_PLACEMENT_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
-import { affectedPanes, matchesParticipants, resolvedStrategy } from './press-binding.js';
+import {
+  affectedPanes,
+  matchesParticipants,
+  type PressStrategy,
+  resolvedStrategy,
+  samePressStrategy,
+} from './press-binding.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { useGesture } from './useGesture.js';
@@ -79,7 +85,7 @@ interface ResizeParticipants {
   /** Whether the parent is still registered, and laid out by the strategy it had. */
   isInstalled: () => boolean;
   /** What the host resolved that strategy to. */
-  strategy: number | undefined;
+  strategy: PressStrategy | undefined;
   /** What a push past the clamp does. Unset until the seam first offers one. */
   buryAction: BuryAction | undefined;
   affected: ReturnType<typeof affectedPanes>;
@@ -221,7 +227,7 @@ function samePress(
     held.kind !== affordance.kind ||
     held.parentId !== parentId ||
     !held.isInstalled() ||
-    held.strategy !== resolvedStrategy(store, parentId, registry) ||
+    !samePressStrategy(held.strategy, resolvedStrategy(store, parentId, registry)) ||
     (held.buryAction !== undefined && action !== undefined && held.buryAction !== action)
   )
     return false;

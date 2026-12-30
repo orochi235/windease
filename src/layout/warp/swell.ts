@@ -158,6 +158,7 @@ export function swell(options: SwellOptions = {}): Pass {
   const at = (point: LayoutPoint, field: Field) => (field.axis === 'x' ? point.x : point.y);
   const pass: SwellPass = {
     name: 'swell',
+    pressSignature: JSON.stringify(Object.entries(options).sort(([a], [b]) => a.localeCompare(b))),
     moves: true,
     [SWELL_AXIS]: (args) => fieldOf(options, args)?.axis,
     [SWELL_SPLIT_AXIS]: (args) => {

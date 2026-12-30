@@ -174,6 +174,7 @@ export function tilt(camera: Camera = {}): Pass {
   };
   const pass: TiltPass = {
     name: 'tilt',
+    pressSignature: JSON.stringify([camera.depth, camera.horizon, camera.vanishingX]),
     moves: true,
     affectsOverflow: false,
     [SPLIT_GRID_SEAMS](args) {

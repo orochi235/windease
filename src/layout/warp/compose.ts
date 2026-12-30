@@ -498,6 +498,10 @@ export function warp<TState, TMeta = unknown>(
   // It seeds exactly when `strategy` does, which the type cannot follow.
   const composed: LayoutStrategyHooks<TState, string, TMeta> = {
     name,
+    pressSignature: JSON.stringify([
+      strategy.pressSignature,
+      ...passes.map((pass) => pass.pressSignature),
+    ]),
     ...(configSpec ? { configSpec } : {}),
     ...(strategy.configConflicts ? { configConflicts: strategy.configConflicts } : {}),
     layout: (input) => compose(input) as LayoutResult<string, TMeta>,
