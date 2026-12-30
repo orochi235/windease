@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Apply custom drop target policies to keyboard moves and preserve view priority when enablement is unchanged.
+
 - Keep the active tab in external stack strips when a strategy uses explicit null state.
 
 - Refresh pending publication deadlines when container layout inputs change.

@@ -2952,6 +2952,39 @@ it.each(
   },
 );
 
+it.each([false, true])('keeps keyboard target priority with custom target %s', (custom) => {
+  const store = storeWithNodes();
+  const accept = () => true;
+  const refuse = () => false;
+  function Older({ enabled }: { enabled?: boolean }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, ref, { acceptPolicy: accept, ...(enabled ? { enabled } : {}) });
+    return <div ref={ref} />;
+  }
+  function Newer() {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropTarget(Z, ref, { acceptPolicy: refuse });
+    return <div ref={ref} />;
+  }
+  function NewerIntent() {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, ref, { acceptPolicy: refuse });
+    return <div ref={ref} />;
+  }
+  const tree = (explicit: boolean) => (
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Older {...(explicit ? { enabled: true } : {})} />
+        {custom ? <Newer /> : <NewerIntent />}
+      </DragProvider>
+    </Provider>
+  );
+  const view = render(tree(false));
+  expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
+  view.rerender(tree(true));
+  expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
+});
+
 it('keeps an older keyboard policy behind a newer view after clearing and restoring it', () => {
   const store = storeWithNodes();
   const accept = () => true;

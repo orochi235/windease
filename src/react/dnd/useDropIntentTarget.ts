@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useMemo } from 'react';
+import { type RefObject, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { ChildPoints } from '../../dnd/DragEngine/types.js';
@@ -45,7 +45,6 @@ import {
   inverseFrame,
   renderedChildren,
 } from '../../view-dom.js';
-import { registerContainerControls } from '../container-controls.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import type { SplitPreviewMode } from './useDropPreview.js';
@@ -1037,12 +1036,5 @@ export function useDropIntentTarget(
       },
     };
   }, [controller, store, parentId, splitOnDrop, splits, hasPolicy, hasScroll, latest, liveRef]);
-  useDropRegistration(controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
-  // A keyboard move asks the same policy, with or without a drag controller.
-  useLayoutEffect(() => {
-    if (enabled === false) return;
-    return registerContainerControls(store, parentId, {
-      acceptPolicy: () => latest.current.acceptPolicy,
-    });
-  }, [store, parentId, enabled, latest]);
+  useDropRegistration(store, controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
 }
