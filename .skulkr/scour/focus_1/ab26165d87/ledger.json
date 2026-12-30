@@ -107,6 +107,90 @@
    "at": "2026-12-29T06:16:55.495Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5992296,
+   "minutes": 2.93315,
+   "at": "2026-12-30T00:12:01.973Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.7032375000000001,
+   "minutes": 3.8640666666666665,
+   "at": "2026-12-30T00:15:55.361Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5668128,
+   "minutes": 2.7933499999999998,
+   "at": "2026-12-30T00:18:46.012Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5471764,
+   "minutes": 2.7018166666666668,
+   "at": "2026-12-30T00:21:30.516Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5465784,
+   "minutes": 3.0172833333333333,
+   "at": "2026-12-30T00:24:34.454Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.6058565,
+   "minutes": 3.2128166666666664,
+   "at": "2026-12-30T00:27:50.053Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.493898,
+   "minutes": 2.6100666666666665,
+   "at": "2026-12-30T00:30:29.621Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -4237,6 +4321,336 @@
      8
     ]
    }
+  },
+  {
+   "id": "D176",
+   "claim": "An explicitly stale unplaced measurement can veto a newly reachable strategy target",
+   "where": "src/focus/navigable.ts:53 (hasReachableRect)",
+   "severity": "medium",
+   "scenario": "A headless renderer uses a strategy with a directional navigation hook. It changes the layout to open B beside focused A and the strategy chooses B before the renderer draws again. Its geometry still reports B as unplaced with a null rect and explicitly dates that answer as stale. The strategy-target branch rejects B before checking the current layout, so navigation falls back to geometry and cannot select B. The current layout's open answer should win over the stale placement veto, as it already does when the source has an old rect for B.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional unplaced check before geometry currency",
+   "confidence": "sure",
+   "recurs": "D175",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A headless announcement counts an explicitly unplaced sibling when another view is unresolved",
+   "where": "src/focus/announced-order.ts:29 (visibleOrder)",
+   "severity": "low",
+   "scenario": "Two headless hosts share a container without measured viewports. One admits only A and has no visibility query. The other admits Editor and Notes and uses a stack showing Editor. On an announced move of focused Editor into that container, the merged visibility answers are unknown for A, open for Editor and unplaced for Notes. The all-or-nothing shownChildren result makes visibleOrder count Notes and announce an ordinal out of three. The unknown answer for A should leave the explicit refusal for Notes intact.",
+   "fix": [
+    "src/focus/announced-order.ts"
+   ],
+   "size": "function",
+   "cause": "all-or-nothing fallback for per-child visibility",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "Backward cycling can alternate between two raised panes while geometry is stale",
+   "where": "src/focus/resolve.ts:112 (cycleOrder)",
+   "severity": "medium",
+   "scenario": "A headless renderer has panes A, B and C in that order, C focused, and raise set to focus. While its geometry is awaiting a redraw and reports stale, repeatedly resolve cyclePrev and focus each result. The fallback selects the penultimate pane, and focusing it swaps the last two panes. The sequence is B, C, B, C and never reaches A even though it remains navigable.",
+   "fix": [
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "the stale-frame fallback uses the paint order that focus itself mutates",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "A strategy can consume an arrow by choosing a pane outside the active focus scope",
+   "where": "src/focus/resolve.ts:186 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A React host opens a native modal around some pane wrappers while their store siblings remain in the same layout. A navigation hook chooses a geometrically placed sibling outside the modal. FocusProvider's scoped geometry returns null for that sibling, but leaves its placement status intact. The strategy-target exception accepts the missing rectangle because the tree says open. FocusProvider then rejects the returned wrapper, so the arrow does nothing even when another measured pane in the modal lies in the requested direction. The out-of-scope choice should fall through to geometric search.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/focus/types.ts",
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "geometry has no distinct answer for a target excluded from the focus scope",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "A strip host can make its pane look like a tab in another host",
+   "where": "src/focus/arrangement.ts:249 (arrangementOf)",
+   "severity": "medium",
+   "scenario": "Two ContainerHosts for one container register the same strategy ID. The older host draws Preview with a strip. The newer host draws a stack and filters Preview out. Calling stackNodes with Preview as the target picks the newer host's stack, then accepts Preview through reachesLayout because the strip host admits it. The source joins the existing parent, although no host draws Preview as a tab there. Stacking onto Preview should create a group at Preview's slot.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "a host's admission predicate is evaluated independently of the strategy it draws",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "Move announcements treat an unknown destination as confirmed visible",
+   "where": "src/focus/announcer.ts:57 (shownBranch)",
+   "severity": "medium",
+   "scenario": "A non-DOM host uses its own layout for a nested Dock, with no strategy registered for Dock's parent. Its last frame omitted Dock, and it marks that exclusion stale after the arrangement changes. Move the focused Editor into Dock before the redraw. The tree can only answer unknown about Dock. shownBranch first accepts unknown, then replaces it with open for the geometry check, causing withGeometry to disregard the exclusion and speak the move. With no layout evidence that Dock has opened, its geometry should still determine whether the branch warrants an announcement.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "the geometry check substitutes open for every accepted tree answer",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    15
+   ],
+   "sources": {
+    "codex": [
+     10,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "A reorder can announce a position change for the focused pane that was caused entirely by an arriving sibling",
+   "where": "src/focus/announced-order.ts:73 (reorderedPeers)",
+   "severity": "medium",
+   "scenario": "In a visible strip ordered [A, Editor, B], focus Editor. In one transaction swap A and B, then move an unrelated pane X into the strip after all three. The reorder leaves Editor second among the original panes, and X's move does not contain focus. The announcer compares an old count of three with a new count of four and says “Editor moved to position 2 of 4” anyway. Adding X without the reorder is silent.",
+   "size": "function",
+   "cause": "reorder comparison excludes departed peers but includes arrivals only on the new side",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "A stale descendant can prevent arrow navigation to its measured container",
+   "where": "src/focus/resolve.ts:53 (directional)",
+   "severity": "medium",
+   "scenario": "Arrange a focusable panel with its own child container to the right of the focused pane. Its own rectangle is current, but its only child's rectangle is stale while a nested layout redraw is pending. When the nested layout still says the child is open, navigableLeaves takes that child and omits the otherwise reachable panel. The arrow search then discards the stale child, so there is no rightward target even though the panel itself has usable current geometry.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "directional freshness filtering occurs after choosing leaf versus container",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "A move round trip can compare against a layout from before the move began",
+   "where": "src/focus/announcer.ts:224 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Start with a settled strip [Editor, A], Editor focused, and maxItems set to 1. Update maxItems to 2 in its own operation. In the same tick, move Editor to another strip and back to index 0 in one transaction. The round trip starts and ends with Editor first of two, but the announcer uses the earlier config from the undrawn burst to reconstruct the origin as first of one. It announces “Editor moved to …, position 1 of 2” for a round trip that kept the same position.",
+   "size": "function",
+   "cause": "round-trip comparison uses the burst's first config instead of the move's origin config",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "Sibling and cycle navigation can select a pane whose only rect is too small to be reachable",
+   "where": "src/focus/navigable.ts:49 (hasReachableRect)",
+   "severity": "medium",
+   "scenario": "A rendered strip pane measured below one pixel is resized to a normal width in the store, before the geometry publisher draws the new frame. The tree now says open and the geometry reports that the subpixel rect is stale. F6 or Home can select that pane because the measured path checks only for a non-null rect and withGeometry accepts the tree's open answer. The pane should stay out of measured navigation until it has a usable rect, as it already does for a navigation policy nomination.",
+   "size": "line",
+   "cause": "measured navigation tests rect presence instead of usable extent",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A desktop nested inside another desktop loses its own raise configuration",
+   "where": "src/focus/arrangement.ts:129 (raiseModeFor)",
+   "severity": "medium",
+   "scenario": "Use `desktopStrategy(desktopStrategy())` with outer `minimize: 'icon'` and `inner: { raise: 'focus' }`. Minimize two windows with preferred sizes and the same saved position so the inner desktop draws their overlapping icons. Focusing the lower icon leaves its rank unchanged. The inner desktop draws and ranks those icons, but raiseModeFor only reads the first desktop's options, so the raise configured on the layer that owns them never runs.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "raise lookup stops at the outer desktop",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "A reorder announcement counts a newly admitted pane even when its undated rectangle is zero-width",
+   "where": "src/focus/announced-order.ts:123 (reorderedPeers)",
+   "severity": "medium",
+   "scenario": "A headless strip with `maxItems: 2` starts in the order Editor, Logs, Preview. Its host supplies undated geometry, including a zero-width box for Preview after moving Preview to the front, and the store has no measured layout viewport. The order projection knows Preview is now among the first two, but has no extent from the host. The announcement says Editor moved to position 2 of 2. The supplied box makes Preview unreachable, so the new reachable order is Editor alone, at position 1 of 1.",
+   "fix": [
+    "src/focus/announced-order.ts"
+   ],
+   "size": "function",
+   "cause": "newly admitted peer checks collapse but ignores explicit undersized geometry",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "A replacement sibling is read as though it occupied the old order",
+   "where": "src/focus/announced-order.ts:74 (reorderedPeers)",
+   "severity": "low",
+   "scenario": "In a strip with maxItems 2, start with Logs, Editor, Notes and focus Editor. In one transaction move Editor ahead of Logs, unregister Logs, then register and show a new Logs under the same ID at the end. The new Logs falls outside the final capacity, leaving Editor and Notes reachable. Once the departed Logs is excluded from the old order, Editor was first among those peers and is still first. The filter instead inserts the new Logs in the old first slot and produces a spurious \"Editor moved to position 1 of 2\".",
+   "fix": [
+    "src/focus/announcer.ts",
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "historical peers matched by ID alone",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "A policy rejects a pane that the built-in navigation accepts as open",
+   "where": "src/focus/resolve.ts:266 (resolveNavigation)",
+   "severity": "medium",
+   "scenario": "In a hosted strip, expand a zero-width pane while the prior frame's rectangle is still marked stale. Built-in next can select the pane from the current layout, as covered by the test for an open pane whose old rectangle is zero-width. A navigationPolicy selecting that same pane for a directional key loses its override because hasNavigableRect reads the old width before canNavigateTo can apply the currency rule. A different pane can win the fallback, or the arrow can do nothing. The README specifies that a stale measurement cannot close a pane the layout now shows.",
+   "fix": [
+    "src/focus/resolve.ts"
+   ],
+   "size": "line",
+   "cause": "raw geometry check bypasses layout currency",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5112,14 +5526,40 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "62b4c3ea1e046d5c17fe65a579de4a0732d40a24",
+ "reviewAt": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
  "drifts": [
   {
    "after": 0,
    "from": "ab26165d878c31ce15897955a43dffe961758ea0",
    "to": "62b4c3ea1e046d5c17fe65a579de4a0732d40a24",
    "kept": 0.996
+  },
+  {
+   "after": 8,
+   "from": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+   "to": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
+   "kept": 1
   }
  ],
- "lines": 1206
+ "lines": 1206,
+ "fixMoves": [
+  {
+   "run": 539,
+   "after": 8,
+   "from": "62b4c3ea1e046d5c17fe65a579de4a0732d40a24",
+   "to": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D160",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+   "to": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+   "changed": false
+  }
+ ]
 }

@@ -1,0 +1,210 @@
+{
+ "run": 575,
+ "areas": [
+  {
+   "area": "focus_1",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "3c509a184349c6b1ff8a1b00bb8f5ec4117d9e32",
+     "defects": [
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts",
+        "src/store/events.ts"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": true,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts",
+        "src/focus/types.ts",
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Unknown visibility masked sibling exclusions (scour) | fixed `e05614e15`",
+       "sha": null
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] Arriving siblings triggered spurious reorder announcements (scour) | fixed `f96606a80`",
+       "sha": null
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] Same-ID replacements counted as previous peers (scour) | fixed `f96606a80`",
+       "sha": null
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] Newly admitted panes with undersized boxes counted in announcements (scour) | fixed `bc35c65e3`, with historical size handling in `7f5cceca4`",
+       "sha": null
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] Move announcements treated unknown branches as open (scour) | fixed `e251312f0`",
+       "sha": null
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] Return moves used capacity from before the move began (scour) | fixed `cdc9711c3`",
+       "sha": null
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Stale placement vetoed an open strategy target (scour) | fixed `47bed7460`",
+       "sha": null
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] Stale size vetoed an open policy target (scour) | fixed `47bed7460`",
+       "sha": null
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] Stale descendants displaced measured directional targets (scour) | fixed `26f491e41`",
+       "sha": null
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] Raising panes disrupted cycling before redraw (scour) | fixed `c2c9ae2c0`. Is the additional tree walk and sibling sort for raising containers acceptable during stale-geometry cycling?",
+       "sha": null
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Out-of-modal strategy choices consumed arrow commands (scour) | fixed `5f18bde32`",
+       "sha": null
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] Nested desktops lost their raise settings (scour) | fixed `86c2fa58b`",
+       "sha": null
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] Strip hosts contributed false tab membership (scour) | fixed `46b7f1bb2`",
+       "sha": null
+      }
+     ],
+     "commits": 13,
+     "branch": "scour575-focus_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 276,
+       "total": 276
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7128901999999999,
+     "minutes": 9.689183333333334
+    }
+   ]
+  }
+ ],
+ "commit": "3c509a184349c6b1ff8a1b00bb8f5ec4117d9e32",
+ "on": "main",
+ "started": "2026-12-30T01:52:37.021Z"
+}

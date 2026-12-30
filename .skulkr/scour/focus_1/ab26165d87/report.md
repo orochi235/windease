@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus_1` (8 files, 1206 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D160 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr ledger report focus_1` rewrites this file from the ledger.
+Stopped: D176 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report focus_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -23,6 +23,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   6 | codex  |        3 |   3 |       14 |  10 |   2 |       34.8 |   20.8 |    46.3% | $0.65 |    $0.26 |     3.5 |
 |   7 | codex  |        7 |   3 |       17 |  13 |   1 |       50.4 |   33.4 |    48.8% | $0.59 |    $0.25 |     3.2 |
 |   8 | codex  |        4 |   1 |       18 |  13 |   1 |       52.1 |   34.1 |    42.4% | $0.59 |    $0.27 |     3.2 |
+|   9 | codex  |        2 |   2 |       20 |  15 |   1 |       66.7 |   46.7 |    46.1% | $0.60 |    $0.27 |     2.9 |
+|  10 | codex  |        6 |   4 |       24 |  17 |   3 |       67.3 |   43.4 |    43.0% | $0.70 |    $0.25 |     3.9 |
+|  11 | codex  |        4 |   3 |       27 |  20 |   2 |      117.9 |   90.9 |    46.7% | $0.57 |    $0.25 |     2.8 |
+|  12 | codex  |        3 |   1 |       28 |  19 |   4 |       69.4 |   41.4 |    40.7% | $0.55 |    $0.26 |     2.7 |
+|  13 | codex  |        4 |   2 |       30 |  20 |   4 |       76.2 |   46.2 |    39.5% | $0.55 |    $0.26 |     3.0 |
+|  14 | codex  |        4 |   0 |       30 |  18 |   6 |       55.1 |   25.1 |    32.3% | $0.61 |    $0.28 |     3.2 |
+|  15 | codex  |        4 |   2 |       32 |  19 |   7 |       56.1 |   24.1 |    31.7% | $0.49 |    $0.28 |     2.6 |
 
 ## Estimates
 
@@ -31,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        86 |      173 |      344.4 |  171.4 |    32.0% |       – |
-| all sources | Chao2     |        86 |      173 |        8.0 |  171.4 |    32.0% |       – |
+| codex       | Chao2     |         7 |       14 |       16.6 |    2.6 |    16.7% |       – |
+| all sources | Chao2     |        93 |      187 |       15.0 |  160.3 |    31.2% |       – |
 
 ## Defects
 
@@ -215,3 +222,17 @@ Each source's column counts the occasions that found the defect.
 | D173 | An earlier reorder masks a later reorder of the pane that ends up focused, so its move is not announced                                                         | src/focus/announcer.ts:286 (bindAnnouncer)                                                                        |     7 |     1 | medium   |
 | D174 | A strategy's valid navigation result is discarded when its destination lacks a geometry sample                                                                  | src/focus/resolve.ts:175 (builtinResolve)                                                                         |     7 |     1 | low      |
 | D175 | A stale zero-width rectangle keeps a newly opened pane out of navigation                                                                                        | src/focus/navigable.ts:39 (hasReachableRect)                                                                      |     8 |     1 | medium   |
+| D176 | An explicitly stale unplaced measurement can veto a newly reachable strategy target                                                                             | src/focus/navigable.ts:53 (hasReachableRect)                                                                      |     9 |     5 | medium   |
+| D177 | A headless announcement counts an explicitly unplaced sibling when another view is unresolved                                                                   | src/focus/announced-order.ts:29 (visibleOrder)                                                                    |     9 |     4 | low      |
+| D178 | Backward cycling can alternate between two raised panes while geometry is stale                                                                                 | src/focus/resolve.ts:112 (cycleOrder)                                                                             |    10 |     2 | medium   |
+| D179 | A strategy can consume an arrow by choosing a pane outside the active focus scope                                                                               | src/focus/resolve.ts:186 (builtinResolve)                                                                         |    10 |     2 | medium   |
+| D180 | A strip host can make its pane look like a tab in another host                                                                                                  | src/focus/arrangement.ts:249 (arrangementOf)                                                                      |    10 |     1 | medium   |
+| D181 | Move announcements treat an unknown destination as confirmed visible                                                                                            | src/focus/announcer.ts:57 (shownBranch)                                                                           |    10 |     2 | medium   |
+| D182 | A reorder can announce a position change for the focused pane that was caused entirely by an arriving sibling                                                   | src/focus/announced-order.ts:73 (reorderedPeers)                                                                  |    11 |     2 | medium   |
+| D183 | A stale descendant can prevent arrow navigation to its measured container                                                                                       | src/focus/resolve.ts:53 (directional)                                                                             |    11 |     2 | medium   |
+| D184 | A move round trip can compare against a layout from before the move began                                                                                       | src/focus/announcer.ts:224 (bindAnnouncer)                                                                        |    11 |     1 | medium   |
+| D185 | Sibling and cycle navigation can select a pane whose only rect is too small to be reachable                                                                     | src/focus/navigable.ts:49 (hasReachableRect)                                                                      |    12 |     1 | medium   |
+| D186 | A desktop nested inside another desktop loses its own raise configuration                                                                                       | src/focus/arrangement.ts:129 (raiseModeFor)                                                                       |    13 |     1 | medium   |
+| D187 | A reorder announcement counts a newly admitted pane even when its undated rectangle is zero-width                                                               | src/focus/announced-order.ts:123 (reorderedPeers)                                                                 |    13 |     2 | medium   |
+| D188 | A replacement sibling is read as though it occupied the old order                                                                                               | src/focus/announced-order.ts:74 (reorderedPeers)                                                                  |    15 |     1 | low      |
+| D189 | A policy rejects a pane that the built-in navigation accepts as open                                                                                            | src/focus/resolve.ts:266 (resolveNavigation)                                                                      |    15 |     1 | medium   |
