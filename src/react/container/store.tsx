@@ -54,6 +54,7 @@ import {
   settleTransition,
   useAttachedElement,
   useDropContainerLayout,
+  useElementBinding,
   useFittedStyle,
   useOverflowExtent,
   useOverflowOrigin,
@@ -71,7 +72,14 @@ import {
   type StoreContainerProps,
 } from './props.js';
 
-const NO_PLACEMENTS: ReadonlyMap<NodeId, PlacedRect> = new Map();
+const NO_MARKERS: ReadonlySet<NodeId> = new Set();
+
+function overlayMarkers(box: Element): ReadonlySet<NodeId> {
+  const ids = new Set<NodeId>();
+  for (const { id, element } of childElementsForContainer(box))
+    if (!element.hasAttribute('data-preview-source')) ids.add(id as NodeId);
+  return ids;
+}
 
 /** Keep the overlay subtree mounted when its caller supplies an inline renderer. */
 function OverlaySlot({ render, context }: { render: OverlayRenderer; context: OverlayContext }) {
@@ -185,12 +193,45 @@ export function StoreContainer({
     const drawn = new Set(chromeChildren);
     return children.filter((child) => !drawn.has(child)).map(({ id }) => id);
   }, [chrome, children, chromeChildren]);
+  const markers = useRef(NO_MARKERS);
+  const syncMarkers = useRef<(() => void) | undefined>(undefined);
+  const bindMarkers = useCallback((box: Element) => {
+    const read = () => {
+      markers.current = overlayMarkers(box);
+    };
+    const Observer = box.ownerDocument.defaultView?.MutationObserver;
+    const observer = Observer && new Observer(read);
+    observer?.observe(box, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [
+        'data-node',
+        'data-preview-source',
+        'data-node-container',
+        'data-node-container-root',
+      ],
+    });
+    read();
+    syncMarkers.current = () => {
+      if (!observer || observer.takeRecords().length) read();
+    };
+    return () => {
+      observer?.disconnect();
+      syncMarkers.current = undefined;
+      markers.current = NO_MARKERS;
+    };
+  }, []);
+  useElementBinding(ref, !chrome && overlay ? bindMarkers : null);
+  useLayoutEffect(() => syncMarkers.current?.());
+  const readOverlayMarkers = useCallback(() => markers.current, []);
   const geometryOwner = usePublishGeometry(
     parentId,
     ref,
     {
       ...layout,
-      placements: chrome ? renderedPlacements : NO_PLACEMENTS,
+      placements: renderedPlacements,
+      readDrawn: chrome ? undefined : readOverlayMarkers,
       unplaced: undrawn.length > 0 ? [...layout.unplaced, ...undrawn] : layout.unplaced,
     },
     scroller,
@@ -202,20 +243,14 @@ export function StoreContainer({
       (raises ? presetPlacedPaint(base.placements, children, base.affordances) : undefined) ??
       placedPaint(base.placements, base.affordances);
     const placements = new Map<NodeId, PlacedRect>();
-    // Aimed at only where the overlay marks its panes, which is how a drop finds them.
-    const box = ref.current;
-    const marked =
-      chrome !== undefined ||
-      (box !== null &&
-        childElementsForContainer(box).some(
-          ({ element }) => !element.hasAttribute('data-preview-source'),
-        ));
-    for (const child of marked ? drawnChildren : []) {
+    const marked = chrome ? undefined : readOverlayMarkers();
+    for (const child of drawnChildren) {
+      if (marked && !marked.has(child.id)) continue;
       const rect = base.placements.get(child.id);
       if (rect) placements.set(child.id, { ...rect, z: paint?.depths.get(child.id) ?? rect.z });
     }
     return { ...base, placements };
-  }, [chrome, drawnChildren, children, raises, readBaseLayout]);
+  }, [chrome, drawnChildren, children, raises, readBaseLayout, readOverlayMarkers]);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();

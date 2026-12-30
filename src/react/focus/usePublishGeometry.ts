@@ -165,6 +165,8 @@ function scrolledSlots(
 /** The part of a `useContainerLayout` result this hook reads. */
 export interface PublishableLayout {
   placements: ReadonlyMap<NodeId, PlacedRect>;
+  /** Overlay-only layouts mark the panes they draw after commit. */
+  readDrawn?: (() => ReadonlySet<NodeId>) | undefined;
   unplaced?: readonly NodeId[];
   visible: VisibleRect;
   /** The container's pan and zoom. Absent reads as the identity. */
@@ -308,6 +310,7 @@ export function usePublishGeometry(
       const shadowRoots = new Set<Node>();
       const rendered =
         !!el?.isConnected && (ownBox || drawsPaneDescendant(el, store, nodeId, shadowRoots));
+      const marked = rendered ? layout.readDrawn?.() : undefined;
       const slots =
         rendered && el
           ? scrolledSlots(store, el, placedChildren, scroller, shadowRoots)
@@ -319,7 +322,7 @@ export function usePublishGeometry(
         for (const [id, placed] of placedChildren) {
           const key = String(id);
           const slot = slots?.get(key);
-          if (slot && 'hidden' in slot) {
+          if ((marked && !marked.has(id)) || (slot && 'hidden' in slot)) {
             hidden ??= [];
             hidden.push(id);
             continue;

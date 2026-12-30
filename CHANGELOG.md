@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use marked overlay panes for keyboard navigation and split previews.
+
 - Update workspace seam limits when a child’s measured content size changes.
 
 - Follow scroll refs mounted or replaced by a sibling without rendering the container.

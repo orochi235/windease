@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -14,6 +15,11 @@ import {
 } from '../index.js';
 import { Container, type DropIntentContext, type OverlayRenderer } from './Container.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
+import {
+  GeometryProvider,
+  type GeometryRegistry,
+  useGeometryRegistry,
+} from './focus/useGeometrySource.js';
 import type { Chrome } from './NodeRenderer.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -826,6 +832,62 @@ describe('<Container splitPreview>', () => {
       expect(el?.nextElementSibling).toBeNull();
     },
   );
+
+  it('only publishes and targets the panes an overlay marks', async () => {
+    const store = makeStore();
+    const source = asNodeId('source');
+    store.registerNode(createNode({ id: source, parentId: Z, focus: true }));
+    store.showNode(source);
+    let controller!: DragController;
+    let geometry!: GeometryRegistry;
+    function CaptureGeometry() {
+      const registry = useGeometryRegistry();
+      if (registry) geometry = registry;
+      return null;
+    }
+    let mark!: (marked: boolean) => void;
+    function OverlayPane() {
+      const [marked, setMarked] = useState(true);
+      mark = setMarked;
+      return (
+        <button type="button" data-node={marked ? 'b' : undefined}>
+          B
+        </button>
+      );
+    }
+    const overlay: OverlayRenderer = ({ placements }) =>
+      placements.has(asNodeId('b')) ? <OverlayPane /> : null;
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <CaptureGeometry />
+            <DragProvider>
+              <CaptureController into={(c) => (controller = c)} />
+              <Container parentId={Z} viewport={{ w: 200, h: 100 }} overlay={overlay} splitOnDrop />
+            </DragProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    stubRects(container);
+    await act(async () => geometry.refreshFlowGeometry());
+    expect(geometry.rects.has('b')).toBe(true);
+    expect(geometry.rects.has('a')).toBe(false);
+    await act(async () => mark(false));
+    await waitFor(() => expect(geometry.rects.has('b')).toBe(false));
+    await act(async () => mark(true));
+    await waitFor(() => expect(geometry.rects.has('b')).toBe(true));
+    await hover(controller, container, { x: 100, y: 5 }, source, {
+      b: { x: 200 / 3, y: 0, w: 200 / 3, h: 100, z: 0 },
+    });
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: 'b' });
+    stubPreviewedRects(container);
+    await act(async () => controller.updateHoverByPoint(50, 5));
+    await waitFor(() =>
+      expect(controller.state()?.hover?.intent).not.toMatchObject({ kind: 'split', ontoId: 'a' }),
+    );
+  });
 
   it('draws nothing when splitPreview is none', async () => {
     const store = makeStore();
