@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Avoid sizing a torn tab from an unrelated floating pane.
+
 - Honor cancellation during the final store-backed write of a mixed controlled drop.
 
 - Use local viewport dimensions for tears into transformed SVG viewports and graphics.
