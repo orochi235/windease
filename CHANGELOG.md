@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow a stack tab model to select a tab admitted by another view of the same stack.
+
 - Use available drop registrations for keyboard move policies when the destination has a visible target.
 
 - Give inline reorder grips a touch box even when an authored stylesheet marks inline display important.

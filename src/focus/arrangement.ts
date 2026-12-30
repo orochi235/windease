@@ -307,8 +307,8 @@ export function arrangementOf(
   const items = (candidates: LayoutItem[]) =>
     filters.reduce((result, filter) => filter(result), candidates);
   const matchesKind = previewStrategy === undefined || arrangementKind(drawnStrategy) === arranges;
-  const admissions = () =>
-    host !== undefined
+  const admissions = (shared = false) =>
+    host !== undefined && !shared
       ? [(child: Node) => includeChild?.(child) !== false]
       : layoutAdmissions(
           view.store,
@@ -390,11 +390,7 @@ export function arrangementOf(
     pageStateFor(child: Node): unknown {
       if (!paged) return stored;
       let pageLayout = layout;
-      if (
-        flowed &&
-        host === undefined &&
-        (!layout?.viewport || layout.includeChild?.(child) === false)
-      ) {
+      if (flowed && (!layout?.viewport || layout.includeChild?.(child) === false)) {
         for (const candidate of focusHosts(view.store, node.id)) {
           if (candidate === layout?.host || candidate.includeChild?.(child) === false) continue;
           const inputs = focusLayoutInputs(view.store, node, undefined, candidate);
@@ -499,7 +495,7 @@ export function arrangementOf(
     /** Whether the tab can be selected, on any page and in any view: every host of the
      *  container shares the selection. */
     includesTab(child: Node): boolean {
-      return admits(child) && takesTab(child);
+      return takesTab(child) && admissions(true).some((include) => include(child));
     },
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(

@@ -356,6 +356,30 @@ describe('useStack', () => {
     expect(mount(store).current?.activeId).toBe('b');
   });
 
+  it('selects a tab admitted by another rendering of the same stack', async () => {
+    const store = seeded();
+    const stack = id('s1');
+    const strategies = new Map([['stack', stackStrategy as never]]);
+    const first = new ContainerHost(store, stack, strategies, {
+      includeChild: (child) => child.id === 'a',
+    });
+    const second = new ContainerHost(store, stack, strategies, {
+      includeChild: (child) => child.id === 'b',
+    });
+    first.setViewport({ w: 300, h: 200 });
+    second.setViewport({ w: 300, h: 200 });
+    try {
+      const seen = mount(store);
+      expect(seen.current?.tabs.map(({ id }) => id)).toEqual(['b']);
+      await act(async () => seen.current?.activate(id('a')));
+      expect(store.truth.getNode(stack)?.container?.config).toMatchObject({ activeId: 'a' });
+      expect(seen.current?.tabs.map(({ id }) => id)).toEqual(['b']);
+    } finally {
+      second.destroy();
+      first.destroy();
+    }
+  });
+
   it('selects the current flowed page inside and outside the layout scope', async () => {
     const store = seeded({ mode: 'flowed' });
     const stack = id('s1');
