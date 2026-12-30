@@ -103,6 +103,21 @@ describe('container hosts taking part in a move', () => {
     logged.mockRestore();
   });
 
+  it('skips departure when the host has only seeded its state', () => {
+    const store = build();
+    store.setContainerState(FROM, undefined);
+    const initialState = vi.fn(() => ({ held: [PANE, PEER] }));
+    const depart = vi.fn((_id: string, state: unknown) => state);
+    const mounted = host(store, FROM, holding({ initialState, depart }));
+    mounted.setViewport({ w: 200, h: 100 });
+    mounted.layout();
+    expect(initialState).toHaveBeenCalled();
+    store.moveNode(PANE, TO);
+    expect(depart).not.toHaveBeenCalled();
+    expect(store.truth.getContainerState(FROM)).toBeUndefined();
+    mounted.destroy();
+  });
+
   it('asks once for hosts that share a strategy, even when it throws', () => {
     const store = build();
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});

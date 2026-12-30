@@ -192,12 +192,17 @@ describe('startPointerSession', () => {
           .toBe(!prevented);
     };
     const press = new PointerEvent('pointerdown', mouse);
+    let on!: ReturnType<typeof session>;
+    grip.addEventListener('pointerdown', () => {
+      on = session({}, press);
+    }, { once: true });
     grip.dispatchEvent(press);
-    const on = session({}, press);
     const detached = document.createElement('div');
     const before = ['dragstart', 'selectstart'].map((type) =>
       grip.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),
     );
+    grip.setPointerCapture = vi.fn();
+    expect(on.held.capture(grip)).toBe(true);
     expect(on.held.capture(detached)).toBe(false);
     const after = ['dragstart', 'selectstart'].map((type) =>
       grip.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),

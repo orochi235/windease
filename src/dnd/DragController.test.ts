@@ -1939,6 +1939,16 @@ describe('DragController — window safety net', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(['mouseup', 'pointermove'])('drops an unbound chord on %s', async (type) => {
+    const win = stubWindow();
+    const { s, c } = await hoveringZ2();
+    win.dispatchEvent(Object.assign(pointer(type, 7, 'mouse'), { button: 0, buttons: 2 }));
+    expect(s.truth.getParent(asNodeId('p'))?.id).toBe('z2');
+    expect(c.state()).toBeNull();
+    win.dispatchEvent(Object.assign(pointer('pointerup', 7, 'mouse'), { button: 2, buttons: 0 }));
+    expect(s.truth.getParent(asNodeId('p'))?.id).toBe('z2');
+  });
+
   it('publishes a moved target to a still pointer when the offer is unchanged', async () => {
     stubWindow();
     const c = new DragController(buildStore());
