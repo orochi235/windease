@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve structural selectors in shadow-root reorder grips where constructable stylesheets are supported.
+
 - Keep holes between wrapped inline fragments out of pane stack and split hit testing.
 
 - Keep fallback drag ghosts above preexisting popovers under the cursor and order newly opened layers correctly.

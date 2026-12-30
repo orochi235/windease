@@ -916,3 +916,26 @@ it.each(
     }
   },
 );
+
+it('keeps the last shadow grip as the last child when installing styles', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({ mode: 'open' });
+  const grip = root.appendChild(document.createElement('button'));
+  Object.defineProperty(root, 'adoptedStyleSheets', { value: [], writable: true });
+  const replaceSync = vi.fn();
+  Object.defineProperty(CSSStyleSheet.prototype, 'replaceSync', {
+    configurable: true,
+    value: replaceSync,
+  });
+  const release = bindGripDisplay(grip);
+  try {
+    expect(root.lastElementChild).toBe(grip);
+    expect(root.adoptedStyleSheets).toHaveLength(1);
+    expect(replaceSync).toHaveBeenCalledWith(expect.stringContaining('touch-action: none'));
+  } finally {
+    release();
+    Reflect.deleteProperty(CSSStyleSheet.prototype, 'replaceSync');
+    host.remove();
+  }
+  expect(root.adoptedStyleSheets).toHaveLength(0);
+});

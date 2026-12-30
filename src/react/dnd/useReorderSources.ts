@@ -88,15 +88,14 @@ interface GripStyles {
 }
 
 /** Document styles do not apply to a grip declared inside a shadow root. */
-const gripStyles = new WeakMap<ShadowRoot, { element: HTMLStyleElement; count: number }>();
+const gripStyles = new WeakMap<ShadowRoot, { remove: () => void; count: number }>();
 function retainGripStyles(grip: Element): GripStyles {
   const root = grip.getRootNode();
   if (!('host' in root)) return { root, release() {} };
   const shadow = root as ShadowRoot;
   let entry = gripStyles.get(shadow);
   if (!entry) {
-    const style = grip.ownerDocument.createElement('style');
-    style.textContent = `
+    const rules = `
       [${GRIP_POLICY}="claim"][data-windease-handle],
       [${CONTENTS_GRIP}] > *,
       [${CONTENTS_GRIP}] > [data-windease-measure-contents] > *,
@@ -110,7 +109,22 @@ function retainGripStyles(grip: Element): GripStyles {
         user-select: none;
       }
     `;
-    entry = { element: shadow.appendChild(style), count: 0 };
+    const Sheet = grip.ownerDocument.defaultView?.CSSStyleSheet;
+    let remove: () => void;
+    if (Sheet?.prototype.replaceSync && shadow.adoptedStyleSheets) {
+      const sheet = new Sheet();
+      sheet.replaceSync(rules);
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
+      remove = () => {
+        shadow.adoptedStyleSheets = shadow.adoptedStyleSheets.filter((value) => value !== sheet);
+      };
+    } else {
+      const style = grip.ownerDocument.createElement('style');
+      style.textContent = rules;
+      shadow.append(style);
+      remove = () => style.remove();
+    }
+    entry = { remove, count: 0 };
     gripStyles.set(shadow, entry);
   }
   entry.count++;
@@ -119,7 +133,7 @@ function retainGripStyles(grip: Element): GripStyles {
     root,
     release() {
       if (--bound.count > 0) return;
-      bound.element.remove();
+      bound.remove();
       gripStyles.delete(shadow);
     },
   };
