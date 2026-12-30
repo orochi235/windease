@@ -233,11 +233,7 @@ export function layoutAdmissions(
     });
   return drawing.map(({ includeChild }) => (child) => {
     const includes = includeChild?.(child) !== false;
-    if (recording)
-      recordTrialInput(
-        store,
-        () => (includeChild?.(store.truth.getNode(child.id) ?? child) !== false) === includes,
-      );
+    if (recording) recordTrialInput(store, () => (includeChild?.(child) !== false) === includes);
     return includes;
   });
 }

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reuse wrapped drop previews when admission still agrees with the projected placement.
+
 - Use current layout visibility for move announcements and honor explicit collapse when only geometry can answer.
 
 - Refresh pending publication deadlines when container layout inputs change.
