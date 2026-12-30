@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Compare round-trip moves with the peer placements and layout at departure.
+
 - Count newly shown panes in reorder positions before the next draw.
 
 - Exclude panes outside the host’s focus scope from move and reorder positions.
