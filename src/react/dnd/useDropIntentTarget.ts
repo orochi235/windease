@@ -678,6 +678,8 @@ function gridArea(
   rows: boolean,
   explicit: number,
   containerAlign: string,
+  physicalX: boolean,
+  reverse: boolean,
 ): GridArea | undefined {
   if (!style) return undefined;
   const start = (rows ? style.gridRowStart : style.gridColumnStart)?.trim() ?? '';
@@ -697,7 +699,12 @@ function gridArea(
     gridSpan(value) === undefined;
   if (unresolved(start) || unresolved(end)) return undefined;
   const self = rows ? style.alignSelf : style.justifySelf;
-  const fraction = lineFraction(self && self !== 'auto' ? self : containerAlign || '', false) ?? 0;
+  const alignment = self && self !== 'auto' ? self : containerAlign || '';
+  const position = alignment.trim().replace(/^(?:safe|unsafe)\s+/, '');
+  const fraction =
+    physicalX && (position === 'left' || position === 'right')
+      ? Number((position === 'left') === reverse)
+      : (lineFraction(alignment, false) ?? 0);
   if (a !== undefined && b !== undefined)
     return { from: Math.min(a, b), length: Math.max(1, Math.abs(a - b)), fraction };
   const length = (a !== undefined ? spanB : (spanA ?? spanB)) ?? 1;
@@ -815,7 +822,7 @@ function cssGridTracks(
   const explicit = declared > 0 && declared <= sizes.length ? declared : sizes.length;
   const itemAlignment = rows ? css.alignItems : css.justifyItems;
   const areas = entries.map(({ child }) =>
-    gridArea(child.gridStyle, rows, explicit, itemAlignment),
+    gridArea(child.gridStyle, rows, explicit, itemAlignment, local === 'x', reverse),
   );
   const project = (collapse: boolean): DropTrack[] => {
     const pixels = (collapse ? open : sizes).map(Number.parseFloat);
