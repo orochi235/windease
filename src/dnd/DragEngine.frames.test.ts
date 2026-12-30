@@ -251,7 +251,10 @@ describe('sampleFrame', () => {
     'refuses a release when its %s closes the hit view',
     (close) => {
       const { engine, store, target } = scene({ schedule: { request: () => 1, cancel: () => {} } });
-      engine.addDropTarget(outer, target({ bounds: () => ({ x: 200, y: 0, w: 100, h: 100 }) }));
+      engine.addDropTarget(
+        outer,
+        target({ bounds: () => ({ x: 200, y: 0, w: 100, h: 100, z: 0 }) }),
+      );
       let present = true;
       let releasing = false;
       let releaseReads = 0;
@@ -284,7 +287,7 @@ describe('sampleFrame', () => {
     let releasing = false;
     let reads = 0;
     const write = vi.fn(() => {
-      store.moveNode(moving, outer, { at: 1 });
+      store.moveNode(moving, outer, 1);
     });
     engine.addDropTarget(
       outer,

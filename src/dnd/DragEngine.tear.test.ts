@@ -23,7 +23,7 @@ import { onScreen } from '../space.js';
 import { coreOf } from '../store/core.js';
 import { DragController, pointerDragSource } from './DragController.js';
 import { checkAccept } from './DragEngine/accept/trial.js';
-import { commitDrop } from './DragEngine/commit/drop.js';
+import { commitDrop, createIdMaker } from './DragEngine/commit/drop.js';
 import { DragEngine } from './DragEngine/index.js';
 import { createDropWorld } from './hand-preview.js';
 
@@ -1961,13 +1961,21 @@ it.each(['hover', 'release'] as const)(
         ],
       ]),
     };
-    const offer = () => ({ targetId: ROOT, tear: true, cursor: onScreen({ x: 300, y: 150 }) });
+    const offer = () => ({
+      targetId: ROOT,
+      tear: true as const,
+      cursor: onScreen({ x: 300, y: 150 }),
+    });
     const accepted =
       phase === 'hover'
         ? checkAccept(world, source, offer())
         : commitDrop(
             world,
-            { splitConfig: undefined },
+            {
+              makeStackId: createIdMaker(s, 'stack'),
+              makeSplitId: createIdMaker(s, 'split'),
+              splitConfig: undefined,
+            },
             source,
             offer,
             () => true,
