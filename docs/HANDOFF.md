@@ -7,7 +7,8 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 
 ## Next (2026-12-30)
 
-- **Ask Mike whether to push `main`.** It holds the finished drop-hook work below and many scour ledger commits; he has not okayed this push.
+- **`main` was pushed on 2026-12-30 with Mike's okay**, the drop-hook work included. Check its CI: `gh run list --branch main`. Later ledger
+  commits need asking again.
 - **Then the nightly three-engine run**, `gh run list --workflow e2e-engines.yml`. Run 52708372106 (at 4397ff5b) failed four Firefox focus
   tests: `focus-settle.spec.ts` 23, 36 and 59, and `focus-policies.spec.ts:119` with `modal: true`. In each, Tab did not focus the next pane.
   Cause unread. Scour fix 608 on `focus_1` landed on `main` afterwards and may bear on it; check in Firefox before digging.
