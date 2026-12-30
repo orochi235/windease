@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve inline-flow insertion when a Zone has a single inline pane left.
+
 - Allow structural drops on a pane’s visible descendants when its own box is hidden.
 
 - Keep text-only touch grips usable beside icons that are hidden with CSS.

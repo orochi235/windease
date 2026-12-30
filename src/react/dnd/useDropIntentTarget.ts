@@ -279,6 +279,7 @@ function measuredChild(
 function flowAxis(
   rects: readonly { rect: ScreenRect }[],
   css: CSSStyleDeclaration | undefined,
+  loneItem: Element | undefined,
 ): 'x' | 'y' {
   const vertical = isVerticalWriting(css);
   if (isFlex(css)) {
@@ -286,7 +287,12 @@ function flowAxis(
     return vertical === rows ? 'y' : 'x';
   }
   const block = vertical ? 'x' : 'y';
-  if (!isGrid(css)) return rects.length > 1 ? axisFromRects(rects, vertical ? 'y' : 'x') : block;
+  if (!isGrid(css)) {
+    const inline = otherAxis(block);
+    if (rects.length > 1) return axisFromRects(rects, inline);
+    const display = loneItem?.ownerDocument.defaultView?.getComputedStyle(loneItem).display;
+    return display?.startsWith('inline') ? inline : block;
+  }
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
   const tracks = trackSizes(template).filter((track) => !isCollapsedTrack(track));
@@ -1489,7 +1495,7 @@ export function useDropIntentTarget(
         const layoutAxis: 'x' | 'y' =
           declaredAxis ??
           (isFlow
-            ? flowAxis(localRects, css)
+            ? flowAxis(localRects, css, rects.length === 1 ? painted.get(rects[0]!.id) : undefined)
             : isRow
               ? arranged.options.axis === 'y'
                 ? 'y'
