@@ -465,6 +465,10 @@ function admitsTarget(
   const override = verdict === true;
   const target = store.truth.getNode(targetId);
   const strategy = target ? dropStrategyAt(world, target) : site.originalStrategy;
+  if (target)
+    recordTrialInputOnce(store, `drop-strategy:${targetId}`, () =>
+      () => dropStrategyAt(world, target) === strategy,
+    );
   if (
     !override &&
     (!withinParent ||

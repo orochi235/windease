@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh redirected drop admission when the resolved layout strategy changes.
+
 - Trace unusable acceptPolicy answers before deferring to the layout strategy.
 
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
