@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep nested targets aligned when a drop preview resizes a rotated pane.
+
 - Apply touch handling on the first press of a reorder grip in a shadow root attached after mount.
 
 - Infer flow drop axes from the in-flow pane boxes, including inline content inside boxless wrappers.
