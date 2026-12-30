@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report a released resize key even while another resize key remains held.
+
 - Keep a native dialog open when Escape cancels a resize or reveal drag.
 
 - Honor keyboard shortcuts claimed by the host before a resize or reveal.

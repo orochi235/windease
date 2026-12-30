@@ -84,6 +84,18 @@ const width = (store: Store, name: string) =>
   (store.truth.getNode(id(name))?.membership?.placement.size as { w?: number } | undefined)?.w;
 
 describe('seam.resized', () => {
+  it('reports a released resize key while another is held', async () => {
+    const { heard, seam } = renderRow();
+    const el = seam('a');
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight' }));
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowLeft' }));
+    await act(async () => fireEvent.keyUp(el, { key: 'ArrowLeft' }));
+    expect(heard).toHaveLength(1);
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight', repeat: true }));
+    await act(async () => fireEvent.keyUp(el, { key: 'ArrowRight' }));
+    expect(heard).toHaveLength(2);
+  });
+
   it('claims Escape during a pointer resize', async () => {
     const { seam } = renderRow();
     expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(true);

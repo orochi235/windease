@@ -862,7 +862,7 @@ export function AffordanceHandle({
     [finishKeyMove, reportResize],
   );
 
-  // The resize keys now down. Their steps are one report, made when the last comes up.
+  // The resize keys now down. A release reports the steps accumulated so far.
   const stepKeys = useRef(new Set<string>());
   const bounds = affordance.bounds;
   const travel = bounds ? undefined : affordance.travel;
@@ -997,7 +997,7 @@ export function AffordanceHandle({
       ) {
         keys.clear();
       } else if (!keys.delete(keyOf(e))) return;
-      if (keys.size === 0 && !pointer.current) reportResize();
+      if (!pointer.current) reportResize();
     },
     [reportResize],
   );
