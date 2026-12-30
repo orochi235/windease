@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve sticky travel, floats, and clearing when zooming out a block container.
+
 - Announce a controlled window move when its owner accepts the position after key release.
 
 - Preserve the order of authored logical and physical margins and dimensions across zoom.

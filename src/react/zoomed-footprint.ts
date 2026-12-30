@@ -238,6 +238,7 @@ class Footprint {
     ) {
       this.holdTransitions();
       const inline = !item && own.display.startsWith('inline');
+      const float = item ? 'none' : own.cssFloat || 'none';
       const writing = outer.writingMode ?? '';
       const vertical = /^(vertical|sideways)-/.test(writing);
       const rtl = outer.direction === 'rtl';
@@ -265,7 +266,28 @@ class Footprint {
         // Firefox counts a block's child at its full size, negative margin or
         // not, each time something inside the child moves. A grid's it does not.
         this.frameOverlay.put('display', inline ? 'inline-grid' : 'grid');
-        this.frameOverlay.put('grid-template-columns', inline ? 'max-content' : '100%');
+        this.frameOverlay.put(
+          'grid-template-columns',
+          inline || float !== 'none' ? 'max-content' : '100%',
+        );
+        if (float !== 'none') {
+          this.frameOverlay.put('float', float);
+          overlay.put('float', 'none');
+        }
+        if (own.clear && own.clear !== 'none') {
+          this.frameOverlay.put('clear', own.clear);
+          overlay.put('clear', 'none');
+        }
+        if (own.position === 'sticky') {
+          this.frameOverlay.put('position', 'sticky');
+          for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+            this.frameOverlay.put(side, own[side] || 'auto');
+            overlay.put(side, 'auto');
+          }
+          this.frameOverlay.put('z-index', own.zIndex || 'auto');
+          overlay.put('position', 'relative');
+          overlay.put('z-index', 'auto');
+        }
         if (inline) this.frameOverlay.put('vertical-align', own.verticalAlign || 'baseline');
         this.frameOverlay.put('align-items', 'start');
         // On the frame these still collapse with the margins around it.
@@ -277,7 +299,12 @@ class Footprint {
       }
       // Elsewhere an end margin would undo `margin: auto` centering.
       const pullY =
-        inline || !vertical || item || fromBottom || margin.top + natural.h > room.h + 0.5;
+        inline ||
+        float !== 'none' ||
+        !vertical ||
+        item ||
+        fromBottom ||
+        margin.top + natural.h > room.h + 0.5;
       if (pullY) {
         overlay.put('margin-bottom', `${pulledMargin(margin.bottom, natural.h, y, scale)}px`);
         // With less to scroll, a scrollbar may have gone and left more width.
@@ -285,7 +312,12 @@ class Footprint {
         css.w = this.css(el).width;
       }
       const pullX =
-        inline || vertical || item || fromRight || margin.left + natural.w > room.w + 0.5;
+        inline ||
+        float !== 'none' ||
+        vertical ||
+        item ||
+        fromRight ||
+        margin.left + natural.w > room.w + 0.5;
       if (pullX) {
         overlay.put('margin-right', `${pulledMargin(margin.right, natural.w, x, scale)}px`);
       }
