@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Speed up hover admission in compact grids with fixed columns.
+
 - Show store-backed owner writes in mixed drop previews and tell host owners where the pane settles.
 
 - Respect modal backdrops in closed shadow roots registered with the drag controller.

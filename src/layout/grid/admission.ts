@@ -18,6 +18,23 @@ function fitsPackedArrival(cfg: GridConfig, items: LayoutItem[], sourceId: strin
   return true;
 }
 
+/** With no count overflow, compact unit cells fill a column from its top. */
+function fitsCompactColumns(items: LayoutItem[], cols: number, rows: number | undefined): boolean {
+  if (rows === undefined) return items.every((item) => (explicitCell(item)?.col ?? 0) < cols);
+  if (items.length > cols * rows) return false;
+  const columnLoads = new Map<number, number>();
+  for (const item of items) {
+    if (placementOf(item).span) return false;
+    const cell = explicitCell(item);
+    if (!cell) continue;
+    if (cell.col >= cols) return false;
+    const load = (columnLoads.get(cell.col) ?? 0) + 1;
+    if (load > rows) return false;
+    columnLoads.set(cell.col, load);
+  }
+  return true;
+}
+
 export function fitsCapacity(
   cfg: GridConfig,
   items: LayoutItem[],
@@ -31,6 +48,13 @@ export function fitsCapacity(
   const rowCap = dims.rows ?? dims.maxRows;
   const source = sourceId === undefined ? undefined : items.find(({ id }) => id === sourceId);
   if (source) {
+    if (
+      !overCap &&
+      cfg.compact === 'up' &&
+      dims.cols !== undefined &&
+      fitsCompactColumns(items, dims.cols, rowCap)
+    )
+      return true;
     let hasCells = false;
     const units =
       !overCap &&
