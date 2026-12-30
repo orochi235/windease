@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Respect modal backdrops in closed shadow roots registered with the drag controller.
+
 - Keep hover markers, previews, and releases on the sampled modal drop layer.
 
 - Keep drop hit bounds aligned with one-axis overflow clips in rotated views.

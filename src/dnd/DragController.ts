@@ -379,6 +379,8 @@ export class DragController {
   private pointerSession: PointerSession | null = null;
   /** The roots followed now, each with a token for the notification that added it. */
   private readonly dragShadows = new Map<ShadowRoot, object>();
+  private readonly dragShadowHosts = new Map<Element, ShadowRoot>();
+  private readonly shadowAtHost = (host: Element) => this.dragShadowHosts.get(host);
   private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
   private sourceElement: Element | undefined;
   /** The pointer that began the drag, when the host said which. The safety
@@ -401,7 +403,7 @@ export class DragController {
       schedule: rafScheduler,
       [withDropScope]: (point, sample) => {
         const document = this.dragDocument;
-        this.dropModal = document && nativeModalAt(document, point.x, point.y);
+        this.dropModal = document && nativeModalAt(document, point.x, point.y, this.shadowAtHost);
         return sample();
       },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
@@ -449,6 +451,7 @@ export class DragController {
         pointerSession?.end();
         const removed = [...this.dragShadows.keys()];
         this.dragShadows.clear();
+        this.dragShadowHosts.clear();
         this.reflectHover(state);
         for (const root of removed) this.announceDragShadow(root, undefined);
       }
@@ -475,8 +478,13 @@ export class DragController {
 
   private publishDragShadow(root: ShadowRoot, present: boolean): void {
     const token = present ? {} : undefined;
-    if (token) this.dragShadows.set(root, token);
-    else this.dragShadows.delete(root);
+    if (token) {
+      this.dragShadows.set(root, token);
+      this.dragShadowHosts.set(root.host, root);
+    } else {
+      this.dragShadows.delete(root);
+      this.dragShadowHosts.delete(root.host);
+    }
     this.announceDragShadow(root, token);
   }
 

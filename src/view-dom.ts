@@ -69,10 +69,13 @@ export function nativeModalAt(
   root: Document | ShadowRoot,
   x: number,
   y: number,
+  knownRoot?: (host: Element) => ShadowRoot | undefined,
 ): Element | undefined {
   let hit = root.elementFromPoint?.(x, y) ?? null;
   for (;;) {
-    const inside: Element | null | undefined = hit?.shadowRoot?.elementFromPoint?.(x, y);
+    const shadow: ShadowRoot | undefined | null =
+      hit && (hit.shadowRoot ?? knownRoot?.(hit));
+    const inside: Element | null | undefined = shadow?.elementFromPoint?.(x, y);
     if (!inside || inside === hit) break;
     hit = inside;
   }

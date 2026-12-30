@@ -191,10 +191,14 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
     blocks() {
       if (observer) forgetReopened(observer.takeRecords());
       const roots = rootsAroundGrip();
-      for (const root of roots) {
-        const front = nativeModalAt(root, at.clientX, at.clientY);
-        if ((front && !composedContains(front, grip)) || closedModalAt(root)) return true;
-      }
+      const shadows = new Map<Element, ShadowRoot>();
+      for (const root of roots)
+        if ('host' in root) shadows.set(root.host, root);
+      const front = nativeModalAt(grip.ownerDocument, at.clientX, at.clientY, (host) =>
+        shadows.get(host),
+      );
+      if (front && !composedContains(front, grip)) return true;
+      for (const root of roots) if (closedModalAt(root)) return true;
       for (const modal of elsewhere(roots)) if (!behind.has(modal)) return true;
       return false;
     },
