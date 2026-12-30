@@ -5,6 +5,7 @@ import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { elementFrame } from '../../element-frame.js';
 import {
   asNodeId,
+  ContainerHost,
   type ContainerLayout,
   createNode,
   type DragController,
@@ -1929,6 +1930,55 @@ it('uses the same turned and scrolled content point for grid cells and previews'
     vi.unstubAllGlobals();
   }
 });
+
+it.each([false, true])(
+  'accepts ordinary strip drops with strict cell fitting (custom=%s)',
+  async (custom) => {
+    const store = storeWithNodes();
+    const from = asNodeId('from');
+    store.registerNode(
+      createNode({ kind: 'zone', id: from, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.moveNode(SOURCE, from);
+    const host = new ContainerHost(store, Z, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 100, h: 100 });
+    let controller!: DragController;
+    try {
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider dragOverlay={null}>
+            <Fixture
+              capture={(value) => {
+                controller = value;
+              }}
+              preview={false}
+              retarget={false}
+              observe={() => {}}
+              cellAt={(point, source) => host.cellAt(point, source)}
+              requireCell
+              {...(custom
+                ? {
+                    resolve: ({ cell, resolve }: DropIntentContext) =>
+                      cell === null ? resolve() : { kind: 'reject' },
+                  }
+                : {})}
+            />
+          </DragProvider>
+        </Provider>,
+      );
+      bounds(getByTestId('inner'), 0, 100, 100);
+      bounds(getByTestId('target'), 0, 100, 100);
+      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+      await sample(controller, 20, 25);
+      expect(controller.state()?.hover).toMatchObject({
+        accepted: true,
+        intent: { kind: 'insert' },
+      });
+    } finally {
+      host.destroy();
+    }
+  },
+);
 
 it.each([undefined, null])(
   'routes strict-fit drops when the cell probe returns %s',

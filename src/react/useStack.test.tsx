@@ -14,6 +14,7 @@ import {
   Store,
   stackStrategy,
 } from '../index.js';
+import { withDropOutcome } from '../test-utils/drop-outcome.js';
 import { Container } from './Container.js';
 import { useStack } from './dnd/useStack.js';
 import { type LayoutInfo, LayoutScope } from './LayoutContext.js';
@@ -50,7 +51,7 @@ function seeded(config: Record<string, unknown> = {}): Store {
 function mount(
   store: Store,
   channels?: Map<NodeId, Record<string, number>>,
-  layout?: Pick<LayoutInfo, 'previewSourceId' | 'placements' | 'containerId'>,
+  layout?: Pick<LayoutInfo, 'previewSourceId' | 'placements' | 'containerId' | 'pageMembers'>,
 ) {
   const seen: { current: ReturnType<typeof useStack> | null } = { current: null };
   const Probe = memo(function Probe() {
@@ -433,6 +434,45 @@ describe('useStack', () => {
     expect(drawn.placements.has(id('a'))).toBe(true);
     expect(drawn.placements.has(id('b'))).toBe(false);
     expect(mount(store).current?.tabs.map(({ id }) => id)).toEqual(['a']);
+  });
+
+  it('keeps an incoming preview on its own flowed page inside an assigned pager', () => {
+    const store = seeded({ inner: { mode: 'flowed' } });
+    const stack = id('s1');
+    const incoming = id('incoming');
+    const from = id('from');
+    store.registerNode(
+      createNode({ id: from, kind: 'zone', container: { strategyId: 'stack', config: {} } }),
+    );
+    store.registerNode(createNode({ id: incoming, kind: 'panel', parentId: from }));
+    store.showNode(incoming);
+    const nested = pageStrategy(pagedStack);
+    const registry = new Map([['nested-stack', nested as never]]);
+    store.setStrategy(stack, 'nested-stack');
+    const host = new ContainerHost(store, stack, registry);
+    try {
+      host.setViewport({ w: 300, h: 160 });
+      host.setPreview(
+        withDropOutcome(
+          store,
+          stack,
+          { insertId: incoming, insertIndex: 0, cursor: { x: 10, y: 50 } },
+          registry,
+        ),
+      );
+      const drawn = host.layout();
+      expect(drawn.isPreview).toBe(true);
+      expect(drawn.pageMembers).toEqual(new Set([incoming]));
+      expect(drawn.placements.has(incoming)).toBe(true);
+      const seen = mount(store, new Map(drawn.channels), {
+        placements: drawn.placements,
+        pageMembers: drawn.pageMembers!,
+        previewSourceId: incoming,
+      });
+      expect(seen.current?.tabs).toEqual([]);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('reports each tab its own bar under stacked tabs', () => {
