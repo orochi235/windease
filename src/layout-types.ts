@@ -864,7 +864,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.
    * Strategies that don't implement it are treated as accept-all. `context`
-   * carries the container's persisted state and the child being dropped.
+   * carries the container's persisted or initial state and the child being dropped.
    * `reorder` is true when the child already belongs to the destination.
    */
   canAccept?(

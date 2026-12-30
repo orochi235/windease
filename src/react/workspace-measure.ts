@@ -1,4 +1,10 @@
-import { clipEdge, containsPaint, overflowOf, paddingClipBox } from '../clip-box.js';
+import {
+  clipEdge,
+  containsPaint,
+  overflowOf,
+  paddingClipBox,
+  shapeReference,
+} from '../clip-box.js';
 import { clipPathBounds } from '../clip-path.js';
 import { elementFrame, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
@@ -170,8 +176,6 @@ export function measure(
       const bounds = transformedBounds(relative, box);
       return { ...bounds, x: bounds.x + origin.x, y: bounds.y + origin.y };
     };
-    const borderRight = Number.parseFloat(style?.borderRightWidth ?? '') || 0;
-    const borderBottom = Number.parseFloat(style?.borderBottomWidth ?? '') || 0;
     const padding = paddingClipBox(parent, style, outerW, outerH);
     const content = {
       x: padding.x + left,
@@ -185,34 +189,11 @@ export function measure(
     let shape: Box | undefined;
     if (hasBox && style && clipPath && clipPath !== 'none') {
       const border = borderBoxSize(parent);
-      const reference = (name: string): Box => {
-        const px = (value: string) => Number.parseFloat(value) || 0;
-        const borderWidth = border.w || outerW;
-        const borderHeight = border.h || outerH;
-        if (name === 'margin-box') {
-          const x = -px(style.marginLeft);
-          const y = -px(style.marginTop);
-          return {
-            x,
-            y,
-            w: Math.max(0, borderWidth - x + px(style.marginRight)),
-            h: Math.max(0, borderHeight - y + px(style.marginBottom)),
-          };
-        }
-        const content = name === 'content-box' || name === 'fill-box';
-        if (!content && name !== 'padding-box') {
-          return { x: 0, y: 0, w: borderWidth, h: borderHeight };
-        }
-        const x = px(style.borderLeftWidth) + (content ? left : 0);
-        const y = px(style.borderTopWidth) + (content ? top : 0);
-        return {
-          x,
-          y,
-          w: Math.max(0, borderWidth - x - borderRight - (content ? right : 0)),
-          h: Math.max(0, borderHeight - y - borderBottom - (content ? bottom : 0)),
-        };
-      };
-      const box = clipPathBounds(clipPath, reference, relative);
+      const box = clipPathBounds(
+        clipPath,
+        (name) => shapeReference(name, style, border.w || outerW, border.h || outerH),
+        relative,
+      );
       if (box) shape = { ...box, x: box.x + origin.x, y: box.y + origin.y };
       else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }

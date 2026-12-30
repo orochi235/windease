@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- Reduce keyboard reorder work in long strips with pinned panes.
+
+- Release unanswered resize handoff listeners when their gesture or placement control ends.
+
 - Preserve implicit floating slots in projected unsplits when a survivor would draw elsewhere.
 
 - Give collapse policies the settled strategy state, stack history, and membership of projected departures.

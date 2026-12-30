@@ -70,13 +70,14 @@ export function registerPlacementControl(
 ): () => void {
   if (s.placementControlsClosed) return () => {};
   const registration = { commit };
-  releasePlacementHandoff(s.store, id);
+  const previous = s.placementControls.get(id);
+  if (previous) releasePlacementHandoff(s.store, id, previous);
   s.placementControls.set(id, registration);
   trace('layout', `registerPlacementControl: ${id} (total: ${s.placementControls.size})`);
   return () => {
     if (s.placementControls.get(id) === registration) {
       s.placementControls.delete(id);
-      releasePlacementHandoff(s.store, id);
+      releasePlacementHandoff(s.store, id, registration);
     }
   };
 }
@@ -215,7 +216,7 @@ export function applyPlacements(
       }
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
-      const handoff = log && handOff(s.store, { id, lifecycle }, patch, log);
+      const handoff = log && handOff(s.store, { id, lifecycle }, patch, log, control);
       control.commit(next, { affordanceId, parentId: s.parentId });
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);

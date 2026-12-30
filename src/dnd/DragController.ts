@@ -87,9 +87,17 @@ export interface DropTargetOptions {
   acceptPolicy?: AcceptPolicy;
 }
 
-function clientViewport(el: Element): ScreenRect {
+function pageClipFor(el: Element, style?: CSSStyleDeclaration): ScreenRect | undefined {
   const document = el.ownerDocument;
-  const page = document?.scrollingElement === el ? documentViewport(document) : undefined;
+  if (document?.scrollingElement !== el) return undefined;
+  const view = document.defaultView;
+  if (el === document.body && view && bodyClips(el, style ?? view.getComputedStyle(el), view))
+    return undefined;
+  return documentViewport(document);
+}
+
+function clientViewport(el: Element, style?: CSSStyleDeclaration): ScreenRect {
+  const page = pageClipFor(el, style);
   if (page) return page;
   return elementFrame(el).client;
 }
@@ -115,10 +123,7 @@ function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
   const right = content ? px(style.paddingRight) : 0;
   const top = content ? px(style.paddingTop) : 0;
   const bottom = content ? px(style.paddingBottom) : 0;
-  const page =
-    parent.ownerDocument?.scrollingElement === parent
-      ? documentViewport(parent.ownerDocument)
-      : undefined;
+  const page = pageClipFor(parent, style);
   if (page) {
     // The page scroller clips against the viewport in screen space.
     const { a, d } = frame;
@@ -211,7 +216,7 @@ function eachClip(
     const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : undefined;
     const viewport =
       (x !== 'clip' && (x !== 'visible' || paint)) || (y !== 'clip' && (y !== 'visible' || paint))
-        ? clientViewport(parent)
+        ? clientViewport(parent, style)
         : undefined;
     const horizontal = x === 'clip' ? edge : x !== 'visible' || paint ? viewport : undefined;
     const vertical = y === 'clip' ? edge : y !== 'visible' || paint ? viewport : undefined;

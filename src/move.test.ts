@@ -228,6 +228,33 @@ describe('a focused pane moved into a stack', () => {
     expect(store.focusedId).toBe('b');
   });
 
+  it('refuses a focused transfer routed by a pin onto a different flowed page', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const { store, geometry } = twoZones(new Store({ strategies: { pager: strategy } }));
+    store.unregisterNode(id('d'));
+    store.setStrategy(id('z2'), 'pager');
+    store.updateContainerConfig(id('z2'), {
+      mode: 'flowed',
+      inner: { cols: 1, cell: { w: 100, h: 100 } },
+    });
+    const host = new ContainerHost(store, id('z2'), new Map([['pager', strategy]]));
+    host.setViewport({ w: 100, h: 132 });
+    store.setPinned(id('c'), 0);
+    store.focusNode(id('b'));
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    expect(resolveMove(input)).toBeNull();
+    applyMove(store, {
+      kind: 'reparent',
+      id: id('b'),
+      fromParentId: id('z1'),
+      parentId: id('z2'),
+      at: 0,
+    });
+    expect(order(store, 'z1')).toContain('b');
+    expect(store.focusedId).toBe('b');
+    host.destroy();
+  });
+
   it('leaves the selected tab alone for a pane without focus', () => {
     const { store, active } = moveOntoTab('stack', { focus: false });
     expect(order(store, 'z2')).toContain('b');
@@ -1224,6 +1251,22 @@ describe('live keyboard move admission', () => {
     expect(resolveMove({ ...input, acceptPolicyFor })).toBeNull();
     applyMove(store, plan, { acceptPolicyFor });
     expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('seeds a new strategy before checking admission for a keyboard transfer', () => {
+    const strategy: LayoutStrategy<{ capacity: number }> = {
+      name: 'capacity',
+      layout: (input) => stripStrategy.layout({ ...input, state: undefined }),
+      initialState: () => ({ capacity: 3 }),
+      canAccept: (items, _options, context) => items.length <= context!.state!.capacity,
+    };
+    const { store, geometry } = twoZones(new Store({ strategies: { capacity: strategy } }));
+    store.setStrategy(id('z2'), 'capacity');
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    const plan = resolveMove(input);
+    expect(plan).toMatchObject({ parentId: id('z2') });
+    applyMove(store, plan!);
+    expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
   });
 
   it('uses the attached destination host strategy when no registry is passed', () => {

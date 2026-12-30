@@ -1741,6 +1741,29 @@ it.each([false, true])('docks a floating pane moved by keyboard (controlled: %s)
   expect(owner).not.toHaveBeenCalled();
 });
 
+it('refuses a saved keyboard dock when restoring size is newly locked', () => {
+  const { s, e } = setup({ stackStrategyId: 'floating-stack' });
+  const source = id('a');
+  s.setHints(source, { preferredSize: { w: 80, h: 50 } });
+  e.tryBegin(source);
+  e.drop({ x: 500, y: 200 });
+  const plan = {
+    kind: 'reparent',
+    id: source,
+    fromParentId: ROOT,
+    parentId: STACK,
+    at: 0,
+  } as const;
+  const world = { strategies: new Map(Object.entries(STRATEGIES)) as never };
+  s.setLock(source, { resize: true });
+  expect(() => applyMove(s, plan, world)).not.toThrow();
+  expect(s.truth.getParent(source)?.id).toBe(ROOT);
+  s.setLock(source, {});
+  applyMove(s, plan, world);
+  expect(s.truth.getParent(source)?.id).toBe(STACK);
+  expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+});
+
 it.each([0, 45, 90].flatMap((angle) => [1, 2].map((scale) => ({ angle, scale }))))(
   'keeps the right edge of an SVG tear viewport ($angle° at scale $scale)',
   ({ angle, scale }) => {

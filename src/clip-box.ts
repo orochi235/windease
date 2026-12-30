@@ -95,28 +95,41 @@ function outside(at: { x: number; y: number }, box: Box, x = true, y = true): bo
   );
 }
 
+/** A basic shape's CSS reference box in its own border frame. */
+export function shapeReference(
+  name: string,
+  style: CSSStyleDeclaration,
+  w: number,
+  h: number,
+): Box {
+  if (name === 'margin-box') {
+    const x = -px(style.marginLeft);
+    const y = -px(style.marginTop);
+    return {
+      x,
+      y,
+      w: Math.max(0, w - x + px(style.marginRight)),
+      h: Math.max(0, h - y + px(style.marginBottom)),
+    };
+  }
+  const content = name === 'content-box' || name === 'fill-box';
+  if (!content && name !== 'padding-box') return { x: 0, y: 0, w, h };
+  const x = px(style.borderLeftWidth) + (content ? px(style.paddingLeft) : 0);
+  const y = px(style.borderTopWidth) + (content ? px(style.paddingTop) : 0);
+  return {
+    x,
+    y,
+    w: Math.max(0, w - x - px(style.borderRightWidth) - (content ? px(style.paddingRight) : 0)),
+    h: Math.max(0, h - y - px(style.borderBottomWidth) - (content ? px(style.paddingBottom) : 0)),
+  };
+}
+
 /** A clip-path applies to every descendant of the box, including escaped positioning. */
 function clipsByShape(point: ScreenPoint, parent: Element, style: CSSStyleDeclaration): boolean {
   const { clipPath } = style;
   if (!clipPath || clipPath === 'none') return false;
   const { w, h } = borderBoxSize(parent);
-  const box = clipPathBounds(clipPath, (name) => {
-    if (name === 'margin-box') {
-      const x = -px(style.marginLeft);
-      const y = -px(style.marginTop);
-      return { x, y, w: w - x + px(style.marginRight), h: h - y + px(style.marginBottom) };
-    }
-    const content = name === 'content-box' || name === 'fill-box';
-    if (!content && name !== 'padding-box') return { x: 0, y: 0, w, h };
-    const x = px(style.borderLeftWidth) + (content ? px(style.paddingLeft) : 0);
-    const y = px(style.borderTopWidth) + (content ? px(style.paddingTop) : 0);
-    return {
-      x,
-      y,
-      w: Math.max(0, w - x - px(style.borderRightWidth) - (content ? px(style.paddingRight) : 0)),
-      h: Math.max(0, h - y - px(style.borderBottomWidth) - (content ? px(style.paddingBottom) : 0)),
-    };
-  });
+  const box = clipPathBounds(clipPath, (name) => shapeReference(name, style, w, h));
   if (box) return outside(elementFrame(parent).within(point), box);
   trace('workspace', 'Cannot resolve a pointer clip-path', { parent, clipPath });
   return false;

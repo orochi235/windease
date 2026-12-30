@@ -362,7 +362,7 @@ export class ContainerHost {
     const measured = [...s.natural.keys()];
     s.natural.clear();
     invalidate(s);
-    for (const id of s.placementControls.keys()) releasePlacementHandoff(s.store, id);
+    for (const [id, control] of s.placementControls) releasePlacementHandoff(s.store, id, control);
     s.placementControls.clear();
     const { unsubs } = s;
     s.unsubs = [];

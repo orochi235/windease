@@ -16,6 +16,7 @@ interface Handoff {
   /** The first change its owner made to a value it was handed, which can be a clamped one. */
   answer?: Readonly<Record<string, unknown>>;
   owner?: DragLog | undefined;
+  control?: object | undefined;
 }
 
 /** A proposal's range in the write history, including repeated unanswered offers. */
@@ -49,6 +50,7 @@ export const dragWrites = Symbol('drag write count');
 const dragConfig = Symbol('drag config');
 const dragState = Symbol('drag state');
 const dragContainer = Symbol('drag container installation');
+const dragHandoffParent = Symbol('drag handoff parent');
 
 /** Everything one drag has written, so canceling it can put each value back. */
 export interface DragLog {
@@ -58,6 +60,7 @@ export interface DragLog {
   /** The container's whole config, as a grid's `tracks` or a strategy's own number. */
   [dragConfig]: Written | undefined;
   [dragContainer]?: { id: NodeId; installed: () => boolean } | undefined;
+  [dragHandoffParent]?: DragLog;
   /** The container's strategy state. */
   [dragState]: Written | undefined;
   /** How many values it has taken, which tells a step that wrote something from one that did not. */
@@ -106,15 +109,18 @@ function watchAnswers(store: Store): Awaiting {
   return watching;
 }
 
-export function releasePlacementHandoff(store: Store, id: NodeId): void {
-  awaiting.get(store)?.settle(id);
+export function releasePlacementHandoff(store: Store, id: NodeId, control: object): void {
+  const waiting = awaiting.get(store);
+  if (waiting?.panes.get(id)?.control === control) waiting.settle(id);
 }
 
 export function releaseDragHandoffs(store: Store, log: DragLog): void {
   const waiting = awaiting.get(store);
   if (!waiting) return;
   for (const [id, handoff] of waiting.panes) {
-    if (handoff.owner === log) waiting.settle(id);
+    let owner = handoff.owner;
+    while (owner && owner !== log) owner = owner[dragHandoffParent];
+    if (owner === log) waiting.settle(id);
   }
 }
 
@@ -123,10 +129,11 @@ export function handOff(
   store: Store,
   { id, lifecycle }: Pick<Node, 'id' | 'lifecycle'>,
   patch: Readonly<Record<string, unknown>>,
-  owner?: DragLog,
+  owner: DragLog,
+  control?: object,
 ): Handoff {
   const { panes } = awaiting.get(store) ?? watchAnswers(store);
-  const handoff = { patch, lifecycle, owner };
+  const handoff = { patch, lifecycle, owner, control };
   panes.set(id, handoff);
   return handoff;
 }
@@ -372,11 +379,8 @@ export function mergeDragLog(into: DragLog, step: DragLog, store?: Store): void 
   }
   for (const id of step[dragResized]) into[dragResized].add(id);
   const writes = into[dragWrites] + step[dragWrites];
+  if (into !== step) step[dragHandoffParent] = into;
   for (const [id, pane] of step[dragPanes]) {
-    for (const written of pane.placement.values()) {
-      const handoff = written.latest?.handoff;
-      if (handoff?.owner === step) handoff.owner = into;
-    }
     const seen = into[dragPanes].get(id);
     if (!seen) {
       into[dragPanes].set(id, pane);

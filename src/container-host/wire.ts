@@ -151,7 +151,7 @@ export function wire(s: HostState, identity: object): boolean {
     }
     if (s.placementControls.get(id) === binding.control) {
       s.placementControls.delete(id);
-      releasePlacementHandoff(s.store, id);
+      if (binding.control) releasePlacementHandoff(s.store, id, binding.control);
     }
   };
   const finishPublishedMoves = () => {

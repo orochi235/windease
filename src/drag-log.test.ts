@@ -34,7 +34,7 @@ describe('controlled drag history', () => {
       for (let i = 0; i < 100; i++) {
         const patch = { size: { w: alternating && i % 2 === 0 ? 92 : 108 } };
         logPlacement(log, id, node.lifecycle, before, patch, {
-          handoff: handOff(store, node, patch),
+          handoff: handOff(store, node, patch, log),
           hold: false,
         });
       }
