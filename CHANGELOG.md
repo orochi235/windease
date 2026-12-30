@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve the insertion order in the side padding of a single-track flow grid.
+
 - Keep seam selection linear beside long, unwrapped flex rows.
 
 - Keep the insertion seam before a zero-height grid row when hovering in its preceding gutter.

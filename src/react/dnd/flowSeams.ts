@@ -24,14 +24,19 @@ export function flowAxis(
     if (rects.length > 1) return axisFromRects(rects, inline, true);
     return loneInline ? inline : block;
   }
+  const { preferred, tracks } = gridFlow(css);
+  if (tracks > 1) return preferred;
+  if (tracks === 1) return otherAxis(preferred);
+  return rects.length < 2 ? preferred : axisFromRects(rects, preferred);
+}
+
+function gridFlow(css: CSSStyleDeclaration) {
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
-  // The used sizes. An auto-fit track that collapsed is 0px, and holds nothing.
-  const tracks = template.split(/\s+/).filter((size) => Number.parseFloat(size) > 0);
-  const preferred = columns ? block : block === 'x' ? 'y' : 'x';
-  if (tracks.length > 1) return preferred;
-  if (tracks.length === 1) return preferred === 'x' ? 'y' : 'x';
-  return rects.length < 2 ? preferred : axisFromRects(rects, preferred);
+  // A used auto-fit track that collapsed holds nothing.
+  const tracks = template.split(/\s+/).filter((size) => Number.parseFloat(size) > 0).length;
+  const block = isVerticalWriting(css) ? 'x' : 'y';
+  return { preferred: columns ? block : otherAxis(block), tracks };
 }
 
 function isGrid(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaration {
@@ -143,10 +148,13 @@ export function flowDirection(
 ): FlowDirection {
   const vertical = isVerticalWriting(css);
   const across = sign(otherAxis(axis));
+  const grid = isGrid(css) ? gridFlow(css) : undefined;
   return {
     oneLine: isFlex(css)
       ? !css.flexWrap.startsWith('wrap')
-      : !isPlacedGrid && !isGrid(css) && layoutAxis === (vertical ? 'x' : 'y'),
+      : grid
+        ? grid.tracks === 1 && layoutAxis !== grid.preferred
+        : !isPlacedGrid && layoutAxis === (vertical ? 'x' : 'y'),
     gutter:
       isGrid(css) || isFlex(css)
         ? (Number.parseFloat((layoutAxis === 'x') !== vertical ? css.rowGap : css.columnGap) || 0) *

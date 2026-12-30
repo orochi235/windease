@@ -881,6 +881,17 @@ it.each([
     index: 2,
   },
   {
+    name: 'side padding beside a single-track grid',
+    css: { display: 'grid', gridTemplateColumns: '150px' },
+    boxes: [
+      [0, 0, 150, 60],
+      [0, 60, 150, 60],
+      [0, 120, 150, 60],
+    ],
+    point: [200, 80],
+    index: 1,
+  },
+  {
     name: 'a full-width heading',
     css: { display: 'grid', gridTemplateRows: '80px 100px', gridTemplateColumns: '150px 150px' },
     boxes: [
