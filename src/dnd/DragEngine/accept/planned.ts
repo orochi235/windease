@@ -12,8 +12,8 @@ export interface PlannedDrop {
 
 /**
  * Plan `drop` where it lands now, for the hover's trial and the commit alike.
- * Naming a new wrapper can call the host, which may change the tree, so the
- * site is read again after it. A drop whose site moved is discarded rather
+ * Naming a wrapper or reading tear geometry can call the host, which may
+ * change the tree, so the site is read again after either. A drop whose site moved is discarded rather
  * than planned again: what the pointer was offered was the old one.
  */
 export function plannedDrop(
@@ -25,15 +25,18 @@ export function plannedDrop(
   const site = siteFor(world, draggingId, drop);
   const plan = site && planDrop(world, draggingId, drop, options);
   if (!plan) return undefined;
-  if ((plan.kind !== 'stack' && plan.kind !== 'split') || plan.wrapperId === undefined)
-    return { plan, site };
+  const namesWrapper =
+    (plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined;
+  if (plan.kind !== 'tear' && !namesWrapper) return { plan, site };
   const current = siteFor(world, draggingId, drop);
   if (
-    !current?.structural ||
+    !current ||
+    (namesWrapper && !current.structural) ||
+    current.sourceLifecycle !== site.sourceLifecycle ||
     current.targetId !== site.targetId ||
     current.sourceParentId !== site.sourceParentId
   ) {
-    trace('dnd', `${plan.kind} of ${draggingId}: ${site.targetId} moved while naming its wrapper`);
+    trace('dnd', `${plan.kind} of ${draggingId}: ${site.targetId} changed while planning the drop`);
     return undefined;
   }
   return { plan, site: current };

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse a tear when geometry readers close its destination during planning.
+
 - Exclude panes hidden during promotion from drop policy items and counts.
 
 - Check drag source visibility in linear time for deeply nested panes.
