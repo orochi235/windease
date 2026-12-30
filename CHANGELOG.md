@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve implicit floating slots in projected unsplits when a survivor would draw elsewhere.
+
 - Give collapse policies the settled strategy state, stack history, and membership of projected departures.
 
 - Preserve replacement containers’ configuration when canceling an earlier resize.

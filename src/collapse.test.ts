@@ -618,3 +618,49 @@ it('projects a matching membership for the survivor arriving from a pruned wrapp
   expect(read(PANEL)?.membership?.parentId).toBe(SIDE);
   expect(read(wrapper)).toBeUndefined();
 });
+
+it.each([false, true])(
+  'projects an implicit floating slot like unsplit (position depends on id: %s)',
+  (byId) => {
+    const strategy: LayoutStrategy = {
+      name: 'implicit-float',
+      layout: ({ items }) => ({
+        placements: new Map(
+          items.map((item) => [
+            item.id,
+            {
+              x: Number(item.placement?.x ?? (byId && item.id === MAIN ? 100 : 30)),
+              y: 40,
+              w: 100,
+              h: 80,
+              z: 0,
+            },
+          ]),
+        ),
+        affordances: [],
+      }),
+      float: {
+        keys: ['x'],
+        hasImplicitPosition: (item) => item.placement?.x === undefined,
+        place: ({ at }) => ({ placement: { x: at.x } }),
+      },
+    };
+    const store = scene(undefined, { empty: false });
+    store.setStrategy(ROOT, strategy.name);
+    store.setAutoUnsplit(SIDE, true);
+    store.moveNode(MAIN, SIDE);
+    const destination = asNodeId('destination');
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(destination);
+    const host = new ContainerHost(store, ROOT, new Map([[strategy.name, strategy]]));
+    host.setViewport({ w: 300, h: 200 });
+    const { replacement } = projectDeparture(store.truth, PANEL, destination);
+    store.moveNode(PANEL, destination);
+    expect(store.truth.getParent(MAIN)?.id).toBe(ROOT);
+    expect(store.truth.getPlacement(MAIN).x).toBe(byId ? 30 : undefined);
+    expect(replacement?.survivor.membership?.placement.x).toBe(store.truth.getPlacement(MAIN).x);
+    host.destroy();
+  },
+);

@@ -223,12 +223,14 @@ function projectCollapseNodes(
       const beforeConfig = config;
       if (renamed.options) config = mergeConfigRecord(strategyOptions(config), renamed.options);
       if ('state' in renamed) state = renamed.state;
-      state = projectedDepartureState(
-        view,
-        { ...node, container: departed },
-        state,
-        replacement.group.id,
-      );
+      state = replacement.floatRestored
+        ? replacement.parentState
+        : projectedDepartureState(
+            view,
+            { ...node, container: departed },
+            state,
+            replacement.group.id,
+          );
       if (recentIds?.includes(replacement.group.id)) {
         recentIds = recentIds.map((child) =>
           child === replacement.group.id ? replacement.survivor.id : child,

@@ -286,7 +286,8 @@ function askHost(
     ) {
       depart(departing);
     }
-    if (replacement) depart(replacement.group.id);
+    if (replacement?.floatRestored) state = replacement.parentState;
+    else if (replacement) depart(replacement.group.id);
     if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
 
     const answers = new Map<NodeId, Showing>();
