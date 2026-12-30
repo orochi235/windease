@@ -656,7 +656,12 @@ export function notedNaturalSizes(
 export function dropNotedNaturalSizes(store: Store, parentId: NodeId): void {
   const parent = store.truth.getNode(parentId);
   const inputs = parent && notedLayout(store, parent)?.inputs;
-  if (inputs) inputs.natural = undefined;
+  const natural = inputs?.natural;
+  if (!inputs || !natural) return;
+  coreOf(store).journal.note(inputs, 'natural', () => {
+    inputs.natural = natural;
+  });
+  inputs.natural = undefined;
 }
 
 /** The outermost slot removed when this subtree and its empty ancestors leave. */

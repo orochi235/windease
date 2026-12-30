@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve headless content measurements when host measurement changes roll back.
+
 - Keep stack subscriptions on the host selected by the current render mode.
 
 - Keep directional navigation on a measured view when another host with the same registry has yet to draw.
