@@ -248,7 +248,6 @@ export function PresetShell({
   const inner = (
     <ChildRegistryScope registry={registry}>
       <ParentScope parentId={id}>
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: click raises the pane; focus raising is a separate keyboard route. */}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the pane listens to click for stacking, not button activation. */}
         {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label is set only alongside role="group", under the same condition; the rule cannot see through the conditional. */}
         <div

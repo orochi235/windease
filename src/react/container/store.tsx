@@ -464,7 +464,6 @@ export function StoreContainer({
             const source = reorderSource(id);
             const pane = (
               // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
-              // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
               <div
                 {...source}
                 // Keep the containing block stable as the pane acquires a paint rank.

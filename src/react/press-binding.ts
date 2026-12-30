@@ -96,7 +96,7 @@ export function containerBinding(
 }
 
 /** One pane a control acts on. `registration` is one object in every view of the store. */
-interface BoundPane {
+export interface BoundPane {
   id: string;
   registration: object | undefined;
   state: string | undefined;

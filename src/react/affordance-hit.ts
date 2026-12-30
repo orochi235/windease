@@ -149,7 +149,10 @@ export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id
       if (event.button !== 0) return;
       const el = event.currentTarget;
       let presses = clickPresses.get(el);
-      if (!presses) clickPresses.set(el, (presses = new Map()));
+      if (!presses) {
+        presses = new Map();
+        clickPresses.set(el, presses);
+      }
       presses.set(event.pointerId, pane);
     },
     onPointerCancelCapture: clearClickPress,
