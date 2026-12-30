@@ -114,3 +114,18 @@ it('measures fixed margins at workspace scale and tracks changes to them', () =>
   root.style.marginRight = '10px';
   expect(sameRects(first, measure(workspace, roots))).toBe(false);
 });
+
+it.each([
+  ['inline', 200],
+  ['inline-block', 20],
+] as const)('measures overflow clipping through a %s ancestor', (display, width) => {
+  const workspace = box(document.body, 'width: 200px; height: 200px', new DOMRect(0, 0, 200, 200));
+  const frame = box(
+    workspace,
+    `display: ${display}; overflow-x: hidden; overflow-y: hidden; width: 20px; height: 100px`,
+    new DOMRect(0, 0, 20, 100),
+  );
+  const root = box(frame, 'width: 100px; height: 100px', new DOMRect(0, 0, 100, 100));
+  const id = asNodeId('root');
+  expect(measure(workspace, new Map([[id, root]])).get(id)?.clip.w).toBe(width);
+});

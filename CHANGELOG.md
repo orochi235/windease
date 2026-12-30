@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep workspace seams usable through ordinary inline wrappers with overflow styles.
+
 - Honor the CSS nonnegative range for calculated workspace clip radii and sizes.
 
 - Refresh fitted and zoomed boxes when adding or removing a sibling style attribute changes selector matching.
