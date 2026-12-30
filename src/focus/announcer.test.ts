@@ -2079,3 +2079,17 @@ it.each(['moveNode', 'moveNodes'] as const)(
     }
   },
 );
+
+it('does not announce a move outside the host focus scope', async () => {
+  const store = row('source', ['editor']);
+  row('target', [], store);
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isInFocusScope: (node) => store.truth.getParent(node)?.id !== id('target'),
+  });
+  store.moveNode(id('editor'), id('target'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([]);
+});

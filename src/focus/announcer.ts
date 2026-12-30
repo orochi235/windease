@@ -216,7 +216,9 @@ export function bindAnnouncer(
           if (!bound) break;
           if (
             store.truth.getNode(child)?.lifecycle !== origin.lifecycle ||
-            !isFocusInside(store, child)
+            !isFocusInside(store, child) ||
+            (store.truth.focusedId !== null &&
+              geometry?.isInFocusScope?.(store.truth.focusedId) === false)
           )
             continue;
           guarded(() => {
