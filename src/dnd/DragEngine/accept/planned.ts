@@ -24,12 +24,17 @@ export function plannedDrop(
   options?: Parameters<typeof planDrop>[3],
 ): PlannedDrop | undefined {
   const site = siteFor(world, draggingId, drop);
-  const version = drop.tear ? coreOf(world.store).version : undefined;
+  const core = drop.tear ? coreOf(world.store) : undefined;
+  const version = core?.version;
+  const journalSize = core?.journal.size;
   const plan = site && planDrop(world, draggingId, drop, options);
   if (!plan) return undefined;
   const namesWrapper =
     (plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined;
-  if (!namesWrapper && (plan.kind !== 'tear' || version === coreOf(world.store).version))
+  if (
+    !namesWrapper &&
+    (plan.kind !== 'tear' || (version === core?.version && journalSize === core?.journal.size))
+  )
     return { plan, site };
   const current = siteFor(world, draggingId, drop);
   if (
