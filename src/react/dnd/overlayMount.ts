@@ -148,7 +148,7 @@ export function useOverlayMount(
     let uncertainOrder = false;
     const preexisting = new Set<Element>();
     const discoverLayers = (root: Document | ShadowRoot) => {
-      for (const element of root.querySelectorAll('dialog[open], [popover]')) {
+      for (const element of root.querySelectorAll<HTMLElement>('dialog[open], [popover]')) {
         if (!dragOverlays.has(element) && !observed.includes(element) && isTopLayer(element))
           preexisting.add(element);
       }
