@@ -11,7 +11,7 @@ import type { Store } from '../store/index.js';
 import { recordTrialInput, runTrial } from '../store/trial.js';
 import { strategyGetter } from '../strategy-getter.js';
 import { trace } from '../trace.js';
-import { redirectedTo } from './DragEngine/accept/check.js';
+import { redirectedTo, sourceSettled } from './DragEngine/accept/check.js';
 import { checkIntent } from './DragEngine/accept/intent.js';
 import { type DropTrial, DropTrials } from './DragEngine/accept/outcomes.js';
 import { sourceFree, structuralTarget, targetOpen } from './DragEngine/accept/site.js';
@@ -122,12 +122,14 @@ export function tryHandPreview(
   const apply = (plan: DropPlan) => {
     const targetId = plan.kind === 'split' || plan.kind === 'stack' ? plan.parentId : plan.targetId;
     const target = store.truth.getNode(targetId);
-    if (!target) return false;
+    const source = store.truth.getNode(draggingId);
+    if (!target || !source) return false;
     const outerId = target.membership?.parentId;
     const { replacement } = departureNodes(store.truth, draggingId, targetId);
     const site = {
       targetId,
       targetLifecycle: target.lifecycle,
+      sourceLifecycle: source.lifecycle,
       outerId,
       ...(replacement
         ? { promoted: { id: replacement.survivor.id, parent: replacement.group.id } }
@@ -135,6 +137,7 @@ export function tryHandPreview(
     };
     return applyDrop(world, plan, {
       admits: () => {
+        if (!sourceSettled(world, draggingId, site)) return false;
         const redirected = redirectedTo(store, draggingId, site, plan);
         if (redirected === undefined) return true;
         // The trial can change visibility itself. Keep the external host inputs

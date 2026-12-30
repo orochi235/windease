@@ -156,10 +156,10 @@ export function redirectedTo(
 }
 
 /** Admission can only describe the original source settling in a container. */
-function sourceSettled(
-  { store, rejectTraces }: PolicyWorld,
+export function sourceSettled(
+  { store, rejectTraces }: Pick<PolicyWorld, 'store' | 'rejectTraces'>,
   draggingId: NodeId,
-  site: DropSite,
+  site: Pick<DropSite, 'sourceLifecycle' | 'targetId'>,
 ): boolean {
   const settled = store.truth.getNode(draggingId);
   if (settled?.membership && settled.lifecycle === site.sourceLifecycle) return true;

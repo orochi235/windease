@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse hand-set previews whose landing hooks remove or replace the dragged pane.
+
 - Clear drop highlights correctly when element attribute callbacks update a registration.
 
 - Keep tear sizing in the initiating view when layered target refs move.
