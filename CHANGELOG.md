@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Count synchronous machine feedback as one response chain across standalone and store-owned machines.
+
 - Keep machine notifications in acceptance order when ownership changes before store delivery.
 
 - Deliver store transitions only through the current node attachment when a machine is reused.

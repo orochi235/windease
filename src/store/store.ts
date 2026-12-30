@@ -137,7 +137,8 @@ export class Store {
             noteMachine(c, machine);
             advance();
           }),
-        defer: (deliver, dropped) => afterCommit(c, MACHINE, deliver, dropped),
+        defer: (deliver, dropped) =>
+          afterCommit(c, MACHINE, () => deliver(c.delivery?.current?.responses ?? 0), dropped),
       },
       focusDepartures: [],
       coalescing: new Map(),

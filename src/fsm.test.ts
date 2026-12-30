@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
-import { Machine, observeTransitions } from './fsm.js';
+import { Machine, observeTransitions, ownMachine } from './fsm.js';
 import { Store } from './index.js';
 import type { LifecycleEvent, LifecycleState } from './machines/lifecycle.js';
 import { asNodeId, type Node } from './node.js';
@@ -484,6 +484,93 @@ describe('machine deliveries', () => {
     store.unregisterNode(pane.id);
     expect(focus.send('focus')).toBe(true);
     expect(heard).toHaveBeenCalledExactlyOnceWith('focused', 'blurred', 'focus');
+  });
+
+  it.each([2, 3])('counts one response chain across %s standalone machines', (count) => {
+    const machines = Array.from({ length: count }, () => new Machine(shownDef));
+    let heard = 0;
+    const stops = machines.map((machine, i) =>
+      machine.subscribe(() => {
+        heard++;
+        machines[(i + 1) % count]!.send('toggle');
+      }),
+    );
+    expect(() => machines[0]!.send('toggle')).toThrow(
+      expect.objectContaining({ code: 'event-loop' }),
+    );
+    expect(heard).toBe(1001);
+    for (const stop of stops) stop();
+    for (const machine of machines) expect(machine.send('toggle')).toBe(true);
+  });
+
+  it('counts responses across standalone entry hooks', () => {
+    let heard = 0;
+    let loop = true;
+    const answer = (next: () => Machine<Shown, 'show' | 'hide' | 'toggle'>) => () => {
+      heard++;
+      if (loop) next().send('toggle');
+    };
+    const a: Machine<Shown, 'show' | 'hide' | 'toggle'> = new Machine({
+      ...shownDef,
+      onEnter: { hidden: answer(() => b), visible: answer(() => b) },
+    });
+    const b: Machine<Shown, 'show' | 'hide' | 'toggle'> = new Machine({
+      ...shownDef,
+      onEnter: { hidden: answer(() => a), visible: answer(() => a) },
+    });
+    expect(() => a.send('toggle')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    expect(heard).toBe(1001);
+    loop = false;
+    expect(a.send('toggle')).toBe(true);
+    expect(b.send('toggle')).toBe(true);
+  });
+
+  it('counts responses across a store-owned machine and a standalone subscriber', () => {
+    const store = new Store();
+    const pane = createNode({ id: asNodeId('pane'), focus: true });
+    store.registerNode(pane);
+    store.showNode(pane.id);
+    const focus = pane.focus!;
+    const outside = new Machine(shownDef);
+    let heard = 0;
+    const detachOwned = focus.subscribe(() => {
+      heard++;
+      outside.send('toggle');
+    });
+    const detachOutside = outside.subscribe(() => {
+      heard++;
+      focus.send(focus.state === 'focused' ? 'blur' : 'focus');
+    });
+    expect(() => focus.send('focus')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    expect(heard).toBe(1001);
+    detachOutside();
+    detachOwned();
+    expect(focus.send(focus.state === 'focused' ? 'blur' : 'focus')).toBe(true);
+    expect(outside.send('toggle')).toBe(true);
+  });
+
+  it('clears an abandoned store delivery and the standalone transition behind it', () => {
+    const machine = new Machine(shownDef);
+    const heard = vi.fn();
+    machine.subscribe(heard);
+    let abandon: (() => void) | undefined;
+    const release = ownMachine(
+      machine,
+      {
+        around: (_, advance) => advance(),
+        defer: (_, dropped) => {
+          abandon = dropped;
+        },
+      },
+      asNodeId('pane'),
+    );
+    machine.send('toggle');
+    release();
+    machine.send('toggle');
+    expect(heard).not.toHaveBeenCalled();
+    abandon?.();
+    expect(machine.send('toggle')).toBe(true);
+    expect(heard).toHaveBeenCalledExactlyOnceWith('visible', 'hidden', 'toggle');
   });
 
   it('counts responses along a chain, not every change a subscriber makes', () => {

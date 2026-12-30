@@ -61,13 +61,21 @@ function loopError<S extends string, E extends string>({ prev, next }: Transitio
 interface Reservation {
   owned: boolean;
   ready: boolean;
-  run: () => void;
+  run: (responses?: number) => void;
+  responses?: number;
 }
 
 interface Reservations {
   queue: Reservation[];
   at: number;
 }
+
+interface ResponseChain {
+  respondingTo: number | undefined;
+  error?: InvariantViolationError;
+}
+
+let responseChain: ResponseChain | undefined;
 
 const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
 const RESTORE_STATE = Symbol('restoreState');
@@ -80,7 +88,7 @@ export interface MachineOwner {
   /** Run `machine`'s transition as a mutation, undone if it throws. */
   around<S extends string, E extends string>(machine: Machine<S, E>, advance: () => void): void;
   /** Tell the machine's entry callback and subscribers once the mutation commits. */
-  defer(deliver: () => void, dropped: () => void): void;
+  defer(deliver: (responses: number) => void, dropped: () => void): void;
 }
 
 /** Refuse to register a machine a different node or store already owns. */
@@ -141,8 +149,6 @@ export class Machine<S extends string, E extends string = string> {
   private reservations: Reservations | undefined;
   private readonly entries: Transition<S, E>[] = [];
   private entering: Transition<S, E> | undefined;
-  /** The transition whose subscribers are being told. */
-  private current: Transition<S, E> | undefined;
   /** Keep only the identity, so completed deliveries can release their subscriber snapshots. */
   private latest: object | undefined;
   private owners: Set<{ owner: MachineOwner; id: NodeId }> | undefined;
@@ -194,7 +200,9 @@ export class Machine<S extends string, E extends string = string> {
     const prev = this.#state;
     this.#state = next;
     const identity = {};
-    const transition = { identity, next, prev, event, subscribers: [...this.subs], responses: 0 };
+    const respondingTo = responseChain?.respondingTo;
+    const responses = respondingTo === undefined ? 0 : respondingTo + 1;
+    const transition = { identity, next, prev, event, subscribers: [...this.subs], responses };
     this.latest = identity;
     return transition;
   }
@@ -212,7 +220,8 @@ export class Machine<S extends string, E extends string = string> {
       if (!reservation || announced) return;
       announced = true;
       owner.defer(
-        () => {
+        (responses) => {
+          reservation.responses = responses;
           reservation.ready = true;
           this.fulfillReservations();
         },
@@ -227,7 +236,10 @@ export class Machine<S extends string, E extends string = string> {
     const reservation: Reservation = {
       owned: true,
       ready: false,
-      run: () => this.deliver(transition, () => this.runEntry(transition)),
+      run: (responses) => {
+        transition.responses = Math.max(transition.responses, responses ?? 0);
+        this.deliver(transition, () => this.runEntry(transition));
+      },
     };
     this.reservations ??= { queue: [], at: 0 };
     this.reservations.queue.push(reservation);
@@ -241,7 +253,12 @@ export class Machine<S extends string, E extends string = string> {
     while (queue[reservations.at]?.ready) {
       const next = queue[reservations.at++]!;
       if (reservations.at === queue.length) this.reservations = undefined;
-      next.run();
+      try {
+        next.run(next.responses);
+      } catch (error) {
+        if (this.reservations === reservations) this.dropReadyReservations(reservations);
+        throw error;
+      }
       if (this.reservations !== reservations) return;
     }
   }
@@ -256,8 +273,13 @@ export class Machine<S extends string, E extends string = string> {
     // Standalone sends behind an abandoned delivery stand, but go unheard with it.
     while (queue[end] && !queue[end]!.owned) end++;
     queue.splice(index, end - index);
-    if (reservations.at === queue.length) this.reservations = undefined;
-    else if (queue[reservations.at]?.ready) this.fulfillReservations();
+    this.dropReadyReservations(reservations);
+  }
+
+  private dropReadyReservations(reservations: Reservations): void {
+    // A ready delivery waiting behind the failed one has no deferred callback left.
+    while (reservations.queue[reservations.at]?.ready) reservations.at++;
+    if (reservations.at === reservations.queue.length) this.reservations = undefined;
   }
 
   /**
@@ -266,35 +288,42 @@ export class Machine<S extends string, E extends string = string> {
    * that changes hands during a delivery still waits its turn.
    */
   private deliver(transition: Transition<S, E>, before: () => void): void {
-    const responseTo = this.entering ?? this.current;
-    if (responseTo) transition.responses = responseTo.responses + 1;
+    const parent = responseChain;
+    const chain = parent ?? { respondingTo: undefined };
+    if (chain.error) return;
+    responseChain = chain;
     this.pending.push(transition);
     const outermost = !this.delivering;
     this.delivering = true;
     try {
       before();
-    } catch (error) {
+      if (outermost) this.drain(chain);
+      if (!parent && chain.error) throw chain.error;
+    } finally {
       if (outermost) this.clearDelivery();
-      throw error;
+      responseChain = parent;
     }
-    if (outermost) this.drain();
   }
 
-  private drain(): void {
+  private drain(chain: ResponseChain): void {
+    const previous = chain.respondingTo;
     try {
       for (const transition of this.pending) {
-        if (transition.responses > RESPONSE_LIMIT) throw loopError(transition);
-        this.current = transition;
+        if (chain.error) return;
+        if (transition.responses > RESPONSE_LIMIT) {
+          chain.error = loopError(transition);
+          return;
+        }
+        chain.respondingTo = transition.responses;
         this.tell(transition);
       }
     } finally {
-      this.clearDelivery();
+      chain.respondingTo = previous;
     }
   }
 
   private clearDelivery(): void {
     this.pending.length = 0;
-    this.current = undefined;
     this.delivering = false;
   }
 
@@ -304,18 +333,21 @@ export class Machine<S extends string, E extends string = string> {
       this.entries.push(transition);
       return;
     }
+    const chain = responseChain!;
+    const previous = chain.respondingTo;
     this.entering = transition;
     try {
-      for (let i = 0; this.entering; i++) {
+      for (let i = 0; this.entering && !chain.error; i++) {
         if (this.entering.responses > RESPONSE_LIMIT) {
-          // If a subscriber started this chain, drain will report the loop outside that callback.
-          if (this.current) return;
-          throw loopError(this.entering);
+          chain.error = loopError(this.entering);
+          return;
         }
+        chain.respondingTo = this.entering.responses;
         this.enter(this.entering);
         this.entering = this.entries[i];
       }
     } finally {
+      chain.respondingTo = previous;
       this.entries.length = 0;
       this.entering = undefined;
     }
@@ -341,6 +373,7 @@ export class Machine<S extends string, E extends string = string> {
     const report = (error: unknown) =>
       trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
     for (const fn of subscribers) {
+      if (responseChain?.error) return;
       if (!this.subs.has(fn)) continue;
       try {
         catchRejection(fn(next, prev, event), report);
