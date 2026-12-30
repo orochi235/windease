@@ -714,6 +714,27 @@ it.each([false, true])(
   },
 );
 
+it('rehomes a new explicit pane when its departing Zone has no replacement', async () => {
+  const store = setupStore();
+  const zone = asNodeId('zone');
+  const retained = asNodeId('retained');
+  const added = asNodeId('added');
+  const archive = asNodeId('archive');
+  store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+  const view = (next: boolean) => (
+    <Provider store={store}>
+      {!next && <Zone id={zone} strategyId="strip" rehome={archive} />}
+      <Panel id={retained} parentId={zone} />
+      {next && <Panel id={added} parentId={zone} />}
+    </Provider>
+  );
+  const { rerender } = render(view(false));
+  await act(async () => rerender(view(true)));
+  expect(store.truth.getNode(zone)).toBeUndefined();
+  expect(store.truth.getParent(retained)?.id).toBe(archive);
+  expect(store.truth.getParent(added)?.id).toBe(archive);
+});
+
 it('publishes a replacement Zone to descendant layout effects after deferred teardown', async () => {
   const store = setupStore();
   const zone = asNodeId('zone');

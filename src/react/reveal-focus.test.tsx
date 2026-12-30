@@ -121,6 +121,37 @@ describe('keyboard reveal focus handoff', () => {
     await waitFor(() => expect(document.activeElement).toBe(pane));
   });
 
+  it('does not hand off focus after the owner retires during show', async () => {
+    const store = new Store();
+    store.registerNode(createNode({ id: PANE, kind: 'panel', focus: true }));
+    store.showNode(PANE);
+    store.hideNode(PANE);
+    const { container, getByRole } = render(<button type="button">Show pane</button>);
+    const button = getByRole('button') as HTMLButtonElement;
+    const held = new Set<() => void>();
+    button.focus();
+    revealAndFocus(
+      store,
+      PANE,
+      button,
+      () => {
+        store.showNode(PANE);
+        for (const cancel of held) cancel();
+      },
+      (cancel) => {
+        held.add(cancel);
+        return () => held.delete(cancel);
+      },
+    );
+    mountPane(container);
+    await act(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(held.size).toBe(0);
+    expect(document.activeElement).toBe(button);
+    expect(store.truth.focusedId).toBeNull();
+  });
+
   it('retries when a bound wrapper gains height without a mutation', async () => {
     const { store, root, unbind } = revealRoot(true);
     const pane = mountPane(root);
@@ -303,8 +334,9 @@ describe('keyboard reveal focus handoff', () => {
     foreign.className = 'windease-workspace';
     try {
       foreign.append(root);
+      root.focus();
+      expect(document.activeElement).toBe(root);
       mountPane(root);
-      await waitFor(() => expect(document.activeElement).not.toBe(root));
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
       expect(store.truth.focusedId).toBeNull();
     } finally {
