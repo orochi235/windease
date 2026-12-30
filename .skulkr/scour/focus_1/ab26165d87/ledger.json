@@ -191,6 +191,66 @@
    "at": "2026-12-30T00:30:29.621Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.6124480000000001,
+   "minutes": 3.6167499999999997,
+   "at": "2026-12-30T04:35:31.465Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5619452,
+   "minutes": 3.785933333333333,
+   "at": "2026-12-30T04:39:29.037Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5971049,
+   "minutes": 4.234966666666667,
+   "at": "2026-12-30T04:43:48.356Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.6796902,
+   "minutes": 3.9225166666666667,
+   "at": "2026-12-30T04:47:53.088Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.6249837,
+   "minutes": 4.0629,
+   "at": "2026-12-30T04:52:23.472Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -3602,12 +3662,14 @@
    ],
    "sightings": [
     1,
-    8
+    8,
+    19
    ],
    "sources": {
     "codex": [
      1,
-     8
+     8,
+     19
     ]
    },
    "carried": {
@@ -4651,6 +4713,167 @@
      15
     ]
    }
+  },
+  {
+   "id": "D190",
+   "claim": "An earlier resize makes a round trip to the same slot sound like a move",
+   "where": "src/focus/announcer.ts:229 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "In a measured horizontal strip with Editor and Logs at 100px each, focus Editor. Set Logs' placement width to 0, then in the same synchronous turn move Editor to another container and back to its original index in one transaction. The saved source order and parent are from after the resize, but the old peer projection restores Logs' 100px width from before the resize. The trip announces Editor at position 1 of 1 even though Editor was already 1 of 1 at departure.",
+   "fix": [
+    "src/focus/revealed.ts"
+   ],
+   "size": "function",
+   "cause": "placement history and source order come from different points in the burst",
+   "confidence": "sure",
+   "recurs": "D184",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "Selecting a tab on another flowed page leaves the old tab on screen",
+   "where": "src/focus/arrangement.ts:359 (pageStateFor)",
+   "severity": "medium",
+   "scenario": "Mount pageStrategy(stackStrategy) with mode 'flowed' and two visible tabs. Each tab gets its own page because a stack reports every inactive item as unplaced. From page 0 call store.setActiveChild with the second tab. The selection writes inner.activeId, but pageStateFor returns the existing page state, so the first tab stays on screen and the selected tab remains withheld.",
+   "fix": [
+    "src/store/container.ts",
+    "src/layout/page/paginate.ts"
+   ],
+   "size": "function",
+   "cause": "tab selection only resolves assigned pages",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "Arrow navigation can select a pane drawn only in a different view",
+   "where": "src/focus/resolve.ts:206 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "Attach two measured ContainerHosts to the same parent. The source host's custom strategy draws A and C and reports B unplaced at its narrow viewport, but its navigate hook proposes B as the next item and leaves visibility validation to the resolver. The wider host draws B. Resolve Right from A with sourceHost set to the narrow host and geometry measured from that view. The hook's answer passes the item check, then the strategy-target check treats B as open using the wider host's layout even though B has no rectangle in the navigating view. The resolver returns B instead of falling back to the measured C.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/showing.ts"
+   ],
+   "size": "design",
+   "cause": "strategy overrides use the source host to choose candidates and merged host visibility to validate them",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "Move and reorder announcements count peers outside the host's focus scope, so the spoken position and total are wrong",
+   "where": "src/focus/announced-order.ts:55 (reachableArrivals)",
+   "severity": "medium",
+   "scenario": "A headless host gives two dock residents usable boxes and reports the first resident outside its current focus scope via GeometrySource.isInFocusScope. Move the focused Editor to the end of that dock. The announcement counts the excluded resident and says position 3 of 3, while cycling with the same source can reach only the second resident and Editor. The geometry path in projectPeers also counts the excluded resident when announcing reorders.",
+   "size": "function",
+   "cause": "announcement reachability ignores the host's scope flag",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "Cycling can change order after a manual raise that leaves boxes in place",
+   "where": "src/focus/resolve.ts:129 (cycleOrder)",
+   "severity": "medium",
+   "scenario": "A headless floating container has A, B, and C at fixed left-to-right positions and no automatic raise configured. Call store.raise(B) and have GeometrySource.isCurrent report its prior frame stale until the host redraws. The raise changes child order to A, C, B while preserving the positions. During that gap, cycleNext from A returns C. Before the raise and after the redraw it returns B. Changing paint order alone should preserve the cycle order.",
+   "size": "design",
+   "cause": "stale-frame fallback recognizes configured raises only",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "A newly shown pane can be left out of the next reorder announcement",
+   "where": "src/focus/announcer.ts:296 (announceReorder)",
+   "severity": "medium",
+   "scenario": "A hosted strip contains focused Editor followed by hidden Notes. The headless renderer supplies undated geometry with isPlaced(Notes) false. Show Notes, then move Editor after Notes before drawing again. The strip places Notes in both reorder projections, but the old placement veto removes Notes from both counts, so the announcer stays silent instead of saying Editor moved to position 2 of 2. The binding already records that Notes became visible and uses that record to discount old geometry for arrivals.",
+   "fix": [
+    "src/focus/announced-order.ts"
+   ],
+   "size": "function",
+   "cause": "reorder peers use raw geometry after the binding has tracked what the renderer has yet to draw",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "A nested desktop loses its raise mode for windows it shades",
+   "where": "src/focus/arrangement.ts:92 (iconRanking)",
+   "severity": "low",
+   "scenario": "Use desktopStrategy(desktopStrategy(stripStrategy)) with minimize: 'icon' on both desktops, raise: 'click' on the inner desktop alone, and maxItems: 1 on the strip. Minimize three windows. The strip takes one icon, and the inner desktop draws the other two as overlapping shades in its own ranked window layer. Clicking the lower shade does not raise it: iconRanking descends past the inner desktop and returns undefined when it reaches the strip, so raiseModeFor never sees the mode of the desktop drawing the shades.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "design",
+   "cause": "icon ranking assumes every item reaching an iconifying desktop descends to its icon layer",
+   "confidence": "sure",
+   "recurs": "D186",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5526,7 +5749,7 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
+ "reviewAt": "b21a7ce48630a1666104c187877ed9edb42f0930",
  "drifts": [
   {
    "after": 0,
@@ -5539,6 +5762,12 @@
    "from": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
    "to": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
    "kept": 1
+  },
+  {
+   "after": 15,
+   "from": "38c343b31f8960ff674da14053f10078ff1fba39",
+   "to": "b21a7ce48630a1666104c187877ed9edb42f0930",
+   "kept": 0.98
   }
  ],
  "lines": 1206,
@@ -5548,6 +5777,13 @@
    "after": 8,
    "from": "62b4c3ea1e046d5c17fe65a579de4a0732d40a24",
    "to": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+   "changed": true
+  },
+  {
+   "run": 575,
+   "after": 15,
+   "from": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
+   "to": "38c343b31f8960ff674da14053f10078ff1fba39",
    "changed": true
   }
  ],
@@ -5559,6 +5795,15 @@
    "after": 8,
    "from": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
    "to": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+   "changed": false
+  },
+  {
+   "id": "D176",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "38c343b31f8960ff674da14053f10078ff1fba39",
+   "to": "38c343b31f8960ff674da14053f10078ff1fba39",
    "changed": false
   }
  ]
