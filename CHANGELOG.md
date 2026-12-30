@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep publishing focus geometry for visible portals outside a concealed workspace root.
+
 - Announce unbounded separator sizes in pixels with a finite accessibility range.
 
 - Preserve sticky travel, floats, and clearing when zooming out a block container.

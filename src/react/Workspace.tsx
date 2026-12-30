@@ -782,6 +782,10 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
   }
   const concealed = state === 'hidden' || state === 'withheld';
   if (concealed) sized.display = 'none';
+  const concealment = useMemo(
+    () => (concealed ? { ref, parent: ancestorConcealed } : ancestorConcealed),
+    [concealed, ancestorConcealed],
+  );
   const fill = state === 'placed' ? arranged?.fill : undefined;
   const fills = [fill?.w && 'w', fill?.h && 'h'].filter(Boolean).join(' ');
 
@@ -795,9 +799,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
       data-workspace-fill={fills || undefined}
       {...buryArmed(shared.armedId === id)}
     >
-      <GeometryConcealed.Provider value={concealed || ancestorConcealed}>
-        {children}
-      </GeometryConcealed.Provider>
+      <GeometryConcealed.Provider value={concealment}>{children}</GeometryConcealed.Provider>
     </div>
   );
 }
