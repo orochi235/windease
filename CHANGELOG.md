@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Include unpublished children in the full order reported for pinned drop previews.
+
 - Keep mutations to a controlled order proposal from leaking from a drop trial into release.
 
 - Refresh pending publication deadlines when container layout inputs change.

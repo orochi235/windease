@@ -87,7 +87,7 @@ export function landingPreviewFor(
   return {
     ...drop,
     ...(insertIndex !== undefined ? { insertIndex } : {}),
-    ...(reordered ? { insertOrder: drawnOrder } : {}),
+    ...(reordered ? { insertOrder } : {}),
     ...(intent && insertIndex !== undefined ? { intent: { ...intent, index: insertIndex } } : {}),
   };
 }
