@@ -27,6 +27,34 @@ test('a held custom seam suspends pane settle animation until release', async ({
   await expect(pane).toHaveCSS('transition-duration', '0.15s, 0.15s, 0.15s, 0.15s');
 });
 
+test('a custom seam releases after a press on selected text', async ({ page, browserName }) => {
+  test.skip(browserName !== 'webkit');
+  await openStory(page, STORY);
+  const seam = grip(page, 'editor');
+  const point = await seam.evaluate((element) => {
+    const text = document.createElement('span');
+    text.textContent = 'selected seam text';
+    Object.assign(text.style, {
+      position: 'absolute',
+      inset: '0 auto auto 0',
+      width: 'max-content',
+      background: 'white',
+      userSelect: 'text',
+      pointerEvents: 'auto',
+    });
+    element.append(text);
+    window.getSelection()!.selectAllChildren(text);
+    const { x, y, width, height } = text.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  });
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await expect(seam).toHaveAttribute('data-grip-active', '');
+  await page.mouse.move(point.x + 30, point.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(seam).not.toHaveAttribute('data-grip-active', '');
+});
+
 async function attr(page: Page, after: string, name: string): Promise<number> {
   return Number(await grip(page, after).getAttribute(name));
 }

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Prevent native drag and text selection from interrupting active pointer sessions such as custom seams.
+
 - Bound gesture offer feedback through subscribers and arm callbacks.
 
 - Allow gestures to commit their unchanged arm when a comparator only matches identified targets.

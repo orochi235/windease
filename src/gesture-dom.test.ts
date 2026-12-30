@@ -139,6 +139,26 @@ describe('startPointerSession', () => {
     expect(on.cancel).toHaveBeenCalledWith('page hidden', expect.any(Event));
   });
 
+  it.each(['dragstart', 'selectstart'])('refuses %s only during the active press', (type) => {
+    const dispatch = (target: EventTarget) =>
+      target.dispatchEvent(new Event(type, { cancelable: true }));
+    expect(dispatch(window)).toBe(true);
+    const on = session();
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const shadow = host.attachShadow({ mode: 'closed' });
+    const grip = shadow.appendChild(document.createElement('div'));
+    grip.setPointerCapture = vi.fn();
+    grip.hasPointerCapture = () => true;
+    grip.releasePointerCapture = vi.fn();
+    expect(on.held.capture(grip)).toBe(true);
+    expect(dispatch(window)).toBe(false);
+    expect(dispatch(shadow)).toBe(false);
+    on.held.end(vi.fn());
+    expect(dispatch(window)).toBe(true);
+    expect(dispatch(shadow)).toBe(true);
+  });
+
   it('reports a silently refused capture and still follows the window', () => {
     const el = document.createElement('div');
     el.setPointerCapture = vi.fn();

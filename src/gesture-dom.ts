@@ -120,6 +120,8 @@ export interface PointerSessionOptions {
   /** Whether losing the capture {@link PointerSession.capture} took cancels
    *  the session. Default `'cancel'`. */
   onLostCapture?: 'cancel' | 'continue';
+  /** Who prevents native drag and text selection during the press. Default 'session'. */
+  nativeDrag?: 'session' | 'caller';
   move?(e: PointerEvent): void;
   release(e: PointerRelease): void;
   cancel(reason: PointerSessionCancel, e: Event): void;
@@ -259,7 +261,28 @@ export function startPointerSession(
   let afterRelease: ((e: PointerRelease) => void) | null = null;
   let expiry: number | undefined;
 
+  const guardNative = targetWindow && options.nativeDrag !== 'caller';
+  let nativeRoot: EventTarget | undefined;
+  const refuseNative = (event: Event) => event.preventDefault();
+  const watchNativeRoot = (root?: EventTarget) => {
+    if (!guardNative || root === nativeRoot) return;
+    nativeRoot?.removeEventListener('dragstart', refuseNative, true);
+    nativeRoot?.removeEventListener('selectstart', refuseNative, true);
+    nativeRoot = root;
+    root?.addEventListener('dragstart', refuseNative, true);
+    root?.addEventListener('selectstart', refuseNative, true);
+  };
+  if (guardNative) {
+    targetWindow.addEventListener('dragstart', refuseNative, true);
+    targetWindow.addEventListener('selectstart', refuseNative, true);
+  }
+
   const detach = () => {
+    if (guardNative) {
+      watchNativeRoot();
+      targetWindow.removeEventListener('dragstart', refuseNative, true);
+      targetWindow.removeEventListener('selectstart', refuseNative, true);
+    }
     active = false;
     targetWindow?.removeEventListener('lostpointercapture', onLostCapture, true);
     stopEscape();
@@ -395,7 +418,10 @@ export function startPointerSession(
       return active;
     },
     capture(el) {
-      if (!active || pointerId === undefined) return false;
+      if (!active) return false;
+      const root = el.getRootNode();
+      watchNativeRoot(root === targetWindow?.document ? undefined : root);
+      if (pointerId === undefined) return false;
       try {
         el.setPointerCapture(pointerId);
         if (!el.hasPointerCapture(pointerId)) return false;
