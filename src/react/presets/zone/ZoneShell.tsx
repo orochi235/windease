@@ -222,14 +222,16 @@ export function ZoneShell(props: ZoneShellProps) {
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
         frame={{
           ref: frameRef,
-          style: props.fit
-            ? {
-                ...fitFrameStyle(props.fit, props.viewport, view, props.unclipped),
-                direction: style?.direction,
-                writingMode: style?.writingMode,
-                ...fitted?.frameItems,
-              }
-            : { display: 'contents' },
+          style: fitted?.hidden
+            ? { display: 'none' }
+            : props.fit
+              ? {
+                  ...fitFrameStyle(props.fit, props.viewport, view, props.unclipped),
+                  direction: style?.direction,
+                  writingMode: style?.writingMode,
+                  ...fitted?.frameItems,
+                }
+              : { display: 'contents' },
         }}
       >
         <GeometryOwnership.Provider value={geometryOwner}>

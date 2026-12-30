@@ -959,20 +959,23 @@ describe('authored style on a fitted container', () => {
     expect(frame.style.display).toBe('none');
   });
 
-  it('hides and restores the fitted frame when a class changes display', async () => {
-    const { box, frame } = mountFitted({});
-    const rules = document.createElement('style');
-    rules.textContent = '.hide-fitted-box { display: none; }';
-    document.head.append(rules);
-    try {
-      await act(async () => box.classList.add('hide-fitted-box'));
-      expect(frame.style.display).toBe('none');
-      await act(async () => box.classList.remove('hide-fitted-box'));
-      expect(frame.style.display).toBe('');
-    } finally {
-      rules.remove();
-    }
-  });
+  it.each([false, true])(
+    'hides and restores the fitted frame when a class changes display (Zone %s)',
+    async (preset) => {
+      const { box, frame } = mountFitted({}, preset);
+      const rules = document.createElement('style');
+      rules.textContent = '.hide-fitted-box { display: none; }';
+      document.head.append(rules);
+      try {
+        await act(async () => box.classList.add('hide-fitted-box'));
+        expect(frame.style.display).toBe('none');
+        await act(async () => box.classList.remove('hide-fitted-box'));
+        expect(frame.style.display).toBe('');
+      } finally {
+        rules.remove();
+      }
+    },
+  );
 
   it('keeps the frame positioned where the container is static, without its insets', () => {
     const { frame } = mountFitted({ position: 'static', left: 12 });
