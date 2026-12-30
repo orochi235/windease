@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Check drag source visibility in linear time for deeply nested panes.
+
 - Release the initiating view when a source measurement lookup fails.
 
 - Avoid replaying a drag shadow attachment twice to observers added during notification.
