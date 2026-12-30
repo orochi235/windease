@@ -316,10 +316,14 @@ export function forgetHeadlessMeasurements(store: Store, node: Node): void {
   const sources = measuredByChild.get(machineIdentity(node.lifecycle));
   if (!sources) return;
   const { journal } = coreOf(store);
-  for (const source of sources.values()) {
+  for (const [parentId, source] of sources) {
     const natural = source.deref();
-    const size = natural?.get(node.id);
-    if (!natural || !size) continue;
+    if (!natural) {
+      sources.delete(parentId);
+      continue;
+    }
+    const size = natural.get(node.id);
+    if (!size) continue;
     journal.note(natural, node.id, () => natural.set(node.id, size));
     natural.delete(node.id);
   }
@@ -410,6 +414,9 @@ export function noteHeadlessStrategy(
     if (measured && !unbindMeasurements) {
       const ref = new WeakRef(measured);
       const releases = sources.map((byParent) => {
+        for (const [id, source] of byParent) {
+          if (!source.deref()) byParent.delete(id);
+        }
         const prior = byParent.get(parent.id);
         const restore = () => {
           if (prior) byParent.set(parent.id, prior);

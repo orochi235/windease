@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reclaim retired headless measurement entries for panes that move between containers.
+
 - Preserve headless content measurements when host measurement changes roll back.
 
 - Keep stack subscriptions on the host selected by the current render mode.
