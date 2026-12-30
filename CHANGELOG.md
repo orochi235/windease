@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Count newly shown panes in reorder positions before the next draw.
+
 - Exclude panes outside the host’s focus scope from move and reorder positions.
 
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.

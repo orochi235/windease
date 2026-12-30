@@ -228,7 +228,7 @@ export function bindAnnouncer(
                 store,
                 parent,
                 { order: origin.before.order, peers: origin.before.peers, ...projection },
-                geometry,
+                geometry && undrawnGeometry(store, geometry, changes, returned, true),
                 source,
               );
               if (
@@ -302,7 +302,7 @@ export function bindAnnouncer(
         peers: previousPeersOfReorder(event),
         ...(before ? before.projection : placements && { placements }),
       },
-      geometry,
+      geometry && undrawnGeometry(store, geometry, undrawn, undefined, true),
       before?.parent,
     );
     judgedOrders.set(finalOrder, identity);

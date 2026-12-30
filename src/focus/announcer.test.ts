@@ -2005,3 +2005,37 @@ it('counts only in-scope peers in move and reorder announcements', async () => {
     'Editor moved to position 1 of 2',
   ]);
 });
+
+it.each(['reorder', 'return'] as const)(
+  'counts a newly shown peer before drawing: %s',
+  async (operation) => {
+    const store = row('source', ['editor', 'notes']);
+    row('target', [], store);
+    store.hideNode(id('notes'));
+    store.updateContainerConfig(id('source'), { fill: true });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('source'), { title: 'Source' });
+    const host = new ContainerHost(store, id('source'), new Map([['strip', stripStrategy]]));
+    host.setViewport({ w: 400, h: 100 });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node === id('notes') ? null : BOX),
+      isPlaced: (node) => node !== id('notes'),
+    });
+    store.showNode(id('notes'));
+    if (operation === 'reorder') store.reorderInParent(id('editor'), 1);
+    else
+      store.transact(() => {
+        store.moveNode(id('editor'), id('target'));
+        store.moveNode(id('editor'), id('source'), 1);
+      });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([
+      operation === 'reorder'
+        ? 'Editor moved to position 2 of 2'
+        : 'Editor moved to Source, position 2 of 2',
+    ]);
+    host.destroy();
+  },
+);
