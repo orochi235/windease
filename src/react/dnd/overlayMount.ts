@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
-import { type DragController, documentViewport } from '../../dnd/DragController.js';
+import { documentViewport } from '../../clip-box.js';
+import type { DragController } from '../../dnd/DragController.js';
 import { elementFrame, holdingAncestors } from '../../element-frame.js';
 import {
   composedContains,

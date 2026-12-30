@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Clip tracked box pointers to the viewport and to hidden, shaped, and overflowing ancestor boxes.
+
 - Refuse keyboard moves that would leave the focused pane outside the drawn layout.
 
 - Refuse keyboard transfers into hidden destinations and saved moves blocked by a new lock.

@@ -65,7 +65,7 @@ A decision here changes only by a new ruling; add its date.
 
 ## Workspace seam clipping
 
-Workspace seams are clipped to the bounding rectangle of each transformed CSS clip.
+Workspace seams and box pointer tracking are clipped to the bounding rectangle of each transformed CSS clip.
 Rounded, concave, and slanted clips can leave excess seam outside the shape.
 Unresolved CSS clips, including `url()` references, are traced and skipped.
 

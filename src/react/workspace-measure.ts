@@ -1,11 +1,11 @@
-import { clipEdge, containsPaint, overflowOf } from '../clip-box.js';
+import { clipEdge, containsPaint, overflowOf, paddingClipBox } from '../clip-box.js';
+import { clipPathBounds } from '../clip-path.js';
 import { elementFrame, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
 import type { ExtentAxis } from '../layout/limits.js';
 import type { ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import { borderBoxSize, linearTransform, transformedBounds } from '../view-dom.js';
-import { clipPathBounds } from './workspace-clip-path.js';
 
 export type ZoomFrame = {
   id: NodeId;
@@ -172,22 +172,7 @@ export function measure(
     };
     const borderRight = Number.parseFloat(style?.borderRightWidth ?? '') || 0;
     const borderBottom = Number.parseFloat(style?.borderBottomWidth ?? '') || 0;
-    const { clientLeft, clientTop, clientWidth, clientHeight } = parent;
-    // A laid-out scrollport can be zero. Only infer dimensions when the host
-    // supplies a border box without any native box or scroll metrics.
-    const hasClientMetrics =
-      (clientWidth === 0 || clientHeight === 0) &&
-      (parent.scrollWidth > 0 || parent.scrollHeight > 0 || parent.getClientRects().length > 0);
-    const padding = {
-      x: clientLeft,
-      y: clientTop,
-      w: hasClientMetrics
-        ? clientWidth
-        : clientWidth || Math.max(0, outerW - clientLeft - borderRight),
-      h: hasClientMetrics
-        ? clientHeight
-        : clientHeight || Math.max(0, outerH - clientTop - borderBottom),
-    };
+    const padding = paddingClipBox(parent, style, outerW, outerH);
     const content = {
       x: padding.x + left,
       y: padding.y + top,

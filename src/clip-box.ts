@@ -1,9 +1,11 @@
+import { clipPathBounds } from './clip-path.js';
 import { elementFrame, holdingAncestors } from './element-frame.js';
 import type { Rect } from './layout-types.js';
-import type { ScreenPoint } from './space.js';
-import { borderBoxSize, isOrdinaryInline, pointInElementBox } from './view-dom.js';
+import { onScreen, type ScreenPoint, type ScreenRect } from './space.js';
+import { trace } from './trace.js';
+import { borderBoxSize, isOrdinaryInline, pointInElementBox, SVG_NS } from './view-dom.js';
 
-type Box = Omit<Rect, 'z'>;
+type Box = Pick<Rect, 'x' | 'y' | 'w' | 'h'>;
 
 /** Whether an element clips everything in it at its padding edge, whatever its overflow. */
 export function containsPaint(style: CSSStyleDeclaration | undefined): boolean {
@@ -24,7 +26,7 @@ export function bodyClips(element: Element, bodyStyle: CSSStyleDeclaration, view
   if (!root) return true;
   const rootStyle = view.getComputedStyle(root);
   const contained = (style: CSSStyleDeclaration) =>
-    Boolean(style.contain && style.contain !== 'none');
+    containsPaint(style) || Boolean(style.contain && style.contain !== 'none');
   return (
     contained(rootStyle) ||
     contained(bodyStyle) ||
@@ -57,39 +59,97 @@ export function clipEdge(
   };
 }
 
+/** @internal The document's visible area without its classic scrollbars, ignoring pinch zoom. */
+export function documentViewport(document: Document | undefined): ScreenRect | undefined {
+  const view = document?.defaultView;
+  const root = document?.compatMode === 'BackCompat' ? document.body : document?.documentElement;
+  const w = root?.clientWidth || view?.innerWidth;
+  const h = root?.clientHeight || view?.innerHeight;
+  return w && h ? onScreen({ x: 0, y: 0, z: 0, w, h }) : undefined;
+}
+
+const px = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
+
+export function paddingClipBox(
+  element: Element,
+  style: CSSStyleDeclaration | undefined,
+  w: number,
+  h: number,
+): Box {
+  const { clientLeft: x, clientTop: y, clientWidth, clientHeight } = element;
+  // A laid-out scrollport can be zero on either axis.
+  const measured =
+    (clientWidth === 0 || clientHeight === 0) &&
+    (element.scrollWidth > 0 || element.scrollHeight > 0 || element.getClientRects().length > 0);
+  return {
+    x,
+    y,
+    w: measured ? clientWidth : clientWidth || Math.max(0, w - x - px(style?.borderRightWidth)),
+    h: measured ? clientHeight : clientHeight || Math.max(0, h - y - px(style?.borderBottomWidth)),
+  };
+}
+
+function outside(at: { x: number; y: number }, box: Box, x = true, y = true): boolean {
+  return (
+    (x && (at.x < box.x || at.x >= box.x + box.w)) || (y && (at.y < box.y || at.y >= box.y + box.h))
+  );
+}
+
+/** A clip-path applies to every descendant of the box, including escaped positioning. */
+function clipsByShape(point: ScreenPoint, parent: Element, style: CSSStyleDeclaration): boolean {
+  const { clipPath } = style;
+  if (!clipPath || clipPath === 'none') return false;
+  const { w, h } = borderBoxSize(parent);
+  const box = clipPathBounds(clipPath, (name) => {
+    if (name === 'margin-box') {
+      const x = -px(style.marginLeft);
+      const y = -px(style.marginTop);
+      return { x, y, w: w - x + px(style.marginRight), h: h - y + px(style.marginBottom) };
+    }
+    const content = name === 'content-box' || name === 'fill-box';
+    if (!content && name !== 'padding-box') return { x: 0, y: 0, w, h };
+    const x = px(style.borderLeftWidth) + (content ? px(style.paddingLeft) : 0);
+    const y = px(style.borderTopWidth) + (content ? px(style.paddingTop) : 0);
+    return {
+      x,
+      y,
+      w: Math.max(0, w - x - px(style.borderRightWidth) - (content ? px(style.paddingRight) : 0)),
+      h: Math.max(0, h - y - px(style.borderBottomWidth) - (content ? px(style.paddingBottom) : 0)),
+    };
+  });
+  if (box) return outside(elementFrame(parent).within(point), box);
+  trace('workspace', 'Cannot resolve a pointer clip-path', { parent, clipPath });
+  return false;
+}
+
 /** Whether `parent` cuts off what it holds at the point. */
-function clipsAway(point: ScreenPoint, parent: HTMLElement, style: CSSStyleDeclaration): boolean {
+function clipsAway(point: ScreenPoint, parent: Element, style: CSSStyleDeclaration): boolean {
   const paint = containsPaint(style);
   const clipX = paint || overflowOf(style, 'x') !== 'visible';
   const clipY = paint || overflowOf(style, 'y') !== 'visible';
   if (!clipX && !clipY) return false;
-  const px = (value: string) => Number.parseFloat(value) || 0;
   const { w, h } = borderBoxSize(parent);
-  const { clientLeft: x, clientTop: y, clientWidth, clientHeight } = parent;
-  const padding = {
-    x,
-    y,
-    w: clientWidth || Math.max(0, w - x - px(style.borderRightWidth)),
-    h: clientHeight || Math.max(0, h - y - px(style.borderBottomWidth)),
-  };
+  const frame = elementFrame(parent);
+  // SVG viewports expose their border frame separately from their viewBox coordinates.
+  const svgViewport = parent.namespaceURI === SVG_NS && parent.localName === 'svg';
+  const width = svgViewport ? parent.clientWidth || w : w;
+  const height = svgViewport ? parent.clientHeight || h : h;
+  const padding = svgViewport
+    ? { x: 0, y: 0, w: width, h: height }
+    : paddingClipBox(parent, style, width, height);
   const left = px(style.paddingLeft);
   const top = px(style.paddingTop);
   const edge = clipEdge(style, {
-    'border-box': { x: 0, y: 0, w, h },
+    'border-box': { x: 0, y: 0, w: width, h: height },
     'padding-box': padding,
     'content-box': {
-      x: x + left,
-      y: y + top,
+      x: padding.x + left,
+      y: padding.y + top,
       w: Math.max(0, padding.w - left - px(style.paddingRight)),
       h: Math.max(0, padding.h - top - px(style.paddingBottom)),
     },
   });
-  // In the parent's own frame, so a turned one clips along its drawn edges.
-  const at = elementFrame(parent).within(point);
-  return (
-    (clipX && (at.x < edge.x || at.x >= edge.x + edge.w)) ||
-    (clipY && (at.y < edge.y || at.y >= edge.y + edge.h))
-  );
+  return outside(frame.within(point), edge, clipX, clipY);
 }
 
 /** A screen hit within the part of `el`'s border box its ancestors leave visible. What is drawn
@@ -99,10 +159,13 @@ export function pointInVisibleBox(point: ScreenPoint, el: Element): boolean {
   const doc = el.ownerDocument;
   const view = doc?.defaultView;
   if (!view) return true;
+  const viewport = documentViewport(doc);
+  if (viewport && outside(point, viewport)) return false;
   for (const { element, style, holds } of holdingAncestors(el)) {
-    if (!holds || !(element instanceof view.HTMLElement)) continue;
-    // The page's own overflow clips at the viewport.
-    if (element === doc.documentElement || element === doc.scrollingElement) continue;
+    if (style.display === 'none' || style.contentVisibility === 'hidden') return false;
+    if (style.display === 'contents') continue;
+    if (clipsByShape(point, element, style)) return false;
+    if (!holds || element === doc.documentElement) continue;
     if (element === doc.body && !bodyClips(element, style, view)) continue;
     if (isOrdinaryInline(element, style)) continue;
     if (clipsAway(point, element, style)) return false;

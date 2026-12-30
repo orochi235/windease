@@ -25,8 +25,9 @@ function clipped(frameCss: string, { deg = 0, position = 'static' } = {}) {
     vi.spyOn(el, 'offsetHeight', 'get').mockReturnValue(h);
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(bounds(w, h));
   }
-  return (x: number, y: number) =>
+  const hit = (x: number, y: number) =>
     pointInVisibleBox(onScreen({ x: 200 + cos * x - sin * y, y: 100 + sin * x + cos * y }), pane);
+  return Object.assign(hit, { frame, pane });
 }
 
 it.each([0, 30])('ends a pane where the frame around it cuts it off, turned %d degrees', (deg) => {
@@ -61,4 +62,57 @@ it('ignores overflow the body hands to the viewport', () => {
   document.body.style.cssText = 'overflow-x: hidden; overflow-y: hidden';
   expect(clipped('')(150, 25)).toBe(true);
   document.body.removeAttribute('style');
+});
+
+it('clips a measured zero-width scrollport', () => {
+  const hit = clipped('overflow-x: hidden; overflow-y: hidden');
+  vi.spyOn(hit.frame, 'scrollWidth', 'get').mockReturnValue(300);
+  vi.spyOn(hit.frame, 'clientHeight', 'get').mockReturnValue(100);
+  expect(hit(50, 25)).toBe(false);
+});
+
+it('rejects pointers in content skipped by an ancestor', () => {
+  const hit = clipped('content-visibility: hidden');
+  expect(hit(50, 25)).toBe(false);
+});
+
+it.each([{ position: 'fixed' }, { deg: 30 }])(
+  'uses the clip-path in its own frame (%j)',
+  (options) => {
+    const hit = clipped('clip-path: inset(0 50% 0 0)', options);
+    expect(hit(25, 25)).toBe(true);
+    expect(hit(75, 25)).toBe(false);
+  },
+);
+
+it('clips a captured pointer to the viewport', () => {
+  const hit = clipped('');
+  const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(300);
+  try {
+    expect(hit(50, 25)).toBe(true);
+    expect(hit(150, 25)).toBe(false);
+  } finally {
+    width.mockRestore();
+  }
+});
+
+it('clips a descendant to the SVG viewport', () => {
+  const { frame, pane } = clipped('');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.style.cssText = 'width: 100px; height: 100px; overflow-x: hidden; overflow-y: hidden';
+  frame.replaceWith(svg);
+  svg.appendChild(pane);
+  vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(200, 100, 100, 100));
+  expect(pointInVisibleBox(onScreen({ x: 250, y: 125 }), pane)).toBe(true);
+  expect(pointInVisibleBox(onScreen({ x: 350, y: 125 }), pane)).toBe(false);
+});
+
+it('clips to body paint containment even when the root allows overflow', () => {
+  const hit = clipped('');
+  document.body.style.cssText = 'content-visibility: auto; width: 300px; height: 300px;';
+  try {
+    expect(hit(150, 25)).toBe(false);
+  } finally {
+    document.body.removeAttribute('style');
+  }
 });
