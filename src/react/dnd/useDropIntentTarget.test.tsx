@@ -2605,44 +2605,62 @@ it.each([
   },
 );
 
-it('inserts in the empty space between boxes of a flow pane', async () => {
-  let controller!: DragController;
-  const { getByTestId } = render(
-    <Provider store={storeWithNodes()}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(ctl) => {
-            controller = ctl;
-          }}
-          flow="inferred"
-          observe={() => {}}
-          preview={false}
-          retarget={false}
-          stackOnDrop
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  Object.assign(target.style, {
-    display: 'grid',
-    gridTemplateColumns: '100px 100px 100px',
-    gridTemplateRows: '50px 100px',
-  });
-  bounds(target, 0, 300, 150);
-  bounds(getByTestId('inner'), 0, 300, 150);
-  bounds(getByTestId('header'), 0, 300, 50);
-  const body = getByTestId('body');
-  body.style.display = 'contents';
-  body.getBoundingClientRect = () => new DOMRect();
-  for (const x of [0, 200]) {
-    const child = body.appendChild(document.createElement('div'));
-    child.getBoundingClientRect = () => new DOMRect(x, 50, 100, 100);
-  }
-  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-  await sample(controller, 150, 100);
-  expect(controller.state()?.hover?.intent?.kind).toBe('insert');
-});
+it.each(['boxes', 'text'])(
+  'inserts between painted fragments of a flow pane (%s)',
+  async (type) => {
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={storeWithNodes()}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              controller = ctl;
+            }}
+            flow="inferred"
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+            stackOnDrop
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      display: 'grid',
+      gridTemplateColumns: '100px 100px 100px',
+      gridTemplateRows: '50px 100px',
+    });
+    bounds(target, 0, 300, 150);
+    bounds(getByTestId('inner'), 0, 300, 150);
+    bounds(getByTestId('header'), 0, 300, 50);
+    const body = getByTestId('body');
+    body.style.display = 'contents';
+    body.getBoundingClientRect = () => new DOMRect();
+    const range = document.createRange();
+    const fragments = [new DOMRect(0, 50, 300, 25), new DOMRect(0, 75, 100, 75)];
+    Object.defineProperties(range, {
+      getClientRects: { value: () => fragments },
+      getBoundingClientRect: { value: () => new DOMRect(0, 50, 300, 100) },
+    });
+    const createRange =
+      type === 'text' ? vi.spyOn(document, 'createRange').mockReturnValue(range) : undefined;
+    if (type === 'text') body.textContent = 'Wrapped text';
+    else {
+      for (const x of [0, 200]) {
+        const child = body.appendChild(document.createElement('div'));
+        child.getBoundingClientRect = () => new DOMRect(x, 50, 100, 100);
+      }
+    }
+    try {
+      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+      await sample(controller, 150, 100);
+      expect(controller.state()?.hover?.intent?.kind).toBe('insert');
+    } finally {
+      createRange?.mockRestore();
+    }
+  },
+);
 
 it('resamples a changed scroller and edge-scroll margin under a stationary pointer', async () => {
   const store = storeWithNodes();

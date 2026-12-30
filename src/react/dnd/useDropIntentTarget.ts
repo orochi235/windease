@@ -19,10 +19,10 @@ import {
   type ElementFrame,
   elementBorder,
   elementFrame,
-  nodeBox,
   screenBox,
   scrollClip,
   scrollOffset,
+  textBoxes,
 } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
 import { strategyNamed } from '../../focus/strategy-visibility.js';
@@ -515,19 +515,33 @@ function drawnBox(
 ): ScreenRect | undefined {
   let bounds: ScreenRect | undefined;
   for (const node of nodes) {
-    const box = node === pane ? measuredChild(pane, readDepth, itemStyle) : nodeBox(node);
+    if (node.nodeType === 3) {
+      for (const box of textBoxes(node)) {
+        if (!box.w && !box.h) continue;
+        pieces?.push(box);
+        bounds = bounds ? unionBoxes(bounds, box) : box;
+      }
+      continue;
+    }
+    const box =
+      node === pane ? measuredChild(pane, readDepth, itemStyle) : screenBox(node as Element);
     if (!box.w && !box.h && (node !== pane || pane.getClientRects().length === 0)) continue;
     pieces?.push(box);
-    if (!bounds) bounds = box;
-    else {
-      const x = Math.min(bounds.x, box.x);
-      const y = Math.min(bounds.y, box.y);
-      const w = Math.max(bounds.x + bounds.w, box.x + box.w) - x;
-      const h = Math.max(bounds.y + bounds.h, box.y + box.h) - y;
-      bounds = onScreen({ x, y, z: 0, w, h });
-    }
+    bounds = bounds ? unionBoxes(bounds, box) : box;
   }
   return bounds;
+}
+
+function unionBoxes(a: ScreenRect, b: ScreenRect): ScreenRect {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return onScreen({
+    x,
+    y,
+    z: 0,
+    w: Math.max(a.x + a.w, b.x + b.w) - x,
+    h: Math.max(a.y + a.h, b.y + b.h) - y,
+  });
 }
 
 function frontmostChild(
@@ -1314,7 +1328,7 @@ export function useDropIntentTarget(
               scrollElement() ?? el,
             )
           : elements.flatMap(({ id, element, nodes }) => {
-              const pieces = nodes.length > 1 ? [] : undefined;
+              const pieces = nodes.length > 1 || nodes[0]?.nodeType === 3 ? [] : undefined;
               const rect = drawnBox(element, nodes, true, pieces);
               return rect ? [{ id, rect, ...(pieces ? { pieces } : {}) }] : [];
             });
@@ -1412,7 +1426,8 @@ export function useDropIntentTarget(
                 )
               : elements.flatMap(({ id, element }, at) => {
                   const nodes = drawnBy.get(id);
-                  const pieces = nodes && nodes.length > 1 ? [] : undefined;
+                  const pieces =
+                    nodes && (nodes.length > 1 || nodes[0]?.nodeType === 3) ? [] : undefined;
                   const gridStyle =
                     isGrid(css) && nodes?.length === 1
                       ? layoutItemStyle(element, nodes)

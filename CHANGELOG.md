@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep unpainted gaps between wrapped text fragments out of split and stack hit regions.
+
 - Honor physical left and right alignment when inferring spanning grid areas.
 
 - Preserve inline-flow insertion when a Zone has a single inline pane left.
