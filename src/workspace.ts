@@ -672,19 +672,14 @@ const thresholdOf = (input: WorkspaceInput) => input.buryThreshold ?? DEFAULT_BU
 function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): AffordanceBury | undefined {
   const { seam, min, max, total } = g;
   if (seam.overshoot !== 'hide') return undefined;
+  const floorBefore = min <= floorOf(input, read, seam.before, seam.axis) + EPSILON;
+  const floorAfter = total - max <= floorOf(input, read, seam.after, seam.axis) + EPSILON;
+  const fixed = max - min <= EPSILON;
+  if (fixed && floorBefore && floorAfter) return undefined;
   const bury: AffordanceBury = { threshold: thresholdOf(input), action: 'hide' };
-  if (
-    min <= floorOf(input, read, seam.before, seam.axis) + EPSILON &&
-    !read.isLocked(seam.before, 'hide')
-  ) {
-    bury.atMin = seam.before;
-  }
-  if (
-    total - max <= floorOf(input, read, seam.after, seam.axis) + EPSILON &&
-    !read.isLocked(seam.after, 'hide')
-  ) {
-    bury.atMax = seam.after;
-  }
+  if (floorBefore && !read.isLocked(seam.before, 'hide')) bury.atMin = seam.before;
+  if (floorAfter && !read.isLocked(seam.after, 'hide')) bury.atMax = seam.after;
+  if (fixed) bury.pushAtFixedExtent = true;
   return bury.atMin === undefined && bury.atMax === undefined ? undefined : bury;
 }
 

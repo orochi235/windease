@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { createDragLog, dragResized, undoDrag } from './drag-log.js';
 import { HistoryController } from './history.js';
-import { captureSeam, commitBury, commitReveal, restorableSeam } from './layout/seam-bury.js';
+import {
+  captureSeam,
+  commitBury,
+  commitReveal,
+  restorableSeam,
+  trackBury,
+} from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot/index.js';
@@ -1920,6 +1926,40 @@ describe('arrangeWorkspace — hiding a root', () => {
     const store = build();
     store.hideNode(SIDE);
     expect(arrangeWorkspace(input(store)).affordances).toEqual([]);
+  });
+
+  it.each(['before', 'after'] as const)('arms a hide at a fixed %s workspace extent', (sizes) => {
+    const store = build({
+      side: { minSize: { w: 200, h: 0 }, maxSize: { w: 200, h: 0 } },
+      main: { minSize: { w: 100, h: 0 } },
+    });
+    const after = sizes === 'after';
+    const rects = new Map([
+      [SIDE, rect(after ? 600 : 0, 0, 200, 100)],
+      [MAIN, rect(after ? 0 : 200, 0, 600, 100)],
+    ]);
+    const seam = after ? { ...HIDE, before: MAIN, after: SIDE, sizes } : HIDE;
+    const workspace = input(store, { rects, seams: [seam] });
+    const handle = () => arrangeWorkspace(workspace).affordances[0]!;
+    expect(handle().bounds).toMatchObject({ atMin: true, atMax: true });
+    const delta = after ? 30 : -30;
+    expect(
+      trackBury({
+        bury: handle().bury!,
+        ...handle().bounds!,
+        delta,
+        overshoot: 0,
+        canDestroy: () => true,
+      }),
+    ).toMatchObject({ armed: true, candidateId: SIDE });
+    expect(canCommitWorkspaceBury(workspace, handle().id, SIDE)).toBe(true);
+
+    rects.set(MAIN, rect(after ? 0 : 200, 0, 100, 100));
+    if (after) rects.set(SIDE, rect(100, 0, 200, 100));
+    expect(handle().bury).toBeUndefined();
+    store.setLock(MAIN, { hide: true });
+    expect(handle().bury).toBeUndefined();
+    expect(canCommitWorkspaceBury(workspace, handle().id, SIDE)).toBe(false);
   });
 
   it('a committed hide puts back the size the gesture found', () => {

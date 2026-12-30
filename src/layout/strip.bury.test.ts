@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Affordance, LayoutItem } from '../layout-types.js';
+import { trackBury } from './seam-bury.js';
 import { stripStrategy } from './strip/index.js';
 
 const items: LayoutItem[] = [
@@ -79,4 +80,26 @@ it.each([false, true])('arms a stepped bury only at the pane floor (mirrored: %s
     }).affordances;
     expect(seam?.bury?.[mirror ? 'atMax' : 'atMin']).toBe(armed ? 'victim' : undefined);
   }
+});
+
+it('offers a hide push at a fixed strip extent when the other pane has room', () => {
+  const [seam] = stripStrategy.layout({
+    items: [
+      { id: 'fixed', hints: { minSize: { w: 200, h: 0 }, maxSize: { w: 200, h: 0 } } },
+      { id: 'neighbor', hints: { minSize: { w: 100, h: 0 } } },
+    ],
+    container: { w: 800, h: 100 },
+    options: { fill: true, resizeMode: 'neighbor', overshoot: 'hide' },
+    state: undefined,
+  }).affordances;
+  expect(seam?.bounds).toMatchObject({ atMin: true, atMax: true });
+  expect(
+    trackBury({
+      bury: seam!.bury!,
+      ...seam!.bounds!,
+      delta: -30,
+      overshoot: 0,
+      canDestroy: () => true,
+    }),
+  ).toMatchObject({ armed: true, candidateId: 'fixed' });
 });

@@ -69,9 +69,9 @@ export interface BuryState {
  */
 export function trackBury(input: TrackBuryInput): BuryState {
   const { overshoot, delta } = input;
-  // Pinned at both ends is the container being too small for its panes' floors,
-  // not a push against one, so no move in either direction is overshoot.
-  if (input.atMin && input.atMax) return { armed: false, overshoot: 0 };
+  // Coincident bounds need the layout's confirmation that a push is available.
+  if (input.atMin && input.atMax && !input.bury.pushAtFixedExtent)
+    return { armed: false, overshoot: 0 };
   const pinned = delta > 0 ? input.atMax : delta < 0 ? input.atMin : false;
   const remaining = pinned ? 0 : (input.travelToEnd ?? Infinity);
   const excess = Math.sign(delta) * Math.max(0, Math.abs(delta) - remaining);

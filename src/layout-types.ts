@@ -250,6 +250,8 @@ export type BuiltinAffordanceKind =
 export interface AffordanceBury {
   atMin?: NodeId | string;
   atMax?: NodeId | string;
+  /** A fixed extent can still accept a push against its floor. */
+  pushAtFixedExtent?: true;
   /** Main-axis pixels past the clamp before the gesture arms. */
   threshold: number;
   /**
