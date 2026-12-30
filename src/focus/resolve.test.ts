@@ -585,7 +585,7 @@ it.each(['cycleNext', 'cyclePrev'] as const)(
     const { store, geometry } = grid();
     store.setHints(id('z'), { render: 'flow' });
     store.updateContainerConfig(id('z'), { raise: 'focus' });
-    store.reorderInParent(id('c'), 0);
+    store.setChildOrder(id('z'), [id('c'), id('b'), id('a')]);
     expect(
       resolveNavigation({
         store,
@@ -593,7 +593,7 @@ it.each(['cycleNext', 'cyclePrev'] as const)(
         intent,
         geometry: { ...geometry, isCurrent: () => false },
       }),
-    ).toBe(intent === 'cycleNext' ? id('c') : id('a'));
+    ).toBe(intent === 'cycleNext' ? id('a') : id('c'));
   },
 );
 
@@ -641,8 +641,8 @@ it.each(['cycleNext', 'cyclePrev'] as const)(
         size: { w: 80, h: 80 },
       });
     }
-    store.raise(id('a'));
-    expect(store.truth.getNode(root)?.container?.childOrder).toEqual(['b', 'c', 'a']);
+    store.raise(id('b'));
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual(['a', 'c', 'b']);
     expect(
       resolveNavigation({
         store,

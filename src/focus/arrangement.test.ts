@@ -416,7 +416,7 @@ it('selects a flowed tab using the pointer below the pager bar', () => {
   const pointerStack = {
     ...stackStrategy,
     layout(input: Parameters<typeof stackStrategy.layout>[0]) {
-      const layout = stackStrategy.layout(input);
+      const { unplaced: _unplaced, ...layout } = stackStrategy.layout(input);
       return input.pointer && input.pointer.y < 16 && input.items.length > 1
         ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
         : layout;
