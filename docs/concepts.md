@@ -122,7 +122,9 @@ pure `limits` query.
   main axis outranks it. A seam drag on a row holding any share writes shares
   on its axis, except to a pane that already asks for pixels, and 0px to a pane
   dragged to nothing. A share that is not a positive finite number is ignored,
-  with a `layout` trace. A split that wraps the pane clears it with `size` because the group takes the slot. A split that adds siblings beside the pane keeps both.
+  with a `layout` trace. A split that wraps the pane clears it with `size`
+  because the group takes the slot. A split that adds siblings beside the pane
+  keeps both.
 - `fill: true` — the strip pane that takes whatever the others leave, honored by
   strip only. It outranks `size`, `share`, and a measurement on the same pane, and
   no seam writes a size over it, so the row keeps filling after a drag. `minSize`

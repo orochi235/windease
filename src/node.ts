@@ -178,7 +178,8 @@ export interface MembershipCap {
    *     honored by `stripStrategy` along its main axis. Either
    *     dimension is optional. A gutter drag stores a new `size` or `share`
    *     for the panes it moves. A split that wraps the pane clears its size
-   *     because the group takes over the slot. Adding siblings beside the pane keeps its size. Clear `size` to return a pane to ratio control.
+   *     because the group takes over the slot. Adding siblings beside the pane keeps
+   *     its size. Clear `size` to return a pane to ratio control.
    *  - `span?: { cols?: number; rows?: number }` — user intent, in **cell
    *     counts**; honored by grid only. Kept separate from `size` so one key
    *     doesn't mean pixels under one strategy and cells under another.
