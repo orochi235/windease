@@ -107,7 +107,7 @@ export function commitControlled(
   return true;
 }
 
-/** Capture every owner's arguments before any owner can change the store. */
+/** Build each owner's proposal from the tree the drop offers that owner. */
 export function prepareControlled(
   store: Store,
   orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined,
@@ -130,10 +130,11 @@ export function prepareControlled(
       : undefined;
   if (!toCommit && !fromCommit && !requestedCommit) return undefined;
 
-  const order = (id: NodeId, tree = reader) => [...(tree.getNode(id)?.container?.childOrder ?? [])];
-  const destinationOrder = order(toParentId);
+  const order = (id: NodeId, tree: TruthView) => [
+    ...(tree.getNode(id)?.container?.childOrder ?? []),
+  ];
   const index = requestedIndex(store, movedId, requestedParentId, insertIndex);
-  const proposal = (tree: TruthView, landing = settled): ChildOrderChange => {
+  const proposal = (tree: TruthView, landing: typeof settled): ChildOrderChange => {
     const destination = landing.parentId;
     const settledCell = landing.placement.cell as LayoutCell | undefined;
     const cell =
@@ -153,51 +154,23 @@ export function prepareControlled(
       ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
     };
   };
-  const destinationChange = toCommit && proposal(reader);
-  const sourceOrder = fromCommit && order(fromParentId);
-  const requestedOrder = requestedCommit && order(requestedParentId);
-  const sourceChange = fromCommit && proposal(reader);
-  const requestedChange = requestedCommit && proposal(reader);
   return (storeBacked, admitted) => {
-    if (admitted) {
-      const landing = admitted.getNode(movedId)?.membership;
-      if (!landing) return;
-      const handoff = (commit: ChildOrderCommit | undefined, id: NodeId) =>
-        commit && !isStoreOrderCommit(commit)
-          ? { commit, order: order(id, admitted), change: proposal(admitted, landing) }
-          : undefined;
-      const destination = handoff(toCommit, toParentId);
-      const source = handoff(fromCommit, fromParentId);
-      const requested = handoff(requestedCommit, requestedParentId);
-      store.transact(() => {
-        destination?.commit(destination.order, destination.change);
-        source?.commit(source.order, source.change);
-        requested?.commit(requested.order, requested.change);
-      }, 'controlledDrop');
-      trace('dnd', `drop: ${movedId} → ${landing.parentId} (controlled)`);
-      return;
-    }
-    const matches = (commit: ChildOrderCommit) =>
-      storeBacked === undefined || isStoreOrderCommit(commit) === storeBacked;
+    const tree = admitted ?? reader;
+    const landing = tree.getNode(movedId)?.membership;
+    if (!landing) return;
+    const handoff = (commit: ChildOrderCommit | undefined, id: NodeId) =>
+      commit && (storeBacked === undefined || isStoreOrderCommit(commit) === storeBacked)
+        ? { commit, order: order(id, tree), change: proposal(tree, landing) }
+        : undefined;
+    const destination = handoff(toCommit, toParentId);
+    const source = handoff(fromCommit, fromParentId);
+    const requested = handoff(requestedCommit, requestedParentId);
     store.transact(() => {
-      if (toCommit && destinationChange && matches(toCommit))
-        toCommit(destinationOrder, destinationChange);
-      // A store-backed destination has written by now, here or in an earlier call.
-      const committed =
-        toCommit && isStoreOrderCommit(toCommit)
-          ? store.truth.getNode(movedId)?.membership
-          : undefined;
-      const landing = committed?.parentId === toParentId ? committed : undefined;
-      const settledChange = (change: ChildOrderChange) =>
-        landing ? proposal(store.truth, landing) : change;
-      const forSource = sourceChange && settledChange(sourceChange);
-      const forRequested = requestedChange && settledChange(requestedChange);
-      if (fromCommit && sourceOrder && forSource && matches(fromCommit))
-        fromCommit(sourceOrder, forSource);
-      if (requestedCommit && requestedOrder && forRequested && matches(requestedCommit))
-        requestedCommit(requestedOrder, forRequested);
+      destination?.commit(destination.order, destination.change);
+      source?.commit(source.order, source.change);
+      requested?.commit(requested.order, requested.change);
     }, 'controlledDrop');
-    trace('dnd', `drop: ${movedId} → ${toParentId} (controlled)`);
+    trace('dnd', `drop: ${movedId} → ${landing.parentId} (controlled)`);
   };
 }
 
