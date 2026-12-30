@@ -117,7 +117,7 @@ export function siteFor(
   const { store, orderControls } = world;
   const source = store.truth.getNode(draggingId);
   const parentId = source?.membership?.parentId;
-  if (parentId === undefined || !sourceFree(store, draggingId)) return undefined;
+  if (!source || parentId === undefined || !sourceFree(store, draggingId)) return undefined;
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
   if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return undefined;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {

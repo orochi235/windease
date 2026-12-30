@@ -64,7 +64,7 @@ function countsChild(store: Store, parent: Node, draggingId: NodeId) {
 
 function countRow(
   store: Store,
-  view: TruthView,
+  view: Pick<TruthView, 'getChildren'>,
   parent: Node,
   draggingId: NodeId,
   visible: (child: Node) => boolean,
@@ -79,7 +79,7 @@ function countRow(
 function promotedChild(store: Store, parentId: NodeId, { promoted }: Pick<DropSite, 'promoted'>) {
   if (promoted?.parent === parentId && promoted.admission) {
     const child = store.truth.getNode(promoted.id);
-    if (child?.membership) return { child, admission: promoted.admission };
+    if (child?.membership) return { child, membership: child.membership, admission: promoted.admission };
   }
 }
 
@@ -354,7 +354,7 @@ export function reparentChecks(
     admits: (plan, start) => {
       const checked = { ...measured, before: rowCountsBefore(store, source, start) };
       const container = store.truth.getNode(parent)?.container;
-      if (!originalTarget || sourceParentId === undefined) return false;
+      if (!originalTarget || !moving || sourceParentId === undefined) return false;
       const site: DropSite = {
         targetId: parent,
         hoveredId: parent,
@@ -417,7 +417,7 @@ function itemsIn(
   if (!parent) {
     const promoted = promotedChild(store, parentId, site);
     if (!promoted) return [];
-    const { child, admission: { host, placement, hints } } = promoted;
+    const { child, membership, admission: { host, placement, hints } } = promoted;
     const { hints: _promotedHints, ...survivor } = child;
     return [
       layoutItem(
@@ -425,7 +425,7 @@ function itemsIn(
         {
           ...survivor,
           ...(hints ? { hints } : {}),
-          membership: { ...child.membership, parentId, placement },
+          membership: { ...membership, parentId, placement },
         },
         {
           ...host,
