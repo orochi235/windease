@@ -5,16 +5,25 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## `useDropIntentTarget.ts` is small (2026-12-29)
+## Next: the painted-pane half of `useDropIntentTarget.ts`
 
-The CSS track rebuilding is gone: 1,876 lines and `gridDropLines.ts` (171) became about 1,050. `seamInLines` reads the seam from the
-drawn boxes: the near half of the pane under the pointer, or else the nearest pane on the nearest line.
+Mike, 2026-12-29 late evening: "how the fuck is useDropIntentTarget 1600 lines?"; "definitely split it"; "exact is preferable but i refuse
+to believe we need 1500 lines of code to do it". **The number it moves:** `wc -l src/react/dnd/useDropIntentTarget.ts` plus any module
+cut from it: 2,047 before, 1,048 after the first half.
 
-- **Checked in Chromium** against the old code on 192 random grid, flex and inline layouts. On a pane the two agree, but for pointers
-  within half a pixel of an edge. In blank space they differ under stretched lines, margins, aligned cards and spans.
+- **First half done, on `main` and pushed (4397ff5b).** The CSS track rebuilding is gone. `seamInLines` reads the seam from the drawn
+  boxes: the near half of the pane under the pointer, or else the nearest pane on the nearest line. The branch and worktree are deleted.
+- **How it was checked.** Old and new code ran on the same DOM in Chromium, over 192 random grid, flex and inline layouts. On a pane they
+  agree, but for pointers within half a pixel of an edge. In blank space they differ under stretched lines, margins, aligned cards and spans.
+  The same method suits the next half: capture both resolvers by patching `DragController.prototype.registerDropTarget`.
 - **Mike accepted the blank-space changes from a picture** (2026-12-29). Don't bring the tracks back for a scour defect about blank space;
-  rule it dismissed and cite this.
-- **Not looked at:** hit-testing (`frontmostChild`, `drawnNodes`), which is a good part of what is left.
+  dismiss it and cite this.
+- **What is left to read:** what is painted on top (`frontmostChild`, `drawnNodes`, `contentsNodes`, `drawnBox`, `childPointsIn`), and
+  `getDropIntent`, still one very long function. Ask of each case whether an ordinary app meets it. Splitting the file comes after cutting.
+- Before starting and before merging, check for a fix run on `react.dnd` (`pgrep -fl "skulkr.mjs fix run"`), and run
+  `skulkr area migrate --dry` after adding a file. On 2026-12-29 triage ruled many new `react.dnd_1` and `react.dnd_2` defects `fix`, so expect one.
+- A local command that mixes vitest with other test runs is refused. Send each to `onto do` as its own job, and read each exit code: a
+  trailing `tail` once hid a Playwright run that had never started.
 
 ## State (2026-12-29 evening)
 
