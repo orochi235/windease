@@ -1,5 +1,5 @@
 import { layoutInput, layoutRow } from '../layout-node-adapter.js';
-import type { Size, StrategyRegistry } from '../layout-types.js';
+import type { Rect, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
@@ -127,11 +127,11 @@ function cyclePlacements(
   store: Store,
   parent: Node,
   check: NavigationCheck,
-  lastSize?: Size | null,
+  geometry: GeometrySource,
 ) {
   const inputs = focusLayoutInputs(store, parent, check.strategies);
   const { strategy } = inputs;
-  const viewport = inputs.viewport ?? lastSize;
+  const viewport = inputs.viewport ?? geometry.rectOf(parent.id);
   if (!strategy || !viewport || parent.hints?.render === 'flow') return undefined;
   const view = check.view ?? store.published;
   const context = navigationRowContext(parent, { ...inputs, strategy }, view, check);
@@ -175,15 +175,17 @@ export function cycleOrder(
         .map(({ id }) => id)
     : navigableLeaves(store, geometry, check, undefined, (parent, children) => {
         const byCreation = (a: NodeId, b: NodeId) => (created.get(a) ?? 0) - (created.get(b) ?? 0);
-        const boxes = new Map(
-          children.map((id) => [
-            id,
-            geometry.isCurrent?.(id, view) === false ? null : geometry.rectOf(id),
-          ]),
-        );
-        const placements = children.every((id) => boxes.get(id))
-          ? boxes
-          : parent && cyclePlacements(store, parent, check, geometry.rectOf(parent.id));
+        const boxes = new Map<NodeId, Rect>();
+        for (const id of children) {
+          if (geometry.isCurrent?.(id, view) === false) break;
+          const rect = geometry.rectOf(id);
+          if (!rect) break;
+          boxes.set(id, rect);
+        }
+        const placements =
+          boxes.size === children.length
+            ? boxes
+            : parent && cyclePlacements(store, parent, check, geometry);
         if (placements && children.some((id) => placements.get(id))) {
           children.sort((a, b) => {
             const first = placements.get(a);
