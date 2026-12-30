@@ -94,6 +94,25 @@ afterEach(() => {
 });
 
 describe('keyboard reveal focus handoff', () => {
+  it('releases the handoff when its transaction rolls back', () => {
+    const { store, handle } = mount();
+    store.hideNode(PANE);
+    const release = vi.fn();
+    expect(() =>
+      store.transact(() => {
+        revealAndFocus(
+          store,
+          PANE,
+          handle as HTMLButtonElement,
+          () => store.showNode(PANE),
+          () => release,
+        );
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it('ends when show briefly gives the caret to the host', async () => {
     const { store, handle, scope, outside } = mount();
     store.hideNode(PANE);

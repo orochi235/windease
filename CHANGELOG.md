@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Release a keyboard reveal handoff if its show transaction rolls back.
+
 - Honor caret moves made by show listeners during a keyboard reveal.
 
 - Use the original peer hints and placements when announcing reordered panes and return moves.

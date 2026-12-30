@@ -1,6 +1,6 @@
 import { type NodeId, trace } from '../index.js';
 import { shownChildren } from '../showing.js';
-import type { Store } from '../store/index.js';
+import { type Store, whenTransactionSettles } from '../store/index.js';
 import { composedParent } from '../view-dom.js';
 import {
   activeElementFor,
@@ -257,6 +257,9 @@ export function revealAndFocus(
       cancel();
     }
   };
+  whenTransactionSettles(store, (stood) => {
+    if (!stood) cancel();
+  });
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
   track();
