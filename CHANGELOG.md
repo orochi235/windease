@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep drops inside a browser top layer from auto-scrolling the background.
+
 - Discard tear and wrapper plans when a host callback changes their destination or incumbent.
 
 - Refuse drops when the view hit at release closes during resolution or admission.

@@ -19,6 +19,7 @@ import {
   composedParent,
   contentBoxSize,
   isNativeModal,
+  isTopLayer,
   nativeModalAt,
   svgLayoutExtent,
   transformedBounds,
@@ -250,6 +251,14 @@ function containsElement(parent: Element, el: Element): boolean {
   if (parent.contains?.(el)) return true;
   for (let child: Element | null = el; child; child = composedParent(child)) {
     if (child === parent) return true;
+  }
+  return false;
+}
+
+/** Whether a scroller sits above the top layer that carries the target. */
+function behindTopLayer(box: Element, target: Element): boolean {
+  for (let el: Element | null = target; el && el !== box; el = composedParent(el)) {
+    if (isTopLayer(el)) return !containsElement(el, box);
   }
   return false;
 }
@@ -658,7 +667,8 @@ export class DragController {
           owner &&
           box &&
           (!document || box.ownerDocument === document) &&
-          (owner === el || containsElement(box, el))
+          (owner === el || containsElement(box, el)) &&
+          !behindTopLayer(box, el)
         ) {
           return { layer, box };
         }
