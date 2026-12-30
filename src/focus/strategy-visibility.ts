@@ -112,9 +112,19 @@ export function watchHost(
 ): () => void {
   let host = find();
   let release = host?.watchInputs(listener);
+  let live = true;
+  let pending = false;
   const watcher = () => {
     const next = find();
-    if (next === host) return;
+    if (next === host) {
+      if (host || pending) return;
+      pending = true;
+      queueMicrotask(() => {
+        pending = false;
+        if (live && !host) listener();
+      });
+      return;
+    }
     release?.();
     host = next;
     release = next?.watchInputs(listener);
@@ -129,6 +139,7 @@ export function watchHost(
   containers.set(parentId, watchers);
   watchers.add(watcher);
   return () => {
+    live = false;
     release?.();
     watchers.delete(watcher);
     if (watchers.size === 0 && containers.get(parentId) === watchers) containers.delete(parentId);
@@ -338,6 +349,7 @@ export interface HeadlessLayout {
   strategy: AnyStrategy;
   isCurrent: () => boolean;
   inputs?: HeadlessInputs;
+  inputIdentity?: object;
 }
 
 const headless = new WeakMap<Store, WeakMap<object, HeadlessLayout>>();
@@ -397,6 +409,10 @@ export function noteHeadlessStrategy(
     else entries.delete(lifecycle);
   };
   const core = coreOf(store);
+  const notifyHeadless = () => {
+    const watchers = attachWatchers.get(store)?.get(parent.id);
+    if (watchers) for (const watcher of watchers) watcher();
+  };
   const publish = () => {
     if (core.trial || entries.get(lifecycle) !== noted) return;
     if (measured && !unbindMeasurements) {
@@ -419,17 +435,25 @@ export function noteHeadlessStrategy(
       };
     }
     nestedHostChanged(store, parent.id);
+    if (noted.inputIdentity !== previous?.inputIdentity) notifyHeadless();
   };
   core.journal.note(entries, lifecycle, () => {
     restore();
-    if (!core.trial) nestedHostChanged(store, parent.id, 'undone');
+    if (!core.trial) {
+      nestedHostChanged(store, parent.id, 'undone');
+      notifyHeadless();
+    }
   });
+  const saved = inputs && (core.trial ? inputs : rememberInputs(inputs, measured));
+  const unchanged = current?.strategy === strategy && sameConfig(current.inputs, saved);
   const noted: HeadlessLayout = {
     strategyId,
     installation,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
-    ...(inputs ? { inputs: core.trial ? inputs : rememberInputs(inputs, measured) } : {}),
+    ...(saved
+      ? { inputs: saved, inputIdentity: (unchanged && current?.inputIdentity) || saved }
+      : {}),
   };
   entries.set(lifecycle, noted);
   if (notify === 'immediate') publish();
@@ -438,9 +462,17 @@ export function noteHeadlessStrategy(
     restore: () => {
       if (entries.get(lifecycle) !== noted) return;
       restore();
-      if (!core.trial) nestedHostChanged(store, parent.id);
+      if (!core.trial) {
+        nestedHostChanged(store, parent.id);
+        notifyHeadless();
+      }
     },
   };
+}
+
+/** A snapshot token for external readers of a headless layout. */
+export function headlessLayoutSnapshot(store: Store, node: Node | undefined): object | undefined {
+  return node && notedLayout(store, node)?.inputIdentity;
 }
 
 function notedLayout(store: Store, node: Node) {

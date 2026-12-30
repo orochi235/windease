@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh external stack tabs when a headless layout redraw changes its inputs.
+
 - Allow a stack tab model to select a tab admitted by another view of the same stack.
 
 - Use available drop registrations for keyboard move policies when the destination has a visible target.

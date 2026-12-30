@@ -4,6 +4,7 @@ import {
   drawnContainerState,
   focusHost,
   focusLayoutInputs,
+  headlessLayoutSnapshot,
   navigationHost,
   noteHeadlessStrategy,
   watchHost,
@@ -79,7 +80,10 @@ export function useStack(containerId: NodeId): StackModel {
     [store, containerId, outside, drawnBy, registry],
   );
   // The scope's own container renders on its host's changes, so inside it only another host counts.
-  const readHost = () => (outside ? findHost()?.inputs() : findHost());
+  const readHost = () => {
+    const host = findHost();
+    return host ? (outside ? host.inputs() : host) : headlessLayoutSnapshot(store, parent);
+  };
   useSyncExternalStore(
     useCallback(
       (listener) => watchHost(store, containerId, findHost, listener),

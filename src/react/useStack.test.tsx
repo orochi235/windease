@@ -380,6 +380,32 @@ describe('useStack', () => {
     }
   });
 
+  it('updates external tabs after a headless viewport redraw', async () => {
+    const store = seeded();
+    const stack = id('s1');
+    const strategy = {
+      ...stackStrategy,
+      layout: (input: Parameters<typeof stackStrategy.layout>[0]) =>
+        stackStrategy.layout({
+          ...input,
+          options: { ...input.options, activeId: input.container.w < 200 ? 'b' : 'a' },
+        }),
+    };
+    const draw = (w: number) => runStrategyForContainer(store, stack, { w, h: 160 }, strategy);
+    draw(300);
+    const seen = mount(store);
+    expect(seen.current?.activeId).toBe('a');
+    await act(async () => {
+      draw(150);
+    });
+    expect(seen.current?.activeId).toBe('b');
+    const unchanged = seen.current;
+    await act(async () => {
+      draw(150);
+    });
+    expect(seen.current).toBe(unchanged);
+  });
+
   it('selects the current flowed page inside and outside the layout scope', async () => {
     const store = seeded({ mode: 'flowed' });
     const stack = id('s1');
