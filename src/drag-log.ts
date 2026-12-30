@@ -281,7 +281,8 @@ function chain(seen: Written | undefined, key: string, next: Written): Written {
         previous.repeated ??= new Map();
         const slot = previous.repeated.get(key) ?? {};
         previous.repeated.set(key, slot);
-        (handoff.repeated ??= new Map()).set(key, slot);
+        handoff.repeated ??= new Map();
+        handoff.repeated.set(key, slot);
         handoffs[duplicate] = offered;
       }
       if (!latest || latest.last < offered.last) latest = offered;

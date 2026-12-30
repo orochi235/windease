@@ -213,11 +213,15 @@ describe('HistoryController', () => {
     const secondError = structuredClone(firstError);
     secondError.stack = 'updated stack';
     const swapped = (active: object, inactive: object) => ({
-      active, inactive, labels: new Map([[active, 'red']]),
+      active,
+      inactive,
+      labels: new Map([[active, 'red']]),
     });
     const demoted = { active: right, inactive: left, labels: new Map([[{}, 'red']]) };
     const selected = (active: object, inactive: object) => ({
-      active, inactive, selected: new Set([active]),
+      active,
+      inactive,
+      selected: new Set([active]),
     });
     const enumerableName = structuredClone(firstError);
     Object.defineProperty(enumerableName, 'name', { value: 'Error', enumerable: true });
@@ -268,27 +272,38 @@ describe('HistoryController', () => {
   });
 
   it.each([
-    ['cross-realm objects', () => {
-      const capture = runInNewContext('value => [{ pane: value, date: new Date(value), labels: new Map([[value, "red"]]) }]');
-      return [capture(1), capture(1), capture(2)];
-    }],
-    ['out-of-bounds views', () => {
-      const capture = (length: number) => {
-        const buffer = Reflect.construct(ArrayBuffer, [8, { maxByteLength: 16 }]);
-        const view = new DataView(buffer, 4, 4);
-        buffer.resize(length);
-        return view;
-      };
-      return [capture(4), capture(4), capture(8)];
-    }],
-    ['detached buffers', () => {
-      const capture = () => {
-        const buffer = new ArrayBuffer(0);
-        structuredClone(buffer, { transfer: [buffer] });
-        return buffer;
-      };
-      return [capture(), capture(), new ArrayBuffer(0)];
-    }],
+    [
+      'cross-realm objects',
+      () => {
+        const capture = runInNewContext(
+          'value => [{ pane: value, date: new Date(value), labels: new Map([[value, "red"]]) }]',
+        );
+        return [capture(1), capture(1), capture(2)];
+      },
+    ],
+    [
+      'out-of-bounds views',
+      () => {
+        const capture = (length: number) => {
+          const buffer = Reflect.construct(ArrayBuffer, [8, { maxByteLength: 16 }]);
+          const view = new DataView(buffer, 4, 4);
+          buffer.resize(length);
+          return view;
+        };
+        return [capture(4), capture(4), capture(8)];
+      },
+    ],
+    [
+      'detached buffers',
+      () => {
+        const capture = () => {
+          const buffer = new ArrayBuffer(0);
+          structuredClone(buffer, { transfer: [buffer] });
+          return buffer;
+        };
+        return [capture(), capture(), new ArrayBuffer(0)];
+      },
+    ],
   ] as const)('compares readable data for %s', (_, snapshots) => {
     const [first, same, changed] = snapshots();
     const history = new HistoryController<unknown>();

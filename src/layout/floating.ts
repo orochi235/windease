@@ -1,4 +1,3 @@
-import { drawnResizeLock } from '../layout-types.js';
 import type {
   Affordance,
   DepartureLayout,
@@ -15,6 +14,7 @@ import type {
   StickyInset,
   VisibleRect,
 } from '../layout-types.js';
+import { drawnResizeLock } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
 import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
@@ -854,7 +854,8 @@ export function floatingStrategy<TInner>(
       const inset = cfg.inset ?? DEFAULT_INSET;
       const threshold = cfg.snapThreshold ?? DEFAULT_SNAP_THRESHOLD;
       const place = savedPlacement(state.at, id, context.options);
-      const size = ((item[drawnResizeLock] ?? item.lock?.resize) && place.detachedSize) || sizeOf(item);
+      const size =
+        ((item[drawnResizeLock] ?? item.lock?.resize) && place.detachedSize) || sizeOf(item);
       const fill = cfg.snap === 'fill';
 
       // Pane corners are the inner strategy's placements, which only it can

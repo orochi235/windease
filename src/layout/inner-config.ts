@@ -53,7 +53,12 @@ export function withInnerStrategy<T extends object>(
 ): T {
   return inner
     ? Object.assign(wrapper, {
-        [INNER_STRATEGY]: { inner, options, items, ...(crossSizeAxis ? { crossSizeAxis } : {}) } satisfies InnerStrategy,
+        [INNER_STRATEGY]: {
+          inner,
+          options,
+          items,
+          ...(crossSizeAxis ? { crossSizeAxis } : {}),
+        } satisfies InnerStrategy,
       })
     : wrapper;
 }

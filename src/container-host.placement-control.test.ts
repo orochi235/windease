@@ -1166,40 +1166,54 @@ describe('nested strip resize permissions', () => {
     { axis: 'y', pass: swell({ gain: 2 }), held: false },
     { axis: 'y', pass: swell({ gain: 2 }), options: { swellAxis: 'y' }, held: true },
     { axis: 'x', pass: swell({ gain: 1, lift: 10 }), held: false },
-    { axis: 'x', pass: { name: 'custom', moves: true, apply: (r) => r, invert: (p) => p } satisfies Pass, held: true },
-  ] as const)('holds the $axis seam for $pass.name when it can change cross size ($held)', ({ axis, pass, held, ...config }) => {
-    const innerAxis = axis === 'x' ? 'y' : 'x';
-    const store = nested(new Store(), { axis: innerAxis, overflowMode: 'unplaced' });
-    store.updateContainerConfig(root, { axis, ...('options' in config ? config.options : {}) });
-    store.setChildOrder(group, [clear, locked]);
-    for (const pane of [clear, locked])
-      store.setHints(pane, { preferredSize: innerAxis === 'y' ? { w: 0, h: 60 } : { w: 60, h: 0 } });
-    store.setLock(locked, { resize: true });
-    const inner = new ContainerHost(store, group, registry);
-    inner.setViewport({ w: 100, h: 100 });
-    expect(inner.layout().placements.has(locked)).toBe(false);
-    const strategy = warp(stripStrategy, [pass]);
-    const item = layoutItem(store.published, store.published.getNode(group)!, {
-      ...UNHOSTED, registry, strategy,
-    });
-    expect(!!item.lock?.resize).toBe(held);
-    inner.destroy();
-  });
+    {
+      axis: 'x',
+      pass: { name: 'custom', moves: true, apply: (r) => r, invert: (p) => p } satisfies Pass,
+      held: true,
+    },
+  ] as const)(
+    'holds the $axis seam for $pass.name when it can change cross size ($held)',
+    ({ axis, pass, held, ...config }) => {
+      const innerAxis = axis === 'x' ? 'y' : 'x';
+      const store = nested(new Store(), { axis: innerAxis, overflowMode: 'unplaced' });
+      store.updateContainerConfig(root, { axis, ...('options' in config ? config.options : {}) });
+      store.setChildOrder(group, [clear, locked]);
+      for (const pane of [clear, locked])
+        store.setHints(pane, {
+          preferredSize: innerAxis === 'y' ? { w: 0, h: 60 } : { w: 60, h: 0 },
+        });
+      store.setLock(locked, { resize: true });
+      const inner = new ContainerHost(store, group, registry);
+      inner.setViewport({ w: 100, h: 100 });
+      expect(inner.layout().placements.has(locked)).toBe(false);
+      const strategy = warp(stripStrategy, [pass]);
+      const item = layoutItem(store.published, store.published.getNode(group)!, {
+        ...UNHOSTED,
+        registry,
+        strategy,
+      });
+      expect(!!item.lock?.resize).toBe(held);
+      inner.destroy();
+    },
+  );
 
-  it.each([false, true])('tracks only a nested drag the collapse policy can read (%s)', (withPolicy) => {
-    const policy = vi.fn(() => undefined);
-    const store = nested(new Store(withPolicy ? { collapsePolicy: policy } : {}));
-    if (withPolicy) store.ensureContainer(clear, 'inner-strip', {});
-    store.setLock(locked, { resize: true });
-    const inner = new ContainerHost(store, group, registry);
-    const context = { ...UNHOSTED, registry, strategy: stripStrategy };
-    const { inputs } = captureTrialInputs(store, () => layoutRow(store.truth, root, context));
-    expect(trialInputsCurrent(store, inputs)).toBe(true);
-    if (withPolicy) expect(policy).toHaveBeenCalled();
-    inner.setDrag({ ids: [other], accepts: () => true });
-    expect(trialInputsCurrent(store, inputs)).toBe(!withPolicy);
-    inner.destroy();
-  });
+  it.each([false, true])(
+    'tracks only a nested drag the collapse policy can read (%s)',
+    (withPolicy) => {
+      const policy = vi.fn(() => undefined);
+      const store = nested(new Store(withPolicy ? { collapsePolicy: policy } : {}));
+      if (withPolicy) store.ensureContainer(clear, 'inner-strip', {});
+      store.setLock(locked, { resize: true });
+      const inner = new ContainerHost(store, group, registry);
+      const context = { ...UNHOSTED, registry, strategy: stripStrategy };
+      const { inputs } = captureTrialInputs(store, () => layoutRow(store.truth, root, context));
+      expect(trialInputsCurrent(store, inputs)).toBe(true);
+      if (withPolicy) expect(policy).toHaveBeenCalled();
+      inner.setDrag({ ids: [other], accepts: () => true });
+      expect(trialInputsCurrent(store, inputs)).toBe(!withPolicy);
+      inner.destroy();
+    },
+  );
 
   it('uses live row options for lock coupling before publication', () => {
     const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }), {
@@ -1214,11 +1228,14 @@ describe('nested strip resize permissions', () => {
     const inner = new ContainerHost(store, group, registry);
     inner.setViewport({ w: 100, h: 100 });
     const host = outerHost(store);
-    const bounds = () => host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    const bounds = () =>
+      host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
     expect(inner.layout().placements.has(locked)).toBe(false);
     expect(bounds()!.valueMax).toBeGreaterThan(bounds()!.valueMin);
     store.updateContainerConfig(root, { crossAlign: 'start' });
-    expect(store.published.getNode(root)?.container?.config).toMatchObject({ crossAlign: 'stretch' });
+    expect(store.published.getNode(root)?.container?.config).toMatchObject({
+      crossAlign: 'stretch',
+    });
     expect(bounds()!.valueMax).toBe(bounds()!.valueMin);
     expect(host.dispatchAffordance(seam)).toBe(false);
     inner.destroy();
@@ -1233,7 +1250,12 @@ describe('nested strip resize permissions', () => {
     store.setLock(locked, { resize: true });
     store.patchPlacement(group, { minimized: true });
     store.patchPlacement(other, { icon: true, size: { w: 120, h: 100 } });
-    store.updateContainerConfig(root, { minimize: 'icon', iconWidth: 100, iconHeight: 100, inner: { resizable: true, resizeMode: 'neighbor' } });
+    store.updateContainerConfig(root, {
+      minimize: 'icon',
+      iconWidth: 100,
+      iconHeight: 100,
+      inner: { resizable: true, resizeMode: 'neighbor' },
+    });
     const wrapped = new Map([...registry, ['outer-strip', desktopStrategy(stripStrategy)]]);
     const inner = new ContainerHost(store, group, registry);
     inner.setViewport({ w: 100, h: 100 });
@@ -1265,6 +1287,32 @@ describe('nested strip resize permissions', () => {
     ).toBe(!resize);
     host.destroy();
   });
+
+  it.each([false, true])(
+    'keeps floating geometry at the published size during a live lock change (%s)',
+    (resize) => {
+      const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
+      const strategy = floatingStrategy();
+      store.patchPlacement(other, { floating: true, size: { w: 100, h: 80 } });
+      store.setContainerState(root, {
+        at: { [other]: { x: 10, y: 10, anchor: null, detachedSize: { w: 130, h: 90 } } },
+      });
+      store.setLock(other, { resize: !resize });
+      store.flushNow();
+      const host = outerHost(store, new Map([...registry, ['outer-strip', strategy]]));
+      const before = host.layout().placements.get(other);
+      expect(before?.w).toBe(resize ? 100 : 130);
+      store.setLock(other, { resize });
+      expect(host.layout().placements.get(other)).toEqual(before);
+      expect(
+        layoutRow(store.published, root, {
+          ...UNHOSTED,
+          strategy: gridStrategy,
+        }).items.find(({ id }) => id === other)?.lock?.resize ?? false,
+      ).toBe(resize);
+      host.destroy();
+    },
+  );
 
   it.each([true, false])('draws direct pane resize locks before publication: %s', (lock) => {
     const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));

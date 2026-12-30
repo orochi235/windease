@@ -178,7 +178,7 @@ export function tilt(camera: Camera = {}): Pass {
   const pass: TiltPass = {
     name: 'tilt',
     moves: true,
-    crossSizeAxis: (options) => strengthOf(camera, options) > 0 ? 'y' : undefined,
+    crossSizeAxis: (options) => (strengthOf(camera, options) > 0 ? 'y' : undefined),
     affectsOverflow: false,
     [SPLIT_GRID_SEAMS](args) {
       return lensOf(camera, args).c > 0 && args.container.h > 0;

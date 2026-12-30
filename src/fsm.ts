@@ -1,6 +1,15 @@
 import { InvariantViolationError } from './errors.js';
 import type { NodeId } from './node.js';
-import { enterResponseDelivery, leaveResponseDelivery, noteDeliveryResponse, RESPONSE_DELIVERY_LIMIT, RESPONSE_LIMIT, responseDeliveryExceeded, type ResponseSource, setResponseSource } from './response-limit.js';
+import {
+  enterResponseDelivery,
+  leaveResponseDelivery,
+  noteDeliveryResponse,
+  RESPONSE_DELIVERY_LIMIT,
+  RESPONSE_LIMIT,
+  type ResponseSource,
+  responseDeliveryExceeded,
+  setResponseSource,
+} from './response-limit.js';
 import { trace } from './trace.js';
 
 function catchRejection(result: unknown, report: (error: unknown) => void): void {
@@ -49,7 +58,11 @@ interface Transition<S extends string, E extends string> extends ResponseSource 
 }
 
 /** Subscribers kept answering each other: what was accepted stands, and the rest goes unheard. */
-function loopError<S extends string, E extends string>({ prev, next, responses }: Transition<S, E>) {
+function loopError<S extends string, E extends string>({
+  prev,
+  next,
+  responses,
+}: Transition<S, E>) {
   const limit = responses > RESPONSE_LIMIT ? RESPONSE_LIMIT : RESPONSE_DELIVERY_LIMIT;
   trace('store', `machine loop: stopped after ${limit} responses at ${prev} → ${next}`);
   return new InvariantViolationError(

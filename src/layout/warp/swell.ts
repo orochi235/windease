@@ -159,7 +159,8 @@ export function swell(options: SwellOptions = {}): Pass {
   const pass: SwellPass = {
     name: 'swell',
     moves: true,
-    crossSizeAxis: (config) => gainOf(options, config) !== 1 ? axisOf(options, config) : undefined,
+    crossSizeAxis: (config) =>
+      gainOf(options, config) !== 1 ? axisOf(options, config) : undefined,
     [SWELL_AXIS]: (args) => fieldOf(options, args)?.axis,
     [SWELL_SPLIT_AXIS]: (args) => {
       if (gainOf(options, args.options) === 1 && liftOf(options, args) === 0) return undefined;

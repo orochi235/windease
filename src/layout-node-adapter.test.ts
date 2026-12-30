@@ -334,6 +334,18 @@ describe('runStrategyForContainer', () => {
     const node = store.published.getNode(group)!;
     expect(childToLayoutItem(store.published, node).hints?.minSize?.w).toBe(80);
     expect(limitHints(store.published, node)?.minSize?.w).toBe(80);
+
+    const mounted = new ContainerHost(
+      store,
+      parent,
+      new Map([
+        ['strip', stripStrategy],
+        ['alias', { ...stripStrategy, limits: () => ({ min: { w: 96 } }) }],
+      ]),
+    );
+    expect(childToLayoutItem(store.published, node).hints?.minSize?.w).toBe(96);
+    expect(limitHints(store.published, node)?.minSize?.w).toBe(96);
+    mounted.destroy();
   });
 
   it('gives a child that was registered and never shown no room and no seam', () => {

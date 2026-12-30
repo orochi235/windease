@@ -189,13 +189,7 @@ function watchMouseUp(
     if (capabilities?.firesTouchEvents) return;
     // A legacy touch mouseup may be delayed. Zero buttons is ambiguous once
     // a touch ended, and the real mouse's final release already has pointerup.
-    if (
-      !capabilities &&
-      !identified &&
-      touched &&
-      !event.buttons
-    )
-      return;
+    if (!capabilities && !identified && touched && !event.buttons) return;
     if (
       !identified &&
       pen &&
@@ -406,10 +400,7 @@ export function startPointerSession(
     // A pointer id pressed again was let go, whatever type it has now.
     const again =
       pointerId !== undefined && (e.pointerId === undefined || e.pointerId === pointerId);
-    if (
-      again ||
-      (e.isPrimary && followed.pointerType && e.pointerType === followed.pointerType)
-    ) {
+    if (again || (e.isPrimary && followed.pointerType && e.pointerType === followed.pointerType)) {
       cancel('new pointer press', e);
     }
   };

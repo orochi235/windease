@@ -1,7 +1,13 @@
 import { readRaiseConfig } from '../container-config.js';
 import { isIcon } from '../layout/desktop/place.js';
 import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
-import { combineCrossSizeAxes, type CrossSizeAxis, innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
+import {
+  type CrossSizeAxis,
+  combineCrossSizeAxes,
+  innerConfig,
+  innerConfigPatch,
+  wrappedStrategy,
+} from '../layout/inner-config.js';
 import { paginate } from '../layout/page/paginate.js';
 import { initialPageState } from '../layout/page/state.js';
 import {

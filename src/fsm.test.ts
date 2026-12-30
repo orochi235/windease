@@ -524,7 +524,10 @@ describe('machine deliveries', () => {
       registerElsewhere();
     });
     first.unregisterNode(pane.id);
-    expect(refused).toMatchObject([{ code: 'machine-already-owned' }, { code: 'machine-already-owned' }]);
+    expect(refused).toMatchObject([
+      { code: 'machine-already-owned' },
+      { code: 'machine-already-owned' },
+    ]);
     expect(heard).toEqual(['blurred']);
     second.registerNode(next);
     expect(second.truth.getNode(next.id)?.focus).toBe(focus);
@@ -639,9 +642,11 @@ describe('machine deliveries', () => {
   it('bounds branching machine feedback before it can exhaust the queue', () => {
     const machine = new Machine<Shown, 'show' | 'hide' | 'toggle'>(shownDef);
     let heard = 0;
-    const stops = [0, 1].map(() => machine.subscribe(() => {
-      if (++heard <= 200_005) machine.send('toggle');
-    }));
+    const stops = [0, 1].map(() =>
+      machine.subscribe(() => {
+        if (++heard <= 200_005) machine.send('toggle');
+      }),
+    );
     expect(() => machine.send('show')).toThrow(expect.objectContaining({ code: 'event-loop' }));
     expect(heard).toBeLessThanOrEqual(200_002);
     for (const stop of stops) stop();

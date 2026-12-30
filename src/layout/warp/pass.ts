@@ -3,8 +3,8 @@
 import type { Affordance, LayoutItem, LayoutResult, Rect, Size } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
 import type { ConfigSpec } from '../config-check.js';
-import type { CrossSizeAxis } from '../inner-config.js';
 import { desktopResizeEdge as edgeFromId } from '../desktop/resize-edge.js';
+import type { CrossSizeAxis } from '../inner-config.js';
 
 /**
  * What a pass sees: exactly the arguments the base strategy was called with.

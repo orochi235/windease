@@ -121,13 +121,18 @@ interface SnapshotSlots {
 
 const bufferDetached = slot(ArrayBuffer.prototype, 'detached');
 const dataViewBuffer = dataViewSlots[2]!;
-const isNativeError = (Error as ErrorConstructor & { isError?: (value: unknown) => boolean }).isError;
+const isNativeError = (Error as ErrorConstructor & { isError?: (value: unknown) => boolean })
+  .isError;
 
 function nativePrototypeName(prototype: object): string | undefined {
-  const constructor = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
-  if (typeof constructor !== 'function' || constructor.prototype !== prototype) return;
+  const factory = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
+  if (
+    typeof factory !== 'function' ||
+    Object.getOwnPropertyDescriptor(factory, 'prototype')?.value !== prototype
+  )
+    return;
   return /^function (\w+)\(\) \{ \[native code\] \}$/.exec(
-    Function.prototype.toString.call(constructor),
+    Function.prototype.toString.call(factory),
   )?.[1];
 }
 
@@ -140,10 +145,17 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
     try {
       buffer = dataViewBuffer.call(value);
     } catch {
-      return { kind: 'typed array', values: typedViewSlots.map((read) => read.call(value)), ignored: isTypedArrayIndex };
+      return {
+        kind: 'typed array',
+        values: typedViewSlots.map((read) => read.call(value)),
+        ignored: isTypedArrayIndex,
+      };
     }
     try {
-      return { kind: 'data view', values: [buffer, dataViewSlots[0]!.call(value), dataViewSlots[1]!.call(value)] };
+      return {
+        kind: 'data view',
+        values: [buffer, dataViewSlots[0]!.call(value), dataViewSlots[1]!.call(value)],
+      };
     } catch {
       return { kind: 'data view', values: [buffer] };
     }
@@ -164,8 +176,11 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
         case 'RegExp':
           return {
             kind: 'regexp',
-            values: [regexpSource.call(value), ...regexpFlags.map((read) => read?.call(value)),
-              Object.getOwnPropertyDescriptor(value, 'lastIndex')?.value],
+            values: [
+              regexpSource.call(value),
+              ...regexpFlags.map((read) => read?.call(value)),
+              Object.getOwnPropertyDescriptor(value, 'lastIndex')?.value,
+            ],
             ignored: isRegExpValueKey,
           };
         case 'Map':
@@ -175,7 +190,8 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
         case 'ArrayBuffer':
           return bufferState(value as ArrayBuffer, arrayBufferSlots, true);
         case 'SharedArrayBuffer':
-          if (sharedBufferSlots.length) return bufferState(value as SharedArrayBuffer, sharedBufferSlots, false);
+          if (sharedBufferSlots.length)
+            return bufferState(value as SharedArrayBuffer, sharedBufferSlots, false);
           return;
         case 'Error':
           if (!isNativeError && Object.prototype.toString.call(value) === '[object Error]')
@@ -202,7 +218,10 @@ function bufferState(
       return { kind: 'detached buffer', values };
     }
   }
-  return { kind: detachable && bufferDetached?.call(buffer) ? 'detached buffer' : 'buffer', values };
+  return {
+    kind: detachable && bufferDetached?.call(buffer) ? 'detached buffer' : 'buffer',
+    values,
+  };
 }
 
 function sameSnapshotSlots(
@@ -213,7 +232,10 @@ function sameSnapshotSlots(
   pairs: SnapshotPairs,
 ): boolean {
   if (a.values?.length !== b.values?.length) return false;
-  if (a.values && !a.values.every((value, index) => sameSnapshotData(value, b.values![index], pairs)))
+  if (
+    a.values &&
+    !a.values.every((value, index) => sameSnapshotData(value, b.values![index], pairs))
+  )
     return false;
   switch (a.kind) {
     case 'map': {
