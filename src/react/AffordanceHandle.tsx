@@ -405,7 +405,7 @@ export function AffordanceHandle({
         if (strategyChanged && resizes) report.strategyChanged = true;
         for (const ids of [stepWrites, held ?? []]) for (const id of ids) report.wrote.add(id);
       } finally {
-        if (step) mergeDragLog(report.log, step);
+        if (step && resizes) mergeDragLog(report.log, step);
         if (!nested) {
           const due = (landing.current as string) === 'report due';
           landing.current = 'no';

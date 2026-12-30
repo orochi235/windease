@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Announce a controlled window move when its owner accepts the position after key release.
+
 - Preserve the order of authored logical and physical margins and dimensions across zoom.
 
 - Refresh computed layout styles when descendant attributes or user-driven form state change.
