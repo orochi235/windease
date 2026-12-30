@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Remove or restore over deeply nested trees in time proportional to their size.
+
 - Use nested viewport sizes when headless strip layouts compute seam bounds.
 
 - Keep outer strip seams movable when a nested locked pane is collapsed to zero or its unturned zoom ignores aspect.
