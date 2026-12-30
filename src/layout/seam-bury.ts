@@ -184,7 +184,8 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
   const parentId = first ? store.truth.getNode(first as NodeId)?.membership?.parentId : undefined;
   if (!parentId) {
     const siblings = (affordance as { [SEAM_SIBLINGS]?: ReadonlySet<NodeId> })[SEAM_SIBLINGS];
-    for (const id of [...(affordance.affects ?? []), ...(siblings ?? [])]) {
+    const affected = affordance.affects?.length ? affordance.affects : first ? [first] : [];
+    for (const id of [...affected, ...(siblings ?? [])]) {
       const node = store.truth.getNode(id as NodeId);
       if (!node || node.membership) continue;
       nodes.set(node.id, node);

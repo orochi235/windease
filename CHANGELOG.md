@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore root seam sizes on cancel when the affordance names its root through childId.
+
 - Restore a pane’s fixed size when docking after a float hook cleared it.
 
 - Preserve caller-owned sizeRecord metadata when floating and docking a pane.
