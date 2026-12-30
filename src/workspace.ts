@@ -701,7 +701,11 @@ function liveResizeSeam(input: WorkspaceInput, id: string, read: Read) {
 
 /** The other roots whose drawn size the root `seam` sizes has a part in: those
  *  sized against the same flexible root, and against theirs in turn. */
-function seamSiblings(seams: Iterable<WorkspaceSeam>, seam: WorkspaceSeam): Set<NodeId> {
+function seamSiblings(
+  seams: Iterable<WorkspaceSeam>,
+  seam: WorkspaceSeam,
+  read: Read,
+): Set<NodeId> {
   const sized = new Set<NodeId>([sizedOf(seam)]);
   const flexible = new Set<NodeId>();
   let previous = 0;
@@ -712,7 +716,14 @@ function seamSiblings(seams: Iterable<WorkspaceSeam>, seam: WorkspaceSeam): Set<
       const fixed = sizedOf(other);
       const center = flexibleOf(other);
       if (sized.has(fixed)) flexible.add(center);
-      if (flexible.has(center)) sized.add(fixed);
+      // An unsaved CSS root holds its measured size and cannot carry a budget
+      // between rows. The dragged root is seeded above because it will be saved.
+      if (
+        flexible.has(center) &&
+        !sized.has(fixed) &&
+        storedSize(read, fixed, seam.axis) !== undefined
+      )
+        sized.add(fixed);
     }
   }
   sized.delete(sizedOf(seam));
@@ -730,7 +741,7 @@ function sharedSiblings(
 ) {
   const { axis } = seam;
   const out = new Map<NodeId, number>();
-  for (const id of seamSiblings([...geometries.keys()], seam)) {
+  for (const id of seamSiblings([...geometries.keys()], seam, read)) {
     const sibling = limits.get(id)?.[axis];
     const drawn = sibling?.size;
     if (drawn === undefined || sibling?.liveLock) continue;
@@ -919,7 +930,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
     const constrained = g && axis && constrainSeam(input, g, axis);
     if (constrained && !axis?.liveLock) {
       const affordance = seamAffordance(input, constrained, read);
-      const siblings = seamSiblings(declared, seam);
+      const siblings = seamSiblings(declared, seam, read);
       affordances.push(
         siblings.size > 0 ? Object.assign(affordance, { [SEAM_SIBLINGS]: siblings }) : affordance,
       );

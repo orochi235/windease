@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep a workspace resize from overwriting saved sizes across a fixed CSS sidebar.
+
 - Reconcile cyclic inner options without overflowing the stack.
 
 - Make stacked workspace separators follow the pointer and report their full resize range.

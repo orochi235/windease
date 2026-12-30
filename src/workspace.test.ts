@@ -243,6 +243,48 @@ describe('workspace seam visibility', () => {
     expect(position()).toBe(start + (sizes === 'before' ? 20 : -20));
   });
 
+  it.each([false, true])(
+    'holds sizes across a spanning sidebar only when it is saved (%s)',
+    (saved) => {
+      const lower = asNodeId('lower');
+      const lowerSide = asNodeId('lower-side');
+      const store = build({
+        side: { size: { w: 100 } },
+        ...(saved ? { dock: { size: { w: 100 } } } : {}),
+      });
+      store.registerNode(createNode({ id: lower, hints: { minSize: { w: 200, h: 0 } } }));
+      store.registerNode(createNode({ id: lowerSide, hints: { size: { w: 200 } } }));
+      store.showNode(lower);
+      store.showNode(lowerSide);
+      const workspace = input(store, {
+        roots: [SIDE, MAIN, DOCK, lower, lowerSide],
+        seams: [
+          { before: DOCK, after: MAIN, axis: 'x' },
+          { before: DOCK, after: lower, axis: 'x' },
+          { before: MAIN, after: SIDE, axis: 'x', sizes: 'after' },
+          { before: lower, after: lowerSide, axis: 'x', sizes: 'after' },
+        ],
+        rects: new Map([
+          [DOCK, rect(0, 0, 100, 200)],
+          [MAIN, rect(100, 0, 200, 100)],
+          [SIDE, rect(300, 0, 100, 100)],
+          [lower, rect(100, 100, 200, 100)],
+          [lowerSide, rect(300, 100, 100, 100)],
+        ]),
+      });
+      const handle = arrangeWorkspace(workspace).affordances.find(
+        ({ childId }) => childId === SIDE,
+      )!;
+      const drawn = arrangeWorkspace(workspace).roots.get(lowerSide)?.size?.w;
+      const log = createDragLog();
+      dispatchWorkspaceSeam(workspace, drag(handle.id, 10), undefined, undefined, undefined, log);
+      const width = () => store.truth.getNode(lowerSide)?.hints?.size?.w;
+      expect(width()).toBe(saved ? drawn : 200);
+      expect(undoDrag(store, undefined, log)).toBe(true);
+      expect(width()).toBe(200);
+    },
+  );
+
   it('keeps a CSS-sized stacked root in the budget across measurements and drags', () => {
     const fixed = asNodeId('fixed');
     const member = (id: NodeId, measured: number) => ({
