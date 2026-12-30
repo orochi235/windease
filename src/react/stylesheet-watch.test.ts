@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { type StylesheetWatch, watchComputedStyle, watchStylesheets } from './stylesheet-watch.js';
 
-let watch: StylesheetWatch | undefined;
+let watch: Pick<StylesheetWatch, 'stop'> | undefined;
 
 afterEach(() => {
   watch?.stop();

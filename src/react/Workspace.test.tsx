@@ -1106,13 +1106,26 @@ describe('<Workspace>', () => {
 
   it('holds both stored extents on a skewed root', () => {
     const store = build();
+    const below = asNodeId('below');
+    store.registerNode(createNode({ id: below, kind: 'zone' }));
+    store.showNode(below);
     const slope = Math.tan((55 * Math.PI) / 180);
-    store.setHints(SIDE, { size: { w: 208, h: slope * 208 + 110 } });
-    stubRects(undefined, BOXES, (el, box) => {
-      if (el.dataset.workspaceRoot !== SIDE || !box.w) return box;
-      const w = Number.parseFloat(el.style.width) || 200;
-      const h = Number.parseFloat(el.style.height) || 100;
-      return { ...box, w, h: slope * w + h };
+    vi.stubGlobal(
+      'DOMMatrixReadOnly',
+      class {
+        a = 1;
+        b = slope;
+        c = 0;
+        d = 1;
+        e = 0;
+        f = 0;
+      },
+    );
+    store.setHints(SIDE, { size: { w: 180, h: slope * 180 + 110 } });
+    stubRects(undefined, {
+      ...BOXES,
+      side: { ...BOXES.side!, w: 180, h: slope * 180 + 110 },
+      below: { x: 10, y: 397, w: 210, h: 23 },
     });
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
       this: HTMLElement,
@@ -1126,14 +1139,15 @@ describe('<Workspace>', () => {
     });
     const { container } = render(
       <Provider store={store}>
-        <Workspace seams={SEAMS}>
-          <WorkspaceRoot id={SIDE} style={{ transform: 'skewY(55deg)' }} />
+        <Workspace seams={[...SEAMS, { before: SIDE, after: below, axis: 'y' }]}>
+          <WorkspaceRoot id={SIDE} style={{ transform: `matrix(1, ${slope}, 0, 1, 0, 0)` }} />
           <WorkspaceRoot id={MAIN} />
+          <WorkspaceRoot id={below} />
         </Workspace>
       </Provider>,
     );
     const { style } = rootEl(container, SIDE);
-    expect(Number.parseFloat(style.width)).toBeCloseTo(208);
+    expect(Number.parseFloat(style.width)).toBeCloseTo(180);
     expect(Number.parseFloat(style.height)).toBeCloseTo(110);
   });
 

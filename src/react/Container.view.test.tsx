@@ -3,6 +3,7 @@ import { type CSSProperties, useLayoutEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   desktopStrategy,
   type GeometrySource,
@@ -10,6 +11,7 @@ import {
   stripStrategy,
   type View,
 } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
 import { type ChromeMap, Container, Zone } from './index.js';
 import { Provider } from './Provider.js';
@@ -96,7 +98,7 @@ function renderDesktop(view?: View, className?: string) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <Container
-          className={className}
+          {...(className ? { className } : {})}
           parentId={ZONE}
           chrome={CHROME}
           viewport={{ w: 400, h: 300 }}
@@ -473,6 +475,30 @@ describe('container element bindings', () => {
     expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([caseIn.nextLeft, caseIn.nextTop]);
   });
 
+  it('uses the last manual page scroll when the range shrinks', () => {
+    const page = document.implementation.createHTMLDocument();
+    const scroller = page.documentElement;
+    const scrollTo = vi.fn();
+    let extent = 220;
+    Object.defineProperty(page, 'scrollingElement', { value: scroller });
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 100 },
+      scrollWidth: { get: () => extent },
+      scrollTo: { value: scrollTo },
+    });
+    scroller.scrollLeft = 120;
+    const { rerender } = renderHook(
+      (margin: number) => useOverflowOrigin(scroller, { marginLeft: margin }),
+      { initialProps: 50 },
+    );
+    scrollTo.mockClear();
+    scroller.scrollLeft = 70;
+    page.dispatchEvent(new Event('scroll'));
+    extent = 170;
+    rerender(20);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 40, top: 0, behavior: 'instant' });
+  });
+
   it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {
     const store = new Store();
     store.registerNode(
@@ -707,6 +733,51 @@ describe('changing container presentation', () => {
     expect(view.getByRole('textbox')).toBe(input);
     expect(input.value).toBe('edited');
     expect(document.activeElement).toBe(input);
+  });
+
+  it('rebinds content measurement only once a replacement pane publishes', () => {
+    const store = new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } });
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    const register = (title: string) => {
+      store.registerNode(
+        createNode({
+          id,
+          parentId: ZONE,
+          kind: 'panel',
+          meta: { title },
+          hints: { sizing: { h: 'content' } },
+        }),
+      );
+      store.showNode(id);
+    };
+    register('old content');
+    store.flushNow();
+    const chrome: ChromeMap = { panel: ({ node }) => <span>{node.meta?.title}</span> };
+    const tree = () => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Container parentId={ZONE} chrome={chrome} viewport={{ w: 400, h: 300 }} />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const measured: Array<string | null> = [];
+    vi.spyOn(ContainerHost.prototype, 'observeNatural').mockImplementation((_, el) => {
+      measured.push(el.textContent);
+      return () => {};
+    });
+    const { rerender, getByText } = render(tree());
+    expect(measured).toContain('old content');
+    measured.length = 0;
+    act(() => {
+      store.unregisterNode(id);
+      register('new content');
+    });
+    rerender(tree());
+    expect(getByText('old content')).toBeTruthy();
+    expect(measured).toEqual([]);
+    act(() => store.flushNow());
+    expect(measured).toContain('new content');
   });
 
   it('keeps the view when fit lacks a designed viewport', () => {
@@ -1023,8 +1094,7 @@ describe('authored style on a fitted container', () => {
       direction,
       writingMode,
       position: 'absolute',
-      '--dock-inset': '12px',
-      insetInlineStart: 'var(--dock-inset)',
+      insetInlineStart: '12px',
       margin: '8px /* vertical */ 16px',
       marginInlineStart: 4,
     } as CSSProperties);
