@@ -477,6 +477,151 @@ it('reads a grid’s frozen row apart from the row scrolled under it', async () 
   }
 });
 
+it.each(['row', 'column', 'turned row'] as const)(
+  'keeps cell probes and insertion on a frozen %s over the source slot',
+  async (track) => {
+    const store = storeWithNodes();
+    store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+    store.showNode(THIRD);
+    store.setStrategy(Z, 'grid');
+    const column = track === 'column';
+    const turned = track === 'turned row';
+    store.updateContainerConfig(Z, { gap: 20, flow: column ? 'column' : 'row' });
+    const held = column ? 'x' : 'y';
+    const rect = (x: number, y: number) => ({
+      x: column ? y : x,
+      y: column ? x : y,
+      w: 100,
+      h: 100,
+      z: 0,
+    });
+    const base: ContainerLayout = {
+      placements: new Map([
+        [HEADER, rect(0, 0)],
+        [BODY, rect(120, 0)],
+        [THIRD, rect(0, 50)],
+      ]),
+      sticky: new Map([
+        [HEADER, { [held]: 0 }],
+        [BODY, { [held]: 0 }],
+      ]),
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: { w: 220, h: 220 },
+      visible: { x: 0, y: 0, w: 220, h: 220 },
+      view: IDENTITY_VIEW,
+    };
+    const cellAt = vi.fn<NonNullable<Parameters<typeof useDropIntentTarget>[2]['cellAt']>>(
+      () => null,
+    );
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            observe={() => {}}
+            preview
+            retarget={false}
+            strategyId="grid"
+            readBaseLayout={() => base}
+            stickyAxis={false}
+            cellAt={cellAt}
+            measureThird
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    const scroller = getByTestId('inner');
+    bounds(target, 0, 220, 220);
+    bounds(scroller, 0, 220, 220);
+    if (column) scroller.scrollLeft = 50;
+    else scroller.scrollTop = 50;
+    if (turned) {
+      target.style.rotate = '90deg';
+      Object.defineProperties(target, {
+        offsetWidth: { value: 220 },
+        offsetHeight: { value: 220 },
+      });
+    }
+    const frame = elementFrame(target);
+    const at = frame.toScreen({ ...rect(25, 75), w: 0, h: 0 });
+    act(() => expect(controller.tryBegin(HEADER)).toBe(true));
+    await sample(controller, at.x, at.y);
+    const probe = cellAt.mock.lastCall;
+    expect(probe?.[1]).toBe(HEADER);
+    expect(probe?.[0].x).toBeCloseTo(25);
+    expect(probe?.[0].y).toBeCloseTo(25);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);
+
+it.each(['configuration', 'sticky pane'] as const)(
+  'resolves a placed strip from its resting sample while the %s changes',
+  async (change) => {
+    const clock = new FakeClock();
+    const store = storeWithNodes(new Store({ clock, throttle: { notifyMs: 100 } }));
+    const paged = change === 'configuration';
+    const strategyId = paged ? 'paged-strip' : 'strip';
+    store.setStrategy(Z, strategyId);
+    store.updateContainerConfig(Z, paged ? { inner: { axis: 'x' } } : { axis: 'x' });
+    store.flushNow();
+    const rect = (x: number) => ({ x, y: 0, z: 0, w: 100, h: 100 });
+    const readBaseLayout = (): ContainerLayout => ({
+      placements: new Map([
+        [HEADER, rect(paged ? 0 : 75)],
+        [BODY, rect(paged ? 100 : 0)],
+      ]),
+      ...(!paged ? { sticky: new Map([[HEADER, { x: 0 }]]) } : {}),
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: { w: 200, h: 100 },
+      visible: { x: 0, y: 0, w: 200, h: 100 },
+      view: IDENTITY_VIEW,
+    });
+    let controller!: DragController;
+    const observe = vi.fn<(ctx: DropIntentContext) => void>();
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider
+          strategies={{ 'paged-strip': pageStrategy(stripStrategy) as never }}
+        >
+          <DragProvider dragOverlay={null}>
+            <Fixture
+              capture={(value) => {
+                controller = value;
+              }}
+              observe={observe}
+              resolve={({ resolve }) => resolve()}
+              preview={!paged}
+              retarget={false}
+              strategyId={strategyId}
+              readBaseLayout={readBaseLayout}
+              stickyAxis={false}
+            />
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 200, 100);
+    act(() => {
+      expect(controller.tryBegin(SOURCE)).toBe(true);
+      if (paged) store.updateContainerConfig(Z, { inner: { axis: 'y' } });
+    });
+    await sample(controller, 25, 75);
+    expect(observe.mock.lastCall?.[0].axis).toBe('x');
+    expect(observe.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([HEADER, BODY]);
+    if (paged) expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  },
+);
+
 it('rebuilds an active preview from the no-preview placements after resize or hidden children', async () => {
   const store = storeWithNodes();
   let c!: DragController;
