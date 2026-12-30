@@ -1,0 +1,297 @@
+{
+ "run": 582,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+     "defects": [
+      {
+       "id": "D374",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D362",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D366",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D361",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D371",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D369",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D378",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D364",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D367",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D375",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D373",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D372",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D368",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D370",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D363",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts",
+        "src/layout/grid/admission.ts"
+       ]
+      },
+      {
+       "id": "D377",
+       "recurrent": false,
+       "files": [
+        "docs/concepts.md"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D374",
+       "verdict": "fixed",
+       "line": "[D374] Quarter-turn overflow clipping (scour) | fixed b9c81514",
+       "sha": "b9c81514"
+      },
+      {
+       "id": "D362",
+       "verdict": "fixed",
+       "line": "[D362] Hover marker moves behind the modal (scour) | fixed 4fbbc12a",
+       "sha": "4fbbc12a"
+      },
+      {
+       "id": "D366",
+       "verdict": "fixed",
+       "line": "[D366] Preview reads the background registration’s policy (scour) | fixed 4fbbc12a",
+       "sha": "4fbbc12a"
+      },
+      {
+       "id": "D361",
+       "verdict": "fixed",
+       "line": "[D361] Release loses the sampled modal scope (scour) | fixed 4fbbc12a",
+       "sha": "4fbbc12a"
+      },
+      {
+       "id": "D371",
+       "verdict": "fixed",
+       "line": "[D371] Hover scans unrelated order owners (scour) | fixed 76fa57c8",
+       "sha": "76fa57c8"
+      },
+      {
+       "id": "D369",
+       "verdict": "fixed",
+       "line": "[D369] Controlled preview misses changed layout inputs (scour) | fixed f1f84851",
+       "sha": "f1f84851"
+      },
+      {
+       "id": "D378",
+       "verdict": "fixed",
+       "line": "[D378] Hover accepts a removed or replaced source (scour) | fixed 15c97852",
+       "sha": "15c97852"
+      },
+      {
+       "id": "D364",
+       "verdict": "fixed",
+       "line": "[D364] Count-only limits build recursive layout items (scour) | fixed 307d9f2d",
+       "sha": "307d9f2d"
+      },
+      {
+       "id": "D367",
+       "verdict": "fixed",
+       "line": "[D367] Redirected trials reuse a stale strategy verdict (scour) | fixed 0aaa44b8",
+       "sha": "0aaa44b8"
+      },
+      {
+       "id": "D375",
+       "verdict": "fixed",
+       "line": "[D375] Mixed hover rolls back owner writes before admission (scour) | fixed e42f84d0",
+       "sha": "e42f84d0"
+      },
+      {
+       "id": "D373",
+       "verdict": "fixed",
+       "line": "[D373] Host callback receives the wrong destination (scour) | fixed e42f84d0",
+       "sha": "e42f84d0"
+      },
+      {
+       "id": "D372",
+       "verdict": "fixed",
+       "line": "[D372] Controlled insert selects the arriving tab (scour) | fixed 41074457",
+       "sha": "41074457"
+      },
+      {
+       "id": "D368",
+       "verdict": "not a defect",
+       "line": "[D368] An ancestor clips a top-layer dialog (scour) | not a defect (no longer applies). The current ancestor traversal already marks ancestors above the dialog as non-holding, so their implicit clips are skipped.",
+       "sha": null
+      },
+      {
+       "id": "D370",
+       "verdict": "fixed",
+       "line": "[D370] Modal hit testing misses closed shadow roots (scour) | fixed 48df7d62",
+       "sha": "48df7d62"
+      },
+      {
+       "id": "D363",
+       "verdict": "fixed",
+       "line": "[D363] Compact-grid admission runs full packing (scour) | fixed aec9435f",
+       "sha": "aec9435f"
+      },
+      {
+       "id": "D377",
+       "verdict": "fixed",
+       "line": "[D377] Unusable acceptance answers go untraced (scour) | fixed 978aecbe",
+       "sha": "978aecbe"
+      }
+     ],
+     "commits": 20,
+     "branch": "scour582-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 270,
+       "total": 270
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.855347,
+     "minutes": 17.8123
+    },
+    {
+     "n": 2,
+     "on": "bb1fefd4b3491bc625b6329e588cdb8ef17c592a",
+     "defects": [
+      {
+       "id": "D365",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      },
+      {
+       "id": "D376",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/hover.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D365",
+       "verdict": "fixed",
+       "line": "[D365] Collapse verdicts outlive removed containers (scour) — fixed f7f4b8769",
+       "sha": "f7f4b8769"
+      },
+      {
+       "id": "D376",
+       "verdict": "fixed",
+       "line": "[D376] Tear placement uses stale release coordinates (scour) — fixed 4d2c5110b",
+       "sha": "4d2c5110b"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour582-dnd_1-b2",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 270,
+       "total": 270
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 0.241726,
+     "minutes": 3.526116666666667
+    }
+   ]
+  }
+ ],
+ "commit": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+ "on": "main",
+ "started": "2026-12-30T03:27:40.994Z"
+}
