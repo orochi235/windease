@@ -181,7 +181,12 @@ export function resolveMove({
 }: ResolveMoveInput): MovePlan | null {
   const drag = readDrag ? readDrag() : geometry.activeDrag?.();
   const activeDrag = drag === undefined ? undefined : () => drag;
-  const view: MoveView = { store, strategies, geometry, readCollapseDrag: activeDrag };
+  const view: MoveView = {
+    store,
+    strategies,
+    geometry,
+    ...(activeDrag ? { readCollapseDrag: activeDrag } : {}),
+  };
   if (
     store.truth.getNode(from)?.membership === undefined ||
     store.truth.isLocked(from, 'move') ||
@@ -203,7 +208,7 @@ export function resolveMove({
             ...(geometry.isPlaced && { isPlaced: geometry.isPlaced.bind(geometry) }),
             ...(geometry.isCollapsed && { isCollapsed: geometry.isCollapsed.bind(geometry) }),
             ...(geometry.isCurrent && { isCurrent: geometry.isCurrent.bind(geometry) }),
-            activeDrag: () => drag,
+            ...(activeDrag ? { activeDrag } : {}),
           }
         : geometry,
     sourceHost,
@@ -292,7 +297,12 @@ export function applyMove(
 ): void {
   const drag = readDrag ? readDrag() : geometry?.activeDrag?.();
   const activeDrag = drag === undefined ? undefined : () => drag;
-  const view: MoveView = { store, strategies, geometry, readCollapseDrag: activeDrag };
+  const view: MoveView = {
+    store,
+    strategies,
+    geometry,
+    ...(activeDrag ? { readCollapseDrag: activeDrag } : {}),
+  };
   const sourceIsVisibleIn = (parentId: NodeId): boolean => {
     const node = store.truth.getNode(plan.id);
     return node?.membership?.parentId === parentId && keyboardMoveShown(view, plan.id);
