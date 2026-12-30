@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Exclude panes outside the host’s focus scope from move and reorder positions.
+
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
 
 - Allow pushing a fixed-size pane past its floor to hide it when its neighbor has room.

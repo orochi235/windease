@@ -1985,3 +1985,23 @@ it('compares a reorder with the outgoing installation even after reusing its str
   });
   expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
 });
+
+it('counts only in-scope peers in move and reorder announcements', async () => {
+  const store = row('source', ['editor']);
+  row('target', ['outside', 'logs'], store);
+  store.setMeta(id('target'), { title: 'Target' });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isInFocusScope: (node) => node !== id('outside'),
+  });
+  store.moveNode(id('editor'), id('target'));
+  await Promise.resolve();
+  store.reorderInParent(id('editor'), 0);
+  expect(adapter.spoken).toEqual([
+    'Editor moved to Target, position 2 of 2',
+    'Editor moved to position 1 of 2',
+  ]);
+});
