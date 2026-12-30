@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Count keyboard overshoot against live seam bounds during throttled store updates.
+
 - Keep publishing focus geometry for visible portals outside a concealed workspace root.
 
 - Announce unbounded separator sizes in pixels with a finite accessibility range.

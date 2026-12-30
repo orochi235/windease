@@ -287,10 +287,6 @@ export function AffordanceHandle({
   // mid-drag is not something a pointer delta can be reconciled against.
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
-  const workspaceTravel = useRef<{
-    bounds: NonNullable<Affordance['bounds']>;
-    position: number;
-  } | null>(null);
   const pointer = useRef<AffordancePress | null>(null);
   // Taken when the gesture begins, before it writes anything.
   const captured = useRef<HeldSizes | null>(null);
@@ -343,7 +339,6 @@ export function AffordanceHandle({
   }, []);
   const bury = affordance.bury;
   const hides = bury?.action === 'hide';
-  const tracksWorkspaceTravel = hides && parentId === undefined;
   const keyboardArm = useRef<{
     store: Store;
     id: NodeId;
@@ -466,7 +461,6 @@ export function AffordanceHandle({
     onArm: onBuryArmChange,
     onEnd: () => {
       overshoot.current = null;
-      workspaceTravel.current = null;
       captured.current = null;
       keyboardArm.current = null;
       keyboardPress.current = null;
@@ -512,23 +506,26 @@ export function AffordanceHandle({
     keyboardPress.current ??= resizeParticipants(store, affordance, parentId, registry);
     capture();
   }, [ensureBegun, store, affordance, parentId, registry, capture]);
-  /** Dispatch one key's step. Answers whether the live handle accepted it. */
+  /** Dispatch one key's step and return its affordance before the write. */
   const stepKeyboard = useCallback(
     (event: LayoutEvent, delta = 0, step?: DragLog) => {
       beginKeyboardPress();
       const sizes = captured.current;
       const was = sizes && captureSeam(store, affordance);
       if (sizes) sizes.settled = null;
-      let accepted = false;
+      let accepted: Affordance | undefined;
       try {
         dispatch(
           event,
           delta,
           (live) => {
             const press = keyboardPress.current;
-            accepted = Boolean(live && press && samePress(press, store, live, parentId, registry));
-            if (!accepted) endGesture(false, 'resize participants changed');
-            return accepted;
+            if (live && press && samePress(press, store, live, parentId, registry)) {
+              accepted = live;
+              return true;
+            }
+            endGesture(false, 'resize participants changed');
+            return false;
           },
           step,
         );
@@ -547,38 +544,26 @@ export function AffordanceHandle({
   );
 
   const advanceBury = useCallback(
-    (delta: number, byPointer = false, wrote = false) => {
-      const b = affordance.bounds;
+    (live: Affordance, delta: number, byPointer = false) => {
+      const { bounds: b, bury, buryTravel: travel } = live;
       if (!bury || !b) {
         overshoot.current = 0;
         gesture.offer(null);
         return;
       }
       const press = byPointer ? pointer.current : keyboardPress.current;
-      if (press) press.buryAction ??= buryActionOf(affordance);
-      const travel = byPointer ? affordance.buryTravel : undefined;
-      const trackWorkspace = byPointer && tracksWorkspaceTravel;
+      if (press) press.buryAction ??= buryActionOf(live);
       const min = travel ? b.valueNow - travel.min : b.valueMin;
       const max = travel ? b.valueNow + travel.max : b.valueMax;
-      const pending = trackWorkspace ? workspaceTravel.current : null;
-      const position = pending?.bounds === b ? pending.position : b.valueNow;
-      if (trackWorkspace && wrote) {
-        // A workspace drag clamps linearly against truth while this published
-        // value may still be waiting for the Store's notification window.
-        workspaceTravel.current = {
-          bounds: b,
-          position: Math.max(min, Math.min(max, position + delta)),
-        };
-      }
       // The lock check is the gesture's, asked only of a candidate past the
       // threshold.
       const state = trackBury({
         bury,
         overshoot: overshoot.current ?? 0,
         delta,
-        atMin: position === b.valueNow ? b.atMin : position <= min,
-        atMax: position === b.valueNow ? b.atMax : position >= max,
-        travelToEnd: Math.max(0, delta > 0 ? max - position : position - min),
+        atMin: b.atMin,
+        atMax: b.atMax,
+        travelToEnd: Math.max(0, delta > 0 ? max - b.valueNow : b.valueNow - min),
         canDestroy: () => true,
       });
       overshoot.current = state.overshoot;
@@ -595,7 +580,7 @@ export function AffordanceHandle({
       }
       gesture.offer(victim);
     },
-    [bury, affordance, gesture, store, tracksWorkspaceTravel],
+    [gesture, store],
   );
 
   const finish = useCallback(
@@ -673,10 +658,21 @@ export function AffordanceHandle({
       return;
     }
     if (!revalidateKeyboardPress() || armedId === null) return;
-    if (!isCurrentKeyboardArm(armedId) || !isBuryEndpoint(affordance.bounds, bury, armedId)) {
+    const atEndpoint = canCommitBury
+      ? canCommitBury(affordance, armedId)
+      : isBuryEndpoint(affordance.bounds, bury, armedId);
+    if (!isCurrentKeyboardArm(armedId) || !atEndpoint) {
       gesture.cancel('resize endpoint changed');
     }
-  }, [armedId, affordance.bounds, bury, gesture, isCurrentKeyboardArm, revalidateKeyboardPress]);
+  }, [
+    armedId,
+    affordance,
+    bury,
+    canCommitBury,
+    gesture,
+    isCurrentKeyboardArm,
+    revalidateKeyboardPress,
+  ]);
 
   const movePointer = useCallback(
     (event: ClientPoint) => {
@@ -703,6 +699,7 @@ export function AffordanceHandle({
       };
       const bounds = affordance.bounds;
       const along = bounds?.orientation === 'vertical' ? dy : dx;
+      let before: Affordance | undefined;
       try {
         const wrote = dispatch(
           {
@@ -723,7 +720,10 @@ export function AffordanceHandle({
           },
           along,
           (live) => {
-            if (live && samePress(grab, store, live, parentId, registry)) return true;
+            if (live && samePress(grab, store, live, parentId, registry)) {
+              before = live;
+              return true;
+            }
             finish(false, 'resize participants changed');
             return false;
           },
@@ -733,7 +733,7 @@ export function AffordanceHandle({
           grab.wrote = true;
           paint.wrote();
         }
-        if (pointer.current === grab) advanceBury(along, true, wrote);
+        if (pointer.current === grab && before) advanceBury(before, along, true);
       } catch (error) {
         finish(false, 'resize dispatch failed');
         throw error;
@@ -965,7 +965,8 @@ export function AffordanceHandle({
         payload: horizontal ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
         ...(endpoint ? { [RESIZE_ENDPOINT]: endpoint } : {}),
       };
-      if (stepKeyboard(event, delta) && !endpoint && delta !== 0) advanceBury(delta);
+      const before = stepKeyboard(event, delta);
+      if (before && !endpoint && delta !== 0) advanceBury(before, delta);
     },
     [
       bounds,
