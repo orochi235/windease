@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Announce moves into replacement containers that reuse an ID.
+
 - Keep move announcements silent when focus leaves the host scope.
 
 - Respect explicit placement exclusions when starting arrow navigation.

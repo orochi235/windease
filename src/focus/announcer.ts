@@ -225,13 +225,16 @@ export function bindAnnouncer(
             const parent = store.truth.getParent(child);
             if (!parent?.container || !shownBranch(store, parent.id, geometry, changes)) return;
             // Arrival handlers have now committed placement and active tab.
-            const returned = parent.id === origin.parent ? child : undefined;
+            const sameParent =
+              parent.id === origin.parent &&
+              machineIdentity(parent.lifecycle) === machineIdentity(origin.before.parent.lifecycle);
+            const returned = sameParent ? child : undefined;
             const order = reachableArrivals(
               store,
               parent,
               geometry && undrawnGeometry(store, geometry, changes, returned),
             );
-            if (parent.id === origin.parent) {
+            if (sameParent) {
               const baseline = previousArrangement(
                 origin.fromTransaction ? parent : origin.before.parent,
                 origin.changes,

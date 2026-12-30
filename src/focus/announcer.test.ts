@@ -2093,3 +2093,21 @@ it('does not announce a move outside the host focus scope', async () => {
   await Promise.resolve();
   expect(adapter.spoken).toEqual([]);
 });
+
+it('announces a move into a replacement container with the same ID', async () => {
+  const store = row('source', ['editor']);
+  row('target', [], store);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.transact(() => {
+    store.moveNode(id('editor'), id('target'));
+    store.unregisterNode(id('source'));
+    row('source', [], store);
+    store.setMeta(id('source'), { title: 'Replacement' });
+    store.moveNode(id('editor'), id('source'));
+  });
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Replacement, position 1 of 1']);
+});
