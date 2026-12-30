@@ -13,6 +13,7 @@ import {
   serialize,
   stripStrategy,
 } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { hitArea } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderArgs } from './affordances.js';
 import { type ChromeMap, Container } from './index.js';
@@ -641,6 +642,69 @@ describe('placement control registration', () => {
   });
 });
 
+it.each([false, true])(
+  'reports writes outside the active seam at release (custom %s)',
+  (custom) => {
+    const store = new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } });
+    const side = asNodeId('other-side');
+    store.registerNode(createNode({ id: side }));
+    store.flushNow();
+    const active = vi.fn();
+    let args!: AffordanceRenderArgs;
+    const resize = vi.fn<AffordanceRenderArgs['dispatch']>((_event, written, _held, permits) => {
+      if (permits && !permits(seam)) return;
+      written?.add(side);
+      store.setHints(side, { size: { w: 24 } });
+    });
+    const seam = {
+      id: 'resize',
+      kind: 'resize-x',
+      rect: { x: 10, y: 0, z: 0, w: 3, h: 30 },
+      bounds: {
+        orientation: 'horizontal' as const,
+        valueNow: 10,
+        valueMin: 0,
+        valueMax: 100,
+        atMin: false,
+        atMax: false,
+      },
+    };
+    const { getByRole } = render(
+      <AffordanceLayer
+        store={store}
+        hitPad={4}
+        keyStep={1}
+        tabStop
+        onActiveChange={active}
+        affordances={[seam]}
+        render={
+          custom
+            ? (next) => {
+                args = next;
+                return null;
+              }
+            : true
+        }
+        dispatch={resize}
+      />,
+    );
+    if (custom) {
+      args.onActive(true);
+      args.dispatch({ affordanceId: seam.id, kind: 'drag', payload: { dx: 8 } });
+      args.onActive(false, true);
+    } else {
+      const handle = getByRole('separator');
+      handle.getBoundingClientRect = () => DOMRect.fromRect({ x: 7, width: 11, height: 30 });
+      fireEvent.pointerDown(handle, { pointerId: 1, clientX: 11 });
+      fireEvent.pointerMove(handle, { pointerId: 1, clientX: 19 });
+      fireEvent.pointerUp(handle, { pointerId: 1, clientX: 19 });
+    }
+    expect(resize).toHaveBeenCalled();
+    expect(store.getPending(side)).not.toBeNull();
+    expect(active).toHaveBeenLastCalledWith(null, true, [side]);
+  },
+);
+
 it('refuses a held custom dispatch after a resize participant is replaced before rendering', () => {
   const store = new Store();
   store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
@@ -684,6 +748,58 @@ it('refuses a held custom dispatch after a resize participant is replaced before
     held(drag);
   });
   expect(dispatch).toHaveBeenCalledTimes(1);
+});
+
+it('refuses a held custom drag when its live seam changes participants', () => {
+  const store = new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } });
+  store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+  const c = asNodeId('c');
+  for (const id of [A, B, c]) {
+    store.registerNode(createNode({ id, parentId: Z }));
+    store.showNode(id);
+  }
+  store.flushNow();
+  const affordance = {
+    id: 'resize',
+    kind: 'resize-x',
+    rect: { x: 0, y: 0, z: 0, w: 3, h: 10 },
+    resizeParticipants: [A, B],
+  };
+  let custom!: AffordanceRenderArgs;
+  const resize = vi.fn();
+  const dispatch: AffordanceRenderArgs['dispatch'] = (_event, _written, _held, permits) => {
+    const pair = store.truth
+      .getChildren(Z)
+      .slice(0, 2)
+      .map(({ id }) => id);
+    if (permits?.({ ...affordance, resizeParticipants: pair }) ?? true) resize();
+  };
+  render(
+    <AffordanceLayer
+      store={store}
+      parentId={Z}
+      hitPad={0}
+      keyStep={1}
+      tabStop
+      onActiveChange={() => {}}
+      affordances={[affordance]}
+      render={(args) => {
+        custom = args;
+        return null;
+      }}
+      dispatch={dispatch}
+    />,
+  );
+  const held = custom.dispatch;
+  const drag = { affordanceId: affordance.id, kind: 'drag', payload: { dx: 8 } } as const;
+  held(drag);
+  expect(resize).toHaveBeenCalledOnce();
+  act(() => {
+    store.setChildOrder(Z, [A, c, B]);
+    expect(store.published.getChildren(Z).map(({ id }) => id)).toEqual([A, B, c]);
+    held(drag);
+  });
+  expect(resize).toHaveBeenCalledOnce();
 });
 
 it('refuses a held childless click after its strategy is replaced', async () => {

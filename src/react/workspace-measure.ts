@@ -1,6 +1,7 @@
 import { clipEdge, containsPaint, overflowOf } from '../clip-box.js';
 import { elementFrame, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
+import type { ExtentAxis } from '../layout/limits.js';
 import type { ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import { borderBoxSize, linearTransform, transformedBounds } from '../view-dom.js';
@@ -18,6 +19,8 @@ export type ZoomFrame = {
 type Box = Omit<Rect, 'z'>;
 export type MeasuredRoot = Rect & {
   scaleX: number;
+  widthAxis: ExtentAxis;
+  heightAxis: ExtentAxis;
   left: number;
   right: number;
   top: number;
@@ -278,13 +281,22 @@ export function measure(
       el.offsetWidth || el.offsetHeight || el.getClientRects().length
         ? borderBoxSize(el)
         : undefined;
-    const matrix = !own?.w || !own.h ? linearTransform(el) : undefined;
-    const axisScale = (dx: number, dy: number) => {
-      const delta = toLayoutDelta({ dx, dy } as ScreenDelta);
-      return Math.hypot(delta.dx, delta.dy);
+    const matrix = linearTransform(el);
+    const across = toLayoutDelta({ dx: matrix.a, dy: matrix.b } as ScreenDelta);
+    const down = toLayoutDelta({ dx: matrix.c, dy: matrix.d } as ScreenDelta);
+    const upright = Math.abs(across.dy) < 1e-4 && Math.abs(down.dx) < 1e-4;
+    const axis = (w: number, h: number, preferred: keyof Size): ExtentAxis => {
+      const horizontal = Math.abs(w);
+      const vertical = Math.abs(h);
+      const dimension = horizontal === vertical ? preferred : horizontal > vertical ? 'w' : 'h';
+      return dimension === 'w'
+        ? { dimension, factor: relativeScale(horizontal || 1), fixed: vertical * (own?.h ?? 0) }
+        : { dimension, factor: relativeScale(vertical || 1), fixed: horizontal * (own?.w ?? 0) };
     };
-    const scaleX = relativeScale(own?.w ? bounds.w / own.w : axisScale(matrix!.a, matrix!.b));
-    const scaleY = relativeScale(own?.h ? bounds.h / own.h : axisScale(matrix!.c, matrix!.d));
+    const widthAxis =
+      upright && own?.w ? axis(bounds.w / own.w, 0, 'w') : axis(across.dx, down.dx, 'w');
+    const heightAxis =
+      upright && own?.h ? axis(0, bounds.h / own.h, 'h') : axis(across.dy, down.dy, 'h');
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
     let clip = budget;
@@ -313,10 +325,10 @@ export function measure(
     if (workspace.shape && !escapesWorkspace) clip = clipBox(clip, workspace.shape);
     const outset = sizeOutset(style);
     const vertical = /^(vertical|sideways)-/.test(style?.writingMode ?? '');
-    let left = (Number.parseFloat(style?.marginLeft ?? '') || 0) * scaleX;
-    let right = (Number.parseFloat(style?.marginRight ?? '') || 0) * scaleX;
-    let top = (Number.parseFloat(style?.marginTop ?? '') || 0) * scaleY;
-    let bottom = (Number.parseFloat(style?.marginBottom ?? '') || 0) * scaleY;
+    let left = Number.parseFloat(style?.marginLeft ?? '') || 0;
+    let right = Number.parseFloat(style?.marginRight ?? '') || 0;
+    let top = Number.parseFloat(style?.marginTop ?? '') || 0;
+    let bottom = Number.parseFloat(style?.marginBottom ?? '') || 0;
     // Typed OM preserves auto when the resolved style reports its used pixels.
     if ((left || right || top || bottom) && el.computedStyleMap) {
       const computed = el.computedStyleMap();
@@ -325,15 +337,29 @@ export function measure(
       if (top && computed.get('margin-top')?.toString() === 'auto') top = 0;
       if (bottom && computed.get('margin-bottom')?.toString() === 'auto') bottom = 0;
     }
+    const margins = (a: number, b: number): [number, number] => [
+      Math.abs(a) * (a < 0 ? right : left) + Math.abs(b) * (b < 0 ? bottom : top),
+      Math.abs(a) * (a < 0 ? left : right) + Math.abs(b) * (b < 0 ? top : bottom),
+    ];
+    const [nearX, farX] = margins(
+      upright ? Math.sign(across.dx) * widthAxis.factor : across.dx,
+      upright ? 0 : down.dx,
+    );
+    const [nearY, farY] = margins(
+      upright ? 0 : across.dy,
+      upright ? Math.sign(down.dy) * heightAxis.factor : down.dy,
+    );
     out.set(id, {
       ...rect,
       z: 0,
-      scaleX,
-      scaleY,
-      left,
-      right,
-      top,
-      bottom,
+      scaleX: widthAxis.factor,
+      scaleY: heightAxis.factor,
+      widthAxis,
+      heightAxis,
+      left: nearX,
+      right: farX,
+      top: nearY,
+      bottom: farY,
       clip,
       outset,
       vertical,
@@ -361,6 +387,10 @@ export function sameRects(
       o.bottom !== r.bottom ||
       o.scaleX !== r.scaleX ||
       o.scaleY !== r.scaleY ||
+      o.widthAxis.dimension !== r.widthAxis.dimension ||
+      o.widthAxis.fixed !== r.widthAxis.fixed ||
+      o.heightAxis.dimension !== r.heightAxis.dimension ||
+      o.heightAxis.fixed !== r.heightAxis.fixed ||
       o.outset.w !== r.outset.w ||
       o.outset.h !== r.outset.h ||
       o.vertical !== r.vertical ||

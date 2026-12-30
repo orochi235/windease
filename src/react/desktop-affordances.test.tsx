@@ -506,6 +506,53 @@ describe('desktop affordances in <Container>', () => {
     expect(requests).toHaveBeenCalledTimes(2);
   });
 
+  it.each([false, true])(
+    'keeps overlapping Enter and Space presses independent (Space first: %s)',
+    (spaceFirst) => {
+      const { store, hit } = renderDesktop({ controls: ['close'] });
+      const requests = vi.fn();
+      store.events.on('node.closeRequested', requests);
+      const close = hit('desktop:close:a');
+      if (spaceFirst) fireEvent.keyDown(close, { key: ' ' });
+      fireEvent.keyDown(close, { key: 'Enter' });
+      fireEvent.click(close, { detail: 0 });
+      if (!spaceFirst) fireEvent.keyDown(close, { key: ' ' });
+      fireEvent.keyDown(close, { key: 'Enter', repeat: true });
+      fireEvent.click(close, { detail: 0 });
+      expect(requests).toHaveBeenCalledOnce();
+      fireEvent.keyUp(close, { key: ' ' });
+      fireEvent.click(close, { detail: 0 });
+      expect(requests).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('ignores an Enter repeat begun elsewhere while Space is held', () => {
+    const { store, hit } = renderDesktop({ controls: ['close'] });
+    const requests = vi.fn();
+    store.events.on('node.closeRequested', requests);
+    const close = hit('desktop:close:a');
+    fireEvent.keyDown(close, { key: ' ' });
+    fireEvent.keyDown(close, { key: 'Enter', repeat: true });
+    fireEvent.click(close, { detail: 0 });
+    expect(requests).not.toHaveBeenCalled();
+    fireEvent.keyUp(close, { key: ' ' });
+    fireEvent.click(close, { detail: 0 });
+    expect(requests).toHaveBeenCalledOnce();
+  });
+
+  it('spends a held Space when Enter changes the button action', async () => {
+    const { store, hit } = renderDesktop({ controls: ['minimize'] });
+    const button = hit('desktop:minimize:a');
+    fireEvent.keyDown(button, { key: ' ' });
+    fireEvent.keyDown(button, { key: 'Enter' });
+    fireEvent.click(button, { detail: 0 });
+    fireEvent.keyUp(button, { key: 'Enter' });
+    await act(async () => store.flushNow());
+    fireEvent.keyUp(button, { key: ' ' });
+    fireEvent.click(button, { detail: 0 });
+    expect(placementOf(store, 'a')).toMatchObject({ minimized: true });
+  });
+
   it('keeps a second Space press bound when the first one’s cleanup runs under it', () => {
     vi.useFakeTimers();
     try {

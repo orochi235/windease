@@ -45,7 +45,7 @@ import { RESIZE_PLACEMENT_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { holdNativeDrag, preventNativeDrag } from './dnd/nativeDrag.js';
-import { affectedPanes, resolvedStrategy, samePane } from './press-binding.js';
+import { affectedPanes, matchesParticipants, resolvedStrategy } from './press-binding.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { useGesture } from './useGesture.js';
@@ -224,11 +224,7 @@ function samePress(
     (held.buryAction !== undefined && action !== undefined && held.buryAction !== action)
   )
     return false;
-  const live = affectedPanes(store.truth, affordance);
-  return (
-    live.length === held.affected.length &&
-    live.every((pane, index) => samePane(held.affected[index]!, pane))
-  );
+  return matchesParticipants(store.truth, affordance, held.affected);
 }
 
 export interface AffordanceHandleProps {
@@ -243,7 +239,7 @@ export interface AffordanceHandleProps {
   keyStep: number;
   tabStop: boolean;
   label: string | undefined;
-  onActiveChange: (active: boolean, finalResize?: boolean) => void;
+  onActiveChange: (active: boolean, finalResize?: boolean, writes?: ReadonlySet<NodeId>) => void;
   canBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   canCommitBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   onBuryArmChange: (victimId: NodeId | null) => void;
@@ -590,10 +586,11 @@ export function AffordanceHandle({
       if (!drag) return;
       // The last write may not be on screen, or even published, when the press
       // ends. Asked before a bury commits, whose own writes should settle.
+      const writes = unreported.current?.wrote;
       const unpainted =
         paint.pending() ||
         (drag.wrote &&
-          [...(affordance.affects ?? []), affordance.childId, parentId].some(
+          [...(writes ?? []), ...(affordance.affects ?? []), affordance.childId, parentId].some(
             (id) => id !== undefined && store.getPending(id as NodeId) !== null,
           ));
       pointer.current = null;
@@ -613,7 +610,7 @@ export function AffordanceHandle({
       } finally {
         if (restored) unreported.current = null;
         if (!nested) landing.current = 'no';
-        onActiveChange(false, unpainted);
+        onActiveChange(false, unpainted, writes);
       }
       const report = unreported.current;
       if (undo && report) {

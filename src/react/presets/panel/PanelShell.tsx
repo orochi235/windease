@@ -66,7 +66,7 @@ export function PanelShell(props: PanelShellProps) {
       (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true));
   const ref = props.elementRef;
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
-  const scroller = useAttachedElement(props.scrollRef);
+  const scroller = useAttachedElement(props.scrollRef, ref);
   const viewportTarget = scroller ?? ref;
   const measuresOwnBox = viewportTarget === ref;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
@@ -152,7 +152,13 @@ export function PanelShell(props: PanelShellProps) {
   );
   if (shade) layoutInfo.splitShade = shade;
 
-  const overflowExtent = useOverflowExtent(layout, ref, undefined, style);
+  const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
+    layout,
+    ref,
+    undefined,
+    style,
+    hostsLayout,
+  );
   const extent = hostsLayout ? overflowExtent : undefined;
   const panelStyle: CSSProperties | undefined = hostsLayout
     ? {
@@ -162,7 +168,7 @@ export function PanelShell(props: PanelShellProps) {
         ...style,
       }
     : style;
-  useOverflowOrigin(scroller, extent, style);
+  useOverflowOrigin(scroller, hostsLayout ? overflowOrigin : undefined, style);
   const imperativeRenders = useImperativeChildren(
     props.id,
     children,

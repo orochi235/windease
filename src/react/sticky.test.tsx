@@ -297,6 +297,46 @@ it('keeps a fully covered reveal available to the focused keyboard user', () => 
   expect(store.truth.getNode(hidden)?.lifecycle.state).toBe('visible');
 });
 
+it('moves a segmented seam tab stop to the first exposed segment and keeps focus', () => {
+  const store = seeded();
+  const frozen = asNodeId('p');
+  const tree = (x: number) => (
+    <AffordanceLayer
+      render
+      store={store}
+      dispatch={() => {}}
+      hitPad={4}
+      keyStep={1}
+      tabStop
+      onActiveChange={() => {}}
+      affordances={[0, 1].map((row) => ({
+        id: `seam-${row}`,
+        kind: 'resize-x',
+        keyboardGroup: 'seam',
+        rect: { x: 70, y: row * 30, w: 4, h: 30, z: 0 },
+        bounds: {
+          orientation: 'horizontal',
+          valueNow: 70,
+          valueMin: 0,
+          valueMax: 100,
+          atMin: false,
+          atMax: false,
+        },
+      }))}
+      visible={{ x, y: 0, w: 300, h: 60 }}
+      placements={new Map([[frozen, { x: 0, y: 0, w: 50, h: 30, z: 2 }]])}
+      sticky={new Map([[frozen, { x: 0 }]])}
+    />
+  );
+  const { getAllByRole, rerender } = render(tree(0));
+  const handles = getAllByRole('separator');
+  expect(handles.map((handle) => handle.tabIndex)).toEqual([0, -1]);
+  handles[0]!.focus();
+  rerender(tree(40));
+  expect(handles.map((handle) => handle.tabIndex)).toEqual([-1, 0]);
+  expect(document.activeElement).toBe(handles[0]);
+});
+
 it('leaves the next reveal its hit area when a frozen pane covers the one before', () => {
   const store = seeded();
   const frozen = asNodeId('p');
@@ -439,6 +479,8 @@ it('forwards a custom sticky seam drag with its write set and unscrolled coordin
       },
     },
     written,
+    undefined,
+    expect.any(Function),
   );
 });
 
@@ -477,7 +519,7 @@ it('uses the current scroll offset through a custom seam dispatch captured befor
     kind: 'drag',
     payload: { dx: 2, point: { x: 177, y: 20 } },
   });
-  expect(dispatch).toHaveBeenCalledWith({
+  expect(dispatch.mock.calls[0]?.[0]).toEqual({
     affordanceId: 'resize-x-sticky',
     kind: 'drag',
     payload: { dx: 2, point: { x: 102, y: 20 }, rawPoint: { x: 177, y: 20 } },

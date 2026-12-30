@@ -203,3 +203,77 @@ test.describe('a desktop fitted into a smaller frame', () => {
       .toEqual(['pane-2', 'pane-1', 'pane-3']);
   });
 });
+
+test('resolves moved and composed CSS in the authored box scope', async ({ page }) => {
+  await page.goto('/?story=desktop--scoped-fit-styles');
+  const box = (id: string) => page.locator(`[data-node-container="${id}"]`);
+  const frame = (id: string) => box(id).locator('..');
+  await expect(box('physical-margin')).toBeAttached({ timeout: 25_000 });
+  await expect(frame('physical-margin')).toHaveCSS('margin', '8px 16px 8px 6px');
+  await expect(frame('logical-margin')).toHaveCSS('margin-right', '16px');
+  await expect(frame('logical-margin')).toHaveCSS('margin-left', '8px');
+  await expect(frame('local-margin')).toHaveCSS('margin-left', '12px');
+  await expect(frame('font-margin')).toHaveCSS('margin-left', '52px');
+  await expect(box('origin')).toHaveCSS('transform-origin', '400px 100px');
+  await expect(box('origin')).not.toHaveCSS('transform', 'none');
+  await expect(box('no-transform')).toHaveCSS('transform', 'matrix(2, 0, 0, 2, 0, 0)');
+});
+
+test('hides and restores a fitted frame across a display media query', async ({ page }) => {
+  await page.goto('/?story=desktop--scoped-fit-styles');
+  const box = page.locator('[data-node-container="font-margin"]');
+  const frame = box.locator('..');
+  await expect(frame).toBeVisible({ timeout: 25_000 });
+  await page.addStyleTag({
+    content: '@media (max-width: 700px) { [data-node-container="font-margin"] { display: none; } }',
+  });
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(frame).toHaveCSS('display', 'none');
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(frame).toBeVisible();
+});
+
+test('lets class margins override overflow compensation and beats a universal reset', async ({
+  page,
+}) => {
+  await page.goto('/?story=desktop--overflow-cascade');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  await expect(box).toBeAttached({ timeout: 25_000 });
+  await expect(box).toHaveCSS('margin-left', '80px');
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(80);
+  await scroller.evaluate((el) => el.classList.add('cascade-flush'));
+  await expect(box).toHaveCSS('margin-left', '0px');
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(0);
+  await scroller.evaluate((el) => el.classList.remove('cascade-flush'));
+  await expect(box).toHaveCSS('margin-left', '80px');
+});
+
+test('keeps an opacity transition running during overflow style refresh', async ({ page }) => {
+  await page.goto('/?story=desktop--overflow-cascade');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  await expect(box).toBeAttached({ timeout: 25_000 });
+  await expect(box).toHaveCSS('margin-left', '80px');
+  await box.evaluate((el) => {
+    (el as HTMLElement).style.opacity = '0.2';
+  });
+  const opacityRunning = () =>
+    box.evaluate((el) =>
+      el
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === 'opacity' &&
+            animation.playState === 'running',
+        ),
+    );
+  await expect.poll(opacityRunning).toBe(true);
+  await scroller.evaluate(async (el) => {
+    el.setAttribute('data-refresh', '');
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
+  expect(await opacityRunning()).toBe(true);
+});

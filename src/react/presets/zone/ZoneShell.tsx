@@ -1,7 +1,8 @@
-import { type CSSProperties, type RefObject, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useMemo, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
 import { IDENTITY_VIEW } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
+import { useScopedStyles } from '../../container-layout/scoped-styles.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { GeometryOwnership } from '../../focus/useGeometrySource.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
@@ -58,7 +59,7 @@ export type ZoneShellProps = ZoneProps & {
 
 /** The same React shell owns descendants as a zone enters and leaves layout. */
 export function ZoneShell(props: ZoneShellProps) {
-  const style = authoredStyle(props.style);
+  const style = useMemo(() => authoredStyle(props.style), [props.style]);
   const store = useStore();
   const kind = useNodeSelector(props.id, (node) => node.kind) ?? props.kind ?? 'zone';
   const childrenRegistry = usePresetChildRegistry();
@@ -72,7 +73,7 @@ export function ZoneShell(props: ZoneShellProps) {
         registry?.has(props.strategyId) === true));
   const ref = props.elementRef;
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const scroller = useAttachedElement(props.scrollRef);
+  const scroller = useAttachedElement(props.scrollRef, ref);
   const viewportTarget = scroller ?? ref;
   const measuresOwnBox = viewportTarget === ref && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
@@ -129,9 +130,21 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const overflowExtent = useOverflowExtent(layout, ref, props.fit, style);
+  const { style: scopedStyle, composedStyle } = useScopedStyles(
+    ref,
+    style,
+    props.fit !== undefined,
+    view,
+  );
+  const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
+    layout,
+    ref,
+    props.fit,
+    scopedStyle,
+    placesChildren,
+  );
   const extent = placesChildren ? overflowExtent : undefined;
-  const fitted = useFittedStyle(ref, props.fit !== undefined, style);
+  const fitted = useFittedStyle(ref, props.fit !== undefined, scopedStyle);
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
     ...(props.fit ? FITTED_BOX : null),
@@ -142,9 +155,9 @@ export function ZoneShell(props: ZoneShellProps) {
     // wrapper clips and the box never does. Content CSS flows clips as authored.
     ...(extent || (placed && zoomedScroll) ? { overflow: 'visible' } : null),
     ...(measuresOwnBox && extent ? { width: style?.width, height: style?.height } : null),
-    ...viewedStyle(view, fitted?.boxStyle ?? style),
+    ...viewedStyle(view, fitted?.boxStyle ?? scopedStyle, composedStyle),
   };
-  useOverflowOrigin(scroller, extent, style);
+  useOverflowOrigin(scroller, placesChildren ? overflowOrigin : undefined, style);
 
   const renderImperative = props.renderImperative;
   const imperative = new Set(
@@ -222,14 +235,16 @@ export function ZoneShell(props: ZoneShellProps) {
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
         frame={{
           ref: frameRef,
-          style: props.fit
-            ? {
-                ...fitFrameStyle(props.fit, props.viewport, view, props.unclipped),
-                direction: style?.direction,
-                writingMode: style?.writingMode,
-                ...fitted?.frameItems,
-              }
-            : { display: 'contents' },
+          style: fitted?.hidden
+            ? { display: 'none' }
+            : props.fit
+              ? {
+                  ...fitFrameStyle(props.fit, props.viewport, view, props.unclipped),
+                  direction: style?.direction,
+                  writingMode: style?.writingMode,
+                  ...fitted?.frameItems,
+                }
+              : { display: 'contents' },
         }}
       >
         <GeometryOwnership.Provider value={geometryOwner}>

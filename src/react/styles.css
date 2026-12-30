@@ -245,3 +245,14 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Yield to authored class margins while beating a universal reset. */
+div:where([data-windease-overflow-left]) {
+  --windease-overflow-rule: var(--windease-overflow-token);
+  margin-left: var(--windease-overflow-left);
+}
+
+div:where([data-windease-overflow-top]) {
+  --windease-overflow-rule: var(--windease-overflow-token);
+  margin-top: var(--windease-overflow-top);
+}

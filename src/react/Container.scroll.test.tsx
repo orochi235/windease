@@ -1,5 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react';
-import { type RefObject, Suspense, useRef } from 'react';
+import { type RefObject, Suspense, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, ContainerHost, createNode, Store, stripStrategy } from '../index.js';
 import { onScreen } from '../space.js';
@@ -104,6 +104,36 @@ it('remaps a held preview when a render moves its pointer surface', () => {
     set.mockRestore();
     rect.mockRestore();
   }
+});
+
+it('follows a sibling ref attached and replaced in independent commits', async () => {
+  const target = { current: null as HTMLDivElement | null };
+  const release = vi.fn();
+  const bind = vi.fn((_el: Element) => release);
+  let show!: (visible: boolean) => void;
+  function Binding() {
+    useElementBinding(target, bind);
+    return null;
+  }
+  function Sibling() {
+    const [visible, setVisible] = useState(false);
+    show = setVisible;
+    return visible ? <div ref={target} /> : null;
+  }
+  render(
+    <>
+      <Binding />
+      <Sibling />
+    </>,
+  );
+  await act(async () => show(true));
+  const first = target.current;
+  expect(bind).toHaveBeenCalledWith(first);
+  await act(async () => show(false));
+  expect(release).toHaveBeenCalledTimes(1);
+  await act(async () => show(true));
+  expect(target.current).not.toBe(first);
+  expect(bind).toHaveBeenLastCalledWith(target.current);
 });
 
 it('binds an enclosing element whose ref attaches after the hook’s own layout effects', () => {

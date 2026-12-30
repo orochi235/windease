@@ -166,7 +166,7 @@ describe('container element bindings', () => {
       });
       function Probe() {
         const ref = useRef<HTMLDivElement>(null);
-        const extent = useOverflowExtent(
+        const { css: extent } = useOverflowExtent(
           {
             overflow: { w: 10, h: 10, left: 40 },
             viewport: { w: 100, h: 100 },
@@ -188,7 +188,7 @@ describe('container element bindings', () => {
       const ref = useRef<HTMLDivElement>(null);
       const scroll = useRef<HTMLDivElement>(null);
       const style = { marginInlineStart: 24 };
-      const extent = useOverflowExtent(
+      const { css: extent, origin } = useOverflowExtent(
         {
           overflow: { w: 10, h: 10, left },
           viewport: { w: 100, h: 100 },
@@ -198,7 +198,7 @@ describe('container element bindings', () => {
         undefined,
         style,
       );
-      useOverflowOrigin(scroll, extent);
+      useOverflowOrigin(scroll, origin);
       return (
         <div ref={scroll} data-testid="logical-scroll">
           <div ref={ref} data-testid="logical-box" style={{ ...extent, ...style }} />
@@ -228,7 +228,7 @@ describe('container element bindings', () => {
     function Probe() {
       const ref = useRef<HTMLDivElement>(null);
       const style = { marginInlineStart: 24 };
-      const extent = useOverflowExtent(
+      const { css: extent } = useOverflowExtent(
         {
           overflow: { w: 40, h: 0, left: 40 },
           viewport: { w: 100, h: 100 },
@@ -258,7 +258,7 @@ describe('container element bindings', () => {
       useLayoutEffect(() => {
         ref.current!.style.cssText = inline;
       }, []);
-      const extent = useOverflowExtent(
+      const { css: extent } = useOverflowExtent(
         {
           overflow: { w: 40, h: 0, left: 40 },
           viewport: { w: 100, h: 100 },
@@ -742,6 +742,30 @@ describe('<Container view>', () => {
     expect(box.style.width).toBe('400px');
   });
 
+  it.each([true, false])('preserves a class pivot with an inline transform (%s)', (inline) => {
+    const store = new Store();
+    store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(ZONE);
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <style>{'.authored-pivot { transform-origin: 15px 25px; rotate: 10deg; }'}</style>
+          <Container
+            parentId={ZONE}
+            className="authored-pivot"
+            chrome={() => null}
+            viewport={{ w: 400, h: 300 }}
+            view={{ x: 5, y: 6, scale: 2 }}
+            {...(inline ? { style: { transform: 'rotate(10deg)' } } : {})}
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+    expect(box.style.transformOrigin).toBe('');
+    expect(box.style.transform).toContain('translate(15px, 25px)');
+  });
+
   it('leaves placements in layout pixels', () => {
     const { out } = renderDesktop({ x: 0, y: 0, scale: 0.5 });
     const win = out.container.querySelector('[data-node="a"]') as HTMLElement;
@@ -959,6 +983,24 @@ describe('authored style on a fitted container', () => {
     expect(frame.style.display).toBe('none');
   });
 
+  it.each([false, true])(
+    'hides and restores the fitted frame when a class changes display (Zone %s)',
+    async (preset) => {
+      const { box, frame } = mountFitted({}, preset);
+      const rules = document.createElement('style');
+      rules.textContent = '.hide-fitted-box { display: none; }';
+      document.head.append(rules);
+      try {
+        await act(async () => box.classList.add('hide-fitted-box'));
+        expect(frame.style.display).toBe('none');
+        await act(async () => box.classList.remove('hide-fitted-box'));
+        expect(frame.style.display).toBe('');
+      } finally {
+        rules.remove();
+      }
+    },
+  );
+
   it('keeps the frame positioned where the container is static, without its insets', () => {
     const { frame } = mountFitted({ position: 'static', left: 12 });
     expect([frame.style.position, frame.style.left]).toEqual(['relative', '']);
@@ -988,6 +1030,13 @@ describe('authored style on a fitted container', () => {
 it.each([
   [{ transform: 'rotate(10deg)' }, 'rotate(10deg) ', '50%', '50%', '50% 50%'],
   [{ rotate: '10deg', transformOrigin: 'top right' }, '', '100%', '0%', 'right top'],
+  [
+    { transform: 'rotate(10deg)', transformOrigin: 'LEFT TOP' },
+    'rotate(10deg) ',
+    '0%',
+    '0%',
+    'LEFT TOP',
+  ],
 ])('applies an authored transform around the view (%o)', (style, own, x, y, origin) => {
   const { transform, transformOrigin } = viewedStyle({ x: 5, y: 6, scale: 2 }, style);
   expect(transform).toBe(

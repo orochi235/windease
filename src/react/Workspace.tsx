@@ -12,7 +12,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { dragResized } from '../drag-log.js';
 import { watchHosts } from '../focus/strategy-visibility.js';
 import { machineIdentity } from '../fsm.js';
 import {
@@ -27,6 +26,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
+import { projectExtent } from '../layout/limits.js';
 import { limitHints } from '../layout-node-adapter.js';
 import { borderBoxSize, composedParent } from '../view-dom.js';
 import {
@@ -444,8 +444,14 @@ export function Workspace({
     const changes = view?.MutationObserver && new view.MutationObserver(refresh);
     const sheets = watchStylesheets(doc, refresh);
     const borderBoxes = new Set<Element>([wrapper, ...els.values()]);
+    let pageFrame: number | undefined;
     const onMove = (event: Event) => {
-      if (frames.has(event.target as Element)) refresh();
+      if (event.target === doc && view) {
+        pageFrame ??= view.requestAnimationFrame(() => {
+          pageFrame = undefined;
+          refresh();
+        });
+      } else if (frames.has(event.target as Element)) refresh();
     };
     const same = <T,>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every((el) => b.has(el));
     const observeAncestry = () => {
@@ -496,6 +502,7 @@ export function Workspace({
         ignoreMoves(tree, onMove);
         tree.removeEventListener('slotchange', refresh);
       }
+      if (pageFrame !== undefined) view?.cancelAnimationFrame(pageFrame);
       if (view) ignoreMoves(view, onMove);
       ro?.disconnect();
       changes?.disconnect();
@@ -525,12 +532,7 @@ export function Workspace({
           if (seam && !endpointsHeld(seam)) return false;
           return permits?.(affordance) ?? true;
         },
-        (affordance) => {
-          // The others a seam writes are scaled-down roots, saved as they are drawn.
-          for (const id of (affordance.affects ?? []) as readonly NodeId[])
-            if (written?.has(id)) log?.[dragResized].add(id);
-          onDispatched?.(affordance);
-        },
+        onDispatched,
         log,
       );
     },
@@ -644,11 +646,12 @@ function writeDraggedSize(
   extent: number,
   measured: MeasuredRoot | undefined,
 ): void {
-  const wide = axis === 'w';
+  const projection = axis === 'w' ? measured?.widthAxis : measured?.heightAxis;
+  const dimension = projection?.dimension ?? axis;
+  const wide = dimension === 'w';
   delete style[wide === (measured?.vertical ?? false) ? 'blockSize' : 'inlineSize'];
-  const scale = (wide ? measured?.scaleX : measured?.scaleY) ?? 1;
-  const outset = measured?.outset[axis] ?? 0;
-  style[wide ? 'width' : 'height'] = Math.max(0, extent / scale - outset);
+  const borderSize = projection ? projectExtent(projection, extent, true) : extent;
+  style[wide ? 'width' : 'height'] = Math.max(0, borderSize - (measured?.outset[dimension] ?? 0));
 }
 
 /** Props for {@link WorkspaceRoot}. */

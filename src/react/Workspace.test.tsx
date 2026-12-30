@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   gridStrategy,
   type NodeId,
@@ -133,6 +134,49 @@ describe('<Workspace>', () => {
     expect(side.getAttribute('data-workspace-fill')).toBe('w');
     await act(async () => store.unregisterNode(MAIN));
     expect(side.getAttribute('data-workspace-fill')).toBe('w');
+    expect(rootEl(container, MAIN).dataset.workspaceState).toBe('hidden');
+    await act(async () => {
+      store.registerNode(createNode({ id: MAIN, kind: 'zone' }));
+      store.showNode(MAIN);
+    });
+    expect(rootEl(container, MAIN).dataset.workspaceState).toBe('placed');
+  });
+
+  it('remeasures a sticky root once per frame when the document scrolls', async () => {
+    let offset = 0;
+    let frame: FrameRequestCallback | undefined;
+    const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frame = callback;
+      return 1;
+    });
+    stubRects(FRAME, BOXES, (el, box) =>
+      el.dataset.workspaceRoot === SIDE ? { ...box, y: box.y - offset } : box,
+    );
+    const store = build();
+    const draw = vi.fn(({ affordance }: AffordanceRenderArgs) => (
+      <span data-testid="seam" style={{ height: affordance.rect.h }} />
+    ));
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordances={draw}>
+          <WorkspaceRoot id={SIDE} style={{ position: 'sticky', top: 0 }} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    await act(async () => store.flushNow());
+    expect(getByTestId('seam').style.height).toBe('400px');
+    request.mockClear();
+    offset = 40;
+    fireEvent.scroll(document);
+    fireEvent.scroll(document);
+    expect(request).toHaveBeenCalledTimes(1);
+    act(() => frame?.(0));
+    expect(getByTestId('seam').style.height).toBe('360px');
+    draw.mockClear();
+    fireEvent.scroll(document);
+    act(() => frame?.(0));
+    expect(draw).not.toHaveBeenCalled();
   });
 
   it('follows a shadow frame’s scroll and observes clips across its host', async () => {
@@ -896,6 +940,45 @@ describe('<Workspace>', () => {
     expect(rootEl(container, 'side').className).toBe('windease-workspace-root side');
   });
 
+  it('updates the seam minimum when a child’s natural size changes', async () => {
+    const store = build();
+    const child = asNodeId('content');
+    store.registerNode(
+      createNode({ id: child, parentId: SIDE, hints: { sizing: { w: 'content' } } }),
+    );
+    store.showNode(child);
+    stubRects();
+    const host = new ContainerHost(
+      store,
+      SIDE,
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            limits: ({ items }) => ({ min: { w: items[0]?.natural?.w ?? 0 } }),
+          },
+        ],
+      ]),
+    );
+    try {
+      host.setNaturalSize(child, { w: 130, h: 40 });
+      const { getByRole } = mount(store);
+      await act(async () => store.flushNow());
+      expect(getByRole('separator').getAttribute('aria-valuemin')).toBe('130');
+      await act(async () => host.setNaturalSize(child, { w: 180, h: 40 }));
+      const seam = getByRole('separator');
+      expect(seam.getAttribute('aria-valuemin')).toBe('180');
+      act(() => {
+        fireEvent.keyDown(seam, { key: 'Home' });
+        store.flushNow();
+      });
+      expect(store.getNode(SIDE)?.hints?.size?.w).toBe(180);
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('follows the size limits of a strategy swapped in at any depth of a root', async () => {
     const store = build();
     const inner = asNodeId('inner');
@@ -1019,6 +1102,57 @@ describe('<Workspace>', () => {
     });
     expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 108 });
     expect(rootEl(container, 'side').style.width).toBe('216px');
+  });
+
+  it.each([
+    { angle: 90, w: 100, h: 200, dimension: 'height', size: 108 },
+    {
+      angle: 30,
+      w: (200 * Math.sqrt(3)) / 2 + 50,
+      h: 100 + 50 * Math.sqrt(3),
+      dimension: 'width',
+      size: 200 + 16 / Math.sqrt(3),
+    },
+  ] as const)('resizes a root turned $angle degrees', ({ angle, w, h, dimension, size }) => {
+    const store = build();
+    store.setHints(SIDE, { minSize: { w: 10, h: 0 } });
+    const boxes = {
+      ...BOXES,
+      side: { ...BOXES.side!, w, h },
+      main: { ...BOXES.main!, x: FRAME.x + w + 8 },
+    };
+    const radians = (angle * Math.PI) / 180;
+    const across = Math.abs(Math.cos(radians));
+    const down = Math.abs(Math.sin(radians));
+    stubRects(undefined, boxes, (el, box) => {
+      if (el.dataset.workspaceRoot !== SIDE || box.w === 0) return box;
+      const width = Number.parseFloat(el.style.width) || 200;
+      const height = Number.parseFloat(el.style.height) || 100;
+      return { ...box, w: across * width + down * height, h: down * width + across * height };
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === SIDE ? 200 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === SIDE ? 100 : 0;
+    });
+    const { container, getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} style={{ width: 200, height: 100, rotate: `${angle}deg` }} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    act(() => {
+      fireEvent.keyDown(getByRole('separator'), { key: 'ArrowRight' });
+      store.flushNow();
+    });
+    expect(Number.parseFloat(rootEl(container, SIDE).style[dimension])).toBeCloseTo(size);
   });
 
   it('gives reveal handles on one edge a pointer target each', () => {
@@ -1781,12 +1915,16 @@ describe('<Workspace>', () => {
     for (const id of [...roots, ...panes]) expect(registry!.rects.has(id)).toBe(true);
   });
 
-  it('lays a zoomed root over the rest and draws no seams', () => {
-    const { container } = mount(build(), MAIN);
+  it('lays a zoomed root over the rest and draws no seams', async () => {
+    const store = build();
+    const { container } = mount(store, MAIN);
     expect(rootEl(container, 'main').getAttribute('data-workspace-state')).toBe('zoomed');
     expect(rootEl(container, 'main').style.position).toBe('absolute');
     expect(rootEl(container, 'side').getAttribute('data-workspace-state')).toBe('withheld');
     expect(container.querySelector('[role="separator"]')).toBeNull();
+    await act(async () => store.unregisterNode(MAIN));
+    expect(rootEl(container, MAIN).dataset.workspaceState).toBe('hidden');
+    expect(rootEl(container, SIDE).dataset.workspaceState).toBe('placed');
   });
 
   it('keeps the footprint of a root shown straight into zoom', () => {

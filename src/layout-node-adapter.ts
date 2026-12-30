@@ -14,7 +14,7 @@ import {
   resizeLockHosts,
 } from './focus/strategy-visibility.js';
 import { readCount, selectByCapacity } from './layout/capacity.js';
-import { withDerivedLimits } from './layout/limits.js';
+import { type LimitScale, withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
 import type { StripConfig } from './layout/strip/config.js';
 import { placedOf } from './layout/strip/placed.js';
@@ -397,7 +397,7 @@ function limitedItem(
   child: Node,
   inside: Inside,
   read: ItemReaders,
-  scale?: { scaleX: number; scaleY: number },
+  scale?: LimitScale,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
   if (item.lock && coreOf(tree.store).locksSuspended !== 0) delete item.lock;
@@ -442,7 +442,7 @@ export function limitHints(
   tree: StoreView,
   node: Node,
   drag?: CollapseDrag,
-  scale?: { scaleX: number; scaleY: number },
+  scale?: LimitScale,
   projection?: Pick<LayoutContext, 'registry'> & Pick<ItemProjection, 'readNatural'>,
 ): LayoutItem['hints'] {
   const inside = insideOf(tree, node.membership?.parentId ?? node.id, {

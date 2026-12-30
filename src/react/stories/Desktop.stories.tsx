@@ -879,3 +879,110 @@ export const NarrowWindow: Story = () => {
     </Provider>
   );
 };
+
+export const ScopedFitStyles: Story = () => {
+  const [store] = useState(() => {
+    const next = new Store();
+    for (const id of [
+      'physical-margin',
+      'logical-margin',
+      'local-margin',
+      'font-margin',
+      'origin',
+      'no-transform',
+    ]) {
+      next.registerNode(
+        createNode({ id: asNodeId(id), container: { strategyId: 'desktop', config: {} } }),
+      );
+    }
+    return next;
+  });
+  const inherited = { '--fitted-margin': '8px 16px', '--pivot': 'right bottom' };
+  const local = { '--gutter': '12px', marginLeft: 'var(--gutter)' };
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <div style={inherited as React.CSSProperties}>
+          <Container
+            parentId={asNodeId('physical-margin')}
+            viewport={{ w: 400, h: 100 }}
+            fit="width"
+            style={{ margin: 'var(--fitted-margin)', marginInlineStart: 6 }}
+          />
+          <Container
+            parentId={asNodeId('logical-margin')}
+            viewport={{ w: 400, h: 100 }}
+            fit="width"
+            style={{ marginInline: 'var(--fitted-margin)' }}
+          />
+          <Container
+            parentId={asNodeId('local-margin')}
+            viewport={{ w: 400, h: 100 }}
+            fit="width"
+            style={local}
+          />
+          <Container
+            parentId={asNodeId('font-margin')}
+            viewport={{ w: 400, h: 100 }}
+            fit="width"
+            style={{ fontSize: 24, marginLeft: 'calc(2em + 4px)' }}
+          />
+          <Container
+            parentId={asNodeId('origin')}
+            viewport={{ w: 400, h: 100 }}
+            view={{ x: 0, y: 0, scale: 2 }}
+            style={{ transform: 'rotate(10deg)', transformOrigin: 'var(--pivot)' }}
+          />
+          <Container
+            parentId={asNodeId('no-transform')}
+            viewport={{ w: 400, h: 100 }}
+            view={{ x: 0, y: 0, scale: 2 }}
+            style={{ transform: 'var(--panel-transform, none)' }}
+          />
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+export const OverflowCascade: Story = () => {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [store] = useState(() => {
+    const next = new Store();
+    const id = asNodeId('cascade-desktop');
+    next.registerNode(
+      createNode({ kind: 'zone', id, container: { strategyId: 'desktop', config: {} } }),
+    );
+    next.registerNode(
+      createNode({
+        kind: 'window',
+        id: asNodeId('cascade-window'),
+        parentId: id,
+        placement: { x: -80, y: 0 },
+        hints: { preferredSize: { w: 50, h: 50 } },
+      }),
+    );
+    next.showNode(asNodeId('cascade-window'));
+    return next;
+  });
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+        <style>{`
+          * { margin: 0; }
+          .cascade-flush .cascade-desktop { margin-left: 0; }
+          .cascade-desktop { transition: opacity 20s linear; }
+        `}</style>
+        <div ref={scroller} data-testid="cascade-scroller" style={{ width: 200, overflow: 'auto' }}>
+          <Container
+            parentId={asNodeId('cascade-desktop')}
+            viewport={{ w: 200, h: 100 }}
+            chrome={{}}
+            scrollRef={scroller}
+            className="cascade-desktop"
+          />
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};

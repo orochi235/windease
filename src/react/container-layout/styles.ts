@@ -10,7 +10,7 @@ export function viewStyle(view: View): CSSProperties | undefined {
   return transform ? { transform, transformOrigin: '0 0' } : undefined;
 }
 
-const NO_TRANSFORM = /^(none|inherit|initial|unset|revert|revert-layer)$/;
+const NO_TRANSFORM = /^(none|inherit|initial|unset|revert|revert-layer)$/i;
 const ORIGIN_KEYWORDS: Record<string, string> = {
   left: '0%',
   top: '0%',
@@ -23,29 +23,49 @@ const ORIGIN_KEYWORDS: Record<string, string> = {
 /** The two lengths of a `transform-origin`, whose keywords can come in either order. */
 function originOffsets(origin: string): [x: string, y: string] {
   const [a = 'center', b = 'center'] = components(origin);
-  const swapped = /^(top|bottom)$/.test(a) || /^(left|right)$/.test(b);
+  const swapped = /^(top|bottom)$/i.test(a) || /^(left|right)$/i.test(b);
   const [x, y] = swapped ? [b, a] : [a, b];
-  return [ORIGIN_KEYWORDS[x] ?? x, ORIGIN_KEYWORDS[y] ?? y];
+  return [ORIGIN_KEYWORDS[x.toLowerCase()] ?? x, ORIGIN_KEYWORDS[y.toLowerCase()] ?? y];
+}
+
+export interface ComposedStyle {
+  origin: string | undefined;
+  individual: boolean;
+}
+
+export function transformValue(value: unknown): string | undefined {
+  return value === undefined || value === '' || NO_TRANSFORM.test(String(value))
+    ? undefined
+    : String(value);
 }
 
 /**
  * `style` on a box shown at `view`. An authored transform applies around the view's, about
  * its own origin, as it would to a box holding the viewed one.
  */
-export function viewedStyle(view: View, style: CSSProperties | undefined): CSSProperties {
+export function viewedStyle(
+  view: View,
+  style: CSSProperties | undefined,
+  computed?: ComposedStyle | null,
+): CSSProperties {
   const shown = viewStyle(view);
-  if (!shown) return style ?? {};
-  const given = (value: unknown) =>
-    value === undefined || NO_TRANSFORM.test(String(value)) ? undefined : String(value);
-  const transform = given(style?.transform);
-  if (!transform && !given(style?.rotate) && !given(style?.scale)) return { ...style, ...shown };
-  const transformOrigin = given(style?.transformOrigin) ?? '50% 50%';
+  if (!shown || computed === null) return style ?? {};
+  const transform = transformValue(style?.transform);
+  if (
+    !transform &&
+    !computed?.individual &&
+    !transformValue(style?.rotate) &&
+    !transformValue(style?.scale)
+  )
+    return { ...style, ...shown };
+  const transformOrigin =
+    transformValue(computed?.origin) ?? transformValue(style?.transformOrigin) ?? '50% 50%';
   const [x, y] = originOffsets(transformOrigin);
   return {
     ...style,
     // The view is about the top left corner, wherever the shared origin is.
     transform: `${transform ? `${transform} ` : ''}translate(calc(-1 * ${x}), calc(-1 * ${y})) ${shown.transform} translate(${x}, ${y})`,
-    transformOrigin,
+    ...(computed ? {} : { transformOrigin }),
   };
 }
 
@@ -129,7 +149,7 @@ export function authoredStyle(style: CSSProperties | undefined): CSSProperties |
   return style;
 }
 
-const FRAME_ITEM_STYLES = new Set([
+export const FRAME_ITEM_STYLES = new Set([
   'margin',
   'marginTop',
   'marginRight',
@@ -196,7 +216,7 @@ const FRAME_ITEM_STYLES = new Set([
 ]);
 
 /** What `position` resolves to when it leaves the box where the flow puts it. */
-const UNPOSITIONED = /^(static|initial|unset|revert|revert-layer)$/;
+const UNPOSITIONED = /^(static|initial|unset|revert|revert-layer)$/i;
 
 /**
  * Divide authored CSS between the frame in the parent layout and its content box. How the

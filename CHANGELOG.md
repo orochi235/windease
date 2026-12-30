@@ -29,6 +29,41 @@ section below.
 - Let arrow navigation target a measured container while its descendants await a redraw.
 
 - Honor newly opened panes when a strategy or navigation policy selects them before the next draw.
+- Resize rotated workspace roots by the CSS dimension that drives the seam.
+
+- Preserve stylesheet rotation and scaling pivots when applying a container view.
+
+- Use marked overlay panes for keyboard navigation and split previews.
+
+- Update workspace seam limits when a child’s measured content size changes.
+
+- Follow scroll refs mounted or replaced by a sibling without rendering the container.
+
+- Keep workspace seams aligned with sticky roots as the page scrolls.
+
+- Release a workspace root’s slot when its node is unregistered.
+
+- Resolve fitted frame lengths in em against their container’s font size.
+
+- Let stylesheet margins override generated overflow margins without interrupting unrelated transitions.
+
+- Resolve CSS variables in the container’s own scope before fitting or composing its view.
+
+- Keep workspace resize transitions suppressed until every root written by the drag publishes.
+
+- Keep a custom resize drag bound to the seam participants it started with.
+
+- Give segmented dividers a tab stop on an exposed segment when possible.
+
+- Hide a fitted container’s frame when a stylesheet hides its box.
+
+- Acknowledge workspace resize dispatches after the enclosing transaction commits.
+
+- Compose container views with mixed-case CSS transform keywords.
+
+- Track Enter and Space independently when both keys are held on a control.
+
+- Ignore held activation keys when focus moves to a reveal button.
 
 - Land a tab on the shown page when stacking it onto a tab in the same paged container.
 

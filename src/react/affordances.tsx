@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { noteDragWrite } from '../drag-log.js';
 import {
   type Affordance,
   accessibleName,
@@ -41,6 +42,7 @@ import {
   clickAction,
   containerBinding,
   isBound,
+  matchesParticipants,
   type PressBinding,
   sameBinding,
 } from './press-binding.js';
@@ -210,11 +212,16 @@ function CustomAffordance({
   reveal,
   onArm,
   onActive,
+  store,
   ...args
-}: AffordanceRenderArgs & { render: AffordanceRenderer }) {
+}: Omit<AffordanceRenderArgs, 'onActive'> & {
+  render: AffordanceRenderer;
+  store: Store;
+  onActive: (active: boolean, finalResize?: boolean, writes?: ReadonlySet<NodeId>) => void;
+}) {
   const [binding, setBinding] = useState(() => ({ live: false, retired: false }));
   const latest = useRef({ dispatch, reveal, onArm, onActive });
-  const active = useRef(false);
+  const active = useRef<Set<NodeId> | null>(null);
   const armed = useRef<NodeId | null>(null);
   useInsertionEffect(() => {
     latest.current = { dispatch, reveal, onArm, onActive };
@@ -231,7 +238,7 @@ function CustomAffordance({
       binding.live = false;
       binding.retired = true;
       if (active.current) {
-        active.current = false;
+        active.current = null;
         latest.current.onActive(false);
       }
       if (armed.current !== null) {
@@ -243,7 +250,14 @@ function CustomAffordance({
   return render({
     ...args,
     dispatch: (...event) => {
-      if (binding.live) return latest.current.dispatch(...event);
+      if (!binding.live) return;
+      const writes = active.current;
+      if (!writes || event[0].kind !== 'drag') return latest.current.dispatch(...event);
+      const callerWrites = event[1];
+      event[1] ??= writes;
+      const result = latest.current.dispatch(...event);
+      if (callerWrites) for (const id of callerWrites) noteDragWrite(store, writes, id);
+      return result;
     },
     ...(reveal
       ? {
@@ -259,8 +273,9 @@ function CustomAffordance({
     },
     onActive: (on, finalResize) => {
       if (!binding.live) return;
-      active.current = on;
-      latest.current.onActive(on, finalResize);
+      const writes = active.current;
+      active.current = on ? (writes ?? new Set()) : null;
+      latest.current.onActive(on, finalResize, writes ?? undefined);
     },
   });
 }
@@ -337,6 +352,7 @@ export function AffordanceLayer({
     affordance: Affordance,
     active: boolean,
     finalResize?: boolean,
+    writes?: ReadonlySet<NodeId>,
   ) => {
     const handles = activeIds.current;
     if (active) {
@@ -348,7 +364,8 @@ export function AffordanceLayer({
       onActiveChange(last, finalResize);
       return;
     }
-    const affected = new Set((affordance.affects ?? []) as readonly NodeId[]);
+    const affected = new Set(writes);
+    for (const id of affordance.affects ?? []) affected.add(id as NodeId);
     if (affordance.childId !== undefined) affected.add(affordance.childId as NodeId);
     if (parentId !== undefined) affected.add(parentId);
     onActiveChange(last, finalResize, [...affected]);
@@ -467,12 +484,23 @@ export function AffordanceLayer({
     return covers.map(({ rect }) => rect);
   };
   /** Each handle where it is drawn, and what is left of it past the frozen panes. */
-  const drawn = ordered.map((aff) => {
+  const keyboardGroups = new Map<string, { index: number; exposed: boolean }>();
+  const drawn = ordered.map((aff, index) => {
     const across = seamAxis(aff);
     const rect = shownAt(aff.rect, aff.sticky);
     const bands = across ? frozenOver(aff, across) : [];
     const shown = across ? clipUnderBands(rect, across, bands, aff.sticky, visible) : rect;
-    return { across, rect, bands, shown, depth: affordancePaintDepth(aff) };
+    const id = unscopedAffordanceId(aff.id);
+    const group =
+      aff.keyboardGroup === undefined
+        ? undefined
+        : aff.id.slice(0, aff.id.length - id.length) + aff.keyboardGroup;
+    if (tabStop && group !== undefined) {
+      const holder = keyboardGroups.get(group);
+      const exposed = shown.w > 0 && shown.h > 0;
+      if (!holder || (!holder.exposed && exposed)) keyboardGroups.set(group, { index, exposed });
+    }
+    return { across, rect, bands, shown, depth: affordancePaintDepth(aff), id, group };
   });
   // The seams and reveals that can hide a reveal, by what of them is still drawn.
   const seams: { x: Cover[]; y: Cover[] } = { x: [], y: [] };
@@ -482,11 +510,10 @@ export function AffordanceLayer({
     if (!across || aff.reveal || !aff.kind.startsWith('resize-')) continue;
     if (shown.w > 0 && shown.h > 0) seams[across].push({ rect: shown, depth });
   }
-  const keyboardGroups = new Set<string>();
   return (
     <>
       {ordered.map((placed, index) => {
-        const { across, rect, bands, shown, depth } = drawn[index]!;
+        const { across, rect, bands, shown, depth, id, group } = drawn[index]!;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
         const binding = bindings.get(placed)!;
@@ -533,6 +560,14 @@ export function AffordanceLayer({
               log,
             );
           }
+          if (renderMode === 'custom' && event.kind === 'drag' && event.affordanceId === aff.id) {
+            const permits = rest[2];
+            rest[2] = (live) =>
+              live !== undefined &&
+              live.kind === binding.kind &&
+              matchesParticipants(store.truth, live, binding.panes) &&
+              (permits?.(live) ?? true);
+          }
           if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {
             return dispatch(event, ...rest);
           }
@@ -566,13 +601,8 @@ export function AffordanceLayer({
               covers.reduce((r, band) => clipFrozenHit(r, shown, across, band), hit);
           }
         }
-        const id = unscopedAffordanceId(aff.id);
-        const group =
-          aff.keyboardGroup === undefined
-            ? undefined
-            : aff.id.slice(0, aff.id.length - id.length) + aff.keyboardGroup;
-        const canTab = tabStop && (group === undefined || !keyboardGroups.has(group));
-        if (group !== undefined) keyboardGroups.add(group);
+        const canTab =
+          tabStop && (group === undefined || keyboardGroups.get(group)?.index === index);
         if (id.startsWith(DESKTOP_RESIZE_PREFIX)) {
           const rest = id.slice(DESKTOP_RESIZE_PREFIX.length);
           const colon = rest.indexOf(':');
@@ -605,6 +635,7 @@ export function AffordanceLayer({
           <CustomAffordance
             key={key}
             render={render}
+            store={store}
             affordance={aff}
             dispatch={dispatchAtTrack}
             tabStop={canTab}
@@ -618,7 +649,9 @@ export function AffordanceLayer({
                 : undefined
             }
             onArm={onBuryArmChange}
-            onActive={(active, finalResize) => reportActive(key, aff, active, finalResize)}
+            onActive={(active, finalResize, writes) =>
+              reportActive(key, aff, active, finalResize, writes)
+            }
           />
         ) : aff.kind === 'click' ? (
           <ClickAffordance
@@ -657,7 +690,9 @@ export function AffordanceLayer({
             keyStep={keyStep}
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active, finalResize) => reportActive(key, aff, active, finalResize)}
+            onActiveChange={(active, finalResize, writes) =>
+              reportActive(key, aff, active, finalResize, writes)
+            }
             onBuryArmChange={onBuryArmChange}
             canBury={permitsBury}
             canCommitBury={permitsBuryCommit}
@@ -674,7 +709,7 @@ export function AffordanceLayer({
 
 /** One press of Enter or Space. The browser clicks for it, and again for each repeat of a held Enter. */
 interface KeyPress {
-  key: string;
+  released?: boolean;
   /** Whether it has clicked, never began here, or its control has changed. It clicks
    *  no more until its keyup. */
   spent: boolean;
@@ -692,24 +727,27 @@ interface ClickAffordanceProps {
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
 function ClickAffordance({ affordance, binding, dispatch, tabStop, label }: ClickAffordanceProps) {
   const pressed = useRef(false);
-  // Null while no key is held, which is how assistive technology clicks.
-  const keyed = useRef<KeyPress | null>(null);
+  const keyed = useRef<Partial<Record<'Enter' | ' ', KeyPress>>>({});
   const rendered = useRef(binding);
   useLayoutEffect(() => {
     const before = rendered.current;
     rendered.current = binding;
     if (sameBinding(before, binding)) return;
     pressed.current = false;
-    if (keyed.current) keyed.current.spent = true;
+    const { Enter, ' ': space } = keyed.current;
+    if (Enter) Enter.spent = true;
+    if (space) space.spent = true;
   }, [binding]);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
     const pointed = pressed.current;
     pressed.current = false;
     if (event.detail > 0) {
       if (!pointed) return;
-    } else if (keyed.current) {
-      if (keyed.current.spent) return;
-      keyed.current.spent = true;
+    } else {
+      const { Enter, ' ': space } = keyed.current;
+      const keyPress = space?.released ? space : (Enter ?? space);
+      if (keyPress?.spent) return;
+      if (keyPress) keyPress.spent = true;
     }
     dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
   };
@@ -745,21 +783,24 @@ function ClickAffordance({ affordance, binding, dispatch, tabStop, label }: Clic
         const { key, repeat } = event;
         if (key !== 'Enter' && key !== ' ') return;
         // A repeat with no press here is of a key that went down on another control.
-        if (repeat) keyed.current ??= { key, spent: true };
-        else keyed.current = { key, spent: false };
+        if (repeat) keyed.current[key] ??= { spent: true };
+        else keyed.current[key] = { spent: false };
       }}
       onKeyUp={(event) => {
-        const press = keyed.current;
-        if (press?.key !== event.key) return;
-        // A browser clicks for Space just after this event, still under the held press.
-        if (event.key === 'Enter') keyed.current = null;
-        else
+        if (event.key === 'Enter') {
+          delete keyed.current.Enter;
+        } else if (event.key === ' ') {
+          // The browser clicks for Space just after keyup.
+          const press = keyed.current[' '];
+          if (!press) return;
+          press.released = true;
           setTimeout(() => {
-            if (keyed.current === press) keyed.current = null;
+            if (keyed.current[' '] === press) delete keyed.current[' '];
           });
+        }
       }}
       onBlur={() => {
-        keyed.current = null;
+        keyed.current = {};
       }}
       onClick={press}
       draggable={false}

@@ -18,6 +18,7 @@ import { declaresNoStrategy } from '../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
 import { AffordanceLayer } from '../affordances.js';
 import { registerContainerControls } from '../container-controls.js';
+import { useScopedStyles } from '../container-layout/scoped-styles.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
 import { splitPreviewPane, splitPreviewStyle, useDropPreview } from '../dnd/useDropPreview.js';
 import { useReorderSources } from '../dnd/useReorderSources.js';
@@ -53,6 +54,7 @@ import {
   settleTransition,
   useAttachedElement,
   useDropContainerLayout,
+  useElementBinding,
   useFittedStyle,
   useOverflowExtent,
   useOverflowOrigin,
@@ -70,7 +72,14 @@ import {
   type StoreContainerProps,
 } from './props.js';
 
-const NO_PLACEMENTS: ReadonlyMap<NodeId, PlacedRect> = new Map();
+const NO_MARKERS: ReadonlySet<NodeId> = new Set();
+
+function overlayMarkers(box: Element): ReadonlySet<NodeId> {
+  const ids = new Set<NodeId>();
+  for (const { id, element } of childElementsForContainer(box))
+    if (!element.hasAttribute('data-preview-source')) ids.add(id as NodeId);
+  return ids;
+}
 
 /** Keep the overlay subtree mounted when its caller supplies an inline renderer. */
 function OverlaySlot({ render, context }: { render: OverlayRenderer; context: OverlayContext }) {
@@ -102,12 +111,12 @@ export function StoreContainer({
   edgeScroll,
   pointer,
 }: StoreContainerProps) {
-  const style = authoredStyle(givenStyle);
+  const style = useMemo(() => authoredStyle(givenStyle), [givenStyle]);
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   // The one answer to whether something else scrolls this box, for what is measured and
   // for how the box is sized: a box measured as the viewport must not grow by its overflow.
-  const scroller = useAttachedElement(scrollRef);
+  const scroller = useAttachedElement(scrollRef, ref);
   const store = useStore();
   const parent = useNode(parentId);
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: unknown; raise?: string };
@@ -184,12 +193,45 @@ export function StoreContainer({
     const drawn = new Set(chromeChildren);
     return children.filter((child) => !drawn.has(child)).map(({ id }) => id);
   }, [chrome, children, chromeChildren]);
+  const markers = useRef(NO_MARKERS);
+  const syncMarkers = useRef<(() => void) | undefined>(undefined);
+  const bindMarkers = useCallback((box: Element) => {
+    const read = () => {
+      markers.current = overlayMarkers(box);
+    };
+    const Observer = box.ownerDocument.defaultView?.MutationObserver;
+    const observer = Observer && new Observer(read);
+    observer?.observe(box, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [
+        'data-node',
+        'data-preview-source',
+        'data-node-container',
+        'data-node-container-root',
+      ],
+    });
+    read();
+    syncMarkers.current = () => {
+      if (!observer || observer.takeRecords().length) read();
+    };
+    return () => {
+      observer?.disconnect();
+      syncMarkers.current = undefined;
+      markers.current = NO_MARKERS;
+    };
+  }, []);
+  useElementBinding(ref, !chrome && overlay ? bindMarkers : null);
+  useLayoutEffect(() => syncMarkers.current?.());
+  const readOverlayMarkers = useCallback(() => markers.current, []);
   const geometryOwner = usePublishGeometry(
     parentId,
     ref,
     {
       ...layout,
-      placements: chrome ? renderedPlacements : NO_PLACEMENTS,
+      placements: renderedPlacements,
+      readDrawn: chrome ? undefined : readOverlayMarkers,
       unplaced: undrawn.length > 0 ? [...layout.unplaced, ...undrawn] : layout.unplaced,
     },
     scroller,
@@ -201,20 +243,14 @@ export function StoreContainer({
       (raises ? presetPlacedPaint(base.placements, children, base.affordances) : undefined) ??
       placedPaint(base.placements, base.affordances);
     const placements = new Map<NodeId, PlacedRect>();
-    // Aimed at only where the overlay marks its panes, which is how a drop finds them.
-    const box = ref.current;
-    const marked =
-      chrome !== undefined ||
-      (box !== null &&
-        childElementsForContainer(box).some(
-          ({ element }) => !element.hasAttribute('data-preview-source'),
-        ));
-    for (const child of marked ? drawnChildren : []) {
+    const marked = chrome ? undefined : readOverlayMarkers();
+    for (const child of drawnChildren) {
+      if (marked && !marked.has(child.id)) continue;
       const rect = base.placements.get(child.id);
       if (rect) placements.set(child.id, { ...rect, z: paint?.depths.get(child.id) ?? rect.z });
     }
     return { ...base, placements };
-  }, [chrome, drawnChildren, children, raises, readBaseLayout]);
+  }, [chrome, drawnChildren, children, raises, readBaseLayout, readOverlayMarkers]);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
@@ -270,7 +306,18 @@ export function StoreContainer({
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
-  const overflowExtent = useOverflowExtent(layout, ref, effectiveFit, style);
+  const { style: scopedStyle, composedStyle } = useScopedStyles(
+    ref,
+    style,
+    effectiveFit !== undefined,
+    layout.view,
+  );
+  const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
+    layout,
+    ref,
+    effectiveFit,
+    scopedStyle,
+  );
   const leadingOverflow = !viewport && !scroller ? overflowExtent : undefined;
   const {
     settleMs: effectiveSettleMs,
@@ -281,7 +328,7 @@ export function StoreContainer({
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
   const extent = viewport || scroller ? overflowExtent : undefined;
-  const fitted = useFittedStyle(ref, effectiveFit !== undefined, style);
+  const fitted = useFittedStyle(ref, effectiveFit !== undefined, scopedStyle);
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
@@ -290,7 +337,7 @@ export function StoreContainer({
         height: viewport.h,
         ...extent,
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
-        ...viewedStyle(layout.view, fitted?.boxStyle ?? style),
+        ...viewedStyle(layout.view, fitted?.boxStyle ?? scopedStyle, composedStyle),
       }
     : {
         marginLeft: leadingOverflow?.marginLeft,
@@ -300,15 +347,15 @@ export function StoreContainer({
         height: '100%',
         ...extent,
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
-        ...viewedStyle(layout.view, style),
+        ...viewedStyle(layout.view, scopedStyle, composedStyle),
       };
-  useOverflowOrigin(scroller, extent, style);
+  useOverflowOrigin(scroller, viewport || scroller ? overflowOrigin : undefined, style);
   const framed = (box: ReactNode) => (
     <div
       ref={frameRef}
       className={effectiveFit ? 'windease-view-frame' : undefined}
       style={
-        hidden
+        hidden || fitted?.hidden
           ? { display: 'none' }
           : effectiveFit
             ? {
