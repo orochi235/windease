@@ -100,10 +100,11 @@ export function beforePromotion(
   departed: ReadonlySet<NodeId> | undefined,
   { group, survivor }: DepartureReplacement,
 ): (id: NodeId) => Node | undefined {
+  const outgoing = view.getNode(survivor.id) ?? survivor;
   const shown =
-    survivor.membership && survivor.membership.parentId !== group.id
-      ? { ...survivor, membership: { ...survivor.membership, parentId: group.id } }
-      : survivor;
+    outgoing.membership && outgoing.membership.parentId !== group.id
+      ? { ...outgoing, membership: { ...outgoing.membership, parentId: group.id } }
+      : outgoing;
   const original = group.container;
   const parent =
     original && !original.childOrder.includes(survivor.id)
