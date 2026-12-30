@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the source pane’s natural measurement during cross-container drop admission.
+
 - Refuse hover on a replacement pane registered under the dragged ID.
 
 - Refuse cross-parent drops when the store-backed order owner declines the transfer.

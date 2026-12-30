@@ -116,7 +116,7 @@ export function measuredSize(
   );
 }
 
-/** @internal `read`, still answering for each of `departing` once an operation has pruned the
+/** @internal `read`, still answering for each of `departing` once an operation removes it from the
  *  container it was measured in. Call it before the operation writes: neither a caller's reader
  *  nor the container's headless layout can find it afterwards. */
 export function holdMeasured(
@@ -130,7 +130,7 @@ export function holdMeasured(
     size: read?.(parent, id) ?? notedNaturalSizes(store, parent)?.get(id),
   }));
   return (parentId, id) =>
-    (store.truth.getNode(parentId)
+    (store.truth.getNode(id)?.membership?.parentId === parentId
       ? undefined
       : held.find((child) => child.parent === parentId && child.id === id)?.size) ??
     read?.(parentId, id);
