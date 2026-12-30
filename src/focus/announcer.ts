@@ -218,12 +218,16 @@ export function bindAnnouncer(
             );
             if (parent.id === origin.parent) {
               const before = previousArrangement(parent, changes);
+              const { projection } = before;
+              const source = origin.before.parent;
+              if (before.parent.container?.strategyId !== source.container?.strategyId)
+                projection.retired = undefined;
               const { oldOrder } = reorderedPeers(
                 store,
                 parent,
-                { order: origin.before.order, ...before.projection },
+                { order: origin.before.order, ...projection },
                 geometry,
-                before.parent,
+                source,
               );
               if (
                 oldOrder?.length === order.length &&

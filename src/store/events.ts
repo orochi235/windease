@@ -236,6 +236,7 @@ export function placementBefore(
 type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
+  parent: Node;
   order: readonly NodeId[];
   containedFocus: boolean;
   placements: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the capacity held when a pane moved away when announcing its return.
+
 - Keep moves into an unresolved branch silent when the host explicitly left that branch out.
 
 - Exclude newly admitted panes with undersized boxes from reorder announcements.

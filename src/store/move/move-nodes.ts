@@ -180,7 +180,12 @@ export function moveNodes(
         emitMoved(
           events,
           { id, fromParentId: from, toParentId, fromIndex, toIndex },
-          { order, placements: previousPlacements, containedFocus: focusPath.has(id) },
+          {
+            parent: sourceRecords.get(from)!,
+            order,
+            placements: previousPlacements,
+            containedFocus: focusPath.has(id),
+          },
         );
       } else if (fromIndex !== toIndex) {
         emitReordered(events, { parentId: toParentId, id, fromIndex, toIndex }, order, {

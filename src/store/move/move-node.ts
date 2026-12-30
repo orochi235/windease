@@ -124,7 +124,7 @@ function moveOne(
   emitMoved(
     c.store.events,
     { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
-    { order: sourceOrder, placements: new Map([[id, placement]]), containedFocus },
+    { parent: source, order: sourceOrder, placements: new Map([[id, placement]]), containedFocus },
   );
   departFrom(c, fromParentId, id, beforeDeparture);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);

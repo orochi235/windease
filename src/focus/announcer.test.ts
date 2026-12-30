@@ -1835,3 +1835,19 @@ it('leaves an undersized newly admitted pane out of a headless reorder', () => {
   store.reorderInParent(id('preview'), 0);
   expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
 });
+
+it('keeps a round trip silent after a capacity change preceding its transaction', async () => {
+  const store = row('source', ['editor', 'logs']);
+  row('target', [], store);
+  store.updateContainerConfig(id('source'), { maxItems: 1 });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.updateContainerConfig(id('source'), { maxItems: 2 });
+  store.transact(() => {
+    store.moveNode(id('editor'), id('target'));
+    store.moveNode(id('editor'), id('source'), 0);
+  });
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([]);
+});
