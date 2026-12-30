@@ -16,7 +16,7 @@ import {
   trace,
   type View,
 } from '../../index.js';
-import { bindingElement, type ElementInput } from '../../view-dom.js';
+import { bindingElement, composedParent, type ElementInput } from '../../view-dom.js';
 
 export const noBinding = () => () => {};
 
@@ -34,6 +34,43 @@ export function layoutHostInPath(path: readonly EventTarget[], parentId: NodeId)
   }
 }
 
+const attachmentObservers = new WeakMap<
+  Node,
+  { listeners: Set<() => void>; observer: MutationObserver }
+>();
+
+function watchAttachments(anchor: Element | null, update: () => void): () => void {
+  const doc = anchor?.ownerDocument ?? document;
+  const Observer = doc.defaultView?.MutationObserver;
+  if (!Observer) return noBinding();
+  const trees = new Set<Node>([doc]);
+  for (let el = anchor; el; el = composedParent(el)) {
+    const root = el.getRootNode();
+    if ('host' in root) trees.add(root);
+  }
+  for (const tree of trees) {
+    let entry = attachmentObservers.get(tree);
+    if (!entry) {
+      const listeners = new Set<() => void>();
+      const observer = new Observer(() => {
+        for (const listener of [...listeners]) listener();
+      });
+      observer.observe(tree, { childList: true, subtree: true });
+      entry = { listeners, observer };
+      attachmentObservers.set(tree, entry);
+    }
+    entry.listeners.add(update);
+  }
+  return () => {
+    for (const tree of trees) {
+      const entry = attachmentObservers.get(tree);
+      if (!entry || !entry.listeners.delete(update) || entry.listeners.size) continue;
+      entry.observer.disconnect();
+      attachmentObservers.delete(tree);
+    }
+  };
+}
+
 /**
  * Keep `bind` attached to whatever element `ref` holds after each commit. An
  * effect keyed on the ref object would never see the element behind it
@@ -47,6 +84,7 @@ export function layoutHostInPath(path: readonly EventTarget[], parentId: NodeId)
 export function useElementBinding(
   ref: ElementInput,
   bind: ((el: Element) => () => void) | null,
+  anchor?: RefObject<Element | null>,
 ): void {
   const bound = useRef<{
     el: Element;
@@ -54,11 +92,23 @@ export function useElementBinding(
     off: () => void;
   } | null>(null);
   const latest = useRef(ref);
+  const stopWatching = useRef<(() => void) | undefined>(undefined);
   const rebind = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     latest.current = ref;
+    stopWatching.current?.();
+    stopWatching.current = undefined;
     const update = () => {
       const el = bind ? bindingElement(latest.current) : null;
+      const input = latest.current;
+      const watch =
+        bind && input && 'current' in input && (!el || typeof ResizeObserver === 'undefined');
+      if (watch) {
+        stopWatching.current ??= watchAttachments(anchor?.current ?? el, update);
+      } else {
+        stopWatching.current?.();
+        stopWatching.current = undefined;
+      }
       const cur = bound.current;
       if (cur && cur.el === el && cur.bind === bind) return;
       cur?.off();
@@ -92,6 +142,8 @@ export function useElementBinding(
   useLayoutEffect(
     () => () => {
       rebind.current = null;
+      stopWatching.current?.();
+      stopWatching.current = undefined;
       bound.current?.off();
       bound.current = null;
     },
@@ -104,7 +156,10 @@ export function useElementBinding(
  * attached. Renders again when what is attached is no longer what the render read, so
  * everything a render derives from the element switches together.
  */
-export function useAttachedElement(input: ElementInput | undefined): Element | null {
+export function useAttachedElement(
+  input: ElementInput | undefined,
+  anchor: RefObject<Element | null>,
+): Element | null {
   const el = bindingElement(input);
   const latest = useRef({ input, el });
   const [, refresh] = useReducer((count: number) => count + 1, 0);
@@ -118,7 +173,7 @@ export function useAttachedElement(input: ElementInput | undefined): Element | n
     check();
     return check;
   }, []);
-  useElementBinding(input ?? null, watch);
+  useElementBinding(input ?? null, watch, anchor);
   return el;
 }
 

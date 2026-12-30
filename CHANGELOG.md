@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Follow scroll refs mounted or replaced by a sibling without rendering the container.
+
 - Keep workspace seams aligned with sticky roots as the page scrolls.
 
 - Release a workspace root’s slot when its node is unregistered.

@@ -73,7 +73,7 @@ export function ZoneShell(props: ZoneShellProps) {
         registry?.has(props.strategyId) === true));
   const ref = props.elementRef;
   const frameRef = useRef<HTMLDivElement | null>(null);
-  const scroller = useAttachedElement(props.scrollRef);
+  const scroller = useAttachedElement(props.scrollRef, ref);
   const viewportTarget = scroller ?? ref;
   const measuresOwnBox = viewportTarget === ref && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');

@@ -66,7 +66,7 @@ export function PanelShell(props: PanelShellProps) {
       (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true));
   const ref = props.elementRef;
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
-  const scroller = useAttachedElement(props.scrollRef);
+  const scroller = useAttachedElement(props.scrollRef, ref);
   const viewportTarget = scroller ?? ref;
   const measuresOwnBox = viewportTarget === ref;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');

@@ -108,7 +108,7 @@ export function StoreContainer({
   const frameRef = useRef<HTMLDivElement | null>(null);
   // The one answer to whether something else scrolls this box, for what is measured and
   // for how the box is sized: a box measured as the viewport must not grow by its overflow.
-  const scroller = useAttachedElement(scrollRef);
+  const scroller = useAttachedElement(scrollRef, ref);
   const store = useStore();
   const parent = useNode(parentId);
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: unknown; raise?: string };
