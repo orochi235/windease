@@ -345,11 +345,27 @@ export class Gesture<T> {
       this.finishRelease(generation, how, 'the enclosing transaction rolled back');
     };
     let waits = false;
+    let callingSettle = true;
+    let deliveryError: unknown;
     try {
-      waits = settle((stood) => finish(stood ? 'commit' : 'cancel'));
+      waits = settle((stood) => {
+        const how = stood ? 'commit' : 'cancel';
+        if (!callingSettle) {
+          finish(how);
+          return;
+        }
+        try {
+          finish(how);
+        } catch (error) {
+          deliveryError = error;
+        }
+      });
     } catch (error) {
       trace('dnd', `${name}: settle threw`, error);
+    } finally {
+      callingSettle = false;
     }
+    if (deliveryError) throw deliveryError;
     if (waits) trace('dnd', `${name}: commit waits on an open transaction`);
     else finish('commit');
   }

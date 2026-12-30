@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
+import { changeStands } from './errors.js';
 import { Gesture, type GestureOptions } from './gesture.js';
 import { HistoryController } from './history.js';
 import { asNodeId } from './node.js';
@@ -32,9 +33,17 @@ it.each([false, true])('refuses offers once a commit is admitted (interruptible 
   expect(onArm.mock.calls).toEqual([['A'], [null]]);
 });
 
-it.each(['begin', 'cancel', 'release'] as const)('bounds subscriber restart loops from %s', (start) => {
+it.each(['begin', 'cancel', 'release', 'settled release'] as const)('bounds subscriber restart loops from %s', (start) => {
   const onEnd = vi.fn();
-  const { g } = make({ onEnd });
+  const { g } = make({
+    onEnd,
+    ...(start === 'settled release' && {
+      settle: (done) => {
+        done(true);
+        return true;
+      },
+    }),
+  });
   if (start !== 'begin') {
     g.begin();
     g.offer('A');
@@ -47,10 +56,17 @@ it.each(['begin', 'cancel', 'release'] as const)('bounds subscriber restart loop
   });
   const run = start === 'begin' ? () => g.begin()
     : start === 'cancel' ? () => g.cancel('start loop') : () => g.release();
-  expect(run).toThrow(expect.objectContaining({ code: 'event-loop' }));
+  let thrown: unknown;
+  try {
+    run();
+  } catch (error) {
+    thrown = error;
+  }
+  expect(thrown).toMatchObject({ code: 'event-loop' });
+  expect(changeStands(thrown)).toBe(start === 'release' || start === 'settled release');
   expect(count.mock.calls.length).toBeLessThanOrEqual(32);
   expect(g.state().active).toBe(false);
-  if (start === 'release')
+  if (start === 'release' || start === 'settled release')
     expect(onEnd.mock.calls.filter(([how]) => how === 'commit')).toEqual([['commit']]);
   stop();
   expect(g.begin()).toBe(true);
