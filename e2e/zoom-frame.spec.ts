@@ -192,19 +192,26 @@ test('preset chrome matches across the zoom shadow boundary', async ({ page }) =
   await expect.poll(() => chrome('shadow')).toEqual(ordinary);
 });
 
-test('a zoomed inline container keeps its neighbor beside the drawn edge', async ({ page }) => {
-  await openStory(page, 'zoom-frame--in-scrollers');
-  const before = await read(page, 'inline');
-  expect(before.next.top).toBe(before.drawn.top);
-  expect(before.next.left).toBe(before.drawn.right);
-  await zoomTo(page, 0.5);
-  await expect(async () => {
-    const after = await read(page, 'inline');
-    expect(after.css).toEqual(before.css);
-    expect(after.drawn.top).toBe(before.drawn.top);
-    expect(after.next.top).toBe(after.drawn.top);
-    expect(after.next.left).toBe(after.drawn.right);
-  }).toPass({ timeout: 3000 });
-  await zoomTo(page, 1);
-  await expect.poll(() => read(page, 'inline')).toEqual(before);
-});
+for (const [mode, args] of [
+  ['', ''],
+  [' in CSS flow', '&arg-flow=true'],
+] as const) {
+  test(`a zoomed inline container${mode} keeps its neighbor beside the drawn edge`, async ({
+    page,
+  }) => {
+    await openStory(page, `zoom-frame--in-scrollers${args}`);
+    const before = await read(page, 'inline');
+    expect(before.next.top).toBe(before.drawn.top);
+    expect(before.next.left).toBe(before.drawn.right);
+    await zoomTo(page, 0.5);
+    await expect(async () => {
+      const after = await read(page, 'inline');
+      expect(after.css).toEqual(before.css);
+      expect(after.drawn.top).toBe(before.drawn.top);
+      expect(after.next.top).toBe(after.drawn.top);
+      expect(after.next.left).toBe(after.drawn.right);
+    }).toPass({ timeout: 3000 });
+    await zoomTo(page, 1);
+    await expect.poll(() => read(page, 'inline')).toEqual(before);
+  });
+}
