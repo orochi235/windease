@@ -149,6 +149,7 @@ export class Machine<S extends string, E extends string = string> {
   private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
   private reservations: Reservations | undefined;
+  private deliveringOwner: MachineOwner | undefined;
   private readonly entries: Transition<S, E>[] = [];
   private entering: Transition<S, E> | undefined;
   /** Keep only the identity, so completed deliveries can release their subscriber snapshots. */
@@ -243,7 +244,13 @@ export class Machine<S extends string, E extends string = string> {
       ready: false,
       run: (responses) => {
         transition.responses = Math.max(transition.responses, responses ?? 0);
-        this.deliver(transition, () => this.runEntry(transition));
+        const previousOwner = this.deliveringOwner;
+        this.deliveringOwner = owner;
+        try {
+          this.deliver(transition, () => this.runEntry(transition));
+        } finally {
+          this.deliveringOwner = previousOwner;
+        }
       },
     };
     this.reservations ??= { owner, queue: [], at: 0 };
@@ -410,7 +417,8 @@ export class Machine<S extends string, E extends string = string> {
 
   [ASSERT_OWNER](owner: MachineOwner, id: NodeId): void {
     const binding = this.ownership;
-    if (this.reservations && this.reservations.owner !== owner)
+    const deliveryOwner = this.reservations?.owner ?? this.deliveringOwner;
+    if (deliveryOwner && deliveryOwner !== owner)
       throw new InvariantViolationError(
         'machine-already-owned',
         'The node machine still has transitions to deliver in another store',

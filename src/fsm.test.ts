@@ -506,19 +506,25 @@ describe('machine deliveries', () => {
     first.focusNode(pane.id);
     const focus = pane.focus!;
     const heard: string[] = [];
-    focus.subscribe((next) => heard.push(next));
     const next = { ...createNode({ id: asNodeId('next') }), focus };
-    let refused: unknown;
-    first.events.on('node.transitioned', ({ id, machine, to }) => {
-      if (id !== pane.id || machine !== 'focus' || to !== 'blurred') return;
+    const refused: unknown[] = [];
+    const registerElsewhere = () => {
       try {
         second.registerNode(next);
       } catch (error) {
-        refused = error;
+        refused.push(error);
       }
+    };
+    focus.subscribe((state) => {
+      heard.push(state);
+      registerElsewhere();
+    });
+    first.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id !== pane.id || machine !== 'focus' || to !== 'blurred') return;
+      registerElsewhere();
     });
     first.unregisterNode(pane.id);
-    expect(refused).toMatchObject({ code: 'machine-already-owned' });
+    expect(refused).toMatchObject([{ code: 'machine-already-owned' }, { code: 'machine-already-owned' }]);
     expect(heard).toEqual(['blurred']);
     second.registerNode(next);
     expect(second.truth.getNode(next.id)?.focus).toBe(focus);
