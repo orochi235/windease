@@ -878,6 +878,7 @@ describe('Store.split — flatten mode', () => {
       }),
     );
 
+    store.patchPlacement(asNodeId('p1'), { size: { w: 120 } });
     store.split(asNodeId('p1'), {
       direction: 'x',
       groupId: asNodeId('unused'),
@@ -885,6 +886,7 @@ describe('Store.split — flatten mode', () => {
     });
 
     expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual(['p1', 'p2', 'b']);
+    expect(store.getNode(asNodeId('p1'))?.membership?.placement.size).toEqual({ w: 120 });
     expect(store.getNode(asNodeId('unused'))).toBeUndefined();
   });
 
