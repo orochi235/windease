@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep moves into an unresolved branch silent when the host explicitly left that branch out.
+
 - Exclude newly admitted panes with undersized boxes from reorder announcements.
 
 - Preserve explicit exclusions in position announcements when another pane’s visibility is unknown.

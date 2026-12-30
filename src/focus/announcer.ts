@@ -1,6 +1,6 @@
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
-import { ENTERABLE, withGeometry } from '../showing.js';
+import { ENTERABLE, firstRefused } from '../showing.js';
 import { watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
   departedNameOf,
@@ -24,7 +24,7 @@ import {
   undrawnGeometry,
 } from './revealed.js';
 import { retiredLayout } from './strategy-visibility.js';
-import { isShownInAncestors, isWithin } from './successor.js';
+import { isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
 const DEPARTURE: Record<'destroyed' | 'hidden', string> = {
@@ -45,16 +45,12 @@ function shownBranch(
   undrawn: UndrawnChanges,
 ): boolean {
   const navigation = { drag: geometry?.activeDrag?.() };
-  if (!isShownInAncestors(store.truth, id, { navigation })) return false;
-  if (!geometry) return true;
-  const query = {
+  const query = geometry && {
     view: store.truth,
     geometry: undrawnGeometry(store, geometry, undrawn),
     drag: navigation.drag,
   };
-  return store.truth
-    .getAncestors(id)
-    .every((node) => ENTERABLE[withGeometry(query, node.id, 'open')]);
+  return firstRefused(store.truth, id, ENTERABLE, { navigation }, query) === null;
 }
 
 function describePosition(order: readonly NodeId[], id: NodeId): string {
