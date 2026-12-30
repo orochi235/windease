@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.stories.board-cards` (9 files, 1091 li
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.37, or 40 occasions have run.
-Stopped: the next defect would cost about $0.39, over the limit of $0.37 (4× the $0.09 going rate). The next defect should cost about $0.39. `skulkr scour report react.stories.board-cards` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: the next pass is expected to find fewer than 1 new defect (0.86). The next defect should cost about $0.27. `skulkr ledger report react.stories.board-cards` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -44,13 +44,16 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  27 | codex  |        4 |   1 |       44 |  29 |   7 |      101.8 |   57.8 |    38.5% | $0.26 |    $0.17 |     1.2 |
 |  28 | codex  |        4 |   0 |       44 |  26 |  10 |       76.6 |   32.6 |    32.4% | $0.29 |    $0.17 |     1.3 |
 |  29 | codex  |        3 |   1 |       45 |  27 |   8 |       89.0 |   44.0 |    32.2% | $0.29 |    $0.18 |     1.5 |
-|  30 | codex  |        2 |   2 |       47 |  29 |   8 |       97.8 |   50.8 |    33.9% | $0.24 |    $0.17 |     1.0 |
-|  31 | codex  |        1 |   1 |       48 |  30 |   8 |      102.4 |   54.4 |    34.7% | $0.25 |    $0.18 |     1.0 |
-|  32 | codex  |        3 |   1 |       49 |  29 |  10 |       89.7 |   40.7 |    32.2% | $0.24 |    $0.18 |     1.1 |
-|  33 | codex  |        1 |   0 |       49 |  29 |   9 |       94.3 |   45.3 |    32.0% | $0.24 |    $0.18 |     2.4 |
-|  34 | codex  |        1 |   0 |       49 |  29 |   9 |       94.3 |   45.3 |    31.6% | $0.27 |    $0.19 |     1.5 |
-|  35 | codex  |        1 |   0 |       49 |  29 |   8 |      100.1 |   51.1 |    31.4% | $0.25 |    $0.19 |     0.9 |
-|  36 | codex  |        2 |   0 |       49 |  29 |   8 |      100.1 |   51.1 |    30.7% | $0.27 |    $0.20 |     1.8 |
+|  30 | codex  |        2 |   2 |       46 |  28 |   8 |       93.4 |   47.4 |    33.1% | $0.24 |    $0.18 |     1.0 |
+|  31 | codex  |        1 |   1 |       47 |  29 |   8 |       97.9 |   50.9 |    33.9% | $0.25 |    $0.18 |     1.0 |
+|  32 | codex  |        3 |   1 |       48 |  29 |   9 |       93.3 |   45.3 |    33.1% | $0.24 |    $0.18 |     1.1 |
+|  33 | codex  |        1 |   0 |       48 |  29 |   9 |       93.3 |   45.3 |    33.1% | $0.24 |    $0.19 |     2.4 |
+|  34 | codex  |        1 |   0 |       48 |  29 |   9 |       93.3 |   45.3 |    33.1% | $0.27 |    $0.19 |     1.5 |
+|  35 | codex  |        1 |   0 |       48 |  29 |   8 |       99.1 |   51.1 |    32.8% | $0.25 |    $0.20 |     0.9 |
+|  36 | codex  |        2 |   0 |       48 |  29 |   8 |       99.1 |   51.1 |    32.4% | $0.27 |    $0.20 |     1.8 |
+|  37 | codex  |        2 |   1 |       49 |  30 |   8 |      103.7 |   54.7 |    33.2% | $0.26 |    $0.20 |     1.1 |
+|  38 | codex  |        1 |   0 |       49 |  29 |   9 |       94.5 |   45.5 |    31.7% | $0.29 |    $0.21 |     1.7 |
+|  39 | codex  |        0 |   0 |       49 |  29 |   9 |       94.5 |   45.5 |    31.7% | $0.16 |    $0.21 |     1.1 |
 
 ## Estimates
 
@@ -59,8 +62,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |        4 |        4.9 |    0.9 |    13.6% |       – |
-| all sources | Chao2     |        39 |       52 |       36.0 |   48.7 |    29.8% |       – |
+| codex       | Chao2     |         3 |        1 |        1.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        42 |       52 |       39.0 |   43.9 |    30.8% |       – |
 
 ## Defects
 
@@ -122,7 +125,8 @@ Each source's column counts the occasions that found the defect.
 | D52 | Hole mana is described as a payment requirement that the story never checks                                              | src/react/stories/board-cards/card.ts:62 (MANA.hole)                                            |    26 |     1 | low      |
 | D53 | When no compatible themed name is left, the slot is silently dealt as a different card kind                              | src/react/stories/board-cards/pool.ts:105 (cardPool)                                            |    27 |     2 | medium   |
 | D54 | Under the Sink one-shot spells can print a lasting prohibition on combining cards, which only a permanent could maintain | src/react/stories/board-cards/themes/things.ts:196 (UNDER_THE_SINK)                             |    29 |     1 | low      |
-| D55 | A second theme in the same expansion can overwrite a slot's dealt kind                                                   | src/react/stories/board-cards/pool.ts:171 (cardPool)                                            |    30 |     5 | low      |
+| D55 | A second theme in the same expansion can overwrite a slot's dealt kind                                                   | src/react/stories/board-cards/pool.ts:171 (cardPool)                                            |    30 |     6 | medium   |
 | D56 | A Dad Jokes spell can print a rule about its ongoing controller, which only a permanent has                              | src/react/stories/board-cards/themes/people.ts:89 (DAD_JOKES)                                   |    30 |     4 | low      |
 | D57 | The Combo Number Two expansion symbol draws its blue half over the red half                                              | src/react/stories/board-cards/expansions.ts:77 (EXPANSIONS)                                     |    31 |     1 | low      |
 | D58 | The turn-rule filter excludes enchantments even though their card faces rotate                                           | src/react/stories/board-cards/card.ts:38 (rulesFor)                                             |    32 |     1 | low      |
+| D59 | The Joint Filing pile-splitting spell gives the opponent a choice of piles but never states what happens as a result     | src/react/stories/board-cards/themes/people.ts:127 (DIVORCE)                                    |    37 |     2 | low      |

@@ -515,6 +515,66 @@
    "at": "2026-12-26T06:53:55.306Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.610383,
+   "minutes": 3.6932833333333335,
+   "at": "2026-12-30T00:12:31.131Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.6081067,
+   "minutes": 3.0867666666666667,
+   "at": "2026-12-30T00:15:38.947Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.6924552999999999,
+   "minutes": 3.7325666666666666,
+   "at": "2026-12-30T00:19:24.562Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.6160705000000001,
+   "minutes": 3.3664333333333336,
+   "at": "2026-12-30T00:22:48.577Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.5279739,
+   "minutes": 2.9286,
+   "at": "2026-12-30T00:25:46.951Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -4245,11 +4305,13 @@
    "confidence": "sure",
    "firstOccasion": 41,
    "sightings": [
-    41
+    41,
+    49
    ],
    "sources": {
     "codex": [
-     41
+     41,
+     49
     ]
    }
   },
@@ -4736,12 +4798,399 @@
      45
     ]
    }
+  },
+  {
+   "id": "D184",
+   "claim": "A bound workspace reveal can focus a root from another workspace",
+   "where": "src/react/reveal-focus.ts:190 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Put two Workspaces under one FocusProvider, with a nested store Provider around the first workspace and both stores using the same root ID. When the second workspace reveals that root by keyboard, the provisional search can match the first workspace's visible wrapper and move DOM focus there. The reveal should take provisional focus in the workspace that owns the handle.",
+   "size": "function",
+   "cause": "bound provisional search omits workspace ownership",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     49,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "A keyboard reveal misses a pane that becomes focusable through image layout",
+   "where": "src/react/reveal-focus.ts:235 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Reveal a root under a FocusProvider. Its focusable child uses flow layout and initially has a zero-height wrapper because its only content is a slow image without dimensions. The bound wrapper lookup rejects the zero-height box. When the image loads within the handoff deadline, its natural height makes the wrapper eligible without a DOM mutation. The handoff ignores the image load and leaves the caret on the provisional root.",
+   "fix": [
+    "src/react/stylesheet-watch.ts"
+   ],
+   "size": "function",
+   "cause": "retries observe mutations and stylesheet loads but miss geometry-only eligibility changes",
+   "confidence": "likely",
+   "recurs": "D166",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A rotated workspace root writes seam resizing to the wrong CSS axis",
+   "where": "src/react/workspace-measure.ts:286 (measure)",
+   "severity": "medium",
+   "scenario": "Place a WorkspaceRoot with `transform: rotate(90deg)` next to another root and drag an x-axis seam. The rotated root's measured width depends on its CSS height, but the reported scale describes the current bounding width divided by CSS width. The resize writes CSS width and changes the visible height instead of the visible width.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "transformed bounding extents are treated as independent per-axis scales",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    48,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     48,
+     49,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "A non-replaced inline wrapper can falsely clip a workspace seam",
+   "where": "src/react/workspace-measure.ts:231 (measure)",
+   "severity": "low",
+   "scenario": "Wrap a WorkspaceRoot in a div styled `display: inline; overflow: hidden`, for example to let its block child participate in the surrounding flow. CSS does not establish an overflow clip on that ordinary inline box. The workspace nevertheless intersects the root's seam with the inline wrapper's measured padding box, which can hide the seam alongside a visible root.",
+   "size": "line",
+   "cause": "overflow clipping only excludes display contents",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    48
+   ],
+   "sources": {
+    "codex": [
+     46,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "Zooming breaks inline placement for an inline-block container",
+   "where": "src/react/zoomed-footprint.ts:224 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "In a block scroller, put fixed-viewport Containers with authored `display: inline-block` next to each other. Zoom one out. Its previously boxless wrapper becomes a block-level grid, breaking the inline row and moving the neighboring container to another line. The zoomed container should keep its inline placement while drawing at the smaller scale.",
+   "size": "function",
+   "cause": "footprint frame unconditionally generates a block-level box",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "A sibling style change can leave stylesheet margin detection stale",
+   "where": "src/react/stylesheet-watch.ts:249 (watchComputedStyle)",
+   "severity": "medium",
+   "scenario": "A container that generates a leading overflow margin is under a host matched by `.host:has(.sidebar[style]) .scroll-box { margin-left: 24px; }`. Toggling the sidebar's inline width adds or removes its style attribute while the scroll box stays mounted. The watcher drops the sibling attribute change, so overflow handling can keep its own inline margin over the newly matching stylesheet margin.",
+   "size": "function",
+   "cause": "inline styles outside the ancestor chain are ignored even when selectors depend on them",
+   "confidence": "sure",
+   "recurs": "D179",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47,
+     49,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "A nested workspace reveal can skip the focus handoff entirely",
+   "where": "src/react/reveal-focus.ts:237 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Put workspace B inside a focus binding for store A, with its own Store provider and no focus binding of its own. Keyboard activation shows B's hidden root, but the closest DOM focus root belongs to A. watchFocusRoot cancels the request for the store mismatch, so neither B's root nor its first focusable pane gets the handoff. A workspace without its own binding should use the workspace-local handoff.",
+   "size": "function",
+   "cause": "DOM focus-root lookup ignores store ownership",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "A zoomed-out absolute container loses its authored size transitions",
+   "where": "src/react/zoomed-footprint.ts:181 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "Use zoomedScroll on an absolutely positioned Container at scale 0.75 and change its authored width with a width transition. The footprint code installs a zero-duration width transition before checking position, then skips every footprint write because the box is absolute. The width snaps for as long as the view stays below scale 1.",
+   "size": "function",
+   "cause": "transition suppression precedes the in-flow eligibility check",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47,
+    48,
+    49,
+    50
+   ],
+   "sources": {
+    "codex": [
+     47,
+     48,
+     49,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "A calculated negative clip radius becomes a positive seam allowance",
+   "where": "src/react/workspace-clip-path.ts:63 (oval)",
+   "severity": "low",
+   "scenario": "A 100 by 100 clipping frame uses circle(calc(20% - 100px)). The CSS radius is nonnegative and the mixed-unit calculation clamps to zero when resolved against this frame. The measurement instead evaluates it to -80px, then Math.hypot turns that into an 80px radius. A workspace seam can remain visible and interactive next to a root the clip has eliminated.",
+   "size": "line",
+   "cause": "missing nonnegative range clamp on calculated CSS radii",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "A reveal misses a pane mounted into a newly attached shadow root",
+   "where": "src/react/reveal-focus.ts:155 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Keyboard-reveal a workspace root containing an already-connected custom-element host. After the provisional root takes focus, lazy custom-element registration attaches an open shadow root to that host and React portals the existing focusable pane's wrapper there. Attaching the shadow root makes no mutation in the observed document or existing shadows, and the pane was already registered in the store. The handoff never discovers the new tree and expires with focus still on the fallback.",
+   "size": "design",
+   "cause": "shadow discovery depends on a notification from a previously observed tree",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47,
+    48,
+    49
+   ],
+   "sources": {
+    "codex": [
+     47,
+     48,
+     49
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "A newly mounted explicit child can be rehomed out of its replacement Zone",
+   "where": "src/react/useNodeBinding.ts:346 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Rekey a Zone with rehome={archive}, keep one separately rendered Panel explicitly parented to that Zone, and mount a second explicitly parented Panel in the same commit. The retained Panel makes the old Zone defer teardown. The new Panel registers under the outgoing Zone because its parent comes from the parentId prop. Teardown then rehomes the new Panel to the archive. An explicit child mounted in that commit should attach to the replacement Zone with the requested ID.",
+   "size": "function",
+   "cause": "pending parent teardown checked only for context children",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "Moving the provisional reveal root outside its workspace can redirect focus",
+   "where": "src/react/reveal-focus.ts:186 (revealAndFocus)",
+   "severity": "low",
+   "scenario": "Reveal a workspace root with a delayed focusable child and no enclosing FocusBinding. While the provisional root holds the caret, the host moves that element to a different workspace without changing its data-workspace-root attribute, for example by reassigning it to a slot. When the child becomes eligible, the pending handoff can select it under the other workspace. The cached root should be revalidated against the same workspace and renderer checks used to find it.",
+   "size": "function",
+   "cause": "cached root checked only for connection and ID",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "Hover-driven visibility changes can leave keyboard reveal waiting until it expires",
+   "where": "src/react/reveal-focus.ts:235 (revealAndFocus)",
+   "severity": "low",
+   "scenario": "Keyboard-reveal a pane whose host uses visibility:hidden until the pointer leaves an overlapping toolbar via :hover. Move the pointer off the toolbar while the handoff is pending and without clicking. The pane becomes eligible without any DOM mutation, CSS transition or store publication. The watcher never retries and the pane misses focus.",
+   "fix": [
+    "src/react/stylesheet-watch.ts"
+   ],
+   "size": "function",
+   "cause": "pointer-driven CSS state has no retry event",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "A show listener can retire the reveal owner before the handoff registers its cleanup",
+   "where": "src/react/reveal-focus.ts:106 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "A lifecycle listener synchronously removes the revealing affordance layer while handling the keyboard show, leaving the shared focus binding and a store-driven renderer mounted. The layer's cleanup runs during `show()`, before `hold(cancel)` records the handoff. The retired layer can still focus a pane that mounts later. Its handoff should end when the layer leaves.",
+   "size": "function",
+   "cause": "owner cleanup is registered after the reentrant show call",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "A rekeyed rehoming Zone can expose its outgoing record to descendant layout effects",
+   "where": "src/react/useNodeBinding.ts:589 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Rekey a Zone with `rehome` while a separately rendered JSX pane is still a store child of the old Zone. The old insertion cleanup defers teardown to distinguish retained and deleted panes. The replacement's insertion effect waits for ownership, so a layout effect in the replacement's children can read the old Zone's record or its old configuration before the replacement's own layout effect drains the queue. The replacement's record should be available before descendant layout effects, as on ordinary keyed replacement.",
+   "size": "design",
+   "cause": "deferred replacement registration completes in a parent layout effect",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "A visible pane can miss the reveal handoff when a popover changes CSS eligibility",
+   "where": "src/react/reveal-focus.ts:235 (revealAndFocus)",
+   "severity": "low",
+   "scenario": "Reveal a pane whose wrapper remains hidden by CSS until a sibling popover opens, using `.help:popover-open + .pane` to show it. Open the popover programmatically before the handoff expires without moving focus. The popover state changes without a DOM mutation or a transition, and the reveal watcher does not listen for its toggle event, so the now-visible pane never gets the caret.",
+   "size": "line",
+   "cause": "popover state changes do not trigger a retry",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D200",
+   "claim": "A negative resolved xywh() width in a clip-path can create a nonempty clip",
+   "where": "src/react/workspace-clip-path.ts:143 (clipPathBounds)",
+   "severity": "low",
+   "scenario": "At a responsive width of 100px, clip-path: xywh(50px 0 calc(10% - 30px) 100%) has a width clamped to zero by CSS. The parser forwards -20px into transformedBounds, which normalizes the corner coordinates into a 20px-wide box extending left from x=50. A seam crossing that box can remain operable although the CSS shape has zero area.",
+   "size": "line",
+   "cause": "nonnegative CSS dimensions are passed to geometry without used-value clamping",
+   "confidence": "likely",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "A reveal misses a pane that becomes visible through a checkbox state change",
+   "where": "src/react/reveal-focus.ts:235 (revealAndFocus)",
+   "severity": "low",
+   "scenario": "A revealed pane mounts with visibility:hidden while a loading checkbox is unchecked. Its stylesheet uses :checked to make it visible when the host updates the checkbox's checked property and dispatches change without moving focus. This produces no attribute mutation or CSS transition. The handoff never retries and expires even though its pane became eligible.",
+   "size": "line",
+   "cause": "reveal leaves the style watcher's state event list empty",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "c33aa6680e034f13fe3f605441e3019219dc55db",
+ "reviewAt": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
  "fixMoves": [
   {
    "run": 15,
@@ -4868,6 +5317,13 @@
    "from": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
    "to": "c33aa6680e034f13fe3f605441e3019219dc55db",
    "changed": true
+  },
+  {
+   "run": 494,
+   "after": 45,
+   "from": "c33aa6680e034f13fe3f605441e3019219dc55db",
+   "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -4987,6 +5443,15 @@
    "from": "3397311e11d6506f8b47b818a435b2a6a08245bc",
    "to": "3397311e11d6506f8b47b818a435b2a6a08245bc",
    "changed": false
+  },
+  {
+   "id": "D163",
+   "run": null,
+   "verdict": "fixed",
+   "after": 45,
+   "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5026,6 +5491,12 @@
    "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
    "to": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
    "kept": 0.988
+  },
+  {
+   "after": 45,
+   "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "to": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
+   "kept": 0.977
   }
  ]
 }
