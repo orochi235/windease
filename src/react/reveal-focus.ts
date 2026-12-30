@@ -14,7 +14,6 @@ import {
   visibleFocusWrapper,
   watchFocusRoot,
 } from './focus/domFocusAdapter.js';
-import { watchStyleInputs } from './stylesheet-watch.js';
 
 /** How long a shown pane may take to mount, or its first focusable child to register,
  *  before its reveal gives up the caret. */
@@ -84,6 +83,7 @@ export function revealAndFocus(
   hold?: (cancel: () => void) => () => void,
 ): void {
   const doc = button.ownerDocument;
+  const view = doc.defaultView;
   const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
   const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
   const workspace = store.truth.getNode(id)?.membership === undefined ? workspaceScope : null;
@@ -109,6 +109,7 @@ export function revealAndFocus(
   const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
   let fallback: HTMLElement | null = null;
   let cancelled = false;
+  let frame: number | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let trees = new Set<Tree>();
   const releases: (() => void)[] = [];
@@ -117,6 +118,7 @@ export function revealAndFocus(
     cancelled = true;
     for (const release of releases) release();
     clearTimeout(expiry);
+    if (frame !== undefined) view?.cancelAnimationFrame(frame);
     for (const tree of trees) unlisten(tree);
   };
   const onFocus = (event: Event) => {
@@ -163,7 +165,6 @@ export function revealAndFocus(
     for (const tree of trees) if (!next.has(tree)) unlisten(tree);
     for (const tree of next) if (!trees.has(tree)) listen(tree);
     trees = next;
-    styles.follow([...next].filter((tree): tree is ShadowRoot => tree !== doc));
   };
   const retry = () => {
     if (cancelled) return;
@@ -182,6 +183,11 @@ export function revealAndFocus(
       trace('container', `reveal: ${id} mounted no focus target in ${HANDOFF_MS}ms`);
       cancel();
     }, HANDOFF_MS);
+    // Eligibility can change in layout or CSS without an observable event.
+    frame ??= view?.requestAnimationFrame(() => {
+      frame = undefined;
+      retry();
+    });
     // The host can replace the root's element while its pane loads.
     if (fallback && !(fallback.isConnected && fallback.matches(rootSelector))) fallback = null;
     const modal = binding ? nativeModalFor(binding) : null;
@@ -232,8 +238,6 @@ export function revealAndFocus(
       cancel();
     }
   };
-  const styles = watchStyleInputs(doc, retry);
-  releases.push(styles.stop);
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
   if (hold) releases.push(hold(cancel));

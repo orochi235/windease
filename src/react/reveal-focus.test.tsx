@@ -121,6 +121,52 @@ describe('keyboard reveal focus handoff', () => {
     await waitFor(() => expect(document.activeElement).toBe(pane));
   });
 
+  it('retries when a bound wrapper gains height without a mutation', async () => {
+    const { store, root, unbind } = revealRoot(true);
+    const pane = mountPane(root);
+    let height = 0;
+    vi.spyOn(pane, 'getClientRects').mockImplementation(
+      () => [new DOMRect(0, 0, 100, height)] as unknown as DOMRectList,
+    );
+    try {
+      await settle();
+      expect(store.truth.focusedId).toBeNull();
+      height = 100;
+      await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+    } finally {
+      unbind();
+    }
+  });
+
+  it('retries when computed visibility changes without an event', async () => {
+    const { store, scope } = mount();
+    const pane = mountPane(scope);
+    let hidden = true;
+    const read = window.getComputedStyle.bind(window);
+    const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = read(element, pseudo);
+      if (element === pane && hidden) style.visibility = 'hidden';
+      return style;
+    });
+    try {
+      await settle();
+      expect(store.truth.focusedId).toBeNull();
+      hidden = false;
+      await waitFor(() => expect(document.activeElement).toBe(pane));
+    } finally {
+      styles.mockRestore();
+    }
+  });
+
+  it('finds a pane in a shadow root attached to an existing host', async () => {
+    const { store, root } = revealRoot();
+    const host = root.appendChild(document.createElement('div'));
+    await settle();
+    expect(store.truth.focusedId).toBeNull();
+    mountPane(host.attachShadow({ mode: 'open' }));
+    await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+  });
+
   it('waits for a stylesheet edit to make the pane visible', async () => {
     const sheet = document.head.appendChild(document.createElement('style'));
     const rule = sheet.appendChild(document.createTextNode('.late { visibility: hidden }'));
@@ -200,7 +246,7 @@ describe('keyboard reveal focus handoff', () => {
     const released = vi.spyOn(removed, 'removeEventListener');
     removed.host.remove();
     await settle();
-    expect(released).toHaveBeenCalled();
+    await waitFor(() => expect(released).toHaveBeenCalled());
     const inner = attach(outer);
     await settle();
     const pane = mountPane(inner);
