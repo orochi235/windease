@@ -1000,22 +1000,26 @@ export class DragController {
 
   /** Stamp `data-drop-target` / `data-drop-rejected` onto the hovered element
    *  so CSS can paint affordances. Clears them on hover-leave / drop / cancel. */
+  private reflection = 0;
+
   private reflectHover(state: DragState | null, onlyIfElementChanged = false): void {
+    const reflection = ++this.reflection;
+    const current = () => this.reflection === reflection && this.engine.state() === state;
     const next = state?.hover ?? null;
     const el = next ? this.elementOf(next.targetId) : null;
-    if (this.engine.state() !== state) return;
+    if (!current()) return;
     if (onlyIfElementChanged && this.stamped === el) return;
     const previous = this.stamped;
     if (previous !== null && previous !== el) {
       previous.removeAttribute('data-drop-target');
-      if (this.engine.state() !== state) return;
+      if (!current()) return;
       previous.removeAttribute('data-drop-rejected');
     }
-    if (this.engine.state() !== state) return;
+    if (!current()) return;
     this.stamped = el;
     if (!next || !el) return;
     el.setAttribute(next.accepted ? 'data-drop-target' : 'data-drop-rejected', 'true');
-    if (this.engine.state() !== state) return;
+    if (!current()) return;
     el.removeAttribute(next.accepted ? 'data-drop-rejected' : 'data-drop-target');
   }
 

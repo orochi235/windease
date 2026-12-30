@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Clear drop highlights correctly when element attribute callbacks update a registration.
+
 - Keep tear sizing in the initiating view when layered target refs move.
 
 - Prefer the stack view containing the pressed grip over nearby mirrors when sizing a tear.
