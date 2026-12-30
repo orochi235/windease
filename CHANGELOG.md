@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep forward and reverse focus cycling stable across roots, manual raises and flow reorders while geometry updates.
+
 - Select the right page in flowed pagers whose layout depends on the pointer below a top bar.
 
 - Reclaim retired headless measurement entries for panes that move between containers.

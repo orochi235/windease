@@ -1,12 +1,12 @@
 import { layoutInput, layoutRow } from '../layout-node-adapter.js';
-import type { StrategyRegistry } from '../layout-types.js';
+import type { Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { askPolicy } from '../store/transaction.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
-import { raiseModeFor } from './arrangement.js';
+import { desktopArrangement, raiseModeFor } from './arrangement.js';
 import {
   canNavigateFromStrategy,
   canNavigateTo,
@@ -122,9 +122,15 @@ function navigationRowContext(
 }
 
 /** Project positions without publishing a frame or writing back strategy state. */
-function cyclePlacements(store: Store, parent: Node, check: NavigationCheck) {
+function cyclePlacements(
+  store: Store,
+  parent: Node,
+  check: NavigationCheck,
+  lastSize?: Size | null,
+) {
   const inputs = focusLayoutInputs(store, parent, check.strategies);
-  const { strategy, viewport } = inputs;
+  const { strategy } = inputs;
+  const viewport = inputs.viewport ?? lastSize;
   if (!strategy || !viewport || parent.hints?.render === 'flow') return undefined;
   const view = check.view ?? store.published;
   const context = navigationRowContext(parent, { ...inputs, strategy }, view, check);
@@ -167,9 +173,17 @@ export function cycleOrder(
         })
         .map(({ id }) => id)
     : navigableLeaves(store, geometry, check, undefined, (parent, children) => {
-        const placements = cyclePlacements(store, parent, check);
         const byCreation = (a: NodeId, b: NodeId) => (created.get(a) ?? 0) - (created.get(b) ?? 0);
-        if (placements && children.some((id) => placements.has(id))) {
+        const boxes = new Map(
+          children.map((id) => [
+            id,
+            geometry.isCurrent?.(id, view) === false ? null : geometry.rectOf(id),
+          ]),
+        );
+        const placements = children.every((id) => boxes.get(id))
+          ? boxes
+          : parent && cyclePlacements(store, parent, check, geometry.rectOf(parent.id));
+        if (placements && children.some((id) => placements.get(id))) {
           children.sort((a, b) => {
             const first = placements.get(a);
             const second = placements.get(b);
@@ -179,8 +193,20 @@ export function cycleOrder(
             if (second) return 1;
             return 0;
           });
-        } else if (raiseModeFor(view, parent, check.strategies)) {
-          children.sort(byCreation);
+        } else if (
+          parent &&
+          parent.hints?.render !== 'flow' &&
+          raiseModeFor(view, parent, check.strategies)
+        ) {
+          const desktop = desktopArrangement(view, parent, check.strategies)?.[0];
+          if (
+            !desktop ||
+            children.some((id) => {
+              const child = view.getNode(id);
+              return child && !desktop.holds(child);
+            })
+          )
+            children.sort(byCreation);
         }
       });
 }

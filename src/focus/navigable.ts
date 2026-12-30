@@ -170,7 +170,7 @@ export function navigableLeaves(
   geometry: GeometrySource,
   check = navigationCheck(geometry),
   eligible?: (id: NodeId) => boolean,
-  orderChildren?: (parent: Node, children: NodeId[]) => void,
+  orderChildren?: (parent: Node | undefined, children: NodeId[]) => void,
 ): NodeId[] {
   const out: NodeId[] = [];
   const walk = (ids: readonly NodeId[]): void => {
@@ -197,6 +197,12 @@ export function navigableLeaves(
       out.push(nid);
     }
   };
-  walk(store.published.rootIds);
+  if (orderChildren) {
+    const roots = [...store.published.rootIds];
+    orderChildren(undefined, roots);
+    walk(roots);
+  } else {
+    walk(store.published.rootIds);
+  }
   return out;
 }
