@@ -15,13 +15,7 @@ import { closeTo, type PointerRelease, startPointerSession } from '../../gesture
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
-import {
-  composedContains,
-  composedParent,
-  flatTreeContains,
-  isNativeModal,
-  nativeModalAt,
-} from '../../view-dom.js';
+import { composedContains, composedParent, isNativeModal, nativeModalAt } from '../../view-dom.js';
 import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 import { isEditable } from './nativeDrag.js';
 
@@ -77,20 +71,42 @@ export function gripEventPath(event: Event, grip: Element): Element[] | null {
  * Check that the captured route still belongs to this grip. An element removed since the press
  * says nothing about who owns it: a grip may replace the icon that was pressed.
  */
-export function currentGripPath(path: readonly Element[], grip: Element): boolean {
-  if (!grip.isConnected) return false;
-  return path.every((element, index) => {
-    if (!element.isConnected) return true;
-    const parent = path[index + 1] ?? grip;
-    if (!parent.isConnected) {
-      const above = path.slice(index + 1).find((entry) => entry.isConnected) ?? grip;
-      return flatTreeContains(above, element);
+export function currentGripPath(path: readonly Element[], grip: Element): Element[] | null {
+  if (!grip.isConnected) return null;
+  const current: Element[] = [];
+  let element = path.find((entry) => entry.isConnected) ?? grip;
+  while (element !== grip) {
+    current.push(element);
+    const parent = element.parentElement;
+    const captured = path[path.indexOf(element) + 1];
+    const slot =
+      element.assignedSlot ??
+      (captured?.localName === 'slot' &&
+      (captured as HTMLSlotElement).assignedNodes().includes(element)
+        ? captured
+        : null);
+    if (!slot && parent?.shadowRoot) return null;
+    if (parent?.localName === 'slot' && (parent as HTMLSlotElement).assignedNodes().length)
+      return null;
+    // A closed host does not expose its slot. An unslotted light child has no rendered box.
+    if (
+      !slot &&
+      parent?.localName.includes('-') &&
+      !parent.shadowRoot &&
+      typeof element.ownerDocument.elementFromPoint === 'function'
+    ) {
+      const display = element.ownerDocument.defaultView?.getComputedStyle(element).display;
+      if (
+        !display ||
+        (display !== 'none' && display !== 'contents' && !element.getClientRects().length)
+      )
+        return null;
     }
-    if (parent.localName !== 'slot') return composedParent(element) === parent;
-    // A slot renders its own children only while nothing is assigned to it.
-    const assigned = (parent as HTMLSlotElement).assignedNodes();
-    return assigned.length ? assigned.includes(element) : element.parentElement === parent;
-  });
+    const next = slot ?? composedParent(element);
+    if (!next) return null;
+    element = next;
+  }
+  return current;
 }
 
 /**

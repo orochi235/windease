@@ -581,16 +581,17 @@ export function useReorderSources(
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           canBegin: () => {
             const child = store.truth.getNode(childId);
-            const handle = reorderGrip(path, grip, mode);
+            const current = currentGripPath(path, grip);
+            const handle = current && reorderGrip(current, grip, mode);
             return (
+              current !== null &&
               handle?.isConnected === true &&
-              currentGripPath(path, grip) &&
-              !isEditable(path, grip) &&
+              !isEditable(current, grip) &&
               canReorder(childId) &&
               child?.lifecycle === lifecycle &&
               lifecycle.state === 'visible' &&
               child.membership?.parentId === parentId &&
-              gripShows(path, handle)
+              gripShows(current, handle)
             );
           },
         },

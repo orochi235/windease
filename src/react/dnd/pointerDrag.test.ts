@@ -697,10 +697,10 @@ it('drops a press on slot fallback content once the slot is assigned', () => {
   const slot = grip.appendChild(document.createElement('slot'));
   const fallback = slot.appendChild(document.createElement('span'));
   try {
-    expect(currentGripPath([fallback, slot], grip)).toBe(true);
+    expect(currentGripPath([fallback, slot], grip)).toEqual([fallback, slot]);
     const assigned = host.appendChild(document.createElement('span'));
-    expect(currentGripPath([fallback, slot], grip)).toBe(false);
-    expect(currentGripPath([assigned, slot], grip)).toBe(true);
+    expect(currentGripPath([fallback, slot], grip)).toBeNull();
+    expect(currentGripPath([assigned, slot], grip)).toEqual([assigned, slot]);
   } finally {
     host.remove();
   }
@@ -986,5 +986,19 @@ it('uses only drop bounds from the document of the pressed grip', () => {
   } finally {
     frame.remove();
     outerZone.remove();
+  }
+});
+
+it('returns a new grip route when the pressed element survives a rebuild', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  const oldParent = grip.appendChild(document.createElement('div'));
+  const pressed = oldParent.appendChild(document.createElement('span'));
+  const nested = grip.appendChild(document.createElement('div'));
+  nested.append(pressed);
+  oldParent.remove();
+  try {
+    expect(currentGripPath([pressed, oldParent], grip)).toEqual([pressed, nested]);
+  } finally {
+    grip.remove();
   }
 });

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Recheck pending drags against the pressed element’s current rendered grip.
+
 - Respect the pressed element’s editability in slotted content and design-mode documents.
 
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.

@@ -168,12 +168,13 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
           ...(holds ? { touchHold } : {}),
           canBegin: () => {
             const child = movablePane(store.truth, nodeId);
+            const current = currentGripPath(path, grip);
             return (
-              currentGripPath(path, grip) &&
-              ownsPress(path, grip, nodeId) &&
+              current !== null &&
+              ownsPress(current, grip, nodeId) &&
               child?.lifecycle === source.lifecycle &&
               child.membership?.parentId === pressParent &&
-              gripShows(path, grip)
+              gripShows(current, grip)
             );
           },
         },
