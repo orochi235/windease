@@ -27,8 +27,14 @@ export function assertParentLives(parent: Node, sourceId?: NodeId): void {
   });
 }
 
-export function observeTransit(c: StoreCore, id: NodeId, transit: TransitCap): () => void {
+export function observeTransit(
+  c: StoreCore,
+  id: NodeId,
+  transit: TransitCap,
+  isCurrent: () => boolean,
+): () => void {
   return observeTransitions(transit, (to, from, event) => {
+    if (!isCurrent()) return;
     const live = c.nodes.get(id);
     if (live?.membership?.transit !== transit) return;
     writeNode(c, id, { ...live });

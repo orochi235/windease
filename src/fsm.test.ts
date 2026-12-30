@@ -416,6 +416,27 @@ describe('machine deliveries', () => {
     expect(ended).toHaveBeenCalledOnce();
   });
 
+  it('observes a reused machine once when its node is replaced inside a transaction', () => {
+    const store = new Store();
+    const id = asNodeId('pane');
+    const pane = createNode({ id, focus: true });
+    store.registerNode(pane);
+    store.showNode(id);
+    store.focusNode(id);
+    const heard: string[] = [];
+    store.events.on('node.transitioned', (event) => {
+      if (event.id === id && event.machine === 'focus') heard.push(`store:${event.to}`);
+    });
+    pane.focus!.subscribe((next) => heard.push(`machine:${next}`));
+    store.transact(() => {
+      store.unregisterNode(id);
+      store.registerNode({ ...createNode({ id }), focus: pane.focus! });
+      store.showNode(id);
+      store.focusNode(id);
+    });
+    expect(heard).toEqual(['store:blurred', 'machine:blurred', 'store:focused', 'machine:focused']);
+  });
+
   it('counts responses along a chain, not every change a subscriber makes', () => {
     const machine = new Machine<Shown, 'show' | 'hide' | 'toggle'>(shownDef);
     let first = true;

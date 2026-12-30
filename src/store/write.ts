@@ -447,7 +447,7 @@ export function advanceTurn(c: StoreCore, id: NodeId, turn: PendingTurn, now: nu
 export function writeSubscription(
   c: StoreCore,
   id: NodeId,
-  attach: (() => () => void) | undefined,
+  attach: ((isCurrent: () => boolean) => () => void) | undefined,
 ): void {
   const map = truthOf(c).lifecycleSubscriptions;
   const prior = map.get(id);
@@ -459,7 +459,7 @@ export function writeSubscription(
     if (attach) c.journal.note(map, {}, () => next?.off());
   }
   if (prior) c.journal.finalize(prior.off);
-  next = attach && { off: attach() };
+  next = attach && { off: attach(() => next !== undefined && map.get(id) === next) };
   putEntry(map, id, next);
 }
 
