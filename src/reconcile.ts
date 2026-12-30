@@ -15,7 +15,7 @@ import {
 } from './same-config.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
-import { type ConfigWriteOptions, DECLARES_SELECTION } from './store/options.js';
+import { type ConfigWriteOptions, DECLARES_SELECTION, REPLACE_CONFIG } from './store/options.js';
 import { trace } from './trace.js';
 
 /** A child as a binding observed it: its id, plus an optional sort key. */
@@ -173,8 +173,10 @@ export function reconcileContainerConfig(
   }
   const node = store.truth.getNode(id);
   const current = node?.container?.config;
-  const update =
-    isRecord(next) && !isRecord(current)
+  const opaque = [next, prev, current].some((value) => isRecord(value) && !isPlainRecord(value));
+  const update = opaque
+    ? next
+    : isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
       : reconcileOptions(
           next,
@@ -184,6 +186,7 @@ export function reconcileContainerConfig(
           compare,
         );
   const opts: ConfigWriteOptions = {
+    [REPLACE_CONFIG]: opaque,
     [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
   };
   store.updateContainerConfig(id, update, opts);

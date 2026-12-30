@@ -624,6 +624,43 @@ describe('strategy options written between declarative changes', () => {
     });
   });
 
+  it('replaces opaque container configs through declaration changes', () => {
+    class Options {
+      #width: number;
+
+      constructor(width: number) {
+        this.#width = width;
+      }
+
+      get width() {
+        return this.#width;
+      }
+    }
+    const store = new Store();
+    const first = new Options(100);
+    store.registerNode(
+      createNode({
+        kind: 'zone',
+        id: Z,
+        container: { strategyId: 'strip', config: first },
+      }),
+    );
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    const second = new Options(200);
+    const changed = vi.fn();
+    store.events.on('container.configChanged', changed);
+    reconcileContainerConfig(store, Z, first, first);
+    expect(changed).not.toHaveBeenCalled();
+    reconcileContainerConfig(store, Z, second, first);
+    expect(read()).toBe(second);
+    expect(read()).toHaveProperty('width', 200);
+    const plain = { width: 300 };
+    reconcileContainerConfig(store, Z, plain, second);
+    expect(read()).toEqual(plain);
+    reconcileContainerConfig(store, Z, first, plain);
+    expect(read()).toBe(first);
+  });
+
   it('reconciles rebuilt cyclic options by content', () => {
     const store = build();
     const declared = (width: number) => {

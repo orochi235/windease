@@ -4,7 +4,7 @@ import { effectiveStack } from '../focus/arrangement.js';
 import type { AttachedHost } from '../focus/strategy-visibility.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
-import { isRecord, sameConfig } from '../same-config.js';
+import { isPlainRecord, isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
 import {
   assertUnlocked,
@@ -16,7 +16,12 @@ import {
 import { effectiveStackActive, recentAfter } from './fallback.js';
 import { containerInstallations, strategyInstallations } from './installation.js';
 import { arrivalConfig } from './move/arrival-config.js';
-import { type ConfigWriteOptions, DECLARES_SELECTION, type MutateOptions } from './options.js';
+import {
+  type ConfigWriteOptions,
+  DECLARES_SELECTION,
+  type MutateOptions,
+  REPLACE_CONFIG,
+} from './options.js';
 import { clearChildPins } from './pins.js';
 import { linkChanges, markDirty } from './transaction.js';
 import { writeIdentity, writeNode, writePopulating } from './write.js';
@@ -107,10 +112,9 @@ function writeContainerConfig(
     throw new CapabilityMissingError(id, 'container', 'updateContainerConfig');
   }
   const from = node.container.config;
-  // For object-shaped configs, merge-patch with undefined-deletes.
-  // For non-object configs, the patch replaces.
+  // Plain records support merge-patch with undefined-deletes. Opaque configs replace.
   let next: unknown;
-  if (isRecord(from) && isRecord(patch)) {
+  if (!opts?.[REPLACE_CONFIG] && isPlainRecord(from) && isPlainRecord(patch)) {
     const merged = { ...from };
     for (const [k, v] of Object.entries(patch)) {
       if (v === undefined) delete merged[k];

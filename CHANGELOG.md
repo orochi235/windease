@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve class instances when updating or reconciling strategy configuration.
+
 - Refresh pending publication deadlines when container layout inputs change.
 
 - Place torn tabs using the destination coordinates rechecked at release.
