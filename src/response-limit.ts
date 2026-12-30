@@ -9,10 +9,29 @@ export const NOTIFICATION_LIMIT = 32;
 export const RESPONSE_DELIVERY_LIMIT = 100_000;
 
 let activeDeliveries = 0;
-let responsesDelivered = 0;
+let respondingDeliveries = 0;
+
+export interface ResponseSource {
+  responded?: true;
+}
+
+let source: ResponseSource | undefined;
+
+export function setResponseSource(next: ResponseSource | undefined): ResponseSource | undefined {
+  const previous = source;
+  source = next;
+  return previous;
+}
+
+export function noteDeliveryResponse(): void {
+  if (source && !source.responded) {
+    source.responded = true;
+    respondingDeliveries++;
+  }
+}
 
 export function enterResponseDelivery(): void {
-  if (activeDeliveries++ === 0) responsesDelivered = 0;
+  if (activeDeliveries++ === 0) respondingDeliveries = 0;
 }
 
 export function leaveResponseDelivery(): void {
@@ -20,6 +39,5 @@ export function leaveResponseDelivery(): void {
 }
 
 export function responseDeliveryExceeded(responses: number): boolean {
-  return responses > RESPONSE_LIMIT ||
-    (responses > 0 && ++responsesDelivered > RESPONSE_DELIVERY_LIMIT);
+  return responses > RESPONSE_LIMIT || respondingDeliveries > RESPONSE_DELIVERY_LIMIT;
 }

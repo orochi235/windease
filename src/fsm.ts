@@ -1,6 +1,6 @@
 import { InvariantViolationError } from './errors.js';
 import type { NodeId } from './node.js';
-import { enterResponseDelivery, leaveResponseDelivery, RESPONSE_DELIVERY_LIMIT, RESPONSE_LIMIT, responseDeliveryExceeded } from './response-limit.js';
+import { enterResponseDelivery, leaveResponseDelivery, noteDeliveryResponse, RESPONSE_DELIVERY_LIMIT, RESPONSE_LIMIT, responseDeliveryExceeded, type ResponseSource, setResponseSource } from './response-limit.js';
 import { trace } from './trace.js';
 
 function catchRejection(result: unknown, report: (error: unknown) => void): void {
@@ -38,7 +38,7 @@ export type MachineObserver<S extends string, E extends string> = (
 
 const nothing = () => {};
 
-interface Transition<S extends string, E extends string> {
+interface Transition<S extends string, E extends string> extends ResponseSource {
   identity: object;
   next: S;
   prev: S;
@@ -201,6 +201,7 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   private accept(next: S, event: E): Transition<S, E> {
+    noteDeliveryResponse();
     const prev = this.#state;
     this.#state = next;
     const identity = {};
@@ -321,7 +322,16 @@ export class Machine<S extends string, E extends string = string> {
           return;
         }
         chain.respondingTo = transition.responses;
-        this.tell(transition);
+        const source = setResponseSource(transition);
+        try {
+          this.tell(transition);
+        } finally {
+          setResponseSource(source);
+        }
+        if (!chain.error && responseDeliveryExceeded(transition.responses)) {
+          chain.error = loopError(transition);
+          return;
+        }
       }
     } finally {
       chain.respondingTo = previous;
@@ -344,12 +354,21 @@ export class Machine<S extends string, E extends string = string> {
     this.entering = transition;
     try {
       for (let i = 0; this.entering && !chain.error; i++) {
-        if (this.entering.responses > RESPONSE_LIMIT) {
+        if (responseDeliveryExceeded(this.entering.responses)) {
           chain.error = loopError(this.entering);
           return;
         }
         chain.respondingTo = this.entering.responses;
-        this.enter(this.entering);
+        const source = setResponseSource(this.entering);
+        try {
+          this.enter(this.entering);
+        } finally {
+          setResponseSource(source);
+        }
+        if (responseDeliveryExceeded(this.entering.responses)) {
+          chain.error ??= loopError(this.entering);
+          return;
+        }
         this.entering = this.entries[i];
       }
     } finally {
