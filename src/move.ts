@@ -87,14 +87,13 @@ function reorderSlot(
 ): number | undefined {
   if (fromAt < 0 || targetAt < 0 || fromAt === targetAt) return undefined;
   const step = targetAt > fromAt ? 1 : -1;
-  const held = new Set(
-    order.filter((_, i) => i !== fromAt).map((id) => store.truth.getPinnedIndex(id)),
-  );
+  const held = (slot: number) =>
+    slot !== fromAt && store.truth.getNode(order[slot]!)?.membership?.placement.pinned === true;
   let slot = targetAt;
-  while (slot >= 0 && slot < order.length && held.has(slot)) slot += step;
+  while (slot >= 0 && slot < order.length && held(slot)) slot += step;
   if (slot < 0 || slot >= order.length) {
     slot = targetAt - step;
-    while (slot !== fromAt && held.has(slot)) slot -= step;
+    while (slot !== fromAt && held(slot)) slot -= step;
   }
   return slot === fromAt ? undefined : slot;
 }
@@ -340,7 +339,7 @@ export function applyMove(
             reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === anchor)) &&
         (plan.occupant === undefined ||
           (order[anchor] === plan.occupant &&
-            store.truth.getPinnedIndex(plan.occupant) === null)) &&
+            store.truth.getNode(plan.occupant)?.membership?.placement.pinned !== true)) &&
         !store.truth.isLocked(plan.id, 'move') &&
         allowsSiblingReorder?.(plan.parentId) !== false &&
         allowsMoveBetween(store, plan.parentId, plan.parentId)
