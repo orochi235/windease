@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve class transforms when panning or zooming a Container or Zone.
+
 - Ignore click-to-raise after the clicked pane is hidden or replaced.
 
 - Keep overflow compensation in sync with manual page scrolling.

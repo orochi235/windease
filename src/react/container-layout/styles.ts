@@ -30,6 +30,7 @@ function originOffsets(origin: string): [x: string, y: string] {
 
 export interface ComposedStyle {
   origin: string | undefined;
+  transform: string | undefined;
   individual: boolean;
 }
 
@@ -50,7 +51,7 @@ export function viewedStyle(
 ): CSSProperties {
   const shown = viewStyle(view);
   if (!shown || computed === null) return style ?? {};
-  const transform = transformValue(style?.transform);
+  const transform = transformValue(style?.transform ?? computed?.transform);
   if (
     !transform &&
     !computed?.individual &&

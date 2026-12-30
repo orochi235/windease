@@ -73,7 +73,7 @@ function fakeScaled(el: HTMLElement, scale: number, at = { x: 0, y: 0 }) {
     }) as DOMRect;
 }
 
-function renderDesktop(view?: View) {
+function renderDesktop(view?: View, className?: string) {
   const store = new Store();
   store.registerNode(
     createNode({
@@ -96,6 +96,7 @@ function renderDesktop(view?: View) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <Container
+          className={className}
           parentId={ZONE}
           chrome={CHROME}
           viewport={{ w: 400, h: 300 }}
@@ -730,6 +731,18 @@ describe('changing container presentation', () => {
 });
 
 describe('<Container view>', () => {
+  it('composes the stylesheet transform with the view', () => {
+    const rules = document.createElement('style');
+    rules.textContent = '.authored-transform { transform: rotate(10deg); }';
+    document.head.append(rules);
+    try {
+      const { box } = renderDesktop({ x: 10, y: 4, scale: 0.5 }, 'authored-transform');
+      expect(box.style.transform).toContain('rotate(10deg)');
+    } finally {
+      rules.remove();
+    }
+  });
+
   it('carries no transform at the identity', () => {
     const { box } = renderDesktop();
     expect(box.style.transform).toBe('');

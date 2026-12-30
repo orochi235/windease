@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { isIdentityView, type View } from '../../view.js';
+import { listItems } from '../css-length.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import { hasLogicalEdges } from './logical.js';
@@ -23,6 +24,32 @@ function resolveFontUnits(value: string, pixels: number): string {
   return value.replace(FONT_TOKENS, (token, em) =>
     em === undefined ? token : `${Number(em) * pixels}px`,
   );
+}
+
+/** Sample a class transform without the generated inline view in its cascade. */
+function stylesheetTransform(
+  el: HTMLElement,
+  css: CSSStyleDeclaration | undefined,
+): string | undefined {
+  const { style } = el;
+  if (!style.transform) return transformValue(css?.transform);
+  const view = el.ownerDocument.defaultView;
+  const inline = style.cssText;
+  const transition = css?.transition;
+  const held =
+    transition && listItems(css.transitionDuration).some((time) => Number.parseFloat(time) > 0)
+      ? `${transition}, transform 0s`
+      : undefined;
+  if (held) style.setProperty('transition', held, 'important');
+  style.removeProperty('transform');
+  const authored = view?.getComputedStyle(el).transform;
+  style.cssText = inline;
+  if (held) {
+    style.setProperty('transition', held, 'important');
+    void view?.getComputedStyle(el).transform;
+    style.cssText = inline;
+  }
+  return transformValue(authored);
 }
 
 /** Resolve values that leave the box's scope or need parsing by the layout. A
@@ -63,10 +90,13 @@ export function useScopedStyles(
         });
         const individual = !!(transformValue(css?.rotate) || transformValue(css?.scale));
         const origin = composed ? css?.transformOrigin : undefined;
+        const transform =
+          composed && (!style?.transform || fitted) ? stylesheetTransform(el, css) : undefined;
         setResolved((previous) => {
           if (
             previous?.bind === attach &&
             previous.origin === origin &&
+            previous.transform === transform &&
             previous.individual === individual &&
             values.every((value, i) => value === previous.values[i])
           )
@@ -76,7 +106,7 @@ export function useScopedStyles(
             if (values[i]) authored[key] = values[i];
             else delete authored[key];
           }
-          return { bind: attach, values, style: authored, origin, individual };
+          return { bind: attach, values, style: authored, origin, transform, individual };
         });
       };
       readStyle.current = read;
@@ -98,21 +128,23 @@ export function useScopedStyles(
     values: string[];
     style: CSSProperties;
     origin: string | undefined;
+    transform: string | undefined;
     individual: boolean;
   } | null>(null);
   useElementBinding(ref, bind);
   const matching = bind && resolved?.bind === bind ? resolved : undefined;
   const individual = matching?.individual ?? false;
-  // A class can add an individual transform while the view supplies a top-left
+  const transform = matching?.transform;
+  // A class can add a transform while the view supplies a top-left
   // origin. Read again after that generated origin has left the cascade.
   useLayoutEffect(() => {
-    if (individual) readStyle.current?.();
-  }, [individual]);
+    if (individual || transform) readStyle.current?.();
+  }, [individual, transform]);
   return {
     style: matching?.style ?? style,
     composedStyle: composed
       ? matching
-        ? { origin: matching.origin, individual }
+        ? { origin: matching.origin, transform, individual }
         : null
       : undefined,
   };
