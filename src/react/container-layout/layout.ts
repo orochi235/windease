@@ -31,7 +31,7 @@ import {
   type StrategyCommand,
   type View,
 } from '../../index.js';
-import { bindingElement, composedContains, type ElementInput } from '../../view-dom.js';
+import { bindingElement, type ElementInput } from '../../view-dom.js';
 import { previewInLayout, type ScreenDropPreview } from '../dnd/useDropPreview.js';
 import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
@@ -208,10 +208,8 @@ export function useDropContainerLayout(
     return dragController.registerNaturalSizeReader(
       parentId,
       (id) => host.naturalSize(id),
-      (element) => {
-        const surface = bindingElement(pointerRef) ?? bindingElement(viewportRef);
-        return surface !== null && composedContains(surface, element);
-      },
+      undefined,
+      () => bindingElement(pointerRef) ?? bindingElement(viewportRef),
     );
   }, [dragController, host, parentId, pointerRef, viewportRef]);
 

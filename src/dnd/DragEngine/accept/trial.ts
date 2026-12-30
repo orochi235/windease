@@ -23,6 +23,12 @@ export function checkAccept(
   draggingId: NodeId | undefined,
   drop: DropCandidate,
   preparedTear?: FloatInput,
+  preview?: (
+    reader: PreviewOutcome['reader'],
+    touched: PreviewOutcome['touched'],
+    version: number,
+    site: DropSite,
+  ) => void,
 ): boolean {
   if (draggingId === undefined) return false;
   const tried = trialFor(world, draggingId, drop, preparedTear);
@@ -32,6 +38,8 @@ export function checkAccept(
     traceReject(world.rejectTraces, site.targetId, String(outcome.refusal));
     return false;
   }
+  if (outcome.result && !drop.tear)
+    preview?.(outcome.reader, outcome.touched, outcome.version, site);
   return outcome.result;
 }
 

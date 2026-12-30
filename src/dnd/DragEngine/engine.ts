@@ -84,7 +84,8 @@ export class DragEngine {
   private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
   private emission = 0;
   private refreshGeometry = false;
-  private orderPreviewBefore: { outcome: PreviewOutcome | undefined } | undefined;
+  private sampledPreview: PreviewOutcome | undefined;
+  private publishedPreview: PreviewOutcome | undefined;
   private sampledThisFrame = false;
   private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
@@ -298,14 +299,15 @@ export class DragEngine {
    * the store — the controlled half of `preserveStoreOrder`.
    *
    * Kept in its own registry rather than on `addDropTarget`: it is declared
-   * by a different component, on its own lifetime.
+   * by a different component, on its own lifetime. Register again if a
+   * store-writing owner reads changed external inputs. Hover otherwise reuses
+   * its result while the planned drop and tracked inputs agree. Release checks afresh.
    */
   registerOrderControl(id: NodeId, commit: ChildOrderCommit): () => void {
     const wrapped: ChildOrderCommit = (...args) => commit(...args);
     // A commit that writes only the store still runs in trials once wrapped.
     const registration = isStoreOrderCommit(commit) ? storeOrderCommit(wrapped) : wrapped;
     const owners = this.orderControlLayers.get(id) ?? [];
-    this.rememberOrderPreview();
     owners.push(registration);
     this.orderControlLayers.set(id, owners);
     this.setOrderControl(id, registration);
@@ -316,7 +318,6 @@ export class DragEngine {
       if (index < 0) return;
       owners.splice(index, 1);
       if (this.orderControls.get(id) !== registration) return;
-      this.rememberOrderPreview();
       const previous = owners.at(-1);
       this.setOrderControl(id, previous);
       if (!previous) this.orderControlLayers.delete(id);
@@ -382,6 +383,7 @@ export class DragEngine {
         return (
           offered !== undefined &&
           offered === this.dropTargets.get(c.targetId) &&
+          this.store.truth.getNode(sourceId)?.lifecycle === node?.lifecycle &&
           this.checkAccept(c) &&
           offered === this.dropTargets.get(c.targetId)
         );
@@ -498,27 +500,21 @@ export class DragEngine {
     this.sampledThisFrame = false;
   }
 
-  /** Sample at `p`, publishing again if only the offer's geometry changed. */
-  private rememberOrderPreview(): void {
-    if (this.listeners.size && this.active?.hover?.accepted && !this.orderPreviewBefore)
-      this.orderPreviewBefore = { outcome: this.previewOutcome };
-  }
-
+  /** Sample at `p`, publishing again if the offer’s geometry or outcome changed. */
   private takeSample(p: ScreenPoint): void {
     const { gesture, emission } = this;
     const unchanged = () =>
       gesture === this.gesture && emission === this.emission && this.active?.hover;
     const refresh = this.refreshGeometry;
     this.refreshGeometry = false;
-    const prior = this.orderPreviewBefore;
-    this.orderPreviewBefore = undefined;
+
     this.sampledThisFrame = true;
     try {
       this.sample({ ...p });
       if (!unchanged()) return;
       const geometry = this.listeners.size ? readGeometry(this.offeredTarget, p) : undefined;
       const changedPreview =
-        prior && this.listeners.size && !samePreview(prior.outcome, this.previewOutcome);
+        this.listeners.size && !samePreview(this.publishedPreview, this.sampledPreview);
       if (
         this.active &&
         unchanged() &&
@@ -594,6 +590,7 @@ export class DragEngine {
       this.offeredTarget = undefined;
       this.collapseCandidate = undefined;
       this.publishedCandidate = undefined;
+      this.sampledPreview = undefined;
       gesture.offer(null);
       this.setHover(null, cursor);
     }
@@ -620,6 +617,7 @@ export class DragEngine {
     const accepted = gesture?.offer(candidate) ?? false;
     const active = this.active;
     if (!active || this.gesture !== gesture || this.lastSample !== cursor) return;
+    if (!accepted || candidate.tear) this.sampledPreview = undefined;
     const landing = accepted
       ? landingPreviewFor(this.world, active.draggingId, candidate)
       : candidate;
@@ -698,10 +696,28 @@ export class DragEngine {
     this.verdicts?.invalidate();
   }
 
+  private readonly rememberPreview: NonNullable<Parameters<typeof checkAccept>[4]> = (
+    reader,
+    touched,
+    version,
+    { targetId, hoveredId },
+  ) => {
+    const previous = this.sampledPreview;
+    if (
+      previous?.reader === reader &&
+      previous.targetId === targetId &&
+      previous.hoveredId === hoveredId
+    )
+      return;
+    this.sampledPreview = { reader, touched, version, targetId, hoveredId };
+  };
+
   private checkAccept(drop: DropCandidate): boolean {
     this.checkVerdictVersion();
     return (
-      this.verdicts?.settle(() => checkAccept(this.world, this.active?.draggingId, drop)) ?? false
+      this.verdicts?.settle(() =>
+        checkAccept(this.world, this.active?.draggingId, drop, undefined, this.rememberPreview),
+      ) ?? false
     );
   }
 
@@ -840,7 +856,7 @@ export class DragEngine {
     this.unbindNodeRemoval = undefined;
     this.active = null;
     this.lastSample = null;
-    this.orderPreviewBefore = undefined;
+    this.sampledPreview = undefined;
     this.offeredTarget = undefined;
     this.collapseCandidate = undefined;
     this.publishedCandidate = undefined;
@@ -867,6 +883,7 @@ export class DragEngine {
         : undefined);
     if (emission !== this.emission) return;
     this.publishedGeometry = published;
+    this.publishedPreview = this.sampledPreview;
     for (const fn of [...this.listeners]) {
       if (emission !== this.emission) return;
       if (!this.listeners.has(fn)) continue;
@@ -913,7 +930,8 @@ function readGeometry(target: DropTarget | undefined, cursor: ScreenPoint) {
 
 /** Compare the drawn state of the records either trial affects. */
 function samePreview(a: PreviewOutcome | undefined, b: PreviewOutcome | undefined): boolean {
-  if (!a || !b) return a === b;
+  if (a === b) return true;
+  if (!a || !b) return false;
   if (a.version !== b.version || a.targetId !== b.targetId || a.hoveredId !== b.hoveredId)
     return false;
   const matches = (id: NodeId) => {

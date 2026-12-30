@@ -581,6 +581,23 @@ describe('DragEngine — tear: float', () => {
     expect(e.state()).toBeNull();
   });
 
+  it('refuses a tear whose geometry reader hides the destination during the final plan', () => {
+    const { e, s } = setup({ root: 'desktop' });
+    s.showNode(ROOT);
+    let reads = 0;
+    e.addDropTarget(ROOT, {
+      bounds: () => ROOT_BOX,
+      contentPoint: () => {
+        if (++reads === 3) s.hideNode(ROOT);
+        return { x: 400, y: 120 };
+      },
+    });
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.drop({ x: 500, y: 200 });
+    expect(reads).toBe(3);
+    expect(s.truth.getParent(id('a'))?.id).toBe(STACK);
+  });
+
   it('commits the tear coordinate the last acceptance policy inspected', () => {
     const { e, s } = setup({ root: 'desktop' });
     let offset = 0;
@@ -761,9 +778,9 @@ describe('DragEngine — tear: float', () => {
     }
   });
 
-  it.each([false, true])(
-    'sizes a shared-stack tear from the pressed view (removed: %s)',
-    (removed) => {
+  it.each(['contained', 'removed', 'external strip', 'policy layer'] as const)(
+    'sizes a shared-stack tear from the pressed view (%s)',
+    (view) => {
       const { s } = setup();
       const controller = new DragController(s, (name) => STRATEGIES[name] as never);
       const element = (box: ScreenRectInput, parentElement: Element | null = null) =>
@@ -783,9 +800,10 @@ describe('DragEngine — tear: float', () => {
           removeAttribute() {},
         }) as unknown as Element;
       const root = element(ROOT_BOX);
-      const pressed = element(STACK_BOX, root);
-      const other = element(STACK_BOX, root);
-      const grip = element(STACK_BOX, pressed);
+      const firstView = element(STACK_BOX, root);
+      const pressed = element(STACK_BOX, firstView);
+      const other = element(STACK_BOX, element(STACK_BOX, root));
+      const grip = element(STACK_BOX, view === 'external strip' ? firstView : pressed);
       const placements = (w: number) =>
         new Map([
           [id('collapsed'), { x: 0, y: 0, z: 0, w, h: 0 }],
@@ -796,15 +814,58 @@ describe('DragEngine — tear: float', () => {
         drawnPlacements: () => placements(600),
       });
       controller.registerDropTarget(STACK, other, { drawnPlacements: () => placements(300) });
+      if (view === 'policy layer') {
+        controller.registerDropTarget(STACK, pressed, { acceptPolicy: () => true });
+      }
       expect(controller.tryBegin(id('a'), { [pointerDragSource]: grip })).toBe(true);
-      if (removed) off();
+      if (view === 'removed') off();
       controller.drop({ x: 500, y: 200 });
       expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({
-        w: removed ? 300 : 600,
+        w: view === 'removed' ? 300 : 600,
         h: 200,
       });
     },
   );
+
+  it('clears the pressed view if a measurement reader throws during begin', () => {
+    const { s } = setup();
+    const controller = new DragController(s, (name) => STRATEGIES[name] as never);
+    const fakeElement = ({ x, y, w, h }: ScreenRectInput) =>
+      ({
+        getBoundingClientRect: () => ({
+          x,
+          y,
+          width: w,
+          height: h,
+          left: x,
+          top: y,
+          right: x + w,
+          bottom: y + h,
+        }),
+        setAttribute() {},
+        removeAttribute() {},
+      }) as unknown as Element;
+    const root = fakeElement(ROOT_BOX);
+    const first = fakeElement(STACK_BOX);
+    const second = fakeElement(STACK_BOX);
+    const placements = (w: number) => new Map([[id('a'), { x: 0, y: 0, z: 0, w, h: 200 }]]);
+    controller.registerDropTarget(ROOT, root);
+    controller.registerDropTarget(STACK, first, { drawnPlacements: () => placements(600) });
+    controller.registerDropTarget(STACK, second, { drawnPlacements: () => placements(300) });
+    controller.registerNaturalSizeReader(
+      STACK,
+      () => undefined,
+      () => {
+        throw new Error('measurement surface detached');
+      },
+    );
+    expect(() => controller.tryBegin(id('a'), { [pointerDragSource]: first })).toThrow(
+      'measurement surface detached',
+    );
+    expect(controller.tryBegin(id('a'))).toBe(true);
+    controller.drop({ x: 500, y: 200 });
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
+  });
 
   it('refreshes the measured tear size when the stack resizes before release', () => {
     let width = STACK_BOX.w;
@@ -1596,6 +1657,32 @@ describe('DragEngine — the torn size of a mounted stack', () => {
     }
   });
 
+  it('keeps the tab’s fallback size when only a floating sibling has a drawn body', () => {
+    const { s, e } = setup({
+      root: 'desktop',
+      stackStrategyId: 'floating-stack',
+      stackConfig: { inner: stacked },
+    });
+    const tab = id('a');
+    const floating = id('floating');
+    s.registerNode(createNode({ id: floating, parentId: STACK, placement: { floating: true } }));
+    s.showNode(floating);
+    s.setHints(tab, { preferredSize: { w: 140, h: 90 } });
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      layoutExtent: () => ({ w: 200, h: 50 }),
+      drawnPlacements: () =>
+        new Map([
+          [tab, { x: 0, y: 0, z: 0, w: 200, h: 0 }],
+          [floating, { x: 0, y: 0, z: 1, w: 320, h: 180 }],
+        ]),
+    });
+    expect(e.tryBegin(tab)).toBe(true);
+    e.drop({ x: 500, y: 200 });
+    expect(s.truth.getParent(tab)?.id).toBe(ROOT);
+    expect(s.truth.getNode(tab)?.hints?.preferredSize).toEqual({ w: 140, h: 90 });
+  });
+
   it('runs the stack strategy only when the host itself would', () => {
     const layout = vi.fn(stackStrategy.layout);
     const { s, e } = setup({ stackConfig: stacked, stackLayout: layout });
@@ -1764,9 +1851,13 @@ it('refuses a saved keyboard dock when restoring size is newly locked', () => {
   expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
 });
 
-it.each([0, 45, 90].flatMap((angle) => [1, 2].map((scale) => ({ angle, scale }))))(
-  'keeps the right edge of an SVG tear viewport ($angle° at scale $scale)',
-  ({ angle, scale }) => {
+it.each(
+  (['outer', 'nested', 'graphics'] as const).flatMap((mode) =>
+    [0, 45, 90].flatMap((angle) => [1, 2].map((scale) => ({ mode, angle, scale }))),
+  ),
+)(
+  'keeps the right edge of an SVG tear viewport ($mode, $angle° at scale $scale)',
+  ({ mode, angle, scale }) => {
     const float: LayoutStrategy = {
       name: 'svg-float',
       layout: () => ({ placements: new Map(), affordances: [] }),
@@ -1783,10 +1874,29 @@ it.each([0, 45, 90].flatMap((angle) => [1, 2].map((scale) => ({ angle, scale }))
     const width = 300 * a + 100 * b;
     const height = 300 * b + 100 * a;
     const left = -100 * b;
-    const target = {
+    const namespaceURI = 'http://www.w3.org/2000/svg';
+    const outer = {
       localName: 'svg',
-      clientWidth: 300 * scale,
-      clientHeight: 100 * scale,
+      namespaceURI,
+      getScreenCTM: () => ({ a: a / scale, b: b / scale, c: -b / scale, d: a / scale, e: 0, f: 0 }),
+    };
+    const target = {
+      localName: mode === 'graphics' ? 'g' : 'svg',
+      namespaceURI,
+      ...(mode === 'nested'
+        ? {
+            ownerSVGElement: outer,
+            parentElement: outer,
+            ownerDocument: {
+              defaultView: {
+                getComputedStyle: () => ({ width: `${300 * scale}px`, height: `${100 * scale}px` }),
+              },
+            },
+          }
+        : {}),
+      clientWidth: mode === 'outer' ? 300 * scale : 0,
+      clientHeight: mode === 'outer' ? 100 * scale : 0,
+      getBBox: () => ({ x: 0, y: 0, width: 300, height: 100 }),
       viewBox: { baseVal: { width: 300, height: 100 } },
       getAttribute: () => null,
       getScreenCTM: () => ({ a, b, c: -b, d: a, e: 0, f: 0 }),

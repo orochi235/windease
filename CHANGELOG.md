@@ -8,6 +8,44 @@ section below.
 
 ## Unreleased
 
+- Keep portaled drop targets under the pointer when a preview moves their logical slots.
+
+- Document how to refresh a resting drag after a store-backed order callback’s external inputs change.
+
+- Use the stack view nearest the pressed tab strip and preserve its drawn tear size when registrations are layered.
+
+- Refresh resting drag previews when a tracked landing input changes the outcome.
+
+- Keep the original drop target’s acceptance rules through landing hooks, layer changes and destination replacement.
+
+- Avoid sizing a torn tab from an unrelated floating pane.
+
+- Honor cancellation during the final store-backed write of a mixed controlled drop.
+
+- Use local viewport dimensions for tears into transformed SVG viewports and graphics.
+
+- Allow a split wrapper to preserve a resize-locked float’s sizing.
+
+- Refuse store-backed keyboard moves that would leave focus in a withheld tab.
+
+- Keep the source pane’s natural measurement during cross-container drop admission.
+
+- Refuse hover on a replacement pane registered under the dragged ID.
+
+- Refuse cross-parent drops when the store-backed order owner declines the transfer.
+
+- Refuse a tear when geometry readers close its destination during planning.
+
+- Exclude panes hidden during promotion from drop policy items and counts.
+
+- Check drag source visibility in linear time for deeply nested panes.
+
+- Release the initiating view when a source measurement lookup fails.
+
+- Avoid replaying a drag shadow attachment twice to observers added during notification.
+
+- Keep modal drop targets reachable outside their linked scroller.
+
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
 
 - Allow pushing a fixed-size pane past its floor to hide it when its neighbor has room.

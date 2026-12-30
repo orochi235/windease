@@ -258,6 +258,42 @@ describe('DragEngine controlled departure', () => {
     },
   );
 
+  it('omits the arrival that a landing hook hides after its destination dissolves', () => {
+    const store = new Store();
+    add(store, { id: outer, container: plainStrip });
+    add(store, {
+      id: target,
+      parentId: outer,
+      container: {
+        ...plainStrip,
+        autoUnsplit: true,
+        config: { accepts: { max: 0 } },
+      },
+    });
+    add(store, { id: group, parentId: target, container: { ...plainStrip, autoPrune: true } });
+    add(store, { id: source, parentId: group });
+    const land = () => {
+      store.hideNode(source);
+      return undefined;
+    };
+    const host = new ContainerHost(
+      store,
+      outer,
+      new Map([['strip', { ...stripStrategy, land } as never]]),
+    );
+    const engine = new DragEngine(store);
+    const policy = vi.fn(({ items }: { items: readonly LayoutItem[] }) => !items.length);
+    engine.addDropTarget(target, { bounds, acceptPolicy: policy });
+
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    expect(policy).toHaveBeenLastCalledWith(expect.objectContaining({ items: [] }));
+    engine.drop();
+    expect(store.truth.getParent(source)?.id).toBe(outer);
+    expect(store.truth.getNode(source)?.lifecycle.state).toBe('hidden');
+    host.destroy();
+  });
+
   it('uses the old host’s natural size for the survivor promoted by a drop', () => {
     const store = new Store();
     add(store, { id: target, container: plainStrip });

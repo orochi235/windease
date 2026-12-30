@@ -16,6 +16,7 @@ import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { coreOf } from '../store/core.js';
+import { recordTrialInputOnce } from '../store/trial.js';
 import { floatNode, naturalSizeFromHosts } from '../tear.js';
 import { checkReparentPolicy } from './DragEngine/accept/check.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -42,6 +43,106 @@ function setup(strategyId = 'strip') {
 }
 
 describe('live drop admission', () => {
+  it('publishes changed placement from a tracked landing input at rest', () => {
+    const store = setup();
+    let col = 1;
+    const host = new ContainerHost(
+      store,
+      zone,
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            land: ({ state }: Parameters<NonNullable<typeof stripStrategy.land>>[0]) => {
+              const measured = col;
+              recordTrialInputOnce(store, 'test-column', () => () => col === measured);
+              store.patchPlacement(pane, { cell: { row: 0, col: measured } });
+              return state;
+            },
+          } as never,
+        ],
+      ]),
+    );
+    const engine = new DragEngine(store);
+    const notify = vi.fn();
+    engine.subscribe(notify);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    expect(engine.tryBegin(pane)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    engine.sampleFrame();
+    expect(engine.previewOutcome?.reader.getNode(pane)?.membership?.placement.cell).toEqual({
+      row: 0,
+      col: 1,
+    });
+
+    notify.mockClear();
+    col = 2;
+    engine.sampleFrame();
+    expect(notify).toHaveBeenCalledOnce();
+    expect(engine.previewOutcome?.reader.getNode(pane)?.membership?.placement.cell).toEqual({
+      row: 0,
+      col: 2,
+    });
+    engine.sampleFrame();
+    expect(notify).toHaveBeenCalledOnce();
+    engine.drop();
+    expect(store.getPlacement(pane).cell).toEqual({ row: 0, col: 2 });
+    host.destroy();
+  });
+
+  it('uses the source measurement after the pane leaves a surviving parent', () => {
+    const store = setup();
+    store.setHints(pane, { sizing: { w: 'content' } });
+    const engine = new DragEngine(store, {
+      naturalSizeOf: (parent, id) =>
+        store.truth.getParent(id)?.id === parent && id === pane ? { w: 160, h: 40 } : undefined,
+    });
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      acceptPolicy: ({ items }) => (items.find(({ id }) => id === pane)?.natural?.w ?? 0) <= 100,
+    });
+    expect(engine.tryBegin(pane)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.drop({ x: 50, y: 50 });
+    expect(store.truth.getParent(pane)?.id).toBe(other);
+  });
+
+  it('keeps the policy of the layer present before an insert', () => {
+    const store = setup();
+    store.moveNode(onto, other);
+    const engine = new DragEngine(store);
+    const refuse = vi.fn(() => false);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      present: () => store.truth.getChildren(zone).length === 0,
+      acceptPolicy: refuse,
+    });
+    expect(engine.tryBegin(pane)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    expect(refuse).toHaveBeenCalled();
+    engine.drop({ x: 50, y: 50 });
+    expect(store.truth.getParent(pane)?.id).toBe(other);
+  });
+
+  it('refuses a replacement source while the replacing transaction is open', () => {
+    const store = setup();
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    expect(engine.tryBegin(pane)).toBe(true);
+    store.transact(() => {
+      store.unregisterNode(pane);
+      store.registerNode(createNode({ id: pane, parentId: other }));
+      store.showNode(pane);
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(false);
+    });
+    expect(store.truth.getParent(pane)?.id).toBe(other);
+  });
+
   it.each(['different target', 'different intent', 'outside'] as const)(
     'finishes an insert before a listener samples a point over %s',
     (change) => {
@@ -1418,6 +1519,34 @@ it('discards a controlled insert once the offered target goes absent', () => {
   engine.drop({ x: 50, y: 50 });
   expect(commit).not.toHaveBeenCalled();
   expect(store.truth.getParent(pane)?.id).toBe(other);
+});
+
+it('keeps a resize-locked float in the configured split source wrapper', () => {
+  const store = setup();
+  const desktop = desktopStrategy();
+  const wrapper = asNodeId('new-desktop');
+  store.setStrategy(other, 'desktop');
+  store.setHints(pane, { preferredSize: { w: 100, h: 80 } });
+  floatNode(store, desktop as never, pane, other, {
+    at: { x: 50, y: 30 },
+    size: { w: 180, h: 160 },
+  });
+  store.setLock(pane, { resize: true });
+  store.updateContainerConfig(zone, { drop: { wrap: { strategyId: 'desktop' } } });
+  const engine = new DragEngine(store, {
+    getStrategy: (name) => (name === 'desktop' ? (desktop as never) : undefined),
+    makeStackId: () => wrapper,
+  });
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
+  });
+  expect(engine.tryBegin(pane)).toBe(true);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  engine.drop();
+  expect(store.truth.getParent(pane)?.id).toBe(wrapper);
+  expect(store.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 180, h: 160 });
 });
 
 it('docks into a split source wrapper after its ID callback enables tearing', () => {

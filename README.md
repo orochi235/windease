@@ -2937,7 +2937,13 @@ if (from !== null) {
 a caller can gray out a command by asking for its plan first. The plan's
 `parentId` and `at` identify where the pane settles after pins, a source
 group that dissolves, the destination strategy's `land` hook, and a
-`storeOrderCommit` take effect. If the requested parent or slot differs,
+`storeOrderCommit` take effect. During a pointer drag, hover reuses the
+store-backed order while the planned drop and tracked inputs agree. If the
+callback depends on external state, register it again to refresh a resting
+hover. With `Container`, supply a new `onChildOrderChange` callback identity.
+Release always checks the latest order.
+
+If the requested parent or slot differs,
 `anchorParentId` (for a reparent) and `anchorAt` remember the request.
 `applyMove` leaves the pane in place if the requested occupant changes or
 the pane would settle elsewhere. Pass it the policies, order controls and

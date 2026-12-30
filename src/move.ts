@@ -328,12 +328,12 @@ export function applyMove(
         () => movePlan(world, plan.id, requestedParent, anchor),
         {
           ...checks,
-          admits: (drop, start) => {
+          admits: (drop, start, hostHandoff) => {
             if (verifySettlement) {
               const settled = settledPlace(store.truth, plan.id, from, requestedParent);
               if (settled?.parentId !== plan.parentId || settled.at !== plan.at) return false;
             }
-            return checks.admits(drop, start);
+            return checks.admits(drop, start, hostHandoff);
           },
         },
       );

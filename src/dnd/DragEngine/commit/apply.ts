@@ -37,7 +37,9 @@ export interface DropChecks {
    * Asked of the tree the drop leaves, before it commits. Where a store-backed
    * commit writes the order, that is the tree the commit leaves.
    */
-  readonly admits: (plan: DropPlan, start: number) => boolean;
+  readonly admits: (plan: DropPlan, start: number, hostHandoff?: boolean) => boolean;
+  /** Final admission, before handing a committed result to an external owner. */
+  readonly finalize?: () => boolean;
 }
 
 const REFUSED = Symbol('drop refused');
@@ -96,12 +98,16 @@ export function applyDrop(
       };
       // A savepoint of its own, so the journal notes every order the move changes.
       const written = () => mutate(core, moveUnlessOwned);
-      const admitted = () => withTrialInputChecks(store, () => checks.admits(plan, start));
+      const admitted = (hostHandoff = false) =>
+        withTrialInputChecks(store, () => checks.admits(plan, start, hostHandoff));
+      let finalized = false;
+      const finish = checks.finalize;
+      const finalize = finish && (() => (finalized ||= finish()));
       const settled =
         ordered && controlled
-          ? commitOrder(world, plan, written, admitted)
+          ? commitOrder(world, plan, written, admitted, finalize)
           : written() && admitted();
-      if (!settled) throw REFUSED;
+      if (!settled || finalize?.() === false) throw REFUSED;
       return true;
     });
   } catch (error) {
@@ -139,7 +145,8 @@ function commitOrder(
   world: DropApplyWorld,
   plan: OrderedPlan,
   written: () => boolean,
-  admitted: () => boolean,
+  admitted: (hostHandoff?: boolean) => boolean,
+  finalize: (() => boolean) | undefined,
 ): boolean {
   const { store, orderControlFor, hasStoreOrderControl } = world;
   const { draggingId, targetId } = plan;
@@ -147,7 +154,7 @@ function commitOrder(
   const insertIndex = plan.kind === 'insert' ? plan.index : undefined;
   const parentIn = (tree: TruthView) => tree.getNode(draggingId)?.membership?.parentId;
   const source = parentIn(store.truth);
-  const bare = () => written() && admitted();
+  const bare = () => written() && admitted(true);
   const trialResult = (trial: ReturnType<typeof runTrial<boolean>>) => {
     if (!trial.ok) throw trial.refusal;
     return trial.result;
@@ -157,6 +164,7 @@ function commitOrder(
     const tried = runTrial(store, bare);
     return (
       trialResult(tried) &&
+      finalize?.() !== false &&
       commitControlled(store, orderControlFor, draggingId, targetId, tried.reader, insertIndex)
     );
   }
@@ -186,7 +194,9 @@ function commitOrder(
   };
   const waitsForHost = (parent: NodeId) => hostOwned && parent === source && parent !== settled;
   const settle = (handoff?: (tree: TruthView) => void) => {
-    const needsMove = !storeOwned || waitsForHost(writeOwners());
+    const parent = storeOwned ? writeOwners() : undefined;
+    const needsMove = parent === undefined || waitsForHost(parent);
+    if (!needsMove && parent === source && source !== settled) return false;
     if (needsMove && handoff) {
       const tried = runTrial(store, bare);
       if (!trialResult(tried)) return false;
@@ -200,7 +210,10 @@ function commitOrder(
   if (core.trial || !hostOwned) return settle();
 
   if (storeOwned && !trialResult(runTrial(store, () => settle()))) return false;
-  return settle((tree) => calls(false, tree));
+  return settle((tree) => {
+    if (finalize?.() === false) throw REFUSED;
+    calls(false, tree);
+  });
 }
 
 function refused(): false {

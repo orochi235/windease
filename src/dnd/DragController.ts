@@ -33,6 +33,7 @@ import {
   type FrameScheduler,
   type StrategyLookup,
 } from './DragEngine/index.js';
+import { mergedTarget } from './DragEngine/targets.js';
 import {
   type DropTarget,
   type DropTargetRegistration,
@@ -198,9 +199,9 @@ function eachClip(
   }
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
     clipViewport(scrollEl);
-  for (const { element: parent, style, holds } of holdingAncestors(el)) {
+  for (const { element: parent, style, holds, aboveTopLayer } of holdingAncestors(el)) {
     if (style.display === 'none' || style.contentVisibility === 'hidden') return false;
-    if (parent === scrollEl) {
+    if (parent === scrollEl && !aboveTopLayer) {
       clipViewport(parent);
       continue;
     }
@@ -342,6 +343,7 @@ interface NaturalSizeReader {
   active: boolean;
   read: (id: NodeId) => Size | undefined;
   contains?: ((element: Element) => boolean) | undefined;
+  surface?: (() => Element | null) | undefined;
 }
 
 /**
@@ -368,6 +370,7 @@ export class DragController {
   private retired = false;
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
+  private targetRevision = 0;
   private dropModal: Element | undefined;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
@@ -485,8 +488,9 @@ export class DragController {
   /** Tell every observer, until one of them changes whether the root is followed: that change
    *  has already been announced to all of them. */
   private announceDragShadow(root: ShadowRoot, token: object | undefined): void {
-    for (const listener of this.dragShadowListeners) {
+    for (const listener of [...this.dragShadowListeners]) {
       if (this.dragShadows.get(root) !== token) return;
+      if (!this.dragShadowListeners.has(listener)) continue;
       this.notifyDragShadow(listener, root, token !== undefined);
     }
   }
@@ -572,10 +576,11 @@ export class DragController {
     parentId: NodeId,
     read: (id: NodeId) => Size | undefined,
     contains?: (element: Element) => boolean,
+    surface?: () => Element | null,
   ): () => void {
     const readers = this.naturalReaders.get(parentId) ?? [];
     this.naturalReaders.set(parentId, readers);
-    const registration = { read, contains, active: true };
+    const registration = { read, contains, surface, active: true };
     readers.push(registration);
     return () => {
       registration.active = false;
@@ -640,6 +645,7 @@ export class DragController {
       },
     };
     layers.push(registration);
+    this.targetRevision++;
     this.elements.set(id, layers);
     const scrollingLayer = (el = registration.element()) => {
       if (!el) return null;
@@ -667,6 +673,10 @@ export class DragController {
         const box = screenBox(el);
         return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
       },
+      geometryCarrier: () => {
+        const el = registration.element();
+        return el && this.geometryCarrier(id, el);
+      },
       bounds: () => {
         const el = registration.element();
         return el ? targetBounds(el, scrollingLayer(el)?.box) : null;
@@ -681,10 +691,8 @@ export class DragController {
       },
       layoutExtent: () => {
         const el = registration.element();
-        if (el?.localName === 'svg') {
-          const svg = el as SVGSVGElement;
-          return svg.ownerSVGElement ? null : svgLayoutExtent(svg);
-        }
+        if (el && (el.localName === 'svg' || el.namespaceURI === 'http://www.w3.org/2000/svg'))
+          return svgLayoutExtent(el);
         return el && (el.clientWidth || el.clientHeight) ? contentBoxSize(el) : null;
       },
       contentPoint: (point) => {
@@ -747,6 +755,7 @@ export class DragController {
       if (at < 0) return;
       layers.splice(at, 1);
       delete registration.target;
+      this.targetRevision++;
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
@@ -759,11 +768,36 @@ export class DragController {
         if (!layers.includes(registration)) return;
         options = next;
         registration.target = target();
+        this.targetRevision++;
         off.update(registration.target);
         this.syncDragShadows();
         this.reflectHover(this.engine.state());
       },
     });
+  }
+
+  /** The actual slot that moves this element. A marker on the target itself
+   *  needs a containing layout for its logical parent before it denotes a slot. */
+  private geometryCarrier(id: NodeId, el: Element): NodeId | null | undefined {
+    if (!el.ownerDocument?.defaultView) return undefined;
+    const parent = this.store.truth.getNode(id)?.membership?.parentId;
+    const views = parent === undefined ? undefined : this.elements.get(parent);
+    let parentView: Element | null = null;
+    for (let index = (views?.length ?? 0) - 1; index >= 0; index--) {
+      parentView = views![index]!.element();
+      if (parentView) break;
+    }
+    for (const { element, holds } of holdingAncestors(el)) {
+      if (!holds) continue;
+      if (parent !== undefined) {
+        if (parentView === element) return id;
+        if (element.getAttribute?.('data-node-container') === parent) return undefined;
+      }
+      const pane =
+        element.getAttribute?.('data-placement-box') ?? element.getAttribute?.('data-node');
+      if (pane != null && pane !== id) return pane as NodeId;
+    }
+    return null;
   }
 
   /** @internal Whether this controller belongs to the current React store. */
@@ -805,48 +839,20 @@ export class DragController {
     this.pointerType = options?.pointerType;
     const sourceElement = options?.[pointerDragSource];
     this.sourceElement = sourceElement;
-    if (sourceElement) {
-      const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
-      if (parent !== undefined) {
-        const layers = this.elements.get(parent);
-        let releaseTarget: (() => void) | undefined;
-        for (let index = (layers?.length ?? 0) - 1; index >= 0; index--) {
-          const layer = layers![index]!;
-          try {
-            const element = layer.element();
-            if (!element || !containsElement(element, sourceElement)) continue;
-            releaseTarget = this.engine.preferSourceTarget(parent, () => layer.target);
-            break;
-          } catch (error) {
-            trace('dnd', `source drop target element for ${parent} failed: ${error}`);
-          }
-        }
-        let releaseMeasurements: (() => void) | undefined;
-        const readers = this.naturalReaders.get(parent);
-        for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
-          const reader = readers?.[index];
-          if (!reader?.contains?.(sourceElement)) continue;
-          releaseMeasurements = this.engine.preferSourceMeasurements({
-            source: sourceId,
-            parentId: parent,
-            read: (id) => (reader.active ? reader.read(id) : undefined),
-          });
-          break;
-        }
-        this.clearSourceMeasurements = () => {
-          releaseTarget?.();
-          releaseMeasurements?.();
-        };
-      }
-    }
-    this.starting = options?.[observePointerDragStart];
-    this.targetWindow =
-      options?.targetWindow === undefined
-        ? typeof window === 'undefined'
-          ? undefined
-          : window
-        : options.targetWindow;
     try {
+      if (sourceElement) {
+        const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
+        if (parent !== undefined) {
+          this.preferSourceView(parent, sourceId, sourceElement);
+        }
+      }
+      this.starting = options?.[observePointerDragStart];
+      this.targetWindow =
+        options?.targetWindow === undefined
+          ? typeof window === 'undefined'
+            ? undefined
+            : window
+          : options.targetWindow;
       return this.engine.tryBegin(sourceId, options?.cursor);
     } finally {
       this.starting = undefined;
@@ -858,6 +864,82 @@ export class DragController {
         this.clearSourceMeasurements = undefined;
         this.targetWindow = undefined;
       }
+    }
+  }
+
+  private preferSourceView(parent: NodeId, source: NodeId, grip: Element): void {
+    const ancestors = new Map<Element, number>();
+    for (let el: Element | null = grip; el; el = composedParent(el)) {
+      ancestors.set(el, ancestors.size);
+    }
+    const distance = (surface: Element): number => {
+      for (let el: Element | null = surface; el; el = composedParent(el)) {
+        const rank = ancestors.get(el);
+        if (rank !== undefined) return rank;
+      }
+      return Infinity;
+    };
+    const elementOf = (layer: DropElementRegistration) => {
+      try {
+        return layer.element();
+      } catch (error) {
+        trace('dnd', `source drop target element for ${parent} failed: ${error}`);
+        return null;
+      }
+    };
+    let view: Element | undefined;
+    let closest = Infinity;
+    for (const layer of this.elements.get(parent) ?? []) {
+      const element = elementOf(layer);
+      if (!element) continue;
+      const rank = distance(element);
+      if (rank !== Infinity && rank <= closest) {
+        view = element;
+        closest = rank;
+      }
+    }
+    let releaseTarget: (() => void) | undefined;
+    let releaseMeasurements: (() => void) | undefined;
+    this.clearSourceMeasurements = () => {
+      releaseTarget?.();
+      releaseMeasurements?.();
+    };
+    if (view) {
+      let revision = -1;
+      let target: DropTarget | null = null;
+      releaseTarget = this.engine.preferSourceTarget(parent, () => {
+        if (revision !== this.targetRevision) {
+          revision = this.targetRevision;
+          const targets = (this.elements.get(parent) ?? []).flatMap((layer) =>
+            layer.target && elementOf(layer) === view ? [layer.target] : [],
+          );
+          target = mergedTarget(targets);
+        }
+        return target ?? undefined;
+      });
+    }
+
+    let reader: NaturalSizeReader | undefined;
+    let nearest = Infinity;
+    for (const candidate of this.naturalReaders.get(parent) ?? []) {
+      const surface = candidate.surface?.();
+      const rank = surface ? distance(surface) : candidate.contains?.(grip) ? 0 : Infinity;
+      if (rank === Infinity) continue;
+      // Any reader for the chosen view wins over a nearby reader for another view.
+      const score =
+        surface && (surface === view || (view && containsElement(surface, view))) ? -1 : rank;
+      if (score <= nearest) {
+        reader = candidate;
+        nearest = score;
+      }
+    }
+    if (reader) {
+      const chosen = reader;
+      releaseMeasurements = this.engine.preferSourceMeasurements({
+        source,
+        parentId: parent,
+        read: (id) => (chosen.active ? chosen.read(id) : undefined),
+      });
     }
   }
 

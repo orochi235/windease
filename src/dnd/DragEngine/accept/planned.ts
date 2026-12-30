@@ -1,4 +1,5 @@
 import type { NodeId } from '../../../node.js';
+import { coreOf } from '../../../store/core.js';
 import { trace } from '../../../trace.js';
 import { type DropPlan, planDrop } from '../commit/plan.js';
 import type { DropCandidate, DropWorld } from '../types.js';
@@ -12,8 +13,8 @@ export interface PlannedDrop {
 
 /**
  * Plan `drop` where it lands now, for the hover's trial and the commit alike.
- * Naming a new wrapper can call the host, which may change the tree, so the
- * site is read again after it. A drop whose site moved is discarded rather
+ * Naming a wrapper or reading tear geometry can call the host, which may
+ * change the tree, so the site is read again after either. A drop whose site moved is discarded rather
  * than planned again: what the pointer was offered was the old one.
  */
 export function plannedDrop(
@@ -23,17 +24,28 @@ export function plannedDrop(
   options?: Parameters<typeof planDrop>[3],
 ): PlannedDrop | undefined {
   const site = siteFor(world, draggingId, drop);
+  const core = drop.tear ? coreOf(world.store) : undefined;
+  const version = core?.version;
+  const journalSize = core?.journal.size;
   const plan = site && planDrop(world, draggingId, drop, options);
   if (!plan) return undefined;
-  if ((plan.kind !== 'stack' && plan.kind !== 'split') || plan.wrapperId === undefined)
+  const namesWrapper =
+    (plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined;
+  if (
+    !namesWrapper &&
+    (plan.kind !== 'tear' || (version === core?.version && journalSize === core?.journal.size))
+  )
     return { plan, site };
   const current = siteFor(world, draggingId, drop);
   if (
-    !current?.structural ||
+    !current ||
+    (namesWrapper && !current.structural) ||
+    current.sourceLifecycle !== site.sourceLifecycle ||
     current.targetId !== site.targetId ||
+    current.targetLifecycle !== site.targetLifecycle ||
     current.sourceParentId !== site.sourceParentId
   ) {
-    trace('dnd', `${plan.kind} of ${draggingId}: ${site.targetId} moved while naming its wrapper`);
+    trace('dnd', `${plan.kind} of ${draggingId}: ${site.targetId} changed while planning the drop`);
     return undefined;
   }
   return { plan, site: current };

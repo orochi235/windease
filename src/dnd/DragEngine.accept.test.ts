@@ -1496,6 +1496,42 @@ describe('DragEngine — config.accepts', () => {
     host.destroy();
   });
 
+  it.each(['open', 'replace'] as const)(
+    'keeps pre-drop admission when a landing hook would %s the destination',
+    (change) => {
+      const s = acceptsStore(change === 'open' ? false : { kinds: ['tool'] });
+      const source = asNodeId('p');
+      const target = asNodeId('z2');
+      const overflow = asNodeId('overflow');
+      s.registerNode(createNode({ id: overflow, container: { strategyId: 'none', config: {} } }));
+      const strategy: LayoutStrategy<unknown> = {
+        name: 'rewrite-destination',
+        land: ({ store, state }) => {
+          if (change === 'open') s.updateContainerConfig(target, { accepts: null });
+          else {
+            store.moveNode(source, overflow);
+            store.unregisterNode(target);
+            store.registerNode(
+              createNode({ id: target, container: { strategyId: 'none', config: {} } }),
+            );
+            s.showNode(target);
+          }
+          return state;
+        },
+        layout: () => ({ placements: new Map(), affordances: [] }),
+      };
+      const host = new ContainerHost(s, target, new Map([['none', strategy as never]]));
+      const engine = new DragEngine(s);
+      engine.addDropTarget(target, at(SQUARE));
+      expect(engine.tryBegin(source)).toBe(true);
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(false);
+      engine.drop({ x: 50, y: 50 });
+      expect(s.truth.getParent(source)?.id).toBe('z1');
+      host.destroy();
+    },
+  );
+
   it.each([false, true])(
     'refuses a landing hook that removes its source (replace=%s)',
     (replace) => {

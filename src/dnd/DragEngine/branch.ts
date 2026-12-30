@@ -9,12 +9,15 @@ type BranchWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'>
 /** A registered destination cannot receive drops inside a closed subtree. */
 export function dropBranchVisible(store: Store, id: NodeId, world?: BranchWorld): boolean {
   if (!world) {
-    return (
-      store.truth.getAncestors(id).length > 0 &&
-      store.truth
-        .getAncestors(id)
-        .every(({ lifecycle }) => lifecycle.state !== 'hidden' && lifecycle.state !== 'destroyed')
-    );
+    let node = store.truth.getNode(id);
+    if (!node) return false;
+    while (node) {
+      const { state } = node.lifecycle;
+      if (state === 'hidden' || state === 'destroyed') return false;
+      const parentId: NodeId | undefined = node.membership?.parentId;
+      node = parentId === undefined ? undefined : store.truth.getNode(parentId);
+    }
+    return true;
   }
   const refused = firstRefused(store.truth, id, DROPPABLE, (parent) => ({
     strategy: stackArrangementFor(world, parent)?.strategy ?? drawingStrategyFor(world, parent),

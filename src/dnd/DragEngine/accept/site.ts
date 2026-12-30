@@ -28,11 +28,16 @@ export interface DropSite {
   readonly structural: boolean;
   /** The incumbent as measured in its original slot, before it moves inside the wrapper. */
   readonly incumbent?: Node;
-  /** Original destination options still apply if the drop dissolves it. */
+  readonly targetLifecycle: Node['lifecycle'];
+  /** The destination that offered the drop supplies its admission rules. */
   readonly originalTarget: ContainerCap;
   readonly originalPolicy: AcceptPolicy | undefined;
   readonly originalStrategy: ReturnType<typeof dropStrategyAt>;
-  readonly originalHover?: { container: ContainerCap; policy: AcceptPolicy | undefined };
+  readonly originalHover?: {
+    container: ContainerCap;
+    lifecycle: Node['lifecycle'];
+    policy: AcceptPolicy | undefined;
+  };
   /** Host that measured a promoted child, before its wrapper disappeared. */
   readonly promoted?: {
     id: NodeId;
@@ -151,15 +156,23 @@ export function siteFor(
     return undefined;
   }
   if (!targetOpen(world, targetId)) return undefined;
-  if (tear && strategyOptions(container.config).accepts === false) {
+  if (strategyOptions(container.config).accepts === false) {
     traceReject(world.rejectTraces, targetId, 'accepts: false');
     return undefined;
   }
   let originalHover: DropSite['originalHover'];
   if (hoveredId !== targetId) {
-    const hovered = store.truth.getNode(hoveredId)?.container;
-    if (!hovered || !targetOpen(world, hoveredId)) return undefined;
-    originalHover = { container: hovered, policy: world.dropTargets.get(hoveredId)?.acceptPolicy };
+    const hovered = store.truth.getNode(hoveredId);
+    if (!hovered?.container || !targetOpen(world, hoveredId)) return undefined;
+    if (strategyOptions(hovered.container.config).accepts === false) {
+      traceReject(world.rejectTraces, hoveredId, 'accepts: false');
+      return undefined;
+    }
+    originalHover = {
+      container: hovered.container,
+      lifecycle: hovered.lifecycle,
+      policy: world.dropTargets.get(hoveredId)?.acceptPolicy,
+    };
   }
   if (orderControls.size > 0 && !tear && intent?.kind !== 'cell') {
     const newStack = intent?.kind === 'stack' && wraps(world, intent);
@@ -189,6 +202,7 @@ export function siteFor(
     sourceParentId: parentId,
     sourceKind: source.kind,
     sourceLifecycle: source.lifecycle,
+    targetLifecycle: target.lifecycle,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
     originalStrategy: dropStrategyAt(world, target),

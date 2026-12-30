@@ -32,10 +32,9 @@ export function commitDrop(
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
     return applyDrop({ ...world, orderControlFor }, prepare, {
       ready: live,
-      admits: (plan, start) => {
-        if (!checks?.admits(plan, start) || !live()) return false;
-        return admitted();
-      },
+      admits: (plan, start, hostHandoff) =>
+        checks?.admits(plan, start, hostHandoff) === true && live(),
+      finalize: () => live() && admitted(),
     });
   } catch (err) {
     // Listeners looped over a drop that had already committed, and the gesture reports it as one.
