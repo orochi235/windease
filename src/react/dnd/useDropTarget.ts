@@ -9,6 +9,7 @@ import {
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { NodeId, Store } from '../../index.js';
+import { hasDropBox, interactiveDropElement, renderedBranch } from '../../view-dom.js';
 import { registerContainerControls } from '../container-controls.js';
 import { Context } from '../Provider.js';
 import { useStoreDragController } from './useStoreDragController.js';
@@ -41,6 +42,10 @@ export function useDropRegistration(
     if (!store || !enabled) return;
     return registerContainerControls(store, id, {
       acceptPolicy: () => latest.current.acceptPolicy,
+      available: () => {
+        const el = interactiveDropElement(latest.current.ref.current);
+        return el !== null && hasDropBox(el) && renderedBranch(el, undefined, true);
+      },
     });
   }, [store, id, enabled, latest]);
   const binding = useRef<{

@@ -2952,6 +2952,38 @@ it.each([false, true])('keeps keyboard target priority with custom target %s', (
   expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
 });
 
+it.each([false, true])(
+  'prefers visible drop registrations for keyboard moves (controller=%s)',
+  (withController) => {
+    const store = storeWithNodes();
+    const refuse = () => false;
+    function Targets({ hideBoth }: { hideBoth: boolean }) {
+      const visible = useRef<HTMLDivElement>(null);
+      const hidden = useRef<HTMLDivElement>(null);
+      useDropTarget(Z, visible, {});
+      useDropTarget(Z, hidden, { acceptPolicy: refuse });
+      return (
+        <>
+          <div ref={visible} style={{ display: hideBoth ? 'none' : 'block' }} />
+          <div ref={hidden} style={{ display: 'none' }} />
+        </>
+      );
+    }
+    const tree = (hideBoth: boolean) => {
+      const targets = <Targets hideBoth={hideBoth} />;
+      return (
+        <Provider store={store}>
+          {withController ? <DragProvider dragOverlay={null}>{targets}</DragProvider> : targets}
+        </Provider>
+      );
+    };
+    const view = render(tree(false));
+    expect(containerControl(store, Z, 'acceptPolicy')).toBeUndefined();
+    view.rerender(tree(true));
+    expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
+  },
+);
+
 it('keeps an older keyboard policy behind a newer view after clearing and restoring it', () => {
   const store = storeWithNodes();
   const accept = () => true;

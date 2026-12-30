@@ -3,6 +3,7 @@ import { type ChildOrderCommit, type NodeId, type Store, trace } from '../index.
 
 /** What a mounted container decides about its own children, each answer read when asked. */
 export interface ContainerControls {
+  available?: () => boolean;
   acceptPolicy?: () => AcceptPolicy | undefined;
   commitOrder?: () => ChildOrderCommit | undefined;
 }
@@ -33,12 +34,21 @@ export function registerContainerControls(
 }
 
 /** The latest registration's answer, or the one before's where it has none. */
-export function containerControl<K extends keyof ContainerControls>(
+export function containerControl<K extends Exclude<keyof ContainerControls, 'available'>>(
   store: Store,
   id: NodeId,
   key: K,
 ): ReturnType<NonNullable<ContainerControls[K]>> | undefined {
   const layers = byStore.get(store)?.get(id);
+  let anyAvailable = false;
+  for (let i = (layers?.length ?? 0) - 1; i >= 0; i--) {
+    const layer = layers![i]!;
+    if (layer.available?.() === false) continue;
+    anyAvailable = true;
+    const answer = layer[key]?.();
+    if (answer) return answer as ReturnType<NonNullable<ContainerControls[K]>>;
+  }
+  if (anyAvailable) return undefined;
   for (let i = (layers?.length ?? 0) - 1; i >= 0; i--) {
     const answer = layers![i]![key]?.();
     if (answer) return answer as ReturnType<NonNullable<ContainerControls[K]>>;

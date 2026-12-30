@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use available drop registrations for keyboard move policies when the destination has a visible target.
+
 - Give inline reorder grips a touch box even when an authored stylesheet marks inline display important.
 
 - Start a reorder from a grip inside its pane’s open modal while continuing to block presses behind it.
