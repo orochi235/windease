@@ -42,6 +42,9 @@ A decision here changes only by a new ruling; add its date.
   takes no drop, even with a visible child. Seams come from those boxes, so blank space can go to another line's
   panes than CSS would say. Following each fragment took hundreds of lines for layouts no app has asked for; a
   scour defect about one is a dismissal. The browser's paint stack says which of several overlapping panes is on top.
+- **A split's wrapper is not held to a turned pane's cross extent** (2026-12-30). A turned pane stops at
+  its footprint, and the wrapper that replaces it carries only an aspect, so it grows with its slot. It
+  now holds several panes, and a cap would take a new hint (scour `core.part2_2` D259).
 
 ## Exotic presets
 
