@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the drag ghost above popovers and attached to its drag document as bodies and shadow targets change.
+
 - Keep text selection and editing gestures inside explicit drag handles.
 
 - Recheck pending drags against the pressed element’s current rendered grip.

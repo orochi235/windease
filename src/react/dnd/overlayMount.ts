@@ -97,11 +97,9 @@ export function useOverlayMount(
     visual?.addEventListener('resize', publish);
     visual?.addEventListener('scroll', publish);
     view?.addEventListener('resize', publish);
-    const shadows = new Set<ShadowRoot>();
-    // The fallback's roots, kept after their target leaves: a connected one still hides its
-    // fullscreen element and modals.
+    // Keep each root while it belongs to the drag document, even after its last target leaves.
     const seen = new Set<ShadowRoot>();
-    // The modals and fullscreen elements that opened while this watched, oldest first. What was
+    // The modals, popovers and fullscreen elements that opened while this watched, oldest first. What was
     // open before is never listed, since nothing says in what order it opened.
     const observed: Element[] = [];
     const enter = (element: Element) => {
@@ -154,13 +152,15 @@ export function useOverlayMount(
       let frameHit: Element | undefined;
       if (
         frameOnly &&
-        (!front || (front.isConnected && (front === currentFullscreen || isTopLayer(front))))
+        (!front ||
+          (front.ownerDocument === target &&
+            front.isConnected &&
+            (front === currentFullscreen || isTopLayer(front))))
       ) {
         if (!provisional) return;
         frameHit = layerAtCursor(currentFullscreen);
         if (!frameHit) return;
       }
-      for (const root of seen) if (!shadows.has(root) && !root.host.isConnected) seen.delete(root);
       const fullscreen = fullscreenIn(target, seen);
       currentFullscreen = fullscreen;
       // One found deeper in the root now joining was open all along.
@@ -172,7 +172,13 @@ export function useOverlayMount(
         fullscreens.push(fullscreen);
       for (let i = observed.length - 1; i >= 0; i--) {
         const element = observed[i];
-        if (element && element !== fullscreen && !isTopLayer(element)) observed.splice(i, 1);
+        if (
+          element &&
+          (element.ownerDocument !== target ||
+            !element.isConnected ||
+            (element !== fullscreen && !isTopLayer(element)))
+        )
+          observed.splice(i, 1);
       }
       uncertainOrder ||= joined !== undefined && joined !== 'start';
       const hit =
@@ -228,69 +234,90 @@ export function useOverlayMount(
         enter(fullscreen);
       }
     };
-    const onFullscreen = () => {
-      if (popover) raise();
-      else {
-        recordFullscreen();
-        resolveMount();
+    const respond = (opened: boolean, joined?: ShadowRoot) => {
+      if (!popover) {
+        resolveMount(joined);
+        return;
       }
+      const detached = !host.isConnected || host.ownerDocument !== target;
+      if (detached) target.body?.append(host);
+      if (opened || detached) raise();
+    };
+    const onFullscreen = () => {
+      if (!popover) recordFullscreen();
+      respond(true);
     };
     const onToggle = (event: Event) => {
       const toggled = event.composedPath()[0];
+      if (!toggled || !('nodeType' in toggled) || toggled.nodeType !== 1) return;
+      const element = toggled as HTMLElement;
       if (
-        (event as ToggleEvent).newState === 'open' &&
-        view &&
-        toggled instanceof view.HTMLElement &&
-        !dragOverlays.has(toggled) &&
-        toggled.hasAttribute('popover')
+        !element.isConnected ||
+        element.ownerDocument !== target ||
+        dragOverlays.has(element) ||
+        !element.hasAttribute('popover')
       )
-        raise();
+        return;
+      const opened = (event as ToggleEvent).newState === 'open';
+      if (opened) enter(element);
+      respond(opened);
+    };
+    const options = {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['open'],
+      attributeOldValue: true,
     };
     const onMutations = (changes: MutationRecord[]) => {
-      if (!view) return;
+      let pruned = false;
+      for (const root of seen) {
+        if (root.host.isConnected && root.host.ownerDocument === target) continue;
+        root.removeEventListener('toggle', onToggle, true);
+        seen.delete(root);
+        pruned = true;
+      }
+      if (pruned && observer) {
+        changes.push(...observer.takeRecords());
+        observer.disconnect();
+        observer.observe(target, options);
+        for (const root of seen) observer.observe(root, options);
+      }
       let opened = false;
       if (!popover) recordFullscreen();
-      for (const { type, target: dialog, oldValue } of changes) {
-        if (type !== 'attributes' || !(dialog instanceof view.HTMLDialogElement)) continue;
-        if (popover) opened ||= dialog.open;
-        else if (oldValue === null && isNativeModal(dialog)) enter(dialog);
+      for (const { type, target: node, oldValue } of changes) {
+        if (type !== 'attributes') continue;
+        const dialog = node as HTMLDialogElement;
+        if (
+          dialog.localName !== 'dialog' ||
+          !dialog.isConnected ||
+          dialog.ownerDocument !== target ||
+          oldValue !== null ||
+          !dialog.open
+        )
+          continue;
+        opened = true;
+        if (isNativeModal(dialog)) enter(dialog);
       }
-      if (!popover) resolveMount();
-      else if (opened) raise();
+      respond(opened);
     };
     const observer =
       view && typeof view.MutationObserver === 'function'
         ? new view.MutationObserver(onMutations)
         : null;
-    const options = {
-      subtree: true,
-      childList: !popover,
-      attributes: true,
-      attributeFilter: ['open'],
-      attributeOldValue: true,
-    };
     observer?.observe(target, options);
     target.addEventListener('toggle', onToggle, true);
     let started = false;
     const unwatch = controller.watchDragShadows((root, present) => {
-      if (present) {
-        shadows.add(root);
-        if (!popover) seen.add(root);
+      if (!present) {
+        // Drain openings already queued, while retaining the listener for pending toggles.
+        onMutations(observer?.takeRecords() ?? []);
+      } else if (!seen.has(root) && root.host.isConnected && root.host.ownerDocument === target) {
+        seen.add(root);
         observer?.observe(root, options);
         root.addEventListener('toggle', onToggle, true);
         // What opened in this root before it was watched went unseen.
-        if (!started) return;
-        if (popover) raise();
-        else resolveMount(root);
-      } else {
-        shadows.delete(root);
-        root.removeEventListener('toggle', onToggle, true);
-        // Disconnecting drops the queued records of every root, not only this one.
-        const queued = observer?.takeRecords() ?? [];
-        observer?.disconnect();
-        observer?.observe(target, options);
-        for (const shadow of popover ? shadows : seen) observer?.observe(shadow, options);
-        onMutations(queued);
+        if (started) respond(true, root);
       }
     });
     // A containing block can move with no event to say so: a transition, an animation, a script.
@@ -304,12 +331,6 @@ export function useOverlayMount(
     const startFallback = () => {
       popover = false;
       host.removeAttribute('popover');
-      options.childList = true;
-      observer?.observe(target, options);
-      for (const root of shadows) {
-        seen.add(root);
-        observer?.observe(root, options);
-      }
       resolveMount('start');
       if (view) frame = view.requestAnimationFrame(follow);
     };
@@ -333,7 +354,7 @@ export function useOverlayMount(
       visual?.removeEventListener('scroll', publish);
       view?.removeEventListener('resize', publish);
       view?.cancelAnimationFrame(frame);
-      for (const shadow of shadows) shadow.removeEventListener('toggle', onToggle, true);
+      for (const shadow of seen) shadow.removeEventListener('toggle', onToggle, true);
       host.remove();
     };
   }, [controller, target]);
