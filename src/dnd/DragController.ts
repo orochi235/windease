@@ -400,14 +400,9 @@ export class DragController {
     const options: DragEngineOptions = {
       schedule: rafScheduler,
       [withDropScope]: (point, sample) => {
-        const previous = this.dropModal;
         const document = this.dragDocument;
         this.dropModal = document && nativeModalAt(document, point.x, point.y);
-        try {
-          return sample();
-        } finally {
-          this.dropModal = previous;
-        }
+        return sample();
       },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
       topmost: (ids, point) => topmostAt(ids, point.x, point.y, (id) => this.elementOf(id)),
@@ -439,6 +434,7 @@ export class DragController {
       } else {
         if (this.frame !== undefined) rafScheduler.cancel(this.frame);
         this.frame = undefined;
+        this.dropModal = undefined;
         for (const layers of this.elements.values()) {
           for (const layer of layers) layer.clearScroll();
         }
@@ -599,7 +595,8 @@ export class DragController {
     const readElement = () => {
       const target = readRawElement();
       if (!target || target.isConnected === false) return null;
-      const modal = this.dropModal;
+      const scoped = this.dropModal;
+      const modal = scoped && isNativeModal(scoped) ? scoped : undefined;
       for (let node: Element | null = target; node; node = composedParent(node)) {
         if (node.hasAttribute?.('inert')) return null;
         if (modal ? node === modal : isNativeModal(node)) return target;

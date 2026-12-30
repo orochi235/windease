@@ -34,6 +34,7 @@ import { immediate, SampleQueue } from './samples.js';
 import {
   candidateFor,
   drawnPoints,
+  effectiveTarget,
   hitTargetAt,
   mergedTarget,
   type PointIn,
@@ -61,6 +62,7 @@ export class DragEngine {
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
   private offeredTarget: DropTarget | undefined;
+  private offeredLayer: DropTarget | undefined;
   private collapseCandidate: DropCandidate | undefined;
   private publishedCandidate: DropCandidate | undefined;
   private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
@@ -381,6 +383,7 @@ export class DragEngine {
         return (
           offered !== undefined &&
           offered === this.dropTargets.get(c.targetId) &&
+          effectiveTarget(offered) === this.offeredLayer &&
           this.checkAccept(c) &&
           offered === this.dropTargets.get(c.targetId)
         );
@@ -585,11 +588,13 @@ export class DragEngine {
       const candidate = candidateFor(this.world, source, hit, target);
       if (current()) {
         this.offeredTarget = target;
+        this.offeredLayer = effectiveTarget(target);
         this.collapseCandidate = candidate;
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
+    this.offeredLayer = undefined;
       this.collapseCandidate = undefined;
       this.publishedCandidate = undefined;
       gesture.offer(null);
@@ -779,6 +784,7 @@ export class DragEngine {
     if (!release || release.gesture !== gesture) return false;
     const { revision } = release;
     const offered = this.offeredTarget;
+    const layer = this.offeredLayer;
     const cursor = this.lastSample;
     const source = this.active.draggingId;
     const sameRelease = () => {
@@ -788,6 +794,7 @@ export class DragEngine {
         this.store.truth.getNode(source)?.lifecycle !== lifecycle ||
         offered === undefined ||
         offered !== this.offeredTarget ||
+        layer !== effectiveTarget(offered) ||
         this.dropTargets.get(hover.targetId) !== offered ||
         this.samples.revision !== revision ||
         this.lastSample?.x !== cursor?.x ||
@@ -835,6 +842,7 @@ export class DragEngine {
     this.lastSample = null;
     this.orderPreviewBefore = undefined;
     this.offeredTarget = undefined;
+    this.offeredLayer = undefined;
     this.collapseCandidate = undefined;
     this.publishedCandidate = undefined;
     this.inFlight = null;
