@@ -62,6 +62,10 @@ export interface GestureState<T> {
   readonly message: string;
 }
 
+function matches<T>(a: T, b: T, same: (a: T, b: T) => boolean): boolean {
+  return Object.is(a, b) || same(a, b);
+}
+
 const IDLE: GestureState<never> = Object.freeze({ active: false, armed: null, message: '' });
 
 /**
@@ -132,7 +136,7 @@ export class Gesture<T> {
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
     if (this.current !== initial || this.settling === generation) return false;
     const was = initial.armed;
-    const changed = next === null || was === null ? next !== was : !same(was, next);
+    const changed = next === null || was === null ? next !== was : !matches(was, next, same);
     if (this.current !== initial || this.settling === generation) return false;
     const message = this.describe(next);
     if (this.current !== initial || this.settling === generation) return false;
@@ -148,7 +152,7 @@ export class Gesture<T> {
 
     const settled = this.current;
     if (next === null || settled.armed === null || !this.isCurrent(generation)) return false;
-    const accepted = Object.is(settled.armed, next) || same(settled.armed, next);
+    const accepted = matches(settled.armed, next, same);
     return accepted && this.current === settled && this.isCurrent(generation);
   }
 
@@ -156,7 +160,8 @@ export class Gesture<T> {
     const next = offered.armed;
     const reported = this.reportedArm;
     const same = this.options.same ?? Object.is;
-    const changed = next === null || reported === null ? next !== reported : !same(reported, next);
+    const changed =
+      next === null || reported === null ? next !== reported : !matches(reported, next, same);
     if (changed && this.current === offered) {
       this.reportedArm = next;
       this.announceArm(next);
@@ -203,7 +208,8 @@ export class Gesture<T> {
         for (let attempt = 0; attempt < 8; attempt++) {
           const current = this.current;
           const armed = current.armed;
-          if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
+          if (!this.isCurrent(generation) || armed === null || !matches(target, armed, same))
+            return;
           if (
             this.releasing !== generation ||
             this.committing === generation ||
@@ -234,7 +240,11 @@ export class Gesture<T> {
         const admit = () => {
           if (this.committing !== generation || !this.isCurrent(generation)) return false;
           const current = this.current;
-          if (current.armed === null || !same(armed, current.armed) || this.current !== current)
+          if (
+            current.armed === null ||
+            !matches(armed, current.armed, same) ||
+            this.current !== current
+          )
             return false;
           this.admitted = generation;
           return true;

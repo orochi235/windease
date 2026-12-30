@@ -178,6 +178,21 @@ describe('Gesture — arming', () => {
     expect(onArm.mock.calls).toEqual([['A'], [null]]);
   });
 
+  it('releases and admits the same anonymous arm without asking the comparator', () => {
+    const commit = vi.fn((_: object, admit: () => boolean) => admit());
+    const gesture = new Gesture<object>({
+      name: 'anonymous offer',
+      same: () => false,
+      commit,
+      interruptibleCommit: true,
+    });
+    gesture.begin();
+    const target = {};
+    expect(gesture.offer(target)).toBe(true);
+    expect(gesture.release()).toBe(true);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(target, expect.any(Function));
+  });
+
   describe('inside an outer transaction', () => {
     const setup = (label?: string) => {
       const store = new Store();

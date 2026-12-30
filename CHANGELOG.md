@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow gestures to commit their unchanged arm when a comparator only matches identified targets.
+
 - Refuse in-flight gesture offers when a callback commits an arm and starts settlement.
 
 - Report when the browser declines a pointer capture request.
