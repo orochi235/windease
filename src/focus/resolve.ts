@@ -4,6 +4,7 @@ import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { askPolicy } from '../store/transaction.js';
+import type { StoreView } from '../store/view.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { desktopArrangement, raiseModeFor } from './arrangement.js';
@@ -109,7 +110,7 @@ type StrategyInputs = ReturnType<typeof focusLayoutInputs> & {
 function navigationRowContext(
   parent: Node,
   inputs: StrategyInputs,
-  view: Store['published'],
+  view: StoreView,
   check: NavigationCheck,
 ) {
   const storedState = view.getContainerState(parent.id);
