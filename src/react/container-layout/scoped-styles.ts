@@ -1,9 +1,16 @@
-import { type CSSProperties, type RefObject, useMemo, useState } from 'react';
+import {
+  type CSSProperties,
+  type RefObject,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { isIdentityView, type View } from '../../view.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import { hasLogicalEdges } from './logical.js';
-import { FRAME_ITEM_STYLES } from './styles.js';
+import { type ComposedStyle, FRAME_ITEM_STYLES, transformValue } from './styles.js';
 
 const SUBSTITUTION = /\b(?:var|env)\(/i;
 const COMPOSED_STYLES = new Set(['transform', 'transformOrigin', 'rotate', 'scale']);
@@ -26,13 +33,14 @@ export function useScopedStyles(
   style: CSSProperties | undefined,
   fitted: boolean,
   view: View,
-): CSSProperties | undefined {
+): { style: CSSProperties | undefined; composedStyle: ComposedStyle | null | undefined } {
   const composed = !isIdentityView(view);
+  const readStyle = useRef<(() => void) | undefined>(undefined);
   const bind = useMemo(() => {
-    if (!style) return null;
+    if (!style && !composed) return null;
     const logical = hasLogicalEdges(style);
     if (!fitted && !composed && !logical) return null;
-    const carriers = Object.entries(style).flatMap(([key, value]) => {
+    const carriers = Object.entries(style ?? {}).flatMap(([key, value]) => {
       if (typeof value !== 'string') return [];
       const moved = fitted && (FRAME_ITEM_STYLES.has(key) || key.startsWith('transition'));
       const substitute =
@@ -41,7 +49,7 @@ export function useScopedStyles(
       if (!substitute && !(moved && /em\b/i.test(value))) return [];
       return [{ key, value, moved, carrier: substitute ? `--windease-scope-${key}` : undefined }];
     });
-    if (carriers.length === 0) return null;
+    if (carriers.length === 0 && !composed) return null;
     return function attach(element: Element) {
       const el = element as HTMLElement;
       for (const { carrier, value } of carriers) if (carrier) el.style.setProperty(carrier, value);
@@ -53,20 +61,33 @@ export function useScopedStyles(
           const scoped = carrier ? (css?.getPropertyValue(carrier).trim() ?? '') : value;
           return moved && pixels !== undefined ? resolveFontUnits(scoped, pixels) : scoped;
         });
+        const individual = !!(transformValue(css?.rotate) || transformValue(css?.scale));
+        const origin = composed ? css?.transformOrigin : undefined;
         setResolved((previous) => {
-          if (previous?.bind === attach && values.every((value, i) => value === previous.values[i]))
+          if (
+            previous?.bind === attach &&
+            previous.origin === origin &&
+            previous.individual === individual &&
+            values.every((value, i) => value === previous.values[i])
+          )
             return previous;
           const authored: Record<string, unknown> = { ...style };
           for (const [i, { key }] of carriers.entries()) {
             if (values[i]) authored[key] = values[i];
             else delete authored[key];
           }
-          return { bind: attach, values, style: authored };
+          return { bind: attach, values, style: authored, origin, individual };
         });
       };
+      readStyle.current = read;
+      const Resize = el.ownerDocument.defaultView?.ResizeObserver;
+      const resize = composed && Resize ? new Resize(read) : undefined;
+      resize?.observe(el, { box: 'border-box' });
       const watch = watchComputedStyle(el, read, { ownStyle: false });
       read();
       return () => {
+        readStyle.current = undefined;
+        resize?.disconnect();
         watch.stop();
         for (const { carrier } of carriers) if (carrier) el.style.removeProperty(carrier);
       };
@@ -76,7 +97,23 @@ export function useScopedStyles(
     bind: ((element: Element) => () => void) | null;
     values: string[];
     style: CSSProperties;
+    origin: string | undefined;
+    individual: boolean;
   } | null>(null);
   useElementBinding(ref, bind);
-  return bind && resolved?.bind === bind ? resolved.style : style;
+  const matching = bind && resolved?.bind === bind ? resolved : undefined;
+  const individual = matching?.individual ?? false;
+  // A class can add an individual transform while the view supplies a top-left
+  // origin. Read again after that generated origin has left the cascade.
+  useLayoutEffect(() => {
+    if (individual) readStyle.current?.();
+  }, [individual]);
+  return {
+    style: matching?.style ?? style,
+    composedStyle: composed
+      ? matching
+        ? { origin: matching.origin, individual }
+        : null
+      : undefined,
+  };
 }

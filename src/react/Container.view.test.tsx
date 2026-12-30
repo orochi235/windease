@@ -742,6 +742,30 @@ describe('<Container view>', () => {
     expect(box.style.width).toBe('400px');
   });
 
+  it.each([true, false])('preserves a class pivot with an inline transform (%s)', (inline) => {
+    const store = new Store();
+    store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(ZONE);
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <style>{'.authored-pivot { transform-origin: 15px 25px; rotate: 10deg; }'}</style>
+          <Container
+            parentId={ZONE}
+            className="authored-pivot"
+            chrome={() => null}
+            viewport={{ w: 400, h: 300 }}
+            view={{ x: 5, y: 6, scale: 2 }}
+            {...(inline ? { style: { transform: 'rotate(10deg)' } } : {})}
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+    expect(box.style.transformOrigin).toBe('');
+    expect(box.style.transform).toContain('translate(15px, 25px)');
+  });
+
   it('leaves placements in layout pixels', () => {
     const { out } = renderDesktop({ x: 0, y: 0, scale: 0.5 });
     const win = out.container.querySelector('[data-node="a"]') as HTMLElement;

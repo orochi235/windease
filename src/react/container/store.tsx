@@ -306,7 +306,12 @@ export function StoreContainer({
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
-  const scopedStyle = useScopedStyles(ref, style, effectiveFit !== undefined, layout.view);
+  const { style: scopedStyle, composedStyle } = useScopedStyles(
+    ref,
+    style,
+    effectiveFit !== undefined,
+    layout.view,
+  );
   const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
     layout,
     ref,
@@ -332,7 +337,7 @@ export function StoreContainer({
         height: viewport.h,
         ...extent,
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
-        ...viewedStyle(layout.view, fitted?.boxStyle ?? scopedStyle),
+        ...viewedStyle(layout.view, fitted?.boxStyle ?? scopedStyle, composedStyle),
       }
     : {
         marginLeft: leadingOverflow?.marginLeft,
@@ -342,7 +347,7 @@ export function StoreContainer({
         height: '100%',
         ...extent,
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
-        ...viewedStyle(layout.view, scopedStyle),
+        ...viewedStyle(layout.view, scopedStyle, composedStyle),
       };
   useOverflowOrigin(scroller, viewport || scroller ? overflowOrigin : undefined, style);
   const framed = (box: ReactNode) => (

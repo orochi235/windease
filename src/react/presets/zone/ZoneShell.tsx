@@ -130,7 +130,12 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const scopedStyle = useScopedStyles(ref, style, props.fit !== undefined, view);
+  const { style: scopedStyle, composedStyle } = useScopedStyles(
+    ref,
+    style,
+    props.fit !== undefined,
+    view,
+  );
   const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
     layout,
     ref,
@@ -150,7 +155,7 @@ export function ZoneShell(props: ZoneShellProps) {
     // wrapper clips and the box never does. Content CSS flows clips as authored.
     ...(extent || (placed && zoomedScroll) ? { overflow: 'visible' } : null),
     ...(measuresOwnBox && extent ? { width: style?.width, height: style?.height } : null),
-    ...viewedStyle(view, fitted?.boxStyle ?? scopedStyle),
+    ...viewedStyle(view, fitted?.boxStyle ?? scopedStyle, composedStyle),
   };
   useOverflowOrigin(scroller, placesChildren ? overflowOrigin : undefined, style);
 

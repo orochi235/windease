@@ -28,24 +28,44 @@ function originOffsets(origin: string): [x: string, y: string] {
   return [ORIGIN_KEYWORDS[x.toLowerCase()] ?? x, ORIGIN_KEYWORDS[y.toLowerCase()] ?? y];
 }
 
+export interface ComposedStyle {
+  origin: string | undefined;
+  individual: boolean;
+}
+
+export function transformValue(value: unknown): string | undefined {
+  return value === undefined || value === '' || NO_TRANSFORM.test(String(value))
+    ? undefined
+    : String(value);
+}
+
 /**
  * `style` on a box shown at `view`. An authored transform applies around the view's, about
  * its own origin, as it would to a box holding the viewed one.
  */
-export function viewedStyle(view: View, style: CSSProperties | undefined): CSSProperties {
+export function viewedStyle(
+  view: View,
+  style: CSSProperties | undefined,
+  computed?: ComposedStyle | null,
+): CSSProperties {
   const shown = viewStyle(view);
-  if (!shown) return style ?? {};
-  const given = (value: unknown) =>
-    value === undefined || NO_TRANSFORM.test(String(value)) ? undefined : String(value);
-  const transform = given(style?.transform);
-  if (!transform && !given(style?.rotate) && !given(style?.scale)) return { ...style, ...shown };
-  const transformOrigin = given(style?.transformOrigin) ?? '50% 50%';
+  if (!shown || computed === null) return style ?? {};
+  const transform = transformValue(style?.transform);
+  if (
+    !transform &&
+    !computed?.individual &&
+    !transformValue(style?.rotate) &&
+    !transformValue(style?.scale)
+  )
+    return { ...style, ...shown };
+  const transformOrigin =
+    transformValue(computed?.origin) ?? transformValue(style?.transformOrigin) ?? '50% 50%';
   const [x, y] = originOffsets(transformOrigin);
   return {
     ...style,
     // The view is about the top left corner, wherever the shared origin is.
     transform: `${transform ? `${transform} ` : ''}translate(calc(-1 * ${x}), calc(-1 * ${y})) ${shown.transform} translate(${x}, ${y})`,
-    transformOrigin,
+    ...(computed ? {} : { transformOrigin }),
   };
 }
 

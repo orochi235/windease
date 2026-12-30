@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve stylesheet rotation and scaling pivots when applying a container view.
+
 - Use marked overlay panes for keyboard navigation and split previews.
 
 - Update workspace seam limits when a child’s measured content size changes.
