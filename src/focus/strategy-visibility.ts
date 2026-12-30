@@ -132,7 +132,11 @@ export function watchHost(
   const watchers = containers.get(parentId) ?? new Set();
   containers.set(parentId, watchers);
   watchers.add(watcher);
+  const offHints = store.events.on('node.hintsChanged', ({ id }) => {
+    if (id === parentId) watcher();
+  });
   return () => {
+    offHints();
     release?.();
     watchers.delete(watcher);
     if (watchers.size === 0 && containers.get(parentId) === watchers) containers.delete(parentId);

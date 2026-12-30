@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep stack subscriptions on the host selected by the current render mode.
+
 - Keep directional navigation on a measured view when another host with the same registry has yet to draw.
 
 - Give strategy navigation the options, state and resize locks of the host that drew the source pane.
