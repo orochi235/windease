@@ -526,6 +526,20 @@ describe('desktop affordances in <Container>', () => {
     },
   );
 
+  it('ignores an Enter repeat begun elsewhere while Space is held', () => {
+    const { store, hit } = renderDesktop({ controls: ['close'] });
+    const requests = vi.fn();
+    store.events.on('node.closeRequested', requests);
+    const close = hit('desktop:close:a');
+    fireEvent.keyDown(close, { key: ' ' });
+    fireEvent.keyDown(close, { key: 'Enter', repeat: true });
+    fireEvent.click(close, { detail: 0 });
+    expect(requests).not.toHaveBeenCalled();
+    fireEvent.keyUp(close, { key: ' ' });
+    fireEvent.click(close, { detail: 0 });
+    expect(requests).toHaveBeenCalledOnce();
+  });
+
   it('spends a held Space when Enter changes the button action', async () => {
     const { store, hit } = renderDesktop({ controls: ['minimize'] });
     const button = hit('desktop:minimize:a');
