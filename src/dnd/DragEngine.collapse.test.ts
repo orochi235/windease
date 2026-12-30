@@ -3,6 +3,7 @@ import { type CollapsePolicy, collapse } from '../collapse.js';
 import { ContainerHost } from '../container-host/index.js';
 import { asNodeId, createNode, type ScreenRectInput, Store, stripStrategy } from '../index.js';
 import type { LayoutItem } from '../layout-types.js';
+import { runTrial } from '../store/trial.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const ROOT = asNodeId('root');
@@ -92,6 +93,20 @@ describe('DragEngine with a collapse policy', () => {
     const { engine } = scene(collapse());
     engine.tryBegin(DOC);
     expect(engine.collapseDrag()?.accepts(SIDE)).toBe(true);
+  });
+
+  it('forgets a removed container probed without a drop registration', () => {
+    const { engine, store } = scene(collapse());
+    const tray = asNodeId('tray');
+    store.registerNode(createNode({ id: tray, container: { strategyId: 'strip', config: {} } }));
+    engine.tryBegin(DOC);
+    engine.updateHoverByPoint(500, 500);
+    const drag = engine.collapseDrag()!;
+    expect(drag.accepts(tray)).toBe(true);
+
+    store.unregisterNode(tray);
+    expect(runTrial(store, () => drag.accepts(tray))).toMatchObject({ ok: true, result: false });
+    engine.cancel();
   });
 
   it('says a container that refuses drops would not', () => {

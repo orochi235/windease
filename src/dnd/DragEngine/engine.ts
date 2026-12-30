@@ -88,7 +88,7 @@ export class DragEngine {
   private sampledThisFrame = false;
   private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
-  private unbindSource: (() => void) | undefined;
+  private unbindNodeRemoval: (() => void) | undefined;
   /** The view this engine's own drag left, whatever other drags are in flight on the store. */
   private sourceView: DragMeasurements | undefined;
 
@@ -406,14 +406,6 @@ export class DragEngine {
     const readTearSize = tearSizeReader(this.world, sourceId);
     this.readTearSize = readTearSize;
     this.gesture = gesture;
-    this.unbindSource = this.store.events.on('node.unregistered', ({ id }) => {
-      if (
-        id === sourceId &&
-        this.gesture === gesture &&
-        this.store.truth.getNode(sourceId)?.lifecycle !== node?.lifecycle
-      )
-        this.cancel('unregistered');
-    });
     this.lastSample = cursor ? onScreen({ ...cursor }) : null;
     this.active = {
       draggingId: sourceId,
@@ -434,6 +426,15 @@ export class DragEngine {
       },
     );
     this.verdicts = verdicts;
+    this.unbindNodeRemoval = this.store.events.on('node.unregistered', ({ id }) => {
+      verdicts.forget(id);
+      if (
+        id === sourceId &&
+        this.gesture === gesture &&
+        this.store.truth.getNode(sourceId)?.lifecycle !== node?.lifecycle
+      )
+        this.cancel('unregistered');
+    });
     this.inFlight = { ids: [sourceId], accepts };
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
       const current = isCurrent();
@@ -835,8 +836,8 @@ export class DragEngine {
     this.world.traceCede?.();
     this.refreshGeometry = false;
     this.sampledThisFrame = false;
-    this.unbindSource?.();
-    this.unbindSource = undefined;
+    this.unbindNodeRemoval?.();
+    this.unbindNodeRemoval = undefined;
     this.active = null;
     this.lastSample = null;
     this.orderPreviewBefore = undefined;

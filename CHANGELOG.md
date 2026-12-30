@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Release cached drag admission answers when their containers are removed.
+
 - Speed up hover admission in compact grids with fixed columns.
 
 - Show store-backed owner writes in mixed drop previews and tell host owners where the pane settles.
