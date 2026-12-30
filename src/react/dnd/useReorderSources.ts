@@ -317,6 +317,7 @@ export function bindGripDisplay(element: Element): () => void {
         continue;
       }
       roots.add(child);
+      if (child.shadowRoot) roots.add(child.shadowRoot);
       marked.add(child);
       child.setAttribute(CONTENT_GRIP, '');
       if (needsBox || isOrdinaryInline(child, style)) child.setAttribute(INLINE_CONTENT_GRIP, '');
