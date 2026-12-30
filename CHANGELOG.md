@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Clarify when splitting clears fixed pane sizes and how gutter drags save sizes.
+
 - Skip pin declarations when a destroyed container can no longer change child order.
 
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.

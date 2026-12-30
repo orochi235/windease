@@ -176,8 +176,9 @@ export interface MembershipCap {
    *     the slot with `Store.getPinnedIndex`.
    *  - `size?: { w?: number; h?: number }` — user intent, in **pixels**;
    *     honored by `stripStrategy` along its main axis. Either
-   *     dimension is optional. Gutter drags on split *clear* this key on the
-   *     two affected panes.
+   *     dimension is optional. A gutter drag stores a new `size` or `share`
+   *     for the panes it moves. Splitting a pane clears its size under the
+   *     old parent. Clear `size` to return a pane to ratio control.
    *  - `span?: { cols?: number; rows?: number }` — user intent, in **cell
    *     counts**; honored by grid only. Kept separate from `size` so one key
    *     doesn't mean pixels under one strategy and cells under another.
