@@ -24,6 +24,7 @@ export function paneLayerAt(
   panes: readonly { id: string; rect: Box }[],
   sticky: ReadonlyMap<string, StickyInset>,
   point: { x: number; y: number },
+  gap: number,
   source?: string,
   quarter = false,
 ): PaneLayer | undefined {
@@ -37,7 +38,7 @@ export function paneLayerAt(
       front = { id, z: rect.z, stuck };
   }
   if (front && front.id !== source) return { pane: front.id };
-  return stickyGutterAt(panes, sticky, point, quarter);
+  return stickyGutterAt(panes, sticky, point, quarter, gap);
 }
 
 /** The frozen track holding the point when no pane but the one in flight is under it. */
@@ -45,21 +46,32 @@ export function stickyGutterAt(
   panes: readonly { id: string; rect: Box }[],
   sticky: ReadonlyMap<string, StickyInset>,
   point: { x: number; y: number },
-  quarter = false,
+  quarter: boolean,
+  gapX: number,
+  gapY = gapX,
 ): StickyGutter | undefined {
   for (const held of ['y', 'x'] as const) {
     const across = quarter ? (held === 'x' ? 'y' : 'x') : held;
     const along = across === 'x' ? 'y' : 'x';
     const extent = along === 'x' ? 'w' : 'h';
-    let before: { id: string; at: number } | undefined;
-    let after = false;
+    const gap = along === 'x' ? gapX : gapY;
+    const cursor = point[along];
+    let before: string | undefined;
+    let end = -Infinity;
+    let start = Infinity;
     for (const { id, rect } of panes) {
       if (sticky.get(id)?.[held] === undefined || !within(rect, point, across)) continue;
       const at = rect[along];
-      if (at <= point[along] && (!before || at >= before.at)) before = { id, at };
-      if (at + rect[extent] >= point[along]) after = true;
+      const far = at + rect[extent];
+      // The dragged pane's own slot still belongs to the frozen track.
+      if (at <= cursor && cursor <= far) return { held, before: id };
+      if (far < cursor && far >= end) {
+        before = id;
+        end = far;
+      }
+      if (at > cursor && at < start) start = at;
     }
-    if (before && after) return { held, before: before.id };
+    if (before !== undefined && start <= end + gap) return { held, before };
   }
   return undefined;
 }

@@ -35,22 +35,44 @@ it.each([
   ['the content between scrolling panes', { x: 155, y: 80 }, undefined],
   ['past the last heading', { x: 300, y: 10 }, undefined],
 ])('finds %s', (_, point, layer) => {
-  expect(paneLayerAt(PANES, STICKY, point)).toEqual(layer);
+  expect(paneLayerAt(PANES, STICKY, point, 10)).toEqual(layer);
   const turned = PANES.map(({ id, rect: { x, y, z, w, h } }) => ({
     id,
     rect: { x: y, y: x, z, w: h, h: w },
   }));
-  expect(paneLayerAt(turned, STICKY, { x: point.y, y: point.x }, undefined, true)).toEqual(layer);
+  expect(paneLayerAt(turned, STICKY, { x: point.y, y: point.x }, 10, undefined, true)).toEqual(
+    layer,
+  );
 });
 
 it("holds the dragged heading's own slot in its frozen row", () => {
   const layer = { held: 'y', before: 'colB' };
-  expect(paneLayerAt(PANES, STICKY, { x: 110, y: 10 }, 'colB')).toEqual(layer);
-  expect(paneLayerAt(PANES, STICKY, { x: 130, y: 35 }, 'colB')).toEqual(layer);
-  expect(paneLayerAt(PANES, STICKY, { x: 130, y: 22 }, 'colB')).toEqual({ pane: 'float' });
+  expect(paneLayerAt(PANES, STICKY, { x: 110, y: 10 }, 10, 'colB')).toEqual(layer);
+  expect(paneLayerAt(PANES, STICKY, { x: 130, y: 35 }, 10, 'colB')).toEqual(layer);
+  expect(paneLayerAt(PANES, STICKY, { x: 130, y: 22 }, 10, 'colB')).toEqual({ pane: 'float' });
   const turned = PANES.map(({ id, rect: { x, y, z, w, h } }) => ({
     id,
     rect: { x: y, y: x, z, w: h, h: w },
   }));
-  expect(paneLayerAt(turned, STICKY, { x: 35, y: 130 }, 'colB', true)).toEqual(layer);
+  expect(paneLayerAt(turned, STICKY, { x: 35, y: 130 }, 10, 'colB', true)).toEqual(layer);
+});
+
+it('distinguishes a frozen gutter from an empty track in either orientation', () => {
+  const sticky = new Map<string, StickyInset>([
+    ['a', { y: 0 }],
+    ['c', { y: 0 }],
+  ]);
+  expect(
+    paneLayerAt([pane('a', 0, 0), pane('c', 220, 0)], sticky, { x: 150, y: 10 }, 10),
+  ).toBeUndefined();
+  expect(
+    paneLayerAt(
+      [pane('a', 0, 0, 0, 40, 100), pane('c', 0, 220, 0, 40, 100)],
+      sticky,
+      { x: 10, y: 150 },
+      10,
+      undefined,
+      true,
+    ),
+  ).toBeUndefined();
 });

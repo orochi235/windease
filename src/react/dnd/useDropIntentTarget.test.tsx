@@ -420,6 +420,8 @@ it('anchors the trailing half of a sticky strip pane before the pane it covers',
 
 it('reads a grid’s frozen row apart from the row scrolled under it', async () => {
   const store = storeWithNodes();
+  store.setStrategy(Z, 'grid');
+  store.updateContainerConfig(Z, { gap: 20 });
   for (const id of [THIRD, FOURTH]) {
     store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
     store.showNode(id);
@@ -2736,6 +2738,8 @@ it.each([
   { name: 'a pane floating over a heading', x: 50, floating: true, at: { x: 50, y: 140 } },
 ])('probes the cell under $name of a scrolled grid', async ({ x, floating, at }) => {
   const store = storeWithNodes();
+  store.setStrategy(Z, 'grid');
+  store.updateContainerConfig(Z, { gap: 10 });
   let controller!: DragController;
   const cellAt = vi.fn(() => ({ col: 0, row: 0 }));
   if (floating) {
@@ -2753,6 +2757,7 @@ it.each([
           observe={() => {}}
           retarget={false}
           cellAt={cellAt}
+          strategyId="grid"
           readBaseLayout={() => ({
             placements: new Map([
               [HEADER, { x: 0, y: 0, w: 100, h: 40, z: 2 }],

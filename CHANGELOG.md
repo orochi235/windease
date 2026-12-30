@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Treat empty tracks between sticky grid headers as scrolling content.
+
 - Resolve flow drop seams along the block axis when offset children do not share an inline line.
 
 - Include panes with an empty string ID in flow drop geometry.
