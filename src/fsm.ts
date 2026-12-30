@@ -58,6 +58,17 @@ function loopError<S extends string, E extends string>({ prev, next }: Transitio
   );
 }
 
+interface Reservation {
+  owned: boolean;
+  ready: boolean;
+  run: () => void;
+}
+
+interface Reservations {
+  queue: Reservation[];
+  at: number;
+}
+
 const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
 const RESTORE_STATE = Symbol('restoreState');
 const CAPTURE_STATE = Symbol('captureState');
@@ -69,7 +80,7 @@ export interface MachineOwner {
   /** Run `machine`'s transition as a mutation, undone if it throws. */
   around<S extends string, E extends string>(machine: Machine<S, E>, advance: () => void): void;
   /** Tell the machine's entry callback and subscribers once the mutation commits. */
-  defer(deliver: () => void): void;
+  defer(deliver: () => void, dropped: () => void): void;
 }
 
 /** Refuse to register a machine a different node or store already owns. */
@@ -127,6 +138,7 @@ export class Machine<S extends string, E extends string = string> {
   private readonly observers = new Set<MachineObserver<S, E>>();
   private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
+  private reservations: Reservations | undefined;
   private readonly entries: Transition<S, E>[] = [];
   private entering: Transition<S, E> | undefined;
   /** The transition whose subscribers are being told. */
@@ -158,19 +170,23 @@ export class Machine<S extends string, E extends string = string> {
       return true;
     }
     const transition = this.accept(next, event);
-    this.deliver(transition, () => {
-      const { prev } = transition;
-      for (const observer of [...this.observers]) {
-        const report = (error: unknown) =>
-          trace('store', `machine observer threw after ${prev} → ${next}`, error);
-        try {
-          catchRejection(observer(next, prev, event, nothing), report);
-        } catch (error) {
-          report(error);
+    const announce = () =>
+      this.deliver(transition, () => {
+        const { prev } = transition;
+        for (const observer of [...this.observers]) {
+          const report = (error: unknown) =>
+            trace('store', `machine observer threw after ${prev} → ${next}`, error);
+          try {
+            catchRejection(observer(next, prev, event, nothing), report);
+          } catch (error) {
+            report(error);
+          }
         }
-      }
-      this.runEntry(transition);
-    });
+        this.runEntry(transition);
+      });
+    if (this.reservations)
+      this.reservations.queue.push({ owned: false, ready: true, run: announce });
+    else announce();
     return true;
   }
 
@@ -189,14 +205,59 @@ export class Machine<S extends string, E extends string = string> {
    */
   private advance(owner: MachineOwner, next: S, event: E): void {
     const transition = this.accept(next, event);
-    let owed = this.def.onEnter !== undefined || transition.subscribers.length > 0;
+    const owed = this.def.onEnter !== undefined || transition.subscribers.length > 0;
+    const reservation = owed ? this.reserve(transition) : undefined;
+    let announced = false;
     const announce = () => {
-      if (!owed) return;
-      owed = false;
-      owner.defer(() => this.deliver(transition, () => this.runEntry(transition)));
+      if (!reservation || announced) return;
+      announced = true;
+      owner.defer(
+        () => {
+          reservation.ready = true;
+          this.fulfillReservations();
+        },
+        () => this.dropReservation(reservation),
+      );
     };
     for (const observer of [...this.observers]) observer(next, transition.prev, event, announce);
     announce();
+  }
+
+  private reserve(transition: Transition<S, E>): Reservation {
+    const reservation: Reservation = {
+      owned: true,
+      ready: false,
+      run: () => this.deliver(transition, () => this.runEntry(transition)),
+    };
+    this.reservations ??= { queue: [], at: 0 };
+    this.reservations.queue.push(reservation);
+    return reservation;
+  }
+
+  private fulfillReservations(): void {
+    const reservations = this.reservations;
+    if (!reservations) return;
+    const { queue } = reservations;
+    while (queue[reservations.at]?.ready) {
+      const next = queue[reservations.at++]!;
+      if (reservations.at === queue.length) this.reservations = undefined;
+      next.run();
+      if (this.reservations !== reservations) return;
+    }
+  }
+
+  private dropReservation(reservation: Reservation): void {
+    const reservations = this.reservations;
+    if (!reservations) return;
+    const { queue } = reservations;
+    const index = queue.indexOf(reservation, reservations.at);
+    if (index < 0) return;
+    let end = index + 1;
+    // Standalone sends behind an abandoned delivery stand, but go unheard with it.
+    while (queue[end] && !queue[end]!.owned) end++;
+    queue.splice(index, end - index);
+    if (reservations.at === queue.length) this.reservations = undefined;
+    else if (queue[reservations.at]?.ready) this.fulfillReservations();
   }
 
   /**
@@ -319,7 +380,11 @@ export class Machine<S extends string, E extends string = string> {
   [CAPTURE_STATE](): () => void {
     const state = this.#state;
     const latest = this.latest;
+    const reservations = this.reservations;
+    const length = reservations?.queue.length;
     return () => {
+      this.reservations = reservations;
+      if (reservations && length !== undefined) reservations.queue.length = length;
       this.#state = state;
       this.latest = latest;
     };

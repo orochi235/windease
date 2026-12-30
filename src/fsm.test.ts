@@ -437,6 +437,55 @@ describe('machine deliveries', () => {
     expect(heard).toEqual(['store:blurred', 'machine:blurred', 'store:focused', 'machine:focused']);
   });
 
+  it.each(['blur event', 'other machine'])(
+    'delivers an owed blur before a standalone focus from a %s',
+    (source) => {
+      const store = new Store();
+      const pane = createNode({ id: asNodeId('pane'), focus: true });
+      const other = createNode({ id: asNodeId('other') });
+      store.registerNode(pane);
+      store.registerNode(other);
+      store.showNode(pane.id);
+      store.focusNode(pane.id);
+      const focus = pane.focus!;
+      const heard: string[] = [];
+      focus.subscribe((next) => heard.push(next));
+      if (source === 'blur event') {
+        store.events.on('node.transitioned', ({ id, machine, to }) => {
+          if (id === pane.id && machine === 'focus' && to === 'blurred') focus.send('focus');
+        });
+        store.unregisterNode(pane.id);
+      } else {
+        other.lifecycle.subscribe(() => {
+          store.unregisterNode(pane.id);
+          focus.send('focus');
+        });
+        store.showNode(other.id);
+      }
+      expect(heard).toEqual(['blurred', 'focused']);
+      expect(focus.state).toBe('focused');
+    },
+  );
+
+  it('clears a rolled-back delivery reservation before sending to a detached machine', () => {
+    const store = new Store();
+    const pane = createNode({ id: asNodeId('pane'), focus: true });
+    store.registerNode(pane);
+    store.showNode(pane.id);
+    const focus = pane.focus!;
+    const heard = vi.fn();
+    focus.subscribe(heard);
+    expect(() =>
+      store.transact(() => {
+        focus.send('focus');
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    store.unregisterNode(pane.id);
+    expect(focus.send('focus')).toBe(true);
+    expect(heard).toHaveBeenCalledExactlyOnceWith('focused', 'blurred', 'focus');
+  });
+
   it('counts responses along a chain, not every change a subscriber makes', () => {
     const machine = new Machine<Shown, 'show' | 'hide' | 'toggle'>(shownDef);
     let first = true;

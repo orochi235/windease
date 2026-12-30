@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep machine notifications in acceptance order when ownership changes before store delivery.
+
 - Deliver store transitions only through the current node attachment when a machine is reused.
 
 - Use headless child admission when deciding whether a container collapses in an explicit headless layout.
