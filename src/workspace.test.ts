@@ -933,7 +933,18 @@ describe('roots sharing one flexible root', () => {
       }
     });
 
-    it('raises only the sidebar whose rows all have room', () => {
+    it.each([
+      {
+        name: 'raises two sidebars evenly by trading room in the row one shares',
+        locked: false,
+        expected: [150, 150, 50],
+      },
+      {
+        name: 'raises only the sidebar whose rows all have room beside a locked one',
+        locked: true,
+        expected: [100, 200, 100],
+      },
+    ])('$name', ({ locked, expected }) => {
       const store = tall({
         side: { size: { w: 100 } },
         main: { maxSize: { w: 200, h: 200 } },
@@ -941,13 +952,14 @@ describe('roots sharing one flexible root', () => {
         low: { minSize: { w: 300, h: 0 } },
         'low-dock': { size: { w: 100 } },
       });
+      if (locked) store.setLock(LOW_DOCK, { resize: true });
       for (const workspace of settled(
         store,
         TALL,
         rows(100, [300, 100], [300, 100]),
-        rows(100, [200, 200], [300, 100]),
+        rows(expected[0]!, [200, expected[1]!], [300, expected[2]!]),
       )) {
-        expect(widthOf(workspace)(SIDE, DOCK, LOW_DOCK)).toEqual([100, 200, 100]);
+        expect(widthOf(workspace)(SIDE, DOCK, LOW_DOCK)).toEqual(expected);
         for (const { bounds } of arrangeWorkspace(workspace).affordances) {
           expect(bounds!.valueMin).toBeLessThanOrEqual(bounds!.valueNow!);
           expect(bounds!.valueMax).toBeGreaterThanOrEqual(bounds!.valueNow!);

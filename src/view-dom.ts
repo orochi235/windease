@@ -1,3 +1,4 @@
+import { cssLength, cssParts } from './css-length.js';
 import type { PlacedRect } from './layout-types.js';
 import type { ScreenPoint } from './space.js';
 import { trace } from './trace.js';
@@ -361,44 +362,234 @@ function individualRotation(value: string | undefined): LinearTransform {
   };
 }
 
-/** The direction, in radians, a motion path runs in where the element sits on it. Undefined for a
- *  path whose direction cannot be read here. */
-function pathDirection(el: Element, path: string, distance: string): number | undefined {
-  const ray = /^ray\(\s*([^\s)]+)/.exec(path);
-  // A ray points up at zero, a quarter turn back from the x axis.
-  if (ray) {
-    const angle = angleOf(ray[1]);
-    return angle === undefined ? undefined : angle - Math.PI / 2;
+const OFFSET_PROPERTIES = [
+  'offset-position',
+  'offset-path',
+  'offset-distance',
+  'offset-rotate',
+  'offset-anchor',
+] as const;
+const BOX_DECORATION = [
+  'padding-left',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'border-left-width',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-radius',
+] as const;
+
+/** The containing box used by CSS motion paths. */
+function motionContainer(el: Element, css: CSSStyleDeclaration): Element | null {
+  const view = el.ownerDocument.defaultView;
+  if (!view) return null;
+  const absolute = css.position === 'absolute';
+  const fixed = css.position === 'fixed';
+  for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
+    const style = view.getComputedStyle(parent);
+    if (style.display === 'contents') continue;
+    if (fixed || absolute) {
+      if (establishesPositionedBlock(parent, style) || (absolute && style.position !== 'static'))
+        return parent;
+    } else if (style.display !== 'inline') return parent;
   }
-  const data = /^path\((?:\s*(?:evenodd|nonzero)\s*,)?\s*(["'])(.*)\1\s*\)/s.exec(path)?.[2];
-  if (data === undefined) return undefined;
-  const line = el.ownerDocument.createElementNS(SVG_NS, 'path') as SVGPathElement;
-  line.setAttribute('d', data);
-  const length = line.getTotalLength?.();
-  if (!length) return undefined;
-  const along = Number.parseFloat(distance) || 0;
-  let at = distance.endsWith('%') ? (along / 100) * length : along;
-  // Travel wraps around a closed path and stops at the ends of an open one.
-  if (/z\s*$/i.test(data)) at -= Math.floor(at / length) * length;
-  at = Math.max(0, Math.min(at, length));
-  const step = Math.min(0.5, length / 2);
-  const from = line.getPointAtLength(Math.max(0, at - step));
-  const to = line.getPointAtLength(Math.min(length, at + step));
-  return Math.atan2(to.y - from.y, to.x - from.x);
+  return null;
 }
 
-/** The turn a motion path gives an element. */
+function copyProperties(
+  target: CSSStyleDeclaration,
+  source: CSSStyleDeclaration,
+  properties: readonly string[],
+) {
+  for (const name of properties) target.setProperty(name, source.getPropertyValue(name));
+}
+
+function supportedMotionPath(el: Element, path: string): boolean {
+  // A path from an external resource cannot be measured in the isolated reference box.
+  return (
+    !/url\(/i.test(path) &&
+    Boolean(el.ownerDocument.defaultView?.CSS?.supports('offset-path', path))
+  );
+}
+
+function createMotionProbe(doc: Document) {
+  const wrapper = doc.createElement('div');
+  const probe = doc.createElement('div');
+  wrapper.style.cssText =
+    'all:initial;display:block;position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;border-style:solid;border-color:transparent;border-width:0';
+  probe.style.cssText =
+    'all:initial;display:block;position:absolute;box-sizing:border-box;border-style:solid;border-color:transparent;border-width:0';
+  const marker = () => {
+    const point = doc.createElement('span');
+    point.style.cssText = 'all:initial;display:block;position:absolute;width:0;height:0';
+    return probe.appendChild(point);
+  };
+  wrapper.append(probe);
+  return { wrapper, probe, origin: marker(), xAxis: marker(), yAxis: marker() };
+}
+
+const motionProbes = new WeakMap<Document, ReturnType<typeof createMotionProbe>>();
+
+/** Sample the browser's affine transform with three zero-size points. The probe has the same
+ * containing box, slot box and motion CSS, so path length, tangents, wrapping, coord-boxes and
+ * anchors agree with the browser, including corners and CSS shapes. */
+function motionFrame(
+  el: Element,
+  css: CSSStyleDeclaration,
+  container: Element | null,
+  rect: { x: number; y: number; w: number; h: number },
+  placement?: { transform: string; origin: string },
+): ElementTransform {
+  const doc = el.ownerDocument;
+  let sample = motionProbes.get(doc);
+  if (!sample) {
+    sample = createMotionProbe(doc);
+    motionProbes.set(doc, sample);
+  }
+  const { wrapper, probe, origin, xAxis, yAxis } = sample;
+  if (container) {
+    const style = doc.defaultView!.getComputedStyle(container);
+    copyProperties(wrapper.style, style, BOX_DECORATION);
+    wrapper.style.width = `${container.clientWidth + (pixels(style.borderLeftWidth) || 0) + (pixels(style.borderRightWidth) || 0)}px`;
+    wrapper.style.height = `${container.clientHeight + (pixels(style.borderTopWidth) || 0) + (pixels(style.borderBottomWidth) || 0)}px`;
+  } else {
+    for (const name of BOX_DECORATION) wrapper.style.setProperty(name, '0px');
+    wrapper.style.width = `${doc.documentElement.clientWidth}px`;
+    wrapper.style.height = `${doc.documentElement.clientHeight}px`;
+  }
+  probe.style.left = `${rect.x}px`;
+  probe.style.top = `${rect.y}px`;
+  probe.style.width = `${rect.w}px`;
+  probe.style.height = `${rect.h}px`;
+  copyProperties(probe.style, css, BOX_DECORATION);
+  copyProperties(probe.style, css, OFFSET_PROPERTIES);
+  if (placement) {
+    copyProperties(probe.style, css, ['translate', 'rotate', 'scale', 'transform-box']);
+  } else {
+    probe.style.translate = '';
+    probe.style.rotate = '';
+    probe.style.scale = '';
+    probe.style.transformBox = '';
+  }
+  probe.style.transform = placement?.transform ?? '';
+  probe.style.transformOrigin = placement?.origin ?? '';
+  const left = pixels(css.borderLeftWidth) || 0;
+  const top = pixels(css.borderTopWidth) || 0;
+  origin.style.left = yAxis.style.left = `${-left}px`;
+  origin.style.top = xAxis.style.top = `${-top}px`;
+  xAxis.style.left = `${64 - left}px`;
+  yAxis.style.top = `${64 - top}px`;
+  doc.documentElement.append(wrapper);
+  try {
+    const from = origin.getBoundingClientRect();
+    const right = xAxis.getBoundingClientRect();
+    const down = yAxis.getBoundingClientRect();
+    const root = wrapper.getBoundingClientRect();
+    return {
+      a: (right.x - from.x) / 64,
+      b: (right.y - from.y) / 64,
+      c: (down.x - from.x) / 64,
+      d: (down.y - from.y) / 64,
+      x: from.x - root.x - wrapper.clientLeft - rect.x,
+      y: from.y - root.y - wrapper.clientTop - rect.y,
+    };
+  } finally {
+    wrapper.remove();
+  }
+}
+
+interface MotionTurn {
+  path: string;
+  distance: string;
+  rotate: string;
+  position: string;
+  box: Element | null;
+  width: number;
+  height: number;
+  decoration: string;
+  x: number;
+  y: number;
+  matrix: LinearTransform;
+}
+
+const motionTurns = new WeakMap<Element, MotionTurn>();
+
+/** The turn a motion path gives an element. Reuse a sample while its governing CSS and box
+ * are stable. A ray's direction is independent of its length and reference box. */
 function motionRotation(el: Element, css: CSSStyleDeclaration, path: string): LinearTransform {
-  const parts = (css.getPropertyValue('offset-rotate') || 'auto').trim().split(/\s+/);
-  let radians = angleOf(parts.find((part) => angleOf(part) !== undefined)) ?? 0;
+  const rotate = css.getPropertyValue('offset-rotate') || 'auto';
+  const prior = motionTurns.get(el);
+  const simplePath = path.startsWith('path(') && path.endsWith(')');
+  if (
+    simplePath &&
+    prior?.path === path &&
+    prior.rotate === rotate &&
+    prior.position !== 'auto' &&
+    prior.distance === css.getPropertyValue('offset-distance') &&
+    prior.position === css.getPropertyValue('offset-position')
+  )
+    return prior.matrix;
+  const parts = rotate.trim().split(/\s+/);
+  let radians = 0;
+  for (const part of parts) radians += angleOf(part) ?? 0;
   const reversed = parts.includes('reverse');
+  if (reversed) radians += Math.PI;
   if (reversed || parts.includes('auto')) {
-    const direction = pathDirection(el, path, css.getPropertyValue('offset-distance'));
-    if (direction === undefined) {
-      trace('container', `offset-path: direction of ${path} unread, measured as unturned`);
-      return IDENTITY_MATRIX;
+    const ray = /^ray\(\s*([^\s)]+)/.exec(path);
+    const angle = angleOf(ray?.[1]);
+    if (angle !== undefined) {
+      radians += angle - Math.PI / 2;
+    } else if (supportedMotionPath(el, path) && el.isConnected) {
+      const html = el as HTMLElement;
+      const position = css.getPropertyValue('offset-position');
+      const distance = css.getPropertyValue('offset-distance');
+      // Only paths defined in terms of a coord-box need its dimensions.
+      const boxSizeMatters = !simplePath;
+      const box = boxSizeMatters ? motionContainer(el, css) : null;
+      const viewport = boxSizeMatters ? (box ?? el.ownerDocument.documentElement) : undefined;
+      const width = viewport?.clientWidth ?? 0;
+      const height = viewport?.clientHeight ?? 0;
+      const reference = box && el.ownerDocument.defaultView!.getComputedStyle(box);
+      const decoration = reference
+        ? reference.padding + reference.borderWidth + reference.borderRadius
+        : '';
+      const x = position === 'auto' ? html.offsetLeft || 0 : 0;
+      const y = position === 'auto' ? html.offsetTop || 0 : 0;
+      if (
+        prior &&
+        prior.path === path &&
+        prior.rotate === rotate &&
+        prior.distance === distance &&
+        prior.position === position &&
+        prior.box === box &&
+        prior.width === width &&
+        prior.height === height &&
+        prior.decoration === decoration &&
+        prior.x === x &&
+        prior.y === y
+      )
+        return prior.matrix;
+      const { a, b, c, d } = motionFrame(el, css, box, { x, y, w: 0, h: 0 });
+      const matrix = { a, b, c, d };
+      motionTurns.set(el, {
+        path,
+        rotate,
+        distance,
+        position,
+        box,
+        width,
+        height,
+        decoration,
+        x,
+        y,
+        matrix,
+      });
+      return matrix;
+    } else {
+      trace('container', `offset-path: direction of ${path} unread`);
     }
-    radians += direction + (reversed ? Math.PI : 0);
   }
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
@@ -498,15 +689,83 @@ function withOwnTransform(
   };
 }
 
-function along(value: string | undefined, size: number): number {
-  const amount = Number.parseFloat(value ?? '') || 0;
-  return value?.endsWith('%') ? (amount / 100) * size : amount;
-}
-
 function originAlong(value: string | undefined, size: number): number {
   if (value === 'left' || value === 'top') return 0;
   if (value === 'right' || value === 'bottom') return size;
-  return !value || value === 'center' ? size / 2 : along(value, size);
+  if (!value || value === 'center') return size / 2;
+  return cssLength(value, size) ?? 0;
+}
+
+type StyleMap = { get(name: string): { toString(): string } | undefined };
+
+function styleMapOf(el: Element): StyleMap | undefined {
+  return (el as Element & { computedStyleMap?(): StyleMap }).computedStyleMap?.();
+}
+
+/** CSSOM resolves these properties against the current size. On engines without
+ * Typed OM, read them on a shallow, out-of-flow copy sized to the destination. */
+function resizedStyle(
+  el: Element,
+  css: CSSStyleDeclaration,
+  w: number,
+  h: number,
+): { transform: string; origin: string } {
+  const html = el as HTMLElement;
+  const map = styleMapOf(el);
+  const current = { transform: css.transform, origin: css.transformOrigin };
+  if (map) {
+    return {
+      transform: map.get('transform')?.toString() || current.transform,
+      origin: map.get('transform-origin')?.toString() || current.origin,
+    };
+  }
+  const view = el.ownerDocument.defaultView;
+  if (
+    !view ||
+    !html.style ||
+    !el.isConnected ||
+    !el.parentNode ||
+    (html.offsetWidth === w && html.offsetHeight === h)
+  )
+    return current;
+
+  const copy = html.cloneNode(false) as HTMLElement;
+  const fixed: Record<string, string> = {
+    position: 'absolute',
+    visibility: 'hidden',
+    'pointer-events': 'none',
+    'box-sizing': 'border-box',
+    width: `${w}px`,
+    height: `${h}px`,
+    'min-width': '0',
+    'min-height': '0',
+    'max-width': 'none',
+    'max-height': 'none',
+    transition: 'none',
+  };
+  for (const name in fixed) copy.style.setProperty(name, fixed[name]!, 'important');
+  el.parentNode.insertBefore(copy, el.nextSibling);
+  try {
+    const destination = view.getComputedStyle(copy);
+    return { transform: destination.transform, origin: destination.transformOrigin };
+  } finally {
+    copy.remove();
+  }
+}
+
+function resolveTransform(transform: string, w: number, h: number): string {
+  if (!/(?:%|calc\(|min\(|max\(|clamp\()/i.test(transform)) return transform;
+  return cssParts(transform)
+    .map((functionText) => {
+      const call = /^(translate(?:3d|[xyz])?)\((.*)\)$/i.exec(functionText);
+      if (!call) return functionText;
+      const name = call[1]!;
+      const args = cssParts(call[2]!, /[,\s]/);
+      const sizes = name.toLowerCase() === 'translatey' ? [h] : [w, h, 0];
+      const values = args.map((value, index) => `${cssLength(value, sizes[index] ?? 0) ?? 0}px`);
+      return `${name}(${values.join(', ')})`;
+    })
+    .join(' ');
 }
 
 /** The slot's CSS transform about the destination box's origin. */
@@ -517,24 +776,56 @@ export function placementTransform(
 ): ElementTransform | undefined {
   if (!css) return undefined;
   const { transform, translate, scale, rotate } = css;
-  const active = (value: string) => value && value !== 'none';
-  if (!(active(transform) || active(translate) || active(scale) || active(rotate))) return;
-  const Matrix = slot.ownerDocument.defaultView?.DOMMatrixReadOnly;
+  const path = css.getPropertyValue?.('offset-path');
+  const active = (value: string | undefined) => value && value !== 'none';
+  if (!(active(transform) || active(translate) || active(scale) || active(rotate) || active(path)))
+    return;
   const w = rect.turn?.w ?? rect.w;
   const h = rect.turn?.h ?? rect.h;
+  const style =
+    active(transform) || active(scale) || active(rotate) || active(path)
+      ? resizedStyle(slot, css, w, h)
+      : { transform, origin: css.transformOrigin };
+  const turned = rect.turn ? `rotate(${rect.turn.deg}deg)` : 'none';
+  const destinationTransform = active(style.transform) ? style.transform : turned;
+  if (active(path) && supportedMotionPath(slot, path!)) {
+    return motionFrame(
+      slot,
+      css,
+      motionContainer(slot, css),
+      {
+        x: rect.x + (rect.w - w) / 2,
+        y: rect.y + (rect.h - h) / 2,
+        w,
+        h,
+      },
+      { transform: destinationTransform, origin: style.origin },
+    );
+  }
+
+  const inset = css.transformBox === 'content-box' || css.transformBox === 'fill-box';
+  const left = inset ? (pixels(css.borderLeftWidth) || 0) + (pixels(css.paddingLeft) || 0) : 0;
+  const top = inset ? (pixels(css.borderTopWidth) || 0) + (pixels(css.paddingTop) || 0) : 0;
+  const rw = inset
+    ? Math.max(0, w - left - (pixels(css.borderRightWidth) || 0) - (pixels(css.paddingRight) || 0))
+    : w;
+  const rh = inset
+    ? Math.max(0, h - top - (pixels(css.borderBottomWidth) || 0) - (pixels(css.paddingBottom) || 0))
+    : h;
+  const Matrix = slot.ownerDocument.defaultView?.DOMMatrixReadOnly;
   let own: LinearTransform = rect.turn
     ? turnedMatrix(IDENTITY_MATRIX, rect.turn.deg)
     : IDENTITY_MATRIX;
   let x = 0;
   let y = 0;
-  if (active(transform)) {
+  if (active(style.transform)) {
     if (Matrix) {
-      const native = new Matrix(transform);
+      const native = new Matrix(resolveTransform(style.transform, rw, rh));
       own = native;
       x = native.e;
       y = native.f;
-    } else if (transform.startsWith('matrix(')) {
-      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = transform
+    } else if (style.transform.startsWith('matrix(')) {
+      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = style.transform
         .slice(7, -1)
         .split(',')
         .map(Number);
@@ -542,6 +833,11 @@ export function placementTransform(
       x = e;
       y = f;
     }
+  }
+  if (active(path)) {
+    const motion = motionRotation(slot, css, path!);
+    own = composed(motion, own);
+    [x, y] = [motion.a * x + motion.c * y, motion.b * x + motion.d * y];
   }
 
   const [sx, sy = sx] = scale?.split(/\s+/) ?? [];
@@ -554,16 +850,11 @@ export function placementTransform(
     c: own.c * scaleX,
     d: own.d * scaleY,
   });
-  const result = slot as Element & {
-    computedStyleMap?(): { get(name: string): { toString(): string } | undefined };
-  };
-  const origin =
-    result.computedStyleMap?.().get('transform-origin')?.toString() || css.transformOrigin;
-  const [first, second] = origin?.split(/\s+/) ?? [];
+  const [first, second] = cssParts(style.origin ?? '');
   const swapped = first === 'top' || first === 'bottom' || second === 'left' || second === 'right';
-  const ox = originAlong(swapped ? second : first, w);
-  const oy = originAlong(swapped ? first : second, h);
-  const [tx, ty] = translate?.split(/\s+/) ?? [];
+  const ox = left + originAlong(swapped ? second : first, rw);
+  const oy = top + originAlong(swapped ? first : second, rh);
+  const [tx, ty] = cssParts(translate ?? '');
   return {
     ...matrix,
     x:
@@ -572,14 +863,14 @@ export function placementTransform(
       matrix.c * oy +
       rotation.a * scaleX * x +
       rotation.c * scaleY * y +
-      along(tx, w),
+      (cssLength(tx ?? '', rw) ?? 0),
     y:
       oy -
       matrix.b * ox -
       matrix.d * oy +
       rotation.b * scaleX * x +
       rotation.d * scaleY * y +
-      along(ty, h),
+      (cssLength(ty ?? '', rh) ?? 0),
   };
 }
 
@@ -641,6 +932,37 @@ function viewportParent(el: Element): SVGGraphicsElement | undefined {
     : undefined;
 }
 
+/** SVG geometry percentages use the nearest viewport's own user coordinates. */
+function nestedViewportSize(
+  svg: SVGSVGElement,
+  css: CSSStyleDeclaration,
+): { w: number; h: number } {
+  let reference: { w: number; h: number } | undefined;
+  const length = (declared: string, attribute: SVGAnimatedLength | undefined, axis: 'w' | 'h') => {
+    const absolute = cssLength(declared, 0);
+    if (absolute !== undefined) {
+      if (!declared.includes('%')) return absolute;
+      if (!reference) {
+        const enclosing = svg.ownerSVGElement;
+        const box = enclosing?.viewBox?.baseVal;
+        if (box && box.width > 0 && box.height > 0) {
+          reference = { w: box.width, h: box.height };
+        } else if (enclosing) {
+          reference = enclosing.ownerSVGElement
+            ? nestedViewportSize(
+                enclosing,
+                enclosing.ownerDocument.defaultView!.getComputedStyle(enclosing),
+              )
+            : svgLayoutExtent(enclosing);
+        }
+      }
+      if (reference) return cssLength(declared, reference[axis]) ?? absolute;
+    }
+    return attribute?.baseVal.value ?? 0;
+  };
+  return { w: length(css.width, svg.width, 'w'), h: length(css.height, svg.height, 'h') };
+}
+
 /**
  * An element's own size and its transform into viewport space, from what lays it out: SVG user
  * units for a graphic, those of the SVG around it for a nested viewport, and CSS for the rest.
@@ -658,14 +980,7 @@ export function ownBox(
     const css = win.getComputedStyle(el);
     const own = withOwnTransform(win, el, css, IDENTITY_MATRIX);
     const matrix = composed(outer, own);
-    const length = (declared: string, attribute: SVGAnimatedLength | undefined) => {
-      const size = pixels(declared);
-      // A percentage stays one in computed style.
-      return Number.isFinite(size) ? size : (attribute?.baseVal.value ?? 0);
-    };
-    const svg = el as Partial<SVGSVGElement>;
-    const w = length(css.width, svg.width);
-    const h = length(css.height, svg.height);
+    const { w, h } = nestedViewportSize(el as SVGSVGElement, css);
     // The screen bounds keep the box's center.
     const x = rect.x + rect.width / 2 - (matrix.a * w + matrix.c * h) / 2;
     const y = rect.y + rect.height / 2 - (matrix.b * w + matrix.d * h) / 2;
