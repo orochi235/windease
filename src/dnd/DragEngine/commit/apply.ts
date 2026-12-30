@@ -38,7 +38,6 @@ export interface DropChecks {
 }
 
 const REFUSED = Symbol('drop refused');
-const NOT_MOVED = Symbol('pane left for its host to move');
 
 /**
  * Carry out `plan` in one transaction, and report whether it committed. A
@@ -183,31 +182,22 @@ function commitOrder(
     return parent;
   };
   const waitsForHost = (parent: NodeId) => hostOwned && parent === source && parent !== settled;
-  const attempt = () => {
-    if (!storeOwned) return bare();
-    try {
-      return mutate(core, () => {
-        if (waitsForHost(writeOwners())) throw NOT_MOVED;
-        return admitted();
-      });
-    } catch (error) {
-      if (error !== NOT_MOVED) throw error;
-      return bare();
+  const settle = (handoff?: (tree: TruthView) => void) => {
+    const needsMove = !storeOwned || waitsForHost(writeOwners());
+    if (needsMove && handoff) {
+      const tried = runTrial(store, bare);
+      if (!trialResult(tried)) return false;
+      handoff(tried.reader);
+      return true;
     }
+    if (!(needsMove ? bare() : admitted())) return false;
+    handoff?.(store.truth);
+    return true;
   };
-  if (core.trial) return attempt();
-  if (!hostOwned) {
-    writeOwners();
-    return admitted();
-  }
+  if (core.trial || !hostOwned) return settle();
 
-  if (!trialResult(runTrial(store, attempt))) return false;
-  if (storeOwned) {
-    const parent = writeOwners();
-    if (waitsForHost(parent) ? !trialResult(runTrial(store, bare)) : !admitted()) return false;
-  }
-  calls(false);
-  return true;
+  if (!trialResult(runTrial(store, () => settle()))) return false;
+  return settle((tree) => calls(false, tree));
 }
 
 function refused(): false {

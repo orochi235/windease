@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Show store-backed owner writes in mixed drop previews and tell host owners where the pane settles.
+
 - Respect modal backdrops in closed shadow roots registered with the drag controller.
 
 - Keep hover markers, previews, and releases on the sampled modal drop layer.

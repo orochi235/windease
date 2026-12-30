@@ -199,7 +199,7 @@ describe('controlled child order', () => {
     const to = vi.fn();
     engine.registerOrderControl(Z1, storeOrderCommit(from));
     engine.registerOrderControl(Z2, to);
-    const acceptPolicy = vi.fn(() => undefined);
+    const acceptPolicy = () => (s.truth.getContainerState(Z1) as { left?: boolean } | undefined)?.left === true;
     engine.addDropTarget(Z2, {
       bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
       acceptPolicy,
@@ -212,6 +212,26 @@ describe('controlled child order', () => {
     engine.drop();
     expect(to).toHaveBeenCalledTimes(1);
     expect(s.getContainerState(Z1)).toEqual({ left: true });
+  });
+
+  it('gives the source host the destination settled by the store owner', () => {
+    const s = buildStore();
+    const overflow = asNodeId('overflow');
+    const moved = asNodeId('b');
+    s.registerNode(createNode({ id: overflow, container: { strategyId: 'strip', config: {} } }));
+    const engine = new DragEngine(s);
+    const source = vi.fn();
+    engine.registerOrderControl(Z1, source);
+    engine.registerOrderControl(Z2, storeOrderCommit(() => s.moveNode(moved, overflow)));
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    engine.tryBegin(moved);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(source).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ fromParentId: Z1, toParentId: overflow, toOrder: [moved], insertIndex: 0 }),
+    );
   });
 
   it.each(['unregister', 'mixed unregister', 'unrelated', 'live', 'store live'] as const)(
