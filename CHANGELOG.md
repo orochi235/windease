@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Clear the armed indicator when the active seam loses its overshoot action.
+
 - Reject workspace roots attached to a workspace from a different store.
 
 - Reconcile pane order when a custom element attaches its shadow slots after mount.

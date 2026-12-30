@@ -555,7 +555,11 @@ export function AffordanceHandle({
   const advanceBury = useCallback(
     (delta: number, byPointer = false, wrote = false) => {
       const b = affordance.bounds;
-      if (!bury || !b) return;
+      if (!bury || !b) {
+        overshoot.current = 0;
+        gesture.offer(null);
+        return;
+      }
       const press = byPointer ? pointer.current : keyboardPress.current;
       if (press) press.buryAction ??= buryActionOf(affordance);
       const travel = byPointer ? affordance.buryTravel : undefined;
@@ -667,7 +671,14 @@ export function AffordanceHandle({
   }, [store, parentId, registry, affordance, finish]);
 
   useLayoutEffect(() => {
-    if (pointer.current || !revalidateKeyboardPress() || armedId === null) return;
+    if (pointer.current) {
+      if (!bury || (armedId !== null && armedId !== bury.atMin && armedId !== bury.atMax)) {
+        overshoot.current = 0;
+        gesture.offer(null);
+      }
+      return;
+    }
+    if (!revalidateKeyboardPress() || armedId === null) return;
     const { atMin, atMax } = affordance.bounds ?? {};
     if (
       !isCurrentKeyboardArm(armedId) ||
