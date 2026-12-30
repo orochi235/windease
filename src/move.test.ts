@@ -146,6 +146,19 @@ describe('controlled directional moves', () => {
   );
 });
 
+it('moves into a pane an unmeasured headless strip draws open', () => {
+  const { store, geometry: rects } = row('z', new Store({ collapsePolicy: collapse({ to: 0 }) }));
+  store.ensureContainer(id('b'), 'strip', {});
+  const geometry: GeometrySource = {
+    ...rects,
+    isCollapsed: (pane) => (pane === id('b') ? false : undefined),
+  };
+  const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+  expect(plan).toMatchObject({ kind: 'reorder', occupant: id('b') });
+  applyMove(store, plan, { geometry });
+  expect(order(store, 'z')).toEqual(['b', 'a', 'c']);
+});
+
 it.each(['geometry', 'explicit'])('uses the %s drag for navigation and admission', (source) => {
   const store = new Store({ collapsePolicy: collapse({ to: 0, dragTo: 80 }) });
   for (const zone of ['z1', 'z2'])
@@ -169,7 +182,7 @@ it.each(['geometry', 'explicit'])('uses the %s drag for navigation and admission
     ...(source === 'geometry' ? { activeDrag } : {}),
   };
   const acceptance = {
-    activeDrag,
+    ...(source === 'geometry' ? { geometry } : { activeDrag }),
     acceptPolicyFor: () =>
       (({ items }) =>
         items.find((item) => item.id === 'tray')?.collapse?.extent === 80) as AcceptPolicy,

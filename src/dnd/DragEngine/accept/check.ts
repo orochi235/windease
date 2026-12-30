@@ -1,5 +1,5 @@
 import { drawnContainerState, focusLayoutInputs } from '../../../focus/strategy-visibility.js';
-import { isShownInAncestors } from '../../../focus/successor.js';
+import type { GeometrySource } from '../../../focus/types.js';
 import {
   layoutContextOf,
   layoutInput,
@@ -9,7 +9,7 @@ import {
 import type { Rect, StrategyRegistry } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
-import { childrenShowing, DROPPABLE } from '../../../showing.js';
+import { childrenShowing, DROPPABLE, ENTERABLE, firstRefused } from '../../../showing.js';
 import { wrapperSlotNaturalSize } from '../../../split-fit.js';
 import { coreOf } from '../../../store/core.js';
 import type { Store } from '../../../store/index.js';
@@ -276,7 +276,32 @@ export function admitsOutcome(
 export type MoveWorld = PolicyWorld &
   Pick<DropApplyWorld, 'orderControlFor'> & {
     readonly strategies?: StrategyRegistry | undefined;
+    readonly geometry?: GeometrySource | undefined;
   };
+
+export function keyboardMoveShown(
+  {
+    store,
+    strategies,
+    geometry,
+    readCollapseDrag,
+  }: Pick<MoveWorld, 'store' | 'strategies' | 'geometry' | 'readCollapseDrag'>,
+  id: NodeId,
+  reparented?: NodeId,
+): boolean {
+  const view = store.truth;
+  const drag = readCollapseDrag?.();
+  return (
+    firstRefused(
+      view,
+      id,
+      ENTERABLE,
+      { strategies, navigation: { drag } },
+      geometry && { view, geometry, strategies, drag },
+      (child) => reparented === undefined || !isWithin({ store }, child, reparented),
+    ) === null
+  );
+}
 
 /** Where `source` sits in `view` once moved out of `from`, or undefined if it never left. */
 export interface SettledPlace {
@@ -428,10 +453,11 @@ export function reparentChecks(
         !world.orderControlFor(parent) &&
         !world.orderControlFor(sourceParentId) &&
         (focused === source || isWithin({ store }, focused, source)) &&
-        !isShownInAncestors(store.truth, focused, {
-          strategies: world.strategies,
-          navigation: { drag: world.readCollapseDrag?.() },
-        })
+        !keyboardMoveShown(
+          world,
+          focused,
+          store.truth.getParent(source)?.id === sourceParentId ? undefined : source,
+        )
       )
         return false;
       if (originalRect) {

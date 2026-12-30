@@ -36,7 +36,7 @@ reason `resolveMove` returns `null` rather than throwing.
 const from = store.focusedId;
 if (from !== null) {
   const plan = resolveMove({ store, from, direction: 'right', geometry });
-  if (plan) applyMove(store, plan);
+  if (plan) applyMove(store, plan, { geometry });
 }
 ```
 

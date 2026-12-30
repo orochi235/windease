@@ -89,3 +89,7 @@ admission preserves its answer for spans, capacity priority, and displacement.
 ### Workspace separator values
 
 A workspace separator reports its position within the room its pair shares, in start-to-end order. A stacked neighbor can hold the flexible pane at a constant extent while the separator moves past that extent. The range includes that travel for keyboard and pointer input.
+
+### Geometry for keyboard moves
+
+A headless host can pass the same geometry source to move resolution and commit. Commit reads the source’s active drag at the time of application. After a reparent, visibility inside the moved branch comes from the destination layout because its old rectangles describe a different parent.

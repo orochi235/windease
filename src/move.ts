@@ -1,6 +1,7 @@
 import { type ChildOrderCommit, controlsDeparture } from './dnd/controlledOrder.js';
 import {
   checkReparentPolicy,
+  keyboardMoveShown,
   type MoveWorld,
   movePlan,
   reparentChecks,
@@ -11,7 +12,7 @@ import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { changeStands } from './errors.js';
 import { resolveNavigation } from './focus/resolve.js';
-import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
+import { isFocusable, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { StrategyRegistry } from './layout-types.js';
 import type { NodeId } from './node.js';
@@ -58,8 +59,9 @@ export interface MoveAcceptance {
   orderControlFor?: (parentId: NodeId) => ChildOrderCommit | undefined;
   /** Whether a keyboard move may replace the host's declared sibling order. */
   allowsSiblingReorder?: (parentId: NodeId) => boolean;
-  /** The drag in flight, as `GeometrySource.activeDrag` answers it. Without it, the drag each
-   *  container was last laid out for. */
+  /** Current draw data. Pass the same source to resolution and application. */
+  geometry?: GeometrySource;
+  /** The drag in flight, overriding geometry when supplied. */
   activeDrag?: GeometrySource['activeDrag'];
 }
 
@@ -117,31 +119,16 @@ function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
   return !store.truth.isLocked(from, 'dragOut') && !store.truth.isLocked(to, 'accept');
 }
 
-interface MoveView {
-  strategies: MoveAcceptance['strategies'] | undefined;
-  activeDrag: GeometrySource['activeDrag'] | undefined;
-}
-
-/** Whether the pane still shows, asked of the strategies and the drag navigation was resolved with. */
-function moveSourceIsShown(
-  store: Store,
-  id: NodeId,
-  { strategies, activeDrag }: MoveView,
-): boolean {
-  return isShownInAncestors(store.truth, id, {
-    strategies,
-    navigation: { drag: activeDrag?.() },
-  });
-}
+type MoveView = Pick<MoveWorld, 'store' | 'strategies' | 'geometry' | 'readCollapseDrag'>;
 
 function moveTargetIsShown(store: Store, id: NodeId, view: MoveView): boolean {
-  return isFocusable(store.truth, id) && moveSourceIsShown(store, id, view);
+  return isFocusable(store.truth, id) && keyboardMoveShown(view, id);
 }
 
 /** The one world a move is resolved and committed in. */
 function moveWorld(
   store: Store,
-  { strategies, naturalSizeOf, orderControlFor, activeDrag }: MoveAcceptance,
+  { strategies, geometry, naturalSizeOf, orderControlFor, activeDrag }: MoveAcceptance,
 ): MoveWorld {
   return {
     store,
@@ -149,6 +136,7 @@ function moveWorld(
     // headless layout, and the store's registry around it.
     getStrategy: strategyGetter(strategies),
     strategies,
+    geometry,
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
     orderControlFor: orderControlFor ?? (() => undefined),
@@ -193,11 +181,11 @@ export function resolveMove({
 }: ResolveMoveInput): MovePlan | null {
   const drag = readDrag ? readDrag() : geometry.activeDrag?.();
   const activeDrag = drag === undefined ? undefined : () => drag;
-  const view: MoveView = { strategies, activeDrag };
+  const view: MoveView = { store, strategies, geometry, readCollapseDrag: activeDrag };
   if (
     store.truth.getNode(from)?.membership === undefined ||
     store.truth.isLocked(from, 'move') ||
-    !moveSourceIsShown(store, from, view)
+    !keyboardMoveShown(view, from)
   )
     return null;
 
@@ -205,18 +193,19 @@ export function resolveMove({
     store,
     from,
     intent: direction,
-    geometry: activeDrag
-      ? {
-          rectOf: geometry.rectOf.bind(geometry),
-          ...(geometry.isInFocusScope && {
-            isInFocusScope: geometry.isInFocusScope.bind(geometry),
-          }),
-          ...(geometry.isPlaced && { isPlaced: geometry.isPlaced.bind(geometry) }),
-          ...(geometry.isCollapsed && { isCollapsed: geometry.isCollapsed.bind(geometry) }),
-          ...(geometry.isCurrent && { isCurrent: geometry.isCurrent.bind(geometry) }),
-          activeDrag,
-        }
-      : geometry,
+    geometry:
+      readDrag || activeDrag
+        ? {
+            rectOf: geometry.rectOf.bind(geometry),
+            ...(geometry.isInFocusScope && {
+              isInFocusScope: geometry.isInFocusScope.bind(geometry),
+            }),
+            ...(geometry.isPlaced && { isPlaced: geometry.isPlaced.bind(geometry) }),
+            ...(geometry.isCollapsed && { isCollapsed: geometry.isCollapsed.bind(geometry) }),
+            ...(geometry.isCurrent && { isCurrent: geometry.isCurrent.bind(geometry) }),
+            activeDrag: () => drag,
+          }
+        : geometry,
     sourceHost,
     ...(strategies ? { strategies } : {}),
   });
@@ -234,6 +223,7 @@ export function resolveMove({
   if (at < 0 || !allowsMoveBetween(store, fromParentId, parentId)) return null;
 
   const acceptance: MoveAcceptance = {
+    ...(geometry ? { geometry } : {}),
     ...(strategies ? { strategies } : {}),
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),
@@ -296,17 +286,19 @@ export function applyMove(
     naturalSizeOf,
     orderControlFor,
     allowsSiblingReorder,
+    geometry,
     activeDrag: readDrag,
   }: MoveAcceptance = {},
 ): void {
-  const drag = readDrag?.();
+  const drag = readDrag ? readDrag() : geometry?.activeDrag?.();
   const activeDrag = drag === undefined ? undefined : () => drag;
-  const view: MoveView = { strategies, activeDrag };
+  const view: MoveView = { store, strategies, geometry, readCollapseDrag: activeDrag };
   const sourceIsVisibleIn = (parentId: NodeId): boolean => {
     const node = store.truth.getNode(plan.id);
-    return node?.membership?.parentId === parentId && moveSourceIsShown(store, plan.id, view);
+    return node?.membership?.parentId === parentId && keyboardMoveShown(view, plan.id);
   };
   const acceptance: MoveAcceptance = {
+    ...(geometry ? { geometry } : {}),
     ...(strategies ? { strategies } : {}),
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),
     ...(naturalSizeOf ? { naturalSizeOf } : {}),

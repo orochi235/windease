@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use current headless geometry and active drag when resolving and applying keyboard moves.
+
 - Keep keyboard moves inert when a pinned slot would leave the drawn pane order unchanged.
 
 - Keep a workspace resize from overwriting saved sizes across a fixed CSS sidebar.

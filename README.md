@@ -2925,7 +2925,7 @@ its own keys or offer a menu command:
 const from = store.focusedId;
 if (from !== null) {
   const plan = resolveMove({ store, from, direction: 'right', geometry });
-  if (plan) applyMove(store, plan);
+  if (plan) applyMove(store, plan, { geometry });
 }
 ```
 
