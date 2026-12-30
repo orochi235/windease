@@ -2814,6 +2814,10 @@ a root. Something that follows focus, such as a dock rendered beside whichever
 root holds it, reads that and places the dock in your own layout, since your
 CSS places the roots.
 
+A node machine can move to another store after its previous store has finished
+delivering its queued transitions. Registration while those deliveries are
+pending raises `machine-already-owned`.
+
 Roots can come and go: `registerNode` one and render a `<WorkspaceRoot>` for
 it, and recompute `seams` to include it. Removing a zone destroys what is in it,
 panels dragged in from elsewhere included. Pass `rehome` to keep them:

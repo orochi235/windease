@@ -66,6 +66,7 @@ interface Reservation {
 }
 
 interface Reservations {
+  owner: MachineOwner;
   queue: Reservation[];
   at: number;
 }
@@ -216,7 +217,7 @@ export class Machine<S extends string, E extends string = string> {
   private advance(owner: MachineOwner, next: S, event: E): void {
     const transition = this.accept(next, event);
     const owed = this.def.onEnter !== undefined || transition.subscribers.length > 0;
-    const reservation = owed ? this.reserve(transition) : undefined;
+    const reservation = owed ? this.reserve(owner, transition) : undefined;
     let announced = false;
     const announce = () => {
       if (!reservation || announced) return;
@@ -234,7 +235,7 @@ export class Machine<S extends string, E extends string = string> {
     announce();
   }
 
-  private reserve(transition: Transition<S, E>): Reservation {
+  private reserve(owner: MachineOwner, transition: Transition<S, E>): Reservation {
     const reservation: Reservation = {
       owned: true,
       ready: false,
@@ -243,7 +244,7 @@ export class Machine<S extends string, E extends string = string> {
         this.deliver(transition, () => this.runEntry(transition));
       },
     };
-    this.reservations ??= { queue: [], at: 0 };
+    this.reservations ??= { owner, queue: [], at: 0 };
     this.reservations.queue.push(reservation);
     return reservation;
   }
@@ -387,6 +388,12 @@ export class Machine<S extends string, E extends string = string> {
 
   [ASSERT_OWNER](owner: MachineOwner, id: NodeId): void {
     const binding = this.ownership;
+    if (this.reservations && this.reservations.owner !== owner)
+      throw new InvariantViolationError(
+        'machine-already-owned',
+        'The node machine still has transitions to deliver in another store',
+        { id },
+      );
     if (binding && (binding.owner !== owner || binding.id !== id)) {
       throw new InvariantViolationError(
         'machine-already-owned',

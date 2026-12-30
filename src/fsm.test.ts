@@ -497,6 +497,33 @@ describe('machine deliveries', () => {
     expect(heard).toEqual(['blurred', 'focused', 'blurred']);
   });
 
+  it('refuses a cross-store registration until the old store delivers the owed transition', () => {
+    const first = new Store();
+    const second = new Store();
+    const pane = createNode({ id: asNodeId('pane'), focus: true });
+    first.registerNode(pane);
+    first.showNode(pane.id);
+    first.focusNode(pane.id);
+    const focus = pane.focus!;
+    const heard: string[] = [];
+    focus.subscribe((next) => heard.push(next));
+    const next = { ...createNode({ id: asNodeId('next') }), focus };
+    let refused: unknown;
+    first.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id !== pane.id || machine !== 'focus' || to !== 'blurred') return;
+      try {
+        second.registerNode(next);
+      } catch (error) {
+        refused = error;
+      }
+    });
+    first.unregisterNode(pane.id);
+    expect(refused).toMatchObject({ code: 'machine-already-owned' });
+    expect(heard).toEqual(['blurred']);
+    second.registerNode(next);
+    expect(second.truth.getNode(next.id)?.focus).toBe(focus);
+  });
+
   it('clears a rolled-back delivery reservation before sending to a detached machine', () => {
     const store = new Store();
     const pane = createNode({ id: asNodeId('pane'), focus: true });

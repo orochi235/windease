@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse cross-store machine registration until the previous store delivers owed transitions.
+
 - Keep detached machine transitions from replaying through a later node registration.
 
 - Report an event-loop error when gesture subscribers repeatedly restart and cancel a gesture.
