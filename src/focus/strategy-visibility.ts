@@ -280,11 +280,32 @@ export interface HeadlessInputs {
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
 }
+type Measurements = Map<string, Size>;
+
+// A child can have measurements in several layouts after moving between them.
+// Keep only the latest map per renderer, without keeping retired layouts alive.
+const measuredByChild = new WeakMap<object, Map<NodeId, WeakRef<Measurements>>>();
+
+/** Forget measurements owned by a registration as part of removing it. */
+export function forgetHeadlessMeasurements(store: Store, node: Node): void {
+  const sources = measuredByChild.get(machineIdentity(node.lifecycle));
+  if (!sources) return;
+  const { journal } = coreOf(store);
+  for (const source of sources.values()) {
+    const natural = source.deref();
+    const size = natural?.get(node.id);
+    if (!natural || !size) continue;
+    journal.note(natural, node.id, () => natural.set(node.id, size));
+    natural.delete(node.id);
+  }
+}
+
 /** Snapshot mutable measurements and keep adapter methods on their original receiver. */
-function rememberInputs(inputs: HeadlessInputs): HeadlessInputs {
-  const { drag, natural, pointer, viewport } = inputs;
-  const measured = natural && new Map<string, Size>();
-  if (measured && natural) for (const [key, size] of natural) measured.set(key, { ...size });
+function rememberInputs(
+  inputs: HeadlessInputs,
+  measured: Measurements | undefined,
+): HeadlessInputs {
+  const { drag, pointer, viewport } = inputs;
   return {
     ...inputs,
     viewport: { ...viewport },
@@ -311,6 +332,7 @@ export function noteHeadlessStrategy(
   strategy: AnyStrategy,
   inputs?: HeadlessInputs,
   notify: 'immediate' | 'after-draw' = 'immediate',
+  view: StoreView = store.truth,
 ): { publish: () => void; restore: () => void } | undefined {
   if (!parent.container) return undefined;
   const { strategyId } = parent.container;
@@ -332,13 +354,54 @@ export function noteHeadlessStrategy(
   // A strategy-only note can seed a container before its first render. Once
   // drawn, keep the layout inputs even if that hint nominates another strategy.
   if (!inputs && current && (current.inputs || current.strategy === strategy)) return undefined;
+  let unbindMeasurements: (() => void) | undefined;
+  const sources: Map<NodeId, WeakRef<Measurements>>[] = [];
+  const measured = !coreOf(store).trial && inputs?.natural ? new Map<string, Size>() : undefined;
+  if (measured && inputs?.natural) {
+    for (const [key, size] of inputs.natural) {
+      const id = key as NodeId;
+      const drawn = view.getNode(id);
+      const live = view === store.truth ? drawn : store.truth.getNode(id);
+      if (!drawn || !live || machineIdentity(drawn.lifecycle) !== machineIdentity(live.lifecycle))
+        continue;
+      measured.set(key, { ...size });
+      const identity = machineIdentity(live.lifecycle);
+      let byParent = measuredByChild.get(identity);
+      if (!byParent) {
+        byParent = new Map();
+        measuredByChild.set(identity, byParent);
+      }
+      sources.push(byParent);
+    }
+  }
   const restore = () => {
+    unbindMeasurements?.();
     if (previous) entries.set(lifecycle, previous);
     else entries.delete(lifecycle);
   };
   const core = coreOf(store);
   const publish = () => {
-    if (!core.trial && entries.get(lifecycle) === noted) nestedHostChanged(store, parent.id);
+    if (core.trial || entries.get(lifecycle) !== noted) return;
+    if (measured && !unbindMeasurements) {
+      const ref = new WeakRef(measured);
+      const releases = sources.map((byParent) => {
+        const prior = byParent.get(parent.id);
+        const restore = () => {
+          if (prior) byParent.set(parent.id, prior);
+          else byParent.delete(parent.id);
+        };
+        core.journal.note(byParent, parent.id, restore);
+        byParent.set(parent.id, ref);
+        return () => {
+          if (byParent.get(parent.id) === ref) restore();
+        };
+      });
+      unbindMeasurements = () => {
+        for (const release of releases) release();
+        unbindMeasurements = undefined;
+      };
+    }
+    nestedHostChanged(store, parent.id);
   };
   core.journal.note(entries, lifecycle, () => {
     restore();
@@ -349,7 +412,7 @@ export function noteHeadlessStrategy(
     installation,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
-    ...(inputs ? { inputs: core.trial ? inputs : rememberInputs(inputs) } : {}),
+    ...(inputs ? { inputs: core.trial ? inputs : rememberInputs(inputs, measured) } : {}),
   };
   entries.set(lifecycle, noted);
   if (notify === 'immediate') publish();

@@ -5,7 +5,7 @@ import {
   LockedError,
   NodeNotFoundError,
 } from '../errors.js';
-import { focusDepartureScope } from '../focus/strategy-visibility.js';
+import { focusDepartureScope, forgetHeadlessMeasurements } from '../focus/strategy-visibility.js';
 import { assertMachineOwner, liveMachine, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
@@ -506,6 +506,7 @@ function detachAndRemove(c: StoreCore, expected: Node): Removal | undefined {
   }
   // A departure hook may unregister this record and register another with its ID.
   if (!isSameRecord(c, id, node.lifecycle)) return undefined;
+  forgetHeadlessMeasurements(c.store, node);
   removeNode(c, id);
   markDirty(c, id, { bypass: true });
   if (membership) linkChanges(c, [id, membership.parentId]);

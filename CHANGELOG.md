@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Discard a removed pane’s headless content measurements before another pane reuses its ID.
+
 - Compare announced positions with the outgoing strategy installation after switching layouts.
 
 - Keep throttled headless draws from restoring a reinstalled strategy’s previous layout state.
