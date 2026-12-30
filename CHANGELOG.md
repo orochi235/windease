@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep content measurements bound to the displayed pane until its replacement publishes.
+
 - Defer workspace zoom while the workspace uses display: contents.
 
 - Refuse workspace seam actions drawn against a root whose replacement has yet to publish.

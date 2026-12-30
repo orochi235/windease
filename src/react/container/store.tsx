@@ -540,7 +540,7 @@ export function StoreContainer({
           isReal && chrome ? (
             <MeasuredContent
               id={id}
-              lifecycle={store.truth.getNode(id)?.lifecycle}
+              lifecycle={child?.lifecycle}
               widthByContent={sizing?.w === 'content'}
               heightByContent={sizing?.h === 'content'}
               observe={sizing ? layout.observeNatural : undefined}
