@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_2` (19 files, 1131 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.67, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.67. `skulkr ledger report dnd_2` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.67. `skulkr ledger report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -104,7 +104,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         8 |       15 |       19.3 |    4.3 |    20.8% |       – |
 | all sources | Chao2     |        84 |      200 |       81.0 |  121.4 |    26.7% |       – |
 
 ## Defects

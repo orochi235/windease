@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_1` (15 files, 1171 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D361 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report dnd_1` rewrites this file from the ledger.
+Stopped: D381 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr ledger report dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -99,6 +99,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  82 | codex  |        7 |   4 |      346 | 221 |  53 |      801.1 |  455.1 |    37.1% | $0.88 |    $0.17 |     3.9 |
 |  83 | codex  |        4 |   1 |      347 | 222 |  52 |      815.2 |  468.2 |    37.0% | $0.82 |    $0.17 |     4.1 |
 |  84 | codex  |        5 |   2 |      349 | 223 |  52 |      821.5 |  472.5 |    36.9% | $0.73 |    $0.17 |     3.1 |
+|  85 | codex  |        6 |   6 |      355 | 229 |  52 |      853.3 |  498.3 |    37.5% | $1.02 |    $0.17 |     5.1 |
+|  86 | codex  |        6 |   5 |      360 | 233 |  53 |      866.2 |  506.2 |    37.8% | $1.05 |    $0.17 |     5.5 |
+|  87 | codex  |        7 |   4 |      364 | 235 |  54 |      869.5 |  505.5 |    37.7% | $1.01 |    $0.17 |     4.9 |
+|  88 | codex  |        5 |   2 |      366 | 236 |  53 |      885.5 |  519.5 |    37.6% | $0.81 |    $0.17 |     3.5 |
+|  89 | codex  |        6 |   3 |      369 | 239 |  53 |      901.8 |  532.8 |    37.7% | $1.08 |    $0.17 |     4.6 |
+|  90 | codex  |        6 |   5 |      374 | 244 |  53 |      929.4 |  555.4 |    38.1% | $1.00 |    $0.17 |     4.8 |
 
 ## Estimates
 
@@ -107,8 +113,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       18 |       48.0 |   30.0 |    34.1% |       – |
-| all sources | Chao2     |        87 |      372 |       84.0 |  397.2 |    34.0% |       – |
+| codex       | Chao2     |         6 |       25 |      112.5 |   87.5 |    57.2% |       – |
+| all sources | Chao2     |        93 |      397 |       90.0 |  467.7 |    35.2% |       – |
 
 ## Defects
 
@@ -494,3 +500,28 @@ Each source's column counts the occasions that found the defect.
 | D376 | The tear commit rechecks the destination but keeps an obsolete pointer mapping, so the tab is placed from stale coordinates                                    | src/dnd/DragEngine/engine.ts:792 (commitDrop)                               |    83 |     1 | medium   |
 | D377 | An unusable accept-policy answer bypasses the documented fallback semantics                                                                                    | src/dnd/DragEngine/accept/check.ts:502 (policyVerdict)                      |    84 |     1 | low      |
 | D378 | Hover can accept a move whose landing hook destroys the dragged pane                                                                                           | src/dnd/DragEngine/accept/check.ts:112 (admitsRedirect)                     |    84 |     1 | medium   |
+| D379 | The source-view lookup can throw before the temporary target preference is released, leaving the preference in place                                           | src/dnd/DragController.ts:828 (tryBegin)                                    |    85 |     1 | low      |
+| D380 | An explicitly linked scroller's clip is applied to a modal target that has escaped it                                                                          | src/dnd/DragController.ts:207 (eachClip)                                    |    85 |     4 | medium   |
+| D381 | A stationary hover can keep the old preview after an input to the landing changes                                                                              | src/dnd/DragEngine/engine.ts:520 (takeSample)                               |    85 |     5 | medium   |
+| D382 | A torn tab can take the size of an unrelated floating window                                                                                                   | src/dnd/DragEngine/commit/tear.ts:65 (bodySize)                             |    85 |     1 | low      |
+| D383 | A one-axis overflow clip on a tilted ancestor leaves invisible space eligible for drops                                                                        | src/dnd/DragController.ts:242 (eachClip)                                    |    85 |     4 | medium   |
+| D384 | A cross-container trial can lose the source's natural measurement while its old parent survives                                                                | src/dnd/DragEngine/accept/check.ts:59 (measuredBefore)                      |    85 |     1 | medium   |
+| D385 | A stack ID callback can leave the drop using the wrong docking rules                                                                                           | src/dnd/DragEngine/accept/planned.ts:30 (plannedDrop)                       |    86 |     1 | low      |
+| D386 | The source visibility check builds its ancestry quadratically                                                                                                  | src/dnd/DragEngine/branch.ts:14 (dropBranchVisible)                         |    86 |     1 | low      |
+| D387 | A drop can skip the policy of the layer that offered it                                                                                                        | src/dnd/DragEngine/accept/check.ts:254 (admitsOutcome)                      |    86 |     2 | medium   |
+| D388 | A store-backed order owner can change its output while hover keeps drawing the old order from the cached trial outcome                                         | src/dnd/DragEngine/accept/outcomes.ts:60 (DropTrials.reuseOrRun)            |    86 |     1 | medium   |
+| D389 | A drag can arm a drop for a replacement pane that cannot be dropped                                                                                            | src/dnd/DragEngine/engine.ts:379 (tryBegin)                                 |    86 |     1 | low      |
+| D390 | A mixed controlled drop admits the gesture during its dry run                                                                                                  | src/dnd/DragEngine/commit/apply.ts:199 (commitOrder)                        |    87 |     1 | medium   |
+| D391 | A store-backed order owner can leave a cross-parent drop accepted in its source                                                                                | src/dnd/DragEngine/commit/apply.ts:184 (commitOrder)                        |    87 |     1 | medium   |
+| D392 | A policy layer on the pressed stack can replace its measured tear size                                                                                         | src/dnd/DragController.ts:818 (tryBegin)                                    |    87 |     1 | medium   |
+| D393 | A landing hook can open an accepts-false destination to the drop that triggered it                                                                             | src/dnd/DragEngine/accept/check.ts:609 (admitsTarget)                       |    87 |     1 | medium   |
+| D394 | A synchronous controlled drop can commit a destination the admission check would refuse                                                                        | src/dnd/DragEngine/commit/apply.ts:157 (commitOrder)                        |    88 |     1 | medium   |
+| D395 | A dissolved destination's policy can count a pane the drop hid                                                                                                 | src/dnd/DragEngine/accept/check.ts:88 (promotedChild)                       |    88 |     1 | low      |
+| D396 | Tear geometry callbacks can invalidate the drop site before the drop writes                                                                                    | src/dnd/DragEngine/accept/planned.ts:28 (plannedDrop)                       |    89 |     1 | medium   |
+| D397 | A nested SVG tear uses rotated screen dimensions as its layout extent                                                                                          | src/dnd/DragController.ts:686 (registerDropTarget)                          |    89 |     1 | low      |
+| D398 | Keyboard moves can leave focus in a withheld tab under store-backed order control                                                                              | src/dnd/DragEngine/accept/check.ts:460 (reparentChecks)                     |    89 |     1 | medium   |
+| D399 | A drop can replace its destination in place and skip the original destination's refusal                                                                        | src/dnd/DragEngine/accept/check.ts:218 (admitsOutcome)                      |    90 |     1 | medium   |
+| D400 | Split admission requires float cleanup even when the configured source wrapper preserves the float                                                             | src/dnd/DragEngine/accept/intent.ts:62 (checkIntent)                        |    90 |     1 | medium   |
+| D401 | Redirected tears are checked as ordinary drops                                                                                                                 | src/dnd/DragEngine/accept/check.ts:191 (admitsRedirect)                     |    90 |     1 | medium   |
+| D402 | Subscribing from a shadow-root notification delivers the same attachment twice                                                                                 | src/dnd/DragController.ts:489 (announceDragShadow)                          |    90 |     1 | low      |
+| D403 | A tear started from a separate tab strip can take its size from another view                                                                                   | src/dnd/DragController.ts:817 (tryBegin)                                    |    90 |     1 | medium   |

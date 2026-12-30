@@ -959,6 +959,78 @@
    "at": "2026-12-29T23:30:37.677Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 85,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/85-codex.md",
+   "costUsd": 1.0160375,
+   "minutes": 5.131583333333333,
+   "at": "2026-12-30T05:53:15.179Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 86,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/86-codex.md",
+   "costUsd": 1.0514691,
+   "minutes": 5.505016666666667,
+   "at": "2026-12-30T05:58:54.907Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 87,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/87-codex.md",
+   "costUsd": 1.0086966,
+   "minutes": 4.877383333333333,
+   "at": "2026-12-30T06:03:52.909Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 88,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/88-codex.md",
+   "costUsd": 0.8135711999999999,
+   "minutes": 3.4513,
+   "at": "2026-12-30T06:07:22.803Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 89,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/89-codex.md",
+   "costUsd": 1.0836465,
+   "minutes": 4.64095,
+   "at": "2026-12-30T06:12:04.390Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 90,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/90-codex.md",
+   "costUsd": 0.9957904,
+   "minutes": 4.801616666666667,
+   "at": "2026-12-30T06:16:55.422Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -9778,6 +9850,570 @@
      84
     ]
    }
+  },
+  {
+   "id": "D379",
+   "claim": "The source-view lookup can throw before the temporary target preference is released, leaving the preference in place",
+   "where": "src/dnd/DragController.ts:828 (tryBegin)",
+   "severity": "low",
+   "scenario": "A host registers a source measurement reader whose containment predicate throws, for example while resolving a view that has just unmounted. The controller has already installed the source target preference, but has not entered the try/finally or installed its cleanup. The press throws and a later drag begun without a source element can keep using that old layer for tear geometry.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "source-view callbacks run outside the begin cleanup",
+   "confidence": "sure",
+   "firstOccasion": 85,
+   "sightings": [
+    85
+   ],
+   "sources": {
+    "codex": [
+     85
+    ]
+   }
+  },
+  {
+   "id": "D380",
+   "claim": "An explicitly linked scroller's clip is applied to a modal target that has escaped it",
+   "where": "src/dnd/DragController.ts:207 (eachClip)",
+   "severity": "medium",
+   "scenario": "A mounted drop target is inside a native modal dialog whose DOM ancestor is an overflow scroller supplied as `scrollEl`. Open the dialog so its target is drawn outside the scroller's viewport. The browser draws the target in the top layer and hit-tests it there. The controller still intersects its bounds with the old scroller's viewport because the explicit scroller branch runs even when `holdingAncestors` reports that the ancestor is above the top layer. The visible target cannot receive a drop there.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "line",
+   "cause": "explicit clipping ignores top-layer ancestry",
+   "confidence": "sure",
+   "firstOccasion": 85,
+   "sightings": [
+    85,
+    86,
+    87,
+    89
+   ],
+   "sources": {
+    "codex": [
+     85,
+     86,
+     87,
+     89
+    ]
+   }
+  },
+  {
+   "id": "D381",
+   "claim": "A stationary hover can keep the old preview after an input to the landing changes",
+   "where": "src/dnd/DragEngine/engine.ts:520 (takeSample)",
+   "severity": "medium",
+   "scenario": "A container's attached strategy has a land hook that writes placement based on a live host measurement. The measurement changes while the pointer rests over the same append target. When a tracked measurement invalidates the trial and the new placement leaves the same seam and acceptance, the sample publishes nothing unless the hovered target's own geometry changes or an order-control registration changed. Engine subscribers see no preview update even though the new drop outcome has different placement.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "ordinary samples do not compare the prospective outcome",
+   "confidence": "sure",
+   "firstOccasion": 85,
+   "sightings": [
+    85,
+    87,
+    88,
+    89,
+    90
+   ],
+   "sources": {
+    "codex": [
+     85,
+     87,
+     88,
+     89,
+     90
+    ]
+   }
+  },
+  {
+   "id": "D382",
+   "claim": "A torn tab can take the size of an unrelated floating window",
+   "where": "src/dnd/DragEngine/commit/tear.ts:65 (bodySize)",
+   "severity": "low",
+   "scenario": "A `floatingStrategy(stackStrategy)` source has a stacked tab strip tall enough to consume the stack's available height, plus a separate 320×180 floating child. Start a drag from one of the tabs and tear it to the enclosing floating destination. No tab has a positive body extent. The fallback walks all placements, including the floating child, and tears the tab at 320×180. It should fall back to the tab's own usable size when there is no drawn stack body.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts"
+   ],
+   "size": "function",
+   "cause": "fallback accepts placements outside the stack arrangement",
+   "confidence": "sure",
+   "firstOccasion": 85,
+   "sightings": [
+    85
+   ],
+   "sources": {
+    "codex": [
+     85
+    ]
+   }
+  },
+  {
+   "id": "D383",
+   "claim": "A one-axis overflow clip on a tilted ancestor leaves invisible space eligible for drops",
+   "where": "src/dnd/DragController.ts:242 (eachClip)",
+   "severity": "medium",
+   "scenario": "A pane extends out of a container with `overflow-x: clip; overflow-y: visible` rotated 30 degrees. Point at a part of the pane that the browser clips past the local horizontal edge. The hit-test drops the horizontal clip entirely because the transform mixes axes and there is no vertical clip. A target behind the invisible part can lose the drop to the clipped pane.",
+   "fix": [
+    "src/dnd/DragEngine/targets.ts",
+    "src/dnd/DragEngine/types.ts"
+   ],
+   "size": "design",
+   "cause": "axis-aligned clip records cannot represent an oblique one-axis boundary",
+   "confidence": "sure",
+   "firstOccasion": 85,
+   "sightings": [
+    85,
+    87,
+    88,
+    89
+   ],
+   "sources": {
+    "codex": [
+     85,
+     87,
+     88,
+     89
+    ]
+   }
+  },
+  {
+   "id": "D384",
+   "claim": "A cross-container trial can lose the source's natural measurement while its old parent survives",
+   "where": "src/dnd/DragEngine/accept/check.ts:59 (measuredBefore)",
+   "severity": "medium",
+   "scenario": "A headless host supplies `naturalSizeOf(parent, id)` from its panel measurement table only while `store.truth.getParent(id)?.id === parent`. Drag a content-sized 160px panel out of a two-panel strip into a container whose policy refuses items wider than 100px. Before the move the source measurement is 160px. After the simulated move, admission still reads the measurement at the old parent, but the held value is used only if that parent disappeared. The policy sees no measurement and can accept a panel it would otherwise refuse.",
+   "fix": [
+    "src/tear/hosts.ts"
+   ],
+   "size": "function",
+   "cause": "holding a measurement tests parent existence instead of the child's departure",
+   "confidence": "sure",
+   "firstOccasion": 85,
+   "sightings": [
+    85
+   ],
+   "sources": {
+    "codex": [
+     85
+    ]
+   }
+  },
+  {
+   "id": "D385",
+   "claim": "A stack ID callback can leave the drop using the wrong docking rules",
+   "where": "src/dnd/DragEngine/accept/planned.ts:30 (plannedDrop)",
+   "severity": "low",
+   "scenario": "Drag a floated desktop pane onto a child of a strip. Set stackConfig.tear to 'float' and have makeStackId switch the destination to an existing stack whose tear option is off. The child and both parents keep their IDs, so the recheck accepts the old wrapper plan. The store joins the now-existing stack, but applyDrop chooses docking from the defaults for a new stack and clears the source's float metadata. The same drop planned after the strategy switch joins the stack without docking.",
+   "fix": [
+    "src/dnd/DragEngine/commit/plan.ts",
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper plan survives a change from wrapping to joining",
+   "confidence": "sure",
+   "recurs": "D224",
+   "firstOccasion": 86,
+   "sightings": [
+    86
+   ],
+   "sources": {
+    "codex": [
+     86
+    ]
+   }
+  },
+  {
+   "id": "D386",
+   "claim": "The source visibility check builds its ancestry quadratically",
+   "where": "src/dnd/DragEngine/branch.ts:14 (dropBranchVisible)",
+   "severity": "low",
+   "scenario": "Drag a pane from a deeply nested sequence of groups. Every admission sample builds the source's ancestry twice through store.truth.getAncestors, whose implementation prepends each parent to an array. For a single chain of N groups the array shifts take O(N²) work before acceptance examines any items, even when every ancestor is visible. A parent walk can check visibility in O(N).",
+   "size": "function",
+   "cause": "repeated array prepends during ancestor traversal",
+   "confidence": "sure",
+   "firstOccasion": 86,
+   "sightings": [
+    86
+   ],
+   "sources": {
+    "codex": [
+     86
+    ]
+   }
+  },
+  {
+   "id": "D387",
+   "claim": "A drop can skip the policy of the layer that offered it",
+   "where": "src/dnd/DragEngine/accept/check.ts:254 (admitsOutcome)",
+   "severity": "medium",
+   "scenario": "A headless host layers an empty-zone drop target with a restrictive acceptPolicy over its ordinary zone target. The upper layer's present callback checks whether the zone is empty. The pointer hits the empty-zone layer, but the trial moves the pane before selecting which registration supplies the policy. The upper layer now reports absent, so acceptance uses the ordinary layer's policy. Release repeats that switch, and the merged target stays present through the ordinary layer, allowing a pane the empty-zone policy would refuse.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts",
+    "src/dnd/DragEngine/accept/trial.ts"
+   ],
+   "size": "function",
+   "cause": "registration selected from post-drop presence",
+   "confidence": "sure",
+   "firstOccasion": 86,
+   "sightings": [
+    86,
+    88
+   ],
+   "sources": {
+    "codex": [
+     86,
+     88
+    ]
+   }
+  },
+  {
+   "id": "D388",
+   "claim": "A store-backed order owner can change its output while hover keeps drawing the old order from the cached trial outcome",
+   "where": "src/dnd/DragEngine/accept/outcomes.ts:60 (DropTrials.reuseOrRun)",
+   "severity": "medium",
+   "scenario": "Use the storeOrderCommit callback with a closed-over reversed flag from DragController.controlled-order.test.ts. Turn the flag off during a drag after the first hover trial and move the pointer within the same insertion seam. The plan, the store version, and all recorded inputs still match, so hover and previewOutcome keep the reversed order. The release clears the cache and applies the unreversed order. Store-backed controlled order is documented to preview what its owner will commit.",
+   "fix": [
+    "src/dnd/DragEngine/accept/trial.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "design",
+   "cause": "trial cache has no dependency on controlled callback inputs",
+   "confidence": "sure",
+   "firstOccasion": 86,
+   "sightings": [
+    86
+   ],
+   "sources": {
+    "codex": [
+     86
+    ]
+   }
+  },
+  {
+   "id": "D389",
+   "claim": "A drag can arm a drop for a replacement pane that cannot be dropped",
+   "where": "src/dnd/DragEngine/engine.ts:379 (tryBegin)",
+   "severity": "low",
+   "scenario": "In a headless store transaction, replace the pane being dragged by unregistering and registering the same ID, show its replacement, and call updateHoverByPoint over an open destination. The default scheduler samples inline. The removal listener has not run because the transaction is still open, so hover admits the new record under the old drag. A drop at that same point in the transaction refuses it because commitDrop checks the original lifecycle identity. Hover should apply that identity check too.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "line",
+   "cause": "hover admits a source by ID alone",
+   "confidence": "sure",
+   "firstOccasion": 86,
+   "sightings": [
+    86
+   ],
+   "sources": {
+    "codex": [
+     86
+    ]
+   }
+  },
+  {
+   "id": "D390",
+   "claim": "A mixed controlled drop admits the gesture during its dry run",
+   "where": "src/dnd/DragEngine/commit/apply.ts:199 (commitOrder)",
+   "severity": "medium",
+   "scenario": "Register a host-owned source order and a store-backed destination order. On release the preliminary trial calls settle(), which calls the actual admits closure and marks the gesture admitted before the store-backed callback runs for real. If that callback synchronously cancels the drag during the real write, Gesture.cancel ignores it and the transfer can commit. The final commit checks should still be interruptible at that point, as they are for the same destination callback with an uncontrolled source.",
+   "fix": [
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "function",
+   "cause": "release admission is shared by preflight and commit",
+   "confidence": "sure",
+   "firstOccasion": 87,
+   "sightings": [
+    87
+   ],
+   "sources": {
+    "codex": [
+     87
+    ]
+   }
+  },
+  {
+   "id": "D391",
+   "claim": "A store-backed order owner can leave a cross-parent drop accepted in its source",
+   "where": "src/dnd/DragEngine/commit/apply.ts:184 (commitOrder)",
+   "severity": "medium",
+   "scenario": "A destination's storeOrderCommit callback declines a transfer by returning without writing, for example when its current application selection excludes the pane. With the source uncontrolled, writeOwners finds the pane still in the source and waitsForHost is false. Admission treats the original source as an ordinary redirect, so permissive containers produce an accepted hover and the release reports success without transferring the pane. The same cross-parent result is refused by settledPlace for keyboard moves.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "unchanged source membership is treated as a settled redirect",
+   "confidence": "sure",
+   "firstOccasion": 87,
+   "sightings": [
+    87
+   ],
+   "sources": {
+    "codex": [
+     87
+    ]
+   }
+  },
+  {
+   "id": "D392",
+   "claim": "A policy layer on the pressed stack can replace its measured tear size",
+   "where": "src/dnd/DragController.ts:818 (tryBegin)",
+   "severity": "medium",
+   "scenario": "Register a stack's layout element with its drawnPlacements callback, then add an acceptPolicy-only registration on that same element. Start a tear from a tab in the stack. The controller selects the last raw layer as its preferred source, which has no drawnPlacements; tearSizeReader deliberately suppresses the store's drawn placements whenever a preferred layer exists. It re-lays out the stack from element geometry instead, so a stack rendered with a fixed layout viewport can tear at a different size from its drawn tab body. Adding an acceptance policy should keep the initiating view's measured body.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts"
+   ],
+   "size": "function",
+   "cause": "source geometry selects a raw registration instead of merging layers for its view",
+   "confidence": "sure",
+   "recurs": "D315",
+   "firstOccasion": 87,
+   "sightings": [
+    87
+   ],
+   "sources": {
+    "codex": [
+     87
+    ]
+   }
+  },
+  {
+   "id": "D393",
+   "claim": "A landing hook can open an accepts-false destination to the drop that triggered it",
+   "where": "src/dnd/DragEngine/accept/check.ts:609 (admitsTarget)",
+   "severity": "medium",
+   "scenario": "A destination begins with accepts: false. Its attached strategy uses a land hook to re-enable drops when an item arrives, including on ordinary imperative moves. A pointer insert writes the trial move and runs the hook before reading accepts, so the trial and commit both see the enabled setting and let the item in. The documentation says accepts: false refuses every drag drop. Tear already checks this setting before moving.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "function",
+   "cause": "the hard refusal is read only after the arrival can rewrite it",
+   "confidence": "sure",
+   "firstOccasion": 87,
+   "sightings": [
+    87
+   ],
+   "sources": {
+    "codex": [
+     87
+    ]
+   }
+  },
+  {
+   "id": "D394",
+   "claim": "A synchronous controlled drop can commit a destination the admission check would refuse",
+   "where": "src/dnd/DragEngine/commit/apply.ts:157 (commitOrder)",
+   "severity": "medium",
+   "scenario": "Use the synchronous store-writing order callback pattern in the controlled-order tests, without `storeOrderCommit`. The drop onto B passes admission, then its owner moves the pane into C as an overflow destination. If C has `config.accepts: false`, the direct store move succeeds and the outer drop commits. The redirect admission used for strategy hooks and store-backed owners should also guard this synchronous change.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/controlledOrder.ts"
+   ],
+   "size": "design",
+   "cause": "admission runs against the proposed move before the host callback writes",
+   "confidence": "sure",
+   "recurs": "D347",
+   "firstOccasion": 88,
+   "sightings": [
+    88
+   ],
+   "sources": {
+    "codex": [
+     88
+    ]
+   }
+  },
+  {
+   "id": "D395",
+   "claim": "A dissolved destination's policy can count a pane the drop hid",
+   "where": "src/dnd/DragEngine/accept/check.ts:88 (promotedChild)",
+   "severity": "low",
+   "scenario": "Use the tested insert into an auto-unsplitting destination from its auto-pruning only child. When the arriving pane is promoted to the outer container, have that container's landing hook hide it. The normal admission row excludes panes hidden by a landing hook, but the dissolved destination's fallback still supplies the promoted pane to its policy and counts it toward the cap because it still has a membership. The visibility rule should apply to the fallback too.",
+   "size": "line",
+   "cause": "promoted-child fallback checks membership without checking lifecycle",
+   "confidence": "likely",
+   "firstOccasion": 88,
+   "sightings": [
+    88
+   ],
+   "sources": {
+    "codex": [
+     88
+    ]
+   }
+  },
+  {
+   "id": "D396",
+   "claim": "Tear geometry callbacks can invalidate the drop site before the drop writes",
+   "where": "src/dnd/DragEngine/accept/planned.ts:28 (plannedDrop)",
+   "severity": "medium",
+   "scenario": "A headless floating target supplies a `contentPoint` callback. During release planning it synchronizes the host by hiding the floating container in the store, then returns the local point. The site was checked before that callback and the tear plan returns without rechecking it. The release guard tests registration presence and source identity, and `floatNode` checks capabilities and locks, so the tab can commit into the now-hidden container. Recheck the site after reading tear geometry, as wrapper planning already does after naming a group.",
+   "size": "function",
+   "cause": "pre-geometry site reused",
+   "confidence": "sure",
+   "firstOccasion": 89,
+   "sightings": [
+    89
+   ],
+   "sources": {
+    "codex": [
+     89
+    ]
+   }
+  },
+  {
+   "id": "D397",
+   "claim": "A nested SVG tear uses rotated screen dimensions as its layout extent",
+   "where": "src/dnd/DragController.ts:686 (registerDropTarget)",
+   "severity": "low",
+   "scenario": "Register a nested SVG viewport with a rectangular 200 by 100 user-space extent and turn it a quarter turn. When a tab tears into it, `contentPoint` inverts the SVG matrix, but `layoutExtent` returns null for the nested viewport. The tear then divides the 100 by 200 screen bounding box by the lengths of the transformed axes, yielding 100 by 200 at unit scale. A floating strategy that clamps or snaps against the viewport uses the wrong edge in each axis.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "nested SVG extent falls back to screen-axis bounds",
+   "confidence": "sure",
+   "recurs": "D353",
+   "firstOccasion": 89,
+   "sightings": [
+    89
+   ],
+   "sources": {
+    "codex": [
+     89
+    ]
+   }
+  },
+  {
+   "id": "D398",
+   "claim": "Keyboard moves can leave focus in a withheld tab under store-backed order control",
+   "where": "src/dnd/DragEngine/accept/check.ts:460 (reparentChecks)",
+   "severity": "medium",
+   "scenario": "Move a focused pane by keyboard into a stack that keeps its current active tab. Register a destination `storeOrderCommit` that applies the proposed cross-parent move using `store.moveNode` and leaves the active tab alone. The callback's store writes run inside both trial and commit, but the mere presence of an order owner skips `keyboardMoveShown`. The pane moves into an inactive tab while remaining focused. The keyboard move should enforce its focus visibility check on the store-backed result.",
+   "size": "function",
+   "cause": "all controlled orders treated as deferred host writes",
+   "confidence": "sure",
+   "firstOccasion": 89,
+   "sightings": [
+    89
+   ],
+   "sources": {
+    "codex": [
+     89
+    ]
+   }
+  },
+  {
+   "id": "D399",
+   "claim": "A drop can replace its destination in place and skip the original destination's refusal",
+   "where": "src/dnd/DragEngine/accept/check.ts:218 (admitsOutcome)",
+   "severity": "medium",
+   "scenario": "A destination has `accepts: { kinds: ['image'] }` and a mounted routing strategy moves an arriving text pane to another container. The hook then removes the original destination and creates a permissive container with its ID. The trial asks the replacement’s config and strategy, and the text pane can land. The original destination’s admission should still apply when it disappears, just as when a drop dissolves it without reusing the ID.",
+   "fix": [
+    "src/dnd/DragEngine/accept/site.ts"
+   ],
+   "size": "function",
+   "cause": "destination presence checked by ID alone",
+   "confidence": "sure",
+   "firstOccasion": 90,
+   "sightings": [
+    90
+   ],
+   "sources": {
+    "codex": [
+     90
+    ]
+   }
+  },
+  {
+   "id": "D400",
+   "claim": "Split admission requires float cleanup even when the configured source wrapper preserves the float",
+   "where": "src/dnd/DragEngine/accept/intent.ts:62 (checkIntent)",
+   "severity": "medium",
+   "scenario": "Float a tab onto a desktop at a new preferred size, then set its `lock.resize`. Drag it onto a split edge of a target configured with `drop.wrap: { strategyId: 'desktop' }`. The source has a float size record and no fixed placement size. Admission attempts to validate restoring the pre-float preferred size and refuses. The configured source wrapper path in `splitInto` leaves the source’s float metadata alone when there is no docking strategy, so this split does not require that resize permission.",
+   "fix": [
+    "src/dnd/DragEngine/commit/plan.ts"
+   ],
+   "size": "function",
+   "cause": "admission assumes the source goes directly into the split",
+   "confidence": "sure",
+   "firstOccasion": 90,
+   "sightings": [
+    90
+   ],
+   "sources": {
+    "codex": [
+     90
+    ]
+   }
+  },
+  {
+   "id": "D401",
+   "claim": "Redirected tears are checked as ordinary drops",
+   "where": "src/dnd/DragEngine/accept/check.ts:191 (admitsRedirect)",
+   "severity": "medium",
+   "scenario": "Tear a tab out of a stack onto its desktop ancestor. That desktop’s attached landing strategy routes the floated pane to a second desktop whose config says `accepts: 'tear'`. The redirect check constructs a candidate with only the target ID, so the second desktop refuses a drop that the engine actually executed as a tear. The same missing flag makes the redirected strategy’s admission see the old docked measurement that tear admission normally omits.",
+   "size": "function",
+   "cause": "redirect drops the tear flag",
+   "confidence": "sure",
+   "firstOccasion": 90,
+   "sightings": [
+    90
+   ],
+   "sources": {
+    "codex": [
+     90
+    ]
+   }
+  },
+  {
+   "id": "D402",
+   "claim": "Subscribing from a shadow-root notification delivers the same attachment twice",
+   "where": "src/dnd/DragController.ts:489 (announceDragShadow)",
+   "severity": "low",
+   "scenario": "A shadow observer adds a second observer when the drag first enters a shadow root. `watchDragShadows` immediately replays the followed root to the new observer. The in-flight iteration over the live listener set then visits the new observer and sends the same attachment again. An observer mounting one resource per attachment can leave the first resource behind when it processes the single removal.",
+   "size": "function",
+   "cause": "subscription replay overlaps live listener iteration",
+   "confidence": "sure",
+   "firstOccasion": 90,
+   "sightings": [
+    90
+   ],
+   "sources": {
+    "codex": [
+     90
+    ]
+   }
+  },
+  {
+   "id": "D403",
+   "claim": "A tear started from a separate tab strip can take its size from another view",
+   "where": "src/dnd/DragController.ts:817 (tryBegin)",
+   "severity": "medium",
+   "scenario": "Mount the same stack at two sizes under one controller. Draw each tab strip beside its registered stack body, as in the documented stack layout and the portaled strip pattern in the TearOut story. In the first view, tear a tab using its strip grip. The grip is outside both registered bodies, so the controller records no initiating layer. The tear size reader then takes the last mounted body’s dimensions, even though the drag started in the first view.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts"
+   ],
+   "size": "design",
+   "cause": "source view identified only by containment in the body",
+   "confidence": "sure",
+   "recurs": "D355",
+   "firstOccasion": 90,
+   "sightings": [
+    90
+   ],
+   "sources": {
+    "codex": [
+     90
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -9823,7 +10459,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
+ "reviewAt": "570ed6e5d9f0f079b34141b886560195f74d6be6",
  "fixMoves": [
   {
    "run": 38,
@@ -9998,6 +10634,13 @@
    "after": 78,
    "from": "5fdd4a096b52e11aa7e5eba844e8338cd709da9b",
    "to": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
+   "changed": true
+  },
+  {
+   "run": 582,
+   "after": 84,
+   "from": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
+   "to": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
    "changed": true
   }
  ],
@@ -10181,6 +10824,24 @@
    "from": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
    "to": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
    "changed": false
+  },
+  {
+   "id": "D361",
+   "run": null,
+   "verdict": "fixed",
+   "after": 84,
+   "from": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
+   "to": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
+   "changed": false
+  },
+  {
+   "id": "D362",
+   "run": null,
+   "verdict": "fixed",
+   "after": 84,
+   "from": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
+   "to": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
+   "changed": false
   }
  ],
  "drifts": [
@@ -10262,6 +10923,12 @@
    "from": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
    "to": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
    "kept": 1
+  },
+  {
+   "after": 84,
+   "from": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
+   "to": "570ed6e5d9f0f079b34141b886560195f74d6be6",
+   "kept": 0.985
   }
  ]
 }

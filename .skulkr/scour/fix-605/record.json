@@ -1,0 +1,358 @@
+{
+ "run": 605,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+     "defects": [
+      {
+       "id": "D399",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D387",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts",
+        "src/dnd/DragEngine/accept/trial.ts"
+       ]
+      },
+      {
+       "id": "D393",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D388",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/trial.ts",
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D389",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D381",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D380",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D402",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D379",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D403",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D392",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D382",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D395",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D398",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D391",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D397",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D384",
+       "recurrent": false,
+       "files": [
+        "src/tear/hosts.ts"
+       ]
+      },
+      {
+       "id": "D400",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/plan.ts"
+       ]
+      },
+      {
+       "id": "D396",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/planned.ts"
+       ]
+      },
+      {
+       "id": "D386",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/branch.ts"
+       ]
+      },
+      {
+       "id": "D390",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D399",
+       "verdict": "fixed",
+       "line": "[D399] Replacement destination bypasses the original refusal (scour) | fixed `1cc545e7`",
+       "sha": null
+      },
+      {
+       "id": "D387",
+       "verdict": "fixed",
+       "line": "[D387] A disappearing target layer loses its policy (scour) | fixed `1cc545e7`",
+       "sha": null
+      },
+      {
+       "id": "D393",
+       "verdict": "fixed",
+       "line": "[D393] A landing hook can override `accepts: false` (scour) | fixed `1cc545e7`",
+       "sha": null
+      },
+      {
+       "id": "D388",
+       "verdict": "fixed",
+       "line": "[D388] Store-backed order refresh contract is undocumented (scour) | fixed `6c9e8f4f`",
+       "sha": null
+      },
+      {
+       "id": "D389",
+       "verdict": "fixed",
+       "line": "[D389] Hover can arm a replacement source pane (scour) | fixed `e3dd8f06`",
+       "sha": null
+      },
+      {
+       "id": "D381",
+       "verdict": "fixed",
+       "line": "[D381] A stationary hover keeps stale placement (scour) | fixed `27bc68f7`",
+       "sha": null
+      },
+      {
+       "id": "D380",
+       "verdict": "fixed",
+       "line": "[D380] An explicit scroller clips a modal target (scour) | fixed `05e212ce`",
+       "sha": null
+      },
+      {
+       "id": "D402",
+       "verdict": "fixed",
+       "line": "[D402] A new shadow observer receives an attachment twice (scour) | fixed `c21a6f95`",
+       "sha": null
+      },
+      {
+       "id": "D379",
+       "verdict": "fixed",
+       "line": "[D379] A failed source lookup leaves its view preferred (scour) | fixed `dbc4dcfb`",
+       "sha": null
+      },
+      {
+       "id": "D403",
+       "verdict": "fixed",
+       "line": "[D403] An external tab strip can use another view’s tear size (scour) | fixed `57cb3d0e`",
+       "sha": null
+      },
+      {
+       "id": "D392",
+       "verdict": "fixed",
+       "line": "[D392] A policy layer can mask the measured tear size (scour) | fixed `57cb3d0e`",
+       "sha": null
+      },
+      {
+       "id": "D382",
+       "verdict": "fixed",
+       "line": "[D382] A torn tab can inherit an unrelated float’s size (scour) | fixed `40c3a25c`",
+       "sha": null
+      },
+      {
+       "id": "D395",
+       "verdict": "fixed",
+       "line": "[D395] A dissolved destination counts a hidden arrival (scour) | fixed `2b8aae2d`",
+       "sha": null
+      },
+      {
+       "id": "D398",
+       "verdict": "fixed",
+       "line": "[D398] A store-owned keyboard move can leave focus in a withheld tab (scour) | fixed `4e42a293`, `5327d970`",
+       "sha": null
+      },
+      {
+       "id": "D391",
+       "verdict": "fixed",
+       "line": "[D391] A declined store-owned transfer can appear accepted (scour) | fixed `89a93145`",
+       "sha": null
+      },
+      {
+       "id": "D397",
+       "verdict": "fixed",
+       "line": "[D397] Transformed SVG targets use the wrong tear extent (scour) | fixed `1121536b`",
+       "sha": null
+      },
+      {
+       "id": "D384",
+       "verdict": "fixed",
+       "line": "[D384] Admission loses the departing pane’s natural measurement (scour) | fixed `56c79b8f`",
+       "sha": null
+      },
+      {
+       "id": "D400",
+       "verdict": "fixed",
+       "line": "[D400] A split wrapper needlessly requires float resize permission (scour) | fixed `1f93d9df`",
+       "sha": null
+      },
+      {
+       "id": "D396",
+       "verdict": "fixed",
+       "line": "[D396] Tear geometry can invalidate the destination before the write (scour) | fixed `3a8a3924`, `3c5556ef`",
+       "sha": null
+      },
+      {
+       "id": "D386",
+       "verdict": "fixed",
+       "line": "[D386] Source visibility builds ancestry in quadratic time (scour) | fixed `6b625b13` | verified with a temporary test, removed before committing",
+       "sha": null
+      },
+      {
+       "id": "D390",
+       "verdict": "fixed",
+       "line": "[D390] Mixed controlled drops finalize during the dry run (scour) | fixed `b96f1a83`",
+       "sha": null
+      }
+     ],
+     "commits": 27,
+     "branch": "scour605-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 263,
+       "total": 263
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5112145045454546,
+     "minutes": 15.150338636363635
+    }
+   ]
+  },
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+     "defects": [
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/types.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "[D203] Preview displacement shifts hit testing for a fixed portal (scour) | fixed `c0bf6e29`, `ac2a741f`",
+       "sha": null
+      }
+     ],
+     "commits": 27,
+     "branch": "scour605-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 263,
+       "total": 263
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.07196259545454546,
+     "minutes": 0.7214446969696969
+    }
+   ]
+  }
+ ],
+ "commit": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T15:21:11.707Z"
+}
