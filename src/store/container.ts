@@ -13,6 +13,7 @@ import {
   requireNode,
   type StoreCore,
 } from './core.js';
+import { emitStrategyChanged } from './events.js';
 import { effectiveStackActive, recentAfter } from './fallback.js';
 import {
   containerInstallations,
@@ -327,7 +328,7 @@ export function setStrategy(
     ),
   });
   markDirty(c, id);
-  c.store.events.emit('container.strategyChanged', { id, from, to: strategyId });
+  emitStrategyChanged(c.store.events, { id, from, to: strategyId }, node);
   if (priorState !== undefined)
     c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
   trace('store', `strategy: ${id} ${from} → ${strategyId} (state cleared)`);

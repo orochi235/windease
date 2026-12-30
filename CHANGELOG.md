@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Compare announced positions with the outgoing strategy installation after switching layouts.
+
 - Keep throttled headless draws from restoring a reinstalled strategy’s previous layout state.
 
 - Select dropped tabs using the measured view when another view is still attaching.

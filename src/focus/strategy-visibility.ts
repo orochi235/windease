@@ -13,7 +13,7 @@ import { preservePinsAfterRemoval } from '../pinning.js';
 import { sameConfig, strategyOptions } from '../same-config.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
-import { captureContainerStrategy } from '../store/installation.js';
+import { captureContainerStrategy, installedStrategy } from '../store/installation.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import { capturingTrialInputs, recordTrialInput, recordTrialInputOnce } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
@@ -296,6 +296,7 @@ function rememberInputs(inputs: HeadlessInputs): HeadlessInputs {
 
 export interface HeadlessLayout {
   strategyId: string;
+  installation: object | undefined;
   strategy: AnyStrategy;
   isCurrent: () => boolean;
   inputs?: HeadlessInputs;
@@ -311,8 +312,9 @@ export function noteHeadlessStrategy(
   inputs?: HeadlessInputs,
   notify: 'immediate' | 'after-draw' = 'immediate',
 ): { publish: () => void; restore: () => void } | undefined {
-  const strategyId = parent.container?.strategyId;
-  if (strategyId === undefined) return undefined;
+  if (!parent.container) return undefined;
+  const { strategyId } = parent.container;
+  const installation = installedStrategy(parent.container);
   let containers = headless.get(store);
   if (!containers) {
     containers = new WeakMap();
@@ -322,7 +324,11 @@ export function noteHeadlessStrategy(
   const lifecycle = machineIdentity(parent.lifecycle);
   const previous = entries.get(lifecycle);
   const current =
-    previous?.strategyId === strategyId && previous.isCurrent() ? previous : undefined;
+    previous?.strategyId === strategyId &&
+    previous.installation === installation &&
+    previous.isCurrent()
+      ? previous
+      : undefined;
   // A strategy-only note can seed a container before its first render. Once
   // drawn, keep the layout inputs even if that hint nominates another strategy.
   if (!inputs && current && (current.inputs || current.strategy === strategy)) return undefined;
@@ -340,6 +346,7 @@ export function noteHeadlessStrategy(
   });
   const noted: HeadlessLayout = {
     strategyId,
+    installation,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
     ...(inputs ? { inputs: core.trial ? inputs : rememberInputs(inputs) } : {}),
@@ -357,10 +364,8 @@ export function noteHeadlessStrategy(
 }
 
 function notedLayout(store: Store, node: Node) {
-  const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
-  return noted && noted.strategyId === node.container?.strategyId && noted.isCurrent()
-    ? noted
-    : undefined;
+  const noted = retiredLayout(store, node);
+  return noted?.isCurrent() ? noted : undefined;
 }
 
 /** Whether the headless layout that last drew `parentId`, if one did, lays `child` out. */
@@ -438,15 +443,15 @@ function recordedInputs(store: Store, node: Node, inputs: HeadlessInputs) {
   };
 }
 
-/** The headless layout last noted for `node` under `strategyId`, which a strategy change has
- *  since retired. For judging how the container was; {@link notedLayout} says how it is. */
-export function retiredLayout(
-  store: Store,
-  node: Node,
-  strategyId: string,
-): HeadlessLayout | undefined {
+/** The layout noted for this exact container record's strategy installation. */
+export function retiredLayout(store: Store, node: Node): HeadlessLayout | undefined {
+  const container = node.container;
+  if (!container) return undefined;
   const noted = headless.get(store)?.get(machineIdentity(node.lifecycle));
-  return noted?.strategyId === strategyId ? noted : undefined;
+  return noted?.strategyId === container.strategyId &&
+    noted.installation === installedStrategy(container)
+    ? noted
+    : undefined;
 }
 
 /** The last viewport measured for this strategy, even during host attachment. */

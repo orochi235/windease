@@ -1964,3 +1964,24 @@ it.each(['unplaced', 'collapsed', 'small'] as const)(
     expect(geometry.isCurrent?.(id('dock'), store.truth)).toBe(refusal !== 'small');
   },
 );
+
+it('compares a reorder with the outgoing installation even after reusing its strategy ID', () => {
+  const store = row('source', ['editor', 'other']);
+  const source = id('source');
+  store.setStrategy(source, 'custom');
+  store.updateContainerConfig(source, { activeId: id('editor') });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  runStrategyForContainer(store, source, { w: 100, h: 100 }, stackStrategy, undefined);
+  store.setStrategy(source, 'intermediate');
+  store.setStrategy(source, 'custom');
+  store.reorderInParent(id('editor'), 1);
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.transact(() => {
+    store.setStrategy(source, 'strip');
+    store.updateContainerConfig(source, { fill: true, maxItems: 1 });
+    store.reorderInParent(id('editor'), 0);
+  });
+  expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
+});
