@@ -38,6 +38,8 @@ export interface DropChecks {
    * commit writes the order, that is the tree the commit leaves.
    */
   readonly admits: (plan: DropPlan, start: number) => boolean;
+  /** Final admission, before handing a committed result to an external owner. */
+  readonly finalize?: () => boolean;
 }
 
 const REFUSED = Symbol('drop refused');
@@ -81,7 +83,9 @@ export function applyDrop(
         /** The orders the host is handed, which it may refuse itself. */
         const offered: (NodeId | undefined)[] = [];
         if (ordered) {
-          const settled = store.truth.getNode(plan.draggingId)?.membership?.parentId;
+          let finalized = false;
+      const finalize = () => (finalized ||= checks.finalize?.() ?? true);
+      const settled = store.truth.getNode(plan.draggingId)?.membership?.parentId;
           if (controlled && settled === undefined) return false;
           if (
             !controlled &&
@@ -99,9 +103,9 @@ export function applyDrop(
       const admitted = () => withTrialInputChecks(store, () => checks.admits(plan, start));
       const settled =
         ordered && controlled
-          ? commitOrder(world, plan, written, admitted)
+          ? commitOrder(world, plan, written, admitted, finalize)
           : written() && admitted();
-      if (!settled) throw REFUSED;
+      if (!settled || !finalize()) throw REFUSED;
       return true;
     });
   } catch (error) {
@@ -140,6 +144,7 @@ function commitOrder(
   plan: OrderedPlan,
   written: () => boolean,
   admitted: () => boolean,
+  finalize: () => boolean,
 ): boolean {
   const { store, orderControlFor, hasStoreOrderControl } = world;
   const { draggingId, targetId } = plan;
@@ -157,6 +162,7 @@ function commitOrder(
     const tried = runTrial(store, bare);
     return (
       trialResult(tried) &&
+      finalize() &&
       commitControlled(store, orderControlFor, draggingId, targetId, tried.reader, insertIndex)
     );
   }
@@ -202,7 +208,10 @@ function commitOrder(
   if (core.trial || !hostOwned) return settle();
 
   if (storeOwned && !trialResult(runTrial(store, () => settle()))) return false;
-  return settle((tree) => calls(false, tree));
+  return settle((tree) => {
+    if (!finalize()) throw REFUSED;
+    calls(false, tree);
+  });
 }
 
 function refused(): false {
