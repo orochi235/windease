@@ -950,14 +950,16 @@ describe("seam bury — overshoot: 'hide'", () => {
     const store = seedHide();
     const { seam } = mount(store);
     press(seam, 'ArrowRight', KEYS_TO_ARM);
-    const off = store.events.on('seam.resized', () => {
-      off();
-      store.patchPlacement(asNodeId('a'), { size: { w: 300 } });
+    const reports: (readonly string[])[] = [];
+    store.events.on('seam.resized', ({ resized }) => {
+      reports.push(resized);
+      if (reports.length === 1) store.patchPlacement(asNodeId('a'), { size: { w: 300 } });
     });
     press(seam, 'Enter');
     expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
     expect(widthOf(store, 'a')).toBe(300);
     expect(widthOf(store, 'b')).toBe(200);
+    expect(reports[1]).toEqual(['b']);
   });
 
   it('starts over from the sizes it finds after Escape, wherever the seam was', () => {
@@ -1007,6 +1009,7 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
   function mountControlled(
     onResize?: (id: string, width: number | undefined) => void,
     uncontrolled?: string,
+    takeAnswer?: (answer: () => void) => void,
   ) {
     const store = new Store();
     const host: { sizes: Record<string, number> } = { sizes: { a: 200, b: 200, c: 200 } };
@@ -1032,7 +1035,10 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
                 onPlacementChange={(next) => {
                   const w = (next.size as { w?: number } | undefined)?.w;
                   onResize?.(id, w);
-                  if (w !== undefined) setSizes((prev) => ({ ...prev, [id]: w }));
+                  if (w === undefined) return;
+                  const answer = () => setSizes((prev) => ({ ...prev, [id]: w }));
+                  if (takeAnswer) takeAnswer(answer);
+                  else answer();
                 }}
               />
             );
@@ -1048,6 +1054,21 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
       });
     return { store, host, seam };
   }
+
+  it('reports controlled resize sizes only when their owner answers', async () => {
+    const answers: (() => void)[] = [];
+    const { store, seam } = mountControlled(undefined, undefined, (answer) => answers.push(answer));
+    const reports: (readonly string[])[] = [];
+    store.events.on('seam.resized', ({ resized }) => reports.push(resized));
+    press(seam, 'ArrowRight');
+    fireEvent.keyUp(seam, { key: 'ArrowRight' });
+    expect(reports).toEqual([]);
+    expect(answers.length).toBeGreaterThan(0);
+    await act(async () => {
+      for (const answer of answers) answer();
+    });
+    expect(reports.flat().sort()).toEqual(['a', 'b']);
+  });
 
   it('hands the restored sizes to the host, which owns them', () => {
     const { store, host, seam } = mountControlled();

@@ -844,7 +844,8 @@ puts its sizes back and is silent, and so is a drag that ends by hiding a pane. 
 short that keeps the sizes it reached is reported, as when a lock taken mid-drag forbids
 putting them back. Each
 resize key is reported as it comes up, so when Enter then hides a pane and puts the
-sizes back, a second report names the panes the first ones did.
+sizes back, a second report names the panes whose sizes Enter restored. A controlled pane
+that accepts its size after completion is reported when its answer reaches the store.
 
 `node.closeRequested` is a request rather than a report: `requestClose(store, id)`
 emits it and changes nothing, and the listener decides what closing means.

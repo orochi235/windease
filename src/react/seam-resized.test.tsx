@@ -89,6 +89,7 @@ describe('seam.resized', () => {
     const el = seam('a');
     await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight' }));
     await act(async () => fireEvent.keyDown(el, { key: 'ArrowLeft' }));
+    await act(async () => fireEvent.keyDown(el, { key: 'ArrowLeft', repeat: true }));
     await act(async () => fireEvent.keyUp(el, { key: 'ArrowLeft' }));
     expect(heard).toHaveLength(1);
     await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight', repeat: true }));

@@ -17,6 +17,7 @@ interface Handoff {
   answer?: Readonly<Record<string, unknown>>;
   owner?: DragLog | undefined;
   control?: object | undefined;
+  onAnswer?: () => void;
 }
 
 /** A proposal's range in the write history, including repeated unanswered offers. */
@@ -101,6 +102,7 @@ function watchAnswers(store: Store): Awaiting {
       if (store.truth.getNode(id)?.lifecycle === handoff.lifecycle)
         handoff.answer = Object.fromEntries(answer.map(([key, { to }]) => [key, to]));
       settle(id);
+      if (handoff.answer) handoff.onAnswer?.();
     }),
     store.events.on('node.unregistered', ({ id }) => settle(id)),
   ];
@@ -122,6 +124,23 @@ export function releaseDragHandoffs(store: Store, log: DragLog): void {
     while (owner && owner !== log) owner = owner[dragHandoffParent];
     if (owner === log) waiting.settle(id);
   }
+}
+
+/** Observe outstanding answers owned by a completed drag, using the existing store listener. */
+export function watchDragAnswers(
+  store: Store,
+  log: DragLog,
+  report: (id: NodeId) => void,
+): boolean {
+  let pending = false;
+  for (const [id, handoff] of awaiting.get(store)?.panes ?? []) {
+    let owner = handoff.owner;
+    while (owner && owner !== log) owner = owner[dragHandoffParent];
+    if (owner !== log) continue;
+    handoff.onAnswer = () => report(id);
+    pending = true;
+  }
+  return pending;
 }
 
 /** Record `patch` as handed to the pane's owner, and watch for what the owner makes of it. */

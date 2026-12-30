@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
+
 - Keep the drawn corner of an aligned flex or grid item in place when zooming out.
 
 - Rehome panes mounted in the same commit as their explicit Zone is removed.

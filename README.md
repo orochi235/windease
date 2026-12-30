@@ -2382,7 +2382,8 @@ store.events.on('seam.resized', ({ resized }) => {
 where they were drawn. Read from `store.truth`: under a `throttle`, `getNode` can still show the size from
 before. A drag canceled by Escape or a lost pointer puts everything it wrote back, and isn't reported.
 Neither is one that ends by hiding a pane, which puts the sizes back too. Hiding a pane from the keyboard is
-reported when keys before it were: Enter puts back sizes you may already have saved. A drag cut short because its panes
+reported when keys before it were: Enter puts back sizes you may already have saved. A controlled pane
+that accepts its size after completion is reported when its answer reaches the store. A drag cut short because its panes
 changed, its seam went away, or a lock taken mid-drag forbids putting them back keeps the sizes it reached, and is reported. A grid's tracks live in the
 container's config, so for those both lists are empty and `parentId` names the grid.
 

@@ -17,6 +17,7 @@ import {
   releaseDragHandoffs,
   startOver,
   undoDrag,
+  watchDragAnswers,
 } from '../drag-log.js';
 import { elementFrame } from '../element-frame.js';
 import { changeStands } from '../errors.js';
@@ -120,17 +121,34 @@ interface ResizeReport {
   parentId: NodeId | undefined;
   affordanceId: string;
   log: DragLog;
+  affordance: Affordance;
+  baseline: SeamCapture;
   wrote: Set<NodeId>;
   /** Sizes the strategy keeps for itself changed, as a grid's tracks do. */
   strategyChanged: boolean;
 }
 
-function emitResize({ store, parentId, affordanceId, log, wrote }: ResizeReport): void {
+function emitResize(
+  {
+    store,
+    parentId,
+    affordanceId,
+    log,
+    wrote,
+    affordance,
+    baseline,
+    strategyChanged,
+  }: ResizeReport,
+  only?: NodeId,
+): void {
   const resized = log[dragResized];
+  const current = captureSeam(store, affordance);
   // A pane registered again under the same id is not the one the gesture wrote.
   const here = (id: NodeId) => {
     const node = store.truth.getNode(id);
     return (
+      (only === undefined || id === only) &&
+      !sameSize(baseline, current, id) &&
       node !== undefined &&
       node.membership?.parentId === parentId &&
       node.lifecycle === log[dragPanes].get(id)?.lifecycle
@@ -138,6 +156,7 @@ function emitResize({ store, parentId, affordanceId, log, wrote }: ResizeReport)
   };
   const changed = [...resized].filter(here);
   const held = [...wrote].filter((id) => !resized.has(id) && here(id));
+  if (!changed.length && !held.length && (!strategyChanged || only !== undefined)) return;
   trace('layout', `seam ${affordanceId} resized [${changed}], held [${held}]`);
   store.events.emit('seam.resized', {
     affordanceId,
@@ -301,6 +320,12 @@ export function AffordanceHandle({
   const [paint] = useState(createPaintWatch);
   const unreported = useRef<ResizeReport | null>(null);
   const keyMoveLog = useRef<DragLog | null>(null);
+  const pendingResize = useRef<ResizeReport | null>(null);
+  const releasePendingResize = useCallback(() => {
+    const pending = pendingResize.current;
+    pendingResize.current = null;
+    if (pending) releaseDragHandoffs(pending.store, pending.log);
+  }, []);
   const discardReport = useCallback(() => {
     const report = unreported.current;
     unreported.current = null;
@@ -327,6 +352,16 @@ export function AffordanceHandle({
       releaseDragHandoffs(report.store, report.log);
       return;
     }
+    const later = { ...report, baseline: captureSeam(report.store, report.affordance) };
+    if (
+      watchDragAnswers(report.store, report.log, (id) => {
+        // An owner can answer synchronously inside a completion listener.
+        queueMicrotask(() => {
+          if (pendingResize.current === report) emitResize(later, id);
+        });
+      })
+    )
+      pendingResize.current = report;
     if (keyboardPress.current) {
       const before = reportedKeys.current;
       if (before) {
@@ -340,7 +375,8 @@ export function AffordanceHandle({
     try {
       emitResize(report);
     } finally {
-      if (!keyboardPress.current) releaseDragHandoffs(report.store, report.log);
+      if (!keyboardPress.current && pendingResize.current !== report)
+        releaseDragHandoffs(report.store, report.log);
     }
   }, []);
   const bury = affordance.bury;
@@ -387,10 +423,13 @@ export function AffordanceHandle({
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
       stepWrites.clear();
+      if (!unreported.current) releasePendingResize();
       const report: ResizeReport = unreported.current ?? {
         store,
         parentId,
         affordanceId: affordance.id,
+        affordance,
+        baseline: resizes ? captureSeam(store, affordance) : new Map(),
         log: createDragLog(),
         wrote: new Set(),
         strategyChanged: false,
@@ -423,7 +462,16 @@ export function AffordanceHandle({
       if (written) for (const id of stepWrites) written.add(id);
       return resized;
     },
-    [dispatchAffordance, stepWrites, store, parentId, affordance.id, reportResize, resizes],
+    [
+      dispatchAffordance,
+      stepWrites,
+      store,
+      parentId,
+      affordance,
+      reportResize,
+      resizes,
+      releasePendingResize,
+    ],
   );
 
   const permitsBury = (id: NodeId) =>
@@ -472,7 +520,7 @@ export function AffordanceHandle({
       keyboardPress.current = null;
       const reported = reportedKeys.current;
       reportedKeys.current = null;
-      if (reported) releaseDragHandoffs(reported.store, reported.log);
+      if (reported && !pendingResize.current) releaseDragHandoffs(reported.store, reported.log);
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -864,8 +912,9 @@ export function AffordanceHandle({
       latestFinish.current(false, 'resize handle detached');
       // A key's step stands on its own, and no keyup will reach a handle that is gone.
       reportResize();
+      releasePendingResize();
     },
-    [finishKeyMove, reportResize],
+    [finishKeyMove, reportResize, releasePendingResize],
   );
 
   // The resize keys now down. A release reports the steps accumulated so far.
@@ -936,8 +985,9 @@ export function AffordanceHandle({
         e.preventDefault();
         reportResize();
         const before = reportedKeys.current;
-        if (endGesture(isCurrentKeyboardArm(victim), 'enter') && hides && before)
-          emitResize(before);
+        const baseline = hides && before ? captureSeam(store, affordance) : undefined;
+        if (endGesture(isCurrentKeyboardArm(victim), 'enter') && before && baseline)
+          emitResize({ ...before, baseline, strategyChanged: false });
         return;
       }
       if (e.key === 'Escape') {
