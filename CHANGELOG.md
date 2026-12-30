@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Skip impossible stacked-column branches when fitting workspace ceiling sizes.
+
 - Allow pushing a fixed-size pane past its floor to hide it when its neighbor has room.
 
 - Report every flexible pane served by a shared workspace sidebar in its resize affordances.

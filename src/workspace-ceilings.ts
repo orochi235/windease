@@ -1,10 +1,12 @@
 import type { NodeId } from './node.js';
+import { trace } from './trace.js';
 import type { GroupMember, SizedRoot } from './workspace-sizes.js';
 
 const EPSILON = 1e-6;
 
 interface Extent {
   base: number;
+  reach: number;
   variable?: number | undefined;
 }
 
@@ -36,6 +38,7 @@ export function fitCeilings(
   // Stable variable order also makes tied solutions independent of seam order.
   const orderedRoots = [...roots].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const total = groups.reduce((sum, { target }) => sum + target, 0);
+  let solves = 0;
   let best = floored;
   let score = groups.reduce((sum, { target, held }) => sum + Math.min(target, held), 0);
 
@@ -48,10 +51,11 @@ export function fitCeilings(
       const size = floored.get(id)!;
       const priority = Number(root.locked) * 2 + Number(root.savedAtZero);
       const base = priority <= tier ? root.min : size;
-      const extent: Extent = { base };
+      const extent: Extent = { base, reach: base };
       if (priority <= tier && root.max - base > EPSILON) {
         const variable = program.variable(0, -1);
         extent.variable = variable;
+        extent.reach = root.max;
         if (Number.isFinite(root.max)) program.limit(root.max - base, [variable, 1]);
         if (size > base) {
           // The secondary objective minimizes distance from the floored
@@ -64,31 +68,47 @@ export function fitCeilings(
       extents.set(id, extent);
     }
 
+    let upper = 0;
     const rows: Row[] = groups.map((group) => {
+      let possibleWidth = 0;
       const columns = group.columns.map((column): Column => {
+        let base = 0;
+        let reach = 0;
         const members = column.map(({ id, measured, outside }) => {
           const extent = extents.get(id);
-          if (!extent) return { base: measured + outside };
-          return outside === 0
-            ? extent
-            : { base: extent.base + outside, variable: extent.variable };
+          const member =
+            extent && outside === 0
+              ? extent
+              : {
+                  base: (extent?.base ?? measured) + outside,
+                  reach: (extent?.reach ?? measured) + outside,
+                  variable: extent?.variable,
+                };
+          base = Math.max(base, member.base);
+          reach = Math.max(reach, member.reach);
+          return member;
         });
-        const base = Math.max(0, ...members.map((member) => member.base));
+        possibleWidth += reach;
+        const fixed = { base, reach: base };
         const possible = members.filter((member) => member.variable !== undefined);
-        if (possible.length === 0) return { cap: { base }, members: [{ base }] };
+        if (possible.length === 0) return { cap: fixed, members: [fixed] };
         if (
           base === 0 ||
           members.some((member) => member.variable === undefined && member.base === base)
         )
-          possible.push({ base });
+          possible.push(fixed);
         if (possible.length === 1) return { cap: possible[0]!, members: possible };
         const variable = program.variable();
         for (const member of possible)
           program.limit(base - member.base, [member.variable, 1], [variable, -1]);
-        return { cap: { base, variable }, members: possible };
+        if (Number.isFinite(reach)) program.limit(reach - base, [variable, 1]);
+        return { cap: { base, reach, variable }, members: possible };
       });
-      return { columns, budget: group.budget, target: group.target };
+      const target = Math.min(group.target, possibleWidth);
+      upper += target;
+      return { columns, budget: group.budget, target };
     });
+    if (upper <= score + EPSILON) continue;
 
     const targets = rows.flatMap(({ budget, target, columns }) => {
       const caps = columns.map(({ cap }) => cap);
@@ -108,6 +128,7 @@ export function fitCeilings(
           ...suppliers.map(({ variable }) => [variable, -1] as const),
         );
       }
+      solves++;
       const values = program.solve();
       program.constraints.length = first;
       const upper = targets.reduce((sum, { achievement }) => sum + values[achievement]!, 0);
@@ -144,6 +165,7 @@ export function fitCeilings(
     };
     search();
   }
+  trace('workspace', 'ceiling fit solves', solves);
   return best;
 }
 

@@ -1,0 +1,49 @@
+import { expect, it } from 'vitest';
+import { asNodeId, type NodeId } from './node.js';
+import { saveTraceSink, setTraceSink } from './trace.js';
+import { fitCeilings } from './workspace-ceilings.js';
+import type { SizedRoot } from './workspace-sizes.js';
+
+it('bounds the ceiling search for stacks with unreachable extra width', () => {
+  const restoreTrace = saveTraceSink();
+  const roots = new Map<NodeId, SizedRoot>();
+  const floored = new Map<NodeId, number>();
+  const columns = Array.from({ length: 8 }, (_, column) =>
+    Array.from({ length: 2 }, (_, row) => {
+      const id = asNodeId(`sidebar-${column}-${row}`);
+      roots.set(id, { size: 100, min: 0, max: 100, savedAtZero: false, locked: false });
+      floored.set(id, 100);
+      return {
+        id,
+        measured: 100,
+        outside: 2,
+        after: false,
+        along: column * 102,
+        start: row,
+        end: row + 1,
+      };
+    }),
+  );
+  const held = 102 * columns.length;
+  const solves: unknown[] = [];
+  setTraceSink(
+    (_, message, count) => {
+      if (message === 'ceiling fit solves') solves.push(count);
+    },
+    ['workspace'],
+  );
+  try {
+    const result = fitCeilings(
+      [
+        { columns, held, target: held + 1, budget: held + 100 },
+        { columns: [[columns[0]![0]!]], held: 102, target: 0, budget: 200 },
+      ],
+      roots,
+      floored,
+    );
+    expect(result).toEqual(floored);
+    expect(solves).toEqual([0]);
+  } finally {
+    restoreTrace();
+  }
+});
