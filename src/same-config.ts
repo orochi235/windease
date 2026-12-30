@@ -28,22 +28,89 @@ export function strategyOptions(config: unknown): Record<string, unknown> {
   return isRecord(config) ? config : EMPTY_OPTIONS;
 }
 
-/** Take a config sample without copying callbacks or changing collection key identity. */
-export function snapshotConfig(config: Record<string, unknown>): Record<string, unknown> {
-  const snapshot = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(snapshot);
-    if (value instanceof Map)
-      return new Map([...value].map(([key, item]) => [key, snapshot(item)]));
-    if (value instanceof Set) return new Set(value);
-    if (value instanceof URL) return new URL(value.href);
-    if (value instanceof Date) return new Date(value);
-    if (value instanceof RegExp) return new RegExp(value);
-    if (isPlainRecord(value)) {
-      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, snapshot(item)]));
-    }
-    return value;
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
+}
+
+/** The objects whose identity a collection exposes elsewhere in the graph. */
+function collectionIdentities(root: unknown): Set<object> | undefined {
+  let identities: Set<object> | undefined;
+  const visited = new Set<object>();
+  const mark = (value: unknown) => {
+    if (isObject(value)) (identities ??= new Set()).add(value);
   };
-  return Object.fromEntries(Object.entries(config).map(([key, item]) => [key, snapshot(item)]));
+  const visit = (value: unknown) => {
+    if (!isObject(value) || visited.has(value)) return;
+    visited.add(value);
+    if (value instanceof Map) {
+      for (const [key, item] of value) {
+        mark(key);
+        visit(key);
+        visit(item);
+      }
+    } else if (value instanceof Set) {
+      for (const item of value) {
+        mark(item);
+        visit(item);
+      }
+    } else if (Array.isArray(value)) {
+      value.forEach(visit);
+    } else if (isPlainRecord(value)) {
+      for (const key of Object.keys(value)) visit(value[key]);
+    }
+  };
+  visit(root);
+  return identities;
+}
+
+/** Take a config sample with the same shared references and collection keys. */
+export function snapshotConfig(config: Record<string, unknown>): Record<string, unknown> {
+  const identities = collectionIdentities(config);
+  const copies = new Map<object, unknown>();
+  const snapshot = (value: unknown): unknown => {
+    if (!isObject(value) || identities?.has(value)) return value;
+    if (copies.has(value)) return copies.get(value);
+    if (Array.isArray(value)) {
+      const copy = new Array<unknown>(value.length);
+      copies.set(value, copy);
+      value.forEach((item, index) => {
+        copy[index] = snapshot(item);
+      });
+      return copy;
+    }
+    if (value instanceof Map) {
+      const copy = new Map<unknown, unknown>();
+      copies.set(value, copy);
+      for (const [key, item] of value) copy.set(key, snapshot(item));
+      return copy;
+    }
+    if (isPlainRecord(value)) {
+      const copy: Record<string, unknown> = {};
+      copies.set(value, copy);
+      for (const [key, item] of Object.entries(value)) {
+        Object.defineProperty(copy, key, {
+          value: snapshot(item),
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
+      return copy;
+    }
+    const copy =
+      value instanceof Set
+        ? new Set(value)
+        : value instanceof URL
+          ? new URL(value.href)
+          : value instanceof Date
+            ? new Date(value)
+            : value instanceof RegExp
+              ? new RegExp(value)
+              : value;
+    copies.set(value, copy);
+    return copy;
+  };
+  return snapshot(config) as Record<string, unknown>;
 }
 
 /** Whether two built-in values with no enumerable content are the same, or
@@ -63,19 +130,45 @@ export function sameLeaf(a: unknown, b: unknown): boolean | undefined {
   return undefined;
 }
 
-/** Structural equality, so a config literal rebuilt each render with the same
- *  values does not rewrite the store and notify its way into a render loop. */
-export function sameConfig(a: unknown, b: unknown, equalSignedZero = false): boolean {
-  if (Object.is(a, b) || (equalSignedZero && a === b)) return true;
-  const leaf = sameLeaf(a, b);
-  if (leaf !== undefined) return leaf;
+/** Compare parts of a pair of declarations with the identity rules of their whole graphs. */
+export function configComparator(
+  declared: unknown,
+  previous: unknown,
+): (a: unknown, b: unknown) => boolean {
+  let identities: { a: Set<object> | undefined; b: Set<object> | undefined } | undefined;
+  let pairs: WeakMap<object, WeakSet<object>> | undefined;
+  const compare = (a: unknown, b: unknown): boolean => {
+    if (Object.is(a, b)) return true;
+    if (!isObject(a) || !isObject(b)) return false;
+    identities ??= { a: collectionIdentities(declared), b: collectionIdentities(previous) };
+    if (identities.a?.has(a) || identities.b?.has(b)) return false;
+    const leaf = sameLeaf(a, b);
+    if (leaf !== undefined) return leaf;
+    pairs ??= new WeakMap();
+    let right = pairs.get(a);
+    if (right?.has(b)) return true;
+    if (!right) pairs.set(a, (right = new WeakSet()));
+    right.add(b);
+    try {
+      return compareContents(a, b, compare);
+    } finally {
+      right.delete(b);
+    }
+  };
+  return compare;
+}
+
+function compareContents(
+  a: object,
+  b: object,
+  compare: (a: unknown, b: unknown) => boolean,
+): boolean {
   if (a instanceof Map || b instanceof Map) {
     if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size) return false;
     const other = b.entries();
     for (const [key, value] of a) {
       const [otherKey, otherValue] = other.next().value!;
-      if (!Object.is(key, otherKey) || !sameConfig(value, otherValue, equalSignedZero))
-        return false;
+      if (!Object.is(key, otherKey) || !compare(value, otherValue)) return false;
     }
     return true;
   }
@@ -89,15 +182,24 @@ export function sameConfig(a: unknown, b: unknown, equalSignedZero = false): boo
   }
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-    return a.every((v, i) => sameConfig(v, b[i], equalSignedZero));
+    return a.every((value, index) => compare(value, b[index]));
   }
   if (!isPlainRecord(a) || !isPlainRecord(b)) return false;
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((k) => Object.hasOwn(b, k) && sameConfig(a[k], b[k], equalSignedZero));
+  return keys.every((key) => Object.hasOwn(b, key) && compare(a[key], b[key]));
+}
+
+/** Structural equality for rebuilt options, with identity for collection keys and members. */
+export function sameConfig(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!isObject(a) || !isObject(b)) return false;
+  return configComparator(a, b)(a, b);
 }
 
 /** JSON-safe placement values compare structurally, with either sign of zero equivalent. */
 export function samePlacementValue(a: unknown, b: unknown): boolean {
-  return sameConfig(a, b, true);
+  if (a === b || Object.is(a, b)) return true;
+  if (!isObject(a) || !isObject(b)) return false;
+  return sameLeaf(a, b) ?? compareContents(a, b, samePlacementValue);
 }

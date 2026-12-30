@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Support cyclic strategy options and preserve references to Map keys and Set members.
+
 - Preserve grid resize declarations independently of the live desktop resize setting.
 
 - Keep inherited options on desktop and pager configurations supplied as instances.

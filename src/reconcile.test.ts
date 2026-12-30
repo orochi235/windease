@@ -624,6 +624,40 @@ describe('strategy options written between declarative changes', () => {
     });
   });
 
+  it('reconciles rebuilt cyclic options by content', () => {
+    const store = build();
+    const declared = (width: number) => {
+      const graph: { width: number; children: { parent: unknown }[] } = { width, children: [] };
+      graph.children.push({ parent: graph });
+      return { graph };
+    };
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    const first = declared(100);
+    reconcileContainerConfig(store, Z, first, {});
+    const live = read();
+    reconcileContainerConfig(store, Z, declared(100), first);
+    expect(read()).toBe(live);
+    reconcileContainerConfig(store, Z, declared(200), first);
+    expect(read()).toHaveProperty('graph.width', 200);
+  });
+
+  it.each(['Map', 'Set'])('reconciles a different object selected from a %s', (kind) => {
+    const store = build();
+    const first = { name: 'pane' };
+    const second = { name: 'pane' };
+    const collection =
+      kind === 'Map'
+        ? new Map([
+            [first, 100],
+            [second, 200],
+          ])
+        : new Set([first, second]);
+    const before = { collection, selected: first };
+    reconcileContainerConfig(store, Z, before, {});
+    reconcileContainerConfig(store, Z, { collection, selected: second }, before);
+    expect((store.truth.getNode(Z)?.container?.config as typeof before).selected).toBe(second);
+  });
+
   it.each([
     reconciliationOptionsFor(desktopStrategy(gridStrategy)),
     reconciliationOptionsFor(pageStrategy(gridStrategy)),

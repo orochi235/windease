@@ -6,7 +6,13 @@ import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layo
 import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
-import { isPlainRecord, isRecord, sameConfig, strategyOptions } from './same-config.js';
+import {
+  configComparator,
+  isPlainRecord,
+  isRecord,
+  sameConfig,
+  strategyOptions,
+} from './same-config.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { type ConfigWriteOptions, DECLARES_SELECTION } from './store/options.js';
@@ -159,7 +165,8 @@ export function reconcileContainerConfig(
   prev: unknown,
   innerOptions?: ReconcileInnerOptions,
 ): unknown {
-  if (sameConfig(next, prev)) return next;
+  const compare = configComparator(next, prev);
+  if (compare(next, prev)) return next;
   if (store.truth.isLocked(id, 'arrange')) {
     trace('layout', `config reconcile skipped for ${id}: locked (arrange)`);
     return prev;
@@ -174,6 +181,7 @@ export function reconcileContainerConfig(
           prev,
           current,
           innerOptions ?? (node && reconciliationOptionsFor(containerStrategy(store, node))),
+          compare,
         );
   const opts: ConfigWriteOptions = {
     [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
@@ -232,13 +240,14 @@ function reconcileOptions(
   prev: unknown,
   current: unknown,
   innerOptions: ReconcileInnerOptions | undefined,
+  compare: CompareOptions,
 ): unknown {
   if ((next !== undefined && !isRecord(next)) || (prev !== undefined && !isRecord(prev)))
     return next;
   const declared = isRecord(next) ? next : {};
   const before = isRecord(prev) ? prev : {};
-  if (!isRecord(current)) return configPatch(declared, before, current);
-  return scopedConfigPatch(declared, before, current, innerOptions);
+  if (!isRecord(current)) return configPatch(declared, before, current, compare);
+  return scopedConfigPatch(declared, before, current, innerOptions, compare);
 }
 
 function forwardedOptions(
@@ -260,6 +269,7 @@ function forwardedOptions(
 }
 
 type OptionBag = Record<string, unknown>;
+type CompareOptions = (a: unknown, b: unknown) => boolean;
 
 /** What one wrapper reads in a config: its own options, and the bag it hands its inner strategy. */
 function readScope(bag: OptionBag, scope: ReconcileInnerOptions) {
@@ -319,11 +329,12 @@ function reconcileInnerBag(
   prev: OptionBag,
   live: OptionBag,
   scope: ReconcileInnerOptions | undefined,
+  compare: CompareOptions,
 ): OptionBag {
   if (!isPlainRecord(next) || !isPlainRecord(prev) || !isPlainRecord(live)) {
-    return sameConfig(next, prev) ? live : next;
+    return compare(next, prev) ? live : next;
   }
-  const patch = scopedConfigPatch(next, prev, live, scope);
+  const patch = scopedConfigPatch(next, prev, live, scope, compare);
   return Object.keys(patch).length === 0 ? live : mergeConfigRecord(live, patch);
 }
 
@@ -332,20 +343,21 @@ function scopedConfigPatch(
   before: OptionBag,
   current: OptionBag,
   scope: ReconcileInnerOptions | undefined,
+  compare: CompareOptions,
 ): OptionBag {
-  if (!scope) return unscopedConfigPatch(declared, before, current);
+  if (!scope) return unscopedConfigPatch(declared, before, current, compare);
   const next = readScope(declared, scope);
   const prev = readScope(before, scope);
   const live = readScope(current, scope);
   // `inner` may be an option of the strategy's own, such as a preset's name.
   const replaced = !next.nested && declared.inner !== undefined;
   if (!next.nested && !prev.nested && (replaced || scope.mode !== 'flat' || !live.nested))
-    return configPatch(declared, before, current);
+    return configPatch(declared, before, current, compare);
   if (scope.mode !== 'flat') {
-    if (replaced) return configPatch(declared, before, current);
-    const inner = reconcileInnerBag(next.inner, prev.inner, live.inner, scope.inner);
+    if (replaced) return configPatch(declared, before, current, compare);
+    const inner = reconcileInnerBag(next.inner, prev.inner, live.inner, scope.inner, compare);
     return {
-      ...configPatch(next.outer, prev.outer, current),
+      ...configPatch(next.outer, prev.outer, current, compare),
       inner: next.nested || Object.keys(inner).length > 0 ? inner : undefined,
     };
   }
@@ -364,15 +376,15 @@ function scopedConfigPatch(
       baseline,
       (key) => isShared(key) && !Object.hasOwn(next.inner, key) && Object.hasOwn(next.outer, key),
     );
-  const inner = reconcileInnerBag(next.inner, baseline, live.inner, scope.inner);
+  const inner = reconcileInnerBag(next.inner, baseline, live.inner, scope.inner, compare);
 
   if (next.nested) {
     const { inner: _next, ...nextFlat } = declared;
     const { inner: _prev, ...prevFlat } = before;
     const moved = live.nested ? {} : omitOptions(live.forwarded, (k) => Object.hasOwn(nextFlat, k));
-    return { ...configPatch(nextFlat, prevFlat, current), ...cleared(moved), inner };
+    return { ...configPatch(nextFlat, prevFlat, current, compare), ...cleared(moved), inner };
   }
-  const outerPatch = configPatch(next.outer, prev.outer, current);
+  const outerPatch = configPatch(next.outer, prev.outer, current, compare);
   // Shared values that belong to the outer scope take precedence when flattening.
   const outerOwns = (key: string) =>
     isShared(key) && (Object.hasOwn(live.outer, key) || Object.hasOwn(prev.outer, key));
@@ -412,16 +424,17 @@ function unscopedConfigPatch(
   declared: OptionBag,
   before: OptionBag,
   current: OptionBag,
+  compare: CompareOptions,
 ): OptionBag {
   if (!isRecord(before.inner) || declared.inner !== undefined)
-    return configPatch(declared, before, current);
+    return configPatch(declared, before, current, compare);
   if (!isPlainRecord(before.inner) || !isPlainRecord(current.inner))
-    return configPatch(declared, before, current);
+    return configPatch(declared, before, current, compare);
   const remaining = unownedOptions(current.inner, before.inner);
   const moved = preserveOptions(forwardedOptions(remaining, undefined), current);
   return {
     ...moved,
-    ...configPatch(declared, before, { ...current, ...moved }),
+    ...configPatch(declared, before, { ...current, ...moved }, compare),
     inner: undefined,
   };
 }
@@ -431,14 +444,15 @@ function unscopedConfigPatch(
 function configPatch(
   next: Record<string, unknown> | undefined,
   prev: Record<string, unknown> | undefined,
-  current?: unknown,
+  current: unknown,
+  compare: CompareOptions,
 ): Record<string, unknown> {
   const before = prev ?? {};
   const declared = next ?? {};
   const patch: Record<string, unknown> = Object.create(null);
   for (const key of new Set([...Object.keys(declared), ...Object.keys(before)])) {
     const value = Object.hasOwn(declared, key) ? declared[key] : undefined;
-    if (Object.hasOwn(before, key) && sameConfig(value, before[key])) continue;
+    if (Object.hasOwn(before, key) && compare(value, before[key])) continue;
     const live = isRecord(current) ? current[key] : undefined;
     if (
       isOptionGroup(key) &&
@@ -449,7 +463,7 @@ function configPatch(
     ) {
       // These bags can carry independently written strategy options.
       const baseline = before[key];
-      const changes = configPatch(value, isPlainRecord(baseline) ? baseline : {}, live);
+      const changes = configPatch(value, isPlainRecord(baseline) ? baseline : {}, live, compare);
       const merged = mergeConfigRecord(live ?? {}, changes);
       patch[key] = value === undefined && Object.keys(merged).length === 0 ? undefined : merged;
     } else {
