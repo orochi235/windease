@@ -177,19 +177,17 @@ function frontPane(
   point: ScreenPoint,
   previewed: boolean,
   sticky?: ReadonlyMap<string, StickyInset>,
+  source?: NodeId,
 ): DropChild | undefined {
-  const hits = children.filter(({ rect }) => containsPoint(rect, point));
+  const hits = children.filter(
+    ({ id, rect }) => (id !== source || sticky?.has(id)) && containsPoint(rect, point),
+  );
   const atRest = ({ id, rect }: DropChild) => {
     const element = elements.get(id);
     const box = element && paneBox(element);
     return box !== undefined && sameBox(box, rect);
   };
-  if (!previewed && hits.length > 1 && hits.every(atRest)) {
-    const ids = hits.map(({ id }) => id as NodeId);
-    const top = topmostAt(ids, point.x, point.y, (id) => elements.get(id) ?? null);
-    if (top !== undefined) return hits.find(({ id }) => id === top);
-  }
-  return hits.reduce<DropChild | undefined>(
+  const front = hits.reduce<DropChild | undefined>(
     (front, hit) =>
       !front ||
       hit.rect.z > front.rect.z ||
@@ -198,6 +196,13 @@ function frontPane(
         : front,
     undefined,
   );
+  if (front?.id === source) return undefined;
+  if (!previewed && hits.length > 1 && hits.every(atRest)) {
+    const ids = hits.map(({ id }) => id as NodeId);
+    const top = topmostAt(ids, point.x, point.y, (id) => elements.get(id) ?? null);
+    if (top !== undefined) return hits.find(({ id }) => id === top);
+  }
+  return front;
 }
 
 /**
@@ -424,7 +429,7 @@ export function useDropIntentTarget(
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
-        const front = frontPane(filtered, elements, point, previewed, heldPanes);
+        const front = frontPane(children, elements, point, previewed, heldPanes, sourceId);
         const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const gutter =
           !front &&

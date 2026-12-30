@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep insertion on the frozen track when dragging a sticky pane over its original slot.
+
 - Use the published arrangement and resting sticky insets when resolving drops against resting panes.
 
 - Keep fallback drag overlays aligned when CSS zoom scales their fixed coordinates.
