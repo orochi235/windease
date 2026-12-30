@@ -97,6 +97,46 @@ describe('controlled child order', () => {
     expect(orderOf(s, Z1)).toEqual(['b', 'a', 'c']);
   });
 
+  it('refreshes external order inputs on registration and on release', () => {
+    const s = buildStore();
+    for (const id of [Z1, 'a', 'b', 'c']) s.showNode(asNodeId(id));
+    const engine = new DragEngine(s);
+    const notify = vi.fn();
+    engine.subscribe(notify);
+    let reversed = true;
+    const commit = storeOrderCommit((order) =>
+      s.setChildOrder(Z1, reversed ? [...order].reverse() : order),
+    );
+    const off = engine.registerOrderControl(Z1, commit);
+    engine.addDropTarget(Z1, {
+      bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      getDropIntent: () => ({ kind: 'insert', index: 0 }),
+    });
+    expect(engine.tryBegin(asNodeId('c'))).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.previewOutcome?.reader.getNode(Z1)?.container?.childOrder).toEqual([
+      'b',
+      'a',
+      'c',
+    ]);
+
+    reversed = false;
+    notify.mockClear();
+    engine.registerOrderControl(Z1, commit);
+    off();
+    engine.sampleFrame();
+    expect(notify).toHaveBeenCalledOnce();
+    expect(engine.previewOutcome?.reader.getNode(Z1)?.container?.childOrder).toEqual([
+      'c',
+      'a',
+      'b',
+    ]);
+
+    reversed = true;
+    engine.drop();
+    expect(orderOf(s, Z1)).toEqual(['b', 'a', 'c']);
+  });
+
   it('asks the target about the order a store-writing commit leaves', () => {
     const s = buildStore();
     for (const id of [Z1, 'a', 'b', 'c']) s.showNode(asNodeId(id));

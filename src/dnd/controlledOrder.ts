@@ -29,7 +29,8 @@ export interface ChildOrderChange {
  * host owns. Registering one makes that parent controlled: the drop no longer
  * writes to the store, and the host commits by re-rendering. A source group
  * that dissolves receives an empty order. When its survivor replaces the
- * group in the destination, the destination order owns that survivor.
+ * group in the destination, the destination order owns that survivor. For a
+ * store-backed callback, re-register when external inputs change during hover.
  */
 export type ChildOrderCommit = (nextChildIds: NodeId[], change: ChildOrderChange) => void;
 
@@ -40,7 +41,10 @@ const storeCommits = new WeakSet<ChildOrderCommit>();
  * back. A drag then runs it inside each trial, so the preview draws and the
  * accept policies judge what the drop will commit rather than the order it
  * proposed, even beside another parent whose host commits its own. A commit that
- * sets host state must not be declared: a trial would call it on every hover.
+ * sets host state must not be declared: a trial would call it during hover.
+ * Hover reuses the result while the drop and tracked trial inputs stay the same.
+ * Re-register to refresh a resting hover after an external input changes.
+ * Release always checks the latest order.
  */
 export function storeOrderCommit<T extends ChildOrderCommit>(commit: T): T {
   storeCommits.add(commit);

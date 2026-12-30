@@ -299,7 +299,9 @@ export class DragEngine {
    * the store — the controlled half of `preserveStoreOrder`.
    *
    * Kept in its own registry rather than on `addDropTarget`: it is declared
-   * by a different component, on its own lifetime.
+   * by a different component, on its own lifetime. Register again if a
+   * store-writing owner reads changed external inputs. Hover otherwise reuses
+   * its result while the planned drop and tracked inputs agree. Release checks afresh.
    */
   registerOrderControl(id: NodeId, commit: ChildOrderCommit): () => void {
     const wrapped: ChildOrderCommit = (...args) => commit(...args);

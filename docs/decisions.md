@@ -93,3 +93,12 @@ A workspace separator reports its position within the room its pair shares, in s
 ### Geometry for keyboard moves
 
 A headless host can pass the same geometry source to move resolution and commit. Commit reads the source’s active drag at the time of application. After a reparent, visibility inside the moved branch comes from the destination layout because its old rectangles describe a different parent.
+
+
+## 2026-12-30 — Store-backed order owners refresh on registration
+
+Hover reuses a store-backed owner’s answer while the planned drop and tracked
+trial inputs agree. The store cannot observe external state captured by an
+order callback. Re-register the owner when an external input changes so a
+resting hover updates. Release runs fresh admission and commits the current
+order. This keeps recurring hover samples from redoing identical trials.
