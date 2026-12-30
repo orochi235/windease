@@ -196,6 +196,7 @@ class Footprint {
       own.position !== 'fixed'
     ) {
       this.holdTransitions();
+      const inline = !item && own.display.startsWith('inline');
       const writing = outer.writingMode ?? '';
       const vertical = /^(vertical|sideways)-/.test(writing);
       const rtl = outer.direction === 'rtl';
@@ -222,8 +223,9 @@ class Footprint {
       } else {
         // Firefox counts a block's child at its full size, negative margin or
         // not, each time something inside the child moves. A grid's it does not.
-        this.frameOverlay.put('display', 'grid');
-        this.frameOverlay.put('grid-template-columns', '100%');
+        this.frameOverlay.put('display', inline ? 'inline-grid' : 'grid');
+        this.frameOverlay.put('grid-template-columns', inline ? 'max-content' : '100%');
+        if (inline) this.frameOverlay.put('vertical-align', own.verticalAlign || 'baseline');
         this.frameOverlay.put('align-items', 'start');
         // On the frame these still collapse with the margins around it.
         for (const side of vertical ? (['left', 'right'] as const) : (['top', 'bottom'] as const)) {
@@ -233,14 +235,16 @@ class Footprint {
         }
       }
       // Elsewhere an end margin would undo `margin: auto` centering.
-      const pullY = !vertical || item || fromBottom || margin.top + natural.h > room.h + 0.5;
+      const pullY =
+        inline || !vertical || item || fromBottom || margin.top + natural.h > room.h + 0.5;
       if (pullY) {
         overlay.put('margin-bottom', `${pulledMargin(margin.bottom, natural.h, y, scale)}px`);
         // With less to scroll, a scrollbar may have gone and left more width.
         natural.w = borderBoxSize(el).w;
         css.w = this.css(el).width;
       }
-      const pullX = vertical || item || fromRight || margin.left + natural.w > room.w + 0.5;
+      const pullX =
+        inline || vertical || item || fromRight || margin.left + natural.w > room.w + 0.5;
       if (pullX) {
         overlay.put('margin-right', `${pulledMargin(margin.right, natural.w, x, scale)}px`);
       }

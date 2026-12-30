@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep zoomed inline containers on the same line as their neighbors.
+
 - Preserve authored size transitions while a zoomed container is out of flow.
 
 - Make a rekeyed preset’s new store record available to descendant layout effects.
