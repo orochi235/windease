@@ -186,7 +186,9 @@ function commitOrder(
   };
   const waitsForHost = (parent: NodeId) => hostOwned && parent === source && parent !== settled;
   const settle = (handoff?: (tree: TruthView) => void) => {
-    const needsMove = !storeOwned || waitsForHost(writeOwners());
+    const parent = storeOwned ? writeOwners() : undefined;
+    const needsMove = parent === undefined || waitsForHost(parent);
+    if (!needsMove && parent === source && source !== settled) return false;
     if (needsMove && handoff) {
       const tried = runTrial(store, bare);
       if (!trialResult(tried)) return false;

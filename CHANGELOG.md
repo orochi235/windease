@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse cross-parent drops when the store-backed order owner declines the transfer.
+
 - Refuse a tear when geometry readers close its destination during planning.
 
 - Exclude panes hidden during promotion from drop policy items and counts.
