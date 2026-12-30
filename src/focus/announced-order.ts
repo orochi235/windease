@@ -11,7 +11,6 @@ import {
   heldCollapse,
   measuredCollapsed,
   measuredUnplaced,
-  shownChildren,
   usableRect,
   withGeometry,
 } from '../showing.js';
@@ -26,9 +25,11 @@ export function visibleOrder(
   projection: VisibilityProjection = { navigation: { drag: undefined } },
 ): NodeId[] {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
-  const shown = parent && shownChildren(store.truth, parent, projection);
+  const shown = parent && childrenShowing(store.truth, parent, projection);
   return order.filter(
-    (cid) => (!shown || shown.has(cid)) && store.truth.getNode(cid)?.lifecycle.state === 'visible',
+    (cid) =>
+      ENTERABLE[shown?.get(cid) ?? 'hidden'] &&
+      store.truth.getNode(cid)?.lifecycle.state === 'visible',
   );
 }
 

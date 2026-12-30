@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve explicit exclusions in position announcements when another pane’s visibility is unknown.
+
 - Keep focus cycling stable when raising panes changes their order before a redraw.
 
 - Let arrow navigation target a measured container while its descendants await a redraw.
