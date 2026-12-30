@@ -258,8 +258,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       return sortHosted(slots, host);
     };
     /** Whether DOM moved a child's shell, which only a declared-order pass can explain. */
-    const movedShell = ({ addedNodes }: MutationRecord) =>
-      [...addedNodes].some(
+    const movedShell = ({ addedNodes, removedNodes }: MutationRecord) =>
+      [...addedNodes, ...removedNodes].some(
         (node) =>
           node.nodeType === 1 &&
           [...entries.values()].some(
@@ -322,6 +322,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           new Observer((records) => {
             if (!records.some(movedShell)) return;
             observeRoots?.();
+            sync();
             askForPass();
           });
         let previousContainers = new Set<Node>();

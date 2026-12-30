@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reconcile pane order when a portal moves into a host’s open shadow root.
+
 - Report a released resize key even while another resize key remains held.
 
 - Keep a native dialog open when Escape cancels a resize or reveal drag.
