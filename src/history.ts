@@ -45,10 +45,13 @@ class SnapshotPairs {
     for (const value of this.firstIdentities) {
       const partners = this.forward.get(value);
       if ((partners?.size ?? 0) > 1) return false;
-      if (this.secondIdentities.has(value) && !partners?.has(value)) return false;
+      if (this.reverse.has(value) && !partners?.has(value)) return false;
     }
-    for (const value of this.secondIdentities)
-      if ((this.reverse.get(value)?.size ?? 0) > 1) return false;
+    for (const value of this.secondIdentities) {
+      const partners = this.reverse.get(value);
+      if ((partners?.size ?? 0) > 1) return false;
+      if (this.forward.has(value) && !partners?.has(value)) return false;
+    }
     return true;
   }
 }

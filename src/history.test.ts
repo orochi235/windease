@@ -211,7 +211,17 @@ describe('HistoryController', () => {
     const firstError = new Error('pane');
     const secondError = structuredClone(firstError);
     secondError.stack = 'updated stack';
+    const swapped = (active: object, inactive: object) => ({
+      active, inactive, labels: new Map([[active, 'red']]),
+    });
+    const demoted = { active: right, inactive: left, labels: new Map([[{}, 'red']]) };
+    const selected = (active: object, inactive: object) => ({
+      active, inactive, selected: new Set([active]),
+    });
     const changes = [
+      [swapped(left, right), swapped(right, left)],
+      [swapped(left, right), demoted],
+      [selected(left, right), selected(right, left)],
       [firstError, secondError],
       [
         Object.assign(new Map(), { selected: 'left' }),
