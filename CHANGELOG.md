@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Update stylesheet-driven layout values when hover, focus or active state changes.
+
 - Preserve class transforms when panning or zooming a Container or Zone.
 
 - Ignore click-to-raise after the clicked pane is hidden or replaced.
