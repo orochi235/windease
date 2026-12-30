@@ -5,7 +5,7 @@ Repeated blind reviews of the area `core.part2_4` (2 files, 1373 lines) at the f
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D72 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr ledger report core.part2_4` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.65, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.65. `skulkr ledger report core.part2_4` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -26,6 +26,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   9 | codex  |        4 |   3 |       18 |  12 |   3 |       39.3 |   21.3 |    38.9% | $0.50 |    $0.20 |     3.1 |
 |  10 | codex  |        4 |   2 |       20 |  13 |   4 |       39.0 |   19.0 |    36.9% | $0.38 |    $0.20 |     2.1 |
 |  11 | codex  |        2 |   1 |       21 |  14 |   4 |       43.3 |   22.3 |    37.8% | $0.33 |    $0.21 |     2.3 |
+|  12 | codex  |        3 |   3 |       24 |  17 |   4 |       57.1 |   33.1 |    42.9% | $0.40 |    $0.20 |     2.8 |
+|  13 | codex  |        3 |   2 |       26 |  18 |   5 |       55.9 |   29.9 |    42.0% | $0.40 |    $0.20 |     2.7 |
+|  14 | codex  |        2 |   0 |       26 |  16 |   7 |       43.0 |   17.0 |    34.9% | $0.41 |    $0.21 |     3.2 |
+|  15 | codex  |        2 |   0 |       26 |  15 |   7 |       41.0 |   15.0 |    31.3% | $0.38 |    $0.23 |     2.4 |
+|  16 | codex  |        4 |   0 |       26 |  15 |   4 |       52.4 |   26.4 |    29.6% | $0.40 |    $0.24 |     2.9 |
 
 ## Estimates
 
@@ -34,8 +39,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       12 |       28.9 |   16.9 |    45.9% |       – |
-| all sources | Chao2     |        68 |       78 |       11.0 |   77.7 |    34.3% |       – |
+| codex       | Chao2     |         5 |        5 |        5.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        73 |       83 |       16.0 |   81.2 |    31.7% |       – |
 
 ## Defects
 
@@ -123,3 +128,8 @@ Each source's column counts the occasions that found the defect.
 | D78 | Unregistering a hidden neighbor drops the surviving root's fill state                                                                                          | src/workspace.ts:330 (workspaceSizing)                                                                             |    10 |     1 | low      |
 | D79 | A dispatch guard can approve one resize target while the dispatch writes to another                                                                            | src/workspace.ts:902 (dispatchWorkspaceSeam)                                                                       |    10 |     1 | low      |
 | D80 | Revealing a shared sidebar can resize a resize-locked neighbor                                                                                                 | src/workspace.ts:152 (revealResizeLocked)                                                                          |    11 |     1 | medium   |
+| D81 | Connected rows skip ceiling fitting when only zero-saved or locked roots can grow                                                                              | src/workspace-sizes.ts:159 (solveConnectedSizes)                                                                   |    12 |     1 | medium   |
+| D82 | A collapsed sidebar is charged to an unrelated track                                                                                                           | src/workspace.ts:343 (groupColumns)                                                                                |    12 |     3 | medium   |
+| D83 | Disjoint content boxes with margins double-count one sidebar track                                                                                             | src/workspace.ts:348 (groupColumns)                                                                                |    12 |     4 | medium   |
+| D84 | Shared ceiling fitting depends on root IDs, so it can widen a sidebar unnecessarily when the IDs change                                                        | src/workspace-sizes.ts:149 (solveConnectedSizes)                                                                   |    13 |     3 | medium   |
+| D85 | A resize listener can reverse the order of writes recorded in the drag log                                                                                     | src/workspace.ts:1024 (dispatchWorkspaceSeam)                                                                      |    13 |     3 | medium   |

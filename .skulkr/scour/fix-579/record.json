@@ -1,0 +1,308 @@
+{
+ "run": 579,
+ "areas": [
+  {
+   "area": "core.part2_1",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "38c343b31f8960ff674da14053f10078ff1fba39",
+     "defects": [
+      {
+       "id": "D133",
+       "recurrent": true,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D132",
+       "recurrent": false,
+       "files": [
+        "src/layout/inner-config.ts",
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/same-config.ts"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/same-config.ts"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/same-config.ts"
+       ]
+      },
+      {
+       "id": "D135",
+       "recurrent": false,
+       "files": [
+        "src/same-config.ts"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts",
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/node.ts",
+        "docs/concepts.md"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/pinning.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] Pinning under destroyed parents · scour · fixed `04f1a9f16`",
+       "sha": null
+      },
+      {
+       "id": "D132",
+       "verdict": "fixed",
+       "line": "[D132] Inherited options lost during reconciliation · scour · fixed `c78264a2e`",
+       "sha": null
+      },
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] Flattening discards grid resize settings · scour · fixed `89c1baa48`",
+       "sha": null
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] Custom sorts use stale membership and pins · scour · fixed `590a4f4a2`",
+       "sha": null
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] Preview snapshots break Map key lookups · scour · fixed `610212e2e`",
+       "sha": null
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] Preview snapshots overflow on cyclic options · scour · fixed `610212e2e`",
+       "sha": null
+      },
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] Config comparison overflows on cycles · scour · fixed `610212e2e`. Is the extra graph traversal and pair tracking acceptable when comparing distinct options objects?",
+       "sha": null
+      },
+      {
+       "id": "D135",
+       "verdict": "fixed",
+       "line": "[D135] Reconciliation misses a different collection key · scour · fixed `610212e2e`",
+       "sha": null
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] First headless preview misses the incoming tab · scour · fixed `59f4909a9`",
+       "sha": null
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] Headless previews override descendant strategies · scour · fixed `59f4909a9`",
+       "sha": null
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] Headless flow containers run strategy layout · scour · fixed `1c2a8561e`",
+       "sha": null
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "[D142] Gutter documentation incorrectly promises a size reset · scour · fixed `4ccb8c9c9`",
+       "sha": null
+      },
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] Multi-node pin placement scans repeatedly · scour · fixed `9faab0532`. A temporary 1,000-pane check verified that the repeated scans were removed.",
+       "sha": null
+      }
+     ],
+     "commits": 13,
+     "branch": "scour579-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "testFiles": {
+       "failed": 0,
+       "passed": 287,
+       "total": 287
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9071522777777778,
+     "minutes": 10.890039814814816
+    }
+   ]
+  },
+  {
+   "area": "core.part2_4",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "38c343b31f8960ff674da14053f10078ff1fba39",
+     "defects": [
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/workspace.test.ts",
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/workspace.test.ts",
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/workspace-sizes.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/workspace-sizes.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] Collapsed sidebar joins an unrelated track · scour · fixed `4b9b34228`",
+       "sha": null
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] Disjoint content boxes double-count a margin track · scour · fixed `4b9b34228`",
+       "sha": null
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] Reentrant resize reverses drag log writes · scour · fixed `0122973ff`. Is the added transaction boundary for each standalone resize sample acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] Shared ceiling fitting depends on root IDs · scour · fixed `e6f80bfe0`. Is recomputing pending rows after each fit acceptable for large connected workspaces?",
+       "sha": null
+      },
+      {
+       "id": "D81",
+       "verdict": "not a defect",
+       "line": "[D81] Lower-tier roots skip ceiling fitting · scour · not a defect (no longer applies). Both zero-saved and locked roots reached the ceiling on the frozen tree because the proportional pass returned a fresh map and still reached the feasibility check.",
+       "sha": null
+      }
+     ],
+     "commits": 13,
+     "branch": "scour579-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 16,
+      "testFiles": {
+       "failed": 0,
+       "passed": 287,
+       "total": 287
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.34890472222222224,
+     "minutes": 4.188476851851852
+    }
+   ]
+  }
+ ],
+ "commit": "38c343b31f8960ff674da14053f10078ff1fba39",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T02:43:30.291Z"
+}

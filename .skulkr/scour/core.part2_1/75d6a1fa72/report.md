@@ -1,11 +1,11 @@
 # core.part2_1: saturation
 
-Repeated blind reviews of the area `core.part2_1` (8 files, 1516 lines) at the frozen commit
+Repeated blind reviews of the area `core.part2_1` (10 files, 1516 lines) at the frozen commit
 `75d6a1fa72`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.41. `skulkr ledger report core.part2_1` rewrites this file from the ledger.
+Stopped: D133 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr ledger report core.part2_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -27,6 +27,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  10 | codex  |        3 |   0 |       22 |   9 |   5 |       29.3 |    7.3 |    17.4% | $0.60 |    $0.26 |     3.3 |
 |  11 | codex  |        4 |   2 |       24 |  10 |   6 |       31.6 |    7.6 |    17.9% | $0.54 |    $0.26 |     2.6 |
 |  12 | codex  |        5 |   1 |       25 |  10 |   7 |       31.5 |    6.5 |    16.1% | $0.55 |    $0.27 |     3.7 |
+|  13 | codex  |        5 |   4 |       29 |  14 |   7 |       41.9 |   12.9 |    21.9% | $0.52 |    $0.25 |     3.2 |
+|  14 | codex  |        4 |   3 |       32 |  16 |   8 |       46.9 |   14.9 |    23.6% | $0.53 |    $0.24 |     3.0 |
+|  15 | codex  |        2 |   0 |       32 |  15 |   8 |       45.1 |   13.1 |    21.4% | $0.52 |    $0.26 |     2.6 |
+|  16 | codex  |        5 |   3 |       35 |  16 |  10 |       47.0 |   12.0 |    21.1% | $0.61 |    $0.25 |     3.2 |
+|  17 | codex  |        6 |   4 |       39 |  20 |   9 |       59.9 |   20.9 |    24.9% | $0.50 |    $0.24 |     2.4 |
+|  18 | codex  |        3 |   0 |       39 |  19 |   8 |       60.3 |   21.3 |    22.9% | $0.51 |    $0.25 |     2.3 |
+|  19 | codex  |        5 |   1 |       40 |  19 |   8 |       61.4 |   21.4 |    21.6% | $0.58 |    $0.26 |     3.2 |
 
 ## Estimates
 
@@ -35,8 +42,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        9 |       12.2 |    3.2 |    15.2% |       – |
-| all sources | Chao2     |        50 |      124 |       12.0 |   56.9 |    20.3% |       – |
+| codex       | Chao2     |         7 |       15 |       30.4 |   15.4 |    29.9% |       – |
+| all sources | Chao2     |        57 |      137 |       19.0 |   69.6 |    20.8% |       – |
 
 ## Defects
 
@@ -150,8 +157,8 @@ Each source's column counts the occasions that found the defect.
 | D104 | Config equality treats configs that differ only in Map or Set option values as equal, so those changes are silently dropped                                | src/same-config.ts:24 (sameConfig)                           |     – |     0 | medium   |
 | D105 | Config equality treats strategy configs that differ only in URL values as equal                                                                            | src/same-config.ts:58 (sameConfig)                           |     – |     0 | low      |
 | D106 | Config equality treats changes to opaque strategy option objects as no change, so the updates are dropped                                                  | src/same-config.ts:85 (sameConfig)                           |     – |     0 | medium   |
-| D107 | Snapshotting a strategy config for a split preview loses the starting offset (lastIndex) of a stateful regex option                                        | src/same-config.ts:40 (snapshotConfig)                       |     – |     0 | low      |
-| D108 | Config comparison ignores a global regular expression's start index (lastIndex), so updates to it are dropped                                              | src/same-config.ts:59 (sameConfig)                           |     – |     0 | low      |
+| D107 | Snapshotting a strategy config for a split preview loses the starting offset (lastIndex) of a stateful regex option                                        | src/same-config.ts:40 (snapshotConfig)                       |    13 |     1 | low      |
+| D108 | Config comparison ignores a global regular expression's start index (lastIndex), so updates to it are dropped                                              | src/same-config.ts:59 (sameConfig)                           |    13 |     1 | low      |
 | D109 | Keyboard move admission drops the current drag context                                                                                                     | src/move.ts:123 (moveWorld)                                  |     8 |     4 | medium   |
 | D110 | A delayed keyboard move can commit to a different parent at the same index                                                                                 | src/move.ts:294 (applyMove)                                  |     8 |     4 | medium   |
 | D111 | Move resolution can advertise a reorder that its store-backed owner changes                                                                                | src/move.ts:219 (resolveMove)                                |     8 |     5 | medium   |
@@ -171,5 +178,20 @@ Each source's column counts the occasions that found the defect.
 | D125 | Config equality treats configs that differ only in Map or Set option values as equal, so those changes are silently dropped                                | src/same-config.ts:24 (sameConfig)                           |     – |     0 | medium   |
 | D126 | Config equality treats strategy configs that differ only in URL values as equal                                                                            | src/same-config.ts:58 (sameConfig)                           |     – |     0 | low      |
 | D127 | Config equality treats changes to opaque strategy option objects as no change, so the updates are dropped                                                  | src/same-config.ts:85 (sameConfig)                           |     – |     0 | medium   |
-| D128 | Snapshotting a strategy config for a split preview loses the starting offset (lastIndex) of a stateful regex option                                        | src/same-config.ts:40 (snapshotConfig)                       |     – |     0 | low      |
-| D129 | Config comparison ignores a global regular expression's start index (lastIndex), so updates to it are dropped                                              | src/same-config.ts:59 (sameConfig)                           |     – |     0 | low      |
+| D128 | Snapshotting a strategy config for a split preview loses the starting offset (lastIndex) of a stateful regex option                                        | src/same-config.ts:40 (snapshotConfig)                       |    13 |     1 | low      |
+| D129 | Config comparison ignores a global regular expression's start index (lastIndex), so updates to it are dropped                                              | src/same-config.ts:59 (sameConfig)                           |    13 |     1 | low      |
+| D130 | Multi-node pin placement scans the order once per moving child                                                                                             | src/pinning.ts:102 (placeRunRespectingPins)                  |    13 |     1 | low      |
+| D131 | Headless previews override descendant strategies registered under the root's strategy ID                                                                   | src/run-strategy.ts:60 (runStrategyForContainer)             |    13 |     3 | medium   |
+| D132 | Reconciliation discards inherited options from a supported nested config                                                                                   | src/reconcile.ts:351 (scopedConfigPatch)                     |    13 |     3 | medium   |
+| D133 | Declared pin reconciliation throws after direct destruction of the parent                                                                                  | src/reconcile.ts:82 (reconcilePinned)                        |    13 |     5 | medium   |
+| D134 | Snapshotting a strategy config for a split preview breaks lookups in one option that are keyed by an object held in another option                         | src/same-config.ts:32 (snapshotConfig)                       |    14 |     4 | medium   |
+| D135 | Config comparison can treat selecting a different Map key as no change, so reconciliation ignores the update                                               | src/same-config.ts:98 (sameConfig)                           |    14 |     1 | low      |
+| D136 | Headless layout runs the layout strategy for a flow container, where it should not apply                                                                   | src/run-strategy.ts:97 (runStrategyForContainer)             |    14 |     3 | medium   |
+| D137 | Flattening a desktop config discards a live inner option when the new declaration names its outer counterpart                                              | src/reconcile.ts:368 (scopedConfigPatch)                     |    16 |     2 | medium   |
+| D138 | First headless hand preview misses the incoming tab selection for a caller-supplied stack                                                                  | src/run-strategy.ts:58 (runStrategyForContainer)             |    16 |     1 | medium   |
+| D139 | Splitting siblings can move the target's replacement across a pinned predecessor                                                                           | src/pinning.ts:187 (placeReplacementInSlot)                  |    16 |     1 | medium   |
+| D140 | Config comparison overflows the stack when strategy options containing a cycle are rebuilt                                                                 | src/same-config.ts:68 (sameConfig)                           |    17 |     1 | low      |
+| D141 | Snapshotting a strategy config for a hand-set split preview overflows the stack when its options contain a graph with back edges                           | src/same-config.ts:34 (snapshotConfig)                       |    17 |     1 | low      |
+| D142 | The placement type documentation promises that dragging a split gutter clears fixed sizes, which it does not do                                            | src/node.ts:177 (MembershipCap)                              |    17 |     1 | low      |
+| D143 | Flattening a desktop wrapper's declared options can discard a changed grid resize declaration                                                              | src/reconcile.ts:364 (scopedConfigPatch)                     |    17 |     1 | medium   |
+| D144 | A custom sibling sort can commit a new pin and immediately displace it                                                                                     | src/reconcile.ts:490 (reconcileChildOrder)                   |    19 |     1 | low      |

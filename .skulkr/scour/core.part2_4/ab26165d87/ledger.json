@@ -137,6 +137,66 @@
    "at": "2026-12-29T07:08:11.721Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3955824,
+   "minutes": 2.7773000000000003,
+   "at": "2026-12-29T23:23:48.575Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3984637,
+   "minutes": 2.7074333333333334,
+   "at": "2026-12-29T23:26:37.463Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.41292579999999995,
+   "minutes": 3.2097166666666666,
+   "at": "2026-12-29T23:29:54.658Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3762532,
+   "minutes": 2.379433333333333,
+   "at": "2026-12-29T23:32:25.149Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4021273,
+   "minutes": 2.862766666666667,
+   "at": "2026-12-29T23:35:20.192Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2414,6 +2474,137 @@
      11
     ]
    }
+  },
+  {
+   "id": "D81",
+   "claim": "Connected rows skip ceiling fitting when only zero-saved or locked roots can grow",
+   "where": "src/workspace-sizes.ts:159 (solveConnectedSizes)",
+   "severity": "medium",
+   "scenario": "A sidebar spans two stacked flexible panes, with an x seam sizing the same sidebar against each. Save the sidebar at 0px, measure each flexible pane at 600px, and give each a 500px maximum. Both groups need 100px from the sidebar and can fit it. The proportional pass skips zero-saved roots in connected groups, and the unchanged-map shortcut skips the ceiling solver, leaving both panes at 600px. The documented fallback should draw the sidebar at 100px.",
+   "fix": [
+    "src/workspace-sizes.test.ts"
+   ],
+   "size": "line",
+   "cause": "map identity used as proof of feasibility",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A collapsed sidebar is charged to an unrelated track",
+   "where": "src/workspace.ts:343 (groupColumns)",
+   "severity": "medium",
+   "scenario": "A CSS grid has two auto-width sidebar tracks separated by a 24px gap, with one sidebar in the top row of the first track and the other in the bottom row of the second track. Both have x seams against the main pane, which spans both rows. The first sidebar is saved at 0px at x=0, the second is CSS-sized to 100px at x=24, and the main pane is already at its 300px floor. The zero-width shortcut groups the separate tracks together and lets a 50px drag expand the first sidebar. The grid spends those 50px from the main pane, and the next measurement separates the tracks again and retracts the first sidebar. The first drag should respect the main pane's floor even before the sidebar opens.",
+   "fix": [
+    "src/workspace.test.ts",
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "zero-width roots bypass along-axis track matching",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Disjoint content boxes with margins double-count one sidebar track",
+   "where": "src/workspace.ts:348 (groupColumns)",
+   "severity": "medium",
+   "scenario": "Two sidebars stack in a single auto-width grid track, and the main pane beside them spans both rows. Each sidebar has 50px of content width and 100px of fixed margin, on the left for the top sidebar and on the right for the bottom one. Supply those margins through outside. Their boxes occupy x=100–150 and x=0–50, while both margin boxes occupy x=0–150. If the main pane measures 300px and has a 250px ceiling, the shared track needs to grow by 50px. Matching on content-box overlap instead creates two 150px columns and grows each saved content width by 25px. The actual track grows by only 25px, leaving the main pane at 275px.",
+   "fix": [
+    "src/workspace.test.ts",
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "column matching ignores the position of fixed margins",
+   "confidence": "sure",
+   "recurs": "D57",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Shared ceiling fitting depends on root IDs, so it can widen a sidebar unnecessarily when the IDs change",
+   "where": "src/workspace-sizes.ts:149 (solveConnectedSizes)",
+   "severity": "medium",
+   "scenario": "Two 500px rows share a left sidebar, with a separate right sidebar in each row. All three saved widths are 100px. The upper center has a 200px ceiling and the lower center has a 100px ceiling. If the upper center's ID sorts first, the proportional pass first widens the upper pair to 150px each, then widens the shared sidebar and the lower right sidebar to 200px each. It keeps the upper right sidebar at 150px even though the shared sidebar now supplies all the extra width the upper row needs. If the lower center's ID sorts first, the upper right sidebar stays at its saved 100px. Renaming a root should preserve the layout and leave the upper center at 200px with its right sidebar at 100px.",
+   "size": "function",
+   "cause": "the feasible fast path retains growth made redundant by later rows",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     16
+    ]
+   },
+   "fix": [
+    "src/workspace-sizes.ts"
+   ]
+  },
+  {
+   "id": "D85",
+   "claim": "A resize listener can reverse the order of writes recorded in the drag log",
+   "where": "src/workspace.ts:1024 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "A headless host keeps one drag log for a seam. A one-shot node.hintsChanged listener drains the next queued resize sample for that same gesture using the same log. Starting at 100px, the first sample writes 120px, then the listener writes and logs 130px before the first call logs 120px. Cancel sees 130px as a change made after the gesture's last recorded size, so it leaves 130px instead of restoring 100px. The standalone path needs the size and its drag ownership recorded before listeners receive the size change, as the sibling-write path already does.",
+   "size": "function",
+   "cause": "standalone resize commits before recording drag ownership",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
   }
  ],
  "target": 1600,
@@ -3069,13 +3260,20 @@
   ]
  },
  "lines": 1373,
- "reviewAt": "9a47d50c3ec423fa8a3c73255f01d0ed3e575cb5",
+ "reviewAt": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
  "fixMoves": [
   {
    "run": 505,
    "after": 5,
    "from": "ab26165d878c31ce15897955a43dffe961758ea0",
    "to": "52ae90893c234f0ce3f25000cadd44b1ea3796d9",
+   "changed": true
+  },
+  {
+   "run": 532,
+   "after": 11,
+   "from": "9a47d50c3ec423fa8a3c73255f01d0ed3e575cb5",
+   "to": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
    "changed": true
   }
  ],
@@ -3088,6 +3286,15 @@
    "from": "52ae90893c234f0ce3f25000cadd44b1ea3796d9",
    "to": "52ae90893c234f0ce3f25000cadd44b1ea3796d9",
    "changed": false
+  },
+  {
+   "id": "D72",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+   "to": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3095,6 +3302,12 @@
    "after": 5,
    "from": "52ae90893c234f0ce3f25000cadd44b1ea3796d9",
    "to": "9a47d50c3ec423fa8a3c73255f01d0ed3e575cb5",
+   "kept": 1
+  },
+  {
+   "after": 11,
+   "from": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+   "to": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
    "kept": 1
   }
  ]

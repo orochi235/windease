@@ -2,14 +2,16 @@
  "area": "core.part2_1",
  "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "files": [
-  "src/move.ts",
   "src/node.ts",
   "src/paint-rank.ts",
   "src/pinning.ts",
   "src/pixel-ratio.ts",
   "src/policies.ts",
   "src/preview-outcome.ts",
-  "src/reconcile.ts"
+  "src/reconcile.ts",
+  "src/response-limit.ts",
+  "src/run-strategy.ts",
+  "src/same-config.ts"
  ],
  "occasions": [
   {
@@ -153,6 +155,90 @@
    "costUsd": 0.5472052,
    "minutes": 3.6748166666666666,
    "at": "2026-12-29T05:22:59.605Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.516957,
+   "minutes": 3.2349,
+   "at": "2026-12-29T23:39:22.152Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5256198999999999,
+   "minutes": 3.0217,
+   "at": "2026-12-29T23:42:29.297Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5164059000000001,
+   "minutes": 2.564,
+   "at": "2026-12-29T23:45:07.081Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.6076009,
+   "minutes": 3.195866666666667,
+   "at": "2026-12-29T23:48:22.178Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5043183,
+   "minutes": 2.4401166666666665,
+   "at": "2026-12-29T23:50:50.116Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5051665000000001,
+   "minutes": 2.2995666666666668,
+   "at": "2026-12-29T23:53:11.685Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5779681,
+   "minutes": 3.1762,
+   "at": "2026-12-29T23:56:27.360Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
   }
@@ -2972,8 +3058,14 @@
    "size": "function",
    "cause": "regex cloning and equality omit lastIndex",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   },
    "carried": {
     "area": "core.part2_2",
     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
@@ -2993,7 +3085,8 @@
    "movedTo": {
     "area": "core.part2_2",
     "id": "D280"
-   }
+   },
+   "firstOccasion": 13
   },
   {
    "id": "D108",
@@ -3005,8 +3098,14 @@
    "cause": "regular expression state omitted from comparison and copy",
    "confidence": "sure",
    "recurs": "D125",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   },
    "carried": {
     "area": "core.part2_2",
     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
@@ -3018,7 +3117,8 @@
    "movedTo": {
     "area": "core.part2_2",
     "id": "D281"
-   }
+   },
+   "firstOccasion": 13
   },
   {
    "id": "D109",
@@ -3699,8 +3799,14 @@
    "size": "function",
    "cause": "regex cloning and equality omit lastIndex",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   },
    "carried": {
     "area": "core.part2_2",
     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
@@ -3728,7 +3834,8 @@
       }
      }
     }
-   }
+   },
+   "firstOccasion": 13
   },
   {
    "id": "D129",
@@ -3740,8 +3847,14 @@
    "cause": "regular expression state omitted from comparison and copy",
    "confidence": "sure",
    "recurs": "D125",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   },
    "carried": {
     "area": "core.part2_2",
     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
@@ -3761,6 +3874,357 @@
       ]
      }
     }
+   },
+   "firstOccasion": 13
+  },
+  {
+   "id": "D130",
+   "claim": "Multi-node pin placement scans the order once per moving child",
+   "where": "src/pinning.ts:102 (placeRunRespectingPins)",
+   "severity": "low",
+   "scenario": "A host calls moveNodes to move hundreds of selected cards in a large board. For each selected card, placement scans the combined order with includes, then scans the selection again with indexOf to deduplicate it. A full-row move grows quadratically despite distinct IDs already being in a Set and membership being indexable in one pass.",
+   "size": "function",
+   "cause": "repeated linear membership and duplicate checks",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Headless previews override descendant strategies registered under the root's strategy ID",
+   "where": "src/run-strategy.ts:60 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A headless caller draws a strip container using a per-call strategy and supplies a registry containing a different strip implementation under the same ID for nested containers. The resting layout passes that registry through. Showing a hand-authored drop preview into the root replaces the registry entry globally, so an unhosted nested strip without its own previous draw uses the root's override to calculate its limits and the preview can assign it a different extent.",
+   "fix": [
+    "src/container-host/outcome-preview.ts",
+    "src/dnd/hand-preview.ts"
+   ],
+   "size": "design",
+   "cause": "root override applied to a shared strategy lookup",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "Reconciliation discards inherited options from a supported nested config",
+   "where": "src/reconcile.ts:351 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(columnStrategy) with inner set to a ColumnOptions instance whose prototype getter returns cols = 2, as in src/layout/config-check.test.ts. Change an outer option such as iconFrom while leaving that instance in the declaration. readScope accepts it and the inner diff has no enumerable column settings to edit, but mergeConfigRecord spreads the instance into a plain object. The column strategy loses the getter and falls back to its default column sizing.",
+   "fix": [
+    "src/layout/inner-config.ts",
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "nested merge flattens class-backed options",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     16,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Declared pin reconciliation throws after direct destruction of the parent",
+   "where": "src/reconcile.ts:82 (reconcilePinned)",
+   "severity": "medium",
+   "scenario": "A host directly sends destroy to a registered container's lifecycle machine, leaving the container and its children registered. Before unregistering the tree, a binding reconciles pinned: true for a surviving child. The guard checks the child's lifecycle, then calls setPinned on the destroyed parent and raises move-destroyed-parent. The binding should skip pin reconciliation when the parent can no longer accept an order change, as sibling-order reconciliation already does.",
+   "size": "line",
+   "cause": "missing parent lifecycle check",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     17,
+     19
+    ]
+   },
+   "fix": [
+    "src/reconcile.ts"
+   ]
+  },
+  {
+   "id": "D134",
+   "claim": "Snapshotting a strategy config for a split preview breaks lookups in one option that are keyed by an object held in another option",
+   "where": "src/same-config.ts:32 (snapshotConfig)",
+   "severity": "medium",
+   "scenario": "A custom strip strategy uses `options.sizes.get(options.selected)`, where `sizes` is a Map keyed by pane descriptor objects and `selected` is one of those descriptors. Supply both in the documented hand-set split config. The preview sample keeps the Map's original keys but clones the plain selected descriptor. The lookup misses in the preview even though it succeeds against the supplied config.",
+   "size": "function",
+   "cause": "the config sample preserves collection key identity without preserving references to those keys elsewhere in the sample",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     17,
+     19
+    ]
+   },
+   "fix": [
+    "src/same-config.ts"
+   ]
+  },
+  {
+   "id": "D135",
+   "claim": "Config comparison can treat selecting a different Map key as no change, so reconciliation ignores the update",
+   "where": "src/same-config.ts:98 (sameConfig)",
+   "severity": "low",
+   "scenario": "A custom strategy receives a stable Map keyed by two distinct plain objects with identical fields and uses another option, `selected`, to look up one of them. Switch `selected` from the first key to the second on a declarative render. The Map compares equal by identity and the selected objects compare equal structurally, so reconciliation keeps looking up the first value.",
+   "size": "design",
+   "cause": "structural comparison does not account for references into identity-keyed collections",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Headless layout runs the layout strategy for a flow container, where it should not apply",
+   "where": "src/run-strategy.ts:97 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Set a container's `hints.render` to `'flow'` and call the public headless layout helper with strip and a visible child. The helper runs strip and returns a placement. Flow promises strategy-free layout and no placements or affordances, and other core strategy lookups treat this container as having no strategy.",
+   "size": "function",
+   "cause": "the headless entry point never checks the container render mode",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     18,
+     19
+    ]
+   },
+   "fix": [
+    "src/run-strategy.ts"
+   ]
+  },
+  {
+   "id": "D137",
+   "claim": "Flattening a desktop config discards a live inner option when the new declaration names its outer counterpart",
+   "where": "src/reconcile.ts:368 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "With desktopStrategy(gridStrategy), declare { inner: { cols: 2 } }, then use updateContainerConfig to add overflowMode: 'unplaced' to the live inner grid bag. Change the declaration to { overflowMode: 'scroll' }. The outer desktop should scroll and the grid should keep its live unplaced mode. The flattening test excludes the shared key because next.outer names it, then removes inner and filters the grid's overflowMode out of the flattened patch. The grid loses its independent setting.",
+   "size": "function",
+   "cause": "outer declaration suppresses preservation of a distinct inner value",
+   "confidence": "sure",
+   "recurs": "D114",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     19
+    ]
+   },
+   "fix": [
+    "src/reconcile.ts"
+   ]
+  },
+  {
+   "id": "D138",
+   "claim": "First headless hand preview misses the incoming tab selection for a caller-supplied stack",
+   "where": "src/run-strategy.ts:58 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Register a destination under the custom strategy ID 'tabs' with { activeId: 'a', show: 'dropped' }, a visible tab 'a', and no host or store registry. On the first draw, call runStrategyForContainer with stackStrategy and a hand preview inserting visible tab 'b' from another parent. The registry passed to runPreview can draw the stack but the trial's ordinary insert calls moveNode before the headless strategy is noted. Store arrival selection has no strategy for 'tabs', so the preview still shows 'a'. If the caller first draws the resting stack, the same preview shows 'b'.",
+   "size": "function",
+   "cause": "preview trial runs before the headless strategy is available to store hooks",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "Splitting siblings can move the target's replacement across a pinned predecessor",
+   "where": "src/pinning.ts:187 (placeReplacementInSlot)",
+   "severity": "medium",
+   "scenario": "In a parent ordered [source, pin, target, tail], pin the second child at index 1 and split source onto target in that same parent. The replacement should take the target's side of the pinned predecessor, yielding [tail, pin, wrapper] while pin holds index 1. The original predecessors are source and pin. The replacement code drops source because it left and drops pin because it is pinned, then chooses the first free slot and finishes at [wrapper, pin, tail].",
+   "size": "function",
+   "cause": "surviving pinned predecessors are omitted from replacement positioning",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Config comparison overflows the stack when strategy options containing a cycle are rebuilt",
+   "where": "src/same-config.ts:68 (sameConfig)",
+   "severity": "low",
+   "scenario": "A custom graph layout takes a plain options bag with a graph of records linked both from parent to child and from child back to parent. A declarative binding rebuilds the same graph on its next render. Comparison follows the back edge repeatedly and throws a RangeError before reconciliation can proceed. Live strategy options allow this graph when the host does not persist configs as JSON.",
+   "fix": [
+    "src/same-config.ts"
+   ],
+   "size": "function",
+   "cause": "recursive comparison has no visited pair tracking",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "Snapshotting a strategy config for a hand-set split preview overflows the stack when its options contain a graph with back edges",
+   "where": "src/same-config.ts:34 (snapshotConfig)",
+   "severity": "low",
+   "scenario": "A host previews a split whose custom wrapper options include a graph of plain records with back edges, such as children pointing back to their parent. The host snapshots the split config in src/container-host/inputs.ts when setting the preview. Recursion follows the back edge until it throws. These options are valid for a live strategy, and the preview should capture them without throwing.",
+   "fix": [
+    "src/same-config.ts"
+   ],
+   "size": "function",
+   "cause": "recursive snapshot has no visited object tracking",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "The placement type documentation promises that dragging a split gutter clears fixed sizes, which it does not do",
+   "where": "src/node.ts:177 (MembershipCap)",
+   "severity": "low",
+   "scenario": "Use `store.split` to produce a strip group, set a pane's fixed width with `patchPlacement`, and drag the gutter. The strip gutter can write a new fixed width instead of clearing it and reverting the panes to ratio control as the placement type's documentation says. Splitting and resizing the resulting strip are separate operations, so a caller relying on the documented reset keeps a fixed pane on subsequent container resizes.",
+   "fix": [
+    "src/node.ts",
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "placement documentation conflates a split operation with a strip gutter drag",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "Flattening a desktop wrapper's declared options can discard a changed grid resize declaration",
+   "where": "src/reconcile.ts:364 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "For `desktopStrategy(gridStrategy)`, declare `{ resizable: true, inner: { resizable: false } }`, then use `updateContainerConfig` to turn desktop window resizing off in the live outer config. On the next render declare flat `{ resizable: true }`. The desktop declaration is unchanged, so its live false should survive, while the grid declaration changed from false to true and should enable track resizing. Reconcile computes the new inner true, discards it because the outer owns the key, and removes `inner`. The grid reads the live outer false. Both values can be represented by retaining the nested bag.",
+   "fix": [
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "flattening drops explicitly changed inner shared values when the live outer value differs",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "A custom sibling sort can commit a new pin and immediately displace it",
+   "where": "src/reconcile.ts:490 (reconcileChildOrder)",
+   "severity": "low",
+   "scenario": "With an unpinned order `[A, B]`, a custom sort calls `store.setPinned(A)` once when A becomes the primary pane and returns `[B, A]`. The callback is allowed to call the public setter, and pinning commits A at slot 0. Reconciliation uses the pin set it captured before the call and passes an exact order to `setChildOrder`, moving A to slot 1. If the callback adds a child instead, an old-length order can throw `reorder-not-permutation`.",
+   "fix": [
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "child membership and pin snapshot is stale after caller code runs",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
    }
   }
  ],
@@ -4192,7 +4656,7 @@
   "after": 38,
   "lines": 1470
  },
- "reviewAt": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+ "reviewAt": "f6dae31718801ce37c53d273feea59bcbbfca240",
  "drifts": [
   {
    "after": 0,
@@ -4205,6 +4669,12 @@
    "from": "342c6af7611d461849d2279123584291fcc990d3",
    "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
    "kept": 0.995
+  },
+  {
+   "after": 12,
+   "from": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+   "to": "f6dae31718801ce37c53d273feea59bcbbfca240",
+   "kept": 0.984
   }
  ],
  "lines": 1516,
@@ -4214,6 +4684,13 @@
    "after": 7,
    "from": "070495b9deedadb40082d7dd8a6e5cd1448cfbb0",
    "to": "342c6af7611d461849d2279123584291fcc990d3",
+   "changed": true
+  },
+  {
+   "run": 532,
+   "after": 12,
+   "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "to": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
    "changed": true
   }
  ],
