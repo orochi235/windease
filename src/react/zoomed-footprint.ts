@@ -178,7 +178,6 @@ class Footprint {
     if (this.key() === this.settled) return;
     const { el, overlay, frame } = this;
     const { x, y, scale } = this.view.current;
-    this.holdTransitions();
     overlay.strip();
     this.frameOverlay.strip();
     const own = this.css(el);
@@ -192,9 +191,11 @@ class Footprint {
       parent &&
       outer &&
       parent !== frame &&
+      own.display !== 'none' &&
       own.position !== 'absolute' &&
       own.position !== 'fixed'
     ) {
+      this.holdTransitions();
       const writing = outer.writingMode ?? '';
       const vertical = /^(vertical|sideways)-/.test(writing);
       const rtl = outer.direction === 'rtl';
@@ -260,6 +261,8 @@ class Footprint {
         'layout',
         `zoomed footprint: ${natural.w}×${natural.h} at ${scale} → margin-right ${el.style.marginRight}, margin-bottom ${el.style.marginBottom}`,
       );
+    } else if (this.heldTransitions) {
+      this.restoreTransitions();
     }
     this.settled = this.key();
     // Everything these would report has just been read.
@@ -360,9 +363,15 @@ class Footprint {
     this.el.removeEventListener('transitionend', this.transitioned);
     this.overlay.strip();
     this.frameOverlay.strip();
+    this.restoreTransitions();
+  }
+
+  private restoreTransitions(): void {
     // Read once before transitions come back, so the strip does not run one.
     void borderBoxSize(this.el);
     this.transitions.strip();
+    this.heldTransitions = false;
+    this.transitionsDirty = true;
   }
 }
 

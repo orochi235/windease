@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve authored size transitions while a zoomed container is out of flow.
+
 - Make a rekeyed preset’s new store record available to descendant layout effects.
 
 - Keep newly mounted explicit children with a rekeyed Zone when its previous instance rehomes children.
