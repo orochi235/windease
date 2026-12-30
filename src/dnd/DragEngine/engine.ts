@@ -803,12 +803,12 @@ export class DragEngine {
     const checkPointer = (cursor: ScreenPoint, layer: DropTarget | undefined) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
       if (hit?.id !== hover.targetId || layer !== effectiveTarget(offered) || !sameRelease())
-        return false;
+        return undefined;
       const current = candidateFor(this.world, source, hit, offered);
-      return sameCandidate(current, hover) && sameRelease();
+      return sameCandidate(current, hover) && sameRelease() ? current : undefined;
     };
-    const stillUnderPointer = () => {
-      if (!cursor) return true;
+    const releaseCandidate = () => {
+      if (!cursor) return hover;
       const layer = effectiveTarget(offered);
       return this.withScope
         ? this.withScope(cursor, () => checkPointer(cursor, layer))
@@ -816,7 +816,7 @@ export class DragEngine {
     };
     this.committing = true;
     try {
-      return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer, admit);
+      return commitDrop(this.world, this.makers, source, releaseCandidate, live, admit);
     } finally {
       this.committing = false;
     }

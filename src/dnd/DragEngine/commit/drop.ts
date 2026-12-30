@@ -14,16 +14,16 @@ export function commitDrop(
   world: DropWorld,
   makers: GroupMakers,
   draggingId: NodeId,
-  hover: DropCandidate,
+  releaseCandidate: () => DropCandidate | undefined,
   live: () => boolean,
-  stillUnderPointer: () => boolean,
   admitted: () => boolean,
 ): boolean {
   try {
     if (!live()) return false;
-    if (hover.tear && !hover.cursor) return false;
     let checks: DropChecks | undefined;
     const prepare = () => {
+      const hover = releaseCandidate();
+      if (!hover || (hover.tear && !hover.cursor)) return undefined;
       const planned = plannedDrop(world, draggingId, hover, { makers });
       if (!planned || !live()) return undefined;
       checks = acceptChecks(world, draggingId, hover, planned.site);
@@ -31,7 +31,7 @@ export function commitDrop(
     };
     const orderControlFor = (id: NodeId) => world.orderControls.get(id);
     return applyDrop({ ...world, orderControlFor }, prepare, {
-      ready: () => live() && stillUnderPointer(),
+      ready: live,
       admits: (plan, start) => {
         if (!checks?.admits(plan, start) || !live()) return false;
         return admitted();

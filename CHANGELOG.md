@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Place torn tabs using the destination coordinates rechecked at release.
+
 - Release cached drag admission answers when their containers are removed.
 
 - Speed up hover admission in compact grids with fixed columns.

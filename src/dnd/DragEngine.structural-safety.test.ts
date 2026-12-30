@@ -461,14 +461,13 @@ it.each(['stack', 'split'] as const)(
       createDropWorld(store),
       { makeStackId: moveTarget, makeSplitId: moveTarget, splitConfig: undefined },
       source,
-      {
+      () => ({
         targetId: outer,
         intent:
           kind === 'stack'
             ? { kind, ontoId: onto }
             : { kind, ontoId: onto, axis: 'x', edge: 'end' },
-      },
-      yes,
+      }),
       yes,
       yes,
     );
