@@ -1492,7 +1492,9 @@ A nested `<DragHandle touchScroll>` or a nested reorder container with
 `touchScroll` needs surrounding `reorder: true` panes and `<DragHandle>`
 wrappers to allow touch scrolling too. The browser intersects `touch-action`
 across those ancestors, so a surrounding grip that claims touches blocks a
-swipe on the inner source. A grip styled with `display: contents` claims
+swipe on the inner source. An ordinary inline grip gets an inline-block box
+where it needs one for touch-action. Windease follows display changes caused
+by hover or custom-element upgrades. A grip styled with `display: contents` claims
 touches on its element children. One that holds only text gets an inline-block box
 of its own. Beside other children, wrap bare text in an element if it should also
 initiate a touch drag.
