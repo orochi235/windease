@@ -808,6 +808,7 @@ export class DragEngine {
     const offered = this.offeredTarget;
     const cursor = this.lastSample;
     const source = this.active.draggingId;
+    let releaseLayer: DropTarget | undefined;
     const sameRelease = () => {
       if (
         this.gesture !== gesture ||
@@ -824,13 +825,18 @@ export class DragEngine {
         return false;
       return sameCandidate(this.collapseCandidate, hover);
     };
-    const live = () => sameRelease() && offered?.present?.() !== false && sameRelease();
+    const live = () =>
+      sameRelease() &&
+      offered?.present?.() !== false &&
+      (releaseLayer === undefined || effectiveTarget(offered) === releaseLayer) &&
+      sameRelease();
     const checkPointer = (cursor: ScreenPoint, layer: DropTarget | undefined) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
       if (hit?.id !== hover.targetId || layer !== effectiveTarget(offered) || !sameRelease())
         return undefined;
+      releaseLayer = layer;
       const current = candidateFor(this.world, source, hit, offered);
-      return sameCandidate(current, hover) && sameRelease() ? current : undefined;
+      return sameCandidate(current, hover) && live() ? current : undefined;
     };
     const releaseCandidate = () => {
       if (!cursor) return hover;

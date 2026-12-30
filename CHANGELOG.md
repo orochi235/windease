@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse drops when the view hit at release closes during resolution or admission.
+
 - Stop refreshing a drop preview when its offering registration is removed or replaced.
 
 - Release cached collapse answers between probes of an ended drag.
