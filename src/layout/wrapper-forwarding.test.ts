@@ -771,7 +771,7 @@ it.each([{ snap: 'fill' }, { snapToPanes: true }])(
 );
 
 it('dispatches, reduces and trials a flowed page using its drawn pointer context', () => {
-  const seen: string[][] = [];
+  const seen: { ids: string[]; hidden: HiddenItem[] | undefined }[] = [];
   const inner: LayoutStrategy<void, string> & GeometryHooks<void> = {
     name: 'pointer-page',
     layout({ items, pointer }) {
@@ -784,25 +784,32 @@ it('dispatches, reduces and trials a flowed page using its drawn pointer context
         affordances: [{ id: 'control', kind: 'click', rect: { x: 0, y: 0, w: 20, h: 20, z: 0 } }],
       };
     },
-    dispatchAffordance({ items }) {
-      seen.push(items.map(({ id }) => id));
+    dispatchAffordance({ items, hidden }) {
+      seen.push({ ids: items.map(({ id }) => id), hidden });
     },
-    [STRIP_PROPOSALS]({ items }) {
-      seen.push(items.map(({ id }) => id));
+    [STRIP_PROPOSALS]({ items, hidden }) {
+      seen.push({ ids: items.map(({ id }) => id), hidden });
     },
-    reduce(_state, _event, { items }) {
-      seen.push(items.map(({ id }) => id));
+    reduce(_state, _event, { items, hidden }) {
+      seen.push({ ids: items.map(({ id }) => id), hidden });
     },
   };
   const strategy = floatingStrategy(pageStrategy(inner));
-  const items = ['a', 'b', 'c'].map((id) => ({ id }));
+  const items: LayoutItem[] = [
+    { id: 'float', placement: { floating: true }, natural: { w: 40, h: 40 } },
+    ...['a', 'b', 'c'].map((id) => ({ id })),
+  ];
+  const hidden = [
+    { id: 'hidden-float', before: 1, placement: { floating: true } },
+    { id: 'hidden-tile', before: 3 },
+  ];
   const options = { inner: { mode: 'flowed', bar: 40, barSide: 'top' } };
   const initial = strategy.initialState(items, options);
   const state = { ...initial, inner: { ...initial.inner!, page: 1 } };
-  const input = { items, container: { w: 100, h: 120 }, options, state };
+  const input = { items, hidden, container: { w: 100, h: 120 }, options, state };
   const pointer = { x: 40, y: 90 };
   const drawn = strategy.layout({ ...input, pointer });
-  expect([...drawn.placements.keys()]).toEqual(['c']);
+  expect([...drawn.placements.keys()]).toEqual(['c', 'float']);
   const affordance = drawn.affordances.find(({ id }) => id === 'control')!;
   const event = {
     kind: 'click',
@@ -817,7 +824,8 @@ it('dispatches, reduces and trials a flowed page using its drawn pointer context
     event,
     affordance,
   });
-  expect(seen).toEqual([['c'], ['c'], ['c']]);
+  const expected = { ids: ['c'], hidden: [{ id: 'hidden-tile', before: 0 }] };
+  expect(seen).toEqual([expected, expected, expected]);
 });
 
 it.each([false, true])('floats from a scoped landing hook with nested wrappers %s', (nested) => {

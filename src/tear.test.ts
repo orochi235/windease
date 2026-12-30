@@ -834,21 +834,24 @@ describe('dockNode', () => {
     expect(s.getPlacement(a).size).toBeUndefined();
   });
 
-  it.each([undefined, { w: 165 }])('docks after a float hook clears a fixed size (%j)', (newSize) => {
-    const s = makeStore('custom');
-    const a = id('a');
-    const strategy = {
-      ...desktop,
-      float: { keys: ['size'], place: () => ({ placement: { size: undefined } }) },
-    };
-    const prior = { w: 80 };
-    s.patchPlacement(a, { size: prior });
-    floatNode(s, strategy as never, a, ROOT, { at: { x: 0, y: 0 } });
-    expect(s.getPlacement(a).size).toBeUndefined();
-    if (newSize) s.patchPlacement(a, { size: newSize });
-    dockNode(s, a, STACK, { from: strategy as never });
-    expect(s.getPlacement(a).size).toEqual(newSize ?? prior);
-  });
+  it.each([undefined, { w: 165 }])(
+    'docks after a float hook clears a fixed size (%j)',
+    (newSize) => {
+      const s = makeStore('custom');
+      const a = id('a');
+      const strategy = {
+        ...desktop,
+        float: { keys: ['size'], place: () => ({ placement: { size: undefined } }) },
+      };
+      const prior = { w: 80 };
+      s.patchPlacement(a, { size: prior });
+      floatNode(s, strategy as never, a, ROOT, { at: { x: 0, y: 0 } });
+      expect(s.getPlacement(a).size).toBeUndefined();
+      if (newSize) s.patchPlacement(a, { size: newSize });
+      dockNode(s, a, STACK, { from: strategy as never });
+      expect(s.getPlacement(a).size).toEqual(newSize ?? prior);
+    },
+  );
 
   it('preserves a newer explicit size when a custom float hook owns the size key', () => {
     const s = makeStore('custom');

@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { createDragLog, logPlacement } from '../drag-log.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, HiddenItem, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
-import { captureSeam, commitBury, commitReveal, coordinatedSeamWriter } from './seam-bury.js';
+import {
+  captureSeam,
+  commitBury,
+  commitReveal,
+  coordinatedSeamWriter,
+  restorableSeam,
+} from './seam-bury.js';
 import { REVEAL_ANCHOR } from './strip/handles.js';
 import { stripStrategy } from './strip/index.js';
 
@@ -199,34 +206,52 @@ describe('commitBury', () => {
     expect(store.getPlacement(panel).size).toEqual({ w: 45 });
   });
 
-  it.each([200, 300])('honors the preceding owner’s width of %i during a seam hide', (width) => {
-    const store = seed('hide');
-    const side = asNodeId('side');
-    const editor = asNodeId('editor');
-    const panel = asNodeId('panel');
-    const host = new ContainerHost(store, ROOT, new Map([['strip', stripStrategy as never]]));
-    store.patchPlacement(editor, { size: { w: 150, h: 70 } });
-    store.patchPlacement(panel, { size: { w: 250, h: 70 }, marker: 'old' });
-    const aff = seamAfter(store, 'side');
-    const before = captureSeam(store, aff);
-    store.patchPlacement(editor, { size: { w: 200, h: 70 } });
-    store.patchPlacement(panel, { size: { w: 200, h: 70 } });
-    host.registerPlacementControl(editor, (bag) => {
-      store.patchPlacement(editor, bag);
-      store.patchPlacement(panel, { size: { w: width, h: 100 }, marker: 'new' });
-    });
-    host.registerPlacementControl(panel, (bag) => store.patchPlacement(panel, bag));
-    const write = coordinatedSeamWriter((id, patch, opts) =>
-      host.writePlacement(id, patch, aff.id, opts),
-    );
+  it.each([
+    [200, false],
+    [300, false],
+    [200, true],
+    [300, true],
+  ] as const)(
+    'honors the preceding owner’s width of %i during a seam hide with drag logs %s',
+    (width, tracked) => {
+      const store = seed('hide');
+      const side = asNodeId('side');
+      const editor = asNodeId('editor');
+      const panel = asNodeId('panel');
+      const host = new ContainerHost(store, ROOT, new Map([['strip', stripStrategy as never]]));
+      store.patchPlacement(editor, { size: { w: 150, h: 70 } });
+      store.patchPlacement(panel, { size: { w: 250, h: 70 }, share: { w: 2 }, marker: 'old' });
+      const aff = seamAfter(store, 'side');
+      const before = captureSeam(store, aff);
+      const log = createDragLog();
+      for (const [id, patch] of [
+        [editor, { size: { w: 200, h: 70 } }],
+        [panel, { size: { w: 200, h: 70 }, share: { w: 1 } }],
+      ] as const) {
+        logPlacement(log, id, store.truth.getNode(id)!.lifecycle, store.getPlacement(id), patch, {
+          hold: false,
+        });
+        store.patchPlacement(id, patch);
+      }
+      host.registerPlacementControl(editor, (bag) => {
+        store.patchPlacement(editor, bag);
+        store.patchPlacement(panel, { size: { w: width, h: 100 }, share: { w: 3 }, marker: 'new' });
+      });
+      host.registerPlacementControl(panel, (bag) => store.patchPlacement(panel, bag));
+      const write = coordinatedSeamWriter((id, patch, opts) =>
+        host.writePlacement(id, patch, aff.id, opts),
+      );
 
-    expect(commitBury(store, aff, side, before, write, new Set([editor, panel]))).toBe(true);
-    expect(store.getPlacement(panel)).toMatchObject({
-      size: { w: width === 200 ? 250 : width, h: 100 },
-      marker: 'new',
-    });
-    host.destroy();
-  });
+      const restore = tracked ? restorableSeam(store, aff, before, [log]) : before;
+      expect(commitBury(store, aff, side, restore, write, new Set([editor, panel]))).toBe(true);
+      expect(store.getPlacement(panel)).toMatchObject({
+        size: { w: width === 200 ? 250 : width, h: 100 },
+        share: { w: 3 },
+        marker: 'new',
+      });
+      host.destroy();
+    },
+  );
 
   it('destroys the victim of a bury', () => {
     const store = seed('destroy');

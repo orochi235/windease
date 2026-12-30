@@ -1597,6 +1597,7 @@ describe('warp preserves strategy geometry', () => {
     ['bow', bow(0.4), 'right', 'right'],
   ] as const)('queries every %s hook in the same pointer frame', (_, pass, drawn, unsized) => {
     const seen: string[][] = [];
+    const viewports: LayoutEvent['layoutViewport'][] = [];
     const selected = (pointer?: LayoutPoint) => [
       pointer ? (pointer.x < 100 ? 'left' : 'right') : 'idle',
     ];
@@ -1613,6 +1614,7 @@ describe('warp preserves strategy geometry', () => {
       },
       depart: (_, _state, context) => {
         seen.push(selected(context?.pointer));
+        viewports.push(context?.layoutViewport);
       },
     };
     const strategy = warp(base, [pass]);
@@ -1622,7 +1624,15 @@ describe('warp preserves strategy geometry', () => {
     const navigate = { from: 'a', direction: 'right' } as const;
     const landing = { ids: [], parentId: asNodeId('parent'), store: new Store() };
     strategy.command?.(undefined, { type: 'next' }, sized);
-    strategy.depart?.('a', undefined, sized);
+    const layoutViewport = { x: 20, y: 40, w: 250, h: 150 };
+    strategy.depart?.('a', undefined, { ...sized, layoutViewport });
+    const event: LayoutEvent = {
+      kind: 'drag',
+      affordanceId: 'drag',
+      payload: {},
+      layoutViewport,
+    };
+    expect(viewports).toEqual([invertEvent([pass], event, sized).layoutViewport]);
     for (const [context, expected] of [
       [sized, drawn],
       [input, unsized],
