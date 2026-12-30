@@ -5,6 +5,7 @@ import {
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { isPlainRecord, isRecord, samePlacementValue } from './same-config.js';
+import { captureContainerInstallation } from './store/container.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { trace } from './trace.js';
@@ -46,6 +47,7 @@ export const dragPanes = Symbol('drag panes');
 export const dragWrites = Symbol('drag write count');
 const dragConfig = Symbol('drag config');
 const dragState = Symbol('drag state');
+const dragContainer = Symbol('drag container installation');
 
 /** Everything one drag has written, so canceling it can put each value back. */
 export interface DragLog {
@@ -54,6 +56,7 @@ export interface DragLog {
   readonly [dragPanes]: Map<NodeId, PaneLog>;
   /** The container's whole config, as a grid's `tracks` or a strategy's own number. */
   [dragConfig]: Written | undefined;
+  [dragContainer]?: { id: NodeId; installed: () => boolean } | undefined;
   /** The container's strategy state. */
   [dragState]: Written | undefined;
   /** How many values it has taken, which tells a step that wrote something from one that did not. */
@@ -280,6 +283,10 @@ export function logHint(
   if (!hold) log[dragResized].add(id);
 }
 
+export function logDragContainer(log: DragLog, store: Store, node: Node): void {
+  log[dragContainer] = { id: node.id, installed: captureContainerInstallation(store, node) };
+}
+
 export function logConfig(log: DragLog, from: unknown, to: unknown): void {
   log[dragWrites]++;
   log[dragConfig] = chain(log[dragConfig], 'config', { from, to });
@@ -304,10 +311,12 @@ export function noteDragWrite(store: Store, into: Set<NodeId>, id: NodeId): void
 
 function noteDragTotals(journal: Journal, log: DragLog): void {
   const writes = log[dragWrites];
+  const installation = log[dragContainer];
   const config = log[dragConfig];
   const state = log[dragState];
   journal.note(log, dragWrites, () => {
     log[dragWrites] = writes;
+    log[dragContainer] = installation;
     log[dragConfig] = config;
     log[dragState] = state;
   });
@@ -355,6 +364,15 @@ export function mergeDragLog(into: DragLog, step: DragLog, store?: Store): void 
     for (const [key, written] of pane.placement) note(seen.placement, key, written);
     if (pane.hint) seen.hint = chain(seen.hint, 'size', pane.hint);
   }
+  const installation = step[dragContainer];
+  const prior = into[dragContainer];
+  if (installation) {
+    if (!prior || prior.id !== installation.id || !prior.installed()) {
+      into[dragConfig] = undefined;
+      into[dragState] = undefined;
+    }
+    into[dragContainer] = installation;
+  }
   if (step[dragConfig]) logConfig(into, step[dragConfig].from, step[dragConfig].to);
   if (step[dragState]) logState(into, step[dragState].from, step[dragState].to);
   into[dragWrites] = writes;
@@ -366,6 +384,7 @@ export function startOver(log: DragLog): void {
     pane.placement.clear();
     pane.hint = undefined;
   }
+  log[dragContainer] = undefined;
   log[dragConfig] = undefined;
   log[dragState] = undefined;
 }
@@ -436,7 +455,14 @@ export function undoDrag(
   write?: WritePlacement,
 ): boolean {
   const truth = store.truth;
-  if (parentId !== undefined && (!truth.getNode(parentId) || truth.isLocked(parentId, 'arrange')))
+  const installation = log[dragContainer];
+  const sameContainer = () =>
+    !installation || (installation.id === parentId && installation.installed());
+  if (
+    parentId !== undefined &&
+    sameContainer() &&
+    (!truth.getNode(parentId) || truth.isLocked(parentId, 'arrange'))
+  )
     return false;
   const live = (id: NodeId, pane: PaneLog) => {
     const node = truth.getNode(id);
@@ -469,7 +495,7 @@ export function undoDrag(
       } else store.patchPlacement(id, patch, { force: true });
     }
     const container = parentId === undefined ? undefined : truth.getNode(parentId)?.container;
-    if (parentId === undefined || !container) return;
+    if (parentId === undefined || !container || !sameContainer()) return;
     if (log[dragConfig]) {
       const now = container.config;
       const back = putBack(log[dragConfig], 'config', now);

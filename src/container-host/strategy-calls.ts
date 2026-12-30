@@ -3,6 +3,7 @@ import {
   createDragLog,
   type DragLog,
   logConfig,
+  logDragContainer,
   logState,
   mergeDragLog,
   noteDragWrite,
@@ -438,6 +439,7 @@ export function dispatchAffordance(
       const reduce = strategy.reduce?.bind(strategy);
       let stateChanged = !Object.is(state, beforeHook.state);
       if (step && stateChanged) logState(step, beforeHook.state, state);
+      if (step && (configChanged || stateChanged)) logDragContainer(step, s.store, node);
       const prepareState = () => {
         if (!reduce || !isCurrent()) return;
         const read = () => s.store.truth.getContainerState(s.parentId);
@@ -461,7 +463,10 @@ export function dispatchAffordance(
           if (final !== before && isCurrent()) {
             s.store.setContainerState(s.parentId, final, { force: true });
             stateChanged = true;
-            if (step) logState(step, live, final);
+            if (step) {
+              logDragContainer(step, s.store, node);
+              logState(step, live, final);
+            }
           }
         };
       };

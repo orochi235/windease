@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve replacement containers’ configuration when canceling an earlier resize.
+
 - Preserve owner edits made during resize cancellation and ignore locks on panes with nothing to restore.
 
 - Restore drag-owned sizes on cancel when placement control changes during the resize.
