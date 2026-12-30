@@ -272,7 +272,12 @@ export function StoreContainer({
   });
 
   const scopedStyle = useScopedStyles(ref, style, effectiveFit !== undefined, layout.view);
-  const overflowExtent = useOverflowExtent(layout, ref, effectiveFit, scopedStyle);
+  const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
+    layout,
+    ref,
+    effectiveFit,
+    scopedStyle,
+  );
   const leadingOverflow = !viewport && !scroller ? overflowExtent : undefined;
   const {
     settleMs: effectiveSettleMs,
@@ -304,7 +309,7 @@ export function StoreContainer({
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
         ...viewedStyle(layout.view, scopedStyle),
       };
-  useOverflowOrigin(scroller, extent, style);
+  useOverflowOrigin(scroller, viewport || scroller ? overflowOrigin : undefined, style);
   const framed = (box: ReactNode) => (
     <div
       ref={frameRef}

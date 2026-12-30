@@ -152,7 +152,13 @@ export function PanelShell(props: PanelShellProps) {
   );
   if (shade) layoutInfo.splitShade = shade;
 
-  const overflowExtent = useOverflowExtent(layout, ref, undefined, style);
+  const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
+    layout,
+    ref,
+    undefined,
+    style,
+    hostsLayout,
+  );
   const extent = hostsLayout ? overflowExtent : undefined;
   const panelStyle: CSSProperties | undefined = hostsLayout
     ? {
@@ -162,7 +168,7 @@ export function PanelShell(props: PanelShellProps) {
         ...style,
       }
     : style;
-  useOverflowOrigin(scroller, extent, style);
+  useOverflowOrigin(scroller, hostsLayout ? overflowOrigin : undefined, style);
   const imperativeRenders = useImperativeChildren(
     props.id,
     children,

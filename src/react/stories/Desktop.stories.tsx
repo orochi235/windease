@@ -937,3 +937,45 @@ export const ScopedFitStyles: Story = () => {
     </Provider>
   );
 };
+
+export const OverflowCascade: Story = () => {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [store] = useState(() => {
+    const next = new Store();
+    const id = asNodeId('cascade-desktop');
+    next.registerNode(
+      createNode({ kind: 'zone', id, container: { strategyId: 'desktop', config: {} } }),
+    );
+    next.registerNode(
+      createNode({
+        kind: 'window',
+        id: asNodeId('cascade-window'),
+        parentId: id,
+        placement: { x: -80, y: 0 },
+        hints: { preferredSize: { w: 50, h: 50 } },
+      }),
+    );
+    next.showNode(asNodeId('cascade-window'));
+    return next;
+  });
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+        <style>{`
+          * { margin: 0; }
+          .cascade-flush .cascade-desktop { margin-left: 0; }
+          .cascade-desktop { transition: opacity 20s linear; }
+        `}</style>
+        <div ref={scroller} data-testid="cascade-scroller" style={{ width: 200, overflow: 'auto' }}>
+          <Container
+            parentId={asNodeId('cascade-desktop')}
+            viewport={{ w: 200, h: 100 }}
+            chrome={{}}
+            scrollRef={scroller}
+            className="cascade-desktop"
+          />
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};

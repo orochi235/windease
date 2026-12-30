@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Let stylesheet margins override generated overflow margins without interrupting unrelated transitions.
+
 - Resolve CSS variables in the container’s own scope before fitting or composing its view.
 
 - Keep workspace resize transitions suppressed until every root written by the drag publishes.

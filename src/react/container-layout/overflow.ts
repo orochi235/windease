@@ -2,12 +2,14 @@ import {
   type CSSProperties,
   type RefObject,
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { type FitMode, trace } from '../../index.js';
 import { bindingElement, type ElementInput } from '../../view-dom.js';
+import { listItems } from '../css-length.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import type { ContainerLayout } from './layout.js';
@@ -100,60 +102,134 @@ export function useOverflowExtent(
   ref: RefObject<Element | null>,
   fit?: FitMode,
   style?: CSSProperties,
-): CSSProperties | undefined {
-  const hasLogicalMargins = !fit && hasLogicalEdges(style);
+  enabled = true,
+): { css: CSSProperties | undefined; origin: CSSProperties | undefined } {
+  const hasLogicalMargins = enabled && !fit && hasLogicalEdges(style);
   const axes = useBoxStyle(ref, hasLogicalMargins);
-  const extent = scrollExtentStyle(
-    layout,
-    fit,
-    hasLogicalMargins ? physicalMargins(style, axes) : style,
+  const extent = enabled
+    ? scrollExtentStyle(layout, fit, hasLogicalMargins ? physicalMargins(style, axes) : style)
+    : undefined;
+  const left = typeof extent?.marginLeft === 'number' ? extent.marginLeft : undefined;
+  const top = typeof extent?.marginTop === 'number' ? extent.marginTop : undefined;
+  const leading = left !== undefined || top !== undefined;
+  const wanted = useRef({ left, top });
+  const token = useId();
+  const refresh = useRef<((checkFallback: boolean, left?: number, top?: number) => void) | null>(
+    null,
   );
-  const [sheet, setSheet] = useState<{ left: boolean; top: boolean } | null>(null);
-  const observeSheet = useCallback((el: Element) => {
-    const read = () => {
-      const next = stylesheetMargins(el as HTMLElement);
-      setSheet((previous) =>
-        previous?.left === next.left && previous.top === next.top ? previous : next,
-      );
-    };
-    read();
-    return watchComputedStyle(el, read, { ownStyle: false }).stop;
-  }, []);
-  const generates = extent?.marginLeft !== undefined || extent?.marginTop !== undefined;
-  useElementBinding(ref, generates ? observeSheet : null);
-  if (!extent || !generates) return extent;
-  // As with an authored `style` margin, one from a stylesheet stands. Until CSS has
-  // been read, before the first paint, neither side is taken.
+  const [margin, setMargin] = useState({ cascade: false, left: false, top: false });
+  useLayoutEffect(() => {
+    wanted.current = { left, top };
+  }, [left, top]);
+  const observe = useCallback(
+    (element: Element) => {
+      const el = element as HTMLElement;
+      let cascade = false;
+      const read = (
+        checkFallback: boolean,
+        left = wanted.current.left,
+        top = wanted.current.top,
+      ) => {
+        if (!cascade && !checkFallback) return;
+        setLeadingMargin(el, 'left', left);
+        setLeadingMargin(el, 'top', top);
+        // A shadow descendant can inherit its ancestor's sentinel. Match our own token.
+        el.style.setProperty('--windease-overflow-token', token);
+        const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+        cascade = css?.getPropertyValue('--windease-overflow-rule').trim() === token;
+        const next = cascade
+          ? {
+              cascade,
+              left: marginMatches(css?.marginLeft, left),
+              top: marginMatches(css?.marginTop, top),
+            }
+          : { cascade, ...fallbackMargins(el, css) };
+        if (!cascade) {
+          el.style.removeProperty('--windease-overflow-token');
+          setLeadingMargin(el, 'left', undefined);
+          setLeadingMargin(el, 'top', undefined);
+        }
+        setMargin((previous) =>
+          previous.cascade === next.cascade &&
+          previous.left === next.left &&
+          previous.top === next.top
+            ? previous
+            : next,
+        );
+      };
+      refresh.current = read;
+      read(true);
+      const watch = watchComputedStyle(el, () => read(true), { ownStyle: false });
+      return () => {
+        refresh.current = null;
+        watch.stop();
+        el.style.removeProperty('--windease-overflow-token');
+        setLeadingMargin(el, 'left', undefined);
+        setLeadingMargin(el, 'top', undefined);
+      };
+    },
+    [token],
+  );
+  useElementBinding(ref, leading ? observe : null);
+  useLayoutEffect(() => {
+    if (leading && margin.cascade) refresh.current?.(false, left, top);
+  }, [left, top, leading, margin.cascade]);
+
+  if (!extent || !leading) return { css: extent, origin: undefined };
   const { marginLeft, marginTop, ...size } = extent;
-  return {
-    ...size,
-    ...(marginLeft !== undefined && sheet?.left === false ? { marginLeft } : {}),
-    ...(marginTop !== undefined && sheet?.top === false ? { marginTop } : {}),
+  const origin = {
+    ...(margin.left && left !== undefined ? { marginLeft } : {}),
+    ...(margin.top && top !== undefined ? { marginTop } : {}),
   };
+  return { css: margin.cascade ? size : { ...size, ...origin }, origin };
 }
 
-/** Which leading sides of `el` a stylesheet gives a margin of its own. */
-function stylesheetMargins(el: HTMLElement): { left: boolean; top: boolean } {
-  const read = () => {
-    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
-    return {
-      left: (Number.parseFloat(css?.marginLeft ?? '') || 0) !== 0,
-      top: (Number.parseFloat(css?.marginTop ?? '') || 0) !== 0,
-    };
-  };
+function setLeadingMargin(el: HTMLElement, side: 'left' | 'top', value: number | undefined): void {
+  const attr = `data-windease-overflow-${side}`;
+  const property = `--windease-overflow-${side}`;
+  if (value === undefined) {
+    el.removeAttribute(attr);
+    el.style.removeProperty(property);
+  } else {
+    if (!el.hasAttribute(attr)) el.setAttribute(attr, '');
+    const length = `${value}px`;
+    if (el.style.getPropertyValue(property) !== length) el.style.setProperty(property, length);
+  }
+}
+
+function marginMatches(computed: string | undefined, generated: number | undefined): boolean {
+  return generated !== undefined && Math.abs(Number.parseFloat(computed ?? '') - generated) < 0.001;
+}
+
+/** In a tree with no baseline stylesheet, preserve a nonzero authored margin
+ * via the inline fallback. Only margin transitions need to be held for the read. */
+function fallbackMargins(
+  el: HTMLElement,
+  css: CSSStyleDeclaration | undefined,
+): { left: boolean; top: boolean } {
+  const available = (css: CSSStyleDeclaration | undefined) => ({
+    left: !(Number.parseFloat(css?.marginLeft ?? '') || 0),
+    top: !(Number.parseFloat(css?.marginTop ?? '') || 0),
+  });
   const { style } = el;
-  if (!style.marginLeft && !style.marginTop) return read();
-  // An inline margin hides the stylesheet's. A transition would report, then animate, the swap.
-  // Put back whole: the zoomed footprint knows its own declarations by their priority.
+  if (!style.marginLeft && !style.marginTop) return available(css);
+  const read = () => el.ownerDocument.defaultView?.getComputedStyle(el);
   const inline = style.cssText;
-  style.setProperty('transition', 'none', 'important');
+  const transition = css?.transition;
+  const held =
+    transition && listItems(css.transitionDuration).some((time) => Number.parseFloat(time) > 0)
+      ? `${transition}, margin-left 0s, margin-top 0s`
+      : undefined;
+  if (held) style.setProperty('transition', held, 'important');
   style.marginLeft = '';
   style.marginTop = '';
-  const margins = read();
+  const margins = available(read());
   style.cssText = inline;
-  style.setProperty('transition', 'none', 'important');
-  read();
-  style.cssText = inline;
+  if (held) {
+    style.setProperty('transition', held, 'important');
+    read();
+    style.cssText = inline;
+  }
   return margins;
 }
 

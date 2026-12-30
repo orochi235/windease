@@ -166,7 +166,7 @@ describe('container element bindings', () => {
       });
       function Probe() {
         const ref = useRef<HTMLDivElement>(null);
-        const extent = useOverflowExtent(
+        const { css: extent } = useOverflowExtent(
           {
             overflow: { w: 10, h: 10, left: 40 },
             viewport: { w: 100, h: 100 },
@@ -188,7 +188,7 @@ describe('container element bindings', () => {
       const ref = useRef<HTMLDivElement>(null);
       const scroll = useRef<HTMLDivElement>(null);
       const style = { marginInlineStart: 24 };
-      const extent = useOverflowExtent(
+      const { css: extent, origin } = useOverflowExtent(
         {
           overflow: { w: 10, h: 10, left },
           viewport: { w: 100, h: 100 },
@@ -198,7 +198,7 @@ describe('container element bindings', () => {
         undefined,
         style,
       );
-      useOverflowOrigin(scroll, extent);
+      useOverflowOrigin(scroll, origin);
       return (
         <div ref={scroll} data-testid="logical-scroll">
           <div ref={ref} data-testid="logical-box" style={{ ...extent, ...style }} />
@@ -228,7 +228,7 @@ describe('container element bindings', () => {
     function Probe() {
       const ref = useRef<HTMLDivElement>(null);
       const style = { marginInlineStart: 24 };
-      const extent = useOverflowExtent(
+      const { css: extent } = useOverflowExtent(
         {
           overflow: { w: 40, h: 0, left: 40 },
           viewport: { w: 100, h: 100 },
@@ -258,7 +258,7 @@ describe('container element bindings', () => {
       useLayoutEffect(() => {
         ref.current!.style.cssText = inline;
       }, []);
-      const extent = useOverflowExtent(
+      const { css: extent } = useOverflowExtent(
         {
           overflow: { w: 40, h: 0, left: 40 },
           viewport: { w: 100, h: 100 },

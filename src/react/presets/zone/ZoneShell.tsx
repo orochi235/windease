@@ -131,7 +131,13 @@ export function ZoneShell(props: ZoneShellProps) {
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
   const scopedStyle = useScopedStyles(ref, style, props.fit !== undefined, view);
-  const overflowExtent = useOverflowExtent(layout, ref, props.fit, scopedStyle);
+  const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
+    layout,
+    ref,
+    props.fit,
+    scopedStyle,
+    placesChildren,
+  );
   const extent = placesChildren ? overflowExtent : undefined;
   const fitted = useFittedStyle(ref, props.fit !== undefined, scopedStyle);
   const zoneStyle: CSSProperties = {
@@ -146,7 +152,7 @@ export function ZoneShell(props: ZoneShellProps) {
     ...(measuresOwnBox && extent ? { width: style?.width, height: style?.height } : null),
     ...viewedStyle(view, fitted?.boxStyle ?? scopedStyle),
   };
-  useOverflowOrigin(scroller, extent, style);
+  useOverflowOrigin(scroller, placesChildren ? overflowOrigin : undefined, style);
 
   const renderImperative = props.renderImperative;
   const imperative = new Set(

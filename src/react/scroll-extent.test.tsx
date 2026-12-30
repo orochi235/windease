@@ -77,8 +77,8 @@ it.each(['a window resize', 'a stylesheet edit'])(
       view: { x: 0, y: 0, scale: 1 },
     };
     try {
-      const { result } = renderHook(() =>
-        useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }),
+      const { result } = renderHook(
+        () => useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }).css,
       );
       expect(result.current?.marginLeft).toBeUndefined();
       direction = 'rtl';
