@@ -2,6 +2,7 @@
  "area": "core.part2_4",
  "commit": "ab26165d878c31ce15897955a43dffe961758ea0",
  "files": [
+  "src/workspace-ceilings.ts",
   "src/workspace-sizes.ts",
   "src/workspace.ts"
  ],
@@ -197,6 +198,78 @@
    "at": "2026-12-29T23:35:20.192Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4166862,
+   "minutes": 2.5933833333333336,
+   "at": "2026-12-30T04:16:05.140Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.4311623,
+   "minutes": 3.528,
+   "at": "2026-12-30T04:19:57.451Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.39598710000000004,
+   "minutes": 3.16925,
+   "at": "2026-12-30T04:23:20.195Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.45488329999999993,
+   "minutes": 3.5676,
+   "at": "2026-12-30T04:27:07.185Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.45167179999999996,
+   "minutes": 3.540166666666667,
+   "at": "2026-12-30T04:31:07.077Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.3957268,
+   "minutes": 3.501316666666667,
+   "at": "2026-12-30T04:34:48.689Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2605,6 +2678,253 @@
    "fix": [
     "src/workspace.ts"
    ]
+  },
+  {
+   "id": "D86",
+   "claim": "The shared ceiling solver keeps the first feasible stacked supplier even when another one requires less resizing",
+   "where": "src/workspace-ceilings.ts:132 (fitCeilings)",
+   "severity": "medium",
+   "scenario": "Stack sidebars A and B in one column next to an upper flexible pane, with saved widths 50 and 90 and a required column width of 100. Let B also border a lower flexible pane whose opposite sidebar C is saved at 60, with a combined B+C budget of 150. The proportional pass tries B=100 and exceeds the lower budget. The ceiling solver first branches on A if it is first in the column, finds A=100, B=90, C=60, then exits at the full ceiling score. Choosing B=100 and C=50 instead also fits both rows and moves only 20px from the saved split instead of 50px. The solver's documented secondary objective never compares those solutions, and swapping the supplier order changes which sidebar grows.",
+   "size": "function",
+   "cause": "branch pruning compares only ceiling coverage",
+   "confidence": "sure",
+   "recurs": "D84",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     21,
+     22
+    ]
+   },
+   "fix": [
+    "src/workspace-ceilings.ts"
+   ]
+  },
+  {
+   "id": "D87",
+   "claim": "A ceiling just beyond the sidebars' caps can make layout enumerate every combination of stacked roots",
+   "where": "src/workspace-ceilings.ts:139 (fitCeilings)",
+   "severity": "medium",
+   "scenario": "Give a flexible pane N staggered columns of sidebars, with two stacked, saved roots per column. Each root is saved at its own 100px maximum. Set the pane's ceiling so it needs 100N+1px from those columns, with ample floor budget. Connect a second flexible pane through one of the saved roots so the multi-row fallback runs. Every column can supply only 100px, but its relaxed cap has no upper bound from the member caps. Until every column has a selected supplier, the remaining relaxed cap can supply the missing pixel. Neither supplier in any column improves on the baseline, so the synchronous search walks all 2^N combinations each time the workspace lays out or dispatches a drag.",
+   "size": "function",
+   "cause": "relaxed column caps have no upper bound from their members",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19,
+    22
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Connected rows can give all extra width to a zero-saved pane while a positive pane still has room",
+   "where": "src/workspace-ceilings.ts:49 (fitCeilings)",
+   "severity": "medium",
+   "scenario": "A left sidebar saved at 0px and a right sidebar saved at 100px flank a flexible pane that needs both sidebars to total 200px. Cap the right sidebar at 150px and let it also border another flexible pane with ample room so the connected-row fallback runs. The first tier grows the right sidebar to 150px. The next tier releases the left sidebar and solves again from the original 0/100 split. With a left sidebar ID sorting first, the equal-cost solution is 100/100. The documented priority calls for 50/150, as the single-row sizing path gives the positive sidebar its remaining 50px before growing the zero-saved one.",
+   "size": "function",
+   "cause": "later tiers discard earlier progress and price all growth equally",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Opening the locked sizing tier in ceiling fitting moves a locked sidebar farther than required",
+   "where": "src/workspace-ceilings.ts:44 (fitCeilings)",
+   "severity": "medium",
+   "scenario": "A tall resize-locked sidebar L is saved at 100px and serves three flexible rows. The first row needs L alone to reach 150px. The second and third each need 300px in total from L plus their own unlocked 100px sidebar, and each unlocked sidebar can reach 200px. The fallback must open the locked tier for the first row. It then draws L at 200px and leaves both unlocked sidebars at 100px, since this changes 100px of width overall. The documented lock priority calls for L at 150px and the unlocked sidebars at 150px each, since they can take the remaining 50px per row.",
+   "size": "function",
+   "cause": "distance objective gives locked and unlocked movement the same priority once the locked tier opens",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/workspace-ceilings.ts"
+   ]
+  },
+  {
+   "id": "D90",
+   "claim": "A seam omits other flexible panes that are resized by the same sidebar",
+   "where": "src/workspace.ts:747 (seamAffordance)",
+   "severity": "low",
+   "scenario": "Declare separate x seams from one tall fixed-width sidebar to the top and bottom flexible panes beside it. Drag the top handle 30px wider with both rows having room. Both flexible panes lose 30px of width, but the top affordance's public affects list contains only the sidebar and the top pane. A headless host using that list as documented to update the panes whose rectangles changed misses the bottom pane.",
+   "size": "function",
+   "cause": "affected panes are derived only from the declared pair",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Fixed margins skew the proportional split of saved sidebar widths",
+   "where": "src/workspace-sizes.ts:235 (shrink), src/workspace-sizes.ts:296 (raise)",
+   "severity": "medium",
+   "scenario": "Two sidebars on opposite sides of a flexible pane are each saved at 100px. One has a fixed 100px outer margin and the other has none. When the center's floor leaves 240px for the sidebars and margins, the code scales margin-box widths of 200px and 100px to 160px and 80px before subtracting the margin. The result is 60px and 80px, instead of budgeting the fixed margin and splitting the remaining 140px in proportion to the equal saved widths. Ceiling growth also uses margin-box widths as the proportions.",
+   "size": "function",
+   "cause": "fixed outside space is included in the proportional weight",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A seam drag overwrites saved widths in an independent row",
+   "where": "src/workspace.ts:710 (sharedSiblings)",
+   "severity": "medium",
+   "scenario": "One fixed CSS-width sidebar spans two rows and has no hints.size. Each row has its own flexible center and a separate saved-width sidebar on the opposite side. The bottom sidebar is saved at 200px and currently drawn at 100px to leave its center's floor. Drag the top row's opposite sidebar. The sibling walk goes through the fixed CSS sidebar into the bottom row and saves the bottom sidebar at 100px. The fixed sidebar cannot change in this drag or transmit a budget change, so the bottom row should retain its 200px preference and recover it when room returns.",
+   "size": "function",
+   "cause": "sibling reachability crosses an unsaved fixed-width root",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "A stacked sidebar's seam moves only half the drag distance while its wider neighbor holds the track",
+   "where": "src/workspace.ts:271 (resolveSeam)",
+   "severity": "medium",
+   "scenario": "Two left-aligned x sidebars stack at widths 100px and 200px beside a center whose left edge is at x=200. The narrow sidebar's seam is centered at x=150 in the gap. Drag it 20px right with ample room under all limits. Its width becomes 120px, but the wider sidebar still holds the center at x=200, so the next measured seam is at x=160 while the pointer is at x=170. The gap-mounted handle should track the drag across the narrower pane's available travel.",
+   "size": "design",
+   "cause": "unit drag delta drives an edge that contributes only half the handle position",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21
+    ]
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
+  },
+  {
+   "id": "D94",
+   "claim": "A working right-hand stacked seam reports a disabled resize range",
+   "where": "src/workspace.ts:739 (seamAffordance)",
+   "severity": "medium",
+   "scenario": "An x seam sizes a 100px right-hand sidebar stacked with a 200px sidebar against a 300px center whose floor is 300px. The shared width is 500px. The narrow sidebar can shrink to zero or grow to 200px without squeezing the center below its floor. The seam's dispatch range is therefore 300–500, but reportMax clamps valueMin, valueNow and valueMax all to 300. The built-in separator exposes aria-disabled even though pointer and keyboard resize still work.",
+   "size": "design",
+   "cause": "the reported range caps seam travel at the flexible pane's fixed width",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21
+    ]
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
+  },
+  {
+   "id": "D95",
+   "claim": "A zero-width sidebar in another row breaks an otherwise proportional split",
+   "where": "src/workspace-ceilings.ts:53 (fitCeilings)",
+   "severity": "medium",
+   "scenario": "A flexible center has two 50px saved sidebars with room to grow and needs 150px of combined sidebar width to reach its ceiling. One sidebar also borders a second flexible center with ample room, opposite a third sidebar saved at zero. That third sidebar borders a third flexible center whose ceiling requires it to widen. The proportional pass gives the original sidebars 75px each but cannot widen the zero-saved sidebar, so the connected component falls back to the solver. The fallback has only total distance from the saved sizes as its secondary objective. Its simplex can allocate the original row's entire 50px increase to one sidebar, ending at 100px and 50px, even though 75px each still works after widening the third sidebar.",
+   "fix": [
+    "src/workspace-sizes.ts"
+   ],
+   "size": "design",
+   "cause": "fallback replaces proportional sizing with an objective indifferent to the split",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "A fixed-width sidebar cannot be hidden by an overshoot at its floor",
+   "where": "src/workspace.ts:753 (seamAffordance)",
+   "severity": "medium",
+   "scenario": "Give a sidebar a 200px minimum and maximum, and put it next to a 600px flexible root with a 100px minimum. Declare the seam with overshoot hide. The sidebar is at its floor and the center has ample room, so the seam advertises the sidebar as its hide target and commit validation would accept it. But the seam marks both bounds reached because its interval is exactly 200px. The shared overshoot reducer interprets both flags as a shortage of room and drops every push, so this sidebar never arms even when dragged well past the threshold.",
+   "size": "function",
+   "cause": "coincident bounds conflate a fixed extent with a shortage of room",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3260,7 +3580,7 @@
   ]
  },
  "lines": 1373,
- "reviewAt": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
+ "reviewAt": "440760aa52af8dacfccf3ee46507ce96d8d12d85",
  "fixMoves": [
   {
    "run": 505,
@@ -3274,6 +3594,13 @@
    "after": 11,
    "from": "9a47d50c3ec423fa8a3c73255f01d0ed3e575cb5",
    "to": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+   "changed": true
+  },
+  {
+   "run": 579,
+   "after": 16,
+   "from": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
+   "to": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
    "changed": true
   }
  ],
@@ -3309,6 +3636,13 @@
    "from": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
    "to": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
    "kept": 1
+  },
+  {
+   "after": 16,
+   "from": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+   "to": "440760aa52af8dacfccf3ee46507ce96d8d12d85",
+   "kept": 1,
+   "gained": 1
   }
  ]
 }

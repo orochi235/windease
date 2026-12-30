@@ -1,11 +1,11 @@
 # core.part2_1: saturation
 
-Repeated blind reviews of the area `core.part2_1` (10 files, 1516 lines) at the frozen commit
+Repeated blind reviews of the area `core.part2_1` (8 files, 1516 lines) at the frozen commit
 `75d6a1fa72`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D133 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr ledger report core.part2_1` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.47, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.47. `skulkr ledger report core.part2_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -30,10 +30,16 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  13 | codex  |        5 |   4 |       29 |  14 |   7 |       41.9 |   12.9 |    21.9% | $0.52 |    $0.25 |     3.2 |
 |  14 | codex  |        4 |   3 |       32 |  16 |   8 |       46.9 |   14.9 |    23.6% | $0.53 |    $0.24 |     3.0 |
 |  15 | codex  |        2 |   0 |       32 |  15 |   8 |       45.1 |   13.1 |    21.4% | $0.52 |    $0.26 |     2.6 |
-|  16 | codex  |        5 |   3 |       35 |  16 |  10 |       47.0 |   12.0 |    21.1% | $0.61 |    $0.25 |     3.2 |
-|  17 | codex  |        6 |   4 |       39 |  20 |   9 |       59.9 |   20.9 |    24.9% | $0.50 |    $0.24 |     2.4 |
-|  18 | codex  |        3 |   0 |       39 |  19 |   8 |       60.3 |   21.3 |    22.9% | $0.51 |    $0.25 |     2.3 |
-|  19 | codex  |        5 |   1 |       40 |  19 |   8 |       61.4 |   21.4 |    21.6% | $0.58 |    $0.26 |     3.2 |
+|  16 | codex  |        5 |   3 |       34 |  15 |  10 |       44.5 |   10.5 |    20.0% | $0.61 |    $0.26 |     3.2 |
+|  17 | codex  |        6 |   4 |       38 |  19 |   9 |       56.9 |   18.9 |    23.9% | $0.50 |    $0.25 |     2.4 |
+|  18 | codex  |        3 |   0 |       38 |  18 |   8 |       57.1 |   19.1 |    21.9% | $0.51 |    $0.26 |     2.3 |
+|  19 | codex  |        5 |   1 |       39 |  19 |   7 |       63.4 |   24.4 |    22.3% | $0.58 |    $0.27 |     3.2 |
+|  20 | codex  |        2 |   2 |       41 |  21 |   7 |       70.9 |   29.9 |    24.2% | $0.60 |    $0.27 |     3.1 |
+|  21 | codex  |        2 |   1 |       42 |  21 |   8 |       68.3 |   26.3 |    23.5% | $0.69 |    $0.28 |     3.8 |
+|  22 | codex  |        2 |   2 |       44 |  23 |   8 |       75.6 |   31.6 |    25.3% | $0.59 |    $0.28 |     3.4 |
+|  23 | codex  |        3 |   1 |       45 |  24 |   7 |       84.4 |   39.4 |    26.0% | $0.73 |    $0.29 |     3.9 |
+|  24 | codex  |        3 |   1 |       46 |  24 |   8 |       80.5 |   34.5 |    25.4% | $0.60 |    $0.30 |     2.9 |
+|  25 | codex  |        4 |   1 |       47 |  22 |  11 |       68.1 |   21.1 |    22.0% | $0.58 |    $0.30 |     3.1 |
 
 ## Estimates
 
@@ -42,8 +48,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       15 |       30.4 |   15.4 |    29.9% |       – |
-| all sources | Chao2     |        57 |      137 |       19.0 |   69.6 |    20.8% |       – |
+| codex       | Chao2     |         6 |        8 |        8.9 |    0.9 |    14.0% |       – |
+| all sources | Chao2     |        63 |      183 |       25.0 |   95.5 |    22.0% |       – |
 
 ## Defects
 
@@ -187,7 +193,7 @@ Each source's column counts the occasions that found the defect.
 | D134 | Snapshotting a strategy config for a split preview breaks lookups in one option that are keyed by an object held in another option                         | src/same-config.ts:32 (snapshotConfig)                       |    14 |     4 | medium   |
 | D135 | Config comparison can treat selecting a different Map key as no change, so reconciliation ignores the update                                               | src/same-config.ts:98 (sameConfig)                           |    14 |     1 | low      |
 | D136 | Headless layout runs the layout strategy for a flow container, where it should not apply                                                                   | src/run-strategy.ts:97 (runStrategyForContainer)             |    14 |     3 | medium   |
-| D137 | Flattening a desktop config discards a live inner option when the new declaration names its outer counterpart                                              | src/reconcile.ts:368 (scopedConfigPatch)                     |    16 |     2 | medium   |
+| D137 | Flattening a desktop config discards a live inner option when the new declaration names its outer counterpart                                              | src/reconcile.ts:368 (scopedConfigPatch)                     |    16 |     4 | medium   |
 | D138 | First headless hand preview misses the incoming tab selection for a caller-supplied stack                                                                  | src/run-strategy.ts:58 (runStrategyForContainer)             |    16 |     1 | medium   |
 | D139 | Splitting siblings can move the target's replacement across a pinned predecessor                                                                           | src/pinning.ts:187 (placeReplacementInSlot)                  |    16 |     1 | medium   |
 | D140 | Config comparison overflows the stack when strategy options containing a cycle are rebuilt                                                                 | src/same-config.ts:68 (sameConfig)                           |    17 |     1 | low      |
@@ -195,3 +201,63 @@ Each source's column counts the occasions that found the defect.
 | D142 | The placement type documentation promises that dragging a split gutter clears fixed sizes, which it does not do                                            | src/node.ts:177 (MembershipCap)                              |    17 |     1 | low      |
 | D143 | Flattening a desktop wrapper's declared options can discard a changed grid resize declaration                                                              | src/reconcile.ts:364 (scopedConfigPatch)                     |    17 |     1 | medium   |
 | D144 | A custom sibling sort can commit a new pin and immediately displace it                                                                                     | src/reconcile.ts:490 (reconcileChildOrder)                   |    19 |     1 | low      |
+| D145 | Directional move planning ignores lock suspension                                                                                                          | src/move.ts:39 (resolveMove)                                 |     – |     0 | low      |
+| D146 | The documented directional move example fails when checked with strict null checks                                                                         | src/move.ts:17 (ResolveMoveInput)                            |     – |     0 | low      |
+| D147 | Keyboard move advertises an action when a pinned end pane blocks all movement                                                                              | src/move.ts:60 (resolveMove)                                 |     – |     0 | medium   |
+| D148 | A directional move can throw after resolving against a stale source parent                                                                                 | src/move.ts:37 (resolveMove)                                 |     – |     0 | medium   |
+| D149 | A directional move treats an empty-string parent ID as if the node had no parent                                                                           | src/move.ts:37 (resolveMove)                                 |     – |     0 | low      |
+| D150 | A directional move can carry a pane into a parent that its visible position never pointed to                                                               | src/move.ts:51 (resolveMove)                                 |     – |     0 | medium   |
+| D151 | Keyboard transfers leave the dragged pane's measured size out of the target's acceptance check                                                             | src/move.ts:86 (resolveMove), src/move.ts:114 (applyMove)    |     – |     0 | medium   |
+| D152 | Directional reorder gets stuck when the pane sits right after a pinned sibling                                                                             | src/move.ts:78 (resolveMove)                                 |     – |     0 | medium   |
+| D153 | Shift+Arrow keyboard move bypasses a controlled child order                                                                                                | src/move.ts:109 (applyMove)                                  |     – |     0 | medium   |
+| D154 | applyMove applies a previously resolved reorder without checking the node is still in that parent, so it can reorder the node inside a different container | src/move.ts:104 (applyMove)                                  |     – |     0 | medium   |
+| D155 | applyMove does not check the plan again, so a saved move plan throws if a lock changes between resolving and applying it                                   | src/move.ts:104 (applyMove)                                  |     – |     0 | medium   |
+| D156 | Applying a keyboard move plan later can move a different node that was registered under the same id                                                        | src/move.ts:123 (applyMove)                                  |     – |     0 | medium   |
+| D157 | While publication is throttled, repeated keyboard moves resolve against stale order and can undo each other                                                | src/move.ts:73 (resolveMove)                                 |     – |     0 | medium   |
+| D158 | A keyboard transfer into another parent reports a target slot held by a pinned child, where the pane cannot land                                           | src/move.ts:113 (resolveMove)                                |     – |     0 | medium   |
+| D159 | A saved keyboard move plan is applied at its stored index without checking that the order has not changed, so the pane takes a different pane's slot       | src/move.ts:75 (resolveMove), src/move.ts:130 (applyMove)    |     – |     0 | medium   |
+| D160 | Shift+Arrow keyboard move reorders siblings inside a container whose lock forbids accept or drag-out                                                       | src/move.ts:103 (resolveMove), src/move.ts:162 (applyMove)   |     – |     0 | medium   |
+| D161 | A deferred keyboard transfer still takes a slot after the target pane has been hidden                                                                      | src/move.ts:178 (applyMove)                                  |     – |     0 | medium   |
+| D162 | A dormant layout strategy can veto a keyboard transfer into a CSS-flow zone                                                                                | src/move.ts:125 (resolveMove), src/move.ts:195 (applyMove)   |     – |     0 | medium   |
+| D163 | A keyboard transfer plan reports the slot from before pruning when the move empties a nested group                                                         | src/move.ts:52 (transferSlot), src/move.ts:124 (resolveMove) |     – |     0 | low      |
+| D164 | Keyboard move resolution proposes cross-parent transfers that the controlled departure policy will then refuse                                             | src/move.ts:73 (resolveMove)                                 |     – |     0 | medium   |
+| D165 | A deferred keyboard reorder can move the pane in the opposite direction                                                                                    | src/move.ts:175 (applyMove)                                  |     – |     0 | medium   |
+| D166 | Keyboard moves can use a pane that was hidden after planning                                                                                               | src/move.ts:175 (applyMove), src/move.ts:203 (applyMove)     |     – |     0 | medium   |
+| D167 | Saved keyboard reorders ignore a changed sibling-reorder policy                                                                                            | src/move.ts:172 (applyMove)                                  |     – |     0 | medium   |
+| D168 | A deferred keyboard reorder still commits after the neighbouring destination pane has been hidden                                                          | src/move.ts:178 (applyMove)                                  |     – |     0 | medium   |
+| D169 | A deferred sibling move still skips past a pin that was released after planning                                                                            | src/move.ts:178 (applyMove)                                  |     – |     0 | medium   |
+| D170 | A saved move can still target a tab that the layout has withheld                                                                                           | src/move.ts:227 (applyMove)                                  |     – |     0 | medium   |
+| D171 | Transfer plans advertise the slot from before the source group prunes                                                                                      | src/move.ts:156 (resolveMove)                                |     – |     0 | low      |
+| D172 | A saved keyboard transfer still moves a pane out of a group that was hidden after planning                                                                 | src/move.ts:200 (applyMove)                                  |     – |     0 | medium   |
+| D173 | Directional move resolution can advertise a tab that its stack has already replaced                                                                        | src/move.ts:142 (resolveMove)                                |     – |     0 | medium   |
+| D174 | A sibling keyboard reorder skips the acceptance rules that a pointer reorder must pass                                                                     | src/move.ts:158 (resolveMove), src/move.ts:234 (applyMove)   |     – |     0 | medium   |
+| D175 | Keyboard reordering is blocked under an arrange lock that still allows pointer reordering                                                                  | src/move.ts:161 (resolveMove)                                |     – |     0 | medium   |
+| D176 | A keyboard transfer can still commit after a transaction listener has invalidated its plan                                                                 | src/move.ts:291 (applyMove)                                  |     – |     0 | medium   |
+| D177 | Directional moves skip the capacity limit of a destination's attached strategy when there is no duplicate registry                                         | src/move.ts:185 (resolveMove)                                |     – |     0 | medium   |
+| D178 | A keyboard transfer still commits after release listeners have invalidated its destination plan                                                            | src/move.ts:315 (applyMove)                                  |     – |     0 | medium   |
+| D179 | Without a DragProvider, the keyboard move acceptance check loses the pane's measured sizes                                                                 | src/move.ts:129 (admitsMove)                                 |     – |     0 | medium   |
+| D180 | resolveMove offers a move for a tab that applyMove already treats as hidden                                                                                | src/move.ts:154 (resolveMove)                                |     – |     0 | medium   |
+| D181 | Keyboard moves skip the admission rules of a known headless strategy                                                                                       | src/move.ts:123 (policyWorld)                                |     – |     0 | medium   |
+| D182 | A keyboard (Shift+Arrow) reorder still commits under the documented arrange lock that should forbid it                                                     | src/move.ts:203 (resolveMove)                                |     – |     0 | low      |
+| D183 | Keyboard drop policies lose measurements from headless layouts                                                                                             | src/move.ts:130 (policyWorld)                                |     – |     0 | medium   |
+| D184 | Applying a keyboard move can target a tab the supplied strategy has since withheld                                                                         | src/move.ts:114 (moveTargetIsShown)                          |     – |     0 | medium   |
+| D185 | Keyboard transfers can overwrite a different container's controlled order through a landing hook                                                           | src/move.ts:277 (applyMove)                                  |     – |     0 | medium   |
+| D186 | Keyboard transfers report the pin-routed slot as the requested index                                                                                       | src/move.ts:338 (applyMove)                                  |     – |     0 | low      |
+| D187 | Keyboard moves reject a destination opened by the active drag                                                                                              | src/move.ts:124 (moveTargetIsShown)                          |     – |     0 | medium   |
+| D188 | A keyboard transfer can leave the focused pane invisible in its new stack                                                                                  | src/move.ts:338 (applyMove)                                  |     – |     0 | medium   |
+| D189 | Keyboard move plans can advertise a different slot from the one their trial commits                                                                        | src/move.ts:101 (transferSlots)                              |     – |     0 | medium   |
+| D190 | Keyboard move admission ignores a store-backed controlled order                                                                                            | src/move.ts:235 (resolveMove)                                |     – |     0 | medium   |
+| D191 | Keyboard move admission drops the current drag context                                                                                                     | src/move.ts:123 (moveWorld)                                  |     – |     0 | medium   |
+| D192 | A delayed keyboard move can commit to a different parent at the same index                                                                                 | src/move.ts:294 (applyMove)                                  |     – |     0 | medium   |
+| D193 | Move resolution can advertise a reorder that its store-backed owner changes                                                                                | src/move.ts:219 (resolveMove)                                |     – |     0 | medium   |
+| D194 | An explicit active drag can open a target for the move check while navigation still skips it                                                               | src/move.ts:181 (resolveMove)                                |     – |     0 | medium   |
+| D195 | A keyboard reparent plan reports the requested parent with the redirected parent's slot                                                                    | src/move.ts:239 (resolveMove)                                |     – |     0 | medium   |
+| D196 | Moving a floated pane into tear-enabled tabs by keyboard skips docking                                                                                     | src/move.ts:276 (applyMove)                                  |     – |     0 | medium   |
+| D197 | A keyboard arrow can reorder a hidden sibling without moving the focused pane                                                                              | src/move.ts:106 (reorderSlot)                                |    20 |     1 | medium   |
+| D198 | Reconciling a changed cyclic inner config overflows the stack                                                                                              | src/reconcile.ts:466 (configPatch)                           |    20 |     3 | low      |
+| D199 | Keyboard moves reject panes that directional navigation can reach using current geometry                                                                   | src/move.ts:195 (resolveMove)                                |    21 |     2 | medium   |
+| D200 | Flattening a config can drop a newly declared desktop setting                                                                                              | src/reconcile.ts:389 (scopedConfigPatch)                     |    22 |     2 | medium   |
+| D201 | Placement docs promise a size reset for a split that flattens, which does not happen                                                                       | src/node.ts:179 (MembershipCap)                              |    22 |     1 | low      |
+| D202 | Reconciling a class instance used as the whole config strips its prototype                                                                                 | src/reconcile.ts:176 (reconcileContainerConfig)              |    23 |     2 | low      |
+| D203 | Making a retained inner declaration explicit can undo a live edit                                                                                          | src/reconcile.ts:369 (scopedConfigPatch)                     |    24 |     2 | medium   |
+| D204 | Applying a keyboard move plan drops the active drag that was supplied through geometry when the plan was resolved                                          | src/move.ts:302 (applyMove)                                  |    25 |     1 | medium   |

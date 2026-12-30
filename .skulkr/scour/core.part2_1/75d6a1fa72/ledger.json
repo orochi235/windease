@@ -2,16 +2,14 @@
  "area": "core.part2_1",
  "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "files": [
+  "src/move.ts",
   "src/node.ts",
   "src/paint-rank.ts",
   "src/pinning.ts",
   "src/pixel-ratio.ts",
   "src/policies.ts",
   "src/preview-outcome.ts",
-  "src/reconcile.ts",
-  "src/response-limit.ts",
-  "src/run-strategy.ts",
-  "src/same-config.ts"
+  "src/reconcile.ts"
  ],
  "occasions": [
   {
@@ -241,6 +239,78 @@
    "at": "2026-12-29T23:56:27.360Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5970972999999999,
+   "minutes": 3.0944499999999997,
+   "at": "2026-12-30T03:59:38.003Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.6874856,
+   "minutes": 3.8101166666666666,
+   "at": "2026-12-30T04:03:30.542Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5919111,
+   "minutes": 3.3790833333333334,
+   "at": "2026-12-30T04:06:58.889Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.725627,
+   "minutes": 3.9497166666666668,
+   "at": "2026-12-30T04:11:00.943Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5955975,
+   "minutes": 2.8872,
+   "at": "2026-12-30T04:13:59.359Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5784364,
+   "minutes": 3.1487166666666666,
+   "at": "2026-12-30T04:17:15.349Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2430,7 +2500,11 @@
    },
    "fix": [
     "src/run-strategy.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D505"
+   }
   },
   {
    "id": "D85",
@@ -2537,7 +2611,11 @@
    },
    "fix": [
     "src/run-strategy.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D506"
+   }
   },
   {
    "id": "D89",
@@ -2759,6 +2837,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D507"
    }
   },
   {
@@ -3410,6 +3492,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D508"
    }
   },
   {
@@ -3449,6 +3535,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D509"
    }
   },
   {
@@ -3490,6 +3580,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D510"
    }
   },
   {
@@ -3533,6 +3627,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D511"
    }
   },
   {
@@ -3581,6 +3679,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D512"
    }
   },
   {
@@ -3623,6 +3725,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D513"
    }
   },
   {
@@ -3663,6 +3769,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D514"
    }
   },
   {
@@ -3702,6 +3812,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D515"
    }
   },
   {
@@ -3748,6 +3862,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D516"
    }
   },
   {
@@ -3788,6 +3906,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D517"
    }
   },
   {
@@ -3835,7 +3957,11 @@
      }
     }
    },
-   "firstOccasion": 13
+   "firstOccasion": 13,
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D518"
+   }
   },
   {
    "id": "D129",
@@ -3875,7 +4001,11 @@
      }
     }
    },
-   "firstOccasion": 13
+   "firstOccasion": 13,
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D519"
+   }
   },
   {
    "id": "D130",
@@ -3921,6 +4051,10 @@
      15,
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D520"
    }
   },
   {
@@ -4006,7 +4140,11 @@
    },
    "fix": [
     "src/same-config.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D521"
+   }
   },
   {
    "id": "D135",
@@ -4025,6 +4163,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D522"
    }
   },
   {
@@ -4051,7 +4193,11 @@
    },
    "fix": [
     "src/run-strategy.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D523"
+   }
   },
   {
    "id": "D137",
@@ -4066,12 +4212,16 @@
    "firstOccasion": 16,
    "sightings": [
     16,
-    19
+    19,
+    23,
+    24
    ],
    "sources": {
     "codex": [
      16,
-     19
+     19,
+     23,
+     24
     ]
    },
    "fix": [
@@ -4095,6 +4245,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D524"
    }
   },
   {
@@ -4136,6 +4290,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D525"
    }
   },
   {
@@ -4158,6 +4316,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D526"
    }
   },
   {
@@ -4224,6 +4386,1963 @@
    "sources": {
     "codex": [
      19
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "Directional move planning ignores lock suspension",
+   "where": "src/move.ts:39 (resolveMove)",
+   "severity": "low",
+   "scenario": "A host wraps directional planning and application in the public withLocksSuspended helper to arrange a workspace containing a move-locked pane. resolveMove returns null based on the stored lock bits even though applyMove's store operations permit the move in the same scope. The resolver should consult the same effective locks as the mutation.",
+   "size": "function",
+   "cause": "raw lock reads in place of effective permission checks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D130",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D3",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D4",
+      "sightings": [
+       1,
+       2
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "The documented directional move example fails when checked with strict null checks",
+   "where": "src/move.ts:17 (ResolveMoveInput)",
+   "severity": "low",
+   "scenario": "Copy the README or Moving guide example passing store.focusedId directly to resolveMove. The getter is NodeId | null, while the input requires NodeId, so the example fails to compile. The example should narrow focus before planning.",
+   "fix": [
+    "README.md",
+    "src/guide/06-04-moving.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "nullable focus getter passed to a required node input",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D131",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D4",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D5",
+      "sightings": [
+       1,
+       2,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "Keyboard move advertises an action when a pinned end pane blocks all movement",
+   "where": "src/move.ts:60 (resolveMove)",
+   "severity": "medium",
+   "scenario": "In a two-pane row [A, B], pin B at index 1 and press Shift+Right on A. Navigation resolves B, and resolveMove returns a reorder plan at 1. The store preserves B's pin and puts A back at 0, while the focus binding consumes the key. A host using the documented plan-to-enable pattern also enables a move that cannot change the order.",
+   "size": "function",
+   "cause": "requested sibling index treated as a reachable destination",
+   "confidence": "sure",
+   "fix": [
+    "src/move.ts"
+   ],
+   "late": [
+    4
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D132",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D8",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D10",
+      "sightings": [
+       1,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "A directional move can throw after resolving against a stale source parent",
+   "where": "src/move.ts:37 (resolveMove)",
+   "severity": "medium",
+   "scenario": "In a store with notifyMs throttling, move a focused pane from P into Q, which allows incoming moves but has dragOut locked. Before publication, Shift+Right toward a pane in a third container resolves using P's permissions. Applying the fresh plan calls moveNode, which sees the pane in Q and throws. The locked move should produce no plan.",
+   "size": "function",
+   "cause": "plan validation mixes published membership with truth-based permissions",
+   "confidence": "sure",
+   "fix": [
+    "src/move.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D133",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D11",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D14",
+      "sightings": [
+       2,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "A directional move treats an empty-string parent ID as if the node had no parent",
+   "where": "src/move.ts:37 (resolveMove)",
+   "severity": "low",
+   "scenario": "A host uses asNodeId('') for its default root and registers focusable children under it → navigation can find a sibling, but resolveMove rejects every move from or into that parent. An existing parent with that ID should behave like any other.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "line",
+   "cause": "truthiness checks on parent IDs",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D134",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D12",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D16",
+      "sightings": [
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A directional move can carry a pane into a parent that its visible position never pointed to",
+   "where": "src/move.ts:51 (resolveMove)",
+   "severity": "medium",
+   "scenario": "With `new Store({ throttle: { notifyMs: 1000 } })`, display siblings `a` and `b` with `b` to the right of `a`. Move `b` imperatively to a different container below the row. Before the next publish, press Shift+Right on `a`. Navigation chooses the still-displayed rectangle for `b` in the row, but the plan uses `b`'s new truth parent and reparents `a` into the container below. The gesture should defer while the destination's displayed parent and live parent disagree.",
+   "size": "function",
+   "cause": "published navigation target combined with its unpublished membership",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D135",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D17",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D24",
+      "sightings": [
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "Keyboard transfers leave the dragged pane's measured size out of the target's acceptance check",
+   "where": "src/move.ts:86 (resolveMove), src/move.ts:114 (applyMove)",
+   "severity": "medium",
+   "scenario": "Register a drop policy that accepts a content-sized pane only if its measured width fits the destination. The pointer path supplies the source pane's measured width through naturalSizeOf. The keyboard path runs the same policy with natural missing, so Shift+Arrow can refuse the pane that a pointer drop accepts, or admit it if missing measurements are treated as a fallback.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx",
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "keyboard acceptance never supplies the measurement reader",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D136",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D18",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D25",
+      "sightings": [
+       6,
+       7
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "Directional reorder gets stuck when the pane sits right after a pinned sibling",
+   "where": "src/move.ts:78 (resolveMove)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip ordered A, pinned P, B, Shift+Right from A routes it past P, producing B, P, A. Shift+Left from A then targets P, but the same forward-first pin routing puts A straight back into its current slot. A free slot exists on the left and moving there would preserve P's index, yet the keyboard gesture cannot reverse the move.",
+   "size": "function",
+   "cause": "pin routing always searches forward from the target slot",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D137",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D19",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D26",
+      "sightings": [
+       6
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "Shift+Arrow keyboard move bypasses a controlled child order",
+   "where": "src/move.ts:109 (applyMove)",
+   "severity": "medium",
+   "scenario": "Render a container with onChildOrderChange and a focused pane beside another pane. Shift+Arrow writes the new order directly through reorderInParent and never calls the owner. A pointer reorder hands the proposed order to the owner and leaves the store alone. Cross-parent Shift+Arrow also commits directly when either parent is controlled.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx",
+    "src/dnd/controlledOrder.ts",
+    "src/move.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "design",
+   "cause": "keyboard commit bypasses the controlled-order gesture path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D138",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D22",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D31",
+      "sightings": [
+       7,
+       8
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "applyMove applies a previously resolved reorder without checking the node is still in that parent, so it can reorder the node inside a different container",
+   "where": "src/move.ts:104 (applyMove)",
+   "severity": "medium",
+   "scenario": "A host resolves a reorder to preview it, then another action moves the pane to another container while the preview is open → applying the saved plan reorders that pane at the old destination index in its new container. The plan's parentId should constrain where the operation applies, as fromParentId already does for transfers.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "line",
+   "cause": "reorder ignores the plan's parent",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D139",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D23",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D34",
+      "sightings": [
+       8
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D155",
+   "claim": "applyMove does not check the plan again, so a saved move plan throws if a lock changes between resolving and applying it",
+   "where": "src/move.ts:104 (applyMove)",
+   "severity": "medium",
+   "scenario": "A host previews a transfer, then the destination becomes accept-locked before confirmation → applyMove rechecks the destination strategy and config but proceeds to moveNode, which throws LockedError instead of refusing the now-blocked transfer. A saved sibling reorder similarly throws if its parent gains an arrange lock.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "function",
+   "cause": "apply rechecks only configurable acceptance and source membership",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D140",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D24",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D35",
+      "sightings": [
+       8
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "Applying a keyboard move plan later can move a different node that was registered under the same id",
+   "where": "src/move.ts:123 (applyMove)",
+   "severity": "medium",
+   "scenario": "A host resolves a move to show a destination before committing it. The source panel unmounts and another panel registers with the same explicit ID in the same parent before confirmation. Applying the saved plan moves that replacement because it only rechecks the ID and parent. An analogous replacement of the destination can receive an old transfer. The plan should verify that it still refers to the node instances that were resolved.",
+   "size": "design",
+   "cause": "delayed plans identify node instances only by reusable IDs",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D141",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D28",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D39",
+      "sightings": [
+       9,
+       14,
+       20,
+       21,
+       23,
+       29
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "While publication is throttled, repeated keyboard moves resolve against stale order and can undo each other",
+   "where": "src/move.ts:73 (resolveMove)",
+   "severity": "medium",
+   "scenario": "A throttled horizontal strip publishes [a, b, c]. Moving a right commits [b, a, c] in truth. Before the next publication, a second right key uses the old geometry and still picks b. Both nodes have the same parent as before, so the guard passes, b's truth index is now 0, and the right key moves a left again. Resolution should wait for the published order to catch up or use geometry matching the order it uses to calculate the move.",
+   "size": "function",
+   "cause": "published navigation reconciled against an unchecked truth order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D142",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D30",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D41",
+      "sightings": [
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "A keyboard transfer into another parent reports a target slot held by a pinned child, where the pane cannot land",
+   "where": "src/move.ts:113 (resolveMove)",
+   "severity": "medium",
+   "scenario": "The focused pane is in a left zone and navigation to the right selects the right zone's first pane, which is pinned at index 0 → resolution reports a landing at 0, but applying the plan inserts at index 1. A host using the documented split between resolution and application previews the wrong slot.",
+   "size": "function",
+   "cause": "requested index exposed as the resolved destination",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D143",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D31",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D42",
+      "sightings": [
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "A saved keyboard move plan is applied at its stored index without checking that the order has not changed, so the pane takes a different pane's slot",
+   "where": "src/move.ts:75 (resolveMove), src/move.ts:130 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a rightward move of A toward B in order [A, B, C], then let the host reorder to [A, C, B] while showing the proposed destination → applyMove moves A into C's newly occupied slot at index 1. It should follow the resolved target or refuse a stale plan before moving.",
+   "size": "design",
+   "cause": "move plan retains an index without the target identity or order revision",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D144",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D32",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D43",
+      "sightings": [
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "Shift+Arrow keyboard move reorders siblings inside a container whose lock forbids accept or drag-out",
+   "where": "src/move.ts:103 (resolveMove), src/move.ts:162 (applyMove)",
+   "severity": "medium",
+   "scenario": "Focus the first of two visible siblings and set their parent's lock to `{ dragOut: true }` or `{ accept: true }`. Shift-right still swaps them because the reorder branches check move and arrange only. The keyboard-move changelog promises silent refusal for either container lock, and the pointer path checks both even on a same-parent drop.",
+   "size": "function",
+   "cause": "reorder branches omit container permission checks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D145",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D33",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D44",
+      "sightings": [
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "A deferred keyboard transfer still takes a slot after the target pane has been hidden",
+   "where": "src/move.ts:178 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a Shift-right transfer onto pane C in another container and let the host show its destination before applying the plan. Hide C while the preview is up. Hiding leaves C at the same childOrder index, so applyMove still transfers into the old slot although C is no longer a visible navigation target. The saved move should become inert when the previewed destination disappears.",
+   "size": "function",
+   "cause": "saved destination validation checks order and pins only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D146",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D34",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D45",
+      "sightings": [
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D162",
+   "claim": "A dormant layout strategy can veto a keyboard transfer into a CSS-flow zone",
+   "where": "src/move.ts:125 (resolveMove), src/move.ts:195 (applyMove)",
+   "severity": "medium",
+   "scenario": "Switch a strip with `maxItems: 1` to `hints.render: 'flow'` while retaining its registered strategy and one child. CSS can lay out another pane, and the flow zone still has measured arrow geometry. Shift-arrow into that zone is refused because the acceptance check still calls the strip's capacity hook. Flow is documented to run no strategy.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "strategy lookup for acceptance ignores flow rendering mode",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D147",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D35",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D47",
+      "sightings": [
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "A keyboard transfer plan reports the slot from before pruning when the move empties a nested group",
+   "where": "src/move.ts:52 (transferSlot), src/move.ts:124 (resolveMove)",
+   "severity": "low",
+   "scenario": "A root has children `[G, C]`. G has autoPrune enabled and its only child A is focused. Shift-right targets C, so the transfer plan reports `at: 1`. Applying it inserts A ahead of C and removes the now-empty G, leaving `[A, C]` with A at index 0. A host using the public plan for a destination preview needs the settled slot, in addition to the insertion index used for the commit.",
+   "size": "design",
+   "cause": "insertion index is exposed as the landing index before departure settles",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D148",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D36",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D48",
+      "sightings": [
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "Keyboard move resolution proposes cross-parent transfers that the controlled departure policy will then refuse",
+   "where": "src/move.ts:73 (resolveMove)",
+   "severity": "medium",
+   "scenario": "A tab is the last child of an auto-pruning group. Its grandparent has controlled child order, and the arrow targets a pane in a separate container. Resolve with orderControlFor as FocusProvider does. The plan is returned and FocusProvider consumes the key, but applyMove's controlsDeparture guard refuses the transfer because it would remove the group from the controlled grandparent. Resolution should refuse the same move before previewing it or consuming the key.",
+   "size": "function",
+   "cause": "departure control checked only on commit",
+   "confidence": "sure",
+   "fix": [
+    "src/move.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D149",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D37",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D49",
+      "sightings": [
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "A deferred keyboard reorder can move the pane in the opposite direction",
+   "where": "src/move.ts:175 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve Right for A in [A,B,C], previewing B's slot at index 1. Before applying, a host order update produces [C,B,A]. B still occupies index 1, so applying the saved plan moves A left to produce [C,A,B]. The plan should expire when the source has moved to the other side of its destination.",
+   "size": "design",
+   "cause": "stale source position",
+   "confidence": "sure",
+   "recurs": "D43",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D150",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D38",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D51",
+      "sightings": [
+       13,
+       14,
+       17,
+       18,
+       19
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "Keyboard moves can use a pane that was hidden after planning",
+   "where": "src/move.ts:175 (applyMove), src/move.ts:203 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a move of A toward visible sibling B, hide B while keeping it in childOrder, then apply the previewed plan. The sibling path still reorders against B. In either branch, hiding A before apply also leaves all the source checks satisfied. A saved keyboard move should expire when its moving pane or its navigation target is now hidden.",
+   "size": "function",
+   "cause": "membership checks omit live visibility",
+   "confidence": "sure",
+   "recurs": "D45",
+   "fix": [
+    "src/move.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D151",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D39",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D52",
+      "sightings": [
+       13,
+       14,
+       15,
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "Saved keyboard reorders ignore a changed sibling-reorder policy",
+   "where": "src/move.ts:172 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a keyboard reorder in a flow container that uses preserveStoreOrder, then switch its host to a sort that owns sibling order before applying. Pass the same live allowsSiblingReorder resolver as at resolution. applyMove ignores it and mutates or proposes an order that a fresh resolution would refuse.",
+   "size": "line",
+   "cause": "apply omits allowsSiblingReorder",
+   "confidence": "sure",
+   "recurs": "D35",
+   "fix": [
+    "src/move.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D152",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D40",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D53",
+      "sightings": [
+       13,
+       14,
+       15,
+       16,
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A deferred keyboard reorder still commits after the neighbouring destination pane has been hidden",
+   "where": "src/move.ts:178 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve Right for A toward visible B in [A, B, C], hide B, then apply → B remains at slot 1, so A moves into the saved slot even though the destination no longer appears in keyboard navigation. Cross-parent plans already reject a directly hidden destination.",
+   "size": "function",
+   "cause": "reorder validates occupant identity and pinning only",
+   "confidence": "sure",
+   "fix": [
+    "src/move.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D153",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D41",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D54",
+      "sightings": [
+       14,
+       15,
+       16,
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "A deferred sibling move still skips past a pin that was released after planning",
+   "where": "src/move.ts:178 (applyMove)",
+   "severity": "medium",
+   "scenario": "In [A, B, C], pin B at slot 1 and resolve Right from A → the plan skips B and records C at slot 2. Unpin B and apply the plan → A moves all the way to slot 2 even though a fresh plan would use slot 1. The README promises that a pin change affecting the planned insertion index invalidates the plan.",
+   "size": "design",
+   "cause": "sibling plans discard the original navigation target used for pin routing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D154",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D42",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D56",
+      "sightings": [
+       14,
+       16,
+       17
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "A saved move can still target a tab that the layout has withheld",
+   "where": "src/move.ts:227 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a transfer toward the active tab in another stack, then select a different tab without changing child order before applying the plan. The old tab remains lifecycle-visible and passes `isFocusable`, so the move still commits against that tab's slot. The plan should be refused when its destination is no longer shown.",
+   "size": "function",
+   "cause": "destination revalidation checks lifecycle visibility alone",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D155",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D48",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D66",
+      "sightings": [
+       18,
+       19
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "Transfer plans advertise the slot from before the source group prunes",
+   "where": "src/move.ts:156 (resolveMove)",
+   "severity": "low",
+   "scenario": "An outer row holds an auto-pruning group followed by a focusable pane. Resolve a move from the group's only child toward that pane. The plan advertises index 1, but applying it empties and removes the group, leaving the moved child at index 0. The advertised destination should account for the same departure cleanup as the committed order.",
+   "size": "function",
+   "cause": "slot projection stops before structural departure cleanup",
+   "confidence": "sure",
+   "recurs": "D48",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D156",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D49",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D67",
+      "sightings": [
+       18
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "A saved keyboard transfer still moves a pane out of a group that was hidden after planning",
+   "where": "src/move.ts:200 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a cross-container move for a visible panel nested in a group. Hide the group before applying the plan. Hiding the group leaves the panel's own lifecycle visible, so applyMove still transfers it into the open destination even though the source can no longer be reached. The saved move should become inert as it does when the panel itself hides.",
+   "size": "function",
+   "cause": "source visibility check omits ancestors",
+   "confidence": "sure",
+   "recurs": "D52",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D157",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D51",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D70",
+      "sightings": [
+       19
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "Directional move resolution can advertise a tab that its stack has already replaced",
+   "where": "src/move.ts:142 (resolveMove)",
+   "severity": "medium",
+   "scenario": "A headless keyboard host supplies the last layout's geometry. The target stack switches from tab C to D just before a directional move toward C. C still has a measured rect in that geometry and is lifecycle-visible. With unchanged membership and order the resolver returns a plan, while `applyMove` checks the live stack selection and refuses the move. Resolution should reject the unavailable target before the host displays or acts on the plan.",
+   "size": "function",
+   "cause": "resolution and application use different strategy visibility checks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D158",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D53",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D75",
+      "sightings": [
+       20,
+       23
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "A sibling keyboard reorder skips the acceptance rules that a pointer reorder must pass",
+   "where": "src/move.ts:158 (resolveMove), src/move.ts:234 (applyMove)",
+   "severity": "medium",
+   "scenario": "Give a strip accepts: false, or register a drop policy that refuses a proposed ordering. Dragging one pane onto its sibling in the same strip is refused by checkAccept. With the same pane focused, Shift plus the arrow toward its sibling returns a reorder plan and applies it. The keyboard path should honor the same destination rule for this rearrangement.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "sibling branch skips destination acceptance",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D159",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D56",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D78",
+      "sightings": [
+       21
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "Keyboard reordering is blocked under an arrange lock that still allows pointer reordering",
+   "where": "src/move.ts:161 (resolveMove)",
+   "severity": "medium",
+   "scenario": "Leave move unlocked on the children and set only arrange on their parent. A pointer drag can reorder through moveNode's force-enabled same-parent branch, but the equivalent directional keyboard move resolves to null and applyMove also refuses it. The documented arrange contract leaves drag reordering available.",
+   "size": "function",
+   "cause": "keyboard reorder uses the arrangement setter's permission",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D160",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D58",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D80",
+      "sightings": [
+       22
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "A keyboard transfer can still commit after a transaction listener has invalidated its plan",
+   "where": "src/move.ts:291 (applyMove)",
+   "severity": "medium",
+   "scenario": "A Shift+Arrow plan targets the slot before the first pane in another container. A synchronous transaction.begin listener changes that container's order or switches accepts to false. The keyboard path already validated the old anchor and policy and passes the old index to moveNode, which commits into the changed layout. The pointer commit passes an admission guard evaluated after transaction.begin.",
+   "size": "function",
+   "cause": "validation happens before the last synchronous mutation boundary",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D161",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D59",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D81",
+      "sightings": [
+       22
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "Directional moves skip the capacity limit of a destination's attached strategy when there is no duplicate registry",
+   "where": "src/move.ts:185 (resolveMove)",
+   "severity": "medium",
+   "scenario": "Attach ContainerHosts for two strips and give the destination strip maxItems: 1 with one pane already inside. Call resolveMove and applyMove with the store and geometry, omitting the optional strategies argument. Navigation can already look up strategies from attached hosts, but both move phases pass an undefined strategy resolver to the acceptance check. The move lands and overfills the strip even though its canAccept would refuse.",
+   "size": "function",
+   "cause": "move acceptance omits the host registry fallback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D162",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D60",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D82",
+      "sightings": [
+       22
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "A keyboard transfer still commits after release listeners have invalidated its destination plan",
+   "where": "src/move.ts:315 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a keyboard transfer into a visible container with accepts.max set to 3 and two visible children. A node.transitioned listener responding to the source entering releasing shows a third, previously hidden, child. The transfer still inserts a fourth visible child. The last ADMIT_MOVE call ran before releasing and moveOne's post-release checks omit destination policy and the planned slot.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/transit.ts",
+    "src/move.test.ts"
+   ],
+   "size": "function",
+   "cause": "Keyboard admission runs before the release notification",
+   "confidence": "sure",
+   "recurs": "D81",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D163",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D62",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D84",
+      "sightings": [
+       24,
+       25,
+       26,
+       27,
+       28
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "Without a DragProvider, the keyboard move acceptance check loses the pane's measured sizes",
+   "where": "src/move.ts:129 (admitsMove)",
+   "severity": "medium",
+   "scenario": "Render a content-sized pane with Container and enable keyboard navigation without a DragProvider. A destination strategy's canAccept uses natural width to decide whether the pane fits. The first-party ContainerHost has measured the pane, but FocusProvider supplies naturalSizeOf only when a drag controller exists. The keyboard path finds the strategy through focusHost and passes no measurements, so the same pane can be accepted with a smaller preferred width or refused as unmeasured.",
+   "size": "line",
+   "cause": "host fallback resolves the strategy but omits the host's measurement",
+   "confidence": "sure",
+   "recurs": "D25",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D164",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D64",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D87",
+      "sightings": [
+       25
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "resolveMove offers a move for a tab that applyMove already treats as hidden",
+   "where": "src/move.ts:154 (resolveMove)",
+   "severity": "medium",
+   "scenario": "Under notifyMs throttling, focus a tab in one stack and change the stack's active tab in truth while the old tab is still published and has geometry. A visible pane in a neighboring root is to its right. The old tab is still lifecycle-visible and its membership and order match, so resolveMove can offer the transfer. applyMove immediately refuses it through sourceIsVisibleIn, even without another intervening change. The same live source visibility check should gate the offered plan.",
+   "fix": [
+    "src/move.test.ts"
+   ],
+   "size": "line",
+   "cause": "live shownness checked for the target only during resolution",
+   "confidence": "sure",
+   "recurs": "D75",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D165",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D67",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D90",
+      "sightings": [
+       28
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "Keyboard moves skip the admission rules of a known headless strategy",
+   "where": "src/move.ts:123 (policyWorld)",
+   "severity": "medium",
+   "scenario": "A canvas host lays out a destination with runStrategyForContainer and a capacity-limited grid or custom strategy, then uses the README's resolveMove and applyMove example without supplying a registry. Navigation knows the headless strategy, but the acceptance lookup only checks an explicit map or an attached ContainerHost. A move into a full destination can commit even though the strategy would reject it.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "focus and keyboard admission resolve strategies from different sources",
+   "confidence": "sure",
+   "recurs": "D82",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D166",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D71",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D94",
+      "sightings": [
+       29,
+       30,
+       31,
+       32,
+       33
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "A keyboard (Shift+Arrow) reorder still commits under the documented arrange lock that should forbid it",
+   "where": "src/move.ts:203 (resolveMove)",
+   "severity": "low",
+   "scenario": "In a strip with visible siblings A and B, set only lock.arrange on the parent and invoke the README's resolveMove/applyMove example with A focused and B to its right → the example returns and applies a sibling reorder, while the README promises an inert key and a null result. The store's documented gesture rule and the saved-reorder test allow the move, so the keyboard documentation should describe that rule.",
+   "fix": [
+    "README.md",
+    "src/guide/06-04-moving.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "README describes a superseded keyboard lock rule",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D167",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D75",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D99",
+      "sightings": [
+       30,
+       31
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "Keyboard drop policies lose measurements from headless layouts",
+   "where": "src/move.ts:130 (policyWorld)",
+   "severity": "medium",
+   "scenario": "A headless host uses runStrategyForContainer to draw content-sized panes with a natural measurement map. A destination strategy's canAccept checks the prospective panes' measured widths. ResolveMove and applyMove find the headless strategy, but its policy receives items without those measurements unless the caller supplies the same measurements again through naturalSizeOf. The policy can admit an oversized pane that it would reject with an attached ContainerHost drawing the same layout. Both incumbent and incoming measurements are affected, since itemsIn replaces the layout context's natural lookup with this lookup.",
+   "size": "function",
+   "cause": "measurement fallback only looks at attached hosts",
+   "confidence": "sure",
+   "recurs": "D87",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D168",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D80",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D104",
+      "sightings": [
+       34,
+       35,
+       36,
+       37
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "Applying a keyboard move can target a tab the supplied strategy has since withheld",
+   "where": "src/move.ts:114 (moveTargetIsShown)",
+   "severity": "medium",
+   "scenario": "Pass a registry for an unhosted custom stack with shownChildren to resolveMove, and obtain a keyboard transfer plan toward its selected tab. Change the custom stack's selection without changing childOrder, then apply the plan with the same registry. The old tab remains lifecycle-visible and at the saved index. The visibility recheck cannot find the supplied strategy, so it accepts that tab and moves the pane even though a fresh resolution would exclude the old tab.",
+   "fix": [
+    "src/move.ts",
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "visibility recheck drops the supplied registry",
+   "confidence": "sure",
+   "recurs": "D66",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D169",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D81",
+     "sightings": [],
+     "from": {
+      "area": "core.node-machines",
+      "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+      "id": "D105",
+      "sightings": [
+       34
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "Keyboard transfers can overwrite a different container's controlled order through a landing hook",
+   "where": "src/move.ts:277 (applyMove)",
+   "severity": "medium",
+   "scenario": "Register an order control for an overview container. A custom destination strategy's `land` hook updates that overview with `store.setChildOrder` when a pane arrives. Move the pane with Shift+Arrow between two uncontrolled containers. Keyboard commit supplies only a per-ID control lookup to `applyDrop`, so the hook's rewrite of the overview commits without its owner's callback. Pointer commit supplies the registered controls, detects the changed overview order, and rolls the drop back.",
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts",
+    "src/react/focus/FocusProvider.tsx",
+    "src/move.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "keyboard commit omits the controlled-order registry",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D170",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D86",
+     "sightings": [
+      1,
+      3,
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "Keyboard transfers report the pin-routed slot as the requested index",
+   "where": "src/move.ts:338 (applyMove)",
+   "severity": "low",
+   "scenario": "Use a controlled destination ordered [P, Q], with P pinned at 0, and arrow into P from another container. The planned landing is 1 and the navigation anchor is 0. The callback receives insertIndex 1, even though ChildOrderChange defines this as the requested index before pin routing and the corresponding pointer insert reports 0. The settled order already conveys the routed position.",
+   "size": "function",
+   "cause": "routed index passed to the controlled commit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D171",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D87",
+     "sightings": [
+      2,
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "Keyboard moves reject a destination opened by the active drag",
+   "where": "src/move.ts:124 (moveTargetIsShown)",
+   "severity": "medium",
+   "scenario": "Use the editor, empty focusable tray and search row from src/focus/navigable.test.ts with a tray that expands from 0px to 80px during a drag. Arrow Right from the editor resolves to the open tray. Shift+Right resolves to the same tray internally, then returns null because its live visibility check omits the drag and judges the tray at 0px. The same omission affects the source check and saved-plan validation.",
+   "size": "function",
+   "cause": "live visibility checks use the resting layout",
+   "confidence": "sure",
+   "fix": [
+    "src/move.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D172",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D90",
+     "sightings": [
+      2,
+      4,
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "A keyboard transfer can leave the focused pane invisible in its new stack",
+   "where": "src/move.ts:338 (applyMove)",
+   "severity": "medium",
+   "scenario": "Focus a pane next to a stack whose config explicitly selects tab B with activeId and leaves show unset. Shift+Arrow toward B moves the focused pane into the stack, but B stays selected and the incoming pane becomes unplaced. The store still points focus at the moved pane, so the keyboard user loses its visible focus target instead of having focus ride along as documented.",
+   "size": "function",
+   "cause": "transfer does not validate or preserve post-move focus visibility",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D173",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D91",
+     "sightings": [
+      2,
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "Keyboard move plans can advertise a different slot from the one their trial commits",
+   "where": "src/move.ts:101 (transferSlots)",
+   "severity": "medium",
+   "scenario": "A destination row has children A and B. Its mounted strategy uses the supported land hook's store argument to move arrivals to the end, for example to keep new panes after existing panes. A keyboard move directed at A proposes slot 0; the acceptance trial actually sees the arrival at slot 2 and admits it. resolveMove throws the trial's resulting order away and advertises slot 0, and applyMove's slot check still passes before the hook puts the pane at slot 2.",
+   "fix": [
+    "src/move.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "predicted index ignores the admitted trial's order",
+   "confidence": "sure",
+   "recurs": "D36",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D174",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D93",
+     "sightings": [
+      3,
+      6,
+      7
+     ]
+    }
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "Keyboard move admission ignores a store-backed controlled order",
+   "where": "src/move.ts:235 (resolveMove)",
+   "severity": "medium",
+   "scenario": "Move a pane by keyboard toward the pinned last child in another container. Pin routing proposes appending the pane, and the destination's accept policy requires the arrival to be last. A storeOrderCommit for that destination puts new arrivals first with setChildOrder after moving them into the container. resolveMove and applyMove both check the append, and the callback then commits the arrival at the front without that order passing the same policy.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "function",
+   "cause": "admission checks the proposed order rather than the store-backed controlled result",
+   "confidence": "sure",
+   "recurs": "D37",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D175",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D96",
+     "sightings": [
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "Keyboard move admission drops the current drag context",
+   "where": "src/move.ts:123 (moveWorld)",
+   "severity": "medium",
+   "scenario": "Mount a destination with an empty tray and a collapse policy that opens the tray for the current drag. Supply the live drag to the keyboard move and give the destination a canAccept that checks the tray's collapse extent. Navigation and live visibility use the supplied drag, but the prospective admission row uses the host's last layout drag. Before that host lays out the new drag, the policy receives the closed tray and can refuse a move it would accept once the host catches up.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "function",
+   "cause": "activeDrag omitted from the move world passed to reparentChecks",
+   "confidence": "sure",
+   "recurs": "D90",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D176",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D109",
+     "sightings": [
+      8,
+      9,
+      10,
+      12
+     ]
+    }
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "A delayed keyboard move can commit to a different parent at the same index",
+   "where": "src/move.ts:294 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a reparent onto the first child in B, then change B's hosted land hook inputs so it redirects the arriving pane to the first slot in C. If both parents admit the move, the slot check still sees 0 and commits to C, although the exposed plan said B at 0. A plan held for display or approval needs to refuse a changed destination.",
+   "fix": [
+    "src/move.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "settlement check compares the index without its parent",
+   "confidence": "sure",
+   "recurs": "D23",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D177",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D110",
+     "sightings": [
+      8,
+      9,
+      10,
+      12
+     ]
+    }
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "Move resolution can advertise a reorder that its store-backed owner changes",
+   "where": "src/move.ts:219 (resolveMove)",
+   "severity": "medium",
+   "scenario": "Use a store-backed child-order control that keeps a required pane first by rewriting the proposed same-parent order. Move that first pane right. The trial reports where the owner's actual order puts it, which can still be its original slot, but resolveMove reports the requested slot. Applying the plan then leaves that pane in place, or lands it in a different slot from the one advertised.",
+   "fix": [
+    "src/move.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "reorder path discards the settled slot from the admission trial",
+   "confidence": "sure",
+   "recurs": "D96",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D178",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D111",
+     "sightings": [
+      8,
+      9,
+      10,
+      11,
+      12
+     ]
+    }
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "An explicit active drag can open a target for the move check while navigation still skips it",
+   "where": "src/move.ts:181 (resolveMove)",
+   "severity": "medium",
+   "scenario": "In a headless keyboard binding, supply geometry with rectOf and pass the current drag through the explicit activeDrag option. Let that drag open an empty tray through collapsePolicy. The move's truth checks use the explicit drag, but resolveNavigation only reads geometry.activeDrag. It can skip the open tray and select a farther pane even when the provided rectangles put the tray directly next to the source.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "function",
+   "cause": "separate drag sources for navigation and move visibility",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D179",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D113",
+     "sightings": [
+      8,
+      11
+     ]
+    }
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "A keyboard reparent plan reports the requested parent with the redirected parent's slot",
+   "where": "src/move.ts:239 (resolveMove)",
+   "severity": "medium",
+   "scenario": "A keyboard move targets a pane in B, whose strategy's `land` hook moves the arrival to C, like the redirect strategy in src/dnd/DragEngine.structural-safety.test.ts. The trial returns the index in C, but the plan pairs it with B. A host previewing the move shows the wrong parent. If the hook changes to redirect to D at the same index before applyMove, the stale plan passes its slot check and commits to D.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "settledSlot drops the settled parent identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D180",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D115",
+     "sightings": [
+      11
+     ]
+    }
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "Moving a floated pane into tear-enabled tabs by keyboard skips docking",
+   "where": "src/move.ts:276 (applyMove)",
+   "severity": "medium",
+   "scenario": "Tear a tab out of a desktop's stack and then Shift-arrow from the floated pane toward a visible tab in that tear-enabled stack. The keyboard insert changes the parent without the dock hook, leaving the floating placement metadata and temporary preferred size on the returned tab. A pointer insert into the same stack picks dockingFromFor and restores that metadata.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "keyboard insert plan leaves out docking",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_4",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D181",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D117",
+     "sightings": [
+      12
+     ]
+    }
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "A keyboard arrow can reorder a hidden sibling without moving the focused pane",
+   "where": "src/move.ts:106 (reorderSlot)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip with child order [A, H, P], hide H and pin the visible P in the last slot. Move A right by keyboard. Navigation selects P, and the pin fallback accepts H's slot behind P. The commit gives [H, A, P], leaving the displayed order and A's strip position unchanged. The arrow should be inert when its only available slot makes no visible move.",
+   "size": "function",
+   "cause": "pin fallback treats a hidden sibling's slot as a directional move",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "Reconciling a changed cyclic inner config overflows the stack",
+   "where": "src/reconcile.ts:466 (configPatch)",
+   "severity": "low",
+   "scenario": "A custom strategy accepts a config whose inner option is a plain record containing a density field and an inner reference to itself. After registration, reconcile a rebuilt cyclic record with a changed density. Equality can compare the cyclic values, but configPatch follows the same inner edge repeatedly and throws RangeError. Custom strategy configs can use cyclic records in memory, as exercised by the cyclic options test, and the changed declaration should reconcile.",
+   "size": "function",
+   "cause": "recursive option patching never tracks visited records",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     23
+    ]
+   },
+   "fix": [
+    "src/reconcile.ts"
+   ]
+  },
+  {
+   "id": "D199",
+   "claim": "Keyboard moves reject panes that directional navigation can reach using current geometry",
+   "where": "src/move.ts:195 (resolveMove)",
+   "severity": "medium",
+   "scenario": "A headless host draws a strip without attaching a ContainerHost or publishing a viewport, and supplies current GeometrySource rectangles with isCollapsed returning false for a pane it draws open. A collapse policy would hold that pane at a small extent in the store-only projection. Directional navigation can use the supplied geometry to settle the unmeasured strip's collapse answer, but resolveMove checks the source and target through the store-only projection, which rejects the same pane as collapsed. The Shift-arrow should use the documented geometry answer used by the arrow for that same arrangement.",
+   "size": "function",
+   "cause": "visibility recheck drops the geometry fallback",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    24
+   ],
+   "sources": {
+    "codex": [
+     21,
+     24
+    ]
+   },
+   "fix": [
+    "src/focus/navigable.ts"
+   ]
+  },
+  {
+   "id": "D200",
+   "claim": "Flattening a config can drop a newly declared desktop setting",
+   "where": "src/reconcile.ts:389 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(gridStrategy) with a declaration of { inner: { resizable: true } }. Change the grid's live inner resizable to false through updateContainerConfig, then render { resizable: true }. The unchanged grid declaration preserves its live false. Because outerOwns overlooks the new outer declaration, reconciliation discards the desktop's new true and writes false as the flat value. The desktop should enable window resize handles while the grid keeps its live setting.",
+   "size": "function",
+   "cause": "shared option ownership ignores new outer declarations",
+   "confidence": "sure",
+   "recurs": "D143",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "Placement docs promise a size reset for a split that flattens, which does not happen",
+   "where": "src/node.ts:179 (MembershipCap)",
+   "severity": "low",
+   "scenario": "Give a pane a fixed width via patchPlacement, then split it horizontally inside a horizontal strip. The matching-axis split uses applyFlatten, which only registers, orders, and shows the new siblings. The original pane keeps its fixed width, although the placement documentation says splitting clears the size under the old parent. That description applies when a wrapper takes over the slot.",
+   "size": "line",
+   "cause": "wrapper behavior documented for all split modes",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "Reconciling a class instance used as the whole config strips its prototype",
+   "where": "src/reconcile.ts:176 (reconcileContainerConfig)",
+   "severity": "low",
+   "scenario": "A custom strategy reads a pure `width` getter on its config class, backed by a private field. Register it with `new Options(100)`, then reconcile a new declaration `new Options(200)`. Registration stores the instance and `strategyOptions` accepts it, so the first layout reads 100. Reconciliation diffs the instances as enumerable bags and sends an empty patch. The store spreads the old instance into a plain object, so the next layout reads undefined instead of 200.",
+   "fix": [
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "opaque top-level configs use the record merge path",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    25
+   ],
+   "sources": {
+    "codex": [
+     23,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "Making a retained inner declaration explicit can undo a live edit",
+   "where": "src/reconcile.ts:369 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "Use desktop(grid) with declared `{resizable:true, inner:{resizable:false}}` and a live outer `resizable:false`. Flatten the declaration to `{resizable:true}`. The reconciler keeps the live outer false and stores the declared true inside `inner`, as the existing reconcile test for this transition expects. Now change the live inner value to false and declare `{resizable:true, inner:{resizable:true}}`. The grid's declared value stayed true across the last two renders, but the reconciler writes true over the live false. It treats the value mismatch as evidence that the earlier flat declaration never reached the nested bag, even though it put that declaration there itself.",
+   "fix": [
+    "src/react/presets/reconcile.ts"
+   ],
+   "size": "design",
+   "cause": "inferred declaration ownership from live value equality",
+   "confidence": "sure",
+   "recurs": "D116",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "Applying a keyboard move plan drops the active drag that was supplied through geometry when the plan was resolved",
+   "where": "src/move.ts:302 (applyMove)",
+   "severity": "medium",
+   "scenario": "A headless host supplies the active drag through `geometry.activeDrag` and calls `resolveMove` followed immediately by `applyMove(store, plan)`, as in the moving guide. Move toward a focusable sibling container held open by `collapse({ dragTo: 32 })` only during that drag, with no attached host storing the drag. Resolution sees the open sibling and returns a reorder, but apply checks the sibling with no drag and discards the plan even though the drag and tree did not change. The same plan succeeds if the caller manually passes the geometry reader again in apply's options.",
+   "size": "design",
+   "cause": "resolution accepts an implicit drag reader that commit cannot recover",
+   "confidence": "likely",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
     ]
    }
   }
@@ -4656,7 +6775,7 @@
   "after": 38,
   "lines": 1470
  },
- "reviewAt": "f6dae31718801ce37c53d273feea59bcbbfca240",
+ "reviewAt": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
  "drifts": [
   {
    "after": 0,
@@ -4675,6 +6794,14 @@
    "from": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
    "to": "f6dae31718801ce37c53d273feea59bcbbfca240",
    "kept": 0.984
+  },
+  {
+   "after": 19,
+   "from": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+   "to": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+   "kept": 0.978,
+   "gained": 1,
+   "lost": 3
   }
  ],
  "lines": 1516,
@@ -4691,6 +6818,13 @@
    "after": 12,
    "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
    "to": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
+   "changed": true
+  },
+  {
+   "run": 579,
+   "after": 19,
+   "from": "f6dae31718801ce37c53d273feea59bcbbfca240",
+   "to": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
    "changed": true
   }
  ],
@@ -4711,6 +6845,15 @@
    "after": 12,
    "from": "d008fb11ca725c012a5a14390dd125cebc4952a5",
    "to": "d008fb11ca725c012a5a14390dd125cebc4952a5",
+   "changed": false
+  },
+  {
+   "id": "D133",
+   "run": null,
+   "verdict": "fixed",
+   "after": 19,
+   "from": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+   "to": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
    "changed": false
   }
  ]

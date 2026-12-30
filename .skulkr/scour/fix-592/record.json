@@ -1,0 +1,316 @@
+{
+ "run": 592,
+ "areas": [
+  {
+   "area": "core.part2_4",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c25a38bd8d354e55e8a2905f5ea37f29e4f13294",
+     "defects": [
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/workspace-sizes.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/workspace-sizes.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D89",
+       "verdict": "question",
+       "line": "[D89] Locked sidebar grows farther than required | scour | question (shared solver redesign). The fallback gives locked and unlocked movement equal weight once the locked tier opens.",
+       "sha": null
+      },
+      {
+       "id": "D88",
+       "verdict": "question",
+       "line": "[D88] Zero-saved sidebar grows before positive capacity is exhausted | scour | question (shared solver redesign). Opening the zero-saved tier discards the positive tier’s earlier progress.",
+       "sha": null
+      },
+      {
+       "id": "D95",
+       "verdict": "question",
+       "line": "[D95] A connected zero-width sidebar breaks a proportional split | scour | question (shared solver redesign). The fallback’s distance objective treats proportional and lopsided splits as equivalent.",
+       "sha": null
+      },
+      {
+       "id": "D86",
+       "verdict": "question",
+       "line": "[D86] Supplier selection stops at the first full-coverage branch | scour | question (bounded supplier search). Comparing the full preference vector across branches while bounding per-drag search needs a redesign beyond this batch.",
+       "sha": null
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] Unreachable stacked ceilings trigger needless branching | scour | fixed `c719fb8a`",
+       "sha": null
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] Fixed margins skew proportional sizing | scour | question (stacked content weights). Both shrink and growth use margin-box weights. The sizing rule needs to account for which member holds the track as its content size changes.",
+       "sha": null
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] A narrow stacked seam trails the pointer | scour | fixed `a296c168`",
+       "sha": null
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] A seam drag overwrites saved sizes in an independent row | scour | fixed `9162be75`",
+       "sha": null
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] A working stacked seam reports a disabled range | scour | fixed `a296c168`",
+       "sha": null
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] Shared sidebar affordances omit affected flexible panes | scour | fixed `77ee5299`",
+       "sha": null
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] A fixed-width sidebar cannot be hidden by overshoot | scour | fixed `782122dd`",
+       "sha": null
+      }
+     ],
+     "commits": 18,
+     "branch": "scour592-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 287,
+       "total": 287
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.4241835066666668,
+     "minutes": 13.599856666666666
+    }
+   ]
+  },
+  {
+   "area": "core.part2_1",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c25a38bd8d354e55e8a2905f5ea37f29e4f13294",
+     "defects": [
+      {
+       "id": "D197",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D199",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D204",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D198",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/node.ts"
+       ]
+      },
+      {
+       "id": "D202",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D197",
+       "verdict": "fixed",
+       "line": "[D197] A keyboard move changes order without moving a drawn pane | scour | fixed `7a11b2d1`",
+       "sha": null
+      },
+      {
+       "id": "D199",
+       "verdict": "fixed",
+       "line": "[D199] Keyboard moves reject panes drawn open by host geometry | scour | fixed `14a247bc`",
+       "sha": null
+      },
+      {
+       "id": "D204",
+       "verdict": "fixed",
+       "line": "[D204] Applying a keyboard move drops the geometry’s active drag | scour | fixed `14a247bc`",
+       "sha": null
+      },
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "[D203] Explicit inner declarations overwrite live edits | scour | fixed `66f5be36`",
+       "sha": null
+      },
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "[D200] Flattening drops newly declared wrapper options | scour | fixed `66f5be36`",
+       "sha": null
+      },
+      {
+       "id": "D198",
+       "verdict": "fixed",
+       "line": "[D198] Reconciling cyclic inner options overflows the stack | scour | fixed `fa0b6c84`",
+       "sha": null
+      },
+      {
+       "id": "D201",
+       "verdict": "fixed",
+       "line": "[D201] Split placement docs overstate when size resets | scour | fixed `3266720f`",
+       "sha": null
+      },
+      {
+       "id": "D202",
+       "verdict": "fixed",
+       "line": "[D202] Reconciling an opaque config strips its prototype | scour | fixed `98d234f5`",
+       "sha": null
+      }
+     ],
+     "commits": 18,
+     "branch": "scour592-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 287,
+       "total": 287
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6276382933333335,
+     "minutes": 15.542693333333334
+    }
+   ]
+  }
+ ],
+ "commit": "c25a38bd8d354e55e8a2905f5ea37f29e4f13294",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T04:57:16.596Z"
+}

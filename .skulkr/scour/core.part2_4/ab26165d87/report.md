@@ -1,11 +1,11 @@
 # core.part2_4: saturation
 
-Repeated blind reviews of the area `core.part2_4` (2 files, 1373 lines) at the frozen commit
+Repeated blind reviews of the area `core.part2_4` (3 files, 1373 lines) at the frozen commit
 `ab26165d87`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.65, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.65. `skulkr ledger report core.part2_4` rewrites this file from the ledger.
+Stopped: D86 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.39. `skulkr ledger report core.part2_4` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -31,6 +31,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  14 | codex  |        2 |   0 |       26 |  16 |   7 |       43.0 |   17.0 |    34.9% | $0.41 |    $0.21 |     3.2 |
 |  15 | codex  |        2 |   0 |       26 |  15 |   7 |       41.0 |   15.0 |    31.3% | $0.38 |    $0.23 |     2.4 |
 |  16 | codex  |        4 |   0 |       26 |  15 |   4 |       52.4 |   26.4 |    29.6% | $0.40 |    $0.24 |     2.9 |
+|  17 | codex  |        3 |   3 |       29 |  18 |   4 |       67.1 |   38.1 |    33.7% | $0.42 |    $0.23 |     2.6 |
+|  18 | codex  |        4 |   3 |       32 |  20 |   5 |       69.8 |   37.8 |    34.7% | $0.43 |    $0.22 |     3.5 |
+|  19 | codex  |        5 |   3 |       35 |  22 |   5 |       80.9 |   45.9 |    35.2% | $0.40 |    $0.22 |     3.2 |
+|  20 | codex  |        3 |   2 |       37 |  23 |   6 |       78.9 |   41.9 |    35.0% | $0.45 |    $0.22 |     3.6 |
+|  21 | codex  |        4 |   0 |       37 |  21 |   7 |       67.0 |   30.0 |    29.9% | $0.45 |    $0.23 |     3.5 |
+|  22 | codex  |        3 |   0 |       37 |  20 |   7 |       64.3 |   27.3 |    27.3% | $0.40 |    $0.24 |     3.5 |
 
 ## Estimates
 
@@ -39,8 +45,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        5 |        5.0 |    0.0 |     0.0% |       – |
-| all sources | Chao2     |        73 |       83 |       16.0 |   81.2 |    31.7% |       – |
+| codex       | Chao2     |         6 |       11 |       14.5 |    3.5 |    18.3% |       – |
+| all sources | Chao2     |        79 |       94 |       22.0 |   81.6 |    30.6% |       – |
 
 ## Defects
 
@@ -133,3 +139,14 @@ Each source's column counts the occasions that found the defect.
 | D83 | Disjoint content boxes with margins double-count one sidebar track                                                                                             | src/workspace.ts:348 (groupColumns)                                                                                |    12 |     4 | medium   |
 | D84 | Shared ceiling fitting depends on root IDs, so it can widen a sidebar unnecessarily when the IDs change                                                        | src/workspace-sizes.ts:149 (solveConnectedSizes)                                                                   |    13 |     3 | medium   |
 | D85 | A resize listener can reverse the order of writes recorded in the drag log                                                                                     | src/workspace.ts:1024 (dispatchWorkspaceSeam)                                                                      |    13 |     3 | medium   |
+| D86 | The shared ceiling solver keeps the first feasible stacked supplier even when another one requires less resizing                                               | src/workspace-ceilings.ts:132 (fitCeilings)                                                                        |    17 |     5 | medium   |
+| D87 | A ceiling just beyond the sidebars' caps can make layout enumerate every combination of stacked roots                                                          | src/workspace-ceilings.ts:139 (fitCeilings)                                                                        |    17 |     3 | medium   |
+| D88 | Connected rows can give all extra width to a zero-saved pane while a positive pane still has room                                                              | src/workspace-ceilings.ts:49 (fitCeilings)                                                                         |    17 |     1 | medium   |
+| D89 | Opening the locked sizing tier in ceiling fitting moves a locked sidebar farther than required                                                                 | src/workspace-ceilings.ts:44 (fitCeilings)                                                                         |    18 |     3 | medium   |
+| D90 | A seam omits other flexible panes that are resized by the same sidebar                                                                                         | src/workspace.ts:747 (seamAffordance)                                                                              |    18 |     1 | low      |
+| D91 | Fixed margins skew the proportional split of saved sidebar widths                                                                                              | src/workspace-sizes.ts:235 (shrink), src/workspace-sizes.ts:296 (raise)                                            |    18 |     2 | medium   |
+| D92 | A seam drag overwrites saved widths in an independent row                                                                                                      | src/workspace.ts:710 (sharedSiblings)                                                                              |    19 |     1 | medium   |
+| D93 | A stacked sidebar's seam moves only half the drag distance while its wider neighbor holds the track                                                            | src/workspace.ts:271 (resolveSeam)                                                                                 |    19 |     2 | medium   |
+| D94 | A working right-hand stacked seam reports a disabled resize range                                                                                              | src/workspace.ts:739 (seamAffordance)                                                                              |    19 |     2 | medium   |
+| D95 | A zero-width sidebar in another row breaks an otherwise proportional split                                                                                     | src/workspace-ceilings.ts:53 (fitCeilings)                                                                         |    20 |     1 | medium   |
+| D96 | A fixed-width sidebar cannot be hidden by an overshoot at its floor                                                                                            | src/workspace.ts:753 (seamAffordance)                                                                              |    20 |     1 | medium   |
