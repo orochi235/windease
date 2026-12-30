@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { HistoryController } from './history.js';
@@ -264,6 +265,44 @@ describe('HistoryController', () => {
         expect(history.redo()).toBe(after);
       }
     }
+  });
+
+  it.each([
+    ['cross-realm objects', () => {
+      const capture = runInNewContext('value => [{ pane: value, date: new Date(value), labels: new Map([[value, "red"]]) }]');
+      return [capture(1), capture(1), capture(2)];
+    }],
+    ['out-of-bounds views', () => {
+      const capture = (length: number) => {
+        const buffer = Reflect.construct(ArrayBuffer, [8, { maxByteLength: 16 }]);
+        const view = new DataView(buffer, 4, 4);
+        buffer.resize(length);
+        return view;
+      };
+      return [capture(4), capture(4), capture(8)];
+    }],
+    ['detached buffers', () => {
+      const capture = () => {
+        const buffer = new ArrayBuffer(0);
+        structuredClone(buffer, { transfer: [buffer] });
+        return buffer;
+      };
+      return [capture(), capture(), new ArrayBuffer(0)];
+    }],
+  ] as const)('compares readable data for %s', (_, snapshots) => {
+    const [first, same, changed] = snapshots();
+    const history = new HistoryController<unknown>();
+    history.push(first);
+    history.push('redo');
+    history.undo();
+    history.beginTransaction();
+    history.endTransaction(same);
+    expect(history.redo()).toBe('redo');
+    history.undo();
+    history.beginTransaction();
+    history.endTransaction(changed);
+    expect(history.undo()).toBe(first);
+    expect(history.redo()).toBe(changed);
   });
 
   it('preserves redo for unchanged accessors and cloned built-ins', () => {

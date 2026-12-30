@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Compare cross-realm snapshot data and handle detached buffers and out-of-bounds views in history.
+
 - Refuse cross-store machine registration until the previous store delivers owed transitions.
 
 - Keep detached machine transitions from replaying through a later node registration.
