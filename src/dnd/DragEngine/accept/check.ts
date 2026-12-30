@@ -1,3 +1,4 @@
+import { childSlotProjection } from '../../../child-slot-projection.js';
 import { drawnContainerState, focusLayoutInputs } from '../../../focus/strategy-visibility.js';
 import type { GeometrySource } from '../../../focus/types.js';
 import {
@@ -67,9 +68,25 @@ export function measuredBefore(
 }
 
 /** The children a container's drop policies count: those its layout draws, and always the dragged one. */
-function countsChild(store: Store, parent: Node, draggingId: NodeId) {
+function countsChild(store: Store, parent: Node, draggingId: NodeId, site?: DropSite) {
   const { includeChild } = layoutContextOf(store, parent);
-  return (child: Node) => child.id === draggingId || includeChild?.(child) !== false;
+  if (!includeChild) return undefined;
+  if (!site) return (child: Node) => child.id === draggingId || includeChild(child) !== false;
+  const incumbent = site.incumbent?.membership?.parentId === parent.id ? site.incumbent : undefined;
+  const wrapper = incumbent && store.truth.getParent(incumbent.id);
+  const { filterRecord } = childSlotProjection(
+    store.published,
+    store.truth,
+    parent.id,
+    draggingId,
+    (id) => wrapper?.id === id && wrapper.id !== parent.id,
+    () => incumbent ? [incumbent] : [],
+  );
+  return (child: Node) => {
+    if (child.id === draggingId) return true;
+    const record = filterRecord(child);
+    return record !== undefined && includeChild(record) !== false;
+  };
 }
 
 function countRow(
@@ -78,10 +95,11 @@ function countRow(
   parent: Node,
   draggingId: NodeId,
   visible: (child: Node) => boolean,
+  site?: DropSite,
 ): number {
-  const counted = countsChild(store, parent, draggingId);
+  const counted = countsChild(store, parent, draggingId, site);
   let count = 0;
-  for (const child of view.getChildren(parent.id)) if (counted(child) && visible(child)) count++;
+  for (const child of view.getChildren(parent.id)) if (counted?.(child) !== false && visible(child)) count++;
   return count;
 }
 
@@ -108,6 +126,7 @@ function countItems(store: Store, parentId: NodeId, draggingId: NodeId, site: Dr
         parent,
         draggingId,
         (child) => store.truth.stateOf(child.lifecycle) === 'visible',
+        site,
       )
     : Number(promotedChild(store, parentId, site) !== undefined);
 }
@@ -589,7 +608,7 @@ function itemsIn(
     {
       natural: measure,
       drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
-      includeChild: countsChild(store, parent, draggingId),
+      includeChild: countsChild(store, parent, draggingId, site),
       pointer: undefined,
       registry: host.registry,
     },

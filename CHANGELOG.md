@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Apply child filters to the mounted slot a drop wrapper or promoted pane occupies.
+
 - Read horizontal and vertical inline drop seams correctly when adjacent panes overlap.
 
 - Keep frozen grid gutters active at fractional zoom.
