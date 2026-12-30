@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep modal drop targets reachable outside their linked scroller.
+
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
 
 - Allow pushing a fixed-size pane past its floor to hide it when its neighbor has room.

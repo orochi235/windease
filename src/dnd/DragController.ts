@@ -198,9 +198,9 @@ function eachClip(
   }
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
     clipViewport(scrollEl);
-  for (const { element: parent, style, holds } of holdingAncestors(el)) {
+  for (const { element: parent, style, holds, aboveTopLayer } of holdingAncestors(el)) {
     if (style.display === 'none' || style.contentVisibility === 'hidden') return false;
-    if (parent === scrollEl) {
+    if (parent === scrollEl && !aboveTopLayer) {
       clipViewport(parent);
       continue;
     }
