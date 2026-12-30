@@ -104,9 +104,12 @@ function clientViewport(el: Element): ScreenRect {
   return elementFrame(el).client;
 }
 
-function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
+function overflowClipEdge(
+  parent: Element,
+  style: CSSStyleDeclaration,
+  { box, frame }: ReturnType<typeof elementBorder>,
+) {
   const tokens = (style.getPropertyValue?.('overflow-clip-margin') ?? '').split(/\s+/);
-  const { box, frame } = elementBorder(parent);
   const px = (size: string) => Number.parseFloat(size) || 0;
   const margin = px(tokens.find((token) => token.endsWith('px')) ?? '');
   if (tokens.includes('border-box')) {
@@ -220,15 +223,30 @@ function eachClip(
     const x = overflowOf(style, 'x');
     const y = overflowOf(style, 'y');
     if (x === 'visible' && y === 'visible' && !paint) continue;
-    const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : undefined;
-    const viewport =
-      (x !== 'clip' && (x !== 'visible' || paint)) || (y !== 'clip' && (y !== 'visible' || paint))
-        ? clientViewport(parent)
-        : undefined;
+    const border = x === 'clip' || y === 'clip' ? elementBorder(parent) : undefined;
+    const edge = border && overflowClipEdge(parent, style, border);
+    const clipsViewport =
+      (x !== 'clip' && (x !== 'visible' || paint)) || (y !== 'clip' && (y !== 'visible' || paint));
+    const pageScroller = parent === el.ownerDocument.scrollingElement;
+    const frame = clipsViewport && !pageScroller ? elementFrame(parent) : undefined;
+    const viewport = frame?.client ?? (clipsViewport ? clientViewport(parent) : undefined);
     const horizontal = x === 'clip' ? edge : x !== 'visible' || paint ? viewport : undefined;
     const vertical = y === 'clip' ? edge : y !== 'visible' || paint ? viewport : undefined;
-    if (horizontal) clip('x', horizontal, parent);
-    if (vertical) clip('y', vertical, parent);
+    const matrix = border?.frame ?? frame?.matrix;
+    if (pageScroller || !matrix) {
+      if (horizontal) clip('x', horizontal, parent);
+      if (vertical) clip('y', vertical, parent);
+      continue;
+    }
+    const { a, b, c, d } = matrix;
+    const epsilon = 1e-10;
+    if (Math.abs(a) < epsilon && Math.abs(d) < epsilon) {
+      if (horizontal) clip('y', horizontal, parent);
+      if (vertical) clip('x', vertical, parent);
+    } else {
+      if (horizontal && (vertical || Math.abs(c) < epsilon)) clip('x', horizontal, parent);
+      if (vertical && (horizontal || Math.abs(b) < epsilon)) clip('y', vertical, parent);
+    }
   }
   return true;
 }

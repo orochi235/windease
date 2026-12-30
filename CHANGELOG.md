@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep drop hit bounds aligned with one-axis overflow clips in rotated views.
+
 - Keep controlled hover work independent of unrelated order registrations.
 
 - Check drop child limits without measuring descendants.
