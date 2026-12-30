@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep controlled hover work independent of unrelated order registrations.
+
 - Check drop child limits without measuring descendants.
 
 - Refresh stationary drop previews when a controlled owner changes pane hints or other layout inputs.

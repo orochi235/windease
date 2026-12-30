@@ -67,6 +67,7 @@ export class DragEngine {
   private sourceTarget: ((id: NodeId) => DropTarget | undefined) | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly previewModes = new Map<NodeId, { mode: SplitPreviewMode }[]>();
+  private storeOrderControlCount = 0;
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
   private readonly samples: SampleQueue;
@@ -114,6 +115,7 @@ export class DragEngine {
         measuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
+      hasStoreOrderControl: false,
       splitPreviewOf: (id) => this.previewModes.get(id)?.at(-1)?.mode,
       get newStackConfig() {
         return readStackConfig();
@@ -305,7 +307,7 @@ export class DragEngine {
     this.rememberOrderPreview();
     owners.push(registration);
     this.orderControlLayers.set(id, owners);
-    this.orderControls.set(id, registration);
+    this.setOrderControl(id, registration);
     trace('dnd', `registerOrderControl: ${id} (total: ${this.orderControls.size})`);
     this.resample();
     return () => {
@@ -315,11 +317,8 @@ export class DragEngine {
       if (this.orderControls.get(id) !== registration) return;
       this.rememberOrderPreview();
       const previous = owners.at(-1);
-      if (previous) this.orderControls.set(id, previous);
-      else {
-        this.orderControls.delete(id);
-        this.orderControlLayers.delete(id);
-      }
+      this.setOrderControl(id, previous);
+      if (!previous) this.orderControlLayers.delete(id);
       trace('dnd', `unregisterOrderControl: ${id} (total: ${this.orderControls.size})`);
       this.resample();
     };
@@ -341,6 +340,16 @@ export class DragEngine {
     const drag = this.inFlight;
     const held = resolveCollapse(this.store.published, { id, ...(drag ? { drag } : {}) });
     return held?.extent === 0;
+  }
+
+  private setOrderControl(id: NodeId, next: ChildOrderCommit | undefined): void {
+    const previous = this.orderControls.get(id);
+    if (previous && isStoreOrderCommit(previous)) this.storeOrderControlCount--;
+    if (next) {
+      this.orderControls.set(id, next);
+      if (isStoreOrderCommit(next)) this.storeOrderControlCount++;
+    } else this.orderControls.delete(id);
+    this.world.hasStoreOrderControl = this.storeOrderControlCount > 0;
   }
 
   tryBegin(sourceId: NodeId, cursor?: ScreenPointInput): boolean {

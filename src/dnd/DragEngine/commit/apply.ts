@@ -20,8 +20,8 @@ import type { DropPlan } from './plan.js';
 
 /** What applying a plan reads besides the plan. */
 export type DropApplyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'> & {
-  /** Every registered owner, where the caller has them, so a drop none of whose owners write the store is tried once. */
-  readonly orderControls?: DropWorld['orderControls'];
+  /** False if the registry is known to have no current store-backed owner. */
+  readonly hasStoreOrderControl?: boolean;
   /** The host that owns a parent's child order, if one does. */
   readonly orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined;
 };
@@ -139,7 +139,7 @@ function commitOrder(
   written: () => boolean,
   admitted: () => boolean,
 ): boolean {
-  const { store, orderControlFor, orderControls } = world;
+  const { store, orderControlFor, hasStoreOrderControl } = world;
   const { draggingId, targetId } = plan;
   const core = coreOf(store);
   const insertIndex = plan.kind === 'insert' ? plan.index : undefined;
@@ -150,7 +150,7 @@ function commitOrder(
     if (!trial.ok) throw trial.refusal;
     return trial.result;
   };
-  if (orderControls && ![...orderControls.values()].some(isStoreOrderCommit)) {
+  if (hasStoreOrderControl === false) {
     if (core.trial) return bare();
     const tried = runTrial(store, bare);
     return (
