@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep workspace seams aligned with sticky roots as the page scrolls.
+
 - Release a workspace root’s slot when its node is unregistered.
 
 - Resolve fitted frame lengths in em against their container’s font size.

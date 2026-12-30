@@ -141,6 +141,43 @@ describe('<Workspace>', () => {
     expect(rootEl(container, MAIN).dataset.workspaceState).toBe('placed');
   });
 
+  it('remeasures a sticky root once per frame when the document scrolls', async () => {
+    let offset = 0;
+    let frame: FrameRequestCallback | undefined;
+    const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frame = callback;
+      return 1;
+    });
+    stubRects(FRAME, BOXES, (el, box) =>
+      el.dataset.workspaceRoot === SIDE ? { ...box, y: box.y - offset } : box,
+    );
+    const store = build();
+    const draw = vi.fn(({ affordance }: AffordanceRenderArgs) => (
+      <span data-testid="seam" style={{ height: affordance.rect.h }} />
+    ));
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS} affordances={draw}>
+          <WorkspaceRoot id={SIDE} style={{ position: 'sticky', top: 0 }} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    await act(async () => store.flushNow());
+    expect(getByTestId('seam').style.height).toBe('400px');
+    request.mockClear();
+    offset = 40;
+    fireEvent.scroll(document);
+    fireEvent.scroll(document);
+    expect(request).toHaveBeenCalledTimes(1);
+    act(() => frame?.(0));
+    expect(getByTestId('seam').style.height).toBe('360px');
+    draw.mockClear();
+    fireEvent.scroll(document);
+    act(() => frame?.(0));
+    expect(draw).not.toHaveBeenCalled();
+  });
+
   it('follows a shadow frame’s scroll and observes clips across its host', async () => {
     const store = build();
     const observed = new Set<Element>();

@@ -443,8 +443,14 @@ export function Workspace({
     const changes = view?.MutationObserver && new view.MutationObserver(refresh);
     const sheets = watchStylesheets(doc, refresh);
     const borderBoxes = new Set<Element>([wrapper, ...els.values()]);
+    let pageFrame: number | undefined;
     const onMove = (event: Event) => {
-      if (frames.has(event.target as Element)) refresh();
+      if (event.target === doc && view) {
+        pageFrame ??= view.requestAnimationFrame(() => {
+          pageFrame = undefined;
+          refresh();
+        });
+      } else if (frames.has(event.target as Element)) refresh();
     };
     const same = <T,>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every((el) => b.has(el));
     const observeAncestry = () => {
@@ -495,6 +501,7 @@ export function Workspace({
         ignoreMoves(tree, onMove);
         tree.removeEventListener('slotchange', refresh);
       }
+      if (pageFrame !== undefined) view?.cancelAnimationFrame(pageFrame);
       if (view) ignoreMoves(view, onMove);
       ro?.disconnect();
       changes?.disconnect();
