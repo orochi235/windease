@@ -1227,6 +1227,27 @@ describe('resolveMove — pins', () => {
     },
   );
 
+  it('ignores an invisible pinned fallback slot in a filtered strip', () => {
+    const { store, geometry } = row();
+    const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy]]), {
+      includeChild: (node) => node.id !== id('b'),
+    });
+    host.setViewport({ w: 300, h: 100 });
+    store.setPinned(id('c'), 2);
+    expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
+    host.destroy();
+  });
+
+  it('passes a pinned pane when a hidden slot still allows a visible move', () => {
+    const { store, geometry } = row();
+    store.setPinned(id('b'), 1);
+    store.hideNode(id('c'));
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reorder', at: 2, target: id('b') });
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['c', 'b', 'a']);
+  });
+
   it('keeps the order when a pinned fallback slot becomes hidden before commit', () => {
     const { store } = row();
     store.setPinned(id('c'), 2);

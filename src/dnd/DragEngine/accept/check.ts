@@ -297,8 +297,16 @@ export function keyboardMoveShown(
       id,
       ENTERABLE,
       { strategies, navigation: { drag } },
-      geometry && { view, geometry, strategies, drag },
-      (child) => reparented === undefined || !isWithin({ store }, child, reparented),
+      geometry && {
+        view,
+        geometry,
+        strategies,
+        drag,
+        settleUndrawn: true,
+        ...(reparented === undefined
+          ? {}
+          : { appliesTo: (child: NodeId) => !isWithin({ store }, child, reparented) }),
+      },
     ) === null
   );
 }
@@ -385,7 +393,7 @@ function keyboardCellRect(world: MoveWorld, parentId: NodeId, source: NodeId): R
   const options = strategyOptions(parent.container.config);
   const context = {
     ...inputs,
-    drag: world.readCollapseDrag?.() ?? inputs.drag,
+    drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : inputs.drag,
     options,
   };
   const row = layoutRow(store.truth, parentId, context);
