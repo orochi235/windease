@@ -321,6 +321,18 @@
    "at": "2026-12-26T08:37:44.553Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4426983,
+   "minutes": 2.8181833333333333,
+   "at": "2026-12-29T17:43:56.418Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1852,12 +1864,102 @@
      28
     ]
    }
+  },
+  {
+   "id": "D64",
+   "claim": "Clipping a seam without a viewport can discard its longest exposed stretch",
+   "where": "src/layout/sticky.ts:190 (clipUnderBands)",
+   "severity": "low",
+   "scenario": "Call the exported clipUnderBand without a visible rect, on an x seam at (0,0) of size 4×100 and a frozen x band at (0,0) of size 3×70. The seam has an exposed 1×100 stretch along its right edge and a 4×30 stretch below the band. The helper returns the 30px stretch because it has greater area, though clipUnderBand promises the longer piece when no viewport is supplied.",
+   "fix": [
+    "src/layout/sticky.ts"
+   ],
+   "size": "function",
+   "cause": "area scoring used without a viewport",
+   "confidence": "sure",
+   "recurs": "D26",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "A root seam that names only childId captures none of that root's size",
+   "where": "src/layout/seam-bury.ts:186 (captureSeam)",
+   "severity": "low",
+   "scenario": "A headless host exposes a single-root resize-x affordance with childId set to its workspace root, and omits the optional affects list. It captures before resizing the root from hints.size.w=240 to 160, then calls restoreSeam on cancel. captureSeam uses childId to identify the root path but only collects affects and seam siblings on that path. The empty capture makes cancel report success while leaving the root at 160.",
+   "fix": [
+    "src/layout/seam-bury.ts"
+   ],
+   "size": "line",
+   "cause": "root capture drops the childId fallback",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "An earlier placement owner can have its new width overwritten during a seam hide",
+   "where": "src/layout/seam-bury.ts:409 (commitBury)",
+   "severity": "medium",
+   "scenario": "Two controlled panes A and B receive restoration requests in that order when a horizontal seam hides a pane. B had width 250 before the drag and 200 when release begins. A's placement owner changes B's width to 300 as part of its response, and B's owner applies the bag the host gives it. B's deferred patch is recomputed from live placement but unconditionally replaces the resized axis with the previously prepared width 250. The owner receives 250 and overwrites the application update of 300, which the drag never owned.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "design",
+   "cause": "deferred restoration refreshes geometry without rechecking drag ownership",
+   "confidence": "sure",
+   "recurs": "D9",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Splitting a hidden first tab can take over the stack body from the visible fallback tab",
+   "where": "src/layout/stack.ts:168 (renameChild)",
+   "severity": "low",
+   "scenario": "A stack has tabs A, B, C in that order. A and C are hidden, and the host sets activeId to C while C is hidden. The stack draws B. The host imperatively splits A, which creates a visible wrapper in A's first slot. Because C is still a child, renameChild skips the branch that preserves the tab previously drawn when replacing a hidden first child. With C still hidden, layout now falls back to the new wrapper and covers B. B should stay drawn when replacing A's slot, just as it does when activeId is unset.",
+   "fix": [
+    "src/layout/stack.ts"
+   ],
+   "size": "function",
+   "cause": "saved-child existence treated as an effective tab selection",
+   "confidence": "likely",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 768,
- "reviewAt": "f4427c79bec291ed197c693fd775de05880ed5c9",
+ "reviewAt": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
  "fixMoves": [
   {
    "run": 31,
@@ -1913,6 +2015,13 @@
    "after": 22,
    "from": "17b4ca86696b0168c68a7d71dba2c2b5437b7a41",
    "to": "a4a67a3ca8052f0c9a5650ddd1df7744b0ce6509",
+   "changed": true
+  },
+  {
+   "run": 483,
+   "after": 28,
+   "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "to": "7e05f7e905dbe2bab72ae51cf1e493e7e650e6a4",
    "changed": true
   }
  ],
@@ -1979,6 +2088,15 @@
    "from": "a4a67a3ca8052f0c9a5650ddd1df7744b0ce6509",
    "to": "640284e56dc71acb1db59ee837c6866eac84424a",
    "changed": false
+  },
+  {
+   "id": "D51",
+   "run": null,
+   "verdict": "fixed",
+   "after": 28,
+   "from": "7e05f7e905dbe2bab72ae51cf1e493e7e650e6a4",
+   "to": "7e05f7e905dbe2bab72ae51cf1e493e7e650e6a4",
+   "changed": false
   }
  ],
  "drifts": [
@@ -2006,6 +2124,12 @@
    "from": "640284e56dc71acb1db59ee837c6866eac84424a",
    "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
    "kept": 0.884
+  },
+  {
+   "after": 28,
+   "from": "7e05f7e905dbe2bab72ae51cf1e493e7e650e6a4",
+   "to": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
+   "kept": 0.971
   }
  ]
 }

@@ -1,11 +1,11 @@
 # layout.floating-gridcells: saturation
 
-Repeated blind reviews of the area `layout.floating-gridcells` (5 files, 1298 lines) at the frozen commit
+Repeated blind reviews of the area `layout.floating-gridcells` (6 files, 1298 lines) at the frozen commit
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D91 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.30. `skulkr ledger report layout.floating-gridcells` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.24. `skulkr ledger report layout.floating-gridcells` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -42,6 +42,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  25 | codex  |        3 |   2 |      100 |  58 |  18 |      189.7 |   89.7 |    31.2% | $0.59 |    $0.13 |     2.9 |
 |  26 | codex  |        4 |   3 |      103 |  60 |  19 |      194.1 |   91.1 |    31.6% | $0.56 |    $0.13 |     2.9 |
 |  27 | codex  |        3 |   1 |      104 |  60 |  20 |      190.7 |   86.7 |    31.1% | $0.75 |    $0.14 |     3.8 |
+|  28 | codex  |        5 |   5 |      109 |  65 |  20 |      210.9 |  101.9 |    32.9% | $0.71 |    $0.14 |     4.1 |
 
 ## Estimates
 
@@ -50,8 +51,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       15 |       31.8 |   16.8 |    45.1% |       – |
-| all sources | Chao2     |        27 |      104 |       27.0 |   86.7 |    31.1% |       – |
+| codex       | Chao2     |         1 |        5 |          – |      – |        – |       – |
+| all sources | Chao2     |        28 |      109 |       28.0 |  101.9 |    32.9% |       – |
 
 ## Defects
 
@@ -163,3 +164,8 @@ Each source's column counts the occasions that found the defect.
 | D102 | Keyboard movement cannot detach a float from a zone that fills the viewport                                                           | src/layout/floating.ts:351 (dragFill)                          |    26 |     1 | medium   |
 | D103 | A flowed pager can dispatch an affordance with a different page's children                                                            | src/layout/forward.ts:295 (forwardInner.dispatchAffordance)    |    26 |     1 | medium   |
 | D104 | A float fills the pane behind the one the pointer is over                                                                             | src/layout/floating.ts:279 (paneAt)                            |    27 |     1 | medium   |
+| D105 | Docking can delete caller-owned sizeRecord metadata that has no written preferred size                                                | src/layout/float-size-record.ts:25 (isFloatSizeRecord)         |    28 |     1 | medium   |
+| D106 | A resize-locked float can shrink when its filled tile is removed                                                                      | src/layout/floating.ts:525 (detach)                            |    28 |     1 | medium   |
+| D107 | Removing a sticky anchor sends its float back to the unscrolled position                                                              | src/layout/floating.ts:545 (detach)                            |    28 |     1 | medium   |
+| D108 | A float hook that clears a fixed size loses the size on docking                                                                       | src/layout/float-size-record.ts:93 (claimStrategySize)         |    28 |     1 | medium   |
+| D109 | Warped strip resize trials can select a different page from the actual drag                                                           | src/layout/forward.ts:294 (forwardInner)                       |    28 |     1 | low      |

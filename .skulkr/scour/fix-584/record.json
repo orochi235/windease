@@ -1,0 +1,174 @@
+{
+ "run": 584,
+ "areas": [
+  {
+   "area": "layout.floating-gridcells",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
+     "defects": [
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/layout/float-size-record.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/layout/float-size-record.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/geometry-hooks.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] Docking deletes caller-owned size metadata (scour) | fixed 8f8c0c0f",
+       "sha": "8f8c0c0f"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] Docking loses a fixed size cleared by a float hook (scour) | fixed 2333e005",
+       "sha": "2333e005"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] A resize-locked float shrinks when its filled tile departs (scour) | fixed e01cc0ed",
+       "sha": "e01cc0ed"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] A float jumps when its scrolled sticky anchor departs (scour) | fixed e01cc0ed",
+       "sha": "e01cc0ed"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Warped resize trials can use a different page from dispatch (scour) | fixed 0ad6dd25",
+       "sha": "0ad6dd25"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour584-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 278,
+       "total": 278
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4709081875000001,
+     "minutes": 6.191833333333332
+    }
+   ]
+  },
+  {
+   "area": "layout.shelf-stack",
+   "ledgerCommit": "00f3b4002fb422358aa1f05e390a1172ceca2896",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
+     "defects": [
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/layout/sticky.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] Root seam capture omits the root named by `childId` (scour) | fixed 7329003e",
+       "sha": "7329003e"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] Seam hide overwrites newer placement-owner edits (scour) | fixed f96c8085",
+       "sha": "f96c8085"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] Headless clipping can discard the longest exposed seam (scour) | fixed b7d21f0e | Is it acceptable for headless clipping to scan narrow candidates that area scoring previously skipped?",
+       "sha": "b7d21f0e"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour584-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 278,
+       "total": 278
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.2825449125,
+     "minutes": 3.7150999999999996
+    }
+   ]
+  }
+ ],
+ "commit": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T03:48:08.455Z"
+}

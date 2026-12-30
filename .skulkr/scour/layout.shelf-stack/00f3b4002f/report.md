@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.shelf-stack` (5 files, 768 lines) at 
 `00f3b4002f`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D51 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.28. `skulkr ledger report layout.shelf-stack` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.20. `skulkr ledger report layout.shelf-stack` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -43,6 +43,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  26 | codex  |        3 |   1 |       60 |  26 |  16 |       80.3 |   20.3 |    20.3% | $0.35 |    $0.17 |     1.9 |
 |  27 | codex  |        4 |   1 |       61 |  27 |  14 |       86.1 |   25.1 |    20.6% | $0.39 |    $0.18 |     2.0 |
 |  28 | codex  |        5 |   1 |       62 |  27 |  15 |       85.4 |   23.4 |    19.8% | $0.41 |    $0.18 |     2.1 |
+|  29 | codex  |        4 |   4 |       66 |  31 |  15 |       96.9 |   30.9 |    22.2% | $0.44 |    $0.18 |     2.8 |
 
 ## Estimates
 
@@ -51,8 +52,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       13 |       15.6 |    2.6 |    13.1% |       – |
-| all sources | Chao2     |        28 |       62 |       28.0 |   23.4 |    19.8% |       – |
+| codex       | Chao2     |         1 |        4 |          – |      – |        – |       – |
+| all sources | Chao2     |        29 |       66 |       29.0 |   30.9 |    22.2% |       – |
 
 ## Defects
 
@@ -123,3 +124,7 @@ Each source's column counts the occasions that found the defect.
 | D61 | Padded shelf reports overflow even when the placed content fits                                                                                                         | src/layout/shelf.ts:88 (shelfStrategy.layout)           |    26 |     1 | low      |
 | D62 | A frozen pane hides a seam as soon as it overlaps one edge of it                                                                                                        | src/layout/sticky.ts:157 (clipUnderBands)               |    27 |     1 | low      |
 | D63 | A controlled seam cancel can restore a captured size onto a pane that another placement owner just moved during the restore                                             | src/layout/seam-bury.ts:268 (restoreSeam)               |    28 |     1 | medium   |
+| D64 | Clipping a seam without a viewport can discard its longest exposed stretch                                                                                              | src/layout/sticky.ts:190 (clipUnderBands)               |    29 |     1 | low      |
+| D65 | A root seam that names only childId captures none of that root's size                                                                                                   | src/layout/seam-bury.ts:186 (captureSeam)               |    29 |     1 | low      |
+| D66 | An earlier placement owner can have its new width overwritten during a seam hide                                                                                        | src/layout/seam-bury.ts:409 (commitBury)                |    29 |     1 | medium   |
+| D67 | Splitting a hidden first tab can take over the stack body from the visible fallback tab                                                                                 | src/layout/stack.ts:168 (renameChild)                   |    29 |     1 | low      |
