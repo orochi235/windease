@@ -40,6 +40,56 @@ section below.
 
 - Respect explicit placement exclusions when starting arrow navigation.
 
+- Resolve insertion at either end of an obliquely turned strip in the strip’s own coordinates.
+
+- Keep nested targets aligned when a drop preview resizes a rotated pane.
+
+- Apply touch handling on the first press of a reorder grip in a shadow root attached after mount.
+
+- Infer flow drop axes from the in-flow pane boxes, including inline content inside boxless wrappers.
+
+- Show only the current inner page’s tabs in stacks wrapped by nested pagers.
+
+- Refresh external stack tabs when a headless layout redraw changes its inputs.
+
+- Allow a stack tab model to select a tab admitted by another view of the same stack.
+
+- Use available drop registrations for keyboard move policies when the destination has a visible target.
+
+- Give inline reorder grips a touch box even when an authored stylesheet marks inline display important.
+
+- Start a reorder from a grip inside its pane’s open modal while continuing to block presses behind it.
+
+- Reject presses from a stale reorder wrapper or drag handle while a replacement pane waits to publish.
+
+- Exclude panes whose enclosing layer skips painting when resolving stack and split drops.
+
+- Allow an independent pointer to begin a native drag while a mouse or pen reorder press is pending.
+
+- Allow drags from visible parts of clipped, off-center and slotted handles when no new modal blocks the press.
+
+- Restore the authored display of a reorder grip after its pressed state ends.
+
+- Keep insertion on the frozen track when dragging a sticky pane over its original slot.
+
+- Use the published arrangement and resting sticky insets when resolving drops against resting panes.
+
+- Keep fallback drag overlays aligned when CSS zoom scales their fixed coordinates.
+
+- Release closed or removed top-layer elements from the drag overlay’s layer history.
+
+- Pick the next row’s seam in grid gutters beside a pane spanning both rows.
+
+- Return ordinary insertion from ContainerHost.cellAt when the placed strategy has no cell probe.
+
+- Resolve percentage flow gaps against the container content box when choosing insertion seams.
+
+- Preserve the insertion order in the side padding of a single-track flow grid.
+
+- Keep seam selection linear beside long, unwrapped flex rows.
+
+- Keep the insertion seam before a zero-height grid row when hovering in its preceding gutter.
+
 - Keep portaled drop targets under the pointer when a preview moves their logical slots.
 
 - Document how to refresh a resting drag after a store-backed order callback’s external inputs change.

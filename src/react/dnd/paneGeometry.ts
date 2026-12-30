@@ -11,13 +11,15 @@ import {
 } from '../../index.js';
 import { type LayoutPoint, onScreen, type ScreenPoint, type ScreenRect } from '../../space.js';
 import { visibleRect } from '../../view.js';
+import type { DropChild } from './flowSeams.js';
 
 export function unshiftedChildren(
   frame: ElementFrame,
   layout: ContainerLayout,
   order: readonly string[],
   scroller: Element,
-): { id: string; rect: ScreenRect }[] {
+  keepLocal = false,
+): DropChild[] {
   const { placements, sticky } = layout;
   const live = { placements, sticky, visible: liveVisible(layout, scroller) };
   return order.flatMap((id) => {
@@ -25,7 +27,8 @@ export function unshiftedChildren(
     if (!shown) return [];
     // A drop aims at the box reserved for a turned pane, not the one drawn in it.
     const { x, y, z, w, h } = shown;
-    return [{ id, rect: frame.toScreen({ x, y, z, w, h }) }];
+    const rect = frame.toScreen({ x, y, z, w, h });
+    return [keepLocal ? { id, rect, layoutRect: shown } : { id, rect }];
   });
 }
 
@@ -91,9 +94,24 @@ export function childPointsIn(el: Element, base: ContainerLayout, scroller: Elem
     if (sameBox(slot, rest) || !(rest.w > 0 && rest.h > 0)) return point;
     frame ??= elementFrame(el);
     const at = frame.toLayout(point);
+    const sx = slot.w / rest.w;
+    const sy = slot.h / rest.h;
+    const dx = at.x - (rest.x + rest.w / 2);
+    const dy = at.y - (rest.y + rest.h / 2);
+    let offsetX = dx * sx;
+    let offsetY = dy * sy;
+    if (turn && !quarter && turn.deg % 180 !== 0 && sx !== sy) {
+      const angle = (turn.deg * Math.PI) / 180;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const localX = (cos * dx + sin * dy) * sx;
+      const localY = (cos * dy - sin * dx) * sy;
+      offsetX = cos * localX - sin * localY;
+      offsetY = sin * localX + cos * localY;
+    }
     const { x, y } = frame.toScreen({
-      x: slot.x + ((at.x - rest.x) * slot.w) / rest.w,
-      y: slot.y + ((at.y - rest.y) * slot.h) / rest.h,
+      x: slot.x + slot.w / 2 + offsetX,
+      y: slot.y + slot.h / 2 + offsetY,
       z: 0,
       w: 0,
       h: 0,

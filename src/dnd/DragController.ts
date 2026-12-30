@@ -18,6 +18,8 @@ import { trace } from '../trace.js';
 import {
   composedParent,
   contentBoxSize,
+  hasDropBox,
+  interactiveDropElement,
   isNativeModal,
   nativeModalAt,
   svgLayoutExtent,
@@ -600,15 +602,11 @@ export class DragController {
     const layers = this.elements.get(id) ?? [];
     const readRawElement = typeof element === 'function' ? element : () => element;
     const readElement = () => {
-      const target = readRawElement();
-      if (!target || target.isConnected === false) return null;
       const scoped = this.dropModal;
-      const modal = scoped && isNativeModal(scoped) ? scoped : undefined;
-      for (let node: Element | null = target; node; node = composedParent(node)) {
-        if (node.hasAttribute?.('inert')) return null;
-        if (modal ? node === modal : isNativeModal(node)) return target;
-      }
-      return modal ? null : target;
+      return interactiveDropElement(
+        readRawElement(),
+        scoped && isNativeModal(scoped) ? scoped : undefined,
+      );
     };
     let lastScroll: { layer: DropElementRegistration; box: Element } | undefined;
     let heldX = 0;
@@ -620,15 +618,7 @@ export class DragController {
         const document = this.dragDocument;
         if (!el || el.isConnected === false || (document && el.ownerDocument !== document))
           return null;
-        const style = el.ownerDocument?.defaultView?.getComputedStyle?.(el);
-        if (
-          style?.visibility === 'hidden' ||
-          style?.visibility === 'collapse' ||
-          style?.display === 'none' ||
-          style?.contentVisibility === 'hidden'
-        )
-          return null;
-        return el;
+        return hasDropBox(el) ? el : null;
       },
       scrollElement: () => {
         const scroll = options?.scrollEl;

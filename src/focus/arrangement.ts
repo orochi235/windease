@@ -395,7 +395,18 @@ function buildArrangement(
     /** Select the page containing the tab, preserving each wrapper's state. */
     pageStateFor(child: Node): unknown {
       if (!paged) return stored;
-      const pageLayout = layout;
+      let pageLayout = layout;
+      // An unmeasured view has no pages of its own; read them from a measured one.
+      if (flowed && layout && !layout.viewport) {
+        for (const candidate of focusHosts(view.store, node.id)) {
+          if (candidate === layout.host || candidate.includeChild?.(child) === false) continue;
+          const inputs = focusLayoutInputs(view.store, node, undefined, candidate);
+          if (inputs.viewport && inputs.strategy === outerStrategy) {
+            pageLayout = inputs;
+            break;
+          }
+        }
+      }
       const items =
         flowed && pageLayout?.viewport ? layoutRow(view, node.id, pageLayout).items : [];
       const select = (
@@ -496,10 +507,10 @@ function buildArrangement(
     /** Whether the wrapper filters admit the tab on arrival, regardless of host or page. */
     takesTab,
     filtersTabs: tabFilters.length > 0,
-    /** Whether the tab can be selected, on any page and in any view: every host of the
-     *  container shares the selection. */
+    /** Whether the tab can be selected here, on any page. `arrangementOf` widens this to
+     *  the other views, since they share the selection. */
     includesTab(child: Node): boolean {
-      return admits(child) && takesTab(child);
+      return takesTab(child) && admits(child);
     },
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(
@@ -526,13 +537,6 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
   const base = buildArrangement(...args);
   if (!base) return undefined;
   const preferred = { host: host === null ? null : base.host, arrangement: base };
-  if (host !== undefined || preview !== undefined || !hasMultipleFocusHosts(view.store, node.id)) {
-    return {
-      ...base,
-      selectTab: (child: Node) => (base.includesTab(child) ? preferred : undefined),
-    };
-  }
-
   let views: (typeof preferred)[] | undefined;
   const drawingViews = () => {
     if (views) return views;
@@ -562,6 +566,22 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
     }
     return undefined;
   };
+  if (host) {
+    // One view was asked for, so its wrappers decide what is a tab. Which view's
+    // `includeChild` admits it does not matter: they share the selection.
+    const select = (child: Node) => (base.takesTab(child) ? selectTab(child) : undefined);
+    return {
+      ...base,
+      selectTab: select,
+      includesTab: (child: Node) => select(child) !== undefined,
+    };
+  }
+  if (host === null || preview || !hasMultipleFocusHosts(view.store, node.id)) {
+    return {
+      ...base,
+      selectTab: (child: Node) => (base.includesTab(child) ? preferred : undefined),
+    };
+  }
   return {
     ...base,
     selectTab,

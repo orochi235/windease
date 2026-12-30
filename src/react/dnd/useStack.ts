@@ -4,6 +4,7 @@ import {
   drawnContainerState,
   focusHost,
   focusLayoutInputs,
+  headlessLayoutSnapshot,
   navigationHost,
   noteHeadlessStrategy,
   watchHost,
@@ -79,7 +80,10 @@ export function useStack(containerId: NodeId): StackModel {
     [store, containerId, outside, drawnBy, registry],
   );
   // The scope's own container renders on its host's changes, so inside it only another host counts.
-  const readHost = () => (outside ? findHost()?.inputs() : findHost());
+  const readHost = () => {
+    const host = findHost();
+    return host ? (outside ? host.inputs() : host) : headlessLayoutSnapshot(store, parent);
+  };
   useSyncExternalStore(
     useCallback(
       (listener) => watchHost(store, containerId, findHost, listener),
@@ -133,6 +137,7 @@ export function useStack(containerId: NodeId): StackModel {
       ? strategy.layout(layoutInput(row, { pointer }, { ...query, container: viewport }))
       : undefined;
   const channels = scoped?.channels ?? projected?.channels;
+  const pageMembers = scoped?.pageMembers ?? projected?.pageMembers;
   const placements = scoped?.placements ?? projected?.placements;
   const shown = !projected && query ? strategy?.shownChildren?.(query) : undefined;
   const placedTab =
@@ -142,7 +147,13 @@ export function useStack(containerId: NodeId): StackModel {
   const pageId = showingIncoming && !placedTab ? previewSourceId : placedTab?.id;
   const page = pageId === undefined ? undefined : channels?.get(pageId)?.page;
   const tabs = candidates.flatMap((child) => {
-    if (stack?.flowed && page !== undefined && channels?.get(child.id)?.page !== page) return [];
+    if (
+      stack?.flowed &&
+      (pageMembers
+        ? !pageMembers.has(child.id)
+        : page !== undefined && channels?.get(child.id)?.page !== page)
+    )
+      return [];
     const tab: StackTab = { id: child.id, title: accessibleName(store.published, child.id) };
     const bar = rectOf(scoped?.channels?.get(child.id), 'tab');
     if (bar) tab.bar = bar;

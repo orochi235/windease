@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
+import { machineIdentity } from '../../fsm.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
@@ -165,8 +166,11 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       )
         return;
       const target = path[0] ?? grip;
-      const source = movablePane(store.truth, nodeId);
-      if (!source) return;
+      const source = movablePane(store.published, nodeId, store.truth);
+      const live = movablePane(store.truth, nodeId);
+      if (!source || !live) return;
+      const identity = machineIdentity(source.lifecycle);
+      if (identity !== machineIdentity(live.lifecycle)) return;
       const pressParent = source.membership?.parentId;
       const at = screenPoint(e);
       trace('dnd', `pointerDown on handle for ${nodeId} at (${at.x},${at.y})`);
@@ -185,7 +189,8 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
               current !== null &&
               ownsPress(current, grip, nodeId) &&
               !isEditable(current, grip) &&
-              child?.lifecycle === source.lifecycle &&
+              child !== undefined &&
+              machineIdentity(child.lifecycle) === identity &&
               child.membership?.parentId === pressParent &&
               gripShows(current, grip)
             );

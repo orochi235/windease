@@ -301,7 +301,8 @@ export function cellAt(
   const viewport = s.viewport;
   if (!container || !viewport || node.hints?.render === 'flow') return undefined;
   const strategy = s.registry.get(container.strategyId);
-  if (!strategy?.cellAt) return undefined;
+  if (!strategy) return undefined;
+  if (!strategy.cellAt) return null;
   const { items, hidden } = hostRow(s, s.store.published);
   const incoming =
     sourceId !== undefined && !items.some(({ id }) => id === sourceId)

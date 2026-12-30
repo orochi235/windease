@@ -21,6 +21,8 @@ export interface ContainerLayout {
   unplaced: NodeId[];
   /** Width hints for measuring withheld children. See `LayoutResult.unplacedMeasureWidths`. */
   unplacedMeasureWidths?: ReadonlyMap<NodeId, number>;
+  /** @internal Children admitted to the innermost pager’s shown page. */
+  pageMembers?: ReadonlySet<NodeId>;
   viewport: { w: number; h: number } | null;
   /** True when these placements came from a `preview` input. */
   isPreview: boolean;

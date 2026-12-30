@@ -1,8 +1,10 @@
 import { axisFromRects } from '../../dnd/insertionIndex.js';
+import type { Rect } from '../../layout-types.js';
 import type { ScreenPoint, ScreenRect } from '../../space.js';
+import { contentBoxSize, renderedChildren } from '../../view-dom.js';
 
 /** A pane a drop can land beside, and its box on screen. */
-export type DropChild = { id: string; rect: ScreenRect };
+export type DropChild = { id: string; rect: ScreenRect; flowInline?: boolean; layoutRect?: Rect };
 
 export function otherAxis(axis: 'x' | 'y'): 'x' | 'y' {
   return axis === 'x' ? 'y' : 'x';
@@ -12,6 +14,7 @@ export function flowAxis(
   rects: readonly { rect: ScreenRect }[],
   css: CSSStyleDeclaration | undefined,
   loneInline: boolean,
+  grid: ReturnType<typeof gridFlow>,
 ): 'x' | 'y' {
   const vertical = isVerticalWriting(css);
   if (isFlex(css)) {
@@ -19,19 +22,28 @@ export function flowAxis(
     return vertical === rows ? 'y' : 'x';
   }
   const block = vertical ? 'x' : 'y';
-  if (!isGrid(css)) {
+  if (!grid) {
     const inline = otherAxis(block);
     if (rects.length > 1) return axisFromRects(rects, inline, true);
     return loneInline ? inline : block;
   }
+  const { preferred, tracks } = grid;
+  if (tracks > 1) return preferred;
+  if (tracks === 1) return otherAxis(preferred);
+  return rects.length < 2 ? preferred : axisFromRects(rects, preferred);
+}
+
+export function gridFlow(css: CSSStyleDeclaration | undefined) {
+  if (!isGrid(css)) return undefined;
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
-  // The used sizes. An auto-fit track that collapsed is 0px, and holds nothing.
-  const tracks = template.split(/\s+/).filter((size) => Number.parseFloat(size) > 0);
-  const preferred = columns ? block : block === 'x' ? 'y' : 'x';
-  if (tracks.length > 1) return preferred;
-  if (tracks.length === 1) return preferred === 'x' ? 'y' : 'x';
-  return rects.length < 2 ? preferred : axisFromRects(rects, preferred);
+  // A used auto-fit track that collapsed holds nothing.
+  let tracks = 0;
+  for (const size of template.split(/\s+/)) {
+    if (Number.parseFloat(size) > 0 && ++tracks === 2) break;
+  }
+  const block = isVerticalWriting(css) ? 'x' : 'y';
+  return { preferred: columns ? block : otherAxis(block), tracks };
 }
 
 function isGrid(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaration {
@@ -46,14 +58,22 @@ function isFlex(
   return !!css && ['flex', 'inline-flex', 'inline flex', 'block flex'].includes(css.display);
 }
 
-/** Whether CSS lines `el` up with its siblings, rather than placing it on its own. */
-export function isInFlow(el: Element | undefined): boolean {
-  const position = el?.ownerDocument.defaultView?.getComputedStyle(el).position;
-  return position !== 'absolute' && position !== 'fixed';
-}
-
-export function isInline(el: Element): boolean {
-  return !!el.ownerDocument.defaultView?.getComputedStyle(el).display.startsWith('inline');
+/** The inline or block role of the pane's in-flow box, if it has one. */
+export function flowInline(el: Element, css: CSSStyleDeclaration | undefined): boolean | undefined {
+  if (css?.position === 'absolute' || css?.position === 'fixed' || css?.display === 'none')
+    return undefined;
+  if (css?.display !== 'contents') return css?.display.startsWith('inline') ?? false;
+  let inline: boolean | undefined;
+  const view = el.ownerDocument.defaultView;
+  for (const child of renderedChildren(el)) {
+    if (child.nodeType === 3 && child.textContent?.trim()) inline = true;
+    if (child.nodeType !== 1) continue;
+    const element = child as Element;
+    const role = flowInline(element, view?.getComputedStyle(element));
+    if (role === false) return false;
+    if (role === true) inline = true;
+  }
+  return inline;
 }
 
 function isVerticalWriting(css: CSSStyleDeclaration | undefined): boolean {
@@ -83,34 +103,62 @@ export function seamInLines(
   front: DropChild | undefined,
   point: ScreenPoint,
   axis: 'x' | 'y',
-  { oneLine, gutter, descending, backwards }: FlowDirection,
+  { oneLine, gutter, spanningGutter, descending, backwards }: FlowDirection,
 ): number {
   const across = otherAxis(axis);
   const end = (rect: ScreenRect, on: 'x' | 'y') => rect[on] + (on === 'x' ? rect.w : rect.h);
   const away = ({ rect }: DropChild, on: 'x' | 'y') =>
     Math.max(rect[on] - point[on], point[on] - end(rect, on), 0);
   const overlaps = ({ rect: a }: DropChild, { rect: b }: DropChild) =>
-    a[across] < end(b, across) && end(a, across) > b[across];
+    a[across] === b[across] || (a[across] < end(b, across) && end(a, across) > b[across]);
   let near = front;
   if (!near) {
     let under = oneLine ? panes : panes.filter((pane) => away(pane, across) === 0);
+    const isAhead = ({ rect }: DropChild) => rect[across] > point[across] !== backwards;
+    const firstOnLine = (next: DropChild): number => {
+      let first = next;
+      let start = next.rect[axis];
+      for (const pane of panes) {
+        if (!isAhead(pane) || !overlaps(pane, next)) continue;
+        const at = pane.rect[axis];
+        if (
+          (descending ? at > start : at < start) ||
+          (at === start && away(pane, across) < away(first, across))
+        ) {
+          first = pane;
+          start = at;
+        }
+      }
+      return panes.indexOf(first);
+    };
     if (!under.length) {
       const byDistance = [...panes].sort((a, b) => away(a, across) - away(b, across));
-      const isAhead = ({ rect }: DropChild) => rect[across] > point[across] !== backwards;
       const next = byDistance.find(isAhead);
       const last = byDistance.find((pane) => !isAhead(pane));
       if (!next) return panes.length;
-      if (!last || away(next, across) + away(last, across) <= gutter + 0.5) {
-        const first = byDistance
-          .filter((pane) => isAhead(pane) && overlaps(pane, next))
-          .sort((a, b) => (a.rect[axis] - b.rect[axis]) * (descending ? -1 : 1))[0]!;
-        return panes.indexOf(first);
-      }
+      if (!last || away(next, across) + away(last, across) <= gutter + 0.5)
+        return firstOnLine(next);
       under = [byDistance[0]!];
+    } else if (!oneLine && spanningGutter > 0) {
+      let next: DropChild | undefined;
+      let before = Infinity;
+      let after = Infinity;
+      for (const pane of panes) {
+        if (away(pane, axis) !== 0) continue;
+        const distance = away(pane, across);
+        if (distance === 0) continue;
+        if (!isAhead(pane)) before = Math.min(before, distance);
+        else if (distance < after) {
+          after = distance;
+          next = pane;
+        }
+      }
+      if (next && before + after <= spanningGutter + 0.5) return firstOnLine(next);
     }
     for (const pane of panes) {
       // A pane spanning two lines shares each with the panes beside it, but does not join them.
-      if (!under.includes(pane) && !under.every((other) => overlaps(pane, other))) continue;
+      if (!oneLine && !under.includes(pane) && !under.every((other) => overlaps(pane, other)))
+        continue;
       const closer = near
         ? away(near, axis) - away(pane, axis) || away(near, across) - away(pane, across)
         : 0;
@@ -127,6 +175,7 @@ type FlowDirection = {
   oneLine: boolean;
   /** The widest space between two lines that is a gutter, on screen. */
   gutter: number;
+  spanningGutter: number;
   /** Along a line, and from one line to the next, panes run from high to low on screen. */
   descending: boolean;
   backwards: boolean;
@@ -134,23 +183,31 @@ type FlowDirection = {
 
 /** How panes run on screen, for a container CSS lays out, or without `css` a placed grid. */
 export function flowDirection(
+  element: Element,
   css: CSSStyleDeclaration | undefined,
-  isPlacedGrid: boolean,
+  placedGap: number | undefined,
   layoutAxis: 'x' | 'y',
   axis: 'x' | 'y',
   sign: (screenAxis: 'x' | 'y') => number,
+  grid: ReturnType<typeof gridFlow>,
 ): FlowDirection {
   const vertical = isVerticalWriting(css);
   const across = sign(otherAxis(axis));
+  const rowGap = (layoutAxis === 'x') !== vertical;
+  const gap = css && (grid || isFlex(css)) ? (rowGap ? css.rowGap : css.columnGap) : undefined;
+  let gutter = gap === undefined ? Infinity : Number.parseFloat(gap) || 0;
+  if (gap?.endsWith('%')) {
+    const { w, h } = contentBoxSize(element);
+    gutter *= (rowGap !== vertical ? h : w) / 100;
+  }
   return {
     oneLine: isFlex(css)
       ? !css.flexWrap.startsWith('wrap')
-      : !isPlacedGrid && !isGrid(css) && layoutAxis === (vertical ? 'x' : 'y'),
-    gutter:
-      isGrid(css) || isFlex(css)
-        ? (Number.parseFloat((layoutAxis === 'x') !== vertical ? css.rowGap : css.columnGap) || 0) *
-          Math.abs(across)
-        : Infinity,
+      : grid
+        ? grid.tracks === 1 && layoutAxis !== grid.preferred
+        : placedGap === undefined && layoutAxis === (vertical ? 'x' : 'y'),
+    gutter: gutter * Math.abs(across),
+    spanningGutter: (placedGap ?? (grid ? gutter : 0)) * Math.abs(across),
     descending: descendingFlow(css, layoutAxis) !== sign(axis) < 0,
     backwards:
       (descendingFlow(css, otherAxis(layoutAxis), false) !== across < 0) !==

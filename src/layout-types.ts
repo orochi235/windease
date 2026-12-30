@@ -529,6 +529,8 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
   unplaced?: TId[];
   /** @internal Children deliberately withheld by the active view. */
   withheld?: ReadonlySet<TId>;
+  /** @internal Children admitted to the innermost pager’s shown page. */
+  pageMembers?: ReadonlySet<TId>;
   /** Wrapping widths for offscreen measurement of withheld children, in layout pixels. */
   unplacedMeasureWidths?: ReadonlyMap<TId, number>;
   /**

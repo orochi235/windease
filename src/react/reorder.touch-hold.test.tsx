@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { useState } from 'react';
+import { createElement, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -106,6 +106,51 @@ function touchMoveBlocked(): boolean {
   window.dispatchEvent(e);
   return e.defaultPrevented;
 }
+
+it('claims the first touch on a handle in a late open shadow tree', () => {
+  const name = 'late-touch-grip';
+  customElements.define(name, class extends HTMLElement {});
+  const store = makeStore(false);
+  store.updateContainerConfig(Z, { reorder: 'handle' });
+  let controller!: DragController;
+  function Capture() {
+    controller = useDragController();
+    return null;
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <DragProvider dragOverlay={null}>
+          <Capture />
+          <Container
+            parentId={Z}
+            chrome={{
+              panel: ({ node }) => createElement(name, { 'data-testid': `host-${node.id}` }),
+            }}
+            viewport={{ w: 100, h: 200 }}
+          />
+        </DragProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const root = getByTestId('host-a').attachShadow({ mode: 'open' });
+  const grip = root.appendChild(document.createElement('button'));
+  grip.setAttribute('data-windease-handle', '');
+  expect(grip.getAttribute('data-windease-grip-policy')).toBeNull();
+  down(grip, 'touch');
+  fireEvent.touchStart(grip, { changedTouches: [{ identifier: 5, clientX: 10, clientY: 10 }] });
+  expect(fireEvent.touchMove(grip, { changedTouches: [{ identifier: 5 }] })).toBe(false);
+  expect(fireEvent.touchMove(grip, { changedTouches: [{ identifier: 6 }] })).toBe(true);
+  expect(grip.getAttribute('data-windease-grip-policy')).toBe('claim');
+  move(40, 40);
+  expect(controller.state()?.draggingId).toBe('a');
+  up(40, 40);
+  expect(fireEvent.touchMove(grip, { changedTouches: [{ identifier: 5 }] })).toBe(true);
+  down(grip, 'touch');
+  move(40, 40);
+  expect(controller.state()?.draggingId).toBe('a');
+  up(40, 40);
+});
 
 describe("touchScroll: 'hold'", () => {
   it.each(['grip', 'row-a'])(

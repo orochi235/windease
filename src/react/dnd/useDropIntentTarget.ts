@@ -21,15 +21,15 @@ import type { ContainerLayout, NodeId, StickyInset } from '../../index.js';
 import type { LayoutDropCell } from '../../layout-types.js';
 import type { LayoutPoint, ScreenPoint, ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
-import { bindingElement, type ElementInput } from '../../view-dom.js';
+import { bindingElement, type ElementInput, renderedBranch } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import {
   type DropChild,
   flowAxis,
   flowDirection,
-  isInFlow,
-  isInline,
+  flowInline,
+  gridFlow,
   otherAxis,
   seamInLines,
 } from './flowSeams.js';
@@ -144,22 +144,22 @@ function nearOwnEdge(el: Element, point: ScreenPoint): boolean {
 function isDrawn(pane: Element, container: Element, dragged: boolean): boolean {
   const view = pane.ownerDocument.defaultView;
   if (!view || (!dragged && pane.getAttribute('aria-hidden') === 'true')) return false;
-  for (let box: Element | null = pane; box && box !== container; box = box.parentElement) {
-    if (view.getComputedStyle(box).display === 'none') return false;
-  }
-  return view.getComputedStyle(pane).visibility === 'visible';
+  return renderedBranch(pane, container) && view.getComputedStyle(pane).visibility === 'visible';
 }
 
 /** A pane's box on screen. A `display: contents` one has the box around what it renders, if any. */
-function paneBox(pane: Element): ScreenRect | undefined {
+function paneBox(
+  pane: Element,
+  css = pane.ownerDocument.defaultView?.getComputedStyle(pane),
+): ScreenRect | undefined {
   const view = pane.ownerDocument.defaultView;
-  if (view?.getComputedStyle(pane).display === 'contents') return contentBox(pane);
+  if (css?.display === 'contents') return contentBox(pane);
   // The frame around a fitted or zoomed pane holds its depth.
   const frame = pane.parentElement?.closest('[data-view-frame]');
   const framed = frame && frame.getAttribute('data-view-frame') === pane.getAttribute('data-node');
   return {
     ...screenBox(pane),
-    z: Number(view?.getComputedStyle(framed ? frame : pane).zIndex) || 0,
+    z: Number(framed ? view?.getComputedStyle(frame).zIndex : css?.zIndex) || 0,
   };
 }
 
@@ -177,19 +177,17 @@ function frontPane(
   point: ScreenPoint,
   previewed: boolean,
   sticky?: ReadonlyMap<string, StickyInset>,
+  source?: NodeId,
 ): DropChild | undefined {
-  const hits = children.filter(({ rect }) => containsPoint(rect, point));
+  const hits = children.filter(
+    ({ id, rect }) => (id !== source || sticky?.has(id)) && containsPoint(rect, point),
+  );
   const atRest = ({ id, rect }: DropChild) => {
     const element = elements.get(id);
     const box = element && paneBox(element);
     return box !== undefined && sameBox(box, rect);
   };
-  if (!previewed && hits.length > 1 && hits.every(atRest)) {
-    const ids = hits.map(({ id }) => id as NodeId);
-    const top = topmostAt(ids, point.x, point.y, (id) => elements.get(id) ?? null);
-    if (top !== undefined) return hits.find(({ id }) => id === top);
-  }
-  return hits.reduce<DropChild | undefined>(
+  const front = hits.reduce<DropChild | undefined>(
     (front, hit) =>
       !front ||
       hit.rect.z > front.rect.z ||
@@ -198,6 +196,13 @@ function frontPane(
         : front,
     undefined,
   );
+  if (front?.id === source) return undefined;
+  if (!previewed && hits.length > 1 && hits.every(atRest)) {
+    const ids = hits.map(({ id }) => id as NodeId);
+    const top = topmostAt(ids, point.x, point.y, (id) => elements.get(id) ?? null);
+    if (top !== undefined) return hits.find(({ id }) => id === top);
+  }
+  return front;
 }
 
 /**
@@ -233,12 +238,12 @@ export function useDropIntentTarget(
     const scrollElement = () => bindingElement(latest.current.scrollRef);
     const arrangement = () => {
       const { strategyId, strategy } = latest.current;
-      const node = store.truth.getNode(parentId);
+      const node = store.published.getNode(parentId);
       if (strategyId === undefined || !node) return undefined;
       // The config of a container now under another strategy is not this one's to read.
       const config = strategyId === node.container?.strategyId ? node.container?.config : {};
       return arrangementOf(
-        store.truth,
+        store.published,
         node,
         config,
         strategy ?? strategyNamed(store, strategyId, undefined),
@@ -254,6 +259,11 @@ export function useDropIntentTarget(
       const order = flowOrder ?? (isFlow ? undefined : new Map(members.map((id, i) => [id, i])));
       const rank = (id: string) => order?.get(id as NodeId) ?? Infinity;
       const frame = elementFrame(el);
+      const { a, b, c, d } = frame.matrix;
+      const turned = Math.abs(b) >= 1e-7 || Math.abs(c) >= 1e-7;
+      const quarter =
+        Math.abs(a) < 1e-7 && Math.abs(d) < 1e-7 && Math.abs(b) >= 1e-7 && Math.abs(c) >= 1e-7;
+      const oblique = turned && !quarter;
       const scroller = scrollElement() ?? el;
       const previewed = previewDisplaces(el);
       const mounted = new Map<string, Element>();
@@ -272,16 +282,33 @@ export function useDropIntentTarget(
       if (base) {
         // A preview can leave out a pane that shows again without it.
         const ids = members.filter((id) => elements.has(id) || (previewed && !mounted.has(id)));
-        children = unshiftedChildren(frame, base, ids, scroller);
+        children = unshiftedChildren(frame, base, ids, scroller, oblique);
       } else {
         children = [...mounted.keys()].flatMap((id) => {
           const element = elements.get(id);
-          const rect = element && paneBox(element);
-          return rect ? [{ id, rect }] : [];
+          if (!element) return [];
+          const css = element.ownerDocument.defaultView?.getComputedStyle(element);
+          const rect = paneBox(element, css);
+          if (!rect) return [];
+          const inline = isFlow ? flowInline(element, css) : undefined;
+          return [inline === undefined ? { id, rect } : { id, rect, flowInline: inline }];
         });
       }
       if (order) children.sort((a, b) => rank(a.id) - rank(b.id));
-      return { visible, members, frame, scroller, previewed, elements, base, children };
+      const sticky = base ? base.sticky : latest.current.sticky;
+      return {
+        visible,
+        members,
+        frame,
+        scroller,
+        previewed,
+        elements,
+        base,
+        children,
+        sticky,
+        quarter,
+        oblique,
+      };
     };
     return {
       ...(hasScroll ? { scrollEl: scrollElement } : {}),
@@ -336,13 +363,23 @@ export function useDropIntentTarget(
           dropIntent,
           cellAt,
           requireCell,
-          sticky,
         } = latest.current;
         const sourceId = controller.state()?.draggingId;
         const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
-        const { visible, members, frame, scroller, previewed, elements, base, children } =
-          samplePanes(el, sourceId);
-        const hasSticky = !isFlow && (sticky?.size || base?.sticky?.size);
+        const {
+          visible,
+          members,
+          frame,
+          scroller,
+          previewed,
+          elements,
+          base,
+          children,
+          sticky,
+          quarter,
+          oblique,
+        } = samplePanes(el, sourceId);
+        const hasSticky = !isFlow && sticky?.size;
         const stickyArrangement = hasSticky ? arrangement() : undefined;
         const gap = stickyArrangement?.options.gap;
         const stickyGap = typeof gap === 'number' ? Math.max(0, gap) : 0;
@@ -370,24 +407,22 @@ export function useDropIntentTarget(
         const arranged = isFlow ? undefined : hasSticky ? stickyArrangement : arrangement();
         const isRow = arranged?.arranges === 'row';
         const isPlacedGrid = arranged?.arranges === 'grid';
-        const { matrix } = frame;
-        const quarter =
-          Math.abs(matrix.a) < 1e-7 &&
-          Math.abs(matrix.d) < 1e-7 &&
-          Math.abs(matrix.b) >= 1e-7 &&
-          Math.abs(matrix.c) >= 1e-7;
+        const flowChildren =
+          isFlow && !declaredAxis
+            ? children.filter((pane) => pane.flowInline !== undefined)
+            : children;
         const localRects =
           quarter && isFlow
-            ? children.map(({ rect }) => ({
+            ? flowChildren.map(({ rect }) => ({
                 rect: { ...rect, x: rect.y, y: rect.x, w: rect.h, h: rect.w },
               }))
-            : children;
-        const lone = elements.size === 1 ? [...elements.values()][0] : undefined;
-        const loneInline = isFlow && lone ? isInline(lone) : false;
+            : flowChildren;
+        const cssGrid = gridFlow(css);
+        const loneInline = flowChildren.length === 1 && flowChildren[0]?.flowInline === true;
         const layoutAxis: 'x' | 'y' =
           declaredAxis ??
           (isFlow
-            ? flowAxis(localRects, css, loneInline)
+            ? flowAxis(localRects, css, loneInline, cssGrid)
             : isRow
               ? arranged.options.axis === 'y'
                 ? 'y'
@@ -399,6 +434,7 @@ export function useDropIntentTarget(
         const sign = (screenAxis: 'x' | 'y') => frameAxis(frame, screenAxis, quarter);
         const reflected = sign(axis) < 0;
         const mapped = [...filtered];
+        const rowPoint = isRow && base && oblique ? frame.toLayout(point) : undefined;
         // Strip children keep their DOM order through a raise, while layout
         // places them in the new order. Midpoint scanning needs that order.
         if (
@@ -406,7 +442,9 @@ export function useDropIntentTarget(
           !isFlow &&
           !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[layoutAxis] !== undefined)
         ) {
-          mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
+          if (rowPoint)
+            mapped.sort((a, b) => a.layoutRect![layoutAxis] - b.layoutRect![layoutAxis]);
+          else mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
         }
         const drawn = mapped.map((r) => r.id);
         const visibleIndex = (seam: number): number => {
@@ -424,7 +462,7 @@ export function useDropIntentTarget(
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
-        const front = frontPane(filtered, elements, point, previewed, heldPanes);
+        const front = frontPane(children, elements, point, previewed, heldPanes, sourceId);
         const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const gutter =
           !front &&
@@ -437,23 +475,27 @@ export function useDropIntentTarget(
             stickyGap * Math.abs(sign('x')),
             stickyGap * Math.abs(sign('y')),
           );
-        const tiled =
-          isRow || isPlacedGrid
-            ? arranged.members(visible)
-            : isFlow
-              ? new Set<string>(drawn.filter((id) => isInFlow(elements.get(id))))
-              : undefined;
-        const atSeam = ({ id, rect }: DropChild) =>
+        const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
+        const atSeam = ({ id, rect, flowInline }: DropChild) =>
+          (!isFlow || flowInline !== undefined) &&
           (!tiled || tiled.has(id)) &&
           (onSticky
             ? id === front?.id
             : !front || !heldPanes?.has(id as NodeId) || !containsPoint(rect, point));
-        const scoped = tiled || (heldPanes && front);
+        const scoped = isFlow || tiled || (heldPanes && front);
         const targetRects = scoped ? mapped.filter(atSeam) : mapped;
         const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid
-            ? flowDirection(css, isPlacedGrid, layoutAxis, axis, sign)
+            ? flowDirection(
+                el,
+                css,
+                isPlacedGrid ? Number(arranged.options.gap ?? 0) : undefined,
+                layoutAxis,
+                axis,
+                sign,
+                cssGrid,
+              )
             : undefined;
         // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.
         const inFrozen = !!gutter && gutter.held === heldAcross;
@@ -488,6 +530,14 @@ export function useDropIntentTarget(
               layer.length > 0
                 ? seamAmongMapped(layer, seamInLines(layer, under, point, axis, flow))
                 : seamAmongMapped(targetRects, targetRects.length);
+          } else if (rowPoint) {
+            const slot = targetRects.findIndex(({ layoutRect }) => {
+              const rect = layoutRect!;
+              return (
+                rowPoint[layoutAxis] < rect[layoutAxis] + (layoutAxis === 'x' ? rect.w : rect.h) / 2
+              );
+            });
+            seam = seamAmongMapped(targetRects, slot < 0 ? targetRects.length : slot);
           } else if (front && band?.kind === 'insert' && targetRects.includes(front)) {
             seam = seamAmongMapped(targetRects, targetRects.indexOf(front) + band.index);
           } else {

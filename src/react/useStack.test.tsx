@@ -14,6 +14,7 @@ import {
   Store,
   stackStrategy,
 } from '../index.js';
+import { withDropOutcome } from '../test-utils/drop-outcome.js';
 import { Container } from './Container.js';
 import { useStack } from './dnd/useStack.js';
 import { type LayoutInfo, LayoutScope } from './LayoutContext.js';
@@ -50,7 +51,7 @@ function seeded(config: Record<string, unknown> = {}): Store {
 function mount(
   store: Store,
   channels?: Map<NodeId, Record<string, number>>,
-  layout?: Pick<LayoutInfo, 'previewSourceId' | 'placements' | 'containerId'>,
+  layout?: Pick<LayoutInfo, 'previewSourceId' | 'placements' | 'containerId' | 'pageMembers'>,
 ) {
   const seen: { current: ReturnType<typeof useStack> | null } = { current: null };
   const Probe = memo(function Probe() {
@@ -356,6 +357,57 @@ describe('useStack', () => {
     expect(mount(store).current?.activeId).toBe('b');
   });
 
+  it('selects a tab admitted by another rendering of the same stack', async () => {
+    const store = seeded();
+    const stack = id('s1');
+    const strategies = new Map([['stack', stackStrategy as never]]);
+    const first = new ContainerHost(store, stack, strategies, {
+      includeChild: (child) => child.id === 'a',
+    });
+    const second = new ContainerHost(store, stack, strategies, {
+      includeChild: (child) => child.id === 'b',
+    });
+    first.setViewport({ w: 300, h: 200 });
+    second.setViewport({ w: 300, h: 200 });
+    try {
+      const seen = mount(store);
+      expect(seen.current?.tabs.map(({ id }) => id)).toEqual(['b']);
+      await act(async () => seen.current?.activate(id('a')));
+      expect(store.truth.getNode(stack)?.container?.config).toMatchObject({ activeId: 'a' });
+      expect(seen.current?.tabs.map(({ id }) => id)).toEqual(['b']);
+    } finally {
+      second.destroy();
+      first.destroy();
+    }
+  });
+
+  it('updates external tabs after a headless viewport redraw', async () => {
+    const store = seeded();
+    const stack = id('s1');
+    const strategy = {
+      ...stackStrategy,
+      layout: (input: Parameters<typeof stackStrategy.layout>[0]) =>
+        stackStrategy.layout({
+          ...input,
+          options: { ...input.options, activeId: input.container.w < 200 ? 'b' : 'a' },
+        }),
+    };
+    const draw = (w: number) =>
+      runStrategyForContainer(store, stack, { w, h: 160 }, strategy, undefined);
+    draw(300);
+    const seen = mount(store);
+    expect(seen.current?.activeId).toBe('a');
+    await act(async () => {
+      draw(150);
+    });
+    expect(seen.current?.activeId).toBe('b');
+    const unchanged = seen.current;
+    await act(async () => {
+      draw(150);
+    });
+    expect(seen.current).toBe(unchanged);
+  });
+
   it('selects the current flowed page inside and outside the layout scope', async () => {
     const store = seeded({ mode: 'flowed' });
     const stack = id('s1');
@@ -371,6 +423,56 @@ describe('useStack', () => {
     await act(async () => store.setContainerState(stack, { ...first, page: 1 }));
     expect(external.current?.tabs.map(({ id }) => id)).toEqual(['b']);
     expect(external.current?.activeId).toBe('b');
+  });
+
+  it.each(['assigned', 'flowed'])('uses the inner flowed page inside a %s pager', (mode) => {
+    const store = seeded({ mode, inner: { mode: 'flowed' } });
+    const stack = id('s1');
+    const nested = pageStrategy(pagedStack);
+    store.setStrategy(stack, 'nested-stack');
+    const drawn = runStrategyForContainer(store, stack, { w: 300, h: 160 }, nested, undefined);
+    expect(drawn.placements.has(id('a'))).toBe(true);
+    expect(drawn.placements.has(id('b'))).toBe(false);
+    expect(mount(store).current?.tabs.map(({ id }) => id)).toEqual(['a']);
+  });
+
+  it('keeps an incoming preview on its own flowed page inside an assigned pager', () => {
+    const store = seeded({ inner: { mode: 'flowed' } });
+    const stack = id('s1');
+    const incoming = id('incoming');
+    const from = id('from');
+    store.registerNode(
+      createNode({ id: from, kind: 'zone', container: { strategyId: 'stack', config: {} } }),
+    );
+    store.registerNode(createNode({ id: incoming, kind: 'panel', parentId: from }));
+    store.showNode(incoming);
+    const nested = pageStrategy(pagedStack);
+    const registry = new Map([['nested-stack', nested as never]]);
+    store.setStrategy(stack, 'nested-stack');
+    const host = new ContainerHost(store, stack, registry);
+    try {
+      host.setViewport({ w: 300, h: 160 });
+      host.setPreview(
+        withDropOutcome(
+          store,
+          stack,
+          { insertId: incoming, insertIndex: 0, cursor: { x: 10, y: 50 } },
+          registry,
+        ),
+      );
+      const drawn = host.layout();
+      expect(drawn.isPreview).toBe(true);
+      expect(drawn.pageMembers).toEqual(new Set([incoming]));
+      expect(drawn.placements.has(incoming)).toBe(true);
+      const seen = mount(store, new Map(drawn.channels), {
+        placements: drawn.placements,
+        pageMembers: drawn.pageMembers!,
+        previewSourceId: incoming,
+      });
+      expect(seen.current?.tabs).toEqual([]);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('reports each tab its own bar under stacked tabs', () => {

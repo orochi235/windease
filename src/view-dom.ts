@@ -107,6 +107,61 @@ export function flatTreeContains(parent: Element, child: Element): boolean {
   return false;
 }
 
+/** A drop target must be connected and within the interactive side of a modal. */
+export function interactiveDropElement(target: Element | null, modal?: Element): Element | null {
+  if (!target || target.isConnected === false) return null;
+  for (let node: Element | null = target; node; node = composedParent(node)) {
+    if (node.hasAttribute?.('inert')) return null;
+    if (modal ? node === modal : isNativeModal(node)) return target;
+  }
+  return modal ? null : target;
+}
+
+/** Whether the target's own box can receive drops. */
+export function hasDropBox(el: Element): boolean {
+  const style = el.ownerDocument?.defaultView?.getComputedStyle?.(el);
+  return (
+    style?.visibility !== 'hidden' &&
+    style?.visibility !== 'collapse' &&
+    style?.display !== 'none' &&
+    style?.contentVisibility !== 'hidden'
+  );
+}
+
+/** Check that a composed branch is rendered up to, but excluding, its drawing container. */
+export function renderedBranch(
+  wrapper: Element,
+  stop?: Element,
+  descendants = false,
+  interactive = false,
+): boolean {
+  const view = wrapper.ownerDocument.defaultView;
+  let child: Element | null = null;
+  let escapesInert = false;
+  for (let node: Element | null = wrapper; node && node !== stop; node = composedParent(node)) {
+    const css = view?.getComputedStyle(node);
+    const parent = node.parentElement;
+    if (
+      (interactive && !escapesInert && node.hasAttribute('inert')) ||
+      css?.display === 'none' ||
+      ((child || descendants) && css?.contentVisibility === 'hidden') ||
+      (parent?.shadowRoot && !node.assignedSlot) ||
+      (parent?.localName === 'slot' &&
+        'assignedNodes' in parent &&
+        (parent as HTMLSlotElement).assignedNodes().length > 0) ||
+      (child &&
+        node.localName === 'details' &&
+        !node.hasAttribute('open') &&
+        node.querySelector(':scope > summary') !== child)
+    ) {
+      return false;
+    }
+    if (interactive && isNativeModal(node)) escapesInert = true;
+    child = node;
+  }
+  return true;
+}
+
 /** What an element renders inside it: its shadow tree, or what a slot is assigned, over its own children. */
 export function renderedChildren(parent: Element): Iterable<Node> {
   if (parent.localName === 'slot' && 'assignedNodes' in parent) {

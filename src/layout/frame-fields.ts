@@ -98,6 +98,7 @@ export const RESULT_FIELDS = {
   affordances: 'affordances',
   unplaced: 'free',
   withheld: 'free',
+  pageMembers: 'free',
   unplacedMeasureWidths: 'free',
   overflow: 'overflow',
   channels: 'channels',
