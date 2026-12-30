@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { navigableLeaves } from './focus/navigable.js';
+import { containerStrategy } from './focus/strategy-visibility.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
+import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { HostPreview, LayoutStrategy } from './layout-types.js';
 import { resolveMove } from './move.js';
@@ -106,4 +108,70 @@ it.each([undefined, stale])('leaves flow containers to the host layout engine', 
   expect(
     runStrategyForContainer(store, id('z'), viewport, stripStrategy, undefined, preview),
   ).toEqual({ placements: new Map(), affordances: [] });
+});
+
+it('uses the first headless stack strategy in the preview trial without publishing it', () => {
+  const store = scene({ from: ['b'] });
+  store.registerNode(
+    createNode({
+      id: id('to'),
+      container: { strategyId: 'tabs', config: { activeId: 'a', show: 'dropped' } },
+    }),
+  );
+  store.registerNode(createNode({ id: id('a'), parentId: id('to') }));
+  store.showNode(id('to'));
+  store.showNode(id('a'));
+  const draw = (preview?: HostPreview) =>
+    runStrategyForContainer(store, id('to'), viewport, stackStrategy, undefined, preview);
+  const result = draw({ insertId: 'b', cursor: { x: 5, y: 5 }, insertIndex: 1 });
+  expect([...result.placements.keys()]).toEqual(['b']);
+  const destination = store.truth.getNode(id('to'))!;
+  expect(destination.container?.config).toHaveProperty('activeId', 'a');
+  expect(containerStrategy(store, destination)).toBeUndefined();
+  draw();
+  store.moveNode(id('b'), id('to'));
+  expect([...draw().placements.keys()]).toEqual([...result.placements.keys()]);
+});
+
+it('uses the descendant registry even when the headless root has the same strategy ID', () => {
+  const store = scene({ z: ['a'], from: ['b'] });
+  store.registerNode(
+    createNode({
+      id: id('nested'),
+      parentId: id('z'),
+      container: { strategyId: 'custom', config: {} },
+    }),
+  );
+  store.registerNode(createNode({ id: id('child'), parentId: id('nested') }));
+  store.showNode(id('nested'));
+  store.showNode(id('child'));
+  const arranges = vi.fn(() => 'row' as const);
+  const nested = {
+    ...stripStrategy,
+    get arranges() {
+      return arranges();
+    },
+  };
+  const strategies = new Map([['custom', nested as never]]);
+  const draw = (preview?: HostPreview) =>
+    runStrategyForContainer(
+      store,
+      id('z'),
+      viewport,
+      stripStrategy,
+      undefined,
+      preview,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      strategies,
+    );
+  draw();
+  expect(arranges).toHaveBeenCalled();
+  arranges.mockClear();
+  expect(
+    draw({ insertId: 'b', cursor: { x: 5, y: 5 }, insertIndex: 1 }).placements.has(id('b')),
+  ).toBe(true);
+  expect(arranges).toHaveBeenCalled();
 });

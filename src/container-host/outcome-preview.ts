@@ -1,6 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
-import { tryHandPreview } from '../dnd/hand-preview.js';
+import { type HeadlessPreviewRoot, tryHandPreview } from '../dnd/hand-preview.js';
 import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { PACK_EPSILON } from '../layout/pack.js';
@@ -38,6 +38,7 @@ import { trace } from '../trace.js';
 export interface OutcomeLayoutInputs {
   readonly viewport: Size;
   readonly registry: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
+  readonly root?: HeadlessPreviewRoot;
   readonly natural?: ReadonlyMap<string, Size>;
   /** The host's filter over its own children. */
   readonly includeChild?: (node: Node) => boolean;
@@ -48,15 +49,30 @@ export interface OutcomeLayoutInputs {
   readonly preview?: Pick<HostPreview, 'insertId' | 'cursor'>;
 }
 
+function previewStrategyFor(
+  id: NodeId,
+  strategyId: string,
+  { root, registry }: OutcomeLayoutInputs,
+  created = false,
+) {
+  if (root?.id === id && root.strategyId === strategyId) return root.strategy;
+  return (
+    registry.get(strategyId) ??
+    (created && root?.strategyId === strategyId ? root.strategy : undefined)
+  );
+}
+
 /** Lay out `parentId` as `tree` holds it: the post-drop layout when `tree` is a trial's outcome. */
 export function layoutOutcome(
   tree: StoreView,
   parentId: NodeId,
-  { viewport, registry, natural, includeChild, drag, pointer, preview }: OutcomeLayoutInputs,
+  inputs: OutcomeLayoutInputs,
   inspect?: (items: readonly LayoutItem[], result: LayoutResult<NodeId, unknown>) => void,
+  created = false,
 ): LayoutResult<NodeId, unknown> {
+  const { viewport, registry, natural, includeChild, drag, pointer, preview } = inputs;
   const container = tree.getNode(parentId)?.container;
-  const strategy = container && registry.get(container.strategyId);
+  const strategy = container && previewStrategyFor(parentId, container.strategyId, inputs, created);
   if (!container || !strategy) {
     trace(
       'layout',
@@ -65,7 +81,7 @@ export function layoutOutcome(
     return { placements: new Map(), affordances: [] };
   }
   const options = strategyOptions(container.config);
-  const ctx = { natural, drag, includeChild, pointer, registry };
+  const ctx = { natural, drag, includeChild, pointer, registry, strategy, options };
   const { items } = layoutRow(tree, parentId, ctx);
   const localPreview = preview && items.some(({ id }) => id === preview.insertId);
   const result = runStrategyWithOptions(
@@ -98,6 +114,7 @@ export function usableOutcomeFor(
   parentId: NodeId,
   registry: ReadonlyMap<string, unknown>,
   outcome: PreviewOutcome,
+  root?: HeadlessPreviewRoot,
 ): PreviewOutcome | undefined {
   const { targetId, hoveredId, reader, version } = outcome;
   if (version !== coreOf(store).version) {
@@ -116,7 +133,13 @@ export function usableOutcomeFor(
   }
   for (const id of outcome.touched) {
     const strategyId = reader.getNode(id)?.container?.strategyId;
-    if (strategyId === undefined || store.truth.getNode(id) || registry.has(strategyId)) continue;
+    if (
+      strategyId === undefined ||
+      store.truth.getNode(id) ||
+      registry.has(strategyId) ||
+      root?.strategyId === strategyId
+    )
+      continue;
     trace('layout', `preview: ${parentId} unchanged, new ${id} has no strategy ${strategyId}`);
     return undefined;
   }
@@ -152,8 +175,17 @@ export function runPreview(
     ? supplied.refresh
       ? supplied.refresh()
       : supplied
-    : tryHandPreview(store, parentId, preview, registry, trials(), onHandTrial, onPreflightRefusal);
-  const outcome = trial && usableOutcomeFor(store, parentId, registry, trial);
+    : tryHandPreview(
+        store,
+        parentId,
+        preview,
+        registry,
+        trials(),
+        onHandTrial,
+        onPreflightRefusal,
+        inputs.root,
+      );
+  const outcome = trial && usableOutcomeFor(store, parentId, registry, trial, inputs.root);
   if (!outcome) return undefined;
   onAttempt?.(outcome);
   trace(
@@ -242,7 +274,7 @@ export function previewLayout(
   trial: Pick<PreviewOutcome, 'reader' | 'touched'>,
   inputs: PreviewPlacementInputs,
 ): LayoutResult<NodeId, unknown> | undefined {
-  const { sourceId, parentId, registry, natural } = inputs;
+  const { sourceId, parentId, natural } = inputs;
   const tree = trial.reader;
   const { created, drawnAs, includeChild } = createPreviewProjection(store, trial, inputs);
   // Each new wrapper borrows its incumbent's measurement, or the arriving pane's if alone.
@@ -293,7 +325,12 @@ export function previewLayout(
     return (
       node &&
       container &&
-      arrangementOf(tree, node, container.config, registry.get(container.strategyId))?.arranges
+      arrangementOf(
+        tree,
+        node,
+        container.config,
+        previewStrategyFor(id, container.strategyId, inputs, created(id)),
+      )?.arranges
     );
   };
   const isRowWrapper = (id: NodeId) => created(id) && arrangement(id) === 'row';
@@ -394,6 +431,7 @@ export function previewLayout(
         id,
         createdContainerInputs(inputs, rect, measured),
         inspectPlacements(id, rowWrapper),
+        true,
       );
       projectUnplaced(inner, rect.x, rect.y);
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
@@ -592,7 +630,7 @@ function readLiveHandles(store: Store, inputs: PreviewPlacementInputs) {
     const tree = store.truth;
     const parent = tree.getNode(parentId);
     const container = parent?.container;
-    const strategy = container && registry.get(container.strategyId);
+    const strategy = container && previewStrategyFor(parentId, container.strategyId, inputs);
     if (
       !container ||
       !strategy ||
@@ -601,7 +639,7 @@ function readLiveHandles(store: Store, inputs: PreviewPlacementInputs) {
     )
       return byId;
     const options = strategyOptions(container.config);
-    const ctx = { natural, includeChild, drag, pointer, registry };
+    const ctx = { natural, includeChild, drag, pointer, registry, strategy, options };
     const row = layoutRow(tree, parentId, ctx, {
       readNatural: (read) => readTrialSize(store, read),
     });
@@ -629,6 +667,7 @@ function livePreviewHandles(store: Store, inputs: PreviewPlacementInputs): Map<s
     cached.version === version &&
     cached.locksSuspended === locksSuspended &&
     cached.options.registry === registry &&
+    cached.options.root === inputs.root &&
     cached.options.viewport.w === viewport.w &&
     cached.options.viewport.h === viewport.h &&
     cached.options.drag === drag &&
@@ -646,6 +685,7 @@ function livePreviewHandles(store: Store, inputs: PreviewPlacementInputs): Map<s
       locksSuspended,
       options: {
         registry,
+        ...(inputs.root ? { root: inputs.root } : {}),
         viewport: { ...viewport },
         ...(drag ? { drag } : {}),
         ...(pointer ? { pointer: { ...pointer } } : {}),
@@ -672,7 +712,7 @@ function sameHandleTargets(a: Affordance, b: Affordance | undefined): boolean {
 
 /** The same inputs a new wrapper's host receives in its own layout box. */
 function createdContainerInputs(
-  { registry, drag, pointer, preview }: OutcomeLayoutInputs,
+  { registry, root, drag, pointer, preview }: OutcomeLayoutInputs,
   { x, y, w, h }: PlacedRect,
   natural: OutcomeLayoutInputs['natural'],
 ): OutcomeLayoutInputs {
@@ -688,6 +728,7 @@ function createdContainerInputs(
   return {
     viewport: { w, h },
     registry,
+    ...(root ? { root } : {}),
     ...(natural ? { natural } : {}),
     ...(drag ? { drag } : {}),
     ...(inside ? { pointer: { x: localX, y: localY } } : {}),

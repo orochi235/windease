@@ -1,4 +1,5 @@
-import type { HostPreview, StrategyRegistry } from '../layout-types.js';
+import { type HeadlessInputs, noteHeadlessStrategy } from '../focus/strategy-visibility.js';
+import type { HostPreview, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import type { Store } from '../store/index.js';
@@ -11,6 +12,13 @@ import { sourceFree, structuralTarget, targetOpen } from './DragEngine/accept/si
 import { applyDrop, type DropApplyWorld } from './DragEngine/commit/apply.js';
 import { createIdMaker, planDrop } from './DragEngine/commit/plan.js';
 import type { DropCandidate, DropWorld } from './DragEngine/types.js';
+
+export interface HeadlessPreviewRoot {
+  readonly id: NodeId;
+  readonly strategyId: string;
+  readonly strategy: LayoutStrategy<unknown, string, unknown>;
+  readonly inputs: HeadlessInputs;
+}
 
 /**
  * A drop world over `store` with no drag behind it: no drop targets and no
@@ -67,6 +75,7 @@ export function tryHandPreview(
   trials: DropTrials,
   onTrial?: (trial: DropTrial) => void,
   onPreflightRefusal?: (stillRefused: () => boolean) => void,
+  root?: HeadlessPreviewRoot,
 ): PreviewOutcome | undefined {
   const draggingId = preview.insertId as NodeId;
   if (!store.truth.getNode(draggingId)) {
@@ -88,27 +97,43 @@ export function tryHandPreview(
       checkIntent(world, target, draggingId, hover.intent)
     );
   };
-  if (!preflight()) {
-    onPreflightRefusal?.(() => !preflight());
-    return undefined;
-  }
+  const planHandDrop = () => {
+    if (!preflight()) {
+      onPreflightRefusal?.(() => !preflight());
+      return;
+    }
+    const wrapperId = preview.split?.wrapperId as NodeId | undefined;
+    const plan = planDrop(
+      world,
+      draggingId,
+      hover,
+      wrapperId === undefined ? {} : { makers: createPreviewWrapperMakers(store, wrapperId) },
+    );
+    if (!plan) trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} does nothing`);
+    return plan;
+  };
 
-  const wrapperId = preview.split?.wrapperId as NodeId | undefined;
-  const plan = planDrop(
-    world,
-    draggingId,
-    hover,
-    wrapperId === undefined ? {} : { makers: createPreviewWrapperMakers(store, wrapperId) },
-  );
-  if (!plan) {
-    trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} does nothing`);
-    return undefined;
+  let plan: ReturnType<typeof planDrop>;
+  let outcome: DropTrial['outcome'];
+  if (root) {
+    outcome = runTrial(store, () => {
+      const parent = store.truth.getNode(root.id);
+      if (parent?.container?.strategyId === root.strategyId)
+        noteHeadlessStrategy(store, parent, root.strategy, root.inputs);
+      plan = planHandDrop();
+      return plan !== undefined && applyDrop(world, plan, { admits: () => true });
+    });
+  } else {
+    plan = planHandDrop();
+    if (!plan) return;
+    const drop = plan;
+    const trial = trials.reuseOrRun(drop, `hand|${parentId}`, () =>
+      runTrial(store, () => applyDrop(world, drop, { admits: () => true })),
+    );
+    onTrial?.(trial);
+    outcome = trial.outcome;
   }
-  const trial = trials.reuseOrRun(plan, `hand|${parentId}`, () =>
-    runTrial(store, () => applyDrop(world, plan, { admits: () => true })),
-  );
-  onTrial?.(trial);
-  const { outcome } = trial;
+  if (!plan) return;
   if (!outcome.ok || !outcome.result) {
     const why = outcome.ok ? 'refused' : String(outcome.refusal);
     trace('layout', `preview: ${parentId} hand-set drop of ${draggingId} failed: ${why}`);

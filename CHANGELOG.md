@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the supplied root strategy for hand-preview drops and keep descendant strategies independent.
+
 - Support cyclic strategy options and preserve references to Map keys and Set members.
 
 - Preserve grid resize declarations independently of the live desktop resize setting.
