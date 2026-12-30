@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep keyboard cycling spatial after a raise while the host redraws.
+
 - Validate arrow navigation overrides in the view that supplied the strategy.
 
 - Compare round-trip moves with the peer placements and layout at departure.
