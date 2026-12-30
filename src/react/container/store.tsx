@@ -18,6 +18,7 @@ import { declaresNoStrategy } from '../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
 import { AffordanceLayer } from '../affordances.js';
 import { registerContainerControls } from '../container-controls.js';
+import { useScopedStyles } from '../container-layout/scoped-styles.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
 import { splitPreviewPane, splitPreviewStyle, useDropPreview } from '../dnd/useDropPreview.js';
 import { useReorderSources } from '../dnd/useReorderSources.js';
@@ -270,7 +271,8 @@ export function StoreContainer({
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
-  const overflowExtent = useOverflowExtent(layout, ref, effectiveFit, style);
+  const scopedStyle = useScopedStyles(ref, style, effectiveFit !== undefined, layout.view);
+  const overflowExtent = useOverflowExtent(layout, ref, effectiveFit, scopedStyle);
   const leadingOverflow = !viewport && !scroller ? overflowExtent : undefined;
   const {
     settleMs: effectiveSettleMs,
@@ -281,7 +283,7 @@ export function StoreContainer({
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
   const extent = viewport || scroller ? overflowExtent : undefined;
-  const fitted = useFittedStyle(ref, effectiveFit !== undefined, style);
+  const fitted = useFittedStyle(ref, effectiveFit !== undefined, scopedStyle);
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
@@ -290,7 +292,7 @@ export function StoreContainer({
         height: viewport.h,
         ...extent,
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
-        ...viewedStyle(layout.view, fitted?.boxStyle ?? style),
+        ...viewedStyle(layout.view, fitted?.boxStyle ?? scopedStyle),
       }
     : {
         marginLeft: leadingOverflow?.marginLeft,
@@ -300,7 +302,7 @@ export function StoreContainer({
         height: '100%',
         ...extent,
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
-        ...viewedStyle(layout.view, style),
+        ...viewedStyle(layout.view, scopedStyle),
       };
   useOverflowOrigin(scroller, extent, style);
   const framed = (box: ReactNode) => (

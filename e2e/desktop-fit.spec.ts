@@ -203,3 +203,16 @@ test.describe('a desktop fitted into a smaller frame', () => {
       .toEqual(['pane-2', 'pane-1', 'pane-3']);
   });
 });
+
+test('resolves moved and composed CSS in the authored box scope', async ({ page }) => {
+  await page.goto('/?story=desktop--scoped-fit-styles');
+  const box = (id: string) => page.locator(`[data-node-container="${id}"]`);
+  const frame = (id: string) => box(id).locator('..');
+  await expect(frame('physical-margin')).toHaveCSS('margin', '8px 16px 8px 6px');
+  await expect(frame('logical-margin')).toHaveCSS('margin-right', '16px');
+  await expect(frame('logical-margin')).toHaveCSS('margin-left', '8px');
+  await expect(frame('local-margin')).toHaveCSS('margin-left', '12px');
+  await expect(box('origin')).toHaveCSS('transform-origin', '400px 100px');
+  await expect(box('origin')).not.toHaveCSS('transform', 'none');
+  await expect(box('no-transform')).toHaveCSS('transform', 'matrix(2, 0, 0, 2, 0, 0)');
+});

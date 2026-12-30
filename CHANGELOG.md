@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve CSS variables in the container’s own scope before fitting or composing its view.
+
 - Keep workspace resize transitions suppressed until every root written by the drag publishes.
 
 - Keep a custom resize drag bound to the seam participants it started with.

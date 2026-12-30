@@ -129,7 +129,7 @@ export function authoredStyle(style: CSSProperties | undefined): CSSProperties |
   return style;
 }
 
-const FRAME_ITEM_STYLES = new Set([
+export const FRAME_ITEM_STYLES = new Set([
   'margin',
   'marginTop',
   'marginRight',

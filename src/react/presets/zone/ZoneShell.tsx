@@ -2,6 +2,7 @@ import { type CSSProperties, type RefObject, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
 import { IDENTITY_VIEW } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
+import { useScopedStyles } from '../../container-layout/scoped-styles.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { GeometryOwnership } from '../../focus/useGeometrySource.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
@@ -129,9 +130,10 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const overflowExtent = useOverflowExtent(layout, ref, props.fit, style);
+  const scopedStyle = useScopedStyles(ref, style, props.fit !== undefined, view);
+  const overflowExtent = useOverflowExtent(layout, ref, props.fit, scopedStyle);
   const extent = placesChildren ? overflowExtent : undefined;
-  const fitted = useFittedStyle(ref, props.fit !== undefined, style);
+  const fitted = useFittedStyle(ref, props.fit !== undefined, scopedStyle);
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
     ...(props.fit ? FITTED_BOX : null),
@@ -142,7 +144,7 @@ export function ZoneShell(props: ZoneShellProps) {
     // wrapper clips and the box never does. Content CSS flows clips as authored.
     ...(extent || (placed && zoomedScroll) ? { overflow: 'visible' } : null),
     ...(measuresOwnBox && extent ? { width: style?.width, height: style?.height } : null),
-    ...viewedStyle(view, fitted?.boxStyle ?? style),
+    ...viewedStyle(view, fitted?.boxStyle ?? scopedStyle),
   };
   useOverflowOrigin(scroller, extent, style);
 
