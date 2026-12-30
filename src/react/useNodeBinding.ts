@@ -42,6 +42,7 @@ interface BindingScope {
     }
   >;
   pendingRecovery: Set<Register>;
+  rehomedParents: Map<NodeId, NodeId>;
   /** Teardowns waiting out the other deletions of their commit, by the node leaving. */
   pendingTeardown: Map<NodeId, Register>;
 }
@@ -58,6 +59,7 @@ function scopeFor(store: Store): BindingScope {
       pendingParents: new Map(),
       mounted: new Map(),
       pendingRecovery: new Set(),
+      rehomedParents: new Map(),
       pendingTeardown: new Map(),
     };
     bindingsByStore.set(store, scope);
@@ -120,6 +122,9 @@ function finishTeardowns(scope: BindingScope): void {
   for (const [id, teardown] of scope.pendingTeardown) {
     scope.pendingTeardown.delete(id);
     teardown();
+  }
+  for (const id of scope.rehomedParents.keys()) {
+    if (!scope.owners.has(id)) ready(scope.parents, id);
   }
 }
 
@@ -336,7 +341,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       cancelWait = undefined;
       retryParent.current = null;
       if (!live) return;
-      const { opts: current, parentId: parent } = latest.current;
+      const { opts: current, parentId: declaredParent } = latest.current;
       const again = () => {
         attempt(recovery || attemptedLayout.current);
       };
@@ -347,6 +352,27 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           waiting.current = 'owner';
           cancelWait = waitFor(scope.owners, id, again);
           return;
+        }
+        // Follow the departed parent's rehome only after this commit has had
+        // the opportunity to register a replacement.
+        let parent = declaredParent;
+        if (
+          parent !== null &&
+          recovery &&
+          !store.truth.getNode(parent) &&
+          !scope.owners.has(parent)
+        ) {
+          const visited = new Set<NodeId>();
+          let target = scope.rehomedParents.get(parent);
+          while (target !== undefined && !visited.has(target)) {
+            visited.add(target);
+            const next = scope.rehomedParents.get(target);
+            if (store.truth.isContainer(target) && !scope.pendingTeardown.has(target)) {
+              parent = target;
+              break;
+            }
+            target = next;
+          }
         }
         // A child declared in this commit belongs to the replacement of its parent.
         const parentLeaving = parent !== null && scope.pendingTeardown.has(parent);
@@ -535,6 +561,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             );
             if (surviving.size > 0) removal[REHOME_NESTED_BINDINGS] = surviving;
           }
+          if (to !== undefined) {
+            if (scope.rehomedParents.size === 0) queueMicrotask(() => scope.rehomedParents.clear());
+            scope.rehomedParents.set(id, to);
+          }
           store.unregisterNode(id, removal);
           for (const child of recovering.reverse()) {
             if (!store.truth.getNode(child)) scope.mounted.get(child)?.recover();
@@ -593,10 +623,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   useLayoutEffect(() => {
     const scope = scopeFor(store);
     // Its replacement registers here, ahead of its own check for a duplicate.
+    attemptedLayout.current = true;
     finishTeardowns(scope);
     releaseHeld();
     finishRecoveries(scope);
-    attemptedLayout.current = true;
     if (registrationError.current) throw registrationError.current.error;
     if (mounted.current !== store) {
       if (waiting.current === 'owner') throw duplicate();
