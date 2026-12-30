@@ -60,6 +60,15 @@ describe('axisFromRects', () => {
     expect(axisFromRects(rects)).toBe('x');
   });
 
+  it('infers flow direction from proportional overlap on both axes', () => {
+    const box = (x: number, y: number, h = 100) => ({ rect: { x, y, w: 100, h } });
+    expect(axisFromRects([box(0, 0), box(80, 0)], 'x', true)).toBe('x');
+    expect(axisFromRects([box(0, 0), box(80, 10, 60)], 'x', true)).toBe('x');
+    expect(axisFromRects([box(0, 0), box(0, 80)], 'x', true)).toBe('y');
+    expect(axisFromRects([box(0, 0), box(25, 80)], 'x', true)).toBe('y');
+    expect(axisFromRects([box(0, 0), box(0, 80)], 'y', true)).toBe('y');
+  });
+
   it('falls back to a column with nothing to compare', () => {
     expect(axisFromRects([])).toBe('y');
     expect(axisFromRects([at(0, 0)])).toBe('y');

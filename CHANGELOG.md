@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Read horizontal and vertical inline drop seams correctly when adjacent panes overlap.
+
 - Keep frozen grid gutters active at fractional zoom.
 
 - Keep frozen corner drops in the corner’s own track when it overlaps another heading.
