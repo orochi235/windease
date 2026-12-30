@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh fitted and zoomed boxes when adding or removing a sibling style attribute changes selector matching.
+
 - Give the Joint Filing spell an outcome for the chosen pile.
 
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
