@@ -870,6 +870,34 @@ describe('nested strip resize permissions', () => {
     host.destroy();
   });
 
+  it.each([200, 350])('matches mounted seam bounds in headless overflow at height %s', (h) => {
+    const store = nested(new Store(), { overflowMode: 'unplaced' });
+    store.showNode(root);
+    store.setChildOrder(group, [clear, locked]);
+    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 150 } });
+    store.setLock(locked, { resize: true });
+    const size = { w: 400, h };
+    const inner = new ContainerHost(store, group, registry);
+    inner.setViewport({ w: 200, h });
+    const host = outerHost(store);
+    host.setViewport(size);
+    const bounds = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(bounds).toBeDefined();
+    expect(bounds?.valueMin === bounds?.valueMax).toBe(h === 350);
+    // The headless pass must get its measurement from the tree it lays out.
+    inner.setViewport({ w: 200, h: h === 200 ? 350 : 200 });
+    const { passes, rects } = layoutTree(store, root, size, {
+      'outer-strip': stripStrategy,
+      'inner-strip': stripStrategy,
+    });
+    expect(rects.has(locked)).toBe(h === 350);
+    expect(
+      passes[0]?.result.affordances.find(({ id }) => id === seam.affordanceId)?.bounds,
+    ).toEqual(bounds);
+    host.destroy();
+    inner.destroy();
+  });
+
   it('projects headless locks without mounted child filters', () => {
     const store = nested();
     store.showNode(root);

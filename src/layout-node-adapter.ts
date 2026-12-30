@@ -93,6 +93,8 @@ export interface LayoutContext {
   registry: StrategyRegistry | undefined;
   /** An explicit headless pass owns strategy resolution throughout its subtree. */
   headlessRegistry?: StrategyRegistry | undefined;
+  /** Viewports measured by the headless caller for nested containers. */
+  headlessViewports?: ReadonlyMap<NodeId, Size> | undefined;
   strategy?: object | undefined;
   options?: Record<string, unknown> | undefined;
 }
@@ -252,11 +254,20 @@ export function childToLayoutItem(
 }
 
 /** What one container hands the children it lays out, and what carries on into those inside them. */
-type Inside = Pick<LayoutContext, 'natural' | 'drag' | 'registry' | 'headlessRegistry'>;
+type Inside = Pick<
+  LayoutContext,
+  'natural' | 'drag' | 'registry' | 'headlessRegistry' | 'headlessViewports'
+>;
 
 function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside {
   const { natural, drag, registry = focusHost(tree.store, parentId)?.registry } = ctx;
-  return { natural, drag, registry, headlessRegistry: ctx.headlessRegistry };
+  return {
+    natural,
+    drag,
+    registry,
+    headlessRegistry: ctx.headlessRegistry,
+    headlessViewports: ctx.headlessViewports,
+  };
 }
 
 /**
@@ -266,7 +277,7 @@ function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside
 function entering(
   store: Store,
   node: Node,
-  around: Pick<Inside, 'drag' | 'registry' | 'headlessRegistry'>,
+  around: Pick<Inside, 'drag' | 'registry' | 'headlessRegistry' | 'headlessViewports'>,
   host?: AttachedHost,
 ) {
   if (around.headlessRegistry) {
@@ -274,7 +285,7 @@ function entering(
       strategy: containerStrategy(store, node, { drawnBy: around.headlessRegistry }),
       includeChild: undefined,
       inside: { ...around, natural: undefined },
-      viewport: undefined,
+      viewport: around.headlessViewports?.get(node.id),
     };
   }
   const inputs = focusLayoutInputs(store, node, around.registry, host, undefined, !host);
@@ -643,9 +654,17 @@ export function nestedLayoutDependency(
 }
 
 /** Whether what `parent` hands up a strip depends on the size of its own box. */
-export function limitsReadViewport(tree: StoreView, parentId: NodeId): boolean {
+export function limitsReadViewport(
+  tree: StoreView,
+  parentId: NodeId,
+  headlessStrategy?: object,
+): boolean {
   const parent = tree.getNode(parentId);
   if (!parent?.container) return false;
+  if (headlessStrategy) {
+    const row = stripSelection(tree, parent, headlessStrategy, null);
+    return row?.flowed === false && row.options.overflowMode === 'unplaced';
+  }
   const hosts = resizeLockHosts(tree.store, parentId);
   const readsViewport = (host?: AttachedHost) => {
     const { strategy } = focusLayoutInputs(tree.store, parent, undefined, host, undefined, !host);

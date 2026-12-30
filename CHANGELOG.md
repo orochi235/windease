@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use nested viewport sizes when headless strip layouts compute seam bounds.
+
 - Keep outer strip seams movable when a nested locked pane is collapsed to zero or its unturned zoom ignores aspect.
 
 - Refresh outer strip seam bounds when any nested host changes which locked panes it shows.

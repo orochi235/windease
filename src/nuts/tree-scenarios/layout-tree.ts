@@ -7,7 +7,13 @@ import { shelfStrategy } from '../../layout/shelf.js';
 import { skylineStrategy } from '../../layout/skyline.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { stripStrategy } from '../../layout/strip/index.js';
-import { layoutInput, layoutRow, UNHOSTED } from '../../layout-node-adapter.js';
+import {
+  type LayoutContext,
+  layoutInput,
+  layoutRow,
+  limitsReadViewport,
+  UNHOSTED,
+} from '../../layout-node-adapter.js';
 import type { LayoutResult, Rect, Size, StrategyRegistryEntry } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import { strategyOptions } from '../../same-config.js';
@@ -61,7 +67,8 @@ export function layoutTree(
   strategies: Record<string, StrategyRegistryEntry> = TREE_STRATEGIES,
 ): { passes: ContainerPass[]; rects: Map<string, Rect> } {
   const registry = new Map(Object.entries(strategies));
-  const context = { ...UNHOSTED, registry, headlessRegistry: registry };
+  const context: LayoutContext = { ...UNHOSTED, registry, headlessRegistry: registry };
+  let needsViewports = false;
   const passes: ContainerPass[] = [];
   const rects = new Map<string, Rect>();
   const visit = (id: string, frame: TurnedFrame, { w, h, z }: Size & { z: number }) => {
@@ -71,6 +78,8 @@ export function layoutTree(
     if (!container || node.lifecycle.state !== 'visible' || node.hints?.render === 'flow') return;
     const strategy = containerStrategy(store, node, { drawnBy: registry });
     if (!strategy) throw new Error(`layoutTree: no strategy registered as ${container.strategyId}`);
+    if (!needsViewports && id !== rootId)
+      needsViewports = limitsReadViewport(store.published, nodeId, strategy);
     const row = layoutRow(store.published, nodeId, context);
     const options = strategyOptions(container.config);
     const state = strategyStateFor(container, strategy, row.items, options);
@@ -83,6 +92,14 @@ export function layoutTree(
       visit(cid, childFrame(frame, r), { w: (r.turn ?? r).w, h: (r.turn ?? r).h, z: r.z });
     }
   };
-  visit(rootId, { x: 0, y: 0 }, { ...viewport, z: 0 });
+  const frame = { x: 0, y: 0 };
+  const rootBox = { ...viewport, z: 0 };
+  visit(rootId, frame, rootBox);
+  if (needsViewports) {
+    context.headlessViewports = new Map(passes.map(({ id, box }) => [asNodeId(id), box]));
+    passes.length = 0;
+    rects.clear();
+    visit(rootId, frame, rootBox);
+  }
   return { passes, rects };
 }
