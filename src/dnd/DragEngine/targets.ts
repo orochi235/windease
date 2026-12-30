@@ -21,12 +21,7 @@ export function effectiveTarget(target: DropTarget | undefined): DropTarget | un
  */
 export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   if (layers.length === 0) return null;
-  const mayContain = (point: ScreenPoint) =>
-    layers.some((layer) => layer.bounds !== undefined && (layer.mayContain?.(point) ?? true));
-  if (!layers.some((layer) => layer.present)) {
-    const merged = mergeAvailableLayers(layers);
-    return merged.geometryCarrier ? merged : Object.assign(merged, { mayContain });
-  }
+  if (!layers.some((layer) => layer.present)) return mergeAvailableLayers(layers);
 
   let available: DropTarget[] = [];
   let merged: DropTarget | undefined;
@@ -43,11 +38,7 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   };
   const target = {
     present: () => current() !== undefined,
-    // Asked of every layer rather than those present, which costs a style read each.
-    mayContain: (point: ScreenPoint) => {
-      const active = current();
-      return active?.geometryCarrier ? (active.mayContain?.(point) ?? true) : mayContain(point);
-    },
+    mayContain: (point: ScreenPoint) => current()?.mayContain?.(point) ?? true,
     bounds: () => current()?.bounds() ?? null,
     get geometryCarrier() {
       return current()?.geometryCarrier;

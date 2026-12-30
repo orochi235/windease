@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the active view’s containment test for layered drop targets.
+
 - Keep centered pointers from scrolling narrow drop viewports.
 
 - Keep portaled drop targets under the pointer when a preview moves their logical slots.
