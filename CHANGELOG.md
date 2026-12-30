@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor keyboard shortcuts claimed by the host before a resize or reveal.
+
 - Remove a temporary reveal tab stop when the caret leaves it.
 
 - Wait for a revealed pane to have measurable width and height before handing it focus.

@@ -84,6 +84,14 @@ const width = (store: Store, name: string) =>
   (store.truth.getNode(id(name))?.membership?.placement.size as { w?: number } | undefined)?.w;
 
 describe('seam.resized', () => {
+  it('leaves a claimed arrow key to its host', () => {
+    const { store, seam } = renderRow();
+    const el = seam('a');
+    el.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    fireEvent.keyDown(el, { key: 'ArrowRight' });
+    expect(width(store, 'a')).toBe(200);
+  });
+
   it('reports a pointer drag once, on release, with the panes it resized', async () => {
     const { store, heard, parents, seam } = renderRow();
     const el = seam('b');

@@ -206,7 +206,7 @@ export function RevealHandle({
   );
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();
       if (!e.repeat && !press.current) revealWithKeyboard(e.currentTarget);
     },
