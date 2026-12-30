@@ -14,6 +14,7 @@ import type {
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
+import { installedStrategy } from './store/installation.js';
 
 /**
  * Run a LayoutStrategy against the visible children of `parentId`.
@@ -97,6 +98,7 @@ export function runStrategyForContainer<TState>(
   const note =
     parent?.container &&
     live?.container?.strategyId === parent.container.strategyId &&
+    installedStrategy(live.container) === installedStrategy(parent.container) &&
     machineIdentity(live.lifecycle) === machineIdentity(parent.lifecycle)
       ? noteHeadlessStrategy(
           store,
@@ -113,6 +115,7 @@ export function runStrategyForContainer<TState>(
             registry,
           },
           'after-draw',
+          tree,
         )
       : undefined;
   let result: LayoutResult<NodeId, unknown>;

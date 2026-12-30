@@ -28,6 +28,7 @@ import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
+import { capturingTrialInputs } from './store/trial.js';
 import type { StoreView } from './store/view.js';
 import { naturalSizeRevision } from './tear.js';
 import { trace } from './trace.js';
@@ -121,6 +122,51 @@ function roomy({ hints: { maxSize: _cap, ...hints } = {}, ...item }: LayoutItem)
   return { ...item, hints, placement: { ...item.placement, size } };
 }
 
+const NO_POINTER = { pointer: undefined };
+
+/** A strategy that never inspects the pointer does not depend on pointer movement. */
+function withLayoutPointer<T extends object>(
+  input: T,
+  layout: LayoutInputs,
+  tracking: boolean,
+): T & { pointer?: NonNullable<LayoutInputs['pointer']> } {
+  const target: T & { pointer?: NonNullable<LayoutInputs['pointer']> } = input;
+  if (!tracking) {
+    const pointer = layout.pointer;
+    if (pointer) target.pointer = pointer;
+    return target;
+  }
+  let read = false;
+  const materialize = () => {
+    if (read) return;
+    read = true;
+    const pointer = layout.pointer;
+    if (pointer) target.pointer = pointer;
+  };
+  return new Proxy(target, {
+    get(target, key, receiver) {
+      if (key === 'pointer') materialize();
+      return Reflect.get(target, key, receiver);
+    },
+    has(target, key) {
+      if (key === 'pointer') materialize();
+      return Reflect.has(target, key);
+    },
+    ownKeys(target) {
+      materialize();
+      return Reflect.ownKeys(target);
+    },
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'pointer') materialize();
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+    preventExtensions(target) {
+      materialize();
+      return Reflect.preventExtensions(target);
+    },
+  });
+}
+
 /** What one host's layout says about each child. */
 function askHost(
   view: StoreView,
@@ -131,7 +177,7 @@ function askHost(
   const { store } = view;
   const container = parent.container;
   if (!container) return new Map();
-  const { host, viewport, natural, includeChild, noted, pointer, registry } = layout;
+  const { host, viewport, natural, includeChild, noted, registry } = layout;
   const strategy = drawingStrategy(projection, layout);
   const { departing, order = container.childOrder } = projection;
   const read = (id: NodeId) => view.getNode(id);
@@ -177,7 +223,8 @@ function askHost(
       omitted,
       replacement,
     );
-    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer, registry };
+    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer: undefined, registry };
+    const tracking = capturingTrialInputs(store);
     const row = layoutRow(
       view,
       parent.id,
@@ -194,7 +241,7 @@ function askHost(
       },
     );
     const { items, hidden } = row;
-    const beside = { ...(pointer ? { pointer } : {}), ...(hidden.length > 0 ? { hidden } : {}) };
+    const beside = hidden.length > 0 ? { hidden } : {};
     const openedByDrag = new Set<NodeId>();
     for (const { id, collapse: held } of drag ? items : []) {
       if (!held || held.extent < MIN_NAVIGABLE_PX) continue;
@@ -270,14 +317,17 @@ function askHost(
           children: order.flatMap((child) => read(child) ?? []),
         });
         const layoutViewport = host?.layoutViewport?.();
-        return {
-          items: beforeDeparture.items,
-          ...(layoutViewport ? { layoutViewport } : {}),
-          container: viewport,
-          options: strategyOptions(container.config),
-          ...(pointer ? { pointer } : {}),
-          ...(beforeDeparture.hidden.length ? { hidden: beforeDeparture.hidden } : {}),
-        };
+        return withLayoutPointer(
+          {
+            items: beforeDeparture.items,
+            ...(layoutViewport ? { layoutViewport } : {}),
+            container: viewport,
+            options: strategyOptions(container.config),
+            ...(beforeDeparture.hidden.length ? { hidden: beforeDeparture.hidden } : {}),
+          },
+          layout,
+          tracking,
+        );
       });
     };
     if (
@@ -304,15 +354,19 @@ function askHost(
 
     if (viewport) {
       const { placements } = strategy.layout(
-        layoutInput(row, { pointer }, { state, options, container: viewport }),
+        withLayoutPointer(
+          layoutInput(row, NO_POINTER, { state, options, container: viewport }),
+          layout,
+          tracking,
+        ),
       );
-      const shown = strategy.shownChildren?.({
-        items,
-        state,
-        options,
-        container: viewport,
-        ...beside,
-      });
+      const shown = strategy.shownChildren?.(
+        withLayoutPointer(
+          { items, state, options, container: viewport, ...beside },
+          layout,
+          tracking,
+        ),
+      );
       const enterable = shown && new Set<string>(shown);
       for (const id of asked.keys()) {
         const r = placements.get(id);
@@ -332,7 +386,8 @@ function askHost(
         : asking;
     const ask = (asking: typeof items) => {
       const query = { items: judge(asking), state, options, ...beside };
-      if (strategy.shownChildren) return strategy.shownChildren(query);
+      if (strategy.shownChildren)
+        return strategy.shownChildren(withLayoutPointer(query, layout, tracking));
       if (!stack) return undefined;
       const tabs = stack.items(query.items);
       const front = stackStrategy.shownChildren?.({
@@ -503,6 +558,7 @@ export function childrenShowing(
   // the version the memo is keyed on counts writes to truth.
   if (
     store.collapsePolicy ||
+    capturingTrialInputs(store) ||
     view.view !== 'truth' ||
     Object.values(rest).some((v) => v !== undefined)
   )

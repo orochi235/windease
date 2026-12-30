@@ -18,6 +18,7 @@ import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { recordEvents } from '../test-utils/record-events.js';
 import { resolveNavigation } from './resolve.js';
+import { focusHost, navigationHost, watchHost } from './strategy-visibility.js';
 import { chooseSuccessor } from './successor.js';
 
 function id(s: string): NodeId {
@@ -370,6 +371,45 @@ describe('focus successor', () => {
     expect([...host.layout().placements.keys()]).toEqual([incoming]);
     host.destroy();
   });
+
+  it.each([false, true])(
+    'selects arrivals through the measured view (attached first: %s)',
+    (first) => {
+      const store = row(['old']);
+      const parent = id('z');
+      store.setStrategy(parent, 'stack');
+      store.updateContainerConfig(parent, { show: 'dropped', activeId: id('old') });
+      const attachMeasured = () =>
+        new ContainerHost(store, parent, new Map([['stack', stackStrategy as never]]));
+      const attachEmpty = () => new ContainerHost(store, parent, new Map());
+      const before = first ? attachMeasured() : attachEmpty();
+      const after = first ? attachEmpty() : attachMeasured();
+      const measured = first ? before : after;
+      const empty = first ? after : before;
+      measured.setViewport({ w: 300, h: 120 });
+      const source = id('incoming');
+      const sourceParent = id('source');
+      store.registerNode(
+        createNode({ id: sourceParent, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.registerNode(createNode({ id: source, parentId: sourceParent }));
+      store.showNode(source);
+      const find = () => focusHost(store, parent);
+      const selected = find();
+      expect(navigationHost(store, parent)).toBe(selected);
+      const listener = vi.fn();
+      const release = watchHost(store, parent, find, listener);
+
+      store.moveNode(source, parent);
+      expect(store.getContainerView(parent)?.config).toMatchObject({ activeId: source });
+      empty.setViewport({ w: 300, h: 120 });
+      expect(find() === selected).toBe(!first);
+      expect(listener).toHaveBeenCalledTimes(first ? 1 : 0);
+      release();
+      after.destroy();
+      before.destroy();
+    },
+  );
 
   it.each(['hide', 'unregister'] as const)(
     'takes the next standalone root when the middle root leaves by %s',

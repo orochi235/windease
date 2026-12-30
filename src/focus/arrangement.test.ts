@@ -306,6 +306,8 @@ it('only counts filtered tabs through hosts that draw a stack', () => {
   const stack = new ContainerHost(store, ROOT, new Map([['mine', stackStrategy as never]]), {
     includeChild: (node) => node.id !== id('preview'),
   });
+  // A view is the default one to read once it is measured.
+  stack.setViewport({ w: 600, h: 400 });
   const parent = store.truth.getNode(ROOT)!;
   const preview = store.truth.getNode(id('preview'))!;
   expect(arrangementOf(store.truth, parent)?.includes(preview)).toBe(false);

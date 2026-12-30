@@ -232,6 +232,22 @@ export function parentBeforeRemoval(payload: Unregistered): NodeId | undefined {
   return removalParents.get(payload);
 }
 
+type StrategyChanged = StoreEvents['container.strategyChanged'];
+const strategyOrigins = new WeakMap<StrategyChanged, Node>();
+
+export function emitStrategyChanged(
+  events: TypedEmitter<StoreEvents>,
+  event: StrategyChanged,
+  before: Node,
+): void {
+  strategyOrigins.set(event, before);
+  events.emit('container.strategyChanged', event);
+}
+
+export function beforeStrategyChange(event: StrategyChanged): Node | undefined {
+  return strategyOrigins.get(event);
+}
+
 type PlacementChanged = StoreEvents['node.placementChanged'];
 const placementsBefore = new WeakMap<PlacementChanged, Readonly<Record<string, unknown>>>();
 

@@ -11,6 +11,7 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { bindAnnouncer } from './announcer.js';
+import { createUndrawnChanges, undrawnGeometry } from './revealed.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -1757,9 +1758,14 @@ it.each(['reorder', 'hide', 'move and hide'] as const)(
   },
 );
 
-it.each(['departure', 'strategy'] as const)(
-  'announces a move into a branch revealed by a same-burst %s',
-  async (change) => {
+it.each([
+  ['departure', 'unplaced'],
+  ['strategy', 'unplaced'],
+  ['strategy', 'collapsed'],
+  ['strategy', 'small'],
+] as const)(
+  'announces a move into a branch revealed by a same-burst %s with old %s geometry',
+  async (change, refusal) => {
     const store = row('source', ['editor']);
     row('target', ['a', 'b'], store);
     row('other', [], store);
@@ -1782,8 +1788,9 @@ it.each(['departure', 'strategy'] as const)(
     } else store.setStrategy(target, 'custom-dock');
     const adapter = spyAdapter();
     bindAnnouncer(store, adapter, {
-      rectOf: () => null,
-      isPlaced: (node) => (node === b ? false : undefined),
+      rectOf: (node) => (node === b && refusal === 'small' ? { ...BOX, w: 0 } : null),
+      isPlaced: (node) => (node === b && refusal === 'unplaced' ? false : undefined),
+      isCollapsed: (node) => (node === b && refusal === 'collapsed' ? true : undefined),
     });
     store.focusNode(id('editor'));
     store.transact(() => {
@@ -1936,4 +1943,45 @@ it('keeps a move silent when geometry withholds an unresolved destination', asyn
   store.moveNode(id('editor'), id('dock'));
   await Promise.resolve();
   expect(adapter.spoken).toEqual([]);
+});
+
+it.each(['unplaced', 'collapsed', 'small'] as const)(
+  'checks whether %s geometry is still current on a newly shown opaque ancestor',
+  (refusal) => {
+    const store = row('target', ['dock']);
+    store.setStrategy(id('target'), 'custom-dock');
+    const changes = createUndrawnChanges();
+    changes.shown.set(id('dock'), true);
+    const geometry = undrawnGeometry(
+      store,
+      {
+        rectOf: () => (refusal === 'small' ? { ...BOX, w: 0 } : BOX),
+        isPlaced: () => refusal !== 'unplaced',
+        isCollapsed: () => refusal === 'collapsed',
+      },
+      changes,
+    );
+    expect(geometry.isCurrent?.(id('dock'), store.truth)).toBe(refusal !== 'small');
+  },
+);
+
+it('compares a reorder with the outgoing installation even after reusing its strategy ID', () => {
+  const store = row('source', ['editor', 'other']);
+  const source = id('source');
+  store.setStrategy(source, 'custom');
+  store.updateContainerConfig(source, { activeId: id('editor') });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  runStrategyForContainer(store, source, { w: 100, h: 100 }, stackStrategy, undefined);
+  store.setStrategy(source, 'intermediate');
+  store.setStrategy(source, 'custom');
+  store.reorderInParent(id('editor'), 1);
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.transact(() => {
+    store.setStrategy(source, 'strip');
+    store.updateContainerConfig(source, { fill: true, maxItems: 1 });
+    store.reorderInParent(id('editor'), 0);
+  });
+  expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
 });

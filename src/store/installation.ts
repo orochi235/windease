@@ -3,11 +3,24 @@
  * strategies reach this through the drag log, so it imports types only: a value import from here
  * into the store or focus modules closes a cycle that builds a strategy before its module has run.
  */
-import type { LifecycleCap, Node, NodeId } from '../node.js';
+import type { ContainerCap, LifecycleCap, Node, NodeId } from '../node.js';
 import type { Store } from './store.js';
 
 export const containerInstallations = new WeakMap<LifecycleCap, object>();
 export const strategyInstallations = new WeakMap<LifecycleCap, object>();
+
+// Container records are spread to update config, state, order, and publication. The
+// installation travels with those copies, and changes only when the strategy is installed.
+const STRATEGY_INSTALLATION = Symbol('strategyInstallation');
+type Installed = ContainerCap & { [STRATEGY_INSTALLATION]?: object };
+
+export function installedStrategy(container: Installed): object | undefined {
+  return container[STRATEGY_INSTALLATION];
+}
+
+export function withInstalledStrategy(container: ContainerCap, installation: object): Installed {
+  return { ...container, [STRATEGY_INSTALLATION]: installation };
+}
 
 /** Capture even a container that is about to be registered. */
 export function captureContainerInstallation(

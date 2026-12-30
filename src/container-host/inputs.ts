@@ -1,5 +1,9 @@
 import type { CollapseDrag } from '../collapse.js';
-import { dropNotedNaturalSizes, nestedHostChanged } from '../focus/strategy-visibility.js';
+import {
+  dropNotedNaturalSizes,
+  hostMeasurementChanged,
+  nestedHostChanged,
+} from '../focus/strategy-visibility.js';
 import { sameCell } from '../layout/same-cell.js';
 import {
   layoutRow,
@@ -67,8 +71,10 @@ export function forgetNatural(s: HostState, key: string): void {
 
 export function setViewport(s: HostState, v: { w: number; h: number } | null): void {
   if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
+  const measurementChanged = (s.viewport === null) !== (v === null);
   s.viewport = v && { ...v };
   inputsChanged(s);
+  if (measurementChanged) hostMeasurementChanged(s.store, s.parentId);
   if (limitsReadViewport(s.store.truth, s.parentId)) nestedHostChanged(s.store, s.parentId);
 }
 

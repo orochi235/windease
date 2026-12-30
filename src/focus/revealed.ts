@@ -1,6 +1,6 @@
 import { resolveCollapse } from '../collapse.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
-import { childrenShowing, measuredCollapsed, measuredUnplaced } from '../showing.js';
+import { childrenShowing, measuredCollapsed, measuredUnplaced, usableRect } from '../showing.js';
 import type { Store } from '../store/index.js';
 import { ProjectedView } from '../store/view.js';
 import {
@@ -112,6 +112,13 @@ export function undrawnGeometry(
   }
   const navigation = { drag: geometry.activeDrag?.() };
   const rearranged = new Map<NodeId, (id: NodeId) => boolean>();
+  const refusal = (id: NodeId, explicitOnly: boolean) => {
+    if (measuredUnplaced(geometry, id)) return 'unplaced';
+    if (measuredCollapsed(geometry, id) === true) return 'collapsed';
+    if (explicitOnly) return undefined;
+    const rect = geometry.rectOf(id);
+    return rect !== null && !usableRect(rect) ? 'small' : undefined;
+  };
   const intoView = (id: NodeId, parent: Node): boolean => {
     if (!affected.has(parent.id)) return false;
     let revealed = rearranged.get(parent.id);
@@ -128,7 +135,7 @@ export function undrawnGeometry(
       revealed = (child) => {
         if (now.get(child) !== 'open') return false;
         const prior = old?.get(child);
-        if (prior === 'unknown') return measuredUnplaced(geometry, child);
+        if (prior === 'unknown') return refusal(child, false) !== undefined;
         if (prior !== 'open') return true;
         // A drag can hold an empty branch open while its box still records the resting collapse.
         return (
@@ -143,14 +150,17 @@ export function undrawnGeometry(
   };
   const tracked = (id: NodeId): boolean => {
     const parent = store.truth.getParent(id);
-    const unplaced = measuredUnplaced(geometry, id);
+    const shown = changes.shown.has(id);
     if (
-      changes.shown.has(id) ||
+      shown ||
       (id !== returned && parent !== undefined && changes.arrivals.get(id) === parent.id)
     ) {
-      // With no layout to contradict it, a source that leaves the pane out is believed.
-      const { host, noted } = parent ? focusLayoutInputs(store, parent) : {};
-      return unplaced && !host && !noted && (!parent || !hasCurrentFocusLayout(store, parent));
+      const { host, noted, strategy } = parent ? focusLayoutInputs(store, parent) : {};
+      if (host || noted || (parent && hasCurrentFocusLayout(store, parent))) return false;
+      const old = refusal(id, true);
+      // A known destination lays out its arrivals anew, even before it has a viewport.
+      // A newly shown resident, or an arrival in an opaque layout, can still be collapsed.
+      return old === 'unplaced' || (old === 'collapsed' && (shown || !strategy));
     }
     return !parent || !intoView(id, parent);
   };

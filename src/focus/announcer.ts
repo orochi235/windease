@@ -3,6 +3,7 @@ import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, firstRefused } from '../showing.js';
 import { watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
+  beforeStrategyChange,
   departedNameOf,
   focusBeforeReorder,
   moveOriginOf,
@@ -150,8 +151,8 @@ export function bindAnnouncer(
   const offChanges = watchStoreChanges(store, {
     changed(change) {
       if (change.name !== 'container.strategyChanged') return;
-      const node = store.truth.getNode(change.payload.id);
-      const layout = node && retiredLayout(store, node, change.payload.from);
+      const node = beforeStrategyChange(change.payload);
+      const layout = node && retiredLayout(store, node);
       if (layout) retired.set(change.payload, layout);
     },
   });

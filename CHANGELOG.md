@@ -92,6 +92,19 @@ section below.
 - Apply custom drop target policies to keyboard moves and preserve view priority when enablement is unchanged.
 
 - Keep the active tab in external stack strips when a strategy uses explicit null state.
+- Reuse drop trials across unchanged views and refresh them when layout measurements or nested strategies change.
+
+- Discard a removed pane’s headless content measurements before another pane reuses its ID.
+
+- Compare announced positions with the outgoing strategy installation after switching layouts.
+
+- Keep throttled headless draws from restoring a reinstalled strategy’s previous layout state.
+
+- Select dropped tabs using the measured view when another view is still attaching.
+
+- Reuse wrapped drop previews when admission still agrees with the projected placement.
+
+- Use current layout visibility for move announcements and honor explicit collapse when only geometry can answer.
 
 - Refresh pending publication deadlines when container layout inputs change.
 
