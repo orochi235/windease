@@ -1160,6 +1160,7 @@ describe('nested strip resize permissions', () => {
   it.each([false, true])('draws desktop resize edges with live locks (%s)', (resize) => {
     const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
     store.updateContainerConfig(root, { resizable: true });
+    store.patchPlacement(other, { size: { w: 100, h: 80 } });
     store.setLock(other, { resize: !resize });
     store.flushNow();
     const host = outerHost(store, new Map([...registry, ['outer-strip', desktopStrategy()]]));
