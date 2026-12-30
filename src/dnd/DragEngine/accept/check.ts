@@ -506,11 +506,14 @@ function policyVerdict(
   context: Parameters<AcceptPolicy>[0],
 ): boolean | undefined {
   try {
-    return askPolicy(
+    const answer = askPolicy(
       store,
       () => policy({ ...context, items: context.items.slice() }),
       () => undefined,
     );
+    if (answer === true || answer === false || answer === undefined) return answer;
+    trace('dnd', `checkAccept ${targetId}: acceptPolicy returned unusable answer, deferring`, answer);
+    return undefined;
   } catch (err) {
     trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);
     return undefined;

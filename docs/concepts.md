@@ -876,6 +876,7 @@ value to choose it, `null` or `false` to refuse, `undefined` to defer to the
 built-in. One that throws or answers unusably is traced and read as
 `undefined`. One that tries to change the store is refused with
 `policy-mutation`, logged, and read as `undefined` too.
+`acceptPolicy` refuses with `false`. It treats `null` as an unusable answer.
 
 | Policy | Set on | Read by |
 | --- | --- | --- |

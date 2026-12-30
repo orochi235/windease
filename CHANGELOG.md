@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Trace unusable acceptPolicy answers before deferring to the layout strategy.
+
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
 
 - Keep insertion seams on authored CSS grid areas with named lines, sizing functions and implicit tracks.

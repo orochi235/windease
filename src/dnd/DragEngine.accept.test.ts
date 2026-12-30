@@ -343,9 +343,11 @@ describe('DragEngine — acceptPolicy', () => {
     expect(e.state()?.hover?.accepted).toBe(true);
   });
 
-  it('an answer that is neither true nor false defers to the strategy', () => {
-    const e = engineWith(fullStore(), { acceptPolicy: () => 0 as never });
+  it.each([0, null])('traces an unusable acceptance answer (%s) and defers', (answer) => {
+    const capture = captureTrace('dnd');
+    const e = engineWith(fullStore(), { acceptPolicy: () => answer as never });
     expect(e.state()?.hover?.accepted).toBe(false);
+    expect(capture.matching(/z2: acceptPolicy returned unusable/)).toHaveLength(1);
   });
 
   it('builds no prospective child list when nothing will read it', () => {
