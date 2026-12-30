@@ -207,13 +207,15 @@ const isOptionGroup = (key: string) => key === 'tracks' || key === 'inner';
 function unownedOptions(
   live: Record<string, unknown>,
   declared: Record<string, unknown>,
+  path: readonly OptionBag[] = [],
 ): Record<string, unknown> {
+  if (path.includes(declared)) return {};
   return Object.fromEntries(
     Object.entries(live).flatMap(([key, value]) => {
       if (!Object.hasOwn(declared, key)) return [[key, value]];
       const before = declared[key];
       if (!isOptionGroup(key) || !isPlainRecord(value) || !isPlainRecord(before)) return [];
-      const remaining = unownedOptions(value, before);
+      const remaining = unownedOptions(value, before, [...path, declared]);
       return Object.keys(remaining).length > 0 ? [[key, remaining]] : [];
     }),
   );
@@ -297,7 +299,12 @@ const cleared = (bag: OptionBag): OptionBag =>
   Object.fromEntries(Object.keys(bag).map((key) => [key, undefined]));
 
 /** The options of `declared` that reached `live`, a bag it was not declared in. */
-function reachedOptions(declared: OptionBag, live: OptionBag): OptionBag {
+function reachedOptions(
+  declared: OptionBag,
+  live: OptionBag,
+  path: readonly OptionBag[] = [],
+): OptionBag {
+  if (path.includes(declared)) return declared;
   return Object.fromEntries(
     Object.entries(declared).flatMap(([key, value]) => {
       if (!Object.hasOwn(live, key)) return [];
@@ -306,7 +313,7 @@ function reachedOptions(declared: OptionBag, live: OptionBag): OptionBag {
         [
           key,
           isOptionGroup(key) && isPlainRecord(value) && isPlainRecord(at)
-            ? reachedOptions(value, at)
+            ? reachedOptions(value, at, [...path, declared])
             : value,
         ],
       ];
@@ -444,6 +451,7 @@ function configPatch(
   prev: Record<string, unknown> | undefined,
   current: unknown,
   compare: CompareOptions,
+  path: readonly OptionBag[] = [],
 ): Record<string, unknown> {
   const before = prev ?? {};
   const declared = next ?? {};
@@ -461,7 +469,18 @@ function configPatch(
     ) {
       // These bags can carry independently written strategy options.
       const baseline = before[key];
-      const changes = configPatch(value, isPlainRecord(baseline) ? baseline : {}, live, compare);
+      const edge = value ?? (isPlainRecord(baseline) ? baseline : live);
+      if (edge === undefined || path.includes(edge)) {
+        patch[key] = value;
+        continue;
+      }
+      const changes = configPatch(
+        value,
+        isPlainRecord(baseline) ? baseline : undefined,
+        live,
+        compare,
+        [...path, edge],
+      );
       const merged = mergeConfigRecord(live ?? {}, changes);
       patch[key] = value === undefined && Object.keys(merged).length === 0 ? undefined : merged;
     } else {

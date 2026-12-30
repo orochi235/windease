@@ -661,6 +661,26 @@ describe('strategy options written between declarative changes', () => {
     expect(read()).toBe(first);
   });
 
+  it('reconciles changed cyclic inner options and removes their old declarations', () => {
+    const store = build();
+    const declared = (density: number) => {
+      const inner: { density: number; inner?: unknown } = { density };
+      inner.inner = inner;
+      return { inner };
+    };
+    const first = declared(1);
+    reconcileContainerConfig(store, Z, first, {});
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    const original = read();
+    reconcileContainerConfig(store, Z, declared(1), first);
+    expect(read()).toBe(original);
+    const next = declared(2);
+    reconcileContainerConfig(store, Z, next, first);
+    expect(read()).toHaveProperty('inner.inner.density', 2);
+    reconcileContainerConfig(store, Z, {}, next);
+    expect(read()).toEqual({});
+  });
+
   it('reconciles rebuilt cyclic options by content', () => {
     const store = build();
     const declared = (width: number) => {

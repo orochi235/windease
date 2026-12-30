@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reconcile cyclic inner options without overflowing the stack.
+
 - Make stacked workspace separators follow the pointer and report their full resize range.
 
 - Preserve live inner strategy options and apply new wrapper options when declarations change shape.
