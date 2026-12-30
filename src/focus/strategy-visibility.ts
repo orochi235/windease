@@ -188,6 +188,17 @@ export function registerFocusStrategies(
 }
 
 export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
+  const host = defaultHost(store, parentId);
+  if (capturingTrialInputs(store))
+    recordTrialInputOnce(
+      store,
+      `default-host:${parentId}`,
+      () => () => defaultHost(store, parentId) === host,
+    );
+  return host;
+}
+
+function defaultHost(store: Store, parentId: NodeId): AttachedHost | undefined {
   const group = attached.get(store)?.get(parentId);
   if (!group) return undefined;
   const { latest, measured } = group;
@@ -197,7 +208,13 @@ export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefi
 
 /** Every host drawing this container, oldest first. Two views can show one container. */
 export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHost[] {
-  return [...(attached.get(store)?.get(parentId)?.hosts ?? [])];
+  const hosts = [...(attached.get(store)?.get(parentId)?.hosts ?? [])];
+  if (capturingTrialInputs(store))
+    recordTrialInputOnce(store, `host-set:${parentId}`, () => () => {
+      const current = attached.get(store)?.get(parentId)?.hosts;
+      return hosts.length === (current?.size ?? 0) && hosts.every((host) => current?.has(host));
+    });
+  return hosts;
 }
 
 /** The views read together by a nested resize-lock projection. */
@@ -437,12 +454,7 @@ export function headlessIncludes(store: Store, parentId: NodeId, child: Node): b
   return !parent || notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
 }
 
-/**
- * Make the trial being captured, if any, depend on what lays `node` out: the
- * same mounted host, or a headless layout that would still answer the same. A
- * headless redraw notes a new layout every time, so its answers are compared,
- * not the note. Its filter records each child it is asked about by itself.
- */
+/** Track the source separately from the values a layout actually uses. */
 function recordLayoutSource(
   store: Store,
   node: Node,
@@ -451,57 +463,151 @@ function recordLayoutSource(
 ): void {
   if (!capturingTrialInputs(store)) return;
   const { id } = node;
-  recordTrialInputOnce(store, `source:${id}`, () => {
-    let seen = noted;
-    return () => {
-      if (focusHost(store, id) !== host) return false;
-      if (host) return true;
-      const live = store.truth.getNode(id);
-      const now = live && notedLayout(store, live);
-      if (now === seen) return true;
-      if (
-        now?.strategy !== seen?.strategy ||
-        !now?.inputs !== !seen?.inputs ||
-        // No child was asked about while there was no filter.
-        (now?.inputs?.includeChild && !seen?.inputs?.includeChild)
-      )
-        return false;
-      seen = now;
-      return true;
-    };
+  if (host) {
+    recordTrialInputOnce(
+      store,
+      host,
+      () => () => attached.get(store)?.get(id)?.hosts.has(host) === true,
+    );
+    return;
+  }
+  recordTrialInputOnce(store, `headless-source:${id}`, () => () => {
+    const now = currentHeadlessInputs(store, id);
+    return (
+      now === noted ||
+      (now?.strategy === noted?.strategy &&
+        Boolean(now?.inputs) === Boolean(noted?.inputs) &&
+        (!now?.inputs?.includeChild || Boolean(noted?.inputs?.includeChild)))
+    );
   });
 }
 
-/** `inputs` of a headless layout, each recorded for the trial being captured as it is read. */
-function recordedInputs(store: Store, node: Node, inputs: HeadlessInputs) {
-  const record = (key: string, same: (now: HeadlessInputs, seen: HeadlessInputs) => boolean) =>
-    recordTrialInputOnce(store, `${key}:${node.id}`, () => {
-      let seen = inputs;
-      return () => {
-        const live = store.truth.getNode(node.id);
-        const now = live && notedLayout(store, live)?.inputs;
-        if (now === seen) return true;
-        if (!now || !same(now, seen)) return false;
-        seen = now;
-        return true;
-      };
+function currentHeadlessInputs(store: Store, id: NodeId): HeadlessLayout | undefined {
+  const live = store.truth.getNode(id);
+  return live && notedLayout(store, live);
+}
+
+const hostFields = new WeakMap<AttachedHost, Map<string, object>>();
+
+function layoutFieldKey(
+  id: NodeId,
+  field: string,
+  host: AttachedHost | undefined,
+): object | string {
+  if (!host) return `headless:${id}:${field}`;
+  let fields = hostFields.get(host);
+  if (!fields) {
+    fields = new Map();
+    hostFields.set(host, fields);
+  }
+  let key = fields.get(field);
+  if (!key) {
+    key = {};
+    fields.set(field, key);
+  }
+  return key;
+}
+
+function sameEntries<T>(
+  now: ReadonlyMap<string, T> | undefined,
+  seen: ReadonlyMap<string, T> | undefined,
+  same: (a: T, b: T) => boolean,
+): boolean {
+  if (!now || !seen) return now === seen;
+  if (now.size !== seen.size) return false;
+  for (const [key, value] of seen) {
+    const current = now.get(key);
+    if (current === undefined || !same(current, value)) return false;
+  }
+  return true;
+}
+
+function recordedInputs(
+  store: Store,
+  { id }: Node,
+  host: AttachedHost | undefined,
+  inputs: HeadlessInputs | undefined,
+  supplied: StrategyRegistry | undefined,
+) {
+  const now = () => currentHeadlessInputs(store, id)?.inputs;
+  const read = <T>(
+    field: string,
+    value: T,
+    current: () => T,
+    same: (a: T, b: T) => boolean,
+    snapshot?: (value: T) => T,
+  ): T => {
+    recordTrialInputOnce(store, layoutFieldKey(id, field, host), () => {
+      const seen = snapshot ? snapshot(value) : value;
+      return () => same(current(), seen);
     });
+    return value;
+  };
   return {
     get noted() {
-      record(
+      if (host) return undefined;
+      return read(
         'state',
-        (now, seen) =>
-          Object.is(now.storedState, seen.storedState) && sameConfig(now.state, seen.state),
+        inputs,
+        now,
+        (a, b) =>
+          a === b ||
+          Boolean(
+            a && b && Object.is(a.storedState, b.storedState) && sameConfig(a.state, b.state),
+          ),
       );
-      return inputs;
     },
     get viewport() {
-      record('viewport', (now, seen) => sameConfig(now.viewport, seen.viewport));
-      return inputs.viewport;
+      return host
+        ? read(
+            'viewport',
+            host.viewport(),
+            host.viewport,
+            sameConfig,
+            (size) => size && { ...size },
+          )
+        : read('viewport', inputs?.viewport, () => now()?.viewport, sameConfig);
+    },
+    get natural() {
+      return read<ReadonlyMap<string, Size> | undefined>(
+        'natural',
+        host ? host.natural() : inputs?.natural,
+        host ? host.natural : () => now()?.natural,
+        (a, b) => sameEntries(a, b, (x, y) => x.w === y.w && x.h === y.h),
+        (sizes) => sizes && new Map([...sizes].map(([id, size]) => [id, { w: size.w, h: size.h }])),
+      );
     },
     get pointer() {
-      record('pointer', (now, seen) => sameConfig(now.pointer, seen.pointer));
-      return inputs.pointer;
+      return read(
+        'pointer',
+        host ? host.pointer() : inputs?.pointer,
+        host ? host.pointer : () => now()?.pointer,
+        sameConfig,
+        (point) => point && { ...point },
+      );
+    },
+    get drag() {
+      return read(
+        'drag',
+        host ? host.drag() : inputs?.drag,
+        host ? host.drag : () => now()?.drag,
+        (a, b) => a?.accepts === b?.accepts && sameConfig(a?.ids, b?.ids),
+        (drag) => drag && { ids: [...drag.ids], accepts: drag.accepts },
+      );
+    },
+    get registry() {
+      if (host) return host.registry;
+      // Capture the registry that was inherited from the draw, if any. The
+      // caller's fallback is already part of the operation using this lookup.
+      return (
+        read(
+          'registry',
+          inputs?.registry,
+          () => now()?.registry,
+          (a, b) => sameEntries(a, b, Object.is),
+          (registry) => registry && new Map(registry),
+        ) ?? supplied
+      );
     },
   };
 }
@@ -644,11 +750,12 @@ export function focusLayoutInputs(
   store: Store,
   parent: Node,
   supplied?: StrategyRegistry,
-  host = focusHost(store, parent.id),
+  host?: AttachedHost,
   retired?: HeadlessLayout,
   trackSource = true,
   drawnBy?: StrategyRegistry,
 ) {
+  host ??= trackSource && !retired ? focusHost(store, parent.id) : defaultHost(store, parent.id);
   const noted = host ? undefined : (retired ?? notedLayout(store, parent));
   // A retired layout is settled, so a trial has nothing live to depend on.
   const past = noted !== undefined && noted === retired;
@@ -657,25 +764,28 @@ export function focusLayoutInputs(
     past && parent.hints?.render !== 'flow'
       ? noted.strategy
       : containerStrategy(store, parent, { drawnBy: host?.registry ?? drawnBy, supplied });
-  const layout = {
+  const drawn = noted?.inputs !== undefined;
+  const includeChild = host ? host.includeChild : noted?.inputs?.includeChild;
+  if ((host || drawn) && !past && trackSource && capturingTrialInputs(store)) {
+    return Object.assign(recordedInputs(store, parent, host, noted?.inputs, supplied), {
+      host,
+      drawn,
+      strategy,
+      includeChild,
+    });
+  }
+  return {
     host,
     noted: noted?.inputs,
-    /** Whether a headless layout drew it. Unlike `noted`, asking leaves a trial free of its state. */
-    drawn: noted?.inputs !== undefined,
+    drawn,
     strategy,
     viewport: host ? host.viewport() : noted?.inputs?.viewport,
     natural: host ? host.natural() : noted?.inputs?.natural,
-    includeChild: host ? host.includeChild : noted?.inputs?.includeChild,
+    includeChild,
     pointer: host ? host.pointer() : noted?.inputs?.pointer,
     drag: host ? host.drag() : noted?.inputs?.drag,
     registry: host ? host.registry : (noted?.inputs?.registry ?? supplied),
   };
-  return noted?.inputs && !past && capturingTrialInputs(store)
-    ? Object.defineProperties(
-        layout,
-        Object.getOwnPropertyDescriptors(recordedInputs(store, parent, noted.inputs)),
-      )
-    : layout;
 }
 
 /** The drag `parent` is laid out for: the caller's, or its renderer's where the caller has no

@@ -110,7 +110,7 @@ export function capturingTrialInputs(store: Store): boolean {
 }
 
 /** {@link recordTrialInput} the first read of what `key` names. Later ones in the capture add nothing. */
-export function recordTrialInputOnce(store: Store, key: string, check: () => TrialInput): void {
+export function recordTrialInputOnce(store: Store, key: unknown, check: () => TrialInput): void {
   const inputs = observedInputs.get(store);
   if (inputs && !inputs.has(key)) inputs.set(key, check());
 }

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reuse drop trials across unchanged views and refresh them when layout measurements or nested strategies change.
+
 - Discard a removed pane’s headless content measurements before another pane reuses its ID.
 
 - Compare announced positions with the outgoing strategy installation after switching layouts.
