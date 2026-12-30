@@ -124,7 +124,9 @@ export function reorderedPeers(
   const admitted = (id: NodeId) => {
     const current = isCurrent(id);
     if (current || now.get(id) === 'unknown') return measured(now, id);
-    return (current === false && now.get(id) === 'open') || !isCollapsed(id) || heldBefore(id);
+    if (current === false && now.get(id) === 'open') return true;
+    const rect = geometry.rectOf(id);
+    return (!isCollapsed(id) && (rect === null || usableRect(rect))) || heldBefore(id);
   };
   // A layout that knows its viewport has already left out what has no room.
   const sized = Boolean(

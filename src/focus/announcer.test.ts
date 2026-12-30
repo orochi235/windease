@@ -1822,3 +1822,16 @@ it('counts a branch opened by showing a resident child during a move', async () 
   await Promise.resolve();
   expect(adapter.spoken).toEqual(['Editor moved to Target, position 2 of 2']);
 });
+
+it('leaves an undersized newly admitted pane out of a headless reorder', () => {
+  const store = row('z', ['editor', 'notes', 'preview']);
+  store.updateContainerConfig(id('z'), { maxItems: 2 });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => ({ ...BOX, w: node === id('preview') ? 0 : 100 }),
+  });
+  store.reorderInParent(id('preview'), 0);
+  expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
+});

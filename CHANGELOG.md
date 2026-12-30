@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Exclude newly admitted panes with undersized boxes from reorder announcements.
+
 - Preserve explicit exclusions in position announcements when another pane’s visibility is unknown.
 
 - Keep focus cycling stable when raising panes changes their order before a redraw.
