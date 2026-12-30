@@ -5,6 +5,14 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
+## Next (2026-12-30)
+
+- **Ask Mike whether to push `main`.** It holds the finished drop-hook work below and many scour ledger commits; he has not okayed this push.
+- **Then the nightly three-engine run**, `gh run list --workflow e2e-engines.yml`. Run 52708372106 (at 4397ff5b) failed four Firefox focus
+  tests: `focus-settle.spec.ts` 23, 36 and 59, and `focus-policies.spec.ts:119` with `modal: true`. In each, Tab did not focus the next pane.
+  Cause unread. Scour fix 608 on `focus_1` landed on `main` afterwards and may bear on it; check in Firefox before digging.
+- Leftover worktrees and branches, listed under the dependency upgrade below. He has not said to delete them.
+
 ## Shrinking `useDropIntentTarget.ts` (done 2026-12-30)
 
 Mike, 2026-12-29 late evening: "how the fuck is useDropIntentTarget 1600 lines?"; "definitely split it"; "exact is preferable but i refuse
@@ -16,7 +24,7 @@ to believe we need 1500 lines of code to do it". **The number it moved:** 2,047 
 - **Cut on purpose:** fragments, boxless panes and hidden panes with visible children; see "A flow pane is one box to a drop" in
   `decisions.md`. This reverts fixes for `react.dnd_2` D235, D240, D242 and D246. Dismiss a scour defect that asks for them back.
 - **How it was checked:** real `Container`s and `Zone`s in Chromium with every import of the hook routed to a wrapper that calls the old and
-  the new one, comparing answers and what a custom `dropIntent` is handed at the same points, at rest and mid-preview.
+  the new one (kept, gitignored, in `.playwright-mcp/drop-compare/` of the main checkout; its paths assume one level up), comparing answers and what a custom `dropIntent` is handed at the same points, at rest and mid-preview.
 - A local command that mixes vitest with other test runs is refused. Send each to `onto do` as its own job, and read each exit code: a
   trailing `tail` once hid a Playwright run that had never started.
 
@@ -26,8 +34,6 @@ to believe we need 1500 lines of code to do it". **The number it moved:** 2,047 
   now checks declarations as the build does. A batch cut before that fix fails to build until it merges `main`.
 - **`main` moves by itself.** A skulkr fix drain and triage drain run on this repo and commit to local `main`. Mike okayed pushing the
   build fix, not the ledger commits that keep arriving: read `git log --oneline @{u}..HEAD` and ask before pushing.
-- **Next, if he wants it:** the nightly three-engine run on `main`, then the leftover worktrees and branches, both in the section below.
-  He has not said to delete the leftovers.
 - The skulkr dashboard's blank screen was fixed from this session too, in `~/src/skulkr`; its notes are in that repo's `docs/HANDOFF.md`.
 
 ## Dependency upgrade, red nightly e2e, and stalled fix runs (2026-12-29)
