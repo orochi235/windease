@@ -142,6 +142,111 @@ test.describe("reorder: 'handle' — presets", () => {
     await expect(grip).toHaveCSS('touch-action', 'none');
   });
 
+  test('restores the grip display after its active style ends', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: `
+        body .ro-row [data-windease-handle][data-testid="grip-inbox"] { display: block; }
+        body .ro-row [data-windease-handle][data-testid="grip-inbox"]:active { display: inline; }
+      `,
+    });
+    const grip = page.getByTestId('grip-inbox');
+    const at = centerOf(await settledBox(grip));
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await grip.dispatchEvent('pointerover', { bubbles: true });
+    await expect(grip).toHaveCSS('display', 'inline-block');
+    await page.mouse.up();
+    await expect(grip).toHaveCSS('display', 'block');
+  });
+
+  for (const scene of ['clipped', 'closed host', 'closed modal', 'new modal'] as const) {
+    test(`checks modal blocking from the visible part of a ${scene} grip`, async ({ page }) => {
+      await openStory(page, STORY);
+      const grip = page.getByTestId('grip-inbox');
+      await expect(grip).toHaveAttribute('data-windease-grip-policy', 'claim');
+      await grip.evaluate((grip, scene) => {
+        const { x, y } = grip.getBoundingClientRect();
+        for (let ancestor = grip.parentElement; ancestor; ancestor = ancestor.parentElement) {
+          Object.assign(ancestor.style, {
+            transform: 'none',
+            contain: 'none',
+            overflow: 'visible',
+            willChange: 'auto',
+          });
+          if (ancestor.hasAttribute('data-windease-reorder')) ancestor.style.zIndex = '10000';
+        }
+        const host = document.createElement('div');
+        host.style.cssText = 'position:fixed;inset:0;z-index:10000';
+        grip.before(host);
+        host.append(grip);
+        if (scene !== 'clipped') {
+          const root = host.attachShadow({ mode: 'closed' });
+          root.innerHTML =
+            scene === 'closed modal' ? '<dialog><slot></slot></dialog>' : '<slot></slot>';
+          root.querySelector('dialog')?.showModal();
+        }
+        grip.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:80px;height:40px;display:block`;
+        const icon = document.createElement('span');
+        icon.dataset.testid = 'live-icon';
+        icon.style.cssText = 'display:block;width:15px;height:15px;pointer-events:auto';
+        icon.textContent = '⋮';
+        grip.replaceChildren(icon);
+        if (scene === 'clipped') grip.style.clipPath = 'inset(0 65px 25px 0)';
+        else grip.style.pointerEvents = 'none';
+      }, scene);
+      const at = centerOf(await settledBox(page.getByTestId('live-icon')));
+      expect(
+        await page.evaluate(
+          ({ x, y }) => document.elementFromPoint(x, y)?.getAttribute('data-testid'),
+          at,
+        ),
+      ).toBe('live-icon');
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      if (scene === 'new modal') {
+        await page.evaluate(() =>
+          document.body.appendChild(document.createElement('dialog')).showModal(),
+        );
+      }
+      await page.mouse.move(at.x + 30, at.y);
+      await expect(page.getByTestId('windease-drag-overlay')).toHaveCount(
+        scene === 'new modal' ? 0 : 1,
+      );
+      await page.mouse.up();
+    });
+  }
+
+  test('aligns the fallback ghost with the pointer under CSS zoom', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+        configurable: true,
+        value: undefined,
+      });
+      document.addEventListener(
+        'DOMContentLoaded',
+        () => {
+          document.body.style.zoom = '0.8';
+        },
+        { once: true },
+      );
+    });
+    await openStory(page, STORY);
+    const from = centerOf(await settledBox(page.getByTestId('grip-inbox')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    const pointer = { x: Math.round(from.x + 125), y: Math.round(from.y + 50) };
+    await page.mouse.move(pointer.x, pointer.y);
+    const overlay = page.getByTestId('windease-drag-overlay');
+    await overlay.evaluate((el) => {
+      el.style.transform = 'none';
+    });
+    const at = await settledBox(overlay);
+    expect(Math.abs(at.x - pointer.x)).toBeLessThan(1);
+    expect(Math.abs(at.y - pointer.y)).toBeLessThan(1);
+    await page.mouse.up();
+  });
+
   test('a text-only contents grip has a box that claims touch drags', async ({ page }) => {
     await openStory(page, STORY);
     const grip = page.getByTestId('grip-inbox');
