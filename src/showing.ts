@@ -26,7 +26,7 @@ import { stackStrategy } from './layout/stack.js';
 import { layoutInput, layoutRow } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
-import { strategyOptions } from './same-config.js';
+import { sameConfig, strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import { capturingTrialInputs } from './store/trial.js';
@@ -131,9 +131,10 @@ function withLayoutPointer<T extends object>(
   input: T,
   layout: LayoutInputs,
   tracking: boolean,
+  onPointer?: (point: LayoutInputs['pointer']) => void,
 ): T & { pointer?: NonNullable<LayoutInputs['pointer']> } {
   const target: T & { pointer?: NonNullable<LayoutInputs['pointer']> } = input;
-  if (!tracking) {
+  if (!tracking && !onPointer) {
     const pointer = layout.pointer;
     if (pointer) target.pointer = pointer;
     return target;
@@ -143,6 +144,7 @@ function withLayoutPointer<T extends object>(
     if (read) return;
     read = true;
     const pointer = layout.pointer;
+    onPointer?.(pointer);
     if (pointer) target.pointer = pointer;
   };
   return new Proxy(target, {
@@ -167,6 +169,50 @@ function withLayoutPointer<T extends object>(
       return Reflect.preventExtensions(target);
     },
   });
+}
+
+type DrawingStrategy = NonNullable<ReturnType<typeof drawingStrategy>>;
+type PlacementResult = ReturnType<DrawingStrategy['layout']>['placements'];
+type ShownResult = ReturnType<NonNullable<DrawingStrategy['shownChildren']>>;
+
+interface StrategyAnswer<Result> {
+  readonly input: object;
+  readonly pointer: { value: LayoutInputs['pointer'] } | undefined;
+  readonly result: Result;
+}
+
+interface StrategyAnswers {
+  readonly strategy: DrawingStrategy;
+  readonly placements: StrategyAnswer<PlacementResult>[];
+  readonly shown: StrategyAnswer<ShownResult>[];
+}
+
+const strategyAnswers = new WeakMap<Node | AttachedHost, StrategyAnswers>();
+
+/** Reuse strategy work after asking the live collapse policy and rebuilding its input. */
+function readStrategyAnswer<Input extends object, Result>(
+  answers: StrategyAnswer<Result>[] | undefined,
+  index: number,
+  input: Input,
+  layout: LayoutInputs,
+  tracking: boolean,
+  run: (input: Input) => Result,
+): Result {
+  if (!answers) return run(withLayoutPointer(input, layout, tracking));
+  const previous = answers[index];
+  if (
+    previous &&
+    sameConfig(previous.input, input) &&
+    (!previous.pointer || sameConfig(previous.pointer.value, layout.pointer))
+  )
+    return previous.result;
+
+  let pointer: StrategyAnswer<Result>['pointer'];
+  const result = run(withLayoutPointer({ ...input }, layout, true, (value) => {
+    pointer = { value: value && { ...value } };
+  }));
+  answers[index] = { input, pointer, result };
+  return result;
 }
 
 /** What one host's layout says about each child. */
@@ -344,6 +390,18 @@ function askHost(
     else if (replacement) depart(replacement.group.id);
     if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
 
+    let cached: StrategyAnswers | undefined;
+    if (store.collapsePolicy) {
+      const key = host ?? parent;
+      cached = strategyAnswers.get(key);
+      if (cached?.strategy !== strategy) {
+        cached = { strategy, placements: [], shown: [] };
+        strategyAnswers.set(key, cached);
+      }
+      // At most the base row, one enlarged row and one probe per collapsed pane.
+      if (cached.shown.length > items.length + 2) cached.shown.length = items.length + 2;
+      if (!viewport) cached.placements.length = 0;
+    }
     const answers = new Map<NodeId, Showing>();
     const asked = new Map(items.map((item) => [item.id as NodeId, item]));
     for (const [id, child] of projectedNodes) {
@@ -355,19 +413,18 @@ function askHost(
       answers.set(id, openedByDrag.has(id) ? 'open' : showing);
 
     if (viewport) {
-      const { placements } = strategy.layout(
-        withLayoutPointer(
-          layoutInput(row, NO_POINTER, { state, options, container: viewport }),
-          layout,
-          tracking,
-        ),
+      if (cached && cached.shown.length > 1) cached.shown.length = 1;
+      const placements = readStrategyAnswer(
+        cached?.placements, 0,
+        layoutInput(row, NO_POINTER, { state, options, container: viewport }),
+        layout, tracking,
+        (input) => strategy.layout(input).placements,
       );
-      const shown = strategy.shownChildren?.(
-        withLayoutPointer(
-          { items, state, options, container: viewport, ...beside },
-          layout,
-          tracking,
-        ),
+      const shown = strategy.shownChildren && readStrategyAnswer(
+        cached?.shown, 0,
+        { items, state, options, container: viewport, ...beside },
+        layout, tracking,
+        (input) => strategy.shownChildren!(input),
       );
       const enterable = shown && new Set<string>(shown);
       for (const id of asked.keys()) {
@@ -386,10 +443,14 @@ function askHost(
       strategy.arranges === 'row'
         ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
         : asking;
+    let queryIndex = 0;
     const ask = (asking: typeof items) => {
       const query = { items: judge(asking), state, options, ...beside };
       if (strategy.shownChildren)
-        return strategy.shownChildren(withLayoutPointer(query, layout, tracking));
+        return readStrategyAnswer(
+          cached?.shown, queryIndex++, query, layout, tracking,
+          (input) => strategy.shownChildren!(input),
+        );
       if (!stack) return undefined;
       const tabs = stack.items(query.items);
       const front = stackStrategy.shownChildren?.({
