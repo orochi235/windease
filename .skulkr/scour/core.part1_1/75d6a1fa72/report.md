@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.part1_1` (8 files, 1214 lines) at the f
 `75d6a1fa72`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D61 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.46. `skulkr ledger report core.part1_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D83 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr ledger report core.part1_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |        8 |   2 |       14 |   6 |   6 |       16.0 |    2.0 |    12.5% | $0.65 |    $0.12 |     3.1 |
 |   4 | codex  |        6 |   1 |       15 |   6 |   5 |       17.7 |    2.7 |    12.9% | $0.61 |    $0.16 |     3.8 |
 |   5 | codex  |        6 |   0 |       15 |   5 |   5 |       17.0 |    2.0 |     9.3% | $0.61 |    $0.20 |     3.8 |
+|   6 | codex  |       10 |  10 |       25 |  15 |   5 |       43.8 |   18.8 |    28.8% | $0.52 |    $0.14 |     3.0 |
+|   7 | codex  |        8 |   4 |       29 |  15 |   9 |       39.7 |   10.7 |    23.1% | $0.46 |    $0.14 |     3.4 |
+|   8 | codex  |        8 |   2 |       31 |  13 |  11 |       37.7 |    6.7 |    16.9% | $0.48 |    $0.14 |     3.2 |
+|   9 | codex  |        7 |   3 |       34 |  15 |  10 |       44.0 |   10.0 |    18.6% | $0.52 |    $0.14 |     3.0 |
+|  10 | codex  |        7 |   2 |       36 |  17 |   8 |       52.3 |   16.3 |    20.3% | $0.58 |    $0.15 |     3.7 |
 
 ## Estimates
 
@@ -28,8 +33,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        45 |       73 |       98.9 |   25.9 |    16.8% |       – |
-| all sources | Chao2     |        45 |       73 |        5.0 |   25.9 |    16.8% |       – |
+| codex       | Chao2     |         5 |       21 |       40.2 |   19.2 |    26.7% |       – |
+| all sources | Chao2     |        50 |       97 |       10.0 |   41.2 |    18.2% |       – |
 
 ## Defects
 
@@ -112,3 +117,27 @@ Each source's column counts the occasions that found the defect.
 | D73 | Split flow previews can overstate fragmented child bounds at a 45-degree turn                                                                                          | src/element-frame.ts:174 (elementFrame.rectOf)                                     |     3 |     1 | low      |
 | D74 | The documented visible-child limit excludes host-filtered children                                                                                                     | src/container-config.ts:22 (AcceptsConfig)                                         |     3 |     1 | low      |
 | D75 | A rotated SVG frame mismeasures a nested SVG viewport under nonuniform viewBox scaling                                                                                 | src/element-frame.ts:196 (elementFrame.rectOf)                                     |     4 |     1 | low      |
+| D76 | Element-frame DOM reads live outside the adapter boundary                                                                                                              | src/element-frame.ts:96 (elementFrame)                                             |     – |     0 | medium   |
+| D77 | Rotated scrollports get the wrong client bounds                                                                                                                        | src/element-frame.ts:82 (clientBox)                                                |     – |     0 | medium   |
+| D78 | A wrapped inline inside a 45-degree rotated frame gets inflated layout bounds                                                                                          | src/element-frame.ts:175 (elementFrame.rectOf)                                     |     – |     0 | low      |
+| D79 | Pointer layout remains active inside a content-visibility:hidden ancestor                                                                                              | src/clip-box.ts:97 (pointInVisibleBox)                                             |     6 |     3 | medium   |
+| D80 | Box pointer tracking misses overflow clips on SVG ancestors                                                                                                            | src/clip-box.ts:103 (pointInVisibleBox)                                            |     6 |     2 | low      |
+| D81 | The clip-box module reads browser state outside the designated adapter boundary                                                                                        | src/clip-box.ts:97 (pointInVisibleBox)                                             |     6 |     4 | low      |
+| D82 | Collapse projections retain strategy state for children that have left                                                                                                 | src/collapse.ts:207 (projectCollapseNodes)                                         |     6 |     2 | medium   |
+| D83 | Controlled resize proposals leave store listeners installed when the owner ignores them                                                                                | src/drag-log.ts:77 (watchAnswers)                                                  |     6 |     5 | medium   |
+| D84 | Canceling a mixed resize can overwrite an owner's newer size                                                                                                           | src/drag-log.ts:446 (undoDrag)                                                     |     6 |     1 | medium   |
+| D85 | An arrival that dissolves its destination has the wrong parent in pre-promotion records                                                                                | src/drop-departure.ts:104 (beforePromotion)                                        |     6 |     3 | medium   |
+| D86 | Canceling a controlled resize can undo an unrelated placement edit                                                                                                     | src/drag-log.ts:89 (watchAnswers)                                                  |     6 |     3 | medium   |
+| D87 | Distinct declined controlled resize proposals accumulate for the life of the gesture                                                                                   | src/drag-log.ts:206 (chain)                                                        |     6 |     4 | medium   |
+| D88 | Box pointer tracking ignores the page viewport                                                                                                                         | src/clip-box.ts:105 (pointInVisibleBox)                                            |     6 |     1 | medium   |
+| D89 | Two delayed clamped placement answers can prevent drag cancellation from restoring the pane                                                                            | src/drag-log.ts:86 (watchAnswers)                                                  |     7 |     2 | medium   |
+| D90 | An unsplit projection can expose the departed tab as selected                                                                                                          | src/drop-departure.ts:97 (beforePromotion)                                         |     7 |     1 | medium   |
+| D91 | An unsplit projection can discard a recent tab that the committed stack retains                                                                                        | src/collapse.ts:309 (projectedRecentIds)                                           |     7 |     1 | low      |
+| D92 | A zero-width scrollport is treated as having usable width                                                                                                              | src/clip-box.ts:72 (clipsAway)                                                     |     7 |     1 | low      |
+| D93 | The ContainerConfigKeys documentation tells grid authors that strategy code never reads the shared config keys, which is wrong                                         | src/container-config.ts:3 (ContainerConfigKeys documentation)                      |     8 |     1 | low      |
+| D94 | Canceling a drag can restore the old container's configuration into a replacement container                                                                            | src/drag-log.ts:442 (undoDrag)                                                     |     8 |     1 | low      |
+| D95 | Paint containment is skipped on a body that supplies viewport overflow                                                                                                 | src/clip-box.ts:106 (pointInVisibleBox)                                            |     9 |     1 | medium   |
+| D96 | Cancel refuses to restore other panes when a newly locked pane has nothing left to undo                                                                                | src/drag-log.ts:424 (undoDrag)                                                     |     9 |     1 | medium   |
+| D97 | Pointer layouts continue to react inside an ancestor's clipped-away region                                                                                             | src/clip-box.ts:102 (pointInVisibleBox)                                            |     9 |     1 | low      |
+| D98 | Changing a pane from controlled to uncontrolled during a gesture can leave its resize behind on cancel                                                                 | src/drag-log.ts:223 (chain)                                                        |    10 |     1 | low      |
+| D99 | A projected promotion can lose the floating slot that the real unsplit preserves                                                                                       | src/drop-departure.ts:130 (projectPromotion)                                       |    10 |     1 | low      |

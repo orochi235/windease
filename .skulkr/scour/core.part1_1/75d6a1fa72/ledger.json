@@ -3,13 +3,13 @@
  "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "files": [
   "src/child-sort.ts",
+  "src/clip-box.ts",
   "src/close.ts",
   "src/collapse.ts",
   "src/constructors.ts",
   "src/container-config.ts",
   "src/drag-log.ts",
-  "src/drop-departure.ts",
-  "src/element-frame.ts"
+  "src/drop-departure.ts"
  ],
  "occasions": [
   {
@@ -71,6 +71,66 @@
    "at": "2026-12-26T05:28:19.489Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.52264,
+   "minutes": 3.0303,
+   "at": "2026-12-29T17:29:03.622Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.45841649999999995,
+   "minutes": 3.4457166666666663,
+   "at": "2026-12-29T17:32:46.987Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4824657,
+   "minutes": 3.2493166666666666,
+   "at": "2026-12-29T17:36:20.685Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5209083,
+   "minutes": 2.9714833333333335,
+   "at": "2026-12-29T17:39:31.825Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5764766,
+   "minutes": 3.7182,
+   "at": "2026-12-29T17:43:25.709Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
   }
  ],
  "defects": [
@@ -1366,7 +1426,11 @@
      40
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D92"
+   }
   },
   {
    "id": "D51",
@@ -1393,6 +1457,10 @@
      39,
      40
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D93"
    }
   },
   {
@@ -1539,6 +1607,10 @@
      38,
      40
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D94"
    }
   },
   {
@@ -1976,6 +2048,619 @@
    "sources": {
     "codex": [
      4
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Element-frame DOM reads live outside the adapter boundary",
+   "where": "src/element-frame.ts:96 (elementFrame)",
+   "severity": "medium",
+   "scenario": "The drag controller measures a registered target and this module reads its bounding client rect, client dimensions, scroll and computed styles directly. The audit's core boundary places these reads under src/react/ or in a *-dom.ts adapter. The same file reads DOM bounds in screenBox and walks computed styles in holdingAncestors.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/react/workspace-measure.ts",
+    "src/react/focus/placement-scroll.ts",
+    "src/react/dnd/overlayMount.ts",
+    "src/react/element-frame.test.ts",
+    "src/index.ts",
+    "src/container-host/dom.ts",
+    "src/view-dom.ts",
+    "src/element-frame-dom.ts",
+    "src/react/container/flow.tsx"
+   ],
+   "size": "design",
+   "cause": "DOM adapter lives at a core path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D92",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D50",
+     "sightings": [
+      1
+     ],
+     "from": {
+      "area": "core.containers",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D85",
+      "sightings": [
+       36,
+       37,
+       38,
+       39,
+       40
+      ]
+     }
+    }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D137"
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Rotated scrollports get the wrong client bounds",
+   "where": "src/element-frame.ts:82 (clientBox)",
+   "severity": "medium",
+   "scenario": "Rotate a 200-by-100 border box 90 degrees clockwise and give it a 20px left border only. The client bounds should span all 100 screen pixels across and begin 20px below the top. clientBox instead applies clientLeft as a horizontal inset and shrinks the horizontal extent. DragController uses this rectangle to clip drop targets, so it can discard an exposed part of a target.",
+   "fix": [
+    "src/react/element-frame.test.ts"
+   ],
+   "size": "function",
+   "cause": "client bounds discard the affine transform",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D93",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D51",
+     "sightings": [],
+     "from": {
+      "area": "core.containers",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D86",
+      "sightings": [
+       36,
+       37,
+       38,
+       39,
+       40
+      ]
+     }
+    }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D138"
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "A wrapped inline inside a 45-degree rotated frame gets inflated layout bounds",
+   "where": "src/element-frame.ts:175 (elementFrame.rectOf)",
+   "severity": "low",
+   "scenario": "Measure an inline label that wraps across lines inside a rotated container. At 45 degrees, fragmentBoxSize cannot recover each fragment's aspect from its square screen bounds. The fallback inverse-transforms those bounding squares, making each fragment roughly the sum of its original width and height on both layout axes. A line of text therefore gains a large fictitious height in the measured layout rectangle.",
+   "size": "design",
+   "cause": "inverse transform applied to flattened fragment bounds",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D94",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D57",
+     "sightings": [],
+     "from": {
+      "area": "core.containers",
+      "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+      "id": "D92",
+      "sightings": [
+       38,
+       40
+      ]
+     }
+    }
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D139"
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Pointer layout remains active inside a content-visibility:hidden ancestor",
+   "where": "src/clip-box.ts:97 (pointInVisibleBox)",
+   "severity": "medium",
+   "scenario": "Hover a container using box pointer tracking, then set content-visibility: hidden on an ancestor while keeping its box and the pointer stationary. Measuring the descendant can still return its box, and containsPaint only clips against the ancestor's edges. A point inside those edges still reaches the layout even though the ancestor suppresses all its contents.",
+   "size": "line",
+   "cause": "suppressed content treated as ordinary clipping",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "Box pointer tracking misses overflow clips on SVG ancestors",
+   "where": "src/clip-box.ts:103 (pointInVisibleBox)",
+   "severity": "low",
+   "scenario": "Render a pointer-reactive HTML container inside an SVG foreignObject that extends beyond a nested SVG viewport with overflow hidden. The observer compares screen points from the document to the HTML container's full box and skips the SVG ancestor. After hovering the visible part, move the SVG viewport so that it clips the stationary pointer. The position recheck can keep the layout active at a point where the container is invisible.",
+   "size": "function",
+   "cause": "overflow checks restricted to HTMLElement ancestors",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "The clip-box module reads browser state outside the designated adapter boundary",
+   "where": "src/clip-box.ts:97 (pointInVisibleBox)",
+   "severity": "low",
+   "scenario": "The box hit path follows ownerDocument and reads ancestors' DOM geometry and computed style in src/clip-box.ts, outside src/react and the DOM adapter modules. A headless caller cannot use this hit calculation with plain measurements.",
+   "fix": [
+    "src/container-host/dom.ts",
+    "src/dnd/DragController.ts",
+    "src/react/workspace-measure.ts",
+    "src/react/clip-box.test.ts"
+   ],
+   "size": "function",
+   "cause": "browser measurement in a core path",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Collapse projections retain strategy state for children that have left",
+   "where": "src/collapse.ts:207 (projectCollapseNodes)",
+   "severity": "medium",
+   "scenario": "Use a floating parent with a positioned floating child and an empty sibling container. A policy reads the parent's stored floating positions via getNode and reserves room in the empty sibling while the floating child is there. When projecting the floating child's departure, childOrder loses it but state keeps its position. The real floating strategy's depart hook removes the position, so the projected and settled layouts can collapse to different extents.",
+   "fix": [
+    "src/drop-departure.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "design",
+   "cause": "departure projection settles order and config without strategy state",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Controlled resize proposals leave store listeners installed when the owner ignores them",
+   "where": "src/drag-log.ts:77 (watchAnswers)",
+   "severity": "medium",
+   "scenario": "Register a placement control that ignores a resize proposal, as in the placement-control tests. Finish the gesture and release the control or destroy the host while keeping the node and store. The pending handoff and both store subscriptions remain until a matching placement change or node removal, neither of which need happen.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/react/AffordanceHandle.tsx",
+    "src/container-host/host.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "handoff subscription has no gesture or control teardown",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Canceling a mixed resize can overwrite an owner's newer size",
+   "where": "src/drag-log.ts:446 (undoDrag)",
+   "severity": "medium",
+   "scenario": "Resize a seam with one controlled and one uncontrolled pane, then cancel. A placement listener responding to restoration of the uncontrolled pane updates the controlled pane's width while the gesture had changed its height. The cancel patch for the controlled pane already captured the old width, and its deferred callback delivers that stale size after the listener's write. An owner that applies the callback loses its newer width.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "deferred owner patch computed before commit listeners",
+   "confidence": "sure",
+   "recurs": "D62",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "An arrival that dissolves its destination has the wrong parent in pre-promotion records",
+   "where": "src/drop-departure.ts:104 (beforePromotion)",
+   "severity": "medium",
+   "scenario": "Drag a pane from the only child wrapper of an autoUnsplit destination into the destination itself. The wrapper auto-prunes and the destination's sole remaining child is the arriving pane. The projection puts that pane in the destination's childOrder, but its record still points at the pruned wrapper. A collapse policy consulted while capturing the destination's slot can follow that membership and see a different tree from the real unsplit, where the pane already belongs to the destination.",
+   "fix": [
+    "src/collapse.ts"
+   ],
+   "size": "function",
+   "cause": "child order projected without the matching arrival membership",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Canceling a controlled resize can undo an unrelated placement edit",
+   "where": "src/drag-log.ts:89 (watchAnswers)",
+   "severity": "medium",
+   "scenario": "The owner declines a proposed height of 150px for a pane currently at 100px. While the pointer stays down, the app changes that pane's height to 200px independently. The watcher treats the first change to the size key as an owner answer, so Escape sends the owner 100px and can erase the app's 200px change.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/react/presets/Panel.tsx"
+   ],
+   "size": "design",
+   "cause": "matching event keys used as proposal acknowledgement",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Distinct declined controlled resize proposals accumulate for the life of the gesture",
+   "where": "src/drag-log.ts:206 (chain)",
+   "severity": "medium",
+   "scenario": "Keep resizing a pane whose owner defers or declines updates while a high-resolution pointer supplies distinct dimensions. The store stays at the original size. Every new offered size is retained, since deduplication only combines equal offers, and each subsequent move scans and copies the growing list. The work on pointermove grows with gesture history even though only one pane is being resized.",
+   "size": "design",
+   "cause": "unbounded history of distinct unanswered values",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Box pointer tracking ignores the page viewport",
+   "where": "src/clip-box.ts:105 (pointInVisibleBox)",
+   "severity": "medium",
+   "scenario": "A wide pointer-reactive container extends beyond its document viewport. Press a child that uses pointer capture and drag out of the viewport while staying inside the container's geometric box. Captured pointermove still reaches the box observer, and the clip check skips the page scroller without testing the viewport. The strategy continues receiving a point outside the visible area.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "page clips skipped without a viewport test",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Two delayed clamped placement answers can prevent drag cancellation from restoring the pane",
+   "where": "src/drag-log.ts:86 (watchAnswers)",
+   "severity": "medium",
+   "scenario": "A controlled pane starts at 100px. Its owner queues an answer of 130px to an offer of 140px and an answer of 150px to the next offer of 160px. Both offers precede both answers. The first answer is recorded against the second offer and removes the watcher for that pane. When the second answer lands and the drag is canceled, 150px matches neither offer nor the recorded answer. putBack treats it as an unrelated change and leaves it at 150px instead of restoring 100px.",
+   "size": "design",
+   "cause": "only the latest offer is watched and the first overlapping event settles it",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "An unsplit projection can expose the departed tab as selected",
+   "where": "src/drop-departure.ts:97 (beforePromotion)",
+   "severity": "medium",
+   "scenario": "Put an autoUnsplit stack with fallback next inside a floating layout. Its selected tab leaves, and the sole survivor is visible. The live move runs stack fallback before coalescence, so any collapse policy consulted while capturing the outer row can read the survivor as the stack's selected tab via getNode. The projected capture only changes the stack's childOrder and leaves its config pointing to the departed tab. For example, an empty sibling's collapse policy that reserves room while that survivor is selected supplies different geometry to the two captures.",
+   "fix": [
+    "src/collapse.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "design",
+   "cause": "pre-promotion projection omits departure fallback",
+   "confidence": "sure",
+   "recurs": "D39",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "An unsplit projection can discard a recent tab that the committed stack retains",
+   "where": "src/collapse.ts:309 (projectedRecentIds)",
+   "severity": "low",
+   "scenario": "A stack with fallback recent shows a group, then zooms another tab while keeping the group as its configured activeId. The group enters recentIds. Removing a pane inside the group promotes its survivor. The commit transfers the recent entry to the survivor and retains it because the zoomed tab is still showing. The projection renames activeId to the survivor and then strips that survivor from recentIds, so a collapse policy reading the projected stack sees different history from the committed stack.",
+   "size": "function",
+   "cause": "configured activeId is treated as the visible tab under zoom",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A zero-width scrollport is treated as having usable width",
+   "where": "src/clip-box.ts:72 (clipsAway)",
+   "severity": "low",
+   "scenario": "Put a pane in a narrow overflow-y scroll frame on a browser with classic scrollbars. When the scrollbar consumes the frame's entire inner width, clientWidth is zero while the frame still has a nonzero border-box width. The fallback counts the scrollbar area as visible pane space, so the host can hit hidden content where it should find an empty horizontal clip.",
+   "size": "function",
+   "cause": "zero client extent is treated as missing measurement",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "The ContainerConfigKeys documentation tells grid authors that strategy code never reads the shared config keys, which is wrong",
+   "where": "src/container-config.ts:3 (ContainerConfigKeys documentation)",
+   "severity": "low",
+   "scenario": "A grid user changes drop.cell from true to 'displace' expecting only the drag target selection to change, as the shared-key comment says strategies never read these keys. Grid tiling and dimension calculation also read drop.cell and change how the grid lays out.",
+   "size": "line",
+   "cause": "stale description of shared config",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Canceling a drag can restore the old container's configuration into a replacement container",
+   "where": "src/drag-log.ts:442 (undoDrag)",
+   "severity": "low",
+   "scenario": "A custom seam host uses createDragLog and dispatchAffordance to resize a grid track, then replaces the grid under the same ID with a grid independently configured to the width the drag reached. Calling the documented restoreSeam with the capture and log skips the old panes by lifecycle but rewrites the new grid's track to the old grid's original width.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "container writes have no record identity",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Paint containment is skipped on a body that supplies viewport overflow",
+   "where": "src/clip-box.ts:106 (pointInVisibleBox)",
+   "severity": "medium",
+   "scenario": "A normal page leaves root overflow visible and gives its body `content-visibility: auto`. A registered container that extends beyond the body's paint clip can still report a hit there because the body is skipped altogether. Viewport propagation of overflow does not remove the body's separate paint containment.",
+   "size": "line",
+   "cause": "treating paint containment as viewport overflow",
+   "confidence": "likely",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "Cancel refuses to restore other panes when a newly locked pane has nothing left to undo",
+   "where": "src/drag-log.ts:424 (undoDrag)",
+   "severity": "medium",
+   "scenario": "Resize two strip neighbors, then have the host set the first pane's width to a new value and take its resize lock. Press Escape. The first pane's width is already an external edit that `putBack` would preserve, but the preflight rejects the entire undo and leaves the second pane at its drag width. Only an actual restore blocked by the lock should stop the undo.",
+   "size": "function",
+   "cause": "lock preflight checks historical participation instead of the writes cancel would make",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Pointer layouts continue to react inside an ancestor's clipped-away region",
+   "where": "src/clip-box.ts:102 (pointInVisibleBox)",
+   "severity": "low",
+   "scenario": "Put an observed container under a wrapper styled with `clip-path: inset(0 50% 0 0)`. Change the wrapper's clip while the pointer rests over the newly cut-away half. `observePointer` rechecks the pointer against the same rectangular box and still passes it to the strategy. The portion removed by the ancestor's clip path should stop receiving pointer-driven layout effects.",
+   "size": "function",
+   "cause": "ancestor clipping checks only overflow and paint containment",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Changing a pane from controlled to uncontrolled during a gesture can leave its resize behind on cancel",
+   "where": "src/drag-log.ts:223 (chain)",
+   "severity": "low",
+   "scenario": "A seam moves a pane from a fixed width of 100 to 120 through onPlacementChange. The owner applies 120 and releases control. The next step starts from 120 and directly writes 140. The merged record retains the old handoffs. On cancel putBack compares 140 with the old answer of 120 and treats the directly written width as an app edit, leaving 140 instead of restoring 100.",
+   "size": "function",
+   "cause": "stale controlled offers survive a direct write",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "A projected promotion can lose the floating slot that the real unsplit preserves",
+   "where": "src/drop-departure.ts:130 (projectPromotion)",
+   "severity": "low",
+   "scenario": "A custom float layout gives panes with no explicit coordinates an ID-dependent default position and implements hasImplicitPosition and place. An autoUnsplit group at its implicit position loses a child. The promoted survivor has a different default position. The real slot transfer detects that after arranging the survivor and writes explicit coordinates for the group's old position. The departure projection drops the implicit position proposal unconditionally, so focus layout and collapse policies can see a survivor at its own default position.",
+   "size": "function",
+   "cause": "missing post-replacement float position correction",
+   "confidence": "likely",
+   "recurs": "D59",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
     ]
    }
   }
@@ -2430,5 +3115,43 @@
   "after": 40,
   "lines": 1380
  },
- "lines": 1214
+ "lines": 1214,
+ "reviewAt": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+ "fixMoves": [
+  {
+   "run": 476,
+   "after": 5,
+   "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "to": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D61",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "to": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "changed": false
+  },
+  {
+   "id": "D62",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "to": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 5,
+   "from": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "to": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "kept": 0.867
+  }
+ ]
 }

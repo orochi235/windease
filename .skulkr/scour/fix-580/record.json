@@ -1,0 +1,400 @@
+{
+ "run": 580,
+ "areas": [
+  {
+   "area": "core.part1_4",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "18f8086bdac700cac9294a614928a5da3393ff50",
+     "defects": [
+      {
+       "id": "D191",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D190",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/move.test.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/move.test.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": true,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D191",
+       "verdict": "fixed",
+       "line": "[D191] Repeated pinned-slot scans (scour) | fixed f9bf06bdf",
+       "sha": "f9bf06bdf"
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] Focused transfer lands off-page (scour) | fixed 11c46c29b",
+       "sha": "11c46c29b"
+      },
+      {
+       "id": "D190",
+       "verdict": "fixed",
+       "line": "[D190] Unpublished ancestor move misdirects transfer (scour) | fixed c5a3271fc",
+       "sha": "c5a3271fc"
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] Grid reorder leaves the pane in place (scour) | fixed 21ec7672e",
+       "sha": "21ec7672e"
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] New resize lock makes a saved dock throw (scour) | fixed 205836c83",
+       "sha": "205836c83"
+      },
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] Transfer enters a hidden destination (scour) | fixed 205836c83",
+       "sha": "205836c83"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] Unseeded hooks can require state (scour) | fixed 05377f681",
+       "sha": "05377f681"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] Admission bypasses the strategy seed (scour) | fixed 05377f681",
+       "sha": "05377f681"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour580-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.9394226560000001,
+     "minutes": 5.745818666666666
+    }
+   ]
+  },
+  {
+   "area": "core.part1_1",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "18f8086bdac700cac9294a614928a5da3393ff50",
+     "defects": [
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": true,
+       "files": [
+        "src/container-host/placement.ts",
+        "src/react/AffordanceHandle.tsx",
+        "src/container-host/host.ts",
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/container-config.ts"
+       ]
+      },
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] Zero-width scrollport admits pointers (scour) | fixed 2523ad99b",
+       "sha": "2523ad99b"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] Pointer tracking ignores hidden ancestor content (scour) | fixed 2523ad99b",
+       "sha": "2523ad99b"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] Pointer tracking ignores ancestor clip-paths (scour) | fixed 2523ad99b",
+       "sha": "2523ad99b"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] Pointer tracking misses SVG viewport clips (scour) | fixed 2523ad99b",
+       "sha": "2523ad99b"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] Pointer tracking ignores the page viewport (scour) | fixed 2523ad99b",
+       "sha": "2523ad99b"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] Body paint containment is skipped (scour) | fixed 2523ad99b",
+       "sha": "2523ad99b"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] Collapse projection retains departed strategy state (scour) | fixed 644c1fc04",
+       "sha": "644c1fc04"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] Unsplit projection drops recent history under zoom (scour) | fixed 644c1fc04",
+       "sha": "644c1fc04"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] Pre-promotion records leave the departed tab selected (scour) | fixed 644c1fc04",
+       "sha": "644c1fc04"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] Pre-promotion records give the survivor the wrong parent (scour) | fixed 644c1fc04",
+       "sha": "644c1fc04"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] Projected promotion loses an implicit floating slot (scour) | fixed 6459858ce",
+       "sha": "6459858ce"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] Ignored resize handoffs retain listeners (scour) | fixed 2f7d037d5",
+       "sha": "2f7d037d5"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] A placement-control change breaks resize cancellation (scour) | fixed 55781a428",
+       "sha": "55781a428"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] A lock blocks cancellation when the pane needs no restore (scour) | fixed 96ffbdccc",
+       "sha": "96ffbdccc"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] Cancel overwrites a newer owner edit (scour) | fixed 96ffbdccc",
+       "sha": "96ffbdccc"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] Shared config documentation misstates strategy use (scour) | fixed a76cece34",
+       "sha": "a76cece34"
+      },
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] Cancel restores config into a replacement container (scour) | fixed a1a2118f1",
+       "sha": "a1a2118f1"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour580-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.996273144,
+     "minutes": 12.209864666666665
+    }
+   ]
+  }
+ ],
+ "commit": "18f8086bdac700cac9294a614928a5da3393ff50",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T02:55:25.729Z"
+}

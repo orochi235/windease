@@ -1,11 +1,11 @@
 # core.part1_4: saturation
 
-Repeated blind reviews of the area `core.part1_4` (5 files, 1012 lines) at the frozen commit
+Repeated blind reviews of the area `core.part1_4` (6 files, 1012 lines) at the frozen commit
 `75d6a1fa72`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.58, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.58. `skulkr ledger report core.part1_4` rewrites this file from the ledger.
+Stopped: D182 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.40. `skulkr ledger report core.part1_4` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -22,10 +22,17 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   5 | codex  |        3 |   0 |        9 |   5 |   1 |       13.0 |    4.0 |    28.4% | $0.33 |    $0.18 |     1.8 |
 |   6 | codex  |        3 |   1 |       10 |   5 |   2 |       15.2 |    5.2 |    22.7% | $0.28 |    $0.19 |     1.3 |
 |   7 | codex  |        1 |   0 |       10 |   5 |   2 |       15.4 |    5.4 |    22.1% | $0.32 |    $0.23 |     1.4 |
-|   8 | codex  |        3 |   3 |       13 |   8 |   2 |       27.0 |   14.0 |    32.5% | $0.39 |    $0.20 |     1.5 |
-|   9 | codex  |        1 |   0 |       13 |   7 |   3 |       20.3 |    7.3 |    26.3% | $0.38 |    $0.23 |     1.6 |
-|  10 | codex  |        2 |   0 |       13 |   6 |   3 |       18.4 |    5.4 |    20.8% | $0.35 |    $0.26 |     1.6 |
-|  11 | codex  |        1 |   0 |       13 |   6 |   3 |       18.5 |    5.5 |    20.2% | $0.32 |    $0.28 |     2.0 |
+|   8 | codex  |        3 |   3 |       12 |   7 |   2 |       22.7 |   10.7 |    29.4% | $0.39 |    $0.22 |     1.5 |
+|   9 | codex  |        1 |   0 |       12 |   6 |   3 |       17.3 |    5.3 |    23.2% | $0.38 |    $0.25 |     1.6 |
+|  10 | codex  |        2 |   0 |       12 |   5 |   3 |       15.8 |    3.8 |    17.6% | $0.35 |    $0.28 |     1.6 |
+|  11 | codex  |        1 |   0 |       12 |   5 |   3 |       15.8 |    3.8 |    17.2% | $0.32 |    $0.31 |     2.0 |
+|  12 | codex  |        2 |   2 |       14 |   7 |   3 |       21.5 |    7.5 |    23.2% | $0.49 |    $0.30 |     2.1 |
+|  13 | codex  |        5 |   3 |       17 |   9 |   4 |       26.3 |    9.3 |    26.2% | $0.62 |    $0.28 |     3.4 |
+|  14 | codex  |        3 |   1 |       18 |   9 |   4 |       27.4 |    9.4 |    24.1% | $0.49 |    $0.29 |     2.0 |
+|  15 | codex  |        3 |   2 |       20 |  11 |   3 |       38.8 |   18.8 |    27.9% | $0.50 |    $0.29 |     2.2 |
+|  16 | codex  |        3 |   1 |       21 |  12 |   3 |       43.5 |   22.5 |    28.3% | $0.48 |    $0.30 |     2.2 |
+|  17 | codex  |        4 |   0 |       21 |   9 |   6 |       27.4 |    6.4 |    18.9% | $0.46 |    $0.32 |     1.8 |
+|  18 | codex  |        3 |   1 |       22 |  10 |   5 |       31.4 |    9.4 |    20.1% | $0.40 |    $0.32 |     1.4 |
 
 ## Estimates
 
@@ -34,8 +41,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |        3 |        3.0 |    0.0 |     8.6% |       – |
-| all sources | Chao2     |        49 |       68 |       11.0 |   54.4 |    27.5% |       – |
+| codex       | Chao2     |         7 |       10 |       15.4 |    5.4 |    21.0% |       – |
+| all sources | Chao2     |        56 |       77 |       18.0 |   57.8 |    26.6% |       – |
 
 ## Defects
 
@@ -169,7 +176,7 @@ Each source's column counts the occasions that found the defect.
 | D124 | A hand-set grid preview rejects a drop the trial already applied                                                                                                                            | src/layout-node-adapter.ts:362 (landedPreview)                                                                   |     – |     0 | medium   |
 | D125 | Nested strip resize checks apply capacity before zoom, so the wrong descendants count as withheld when deciding whether a resize lock blocks the outer seam                                 | src/layout-node-adapter.ts:273 (hasLockedStripDescendant)                                                        |     – |     0 | medium   |
 | D126 | Nested strip resize checks ignore the active flowed page and extent-based overflow, so resize-locked panes that are not shown are misjudged when deciding whether the outer seam can resize | src/layout-node-adapter.ts:270 (hasLockedStripDescendant)                                                        |     – |     0 | medium   |
-| D127 | The strategy registry accepts a seed that cannot initialize the strategy it is registered with                                                                                              | src/layout-types.ts:189 (StrategyRegistryEntry)                                                                  |     8 |     1 | medium   |
+| D127 | The strategy registry accepts a seed that cannot initialize the strategy it is registered with                                                                                              | src/layout-types.ts:189 (StrategyRegistryEntry)                                                                  |     8 |     3 | medium   |
 | D128 | The strategy registry permits state-dependent commands on a strategy registered without a seed                                                                                              | src/layout-types.ts:194 (StrategyRegistryEntry)                                                                  |     8 |     4 | medium   |
 | D129 | Typed renameChild hooks cannot return the state reset that the documentation describes                                                                                                      | src/layout-types.ts:830 (LayoutStrategyHooks.renameChild)                                                        |     8 |     2 | medium   |
 | D130 | Directional move planning ignores lock suspension                                                                                                                                           | src/move.ts:39 (resolveMove)                                                                                     |     – |     0 | low      |
@@ -224,3 +231,13 @@ Each source's column counts the occasions that found the defect.
 | D179 | An explicit active drag can open a target for the move check while navigation still skips it                                                                                                | src/move.ts:181 (resolveMove)                                                                                    |     – |     0 | medium   |
 | D180 | A keyboard reparent plan reports the requested parent with the redirected parent's slot                                                                                                     | src/move.ts:239 (resolveMove)                                                                                    |     – |     0 | medium   |
 | D181 | Moving a floated pane into tear-enabled tabs by keyboard skips docking                                                                                                                      | src/move.ts:276 (applyMove)                                                                                      |     – |     0 | medium   |
+| D182 | A strategy registered without a seed can still declare affordance hooks that require state, so those hooks run with undefined state                                                         | src/layout-types.ts:195 (UnseededHooks)                                                                          |    12 |     5 | medium   |
+| D183 | A resize lock added after a keyboard dock is resolved makes applying that move throw                                                                                                        | src/move.ts:350 (applyMove)                                                                                      |    12 |     4 | medium   |
+| D184 | A keyboard move can lose the drag context between resolution and application                                                                                                                | src/move.ts:292 (applyMove)                                                                                      |    13 |     3 | medium   |
+| D185 | An explicit keyboard transfer can put a pane inside a hidden destination                                                                                                                    | src/move.ts:351 (applyMove)                                                                                      |    13 |     1 | medium   |
+| D186 | A keyboard move toward a fixed grid cell can commit without moving the pane on screen                                                                                                       | src/move.ts:239 (resolveMove)                                                                                    |    13 |     2 | medium   |
+| D187 | A keyboard transfer can leave its focused pane on a page that is not shown                                                                                                                  | src/move.ts:145 (tryMove), src/move.ts:319 (applyMove)                                                           |    14 |     2 | medium   |
+| D188 | A registered strategy's drop hook (canAccept) can be typed to require state that the drag engine does not pass, so it runs with undefined state                                             | src/layout-types.ts:846 (LayoutStrategyHooks.canAccept)                                                          |    15 |     1 | medium   |
+| D189 | The Affordance type lets one affordance declare both a bounded extent and free keyboard travel, which contradict each other                                                                 | src/layout-types.ts:379 (Affordance)                                                                             |    15 |     1 | low      |
+| D190 | An ancestor move that is not yet published can send a keyboard transfer in the opposite direction                                                                                           | src/move.ts:210 (resolveMove)                                                                                    |    16 |     1 | medium   |
+| D191 | Finding a keyboard reorder slot repeatedly scans pinned siblings                                                                                                                            | src/move.ts:82 (reorderSlot)                                                                                     |    18 |     1 | low      |

@@ -6,7 +6,8 @@
   "src/lock.ts",
   "src/machines/focus.ts",
   "src/machines/lifecycle.ts",
-  "src/machines/transit.ts"
+  "src/machines/transit.ts",
+  "src/move.ts"
  ],
  "occasions": [
   {
@@ -140,6 +141,90 @@
    "at": "2026-12-29T05:22:31.579Z",
    "matcher": "claude-opus-5-6",
    "findings": 1
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4947726,
+   "minutes": 2.1433166666666668,
+   "at": "2026-12-29T23:35:52.914Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.616059,
+   "minutes": 3.3691666666666666,
+   "at": "2026-12-29T23:39:20.189Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4865362,
+   "minutes": 1.9844666666666666,
+   "at": "2026-12-29T23:41:22.027Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4979857,
+   "minutes": 2.170733333333333,
+   "at": "2026-12-29T23:43:36.313Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.47556750000000003,
+   "minutes": 2.24585,
+   "at": "2026-12-29T23:45:54.526Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.45595149999999995,
+   "minutes": 1.83665,
+   "at": "2026-12-29T23:47:47.390Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.4041439,
+   "minutes": 1.4478333333333333,
+   "at": "2026-12-29T23:49:15.737Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -4110,13 +4195,21 @@
    "recurs": "D25",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    13,
+    17
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     13,
+     17
     ]
-   }
+   },
+   "fix": [
+    "src/react/strategies.tsx",
+    "src/throttle/policy.ts"
+   ]
   },
   {
    "id": "D128",
@@ -5631,6 +5724,240 @@
      12
     ]
    }
+  },
+  {
+   "id": "D182",
+   "claim": "A strategy registered without a seed can still declare affordance hooks that require state, so those hooks run with undefined state",
+   "where": "src/layout-types.ts:195 (UnseededHooks)",
+   "severity": "medium",
+   "scenario": "Register a custom strategy with a stateless layout, a click affordance, and a dispatchAffordance method whose context requires a state object holding a counter. TypeScript accepts the narrower method parameter through the erased registry type because dispatchAffordance is absent from the contravariant checks. The first click reaches the hook with undefined state and the counter read throws. Registration should require a seed or a hook that handles undefined.",
+   "size": "design",
+   "cause": "incomplete registry checks for state-consuming hooks",
+   "confidence": "sure",
+   "recurs": "D128",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     16,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "A resize lock added after a keyboard dock is resolved makes applying that move throw",
+   "where": "src/move.ts:350 (applyMove)",
+   "severity": "medium",
+   "scenario": "Tear a tab into a floating ancestor with an explicit size so the float records the tab's prior preferred size. Resolve a keyboard move back to a visible tab in its stack, then set lock.resize on the floating tab before applying the plan. The source, occupant and move locks still pass applyMove's checks. The dock tries to restore the old preferred size, and assertDockUnlocked throws LockedError through applyDrop. A plan that the new lock vetoes should leave the pane in place without throwing, as it does when a destination takes an accept lock.",
+   "size": "function",
+   "cause": "dock-specific lock refusal escapes commit",
+   "confidence": "sure",
+   "recurs": "D140",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "A keyboard move can lose the drag context between resolution and application",
+   "where": "src/move.ts:292 (applyMove)",
+   "severity": "medium",
+   "scenario": "Use the geometry branch of the collapse test in src/move.test.ts:147 and follow the core guide's `resolveMove` then `applyMove(store, plan)` pattern. The empty tray opens only for the drag reported by `geometry.activeDrag`. Resolution can target the tray, but applying immediately reads no drag source, falls back to the last layout drawn without the drag, and refuses the still-valid move. The test passes the same callback again under a different option to avoid that discrepancy.",
+   "fix": [
+    "src/move.test.ts",
+    "README.md",
+    "src/guide/06-04-moving.stories.mdx"
+   ],
+   "size": "design",
+   "cause": "implicit geometry drag reader is lost when building the plan",
+   "confidence": "sure",
+   "recurs": "D176",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "An explicit keyboard transfer can put a pane inside a hidden destination",
+   "where": "src/move.ts:351 (applyMove)",
+   "severity": "medium",
+   "scenario": "Use the occupant-free transfer form exercised by src/dnd/DragEngine.tear.test.ts:1730 for a pane and a destination stack. Hide the stack before applying the transfer. The membership and permission preflight passes because the stack still has container capability, and `reparentChecks` does not check the initial destination's visibility. The move commits and the pane disappears into the hidden stack. A keyboard drop should refuse that closed branch.",
+   "fix": [
+    "src/move.test.ts"
+   ],
+   "size": "function",
+   "cause": "destination visibility is only checked through a plan occupant",
+   "confidence": "sure",
+   "recurs": "D146",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A keyboard move toward a fixed grid cell can commit without moving the pane on screen",
+   "where": "src/move.ts:239 (resolveMove)",
+   "severity": "medium",
+   "scenario": "In a two-column grid, let the left pane flow and set the right pane's explicit cell to column 1. Focus the left pane and press Shift+Right. Resolution targets the right pane and verifies the trial's child-order index. Applying swaps the child order, but the grid reserves the right pane's cell before laying out the left pane, which stays in column 0. The key reports a successful move without taking the pane toward the target.",
+   "fix": [
+    "src/move.test.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "keyboard settlement checks child order in a layout that gives explicit cells precedence",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "A keyboard transfer can leave its focused pane on a page that is not shown",
+   "where": "src/move.ts:145 (tryMove), src/move.ts:319 (applyMove)",
+   "severity": "medium",
+   "scenario": "Put one pinned pane on the first page of a flowed pager whose inner grid fits one item per page. With a focused pane in a container to its left, press Shift+Right toward that pinned pane. The trial inserts at slot zero, the pin keeps slot zero, and the moving pane settles at slot one on the second page. Flowed admission accepts the order and landing does not switch pages. The keyboard move commits with model focus on the pane that disappeared from view. It should leave the moved pane visible with focus or refuse the move.",
+   "size": "function",
+   "cause": "admission checks the settled order without checking whether it still draws the focused branch",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     17
+    ]
+   },
+   "fix": [
+    "src/move.ts"
+   ]
+  },
+  {
+   "id": "D188",
+   "claim": "A registered strategy's drop hook (canAccept) can be typed to require state that the drag engine does not pass, so it runs with undefined state",
+   "where": "src/layout-types.ts:846 (LayoutStrategyHooks.canAccept)",
+   "severity": "medium",
+   "scenario": "Register a custom layout that needs no state to place panes but defines `canAccept(items: LayoutItem[], options: Record<string, unknown>, context: { state: { capacity: number } })` and reads `context.state.capacity`. The method signature accepts that narrower parameter through bivariance, and the unseeded registry check omits `canAccept`. A first drop on the fresh container passes `{ state: undefined, ... }`, so the hook throws. The type should require the hook to accept the context admission actually supplies, even for a strategy that seeds state for layout.",
+   "size": "design",
+   "cause": "optional state contract on a bivariant method",
+   "confidence": "likely",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "The Affordance type lets one affordance declare both a bounded extent and free keyboard travel, which contradict each other",
+   "where": "src/layout-types.ts:379 (Affordance)",
+   "severity": "low",
+   "scenario": "A custom strategy adds horizontal extent bounds to its two-axis resize handle and keeps `travel: { x: true, y: true }` so both sets of arrow keys can still resize. The declaration typechecks, but the React handle clears `travel` whenever it sees bounds, so Up and Down stop resizing. A type that makes the two modes exclusive would catch the ignored declaration.",
+   "fix": [
+    "src/layout/desktop/resize.ts"
+   ],
+   "size": "design",
+   "cause": "mutually exclusive keyboard modes are independently optional",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "An ancestor move that is not yet published can send a keyboard transfer in the opposite direction",
+   "where": "src/move.ts:210 (resolveMove)",
+   "severity": "medium",
+   "scenario": "In a throttled store, show pane A in the middle root and group G containing pane B in the right root. Move G to the left root and press Shift+Right on A before publication. Published geometry still selects B on the right, and B still belongs to G with the same child order in both views. The immediate-parent checks pass, so the transfer puts A in G on the left in truth. Resolution should defer until the moved branch is published.",
+   "size": "function",
+   "cause": "stale geometry guard checks only immediate membership and order",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "Finding a keyboard reorder slot repeatedly scans pinned siblings",
+   "where": "src/move.ts:82 (reorderSlot)",
+   "severity": "low",
+   "scenario": "In a long strip with a large block of pinned panes, press or hold Shift+Arrow toward that block. Building the held-slot set calls getPinnedIndex for every pinned sibling, and each of those calls scans the same childOrder again. The lookup work is quadratic in a mostly pinned row and runs again during apply, even though each sibling's slot is already available from the traversal.",
+   "size": "function",
+   "cause": "repeated indexOf for slots already known to the caller",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6061,7 +6388,7 @@
   "after": 38,
   "lines": 1470
  },
- "reviewAt": "afe6c40e1317f29a6fc64eb15c7e0ddf79890390",
+ "reviewAt": "3127306528d71dee1b0d580379936967985d7e4d",
  "drifts": [
   {
    "after": 0,
@@ -6075,6 +6402,12 @@
    "to": "afe6c40e1317f29a6fc64eb15c7e0ddf79890390",
    "kept": 0.981,
    "lost": 1
+  },
+  {
+   "after": 11,
+   "from": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
+   "to": "3127306528d71dee1b0d580379936967985d7e4d",
+   "kept": 0.997
   }
  ],
  "lines": 1012,
@@ -6084,6 +6417,13 @@
    "after": 7,
    "from": "070495b9deedadb40082d7dd8a6e5cd1448cfbb0",
    "to": "0f84e8ca6af2bcf19b77e927728ac9db825e6a98",
+   "changed": true
+  },
+  {
+   "run": 536,
+   "after": 11,
+   "from": "afe6c40e1317f29a6fc64eb15c7e0ddf79890390",
+   "to": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
    "changed": true
   }
  ]
