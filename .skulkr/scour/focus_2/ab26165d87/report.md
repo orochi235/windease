@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus_2` (4 files, 1016 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D118 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr ledger report focus_2` rewrites this file from the ledger.
+Stopped: D125 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr ledger report focus_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -27,6 +27,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  10 | codex  |        4 |   3 |       22 |  15 |   0 |      116.5 |   94.5 |    38.9% | $0.57 |    $0.25 |     2.9 |
 |  11 | codex  |        4 |   1 |       23 |  14 |   2 |       67.5 |   44.5 |    32.4% | $0.54 |    $0.26 |     3.0 |
 |  12 | codex  |        4 |   1 |       24 |  14 |   2 |       68.9 |   44.9 |    29.7% | $0.64 |    $0.28 |     3.4 |
+|  13 | codex  |        3 |   3 |       27 |  17 |   2 |       93.7 |   66.7 |    34.0% | $0.59 |    $0.27 |     2.6 |
+|  14 | codex  |        2 |   1 |       28 |  17 |   3 |       72.7 |   44.7 |    32.5% | $0.55 |    $0.28 |     2.6 |
+|  15 | codex  |        4 |   1 |       29 |  16 |   4 |       58.9 |   29.9 |    28.1% | $0.58 |    $0.29 |     2.8 |
+|  16 | codex  |        3 |   1 |       30 |  17 |   3 |       75.2 |   45.2 |    28.6% | $0.43 |    $0.29 |     2.3 |
+|  17 | codex  |        4 |   2 |       32 |  19 |   3 |       88.6 |   56.6 |    30.1% | $0.46 |    $0.29 |     1.9 |
 
 ## Estimates
 
@@ -35,8 +40,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       10 |       17.2 |    7.2 |    28.6% |       – |
-| all sources | Chao2     |        90 |      123 |       12.0 |  124.6 |    30.9% |       – |
+| codex       | Chao2     |         5 |        8 |       12.0 |    4.0 |    28.4% |       – |
+| all sources | Chao2     |        95 |      131 |       17.0 |  136.1 |    31.0% |       – |
 
 ## Defects
 
@@ -168,3 +173,11 @@ Each source's column counts the occasions that found the defect.
 | D122 | Headless content measurements carry over to a different pane that reuses an ID                                                                                | src/focus/strategy-visibility.ts:575 (focusLayoutInputs)                                                          |    10 |     1 | medium   |
 | D123 | Cached trials can keep a focus successor after its host viewport changes                                                                                      | src/focus/strategy-visibility.ts:366 (recordLayoutSource)                                                         |    11 |     2 | medium   |
 | D124 | A headless redraw can install inputs from a retired strategy under a new installation                                                                         | src/focus/strategy-visibility.ts:320 (noteHeadlessStrategy)                                                       |    12 |     1 | medium   |
+| D125 | A long-lived pane accumulates headless measurement entries for retired parents                                                                                | src/focus/strategy-visibility.ts:411 (noteHeadlessStrategy)                                                       |    13 |     5 | medium   |
+| D126 | Directional navigation can take its inputs from an unmeasured second view                                                                                     | src/focus/strategy-visibility.ts:101 (navigationHost)                                                             |    13 |     4 | medium   |
+| D127 | A newly attached host overrides the old headless layout in a reorder comparison                                                                               | src/focus/strategy-visibility.ts:759 (focusLayoutInputs)                                                          |    13 |     2 | medium   |
+| D128 | A render-mode change leaves the host input subscription on the old host                                                                                       | src/focus/strategy-visibility.ts:107 (watchHost)                                                                  |    14 |     1 | low      |
+| D129 | Hiding and showing a pane in one transaction invalidates geometry that never stopped describing it                                                            | src/focus/revealed.ts:154 (undrawnGeometry)                                                                       |    15 |     1 | low      |
+| D130 | Old reorder projections can use a new installation that reused the same strategy ID                                                                           | src/focus/revealed.ts:26 (previousArrangement)                                                                    |    16 |     1 | low      |
+| D131 | A rolled-back operation can erase the last headless measurements                                                                                              | src/focus/strategy-visibility.ts:651 (dropNotedNaturalSizes)                                                      |    17 |     1 | medium   |
+| D132 | A newly shown ancestor can leave its descendants blocked by stale geometry                                                                                    | src/focus/revealed.ts:138 (undrawnGeometry)                                                                       |    17 |     1 | medium   |
