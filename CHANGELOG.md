@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse keyboard transfers into hidden destinations and saved moves blocked by a new lock.
+
 - Defer keyboard moves until ancestor moves and reorders are published.
 
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.

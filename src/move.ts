@@ -9,6 +9,7 @@ import {
 } from './dnd/DragEngine/accept/check.js';
 import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
+import { changeStands } from './errors.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
@@ -318,19 +319,26 @@ export function applyMove(
   const transfer = (verifySettlement: boolean) => {
     const from = store.truth.getNode(plan.id)?.membership?.parentId;
     const checks = reparentChecks(world, plan.id, requestedParent, acceptPolicyFor);
-    return applyDrop(
-      { ...world, newStackConfig: undefined },
-      () => movePlan(world, plan.id, requestedParent, anchor),
-      {
-        admits: (drop, start) => {
-          if (verifySettlement) {
-            const settled = settledPlace(store.truth, plan.id, from, requestedParent);
-            if (settled?.parentId !== plan.parentId || settled.at !== plan.at) return false;
-          }
-          return checks.admits(drop, start);
+    try {
+      return applyDrop(
+        { ...world, newStackConfig: undefined },
+        () => movePlan(world, plan.id, requestedParent, anchor),
+        {
+          ...checks,
+          admits: (drop, start) => {
+            if (verifySettlement) {
+              const settled = settledPlace(store.truth, plan.id, from, requestedParent);
+              if (settled?.parentId !== plan.parentId || settled.at !== plan.at) return false;
+            }
+            return checks.admits(drop, start);
+          },
         },
-      },
-    );
+      );
+    } catch (err) {
+      if (changeStands(err)) throw err;
+      trace('dnd', `keyboard drop failed: ${(err as Error).message}`);
+      return false;
+    }
   };
   if (plan.kind === 'reorder') {
     const movable = () => {

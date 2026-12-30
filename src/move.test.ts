@@ -617,6 +617,31 @@ describe('resolveMove — within one parent', () => {
 });
 
 describe('resolveMove — across parents', () => {
+  it.each(['reparent', 'reorder'])(
+    'defers a transfer after an unpublished ancestor %s',
+    (change) => {
+      const { store, geometry } = twoZones(new Store({ throttle: { notifyMs: 1000 } }));
+      const group = id('group');
+      store.registerNode(
+        createNode({
+          id: group,
+          parentId: id('z2'),
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      store.showNode(group);
+      store.moveNode(id('c'), group);
+      store.flushNow();
+      const input = { store, from: id('b'), direction: 'right' as const, geometry };
+      expect(resolveMove(input)).toMatchObject({ parentId: group });
+      if (change === 'reparent') store.moveNode(group, id('z1'));
+      else store.setChildOrder(id('z2'), [group, id('d')]);
+      expect(resolveMove(input)).toBeNull();
+      store.flushNow();
+      expect(resolveMove(input)).toMatchObject({ parentId: group });
+    },
+  );
+
   it('reparents into the container the target leaf lives in', () => {
     const { store, geometry } = twoZones();
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });
@@ -659,6 +684,31 @@ describe('resolveMove — across parents', () => {
     expect(order(store, 'z1')).toEqual(['a']);
     expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
   });
+
+  it.each([false, true])(
+    'refuses an occupant-free transfer into a hidden branch (ancestor: %s)',
+    (ancestor) => {
+      const { store } = twoZones();
+      const stack = id('stack');
+      store.registerNode(
+        createNode({
+          id: stack,
+          parentId: id('z2'),
+          container: { strategyId: 'stack', config: {} },
+        }),
+      );
+      store.showNode(stack);
+      store.hideNode(ancestor ? id('z2') : stack);
+      applyMove(store, {
+        kind: 'reparent',
+        id: id('b'),
+        fromParentId: id('z1'),
+        parentId: stack,
+        at: 0,
+      });
+      expect(store.truth.getParent(id('b'))?.id).toBe(id('z1'));
+    },
+  );
 
   it('ignores a deferred transfer if the previewed destination was hidden', () => {
     const { store, geometry } = twoZones();

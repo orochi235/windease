@@ -308,6 +308,7 @@ export function reparentChecks(
     }),
   };
   return {
+    ready: () => targetOpen(world, parent),
     admits: (plan, start) => {
       const checked = { ...measured, before: rowCountsBefore(store, source, start) };
       const container = store.truth.getNode(parent)?.container;
