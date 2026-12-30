@@ -14,7 +14,7 @@ import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
 import { stickyGutterAt } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
-import { contentBox, elementFrame, screenBox } from '../../element-frame.js';
+import { contentBox, type ElementFrame, elementFrame, screenBox } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
 import { strategyNamed } from '../../focus/strategy-visibility.js';
 import type { ContainerLayout, NodeId, StickyInset } from '../../index.js';
@@ -483,7 +483,7 @@ export function useDropIntentTarget(
               layer.length > 0
                 ? seamAmongMapped(layer, seamInLines(layer, under, point, axis, flow))
                 : seamAmongMapped(targetRects, targetRects.length);
-          } else if (front && band && targetRects.includes(front)) {
+          } else if (front && band?.kind === 'insert' && targetRects.includes(front)) {
             seam = seamAmongMapped(targetRects, targetRects.indexOf(front) + band.index);
           } else {
             const intent = resolveDropIntent(targetRects, point, axis, { descending: reflected });
