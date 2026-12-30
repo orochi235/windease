@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse an arrival during hover if its landing hook removes or replaces the dragged pane.
+
 - Keep the active stack tab during a host-controlled insert preview.
 
 - Refresh redirected drop admission when the resolved layout strategy changes.

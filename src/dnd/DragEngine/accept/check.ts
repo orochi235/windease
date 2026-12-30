@@ -100,6 +100,18 @@ function redirectedTo(
     : settledId;
 }
 
+/** Admission can only describe the original source settling in a container. */
+function sourceSettled(
+  { store, rejectTraces }: PolicyWorld,
+  draggingId: NodeId,
+  site: DropSite,
+): boolean {
+  const settled = store.truth.getNode(draggingId);
+  if (settled?.membership && settled.lifecycle === site.sourceLifecycle) return true;
+  traceReject(rejectTraces, site.targetId, 'the drop destroys or replaces its source');
+  return false;
+}
+
 /** Ask the container a `land` hook sent the source to, as if it had been dropped there. */
 function admitsRedirect(
   world: PolicyWorld,
@@ -153,6 +165,7 @@ export function admitsOutcome(
   start: number,
 ): boolean {
   const { store } = world;
+  if (!sourceSettled(world, draggingId, site)) return false;
   const measured = { ...world, before: rowCountsBefore(store, draggingId, start) };
   const { targetId, hoveredId } = site;
   const container = store.truth.getNode(targetId)?.container;
@@ -319,7 +332,8 @@ export function reparentChecks(
         hoveredId: parent,
         outerId: target?.membership?.parentId,
         sourceParentId,
-        sourceKind: moving?.kind,
+        sourceKind: moving.kind,
+        sourceLifecycle: moving.lifecycle,
         originalTarget,
         originalPolicy: acceptPolicy,
         originalStrategy,
@@ -328,6 +342,7 @@ export function reparentChecks(
         structural: false,
       };
       return (
+        sourceSettled(checked, source, site) &&
         admitsTarget(
           checked,
           source,

@@ -21,6 +21,7 @@ export interface DropSite {
   readonly sourceParentId: NodeId;
   /** The source's kind before a landing hook can change it. */
   readonly sourceKind: string | undefined;
+  readonly sourceLifecycle: Node['lifecycle'];
   /** The source already sits in the target. */
   readonly withinParent: boolean;
   /** The drop wraps the onto-child in a new group. */
@@ -186,7 +187,8 @@ export function siteFor(
     hoveredId,
     outerId: target.membership?.parentId,
     sourceParentId: parentId,
-    sourceKind: source?.kind,
+    sourceKind: source.kind,
+    sourceLifecycle: source.lifecycle,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
     originalStrategy: dropStrategyAt(world, target),

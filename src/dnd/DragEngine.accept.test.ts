@@ -1496,6 +1496,32 @@ describe('DragEngine — config.accepts', () => {
     host.destroy();
   });
 
+  it.each([false, true])('refuses a landing hook that removes its source (replace=%s)', (replace) => {
+    const s = acceptsStore({ kinds: ['panel'] });
+    const source = asNodeId('p');
+    const target = asNodeId('z2');
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'remove-arrival',
+      land: ({ store, state }) => {
+        store.unregisterNode(source);
+        if (replace) store.registerNode(createNode({ id: source, parentId: target, kind: 'panel' }));
+        return state;
+      },
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const host = new ContainerHost(s, target, new Map([['none', strategy as never]]));
+    const engine = new DragEngine(s);
+    engine.addDropTarget(target, at(SQUARE));
+    const original = s.truth.getNode(source);
+    expect(engine.tryBegin(source)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    expect(engine.previewOutcome).toBeUndefined();
+    engine.drop();
+    expect(s.truth.getNode(source)).toBe(original);
+    host.destroy();
+  });
+
   it('kinds refuses a source with no kind', () => {
     const s = acceptsStore({ kinds: ['panel'] });
     s.registerNode(createNode({ focus: true, id: asNodeId('bare'), parentId: asNodeId('z1') }));
