@@ -189,6 +189,12 @@ export const withDropScope = Symbol('withDropScope');
 export interface DragEngineOptions {
   /** @internal */
   [withDropScope]?: <T>(point: ScreenPoint, sample: () => T) => T;
+  /**
+   * Supplied strategies for drop admission. Under a built-in id, a strategy
+   * without a shownChildren, arranges, float or wrapper hook uses the built-in
+   * drag semantics. Supply headless layouts through the store's strategies or
+   * give them their own id.
+   */
   getStrategy?: StrategyLookup;
   /** Last measured content extent from the source layout host, if available. */
   naturalSizeOf?: (parentId: NodeId, childId: NodeId) => Size | undefined;

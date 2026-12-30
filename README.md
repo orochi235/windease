@@ -3113,6 +3113,11 @@ store.splitInto(paneId, floatedId, { id: groupId, axis: 'y', edge: 'end' }); // 
 
 A mounted host's own registry still answers for the container it draws.
 
+On `DragEngine`, `getStrategy` supplies admission rules for a strategy registered
+under a built-in id with no `shownChildren`, `arranges`, `float` or wrapper hook.
+The built-in still supplies drag semantics. To supply a headless layout, use
+`new Store({ strategies })` or give the strategy its own id.
+
 ### Saving one subtree
 
 `serialize(store, { root })` captures a node and its descendants; `graft`
