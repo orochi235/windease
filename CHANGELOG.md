@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep portaled drop targets under the pointer when a preview moves their logical slots.
+
 - Document how to refresh a resting drag after a store-backed order callback’s external inputs change.
 
 - Use the stack view nearest the pressed tab strip and preserve its drawn tear size when registrations are layered.

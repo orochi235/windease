@@ -673,6 +673,10 @@ export class DragController {
         const box = screenBox(el);
         return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
       },
+      geometryCarrier: () => {
+        const el = registration.element();
+        return el && this.geometryCarrier(id, el);
+      },
       bounds: () => {
         const el = registration.element();
         return el ? targetBounds(el, scrollingLayer(el)?.box) : null;
@@ -769,6 +773,24 @@ export class DragController {
         this.reflectHover(this.engine.state());
       },
     });
+  }
+
+  /** The actual slot that moves this element. A marker on the target itself
+   *  needs a containing layout for its logical parent before it denotes a slot. */
+  private geometryCarrier(id: NodeId, el: Element): NodeId | null | undefined {
+    if (!el.ownerDocument?.defaultView) return undefined;
+    const parent = this.store.truth.getNode(id)?.membership?.parentId;
+    const views = parent === undefined ? undefined : this.elements.get(parent);
+    for (const { element, holds } of holdingAncestors(el)) {
+      if (!holds) continue;
+      const pane = element.getAttribute('data-placement-box') ?? element.getAttribute('data-node');
+      if (pane !== null && pane !== id) return pane as NodeId;
+      if (parent !== undefined) {
+        if (element.getAttribute('data-node-container') === parent) return id;
+        if (views?.some((view) => view.element() === element)) return id;
+      }
+    }
+    return null;
   }
 
   /** @internal Whether this controller belongs to the current React store. */

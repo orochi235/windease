@@ -24,7 +24,8 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   const mayContain = (point: ScreenPoint) =>
     layers.some((layer) => layer.bounds !== undefined && (layer.mayContain?.(point) ?? true));
   if (!layers.some((layer) => layer.present)) {
-    return Object.assign(mergeAvailableLayers(layers), { mayContain });
+    const merged = mergeAvailableLayers(layers);
+    return merged.geometryCarrier ? merged : Object.assign(merged, { mayContain });
   }
 
   let available: DropTarget[] = [];
@@ -43,8 +44,14 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   const target = {
     present: () => current() !== undefined,
     // Asked of every layer rather than those present, which costs a style read each.
-    mayContain,
+    mayContain: (point: ScreenPoint) => {
+      const active = current();
+      return active?.geometryCarrier ? (active.mayContain?.(point) ?? true) : mayContain(point);
+    },
     bounds: () => current()?.bounds() ?? null,
+    get geometryCarrier() {
+      return current()?.geometryCarrier;
+    },
     get frame() {
       return current()?.frame;
     },
@@ -98,6 +105,8 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
   for (const layer of layers) {
     // A bounds registration owns the geometry of its box.
     if (layer.bounds !== undefined) {
+      delete merged.mayContain;
+      delete merged.geometryCarrier;
       delete merged.frame;
       delete merged.clips;
       delete merged.contentPoint;
@@ -115,6 +124,8 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
     if (layer.cedes !== undefined) cedesWithResolver = layer.cedesWithResolver === true;
     const keys = [
       'bounds',
+      'mayContain',
+      'geometryCarrier',
       'frame',
       'clips',
       'layoutExtent',
@@ -159,24 +170,38 @@ export type PointIn = (id: NodeId) => ScreenPoint | undefined;
  * Where `point` falls in each target as it is drawn, so that every target is hit
  * where it belongs without a preview. Undefined for one only a preview draws.
  */
-export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
+export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn & { target: PointIn } {
   const points = new Map<NodeId, ScreenPoint | undefined>();
   const readers = new Map<NodeId, ChildPoints | undefined>();
+  const parentOf = (id: NodeId) =>
+    (world.store.published.getNode(id) ?? world.store.truth.getNode(id))?.membership?.parentId;
+  const through = (id: NodeId, parent: NodeId, at: ScreenPoint | undefined) => {
+    if (!readers.has(parent)) readers.set(parent, world.dropTargets.get(parent)?.childPoints?.());
+    const read = readers.get(parent);
+    return at && read ? read(id, at) : at;
+  };
   const pointIn = (id: NodeId): ScreenPoint | undefined => {
     if (points.has(id)) return points.get(id);
-    const node = world.store.published.getNode(id) ?? world.store.truth.getNode(id);
-    const parent = node?.membership?.parentId;
-    let at: ScreenPoint | undefined = point;
-    if (parent !== undefined) {
-      at = pointIn(parent);
-      if (!readers.has(parent)) readers.set(parent, world.dropTargets.get(parent)?.childPoints?.());
-      const read = readers.get(parent);
-      if (at && read) at = read(id, at);
-    }
+    const parent = parentOf(id);
+    const at = parent === undefined ? point : through(id, parent, pointIn(parent));
     points.set(id, at);
     return at;
   };
-  return pointIn;
+  const targets = new Map<NodeId, ScreenPoint | undefined>();
+  const target = (id: NodeId): ScreenPoint | undefined => {
+    if (targets.has(id)) return targets.get(id);
+    const carrier = world.dropTargets.get(id)?.geometryCarrier?.();
+    let at: ScreenPoint | undefined;
+    if (carrier === null) at = point;
+    else if (carrier === undefined || carrier !== id) at = pointIn(carrier ?? id);
+    else {
+      const parent = parentOf(id);
+      at = parent === undefined ? point : through(id, parent, target(parent));
+    }
+    targets.set(id, at);
+    return at;
+  };
+  return Object.assign(pointIn, { target });
 }
 
 /**
@@ -273,7 +298,7 @@ export function hitTargetAt(
     ) {
       continue;
     }
-    const at = pointIn(id);
+    const at = pointIn.target(id);
     if (!at || target.mayContain?.(at) === false) continue;
     const r =
       at !== point && target.clips ? displacedFrame(target, at, point, pointIn) : target.bounds();

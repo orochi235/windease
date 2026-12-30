@@ -104,6 +104,9 @@ export interface DropTarget {
   /** Where the target is on screen. Null while
    *  the target has no geometry — it is skipped. */
   bounds(): ScreenRectInput | null;
+  /** @internal The pane slot carrying this registration’s bounds. Null means
+   *  independent geometry. Undefined uses the target’s logical slot. */
+  geometryCarrier?(): NodeId | null | undefined;
   /** The unclipped layout frame on screen. Defaults to bounds. */
   frame?(): ScreenRectInput | null;
   /** @internal What cuts `frame` down to `bounds`, for a target a preview has moved:
