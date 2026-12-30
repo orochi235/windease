@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep reorder announcements quiet when arrivals or replacement panes account for the position change.
+
 - Use the capacity held when a pane moved away when announcing its return.
 
 - Keep moves into an unresolved branch silent when the host explicitly left that branch out.

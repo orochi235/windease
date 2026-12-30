@@ -8,6 +8,7 @@ import {
   moveOriginOf,
   placementBefore,
   previousOrderOfReorder,
+  previousPeersOfReorder,
   previousPlacementsOfReorder,
   reorderWasRaise,
 } from '../store/events.js';
@@ -222,16 +223,18 @@ export function bindAnnouncer(
               const source = origin.before.parent;
               if (before.parent.container?.strategyId !== source.container?.strategyId)
                 projection.retired = undefined;
-              const { oldOrder } = reorderedPeers(
+              const { oldOrder, comparisonOrder } = reorderedPeers(
                 store,
                 parent,
-                { order: origin.before.order, ...projection },
+                { order: origin.before.order, peers: origin.before.peers, ...projection },
                 geometry,
                 source,
               );
               if (
-                oldOrder?.length === order.length &&
-                oldOrder.indexOf(child) === order.indexOf(child)
+                oldOrder &&
+                comparisonOrder &&
+                oldOrder.length === comparisonOrder.length &&
+                oldOrder.indexOf(child) === comparisonOrder.indexOf(child)
               )
                 return;
             }
@@ -253,7 +256,10 @@ export function bindAnnouncer(
       moved.set(id, {
         parent: fromParentId,
         lifecycle,
-        before: earlier ? { ...before, order: earlier } : before,
+        before:
+          earlier && reorder
+            ? { ...before, order: earlier, peers: previousPeersOfReorder(reorder) }
+            : before,
       });
     }
   });
@@ -287,11 +293,12 @@ export function bindAnnouncer(
 
     const before = changes && previousArrangement(parent, changes);
     const placements = previousPlacementsOfReorder(event);
-    const { order, oldOrder } = reorderedPeers(
+    const { order, oldOrder, comparisonOrder } = reorderedPeers(
       store,
       parent,
       previous && {
         order: previous,
+        peers: previousPeersOfReorder(event),
         ...(before ? before.projection : placements && { placements }),
       },
       geometry,
@@ -299,7 +306,13 @@ export function bindAnnouncer(
     );
     judgedOrders.set(finalOrder, identity);
     const index = order.indexOf(node.id);
-    if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(node.id) === index))
+    if (
+      index < 0 ||
+      (oldOrder &&
+        comparisonOrder &&
+        oldOrder.length === comparisonOrder.length &&
+        oldOrder.indexOf(node.id) === comparisonOrder.indexOf(node.id))
+    )
       return;
     say(`${accessibleName(store.truth, node.id)} moved to ${describePosition(order, node.id)}`);
   };

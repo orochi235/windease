@@ -13,7 +13,7 @@ import {
   requireNode,
   type StoreCore,
 } from '../core.js';
-import { emitMoved } from '../events.js';
+import { emitMoved, peerIdentities } from '../events.js';
 import {
   APPLY_DOCK_METADATA,
   FILL_NEW_WRAPPER,
@@ -106,6 +106,7 @@ function moveOne(
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
+  const peers = containedFocus ? peerIdentities(c.nodes, sourceOrder) : undefined;
   const departed = captureStandings(c.store.truth, source, [node]);
   const beforeDeparture = captureDeparture(c, fromParentId);
   // While the slot it reports is still the one it held.
@@ -124,7 +125,13 @@ function moveOne(
   emitMoved(
     c.store.events,
     { id, fromParentId, toParentId: newParentId, fromIndex, toIndex },
-    { parent: source, order: sourceOrder, placements: new Map([[id, placement]]), containedFocus },
+    {
+      parent: source,
+      order: sourceOrder,
+      peers,
+      placements: new Map([[id, placement]]),
+      containedFocus,
+    },
   );
   departFrom(c, fromParentId, id, beforeDeparture);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);

@@ -1851,3 +1851,34 @@ it('keeps a round trip silent after a capacity change preceding its transaction'
   await Promise.resolve();
   expect(adapter.spoken).toEqual([]);
 });
+
+it.each([false, true])('ignores an arrival when comparing a reorder (measured: %s)', (measured) => {
+  const store = row('z', ['a', 'editor', 'b']);
+  row('other', ['x'], store);
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, measured ? { rectOf: () => BOX } : undefined);
+  store.transact(() => {
+    store.setChildOrder(id('z'), [id('b'), id('editor'), id('a')]);
+    store.moveNode(id('x'), id('z'));
+  });
+  expect(adapter.spoken).toEqual([]);
+});
+
+it.each([false, true])(
+  'ignores a same-ID replacement when comparing a reorder (measured: %s)',
+  (measured) => {
+    const store = row('z', ['logs', 'editor', 'notes']);
+    store.updateContainerConfig(id('z'), { maxItems: 2 });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, measured ? { rectOf: () => BOX } : undefined);
+    store.transact(() => {
+      store.reorderInParent(id('editor'), 0);
+      store.unregisterNode(id('logs'));
+      store.registerNode(createNode({ id: id('logs'), parentId: id('z'), focus: true }));
+      store.showNode(id('logs'));
+    });
+    expect(adapter.spoken).toEqual([]);
+  },
+);
