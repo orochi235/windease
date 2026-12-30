@@ -266,3 +266,15 @@ it.each(['x', 'y'] as const)('preserves the exposed thickness along %s', (axis) 
     [length]: 40,
   });
 });
+
+it.each(['x', 'y'] as const)('keeps the longest exposed seam without a viewport (%s)', (axis) => {
+  const span = axis === 'x' ? 'w' : 'h';
+  const length = axis === 'x' ? 'h' : 'w';
+  const seam = { x: 0, y: 0, z: 0, w: 0, h: 0, [span]: 4, [length]: 100 };
+  const band = { ...seam, [span]: 3, [length]: 70 };
+  expect(clipUnderBand(seam, axis, { [axis]: band }, undefined)).toEqual({
+    ...seam,
+    [axis]: 3,
+    [span]: 1,
+  });
+});

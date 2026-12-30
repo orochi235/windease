@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the longest exposed stretch when clipping a frozen seam without a viewport.
+
 - Restore root seam sizes on cancel when the affordance names its root through childId.
 
 - Restore a pane’s fixed size when docking after a float hook cleared it.
