@@ -2558,9 +2558,10 @@ it.each([
   { count: 1, visibility: 'visible' },
   { count: 2, visibility: 'visible' },
   { count: 1, visibility: 'hidden' },
+  { count: 1, visibility: 'hidden', boxed: true },
 ])(
-  'stacks onto a display: contents flow pane with $visibility visibility and $count boxes',
-  async ({ count, visibility }) => {
+  'stacks onto a flow pane with $visibility visibility and $count boxes (boxed $boxed)',
+  async ({ count, visibility, boxed }) => {
     let controller!: DragController;
     const tree = (preview: boolean) => (
       <Provider store={store}>
@@ -2584,8 +2585,11 @@ it.each([
     bounds(getByTestId('inner'), 0, 300, 200);
     bounds(getByTestId('header'), 0, 300, 50);
     const body = getByTestId('body');
-    body.style.display = 'contents';
-    body.getBoundingClientRect = () => new DOMRect();
+    if (boxed) bounds(body, 50, 300, 150);
+    else {
+      body.style.display = 'contents';
+      body.getBoundingClientRect = () => new DOMRect();
+    }
     body.style.visibility = visibility;
     for (let i = 0; i < count; i++) {
       const child = body.appendChild(document.createElement('div'));
@@ -2601,44 +2605,62 @@ it.each([
   },
 );
 
-it('inserts in the empty space between boxes of a flow pane', async () => {
-  let controller!: DragController;
-  const { getByTestId } = render(
-    <Provider store={storeWithNodes()}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(ctl) => {
-            controller = ctl;
-          }}
-          flow="inferred"
-          observe={() => {}}
-          preview={false}
-          retarget={false}
-          stackOnDrop
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  Object.assign(target.style, {
-    display: 'grid',
-    gridTemplateColumns: '100px 100px 100px',
-    gridTemplateRows: '50px 100px',
-  });
-  bounds(target, 0, 300, 150);
-  bounds(getByTestId('inner'), 0, 300, 150);
-  bounds(getByTestId('header'), 0, 300, 50);
-  const body = getByTestId('body');
-  body.style.display = 'contents';
-  body.getBoundingClientRect = () => new DOMRect();
-  for (const x of [0, 200]) {
-    const child = body.appendChild(document.createElement('div'));
-    child.getBoundingClientRect = () => new DOMRect(x, 50, 100, 100);
-  }
-  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-  await sample(controller, 150, 100);
-  expect(controller.state()?.hover?.intent?.kind).toBe('insert');
-});
+it.each(['boxes', 'text'])(
+  'inserts between painted fragments of a flow pane (%s)',
+  async (type) => {
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={storeWithNodes()}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              controller = ctl;
+            }}
+            flow="inferred"
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+            stackOnDrop
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      display: 'grid',
+      gridTemplateColumns: '100px 100px 100px',
+      gridTemplateRows: '50px 100px',
+    });
+    bounds(target, 0, 300, 150);
+    bounds(getByTestId('inner'), 0, 300, 150);
+    bounds(getByTestId('header'), 0, 300, 50);
+    const body = getByTestId('body');
+    body.style.display = 'contents';
+    body.getBoundingClientRect = () => new DOMRect();
+    const range = document.createRange();
+    const fragments = [new DOMRect(0, 50, 300, 25), new DOMRect(0, 75, 100, 75)];
+    Object.defineProperties(range, {
+      getClientRects: { value: () => fragments },
+      getBoundingClientRect: { value: () => new DOMRect(0, 50, 300, 100) },
+    });
+    const createRange =
+      type === 'text' ? vi.spyOn(document, 'createRange').mockReturnValue(range) : undefined;
+    if (type === 'text') body.textContent = 'Wrapped text';
+    else {
+      for (const x of [0, 200]) {
+        const child = body.appendChild(document.createElement('div'));
+        child.getBoundingClientRect = () => new DOMRect(x, 50, 100, 100);
+      }
+    }
+    try {
+      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+      await sample(controller, 150, 100);
+      expect(controller.state()?.hover?.intent?.kind).toBe('insert');
+    } finally {
+      createRange?.mockRestore();
+    }
+  },
+);
 
 it('resamples a changed scroller and edge-scroll margin under a stationary pointer', async () => {
   const store = storeWithNodes();
@@ -3039,4 +3061,289 @@ it('keeps an older keyboard policy behind a newer view after clearing and restor
   view.rerender(tree(undefined));
   view.rerender(tree(accept));
   expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
+});
+
+it.each([
+  { name: 'hidden boxes', hidden: true, reverse: false, fragments: false },
+  { name: 'boxless fragments', hidden: false, reverse: false, fragments: true },
+  {
+    name: 'hidden boxes and fragments in reversed RTL lines',
+    hidden: true,
+    reverse: true,
+    fragments: true,
+  },
+])('uses the flex items taking up each line with $name', async ({ hidden, reverse, fragments }) => {
+  const store = storeWithNodes();
+  for (const id of [THIRD, FOURTH]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+  }
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+          measureThird
+          measureFourth
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const width = fragments ? 200 : 300;
+  for (const id of ['target', 'inner']) bounds(getByTestId(id), 0, width, 80);
+  const target = getByTestId('target');
+  Object.assign(target.style, {
+    display: 'flex',
+    flexWrap: reverse ? 'wrap-reverse' : 'wrap',
+    direction: reverse ? 'rtl' : 'ltr',
+    alignContent: 'flex-start',
+  });
+  const place = (element: Element, x: number, line: number, w: number) => {
+    element.getBoundingClientRect = () =>
+      new DOMRect(reverse ? width - x - w : x, (reverse ? 1 - line : line) * 40, w, 40);
+  };
+  const header = getByTestId('header');
+  const body = getByTestId('body');
+  const third = getByTestId('third');
+  const fourth = getByTestId('fourth');
+  if (fragments) {
+    place(header, 0, 0, 120);
+    body.style.display = 'contents';
+    place(body.appendChild(document.createElement('div')), 120, 0, 70);
+    place(body.appendChild(document.createElement('div')), 0, 1, 110);
+    place(third, 110, 1, 80);
+    fourth.style.display = hidden ? 'block' : 'none';
+    fourth.style.visibility = 'hidden';
+    place(fourth, 0, 2, 80);
+  } else {
+    place(header, 0, 0, 80);
+    place(body, 80, 0, 130);
+    place(third, 0, 1, 100);
+    place(fourth, 100, 1, 80);
+    body.style.visibility = 'hidden';
+    third.style.visibility = 'hidden';
+  }
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  const x = reverse ? 120 : fragments ? 80 : 220;
+  const y = reverse ? 20 : fragments ? 60 : 20;
+  await sample(controller, x, y);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: fragments ? 2 : 3 });
+});
+
+it.each(
+  [
+    { name: 'a functional repeat', template: 'repeat(2, minmax(80px, 1fr))', negative: true },
+    { name: 'a stylesheet template', template: '100px 100px', negative: true, stylesheet: true },
+    {
+      name: 'a named area',
+      template: '100px 100px',
+      areas: '"pane ." "pane ."',
+      start: 'pane',
+      end: 'pane',
+    },
+    {
+      name: 'a named span',
+      template: '[start] 100px [start] 100px [edge]',
+      start: 'start 1',
+      end: 'span edge',
+    },
+    {
+      name: 'an automatic repeat with implicit rows',
+      template: 'repeat(auto-fit, 100px)',
+      negative: true,
+    },
+  ].flatMap((scene) => [false, true].map((typed) => ({ ...scene, typed }))),
+)(
+  'projects the grid lines of $name (Typed OM $typed)',
+  async ({ template, negative, stylesheet, areas, start, end, typed }) => {
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={storeWithNodes()}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+            flow="inferred"
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      display: 'grid',
+      gridTemplateColumns: '100px 100px',
+      gridTemplateRows: stylesheet || typed ? '' : template,
+    });
+    if (typed)
+      Object.defineProperty(target, 'computedStyleMap', {
+        value: () => ({ get: () => template }),
+      });
+    const pane = getByTestId('header');
+    const body = getByTestId('body');
+    const cross = negative ? 300 : 200;
+    bounds(target, 0, 200, cross);
+    bounds(getByTestId('inner'), 0, 200, cross);
+    bounds(pane, 0, 100, negative ? 200 : 30);
+    body.getBoundingClientRect = () => new DOMRect(100, negative ? 200 : 100, 100, 100);
+    const read = window.getComputedStyle.bind(window);
+    const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = read(element, pseudo);
+      if (element === target)
+        Object.defineProperties(style, {
+          gridTemplateRows: { value: negative ? '100px 100px 100px' : template },
+          gridTemplateAreas: { value: areas ?? 'none' },
+        });
+      if (element === pane)
+        Object.defineProperties(style, {
+          gridRowStart: { value: negative ? '1' : start },
+          gridRowEnd: { value: negative ? '-1' : end },
+          alignSelf: { value: negative ? 'stretch' : 'start' },
+        });
+      return style;
+    });
+    try {
+      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+      await sample(controller, 25, negative ? 250 : 150);
+      expect(controller.state()?.hover?.intent).toEqual({
+        kind: 'insert',
+        index: negative ? 1 : 0,
+      });
+    } finally {
+      computed.mockRestore();
+    }
+  },
+);
+
+it('keeps the inline insertion axis with a single drawn pane', async () => {
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 100);
+  const pane = getByTestId('header');
+  pane.style.display = 'inline-block';
+  bounds(pane, 0, 100, 50);
+  getByTestId('body').style.display = 'none';
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 25, 25);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  await sample(controller, 75, 25);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
+
+it('puts the seam of a physically left-aligned RTL span on its occupied columns', async () => {
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, {
+    display: 'grid',
+    direction: 'rtl',
+    gridAutoFlow: 'column',
+    gridTemplateRows: '100px 100px',
+    gridTemplateColumns: '100px 100px 100px',
+  });
+  for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 200);
+  const pane = getByTestId('header');
+  Object.assign(pane.style, { gridColumnEnd: 'span 2', justifySelf: 'left' });
+  pane.getBoundingClientRect = () => new DOMRect(100, 0, 30, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(200, 100, 100, 100);
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 250, 25);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+});
+
+it('uses placed paint order only while overlapping panes match their base rects', async () => {
+  let controller!: DragController;
+  const readBaseLayout = (): ContainerLayout => ({
+    placements: new Map([
+      [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+      [BODY, { x: 0, y: 0, w: 100, h: 100, z: 1 }],
+    ]),
+    affordances: [],
+    unplaced: [],
+    isPreview: false,
+    mode: 'placed',
+    viewport: { w: 100, h: 100 },
+    visible: { x: 0, y: 0, w: 100, h: 100 },
+    view: IDENTITY_VIEW,
+  });
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          readBaseLayout={readBaseLayout}
+          strategyId="strip"
+          useBuiltin
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+          stackOnDrop
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target', 'header', 'body']) bounds(getByTestId(id), 0, 100, 100);
+  const target = getByTestId('target');
+  const header = getByTestId('header');
+  const body = getByTestId('body');
+  const old = Object.getOwnPropertyDescriptor(document, 'elementsFromPoint');
+  Object.defineProperty(document, 'elementsFromPoint', {
+    configurable: true,
+    value: () => [header, body, target],
+  });
+  try {
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 50, 50);
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: HEADER });
+    target.setAttribute('data-preview', 'true');
+    await sample(controller, 51, 50);
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
+    target.removeAttribute('data-preview');
+    body.getBoundingClientRect = () => new DOMRect(20, 0, 100, 100);
+    await sample(controller, 52, 50);
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
+  } finally {
+    if (old) Object.defineProperty(document, 'elementsFromPoint', old);
+    else Reflect.deleteProperty(document, 'elementsFromPoint');
+  }
 });

@@ -1,5 +1,4 @@
 import type { DragEvent as ReactDragEvent } from 'react';
-import { composedParent } from '../../view-dom.js';
 
 /**
  * Refuse the browser's own drag-and-drop on a pointer-driven handle.
@@ -45,13 +44,12 @@ const EDITING_HOST =
 
 export function isEditable(path: readonly Element[], wrapper: Element): boolean {
   if (wrapper.matches(EDITOR) || path.some((element) => element.matches(EDITOR))) return true;
-  const above = [];
-  for (let element: Element | null = wrapper; element; element = composedParent(element))
-    above.push(element);
-  for (const element of [...path, ...above]) {
+  const pressed = path[0] ?? wrapper;
+  if ('isContentEditable' in pressed) return pressed.isContentEditable === true;
+  for (let element: Element | null = pressed; element; element = element.parentElement) {
     if (element.matches(EDITING_HOST)) {
       return element.getAttribute('contenteditable')?.toLowerCase() !== 'false';
     }
   }
-  return false;
+  return pressed.ownerDocument.designMode?.toLowerCase() === 'on';
 }

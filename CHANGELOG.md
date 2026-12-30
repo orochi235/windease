@@ -8,6 +8,44 @@ section below.
 
 ## Unreleased
 
+- Refresh external stack tabs as drag-dependent collapse changes the host’s row.
+
+- Keep insertion seams on authored CSS grid areas with named lines, sizing functions and implicit tracks.
+
+- Use actual CSS flex items to find wrapped drop lines and pane seams.
+
+- Respect browser paint order where placed panes overlap at their base positions.
+
+- Keep unpainted gaps between wrapped text fragments out of split and stack hit regions.
+
+- Honor physical left and right alignment when inferring spanning grid areas.
+
+- Preserve inline-flow insertion when a Zone has a single inline pane left.
+
+- Allow structural drops on a pane’s visible descendants when its own box is hidden.
+
+- Keep text-only touch grips usable beside icons that are hidden with CSS.
+
+- Refresh touch handling when a nested shadow stylesheet changes a drag grip’s layout.
+
+- Keep frame transforms and fallback drag ghosts aligned inside the browser top layer.
+
+- Keep pending mouse and pen drags when touch-hold settings change.
+
+- Allow mouse dragging from visible text in a boxless drag handle.
+
+- Block pending drag presses covered by a native modal in the grip’s closed slot tree.
+
+- Keep external tab strips in sync with drag-dependent collapse policies.
+
+- Keep the drag ghost above popovers and attached to its drag document as bodies and shadow targets change.
+
+- Keep text selection and editing gestures inside explicit drag handles.
+
+- Recheck pending drags against the pressed element’s current rendered grip.
+
+- Respect the pressed element’s editability in slotted content and design-mode documents.
+
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.
 
 - Apply an inner desktop’s raise setting to minimized windows it draws.

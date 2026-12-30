@@ -697,10 +697,10 @@ it('drops a press on slot fallback content once the slot is assigned', () => {
   const slot = grip.appendChild(document.createElement('slot'));
   const fallback = slot.appendChild(document.createElement('span'));
   try {
-    expect(currentGripPath([fallback, slot], grip)).toBe(true);
+    expect(currentGripPath([fallback, slot], grip)).toEqual([fallback, slot]);
     const assigned = host.appendChild(document.createElement('span'));
-    expect(currentGripPath([fallback, slot], grip)).toBe(false);
-    expect(currentGripPath([assigned, slot], grip)).toBe(true);
+    expect(currentGripPath([fallback, slot], grip)).toBeNull();
+    expect(currentGripPath([assigned, slot], grip)).toEqual([assigned, slot]);
   } finally {
     host.remove();
   }
@@ -986,5 +986,63 @@ it('uses only drop bounds from the document of the pressed grip', () => {
   } finally {
     frame.remove();
     outerZone.remove();
+  }
+});
+
+it('returns a new grip route when the pressed element survives a rebuild', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  const oldParent = grip.appendChild(document.createElement('div'));
+  const pressed = oldParent.appendChild(document.createElement('span'));
+  const nested = grip.appendChild(document.createElement('div'));
+  nested.append(pressed);
+  oldParent.remove();
+  try {
+    expect(currentGripPath([pressed, oldParent], grip)).toEqual([pressed, nested]);
+  } finally {
+    grip.remove();
+  }
+});
+
+it('blocks a pending press when a closed host takes hits across the viewport', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  host.attachShadow({ mode: 'closed' }).innerHTML = '<slot></slot><dialog></dialog>';
+  const grip = host.appendChild(document.createElement('button'));
+  const hit = vi.fn((): Element => grip);
+  const previous = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: hit });
+  vi.spyOn(grip, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 40, 20));
+  try {
+    const drag = controller();
+    trackPress(drag, A, { ...start, currentTarget: grip }, 4);
+    hit.mockReturnValue(host);
+    move(1);
+    expect(drag.state()).toBeNull();
+    fireEvent.pointerUp(window, start);
+    hit.mockReturnValue(grip);
+    trackPress(drag, A, { ...start, currentTarget: grip }, 4);
+    move(1);
+    expect(drag.state()?.draggingId).toBe(A);
+    drag.cancel();
+  } finally {
+    if (previous) Object.defineProperty(document, 'elementFromPoint', previous);
+    else Reflect.deleteProperty(document, 'elementFromPoint');
+    host.remove();
+  }
+});
+
+it('accepts visible bare text in a boxless grip', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  grip.textContent = 'Move pane';
+  const range = document.createRange();
+  Object.defineProperty(range, 'getClientRects', { value: () => [new DOMRect(0, 0, 60, 10)] });
+  const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+  try {
+    expect(gripShows([], grip)).toBe(true);
+    grip.textContent = '';
+    expect(gripShows([], grip)).toBe(false);
+  } finally {
+    createRange.mockRestore();
+    grip.remove();
   }
 });

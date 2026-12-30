@@ -14,6 +14,7 @@ import { screenPoint } from '../../space.js';
 import type { StoreView } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
+import { isEditable } from './nativeDrag.js';
 import {
   blockedByPendingPress,
   claimPointerDown,
@@ -134,7 +135,16 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       press.current?.dispose();
       press.current = null;
     },
-    [controller, nodeId, enabled, holds, leavesTouch, threshold, touchHold],
+    [controller, nodeId, enabled, threshold],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: touch policy changes only invalidate a touch press.
+  useLayoutEffect(
+    () => () => {
+      if (!press.current?.touch) return;
+      press.current.dispose();
+      press.current = null;
+    },
+    [holds, leavesTouch, touchHold],
   );
 
   const onPointerDown = useCallback(
@@ -145,7 +155,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       // Claimed before anything can refuse it: an outer source sees only a closed root's host,
       // not the grip that tells it to leave this press alone.
       if (!path || !isGripOf(grip, nodeId) || !claimPointerDown(e.nativeEvent)) return;
-      if (!ownsPress(path, grip, nodeId)) return;
+      if (!ownsPress(path, grip, nodeId) || isEditable(path, grip)) return;
       if (
         ((leavesTouch || !available) && e.pointerType === 'touch') ||
         controller.state() ||
@@ -168,12 +178,14 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
           ...(holds ? { touchHold } : {}),
           canBegin: () => {
             const child = movablePane(store.truth, nodeId);
+            const current = currentGripPath(path, grip);
             return (
-              currentGripPath(path, grip) &&
-              ownsPress(path, grip, nodeId) &&
+              current !== null &&
+              ownsPress(current, grip, nodeId) &&
+              !isEditable(current, grip) &&
               child?.lifecycle === source.lifecycle &&
               child.membership?.parentId === pressParent &&
-              gripShows(path, grip)
+              gripShows(current, grip)
             );
           },
         },

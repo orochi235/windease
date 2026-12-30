@@ -148,18 +148,27 @@ type GripWatchNode = Node;
  * its place in the parent's layout, while one around text and elements would join them into one item.
  */
 function hasOnlyGripText(element: Element, watch: Set<GripWatchNode>): boolean {
+  const view = element.ownerDocument.defaultView;
   let text = false;
-  let elements = false;
-  for (const node of renderedChildren(element)) {
-    if (node.nodeType === 1) {
-      const { localName } = node as Element;
-      if (localName !== 'style' && localName !== 'script') elements = true;
+  let boxes = false;
+  const visit = (parent: Element) => {
+    for (const node of renderedChildren(parent)) {
+      if (node.nodeType === 3) {
+        watch.add(node);
+        if (node.textContent?.trim()) text = true;
+      } else if (node.nodeType === 1) {
+        const child = node as Element;
+        if (child.localName === 'style' || child.localName === 'script') continue;
+        watch.add(child);
+        if (child.shadowRoot) watch.add(child.shadowRoot);
+        const display = view?.getComputedStyle(child).display;
+        if (display === 'contents') visit(child);
+        else if (display !== 'none') boxes = true;
+      }
     }
-    if (node.nodeType !== 3) continue;
-    watch.add(node);
-    if (node.textContent?.trim()) text = true;
-  }
-  return text && !elements;
+  };
+  visit(element);
+  return text && !boxes;
 }
 
 function watchGripTree(
@@ -317,6 +326,7 @@ export function bindGripDisplay(element: Element): () => void {
         continue;
       }
       roots.add(child);
+      if (child.shadowRoot) roots.add(child.shadowRoot);
       marked.add(child);
       child.setAttribute(CONTENT_GRIP, '');
       if (needsBox || isOrdinaryInline(child, style)) child.setAttribute(INLINE_CONTENT_GRIP, '');
@@ -527,7 +537,16 @@ export function useReorderSources(
       press.current?.dispose();
       press.current = null;
     },
-    [controller, parentId, mode, touchScroll, threshold, touchHold],
+    [controller, parentId, mode, threshold],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: touch policy changes only invalidate a touch press.
+  useLayoutEffect(
+    () => () => {
+      if (!press.current?.touch) return;
+      press.current.dispose();
+      press.current = null;
+    },
+    [touchScroll, touchHold],
   );
 
   useEffect(() => {
@@ -581,16 +600,17 @@ export function useReorderSources(
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           canBegin: () => {
             const child = store.truth.getNode(childId);
-            const handle = reorderGrip(path, grip, mode);
+            const current = currentGripPath(path, grip);
+            const handle = current && reorderGrip(current, grip, mode);
             return (
+              current !== null &&
               handle?.isConnected === true &&
-              currentGripPath(path, grip) &&
-              !isEditable(path, grip) &&
+              !isEditable(current, grip) &&
               canReorder(childId) &&
               child?.lifecycle === lifecycle &&
               lifecycle.state === 'visible' &&
               child.membership?.parentId === parentId &&
-              gripShows(path, handle)
+              gripShows(current, handle)
             );
           },
         },

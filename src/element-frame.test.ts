@@ -63,3 +63,15 @@ it('measures the border of an SVG viewport independently of viewBox alignment', 
   expect(frame.within(left)).toEqual({ x: 0, y: 0 });
   expect(frame.toLayout(left)).toEqual({ x: -50, y: 0 });
 });
+
+it('keeps a modal frame independent of transforms above the top layer', () => {
+  const wrapper = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => wrapper.remove());
+  wrapper.style.rotate = '10deg';
+  wrapper.style.perspective = '400px';
+  const layer = wrapper.appendChild(document.createElement('dialog'));
+  layer.style.translate = '10px';
+  vi.spyOn(layer, 'matches').mockImplementation((selector) => selector === 'dialog:modal');
+  const child = layer.appendChild(document.createElement('div'));
+  expect(elementFrame(child).matrix).toMatchObject({ a: 1, b: 0, c: 0, d: 1 });
+});

@@ -80,14 +80,13 @@ export function elementBorder(el: Element) {
   return { box: boxOf(rect), ...ownBox(el, rect) };
 }
 
-/** The box on screen of an element, or of the text in a text node. */
-export function nodeBox(node: Node): ScreenRect {
-  if (node.nodeType === 1) return screenBox(node as Element);
+/** The individual painted fragments of a text node, in screen coordinates. */
+export function* textBoxes(node: Node): Iterable<ScreenRect> {
   const range = node.ownerDocument?.createRange();
   range?.selectNodeContents(node);
   // jsdom has ranges but does not measure them.
-  const box = range?.getBoundingClientRect?.();
-  return box ? boxOf(box) : onScreen({ x: 0, y: 0, z: 0, w: 0, h: 0 });
+  const rects = range?.getClientRects?.();
+  if (rects) for (const rect of rects) yield boxOf(rect);
 }
 
 function boxOf({ left: x, top: y, right, bottom, width, height }: DOMRect): ScreenRect {

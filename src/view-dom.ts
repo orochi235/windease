@@ -581,8 +581,9 @@ export function linearTransform(el: Element): LinearTransform {
   if (win) {
     const measuredZoom = (el as Element & { currentCSSZoom?: number }).currentCSSZoom;
     let zoom = measuredZoom ?? 1;
+    let inTopLayer = false;
     for (let node: Element | null = el; node !== null; node = composedParent(node)) {
-      if (node !== el && node.localName === 'foreignObject') {
+      if (!inTopLayer && node !== el && node.localName === 'foreignObject') {
         // The native matrix holds the CSS transforms inside the svg as well.
         const span = svgSpan(node);
         if (span) {
@@ -592,8 +593,13 @@ export function linearTransform(el: Element): LinearTransform {
       }
       const css = win.getComputedStyle(node);
       if (measuredZoom === undefined) zoom *= fraction(css.zoom);
-      if (css.display === 'contents' || isOrdinaryInline(node, css)) continue;
-      matrix = withOwnTransform(win, node, css, matrix);
+      if (inTopLayer) continue;
+      if (css.display !== 'contents' && !isOrdinaryInline(node, css))
+        matrix = withOwnTransform(win, node, css, matrix);
+      if (isTopLayer(node)) {
+        if (measuredZoom !== undefined) break;
+        inTopLayer = true;
+      }
     }
     if (zoom > 0 && zoom !== 1) {
       const { a, b, c, d } = matrix;

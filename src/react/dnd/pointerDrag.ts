@@ -18,9 +18,9 @@ import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
 import {
   composedContains,
   composedParent,
-  flatTreeContains,
   isNativeModal,
   nativeModalAt,
+  renderedChildren,
 } from '../../view-dom.js';
 import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 import { isEditable } from './nativeDrag.js';
@@ -77,20 +77,39 @@ export function gripEventPath(event: Event, grip: Element): Element[] | null {
  * Check that the captured route still belongs to this grip. An element removed since the press
  * says nothing about who owns it: a grip may replace the icon that was pressed.
  */
-export function currentGripPath(path: readonly Element[], grip: Element): boolean {
-  if (!grip.isConnected) return false;
-  return path.every((element, index) => {
-    if (!element.isConnected) return true;
-    const parent = path[index + 1] ?? grip;
-    if (!parent.isConnected) {
-      const above = path.slice(index + 1).find((entry) => entry.isConnected) ?? grip;
-      return flatTreeContains(above, element);
+export function currentGripPath(path: readonly Element[], grip: Element): Element[] | null {
+  if (!grip.isConnected) return null;
+  const current: Element[] = [];
+  let element = path.find((entry) => entry.isConnected) ?? grip;
+  while (element !== grip) {
+    current.push(element);
+    const parent = element.parentElement;
+    const at = path.indexOf(element);
+    const captured = at < 0 ? undefined : path[at + 1];
+    const slot =
+      element.assignedSlot ??
+      (captured?.localName === 'slot' &&
+      (captured as HTMLSlotElement).assignedNodes().includes(element)
+        ? captured
+        : null);
+    if (!slot && parent?.shadowRoot) return null;
+    if (parent?.localName === 'slot' && (parent as HTMLSlotElement).assignedNodes().length)
+      return null;
+    // A closed host does not expose its slot. An unslotted light child has no rendered box.
+    if (
+      !slot &&
+      parent &&
+      typeof element.ownerDocument.elementFromPoint === 'function' &&
+      !element.getClientRects().length
+    ) {
+      const display = element.ownerDocument.defaultView?.getComputedStyle(element).display;
+      if (display !== 'none' && display !== 'contents') return null;
     }
-    if (parent.localName !== 'slot') return composedParent(element) === parent;
-    // A slot renders its own children only while nothing is assigned to it.
-    const assigned = (parent as HTMLSlotElement).assignedNodes();
-    return assigned.length ? assigned.includes(element) : element.parentElement === parent;
-  });
+    const next = slot ?? composedParent(element);
+    if (!next) return null;
+    element = next;
+  }
+  return current;
 }
 
 /**
@@ -98,10 +117,19 @@ export function currentGripPath(path: readonly Element[], grip: Element): boolea
  * needs a visible box on the original press path.
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
-  return (
-    isVisibleFocusTarget(grip) ||
+  if (
+    isVisibleFocusTarget(grip as Element | null) ||
     path.some((element) => element.isConnected && isVisibleFocusTarget(element))
-  );
+  )
+    return true;
+  if (!isVisibleFocusTarget(grip as Element | null, true)) return false;
+  for (const node of renderedChildren(grip)) {
+    if (node.nodeType !== 3 || !node.textContent?.trim()) continue;
+    const range = grip.ownerDocument.createRange();
+    range.selectNodeContents(node);
+    if (range.getClientRects?.().length) return true;
+  }
+  return false;
 }
 
 /**
@@ -109,7 +137,30 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
  * no attribute says so. The grip was interactive when pressed, so any such modal that does not
  * hold the grip is over it.
  */
-function watchModals(grip: Element, at: ClientPoint) {
+function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefined) {
+  // A modal in a closed slot tree retargets both its content and its backdrop to
+  // the host. This cannot see a backdrop with pointer-events:none or a closed
+  // root outside the grip's route.
+  const closedModalAt = (root: Document | ShadowRoot) => {
+    const doc = grip.ownerDocument;
+    if (!root.elementFromPoint || !doc.defaultView) return false;
+    let box = grip.getBoundingClientRect();
+    if (!box.width && !box.height && pressed?.isConnected) box = pressed.getBoundingClientRect();
+    if (!box.width || !box.height) return false;
+    const w = doc.documentElement.clientWidth || doc.defaultView.innerWidth;
+    const h = doc.documentElement.clientHeight || doc.defaultView.innerHeight;
+    const hit = root.elementFromPoint(
+      Math.max(0, Math.min(w - 1, box.x + box.width / 2)),
+      Math.max(0, Math.min(h - 1, box.y + box.height / 2)),
+    );
+    if (!hit || hit === grip || hit.shadowRoot || !composedContains(hit, grip)) return false;
+    return (
+      root.elementFromPoint(0, 0) === hit &&
+      root.elementFromPoint(w - 1, 0) === hit &&
+      root.elementFromPoint(0, h - 1) === hit &&
+      root.elementFromPoint(w - 1, h - 1) === hit
+    );
+  };
   const rootsAroundGrip = () => {
     const roots = new Set<Document | ShadowRoot>([grip.ownerDocument]);
     for (let element: Element | null = grip; element; element = composedParent(element)) {
@@ -142,7 +193,7 @@ function watchModals(grip: Element, at: ClientPoint) {
       const roots = rootsAroundGrip();
       for (const root of roots) {
         const front = nativeModalAt(root, at.clientX, at.clientY);
-        if (front && !composedContains(front, grip)) return true;
+        if ((front && !composedContains(front, grip)) || closedModalAt(root)) return true;
       }
       for (const modal of elsewhere(roots)) if (!behind.has(modal)) return true;
       return false;
@@ -283,6 +334,7 @@ function swallowNextClick(
 }
 
 export interface TrackedPress {
+  readonly touch: boolean;
   dispose(): void;
   /** Whether this press is still undecided and `other` comes from another pointer. */
   blocks(other: PressStart): boolean;
@@ -328,13 +380,14 @@ export function trackPress(
   const targetWindow =
     start.currentTarget?.ownerDocument?.defaultView ??
     (typeof window === 'undefined' ? undefined : window);
-  if (!targetWindow) return { dispose() {}, blocks: () => false };
+  const touch = start.pointerType === 'touch';
+  if (!targetWindow) return { touch, dispose() {}, blocks: () => false };
   const captureTarget = targetWindow.document.documentElement;
   const grip = start.currentTarget;
   const target = start.target;
   // What the press began on, or the grip once that has been replaced.
   const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
-  const underModal = grip && watchModals(grip, start);
+  const underModal = grip && watchModals(grip, start, start.path?.[0]);
   const eligible = () => options?.canBegin?.() !== false && !underModal?.blocks();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
@@ -351,6 +404,7 @@ export function trackPress(
   const pending = pendingPresses.get(controller) ?? new Set<TrackedPress>();
   pendingPresses.set(controller, pending);
   const tracked: TrackedPress = {
+    touch,
     dispose() {
       // An active drag still belongs to the controller after its grip unmounts.
       if (!startSession) stop('press owner unmounted');

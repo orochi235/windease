@@ -27,7 +27,8 @@ export interface DragHandleProps {
 /**
  * Wraps content in an element that starts a drag of `nodeId`. Use it when only
  * part of a panel should be grabbable — a title bar rather than the whole
- * surface, which is what `<Panel draggable>` gives you.
+ * surface, which is what `<Panel draggable>` gives you. Text fields and
+ * editable content keep their editing gestures.
  * @group Components
  */
 export function DragHandle({

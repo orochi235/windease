@@ -617,6 +617,71 @@ describe('DragProvider overlay', () => {
       expect(show).toHaveBeenCalledTimes(2);
     });
 
+    function openedPopover(element: HTMLElement) {
+      element.setAttribute('popover', 'manual');
+      const toggle = new Event('toggle');
+      Object.defineProperty(toggle, 'newState', { value: 'open' });
+      element.dispatchEvent(toggle);
+    }
+
+    it('moves a fallback ghost into a newly opened popover', () => {
+      const { begin, mount } = dragging();
+      begin();
+      const popover = attach(document.body, document.createElement('div'));
+      const matches = popover.matches.bind(popover);
+      vi.spyOn(popover, 'matches').mockImplementation(
+        (selector) => selector === ':popover-open' || matches(selector),
+      );
+      openedPopover(popover);
+      expect(mount()).toBe(popover);
+    });
+
+    it('raises over a popover whose shadow target just left', () => {
+      const show = popovers();
+      const { begin, register } = dragging();
+      const host = attach(document.body, document.createElement('div'));
+      const root = host.attachShadow({ mode: 'closed' });
+      const target = attach(root, document.createElement('div'));
+      const unregister = register(target);
+      begin();
+      act(() => unregister());
+      openedPopover(attach(root, document.createElement('div')));
+      expect(show).toHaveBeenCalledTimes(2);
+    });
+
+    it('reattaches a popover ghost after its body is replaced', async () => {
+      popovers();
+      const { begin } = dragging();
+      begin();
+      const body = document.body;
+      const overlayHost = body.querySelector('[popover]');
+      const replacement = document.createElement('body');
+      body.replaceWith(replacement);
+      try {
+        await waitFor(() => expect(overlayHost?.parentNode).toBe(replacement));
+      } finally {
+        replacement.replaceWith(body);
+      }
+    });
+
+    it('ignores a departed shadow root after it moves to another document', async () => {
+      const { begin, register, mount } = dragging();
+      const host = attach(document.body, document.createElement('div'));
+      const root = host.attachShadow({ mode: 'closed' });
+      const dialog = modalDialog(root);
+      const unregister = register(dialog.appendChild(document.createElement('div')));
+      const iframe = attach(document.body, document.createElement('iframe'));
+      begin();
+      act(() => unregister());
+      const overlayHost = mount()?.querySelector(
+        '[data-testid="windease-drag-overlay"]',
+      )?.parentElement;
+      iframe.contentDocument?.body.append(host);
+      dialog.open = true;
+      await Promise.resolve();
+      expect(overlayHost?.parentNode).toBe(document.body);
+    });
+
     it('raises the ghost over content that goes fullscreen and stops the event', () => {
       const show = popovers();
       const { begin } = dragging();

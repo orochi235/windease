@@ -144,3 +144,41 @@ test.describe("reorder: 'handle' — presets", () => {
     expect((await settledBox(grip)).w).toBeGreaterThan(0);
   });
 });
+
+for (const duringHold of ['ordinary', 'modal', 'unslot'] as const) {
+  test(`a touch hold in a closed slot handles ${duringHold} rendering`, async ({ page }) => {
+    await openStory(page, 'reorder--touch-hold');
+    await page.clock.install();
+    await page
+      .locator('[data-windease-reorder]')
+      .first()
+      .evaluate((grip, change) => {
+        const host = document.createElement('div');
+        const root = host.attachShadow({ mode: 'closed' });
+        root.innerHTML = '<slot name="grip"></slot><dialog>Modal</dialog>';
+        grip.before(host);
+        host.append(grip);
+        grip.setAttribute('slot', 'grip');
+
+        const pressed = grip.querySelector('[data-testid^="song-"]') ?? grip;
+        const box = pressed.getBoundingClientRect();
+        pressed.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            clientX: box.x + box.width / 2,
+            clientY: box.y + box.height / 2,
+            pointerId: 1,
+            pointerType: 'touch',
+            buttons: 1,
+            bubbles: true,
+            composed: true,
+          }),
+        );
+        if (change === 'modal') root.querySelector('dialog')?.showModal();
+        if (change === 'unslot') grip.setAttribute('slot', 'other');
+      }, duringHold);
+    await page.clock.runFor(1_000);
+    const overlay = page.getByTestId('windease-drag-overlay');
+    if (duringHold === 'ordinary') await expect(overlay).toHaveCount(1);
+    else await expect(overlay).toHaveCount(0);
+  });
+}
