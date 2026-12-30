@@ -63,6 +63,20 @@ A decision here changes only by a new ruling; add its date.
   mid-layout, the one that looks like a real regression. The rule against that last one is on `boxOf` in
   `e2e/fixtures.ts` and enforced by `e2e/raw-geometry.grit`.
 
+## Shared workspace ceiling suppliers
+
+Ceiling fitting first finds the most coverage permitted by the floors. For a
+fixed choice of stacked suppliers it minimizes movement by sizing priority,
+then compares relative changes among positive unlocked sidebars from largest
+to smallest. The coverage search can prune a branch once its upper bound
+matches the fit already found.
+
+Starting with that fit, the solver tries replacing one stacked supplier at a
+time. It keeps an improvement to the full sizing objective and stops after a
+pass without improvement or after one pass per stacked column. Joint supplier
+swaps can yield a better split. Bounding this second search keeps it from
+enumerating all combinations merely to improve an already feasible split.
+
 ## Workspace seam clipping
 
 Workspace seams and box pointer tracking are clipped to the bounding rectangle of each transformed CSS clip.

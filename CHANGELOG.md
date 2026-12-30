@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep shared workspace ceiling sizes proportional and respect saved-zero and resize-lock priorities.
+
 - Repeat the current drag decision when the trace collector changes.
 
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
