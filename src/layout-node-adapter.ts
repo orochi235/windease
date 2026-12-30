@@ -485,7 +485,7 @@ function projectItemGeometry(
   read: ItemReaders,
   item: LayoutItem,
 ): LayoutItem {
-  const { drag, natural } = inside;
+  const drag = tree.store.collapsePolicy ? inside.drag : undefined;
   const held = read.collapse({
     id: child.id,
     ...(parentId !== undefined ? { parentId } : {}),
@@ -493,7 +493,7 @@ function projectItemGeometry(
   });
   if (held) item.collapse = held;
   if (item.hints?.sizing) {
-    const measure = () => measuredPreviewSize(tree, child, parentId, natural);
+    const measure = () => measuredPreviewSize(tree, child, parentId, inside.natural);
     const measured = read.readNatural ? read.readNatural(measure, child.id) : measure();
     if (measured) item.natural = { ...measured };
   }
@@ -646,11 +646,11 @@ function hasLockedStripDescendant(
         row.overflowMode === 'unplaced' && !next.coupled && axis !== strip.axis
           ? entered.viewport
           : undefined;
-      const { drag } = inside;
       const items = selection.memberItems(children, admitted, (child) => {
         if (viewport) return projectedItem(tree, child, node.id, inside, read);
         const item = nodeToLayoutItem(child);
         if (child.container && tree.store.collapsePolicy) {
+          const { drag } = inside;
           const held = read.collapse({
             id: child.id,
             parentId: node.id,

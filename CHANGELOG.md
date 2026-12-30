@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reuse drop trials when a nested host’s drag cannot affect its child projection.
+
 - Resolve nested resize locks against live row options and wrapper-projected pane shapes.
 
 - Let controlled placement owners acknowledge delayed changes to gesture proposals, and preserve unrelated application edits when a gesture is canceled.

@@ -16,6 +16,7 @@ import { asNodeId, type NodeId } from './node.js';
 import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
+import { captureTrialInputs, trialInputsCurrent } from './store/trial.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
@@ -1155,6 +1156,21 @@ describe('nested strip resize permissions', () => {
     expect(seamRect()?.bounds?.valueMax).toBeGreaterThan(200);
     inner.destroy();
     host.destroy();
+  });
+
+  it.each([false, true])('tracks only a nested drag the collapse policy can read (%s)', (withPolicy) => {
+    const policy = vi.fn(() => undefined);
+    const store = nested(new Store(withPolicy ? { collapsePolicy: policy } : {}));
+    if (withPolicy) store.ensureContainer(clear, 'inner-strip', {});
+    store.setLock(locked, { resize: true });
+    const inner = new ContainerHost(store, group, registry);
+    const context = { ...UNHOSTED, registry, strategy: stripStrategy };
+    const { inputs } = captureTrialInputs(store, () => layoutRow(store.truth, root, context));
+    expect(trialInputsCurrent(store, inputs)).toBe(true);
+    if (withPolicy) expect(policy).toHaveBeenCalled();
+    inner.setDrag({ ids: [other], accepts: () => true });
+    expect(trialInputsCurrent(store, inputs)).toBe(!withPolicy);
+    inner.destroy();
   });
 
   it('uses live row options for lock coupling before publication', () => {
