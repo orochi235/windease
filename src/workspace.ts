@@ -238,7 +238,7 @@ interface SeamGeometry {
   /** The seam's position: the extent of `before`. */
   pos: number;
   facingGap: number;
-  affects?: NodeId[];
+  affects?: NodeId[] | undefined;
   hasVisibleEndpoints: boolean;
   ceilingMin: number;
   min: number;
@@ -373,7 +373,13 @@ function groupColumns(members: readonly WorkspaceMember[]): WorkspaceMember[][] 
 }
 
 /** Group all seams that control the same dimension of the same root. */
-function workspaceSizing(input: WorkspaceInput, read: Read, declared: readonly WorkspaceSeam[]) {
+function workspaceSizing(
+  input: WorkspaceInput,
+  read: Read,
+  declared: readonly WorkspaceSeam[],
+  describes: true | WorkspaceSeam | undefined,
+) {
+  const describedRoot = describes && describes !== true ? sizedOf(describes) : undefined;
   const limits = new Map<NodeId, Partial<Record<WorkspaceSeam['axis'], AxisLimits>>>();
   const geometries = new Map<WorkspaceSeam, SeamGeometry>();
   for (const seam of declared) {
@@ -414,8 +420,10 @@ function workspaceSizing(input: WorkspaceInput, read: Read, declared: readonly W
     }
     if (g) {
       geometries.set(seam, g);
-      if (axis.affects) axis.affects.push(flexibleOf(seam));
-      else axis.affects = [seam.before, seam.after];
+      if (describes === true || (id === describedRoot && seam.axis === describes?.axis)) {
+        if (axis.affects) axis.affects.push(flexibleOf(seam));
+        else axis.affects = [seam.before, seam.after];
+      }
     }
   }
   // Seams sharing a flexible pane spend one size budget, even if the DOM still
@@ -461,7 +469,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read, declared: readonly W
       ...g,
       total,
       pos,
-      affects: limits.get(id)![seam.axis]!.affects!,
+      affects: limits.get(id)![seam.axis]!.affects,
       ...pairBounds(input, seam, total, read, beside, outside),
     };
     geometries.set(seam, projected);
@@ -683,12 +691,12 @@ function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance
   return bury.atMin === undefined && bury.atMax === undefined ? undefined : bury;
 }
 
-function liveResizeSeam(input: WorkspaceInput, id: string, read: Read) {
+function liveResizeSeam(input: WorkspaceInput, id: string, read: Read, describe = false) {
   if (zoomedOf(input, read) !== undefined) return undefined;
   const declared = declaredSeams(input);
   const seam = declared.find((current) => seamId(current) === id);
   if (!seam) return undefined;
-  const sizing = workspaceSizing(input, read, declared);
+  const sizing = workspaceSizing(input, read, declared, describe ? seam : undefined);
   const { limits, geometries } = sizing;
   const raw = geometries.get(seam);
   const byAxis = limits.get(sizedOf(seam))?.[seam.axis];
@@ -921,7 +929,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   const affordances: Affordance[] = [];
   const declared = declaredSeams(input);
   const reveals = revealHandles(input, read, declared);
-  const { limits, geometries } = workspaceSizing(input, read, declared);
+  const { limits, geometries } = workspaceSizing(input, read, declared, true);
   for (const seam of declared) {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
@@ -989,7 +997,7 @@ export function dispatchWorkspaceSeam(
     permits?.(undefined);
     return;
   }
-  let resolved = liveResizeSeam(input, event.affordanceId, read);
+  let resolved = liveResizeSeam(input, event.affordanceId, read, !!(permits || onDispatched));
   if (!resolved) {
     permits?.(undefined);
     return;
@@ -1002,7 +1010,7 @@ export function dispatchWorkspaceSeam(
     if (!permits(seamAffordance(input, g, read))) return;
     if (read.getNode(before)?.lifecycle !== prior[0] || read.getNode(after)?.lifecycle !== prior[1])
       return;
-    resolved = liveResizeSeam(input, event.affordanceId, read);
+    resolved = liveResizeSeam(input, event.affordanceId, read, !!onDispatched);
     if (
       !resolved ||
       resolved.geometry.seam.axis !== axis ||

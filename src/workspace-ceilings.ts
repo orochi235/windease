@@ -89,14 +89,16 @@ export function fitCeilings(
           return member;
         });
         possibleWidth += reach;
-        const fixed = { base, reach: base };
         const possible = members.filter((member) => member.variable !== undefined);
-        if (possible.length === 0) return { cap: fixed, members: [fixed] };
+        if (possible.length === 0) {
+          const fixed = { base, reach: base };
+          return { cap: fixed, members: [fixed] };
+        }
         if (
           base === 0 ||
           members.some((member) => member.variable === undefined && member.base === base)
         )
-          possible.push(fixed);
+          possible.push({ base, reach: base });
         if (possible.length === 1) return { cap: possible[0]!, members: possible };
         const variable = program.variable();
         for (const member of possible)
