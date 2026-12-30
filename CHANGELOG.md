@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the drawn corner of an aligned flex or grid item in place when zooming out.
+
 - Rehome panes mounted in the same commit as their explicit Zone is removed.
 
 - Respect SVG viewport clipping when drawing and targeting workspace seam handles.

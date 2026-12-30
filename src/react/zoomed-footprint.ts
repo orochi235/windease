@@ -1,5 +1,7 @@
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
+import { elementFrame } from '../element-frame.js';
 import { trace, type View } from '../index.js';
+import { screenDelta } from '../space.js';
 import { borderBoxSize, composedParent, renderedChildren } from '../view-dom.js';
 import { listItems } from './css-length.js';
 import { canTransition } from './css-transitions.js';
@@ -256,6 +258,20 @@ class Footprint {
         bottom: px(own.marginBottom),
         left: px(own.marginLeft),
       };
+      const flex = outer.display.includes('flex');
+      const mainIsInline = (outer.flexDirection || 'row').startsWith('row');
+      const mainIsX = mainIsInline !== vertical;
+      const needsAnchor = (value: string) => /(?:center|end|baseline|right|left)/.test(value);
+      const anchorAlign =
+        item &&
+        needsAnchor(!own.alignSelf || own.alignSelf === 'auto' ? outer.alignItems : own.alignSelf);
+      const anchorJustify =
+        item &&
+        !flex &&
+        needsAnchor(
+          !own.justifySelf || own.justifySelf === 'auto' ? outer.justifyItems : own.justifySelf,
+        );
+      const corner = anchorAlign || anchorJustify ? elementFrame(el).origin : undefined;
       const natural = borderBoxSize(el);
       const css = { w: own.width, h: own.height };
       if (item) {
@@ -325,14 +341,29 @@ class Footprint {
       const now = borderBoxSize(el);
       const movedX = Math.abs(now.w - natural.w) > 0.01;
       const movedY = Math.abs(now.h - natural.h) > 0.01;
-      const freezeFlex = (movedX || movedY) && outer.display.includes('flex');
-      const mainIsX = (outer.flexDirection || 'row').startsWith('row') !== vertical;
+      const freezeFlex = (movedX || movedY) && flex;
       if (movedX || (freezeFlex && mainIsX)) overlay.put('width', css.w);
       if (movedY || (freezeFlex && !mainIsX)) overlay.put('height', css.h);
       if (freezeFlex) {
         overlay.put('flex-grow', '0');
         overlay.put('flex-shrink', '0');
         overlay.put('flex-basis', 'auto');
+      }
+      if (corner) {
+        if (anchorAlign) overlay.put('align-self', 'start');
+        if (anchorJustify) overlay.put('justify-self', 'start');
+        const moved = elementFrame(el).origin;
+        const { dx, dy } = elementFrame(parent).toLayoutDelta(screenDelta(moved, corner));
+        // A self-aligned axis can hold its corner independently of the other items.
+        const pinX = (anchorAlign && (flex ? !mainIsX : vertical)) || (anchorJustify && !vertical);
+        const pinY = (anchorAlign && (flex ? mainIsX : !vertical)) || (anchorJustify && vertical);
+        const offset = (side: keyof typeof margin, distance: number) => {
+          const property = `margin-${side}`;
+          const placed = el.style.getPropertyValue(property);
+          overlay.put(property, `${(placed ? px(placed) : margin[side]) + distance}px`);
+        };
+        if (pinX) offset(fromRight ? 'right' : 'left', fromRight ? -dx : dx);
+        if (pinY) offset(fromBottom ? 'bottom' : 'top', fromBottom ? -dy : dy);
       }
       trace(
         'layout',
