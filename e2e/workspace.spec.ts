@@ -39,6 +39,69 @@ async function pressAndMove(page: Page, handle: ReturnType<typeof seam>, dx: num
   return { x: from.x + dx, y: from.y + dy };
 }
 
+test.describe('workspace: stacked resize seams', () => {
+  const open = async (page: Page) => {
+    await page.goto('/?story=workspace--stacked-resize-seams');
+    await expect(root(page, 'main')).toBeVisible({ timeout: 30_000 });
+  };
+
+  test('a capped after-side seam exposes its actual keyboard range', async ({ page }) => {
+    await open(page);
+    const handle = seam(page, 'main', 'side');
+    await expect(handle).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(handle).toHaveAttribute('aria-valuemin', '340');
+    await expect(handle).toHaveAttribute('aria-valuenow', '400');
+    await expect(handle).toHaveAttribute('aria-valuemax', '500');
+    await handle.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(handle).toHaveAttribute('aria-valuenow', '392');
+    await expect(size(page, 'side')).toHaveText('w 108');
+    await expect.poll(widthOf(page, 'main')).toBe(300);
+  });
+
+  test('a narrow seam follows the pointer before and after overtaking its neighbor', async ({
+    page,
+  }) => {
+    await open(page);
+    await page
+      .getByRole('button', { name: 'Allow the upper sidebar to overtake the lower one' })
+      .click();
+    const handle = seam(page, 'main', 'side');
+    const pointer = await pressAndMove(page, handle, -20, 0);
+    await expect.poll(widthOf(page, 'side')).toBe(120);
+    await expect
+      .poll(async () => Math.abs(centerOf(await boxOf(handle)).x - pointer.x))
+      .toBeLessThan(1);
+    await page.mouse.move(pointer.x - 100, pointer.y, { steps: 10 });
+    await expect.poll(widthOf(page, 'side')).toBe(220);
+    await expect
+      .poll(async () => Math.abs(centerOf(await boxOf(handle)).x - (pointer.x - 100)))
+      .toBeLessThan(1);
+    await page.mouse.up();
+  });
+
+  for (const input of ['pointer', 'keyboard'] as const) {
+    test(`a fixed-width sidebar can be hidden by ${input}`, async ({ page }) => {
+      await open(page);
+      await page
+        .getByRole('button', { name: 'Allow the upper sidebar to overtake the lower one' })
+        .click();
+      const handle = seam(page, 'main', 'dock');
+      await expect(handle).not.toHaveAttribute('aria-disabled', 'true');
+      if (input === 'pointer') {
+        await pressAndMove(page, handle, 40, 0);
+      } else {
+        await handle.focus();
+        for (let step = 0; step < 4; step++) await page.keyboard.press('ArrowRight');
+      }
+      await expect(root(page, 'dock')).toHaveAttribute('data-bury-armed', 'true');
+      if (input === 'pointer') await page.mouse.up();
+      else await page.keyboard.press('Enter');
+      await expect(root(page, 'dock')).toBeHidden();
+    });
+  }
+});
+
 test.describe('workspace: roots the host lays out', () => {
   test('dragging the sidebar seam sizes the sidebar and main takes the rest', async ({ page }) => {
     await openStory(page, STORY);

@@ -1,5 +1,5 @@
 import { drawnContainerState, focusLayoutInputs } from '../../../focus/strategy-visibility.js';
-import { isShownInAncestors } from '../../../focus/successor.js';
+import type { GeometrySource } from '../../../focus/types.js';
 import {
   layoutContextOf,
   layoutInput,
@@ -9,6 +9,7 @@ import {
 import type { Rect, StrategyRegistry } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
+import { childrenShowing, DROPPABLE, ENTERABLE, firstRefused } from '../../../showing.js';
 import { wrapperSlotNaturalSize } from '../../../split-fit.js';
 import { coreOf } from '../../../store/core.js';
 import type { Store } from '../../../store/index.js';
@@ -275,7 +276,40 @@ export function admitsOutcome(
 export type MoveWorld = PolicyWorld &
   Pick<DropApplyWorld, 'orderControlFor'> & {
     readonly strategies?: StrategyRegistry | undefined;
+    readonly geometry?: GeometrySource | undefined;
   };
+
+export function keyboardMoveShown(
+  {
+    store,
+    strategies,
+    geometry,
+    readCollapseDrag,
+  }: Pick<MoveWorld, 'store' | 'strategies' | 'geometry' | 'readCollapseDrag'>,
+  id: NodeId,
+  reparented?: NodeId,
+): boolean {
+  const view = store.truth;
+  const drag = readCollapseDrag?.();
+  return (
+    firstRefused(
+      view,
+      id,
+      ENTERABLE,
+      { strategies, navigation: { drag } },
+      geometry && {
+        view,
+        geometry,
+        strategies,
+        drag,
+        settleUndrawn: true,
+        ...(reparented === undefined
+          ? {}
+          : { appliesTo: (child: NodeId) => !isWithin({ store }, child, reparented) }),
+      },
+    ) === null
+  );
+}
 
 /** Where `source` sits in `view` once moved out of `from`, or undefined if it never left. */
 export interface SettledPlace {
@@ -359,7 +393,7 @@ function keyboardCellRect(world: MoveWorld, parentId: NodeId, source: NodeId): R
   const options = strategyOptions(parent.container.config);
   const context = {
     ...inputs,
-    drag: world.readCollapseDrag?.() ?? inputs.drag,
+    drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : inputs.drag,
     options,
   };
   const row = layoutRow(store.truth, parentId, context);
@@ -396,16 +430,30 @@ export function reparentChecks(
       ...(promoted ? { promoted } : {}),
     }),
   };
+  const drawnOrder = (node: Node): NodeId[] => {
+    const answers = childrenShowing(store.truth, node, {
+      strategies: world.strategies,
+      navigation: { drag: world.readCollapseDrag?.() },
+    });
+    return (node.container?.childOrder ?? []).filter(
+      (id) => DROPPABLE[answers.get(id) ?? 'hidden'],
+    );
+  };
   let originalRect: Rect | undefined;
+  let originalOrder: NodeId[] | undefined;
   return {
     ready: () => {
       if (!targetOpen(world, parent)) return false;
-      if (sourceParentId === parent) originalRect = keyboardCellRect(world, parent, source);
+      if (sourceParentId === parent) {
+        originalRect = keyboardCellRect(world, parent, source);
+        if (!originalRect && target) originalOrder = drawnOrder(target);
+      }
       return true;
     },
     admits: (plan, start) => {
       const checked = { ...measured, before: rowCountsBefore(store, source, start) };
-      const container = store.truth.getNode(parent)?.container;
+      const settledTarget = store.truth.getNode(parent);
+      const container = settledTarget?.container;
       if (!originalTarget || !moving || sourceParentId === undefined) return false;
       const focused = store.truth.focusedId;
       if (
@@ -413,10 +461,11 @@ export function reparentChecks(
         !world.orderControlFor(parent) &&
         !world.orderControlFor(sourceParentId) &&
         (focused === source || isWithin({ store }, focused, source)) &&
-        !isShownInAncestors(store.truth, focused, {
-          strategies: world.strategies,
-          navigation: { drag: world.readCollapseDrag?.() },
-        })
+        !keyboardMoveShown(
+          world,
+          focused,
+          store.truth.getParent(source)?.id === sourceParentId ? undefined : source,
+        )
       )
         return false;
       if (originalRect) {
@@ -427,6 +476,14 @@ export function reparentChecks(
           settled.y === originalRect.y &&
           settled.w === originalRect.w &&
           settled.h === originalRect.h
+        )
+          return false;
+      }
+      if (originalOrder && settledTarget) {
+        const settled = drawnOrder(settledTarget);
+        if (
+          originalOrder.length === settled.length &&
+          originalOrder.every((id, index) => id === settled[index])
         )
           return false;
       }

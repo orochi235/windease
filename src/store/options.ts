@@ -42,7 +42,11 @@ export const STACK_ARRIVAL = Symbol('stackArrival');
 /** Whether a reconciled declaration itself selects a tab, when its patch may carry the live
  *  selection along with the bag that holds it. */
 export const DECLARES_SELECTION = Symbol('declaresSelection');
-export type ConfigWriteOptions = MutateOptions & { [DECLARES_SELECTION]?: boolean };
+export const REPLACE_CONFIG = Symbol('replaceConfig');
+export type ConfigWriteOptions = MutateOptions & {
+  [DECLARES_SELECTION]?: boolean;
+  [REPLACE_CONFIG]?: boolean;
+};
 
 /** Apply a prevalidated dock's metadata before the move announces arrival. */
 export const APPLY_DOCK_METADATA = Symbol('applyDockMetadata');

@@ -2342,7 +2342,8 @@ keeps the other. A pane dragged to nothing stores a 0px `size`, which outranks
 its share, so it stays shut rather than taking the mean share.
 
 Like `size`, a share is relative to the parent: `store.split` clears it from the
-panes it moves into a new group, and the group inherits the slot's share.
+panes it wraps in a new group, and the group inherits the slot's share.
+A split that adds siblings beside a pane keeps its size and share.
 
 ### Letting one pane fill the row
 
@@ -2924,7 +2925,7 @@ its own keys or offer a menu command:
 const from = store.focusedId;
 if (from !== null) {
   const plan = resolveMove({ store, from, direction: 'right', geometry });
-  if (plan) applyMove(store, plan);
+  if (plan) applyMove(store, plan, { geometry });
 }
 ```
 

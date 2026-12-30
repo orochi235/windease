@@ -624,6 +624,63 @@ describe('strategy options written between declarative changes', () => {
     });
   });
 
+  it('replaces opaque container configs through declaration changes', () => {
+    class Options {
+      #width: number;
+
+      constructor(width: number) {
+        this.#width = width;
+      }
+
+      get width() {
+        return this.#width;
+      }
+    }
+    const store = new Store();
+    const first = new Options(100);
+    store.registerNode(
+      createNode({
+        kind: 'zone',
+        id: Z,
+        container: { strategyId: 'strip', config: first },
+      }),
+    );
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    const second = new Options(200);
+    const changed = vi.fn();
+    store.events.on('container.configChanged', changed);
+    reconcileContainerConfig(store, Z, first, first);
+    expect(changed).not.toHaveBeenCalled();
+    reconcileContainerConfig(store, Z, second, first);
+    expect(read()).toBe(second);
+    expect(read()).toHaveProperty('width', 200);
+    const plain = { width: 300 };
+    reconcileContainerConfig(store, Z, plain, second);
+    expect(read()).toEqual(plain);
+    reconcileContainerConfig(store, Z, first, plain);
+    expect(read()).toBe(first);
+  });
+
+  it('reconciles changed cyclic inner options and removes their old declarations', () => {
+    const store = build();
+    const declared = (density: number) => {
+      const inner: { density: number; inner?: unknown } = { density };
+      inner.inner = inner;
+      return { inner };
+    };
+    const first = declared(1);
+    reconcileContainerConfig(store, Z, first, {});
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    const original = read();
+    reconcileContainerConfig(store, Z, declared(1), first);
+    expect(read()).toBe(original);
+    const next = declared(2);
+    reconcileContainerConfig(store, Z, next, first);
+    expect(read()).toHaveProperty('inner.inner.density', 2);
+    reconcileContainerConfig(store, Z, {}, next);
+    expect(read()).toEqual({});
+  });
+
   it('reconciles rebuilt cyclic options by content', () => {
     const store = build();
     const declared = (width: number) => {
@@ -682,6 +739,61 @@ describe('strategy options written between declarative changes', () => {
     expect(config?.inner).toBe(replacement);
   });
 
+  it('applies new outer declarations and preserves unchanged inner declarations across shapes', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const tracks = { cols: [100, 100] };
+    const resized = { cols: [120, 80] };
+    const nested = { inner: { resizable: true, tracks } };
+    reconcileContainerConfig(store, Z, nested, {}, scope);
+    store.updateContainerConfig(Z, { inner: { resizable: false, tracks: resized } });
+    const flat = { resizable: true, tracks };
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    reconcileContainerConfig(store, Z, flat, nested, scope);
+    expect(read()).toEqual({ resizable: true, inner: { resizable: false, tracks: resized } });
+    const explicit = { resizable: true, ...nested };
+    reconcileContainerConfig(store, Z, explicit, flat, scope);
+    expect(read()).toEqual({ resizable: true, inner: { resizable: false, tracks: resized } });
+  });
+
+  it('keeps a resized track when a flat declaration becomes explicit under two wrappers', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(desktopStrategy(gridStrategy)));
+    const tracks = { cols: [100, 100] };
+    const resized = { cols: [120, 80] };
+    const grid = { resizable: true, tracks };
+    const initial = { inner: { inner: grid } };
+    reconcileContainerConfig(store, Z, initial, {}, scope);
+    store.updateContainerConfig(Z, { inner: { inner: { resizable: false, tracks: resized } } });
+    const flat = { resizable: true, tracks };
+    reconcileContainerConfig(store, Z, flat, initial, scope);
+    const retained = {
+      resizable: true,
+      inner: { resizable: true, inner: { resizable: false, tracks: resized } },
+    };
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    expect(read()).toEqual(retained);
+    const explicit = { resizable: true, inner: { resizable: true, inner: grid } };
+    reconcileContainerConfig(store, Z, explicit, flat, scope);
+    expect(read()).toEqual(retained);
+  });
+
+  it('keeps an edited inner option when its retained flat declaration becomes explicit', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const initial = { resizable: true, inner: { resizable: false } };
+    reconcileContainerConfig(store, Z, initial, {}, scope);
+    store.updateContainerConfig(Z, { resizable: false });
+    const flat = { resizable: true };
+    reconcileContainerConfig(store, Z, flat, initial, scope);
+    store.updateContainerConfig(Z, { inner: { resizable: false } });
+    reconcileContainerConfig(store, Z, { ...flat, inner: flat }, flat, scope);
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({
+      resizable: false,
+      inner: { resizable: false },
+    });
+  });
+
   it('keeps a changed flat declaration separate from the live outer value', () => {
     const store = build();
     const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
@@ -731,7 +843,7 @@ describe('strategy options written between declarative changes', () => {
       expect(settle({}, scroll, {})).toEqual(scroll);
     });
 
-    it('keeps a live value in a desktop nested in another', () => {
+    it('keeps the inner live value when a desktop declares a shared outer option', () => {
       const nested = reconciliationOptionsFor(desktopStrategy(desktopStrategy(gridStrategy)));
       for (const declared of [clip, {}]) {
         const store = build();
@@ -740,7 +852,7 @@ describe('strategy options written between declarative changes', () => {
         store.updateContainerConfig(Z, { inner: { ...scroll, inner } });
         reconcileContainerConfig(store, Z, { ...declared }, previous, nested);
         expect(store.truth.getNode(Z)?.container?.config).toEqual(
-          declared === clip ? { ...scroll, inner: { ...scroll, inner: clip } } : scroll,
+          declared === clip ? { ...clip, inner: { ...scroll, inner: clip } } : scroll,
         );
       }
     });

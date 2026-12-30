@@ -446,7 +446,7 @@ export function AffordanceHandle({
       } else if (!canBury) {
         const { atMin, atMax } = affordance.bounds ?? {};
         if (
-          atMin === atMax ||
+          (atMin && atMax && !bury?.pushAtFixedExtent) ||
           !((atMin && victim === bury.atMin) || (atMax && victim === bury.atMax))
         )
           return false;
@@ -559,7 +559,7 @@ export function AffordanceHandle({
       if (!bury || !b) return;
       const press = byPointer ? pointer.current : keyboardPress.current;
       if (press) press.buryAction ??= buryActionOf(affordance);
-      const travel = byPointer || tracksWorkspaceTravel ? affordance.buryTravel : undefined;
+      const travel = byPointer ? affordance.buryTravel : undefined;
       const trackWorkspace = byPointer && tracksWorkspaceTravel;
       const min = travel ? b.valueNow - travel.min : b.valueMin;
       const max = travel ? b.valueNow + travel.max : b.valueMax;
@@ -673,7 +673,7 @@ export function AffordanceHandle({
     const { atMin, atMax } = affordance.bounds ?? {};
     if (
       !isCurrentKeyboardArm(armedId) ||
-      atMin === atMax ||
+      (atMin && atMax && !bury?.pushAtFixedExtent) ||
       !((atMin && armedId === bury?.atMin) || (atMax && armedId === bury?.atMax))
     ) {
       gesture.cancel('resize endpoint changed');
@@ -1013,10 +1013,8 @@ export function AffordanceHandle({
     endGesture(false, 'blur');
   }, [endGesture, finishKeyMove, reportResize]);
 
-  // A container squeezed under the sum of its panes' floors leaves every pane
-  // at its floor, and the seam between them reports a range of one point.
-  // Reported disabled rather than as a slider promising travel it cannot make.
-  const rangeless = bounds !== undefined && bounds.valueMax <= bounds.valueMin;
+  const rangeless =
+    bounds !== undefined && bounds.valueMax <= bounds.valueMin && !bury?.pushAtFixedExtent;
 
   return (
     <>

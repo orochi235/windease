@@ -633,7 +633,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       registry?.refreshFlowGeometry();
       const acceptance = {
         strategies,
-        ...(navigationGeometry.activeDrag ? { activeDrag: navigationGeometry.activeDrag } : {}),
+        geometry: navigationGeometry,
         ...(registry
           ? {
               allowsSiblingReorder: (parentId: NodeId) =>
@@ -657,7 +657,6 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         from,
         direction: arrow,
         sourceHost,
-        geometry: navigationGeometry,
         ...acceptance,
       });
       if (!plan) return;

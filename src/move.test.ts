@@ -146,6 +146,19 @@ describe('controlled directional moves', () => {
   );
 });
 
+it('moves into a pane an unmeasured headless strip draws open', () => {
+  const { store, geometry: rects } = row('z', new Store({ collapsePolicy: collapse({ to: 0 }) }));
+  store.ensureContainer(id('b'), 'strip', {});
+  const geometry: GeometrySource = {
+    ...rects,
+    isCollapsed: (pane) => (pane === id('b') ? false : undefined),
+  };
+  const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+  expect(plan).toMatchObject({ kind: 'reorder', occupant: id('b') });
+  applyMove(store, plan, { geometry });
+  expect(order(store, 'z')).toEqual(['b', 'a', 'c']);
+});
+
 it.each(['geometry', 'explicit'])('uses the %s drag for navigation and admission', (source) => {
   const store = new Store({ collapsePolicy: collapse({ to: 0, dragTo: 80 }) });
   for (const zone of ['z1', 'z2'])
@@ -169,7 +182,7 @@ it.each(['geometry', 'explicit'])('uses the %s drag for navigation and admission
     ...(source === 'geometry' ? { activeDrag } : {}),
   };
   const acceptance = {
-    activeDrag,
+    ...(source === 'geometry' ? { geometry } : { activeDrag }),
     acceptPolicyFor: () =>
       (({ items }) =>
         items.find((item) => item.id === 'tray')?.collapse?.extent === 80) as AcceptPolicy,
@@ -1202,6 +1215,54 @@ describe('resolveMove — refusals', () => {
 });
 
 describe('resolveMove — pins', () => {
+  it.each(['left', 'right'] as const)(
+    'ignores a pinned fallback across a hidden slot to the %s',
+    (direction) => {
+      const { store, geometry } = row();
+      const from = id(direction === 'right' ? 'a' : 'c');
+      const target = id(direction === 'right' ? 'c' : 'a');
+      store.setPinned(target, direction === 'right' ? 2 : 0);
+      store.hideNode(id('b'));
+      expect(resolveMove({ store, from, direction, geometry })).toBeNull();
+    },
+  );
+
+  it('ignores an invisible pinned fallback slot in a filtered strip', () => {
+    const { store, geometry } = row();
+    const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy]]), {
+      includeChild: (node) => node.id !== id('b'),
+    });
+    host.setViewport({ w: 300, h: 100 });
+    store.setPinned(id('c'), 2);
+    expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
+    host.destroy();
+  });
+
+  it('passes a pinned pane when a hidden slot still allows a visible move', () => {
+    const { store, geometry } = row();
+    store.setPinned(id('b'), 1);
+    store.hideNode(id('c'));
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reorder', at: 2, target: id('b') });
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['c', 'b', 'a']);
+  });
+
+  it('keeps the order when a pinned fallback slot becomes hidden before commit', () => {
+    const { store } = row();
+    store.setPinned(id('c'), 2);
+    const geometry = geometryOf({
+      a: { x: 0, y: 0, z: 0, w: 100, h: 100 },
+      c: { x: 100, y: 0, z: 0, w: 100, h: 100 },
+      b: { x: 0, y: 120, z: 0, w: 100, h: 100 },
+    });
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reorder', at: 1, target: id('c') });
+    store.hideNode(id('b'));
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
   it('a pinned neighbor keeps its index when passed', () => {
     const { store, geometry } = row();
     store.setPinned(id('a'), 0);

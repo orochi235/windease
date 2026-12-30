@@ -584,7 +584,10 @@ export function firstRefused(
   id: NodeId,
   accepts: Accepts,
   projectionFor?: ShowingProjection | ((parent: Node) => ShowingProjection),
-  geometry?: ShowingQuery,
+  geometry?: ShowingQuery & {
+    settleUndrawn?: boolean;
+    appliesTo?: (id: NodeId) => boolean;
+  },
 ): { showing: Showing; at: NodeId } | null {
   const projection = typeof projectionFor === 'function' ? undefined : projectionFor;
   const promotion = projectedFocusPromotion(view, projection);
@@ -594,14 +597,17 @@ export function firstRefused(
     const promoted: Node = child.id === promotion?.survivor.id ? promotion.survivor : child;
     const parentId = promoted.membership?.parentId;
     const parent = parentId === undefined ? undefined : view.getNode(parentId);
+    const measured = geometry?.appliesTo?.(child.id) === false ? undefined : geometry;
     let showing: Showing;
     if (parentId === undefined) showing = rootShowing(view, child);
     else if (!parent) showing = 'hidden';
     else {
       const asked = typeof projectionFor === 'function' ? projectionFor(parent) : projection;
-      showing = childrenShowing(view, parent, asked).get(child.id) ?? 'hidden';
+      showing = measured?.settleUndrawn
+        ? treeShowing(measured, parent)(child.id)
+        : (childrenShowing(view, parent, asked).get(child.id) ?? 'hidden');
     }
-    if (geometry) showing = withGeometry(geometry, child.id, showing);
+    if (measured) showing = withGeometry(measured, child.id, showing);
     if (!accepts[showing]) return { showing, at: child.id };
     child = parent;
   }

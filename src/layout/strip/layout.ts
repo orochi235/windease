@@ -156,6 +156,9 @@ export function layoutStrip(
     if (!neighbor || !buryFor(cfg, item, next)) return withLazyBounds(seam, () => reach().bounds);
     const { bounds, floorBefore, floorAfter } = reach();
     const bury = buryFor(cfg, floorBefore ? item : undefined, floorAfter ? next : undefined);
+    if (bury?.action === 'hide' && bounds.atMin && bounds.atMax && floorBefore !== floorAfter) {
+      bury.pushAtFixedExtent = true;
+    }
     return { ...seam, bounds, ...(bury ? { bury } : {}) };
   };
 

@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { createDragLog, dragResized, undoDrag } from './drag-log.js';
 import { HistoryController } from './history.js';
-import { captureSeam, commitBury, commitReveal, restorableSeam } from './layout/seam-bury.js';
+import {
+  captureSeam,
+  commitBury,
+  commitReveal,
+  restorableSeam,
+  trackBury,
+} from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot/index.js';
@@ -183,10 +189,16 @@ describe('workspace seam visibility', () => {
     expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(190);
   });
 
-  it.each([undefined, 100])(
-    'reports the shared edge for a narrow after root saved at %s',
-    (saved) => {
-      const store = build(saved === undefined ? {} : { dock: { size: { w: saved } } });
+  it.each([undefined, 150])(
+    'reports the full travel of a narrow after root with a ceiling of %s',
+    (ceiling) => {
+      const store = build({
+        main: { minSize: { w: 300, h: 0 } },
+        dock: {
+          size: { w: 100 },
+          ...(ceiling === undefined ? {} : { maxSize: { w: ceiling, h: 0 } }),
+        },
+      });
       const workspace = input(store, {
         seams: [
           { before: MAIN, after: DOCK, axis: 'x', sizes: 'after' },
@@ -198,13 +210,106 @@ describe('workspace seam visibility', () => {
           [SIDE, rect(300, 50, 200, 50)],
         ]),
       });
-      const handles = arrangeWorkspace(workspace).affordances;
-      expect(handles.map(({ bounds }) => bounds?.valueNow)).toEqual([300, 300]);
-      expect(handles[0]?.bounds?.valueMax).toBe(300);
-      dispatchWorkspaceSeam(workspace, drag(handles[0]!.id, -10));
+      const handle = () => arrangeWorkspace(workspace).affordances[0]!;
+      expect(handle().bounds).toMatchObject({
+        valueMin: ceiling === undefined ? 300 : 350,
+        valueNow: 400,
+        valueMax: 500,
+      });
+      dispatchWorkspaceSeam(workspace, drag(handle().id, -10));
       expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(110);
+      expect(handle().bounds?.valueNow).toBe(390);
     },
   );
+
+  it.each([
+    ['x', 'before'],
+    ['x', 'after'],
+    ['y', 'before'],
+    ['y', 'after'],
+  ] as const)('anchors a stacked %s seam to the %s root as it grows', (axis, sizes) => {
+    const store = build();
+    const box = (along: number, cross: number, size: number, depth: number) =>
+      axis === 'x' ? rect(along, cross, size, depth) : rect(cross, along, depth, size);
+    const seam = (id: NodeId): WorkspaceSeam =>
+      sizes === 'before'
+        ? { before: id, after: MAIN, axis, sizes }
+        : { before: MAIN, after: id, axis, sizes };
+    const origin = sizes === 'before' ? 0 : 308;
+    const rects = new Map([
+      [MAIN, box(sizes === 'before' ? 208 : 0, 0, 300, 100)],
+      [SIDE, box(origin, 50, 200, 50)],
+      [DOCK, box(sizes === 'before' ? 0 : 408, 0, 100, 50)],
+    ]);
+    const workspace = input(store, { seams: [seam(DOCK), seam(SIDE)], rects, clips: rects });
+    const position = () => arrangeWorkspace(workspace).affordances[0]?.rect[axis];
+    const start = position()!;
+    expect(start + 2).toBe(sizes === 'before' ? 104 : 404);
+    rects.set(DOCK, box(sizes === 'before' ? 0 : 388, 0, 120, 50));
+    expect(position()).toBe(start + (sizes === 'before' ? 20 : -20));
+  });
+
+  it.each([false, true])(
+    'holds sizes across a spanning sidebar only when it is saved (%s)',
+    (saved) => {
+      const lower = asNodeId('lower');
+      const lowerSide = asNodeId('lower-side');
+      const store = build({
+        side: { size: { w: 100 } },
+        ...(saved ? { dock: { size: { w: 100 } } } : {}),
+      });
+      store.registerNode(createNode({ id: lower, hints: { minSize: { w: 200, h: 0 } } }));
+      store.registerNode(createNode({ id: lowerSide, hints: { size: { w: 200 } } }));
+      store.showNode(lower);
+      store.showNode(lowerSide);
+      const workspace = input(store, {
+        roots: [SIDE, MAIN, DOCK, lower, lowerSide],
+        seams: [
+          { before: DOCK, after: MAIN, axis: 'x' },
+          { before: DOCK, after: lower, axis: 'x' },
+          { before: MAIN, after: SIDE, axis: 'x', sizes: 'after' },
+          { before: lower, after: lowerSide, axis: 'x', sizes: 'after' },
+        ],
+        rects: new Map([
+          [DOCK, rect(0, 0, 100, 200)],
+          [MAIN, rect(100, 0, 200, 100)],
+          [SIDE, rect(300, 0, 100, 100)],
+          [lower, rect(100, 100, 200, 100)],
+          [lowerSide, rect(300, 100, 100, 100)],
+        ]),
+      });
+      const handle = arrangeWorkspace(workspace).affordances.find(
+        ({ childId }) => childId === SIDE,
+      )!;
+      const drawn = arrangeWorkspace(workspace).roots.get(lowerSide)?.size?.w;
+      const log = createDragLog();
+      dispatchWorkspaceSeam(workspace, drag(handle.id, 10), undefined, undefined, undefined, log);
+      const width = () => store.truth.getNode(lowerSide)?.hints?.size?.w;
+      expect(width()).toBe(saved ? drawn : 200);
+      expect(undoDrag(store, undefined, log)).toBe(true);
+      expect(width()).toBe(200);
+    },
+  );
+
+  it('names every measured flexible pane served by a shared sidebar', () => {
+    const store = build();
+    const workspace = input(store, {
+      seams: [SIDE_SEAM, { before: SIDE, after: DOCK, axis: 'x' }],
+      rects: new Map([
+        [SIDE, rect(0, 0, 100, 200)],
+        [MAIN, rect(100, 0, 300, 100)],
+        [DOCK, rect(100, 100, 300, 100)],
+      ]),
+    });
+    const handles = arrangeWorkspace(workspace).affordances;
+    for (const handle of handles)
+      expect(new Set(handle.affects)).toEqual(new Set([SIDE, MAIN, DOCK]));
+    const accepted = vi.fn(() => true);
+    dispatchWorkspaceSeam(workspace, drag(handles[0]!.id, 30), undefined, accepted);
+    expect(accepted).toHaveBeenCalledWith(expect.objectContaining({ affects: [SIDE, MAIN, DOCK] }));
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(130);
+  });
+
   it('keeps a CSS-sized stacked root in the budget across measurements and drags', () => {
     const fixed = asNodeId('fixed');
     const member = (id: NodeId, measured: number) => ({
@@ -1821,6 +1926,40 @@ describe('arrangeWorkspace — hiding a root', () => {
     const store = build();
     store.hideNode(SIDE);
     expect(arrangeWorkspace(input(store)).affordances).toEqual([]);
+  });
+
+  it.each(['before', 'after'] as const)('arms a hide at a fixed %s workspace extent', (sizes) => {
+    const store = build({
+      side: { minSize: { w: 200, h: 0 }, maxSize: { w: 200, h: 0 } },
+      main: { minSize: { w: 100, h: 0 } },
+    });
+    const after = sizes === 'after';
+    const rects = new Map([
+      [SIDE, rect(after ? 600 : 0, 0, 200, 100)],
+      [MAIN, rect(after ? 0 : 200, 0, 600, 100)],
+    ]);
+    const seam = after ? { ...HIDE, before: MAIN, after: SIDE, sizes } : HIDE;
+    const workspace = input(store, { rects, seams: [seam] });
+    const handle = () => arrangeWorkspace(workspace).affordances[0]!;
+    expect(handle().bounds).toMatchObject({ atMin: true, atMax: true });
+    const delta = after ? 30 : -30;
+    expect(
+      trackBury({
+        bury: handle().bury!,
+        ...handle().bounds!,
+        delta,
+        overshoot: 0,
+        canDestroy: () => true,
+      }),
+    ).toMatchObject({ armed: true, candidateId: SIDE });
+    expect(canCommitWorkspaceBury(workspace, handle().id, SIDE)).toBe(true);
+
+    rects.set(MAIN, rect(after ? 0 : 200, 0, 100, 100));
+    if (after) rects.set(SIDE, rect(100, 0, 200, 100));
+    expect(handle().bury).toBeUndefined();
+    store.setLock(MAIN, { hide: true });
+    expect(handle().bury).toBeUndefined();
+    expect(canCommitWorkspaceBury(workspace, handle().id, SIDE)).toBe(false);
   });
 
   it('a committed hide puts back the size the gesture found', () => {

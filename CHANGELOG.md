@@ -8,6 +8,26 @@ section below.
 
 ## Unreleased
 
+- Skip impossible stacked-column branches when fitting workspace ceiling sizes.
+
+- Allow pushing a fixed-size pane past its floor to hide it when its neighbor has room.
+
+- Report every flexible pane served by a shared workspace sidebar in its resize affordances.
+
+- Use current headless geometry and active drag when resolving and applying keyboard moves.
+
+- Keep keyboard moves inert when a pinned slot would leave the drawn pane order unchanged.
+
+- Keep a workspace resize from overwriting saved sizes across a fixed CSS sidebar.
+
+- Reconcile cyclic inner options without overflowing the stack.
+
+- Make stacked workspace separators follow the pointer and report their full resize range.
+
+- Preserve live inner strategy options and apply new wrapper options when declarations change shape.
+
+- Preserve class instances when updating or reconciling strategy configuration.
+
 - Refresh pending publication deadlines when container layout inputs change.
 
 - Place torn tabs using the destination coordinates rechecked at release.

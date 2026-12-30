@@ -15,7 +15,7 @@ import {
 } from './same-config.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
-import { type ConfigWriteOptions, DECLARES_SELECTION } from './store/options.js';
+import { type ConfigWriteOptions, DECLARES_SELECTION, REPLACE_CONFIG } from './store/options.js';
 import { trace } from './trace.js';
 
 /** A child as a binding observed it: its id, plus an optional sort key. */
@@ -173,8 +173,10 @@ export function reconcileContainerConfig(
   }
   const node = store.truth.getNode(id);
   const current = node?.container?.config;
-  const update =
-    isRecord(next) && !isRecord(current)
+  const opaque = [next, prev, current].some((value) => isRecord(value) && !isPlainRecord(value));
+  const update = opaque
+    ? next
+    : isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
       : reconcileOptions(
           next,
@@ -184,6 +186,7 @@ export function reconcileContainerConfig(
           compare,
         );
   const opts: ConfigWriteOptions = {
+    [REPLACE_CONFIG]: opaque,
     [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
   };
   store.updateContainerConfig(id, update, opts);
@@ -204,13 +207,15 @@ const isOptionGroup = (key: string) => key === 'tracks' || key === 'inner';
 function unownedOptions(
   live: Record<string, unknown>,
   declared: Record<string, unknown>,
+  path: readonly OptionBag[] = [],
 ): Record<string, unknown> {
+  if (path.includes(declared)) return {};
   return Object.fromEntries(
     Object.entries(live).flatMap(([key, value]) => {
       if (!Object.hasOwn(declared, key)) return [[key, value]];
       const before = declared[key];
       if (!isOptionGroup(key) || !isPlainRecord(value) || !isPlainRecord(before)) return [];
-      const remaining = unownedOptions(value, before);
+      const remaining = unownedOptions(value, before, [...path, declared]);
       return Object.keys(remaining).length > 0 ? [[key, remaining]] : [];
     }),
   );
@@ -297,23 +302,33 @@ const cleared = (bag: OptionBag): OptionBag =>
 function reachedOptions(
   declared: OptionBag,
   live: OptionBag,
-  dormant: OptionBag,
-  byValue: boolean,
-  shared?: ReadonlySet<string>,
+  scope: ReconcileInnerOptions | undefined,
+  path: readonly OptionBag[] = [],
 ): OptionBag {
+  if (path.includes(declared)) return declared;
+  const nextPath = [...path, declared];
+  if (scope?.mode === 'flat' && !isRecord(declared.inner) && isPlainRecord(live.inner)) {
+    // A forwarded declaration can have reached the strategy inside another
+    // wrapper even when that wrapper holds nothing under its own flat key.
+    const from = readScope(declared, scope);
+    const at = readScope(live, scope);
+    return {
+      ...reachedOptions(from.outer, at.outer, undefined, nextPath),
+      inner: reachedOptions(from.inner, at.inner, scope.inner, nextPath),
+    };
+  }
   return Object.fromEntries(
     Object.entries(declared).flatMap(([key, value]) => {
       if (!Object.hasOwn(live, key)) return [];
       const at = live[key];
-      const flat = dormant[key];
-      const needsMatch = byValue && (shared?.has(key) === true || Object.hasOwn(dormant, key));
-      if (isOptionGroup(key) && isRecord(value) && isRecord(at)) {
-        // A shared bag can be live in both scopes. Match its values even
-        // when the outer bag has no corresponding subkey.
-        const shadow = shared?.has(key) ? value : isRecord(flat) ? flat : {};
-        return [[key, reachedOptions(value, at, shadow, needsMatch)]];
-      }
-      return !needsMatch || sameConfig(value, at) ? [[key, value]] : [];
+      return [
+        [
+          key,
+          isOptionGroup(key) && isPlainRecord(value) && isPlainRecord(at)
+            ? reachedOptions(value, at, key === 'inner' ? scope?.inner : undefined, nextPath)
+            : value,
+        ],
+      ];
     }),
   );
 }
@@ -363,13 +378,12 @@ function scopedConfigPatch(
   }
 
   const isShared = (key: string) => scope.shared?.has(key) === true;
-  // The last declaration is a baseline only for the bag it was written in.
-  // When a flat declaration moves into a nested bag, flat keys still present
-  // in the live outer bag may be dormant. Shared keys can live in both bags.
+  // A flat declaration also owns the options it forwards to the inner strategy.
+  // In a live nested bag, use that baseline for the options that reached it.
   let baseline =
     prev.nested === live.nested || (prev.nested && next.nested)
       ? prev.inner
-      : reachedOptions(prev.inner, live.inner, live.forwarded, next.nested, scope.shared);
+      : reachedOptions(prev.inner, live.inner, scope.inner);
   // A setting both scopes read stays declared for the inner one while the outer keeps it.
   if (next.nested && !prev.nested)
     baseline = omitOptions(
@@ -387,7 +401,10 @@ function scopedConfigPatch(
   const outerPatch = configPatch(next.outer, prev.outer, current, compare);
   // Shared values that belong to the outer scope take precedence when flattening.
   const outerOwns = (key: string) =>
-    isShared(key) && (Object.hasOwn(live.outer, key) || Object.hasOwn(prev.outer, key));
+    isShared(key) &&
+    (Object.hasOwn(next.outer, key) ||
+      Object.hasOwn(live.outer, key) ||
+      Object.hasOwn(prev.outer, key));
   // Keep separate bags if one flat key cannot represent both live values, or
   // if flattening would move a deeper inner bag to the wrong wrapper.
   const keepsNested =
@@ -446,6 +463,7 @@ function configPatch(
   prev: Record<string, unknown> | undefined,
   current: unknown,
   compare: CompareOptions,
+  path: readonly OptionBag[] = [],
 ): Record<string, unknown> {
   const before = prev ?? {};
   const declared = next ?? {};
@@ -463,7 +481,18 @@ function configPatch(
     ) {
       // These bags can carry independently written strategy options.
       const baseline = before[key];
-      const changes = configPatch(value, isPlainRecord(baseline) ? baseline : {}, live, compare);
+      const edge = value ?? (isPlainRecord(baseline) ? baseline : live);
+      if (edge === undefined || path.includes(edge)) {
+        patch[key] = value;
+        continue;
+      }
+      const changes = configPatch(
+        value,
+        isPlainRecord(baseline) ? baseline : undefined,
+        live,
+        compare,
+        [...path, edge],
+      );
       const merged = mergeConfigRecord(live ?? {}, changes);
       patch[key] = value === undefined && Object.keys(merged).length === 0 ? undefined : merged;
     } else {
