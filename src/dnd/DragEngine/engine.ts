@@ -382,6 +382,7 @@ export class DragEngine {
         return (
           offered !== undefined &&
           offered === this.dropTargets.get(c.targetId) &&
+          this.store.truth.getNode(sourceId)?.lifecycle === node?.lifecycle &&
           this.checkAccept(c) &&
           offered === this.dropTargets.get(c.targetId)
         );

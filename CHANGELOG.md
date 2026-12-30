@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse hover on a replacement pane registered under the dragged ID.
+
 - Refuse cross-parent drops when the store-backed order owner declines the transfer.
 
 - Refuse a tear when geometry readers close its destination during planning.
