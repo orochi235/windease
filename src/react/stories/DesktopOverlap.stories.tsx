@@ -12,7 +12,7 @@ import {
   StrategyRegistryProvider,
   useDropTarget,
 } from '../index.js';
-import { raiseOnMoveKey, uncoveredDesktopStrategy } from './uncovered-desktop.js';
+import { uncoveredDesktopStrategy } from './uncovered-desktop.js';
 import './desktop.css';
 import './windease.css';
 
@@ -110,7 +110,7 @@ export const DropOnTop: Story = () => {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
-          <div onKeyDownCapture={raiseOnMoveKey(store)}>
+          <div>
             <Container parentId={ZONE} chrome={CHROME} viewport={{ w: 440, h: 400 }} affordances />
           </div>
         </DragProvider>

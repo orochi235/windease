@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor desktop raise-on-interaction when moving or resizing a window by keyboard.
+
 - Measure zoom and overflow styles without delayed zero-duration transitions masking their values.
 
 - Recalculate a zoomed container’s footprint when a sibling changes its margins or positioning.

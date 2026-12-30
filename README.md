@@ -1932,7 +1932,7 @@ rank. The Depth control changes rank too. Both preserve cascade positions and
 emit `node.placementChanged`.
 
 `raise` in the container's config does it for you: `'focus'` raises a window
-when it takes focus, and `'click'` also raises on a click that moves no focus.
+when it takes focus. With `'click'`, a pointer press or a keyboard move or resize also raises the window.
 Each raise is a store mutation, in one transaction with the focus change that
 caused it, so one undo step. A pinned window keeps its slot, and the
 container's `lock.arrange` stops every raise in it. A window's own `lock.move`

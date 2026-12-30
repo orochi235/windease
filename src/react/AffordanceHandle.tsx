@@ -902,6 +902,8 @@ export function AffordanceHandle({
         // perpendicular arrows do on a seam.
         if ((dx === 0 || !travel.x) && (dy === 0 || !travel.y)) return;
         e.preventDefault();
+        raiseOnPress(store, affordance, parentId);
+        if (!isLive()) return;
         stepKeys.current.add(keyOf(e));
         finishKeyMove();
         const log = movedId === undefined ? undefined : createDragLog();
@@ -953,6 +955,8 @@ export function AffordanceHandle({
         if (Number.isFinite(end)) delta = end - bounds.valueNow;
       } else return;
       e.preventDefault();
+      raiseOnPress(store, affordance, parentId);
+      if (!isLive()) return;
       stepKeys.current.add(keyOf(e));
       const event: EndpointResize = {
         affordanceId: affordance.id,
@@ -966,7 +970,8 @@ export function AffordanceHandle({
       bounds,
       travel,
       finishKeyMove,
-      affordance.id,
+      affordance,
+      store,
       atX,
       atY,
       movedId,
