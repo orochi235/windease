@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Track Enter and Space independently when both keys are held on a control.
+
 - Ignore held activation keys when focus moves to a reveal button.
 
 - Land a tab on the shown page when stacking it onto a tab in the same paged container.

@@ -674,7 +674,7 @@ export function AffordanceLayer({
 
 /** One press of Enter or Space. The browser clicks for it, and again for each repeat of a held Enter. */
 interface KeyPress {
-  key: string;
+  released?: boolean;
   /** Whether it has clicked, never began here, or its control has changed. It clicks
    *  no more until its keyup. */
   spent: boolean;
@@ -692,24 +692,27 @@ interface ClickAffordanceProps {
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
 function ClickAffordance({ affordance, binding, dispatch, tabStop, label }: ClickAffordanceProps) {
   const pressed = useRef(false);
-  // Null while no key is held, which is how assistive technology clicks.
-  const keyed = useRef<KeyPress | null>(null);
+  const keyed = useRef<Partial<Record<'Enter' | ' ', KeyPress>>>({});
   const rendered = useRef(binding);
   useLayoutEffect(() => {
     const before = rendered.current;
     rendered.current = binding;
     if (sameBinding(before, binding)) return;
     pressed.current = false;
-    if (keyed.current) keyed.current.spent = true;
+    const { Enter, ' ': space } = keyed.current;
+    if (Enter) Enter.spent = true;
+    if (space) space.spent = true;
   }, [binding]);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
     const pointed = pressed.current;
     pressed.current = false;
     if (event.detail > 0) {
       if (!pointed) return;
-    } else if (keyed.current) {
-      if (keyed.current.spent) return;
-      keyed.current.spent = true;
+    } else {
+      const { Enter, ' ': space } = keyed.current;
+      const keyPress = space?.released ? space : (Enter ?? space);
+      if (keyPress?.spent) return;
+      if (keyPress) keyPress.spent = true;
     }
     dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
   };
@@ -745,21 +748,24 @@ function ClickAffordance({ affordance, binding, dispatch, tabStop, label }: Clic
         const { key, repeat } = event;
         if (key !== 'Enter' && key !== ' ') return;
         // A repeat with no press here is of a key that went down on another control.
-        if (repeat) keyed.current ??= { key, spent: true };
-        else keyed.current = { key, spent: false };
+        if (repeat) keyed.current[key] ??= { spent: true };
+        else keyed.current[key] = { spent: false };
       }}
       onKeyUp={(event) => {
-        const press = keyed.current;
-        if (press?.key !== event.key) return;
-        // A browser clicks for Space just after this event, still under the held press.
-        if (event.key === 'Enter') keyed.current = null;
-        else
+        if (event.key === 'Enter') {
+          delete keyed.current.Enter;
+        } else if (event.key === ' ') {
+          // The browser clicks for Space just after keyup.
+          const press = keyed.current[' '];
+          if (!press) return;
+          press.released = true;
           setTimeout(() => {
-            if (keyed.current === press) keyed.current = null;
+            if (keyed.current[' '] === press) delete keyed.current[' '];
           });
+        }
       }}
       onBlur={() => {
-        keyed.current = null;
+        keyed.current = {};
       }}
       onClick={press}
       draggable={false}
