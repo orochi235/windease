@@ -1,4 +1,5 @@
 import { type EventEmission, TypedEmitter } from '../events.js';
+import { machineIdentity } from '../fsm.js';
 import type { LockSet } from '../lock.js';
 import type { Node, NodeId, NodeKind } from '../node.js';
 import type {
@@ -158,7 +159,20 @@ type Reordered = StoreEvents['node.reordered'];
 
 // What internal listeners need to know of how things were before, kept off the
 // public payload. Keyed by the event, so it lasts as long as the event does.
+export function peerIdentities(
+  nodes: ReadonlyMap<NodeId, Node>,
+  order: readonly NodeId[],
+): ReadonlyMap<NodeId, object> {
+  const identities = new Map<NodeId, object>();
+  for (const id of order) {
+    const node = nodes.get(id);
+    if (node) identities.set(id, machineIdentity(node.lifecycle));
+  }
+  return identities;
+}
+
 interface ReorderContext {
+  peers?: ReadonlyMap<NodeId, object> | undefined;
   previousOrder: readonly NodeId[];
   focusedBefore: Node | null;
   raised?: boolean;
@@ -181,6 +195,10 @@ export function emitReordered(
 
 export function previousOrderOfReorder(event: Reordered): readonly NodeId[] | undefined {
   return reorderContext.get(event)?.previousOrder;
+}
+
+export function previousPeersOfReorder(event: Reordered): ReadonlyMap<NodeId, object> | undefined {
+  return reorderContext.get(event)?.peers;
 }
 
 export function previousPlacementsOfReorder(
@@ -236,6 +254,8 @@ export function placementBefore(
 type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
+  peers?: ReadonlyMap<NodeId, object> | undefined;
+  parent: Node;
   order: readonly NodeId[];
   containedFocus: boolean;
   placements: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;

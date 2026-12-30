@@ -566,6 +566,7 @@ export function firstRefused(
   id: NodeId,
   accepts: Accepts,
   projectionFor?: ShowingProjection | ((parent: Node) => ShowingProjection),
+  geometry?: ShowingQuery,
 ): { showing: Showing; at: NodeId } | null {
   const projection = typeof projectionFor === 'function' ? undefined : projectionFor;
   const promotion = projectedFocusPromotion(view, projection);
@@ -582,6 +583,7 @@ export function firstRefused(
       const asked = typeof projectionFor === 'function' ? projectionFor(parent) : projection;
       showing = childrenShowing(view, parent, asked).get(child.id) ?? 'hidden';
     }
+    if (geometry) showing = withGeometry(geometry, child.id, showing);
     if (!accepts[showing]) return { showing, at: child.id };
     child = parent;
   }
@@ -651,7 +653,13 @@ export function withGeometry(
   { view, geometry, drag, strategies }: ShowingQuery,
   id: NodeId,
   tree: Showing,
+  mountedWrapper = false,
 ): Showing {
+  if (mountedWrapper) {
+    // A preview may omit its own mounted box. A current explicit collapse still applies.
+    if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
+    return measuredCollapsed(geometry, id) === true ? 'collapsed' : 'open';
+  }
   if (tree !== 'open' && tree !== 'unknown') return tree;
   if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
   if (measuredUnplaced(geometry, id)) return 'unplaced';

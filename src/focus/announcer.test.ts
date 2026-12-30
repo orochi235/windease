@@ -1822,3 +1822,118 @@ it('counts a branch opened by showing a resident child during a move', async () 
   await Promise.resolve();
   expect(adapter.spoken).toEqual(['Editor moved to Target, position 2 of 2']);
 });
+
+it('leaves an undersized newly admitted pane out of a headless reorder', () => {
+  const store = row('z', ['editor', 'notes', 'preview']);
+  store.updateContainerConfig(id('z'), { maxItems: 2 });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => ({ ...BOX, w: node === id('preview') ? 0 : 100 }),
+  });
+  store.reorderInParent(id('preview'), 0);
+  expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
+});
+
+it('keeps a round trip silent after a capacity change preceding its transaction', async () => {
+  const store = row('source', ['editor', 'logs']);
+  row('target', [], store);
+  store.updateContainerConfig(id('source'), { maxItems: 1 });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.updateContainerConfig(id('source'), { maxItems: 2 });
+  store.transact(() => {
+    store.moveNode(id('editor'), id('target'));
+    store.moveNode(id('editor'), id('source'), 0);
+  });
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([]);
+});
+
+it.each([false, true])('ignores an arrival when comparing a reorder (measured: %s)', (measured) => {
+  const store = row('z', ['a', 'editor', 'b']);
+  row('other', ['x'], store);
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, measured ? { rectOf: () => BOX } : undefined);
+  store.transact(() => {
+    store.setChildOrder(id('z'), [id('b'), id('editor'), id('a')]);
+    store.moveNode(id('x'), id('z'));
+  });
+  expect(adapter.spoken).toEqual([]);
+});
+
+it.each([false, true])(
+  'ignores a same-ID replacement when comparing a reorder (measured: %s)',
+  (measured) => {
+    const store = row('z', ['logs', 'editor', 'notes']);
+    store.updateContainerConfig(id('z'), { maxItems: 2 });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, measured ? { rectOf: () => BOX } : undefined);
+    store.transact(() => {
+      store.reorderInParent(id('editor'), 0);
+      store.unregisterNode(id('logs'));
+      store.registerNode(createNode({ id: id('logs'), parentId: id('z'), focus: true }));
+      store.showNode(id('logs'));
+    });
+    expect(adapter.spoken).toEqual([]);
+  },
+);
+
+it('keeps explicit exclusions when another headless host cannot answer', async () => {
+  const store = row('source', ['editor']);
+  row('target', ['a', 'notes'], store);
+  store.setStrategy(id('target'), 'custom');
+  const unknown = new ContainerHost(
+    store,
+    id('target'),
+    new Map([
+      [
+        'custom',
+        {
+          ...stripStrategy,
+          arranges: undefined,
+          shownChildren: undefined,
+        } as never,
+      ],
+    ]),
+    { includeChild: (node) => node.id === id('a') },
+  );
+  const stack = new ContainerHost(
+    store,
+    id('target'),
+    new Map([['custom', stackStrategy as never]]),
+    {
+      includeChild: (node) => node.id !== id('a'),
+    },
+  );
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.moveNode(id('editor'), id('target'), 1);
+  store.setActiveChild(id('target'), id('editor'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([expect.stringContaining('position 2 of 2')]);
+  stack.destroy();
+  unknown.destroy();
+});
+
+it('keeps a move silent when geometry withholds an unresolved destination', async () => {
+  const store = row('source', ['editor']);
+  row('target', ['dock'], store);
+  store.setStrategy(id('target'), 'custom');
+  store.ensureContainer(id('dock'), 'strip', { fill: true });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: (node) => (node === id('dock') ? null : BOX),
+    isPlaced: (node) => node !== id('dock'),
+    isCurrent: (node) => node !== id('dock'),
+  });
+  store.moveNode(id('editor'), id('dock'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([]);
+});

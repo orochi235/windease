@@ -300,3 +300,37 @@ it.each([false, true])(
     for (const host of hosts) host.destroy();
   },
 );
+
+it('only counts filtered tabs through hosts that draw a stack', () => {
+  const { store, host: strip } = hosted(stripStrategy, {}, { preview: {}, tab: {} });
+  const stack = new ContainerHost(store, ROOT, new Map([['mine', stackStrategy as never]]), {
+    includeChild: (node) => node.id !== id('preview'),
+  });
+  const parent = store.truth.getNode(ROOT)!;
+  const preview = store.truth.getNode(id('preview'))!;
+  expect(arrangementOf(store.truth, parent)?.includes(preview)).toBe(false);
+  expect(arrangementOf(store.truth, parent)?.includesTab(preview)).toBe(false);
+  expect(arrangementOf(store.truth, parent, {}, gridStrategy)?.includes(preview)).toBe(true);
+  stack.destroy();
+  strip.destroy();
+});
+
+it('raises minimized windows using the desktop layer that draws them', () => {
+  const { store, host } = hosted(
+    desktopStrategy(desktopStrategy()),
+    { minimize: 'icon', inner: { raise: 'focus' } },
+    {
+      first: { minimized: true, x: 10, y: 10, size: { w: 100, h: 100 } },
+      second: { minimized: true, x: 10, y: 10, size: { w: 100, h: 100 } },
+    },
+  );
+  const parent = store.truth.getNode(ROOT)!;
+  const first = store.truth.getNode(id('first'))!;
+  expect(raiseModeFor(store.truth, parent, undefined, first)).toBe('focus');
+  store.showNode(ROOT);
+  const depth = (pane: string) => host.layout().placements.get(id(pane))!.z;
+  expect(depth('first')).toBeLessThan(depth('second'));
+  store.focusNode(id('first'));
+  expect(depth('first')).toBeGreaterThan(depth('second'));
+  host.destroy();
+});

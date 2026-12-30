@@ -903,3 +903,19 @@ it('keeps the headless natural size when a detached host measures a pane', () =>
   expect(notedNaturalSizes(store, id('z'))?.get(id('search'))).toEqual({ w: 40, h: 40 });
   detached.destroy();
 });
+
+it.each([false, true, undefined])(
+  'checks mounted preview collapse against geometry currency (%s)',
+  (currency) => {
+    const store = row(['a', 'b']);
+    store.updateContainerConfig(id('z'), { fill: true });
+    const geometry: GeometrySource = {
+      rectOf: () => null,
+      isCollapsed: (node) => node === id('b'),
+      isCurrent: () => currency,
+    };
+    expect(hasReachableRect(store, geometry, id('b'), undefined, 'mounted-wrapper')).toBe(
+      currency === false,
+    );
+  },
+);

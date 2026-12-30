@@ -2283,3 +2283,58 @@ it('finds the view a pane is drawn in when two views of one parent share a scrol
   rerender(ui(false));
   expect(widthAround(200)).toBe(200);
 });
+
+it.each([false, true])(
+  'falls back from an out-of-modal strategy target (shift: %s)',
+  async (shiftKey) => {
+    const store = makeStore();
+    const c = asNodeId('c');
+    store.registerNode(createNode({ id: c, parentId: asNodeId('z'), focus: true }));
+    store.showNode(c);
+    const strategy = { ...stripStrategy, navigate: () => 'b' };
+    function Publish() {
+      const registry = useGeometryRegistry()!;
+      useLayoutEffect(() => {
+        for (const [index, id] of ['a', 'b', 'c'].entries()) {
+          registry.rects.set(
+            asNodeId(id),
+            toPage(onScreen({ x: 100 * index, y: 0, w: 100, h: 100, z: 0 }), null),
+          );
+        }
+        registry.commit();
+      }, [registry]);
+      return null;
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: strategy as never }}>
+          <GeometryProvider>
+            <Publish />
+            <FocusProvider>
+              <dialog open>
+                <button type="button" data-node="a">
+                  A
+                </button>
+                <div data-node="c" tabIndex={-1} />
+              </dialog>
+              <div data-node="b" tabIndex={-1} />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const modal = container.querySelector('dialog')!;
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
+      return selector === ':modal' || selector === 'dialog:modal'
+        ? this === modal
+        : matches.call(this, selector);
+    });
+    const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    await act(async () => a.focus());
+    fireEvent.keyDown(a, { key: 'ArrowRight', shiftKey });
+    if (shiftKey)
+      expect(store.truth.getNode(asNodeId('z'))?.container?.childOrder).toEqual(['b', 'c', 'a']);
+    else expect(store.truth.focusedId).toBe(c);
+  },
+);

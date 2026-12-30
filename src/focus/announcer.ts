@@ -1,6 +1,6 @@
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
-import { ENTERABLE, withGeometry } from '../showing.js';
+import { ENTERABLE, firstRefused } from '../showing.js';
 import { watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
   departedNameOf,
@@ -8,6 +8,7 @@ import {
   moveOriginOf,
   placementBefore,
   previousOrderOfReorder,
+  previousPeersOfReorder,
   previousPlacementsOfReorder,
   reorderWasRaise,
 } from '../store/events.js';
@@ -24,7 +25,7 @@ import {
   undrawnGeometry,
 } from './revealed.js';
 import { retiredLayout } from './strategy-visibility.js';
-import { isShownInAncestors, isWithin } from './successor.js';
+import { isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
 const DEPARTURE: Record<'destroyed' | 'hidden', string> = {
@@ -45,16 +46,12 @@ function shownBranch(
   undrawn: UndrawnChanges,
 ): boolean {
   const navigation = { drag: geometry?.activeDrag?.() };
-  if (!isShownInAncestors(store.truth, id, { navigation })) return false;
-  if (!geometry) return true;
-  const query = {
+  const query = geometry && {
     view: store.truth,
     geometry: undrawnGeometry(store, geometry, undrawn),
     drag: navigation.drag,
   };
-  return store.truth
-    .getAncestors(id)
-    .every((node) => ENTERABLE[withGeometry(query, node.id, 'open')]);
+  return firstRefused(store.truth, id, ENTERABLE, { navigation }, query) === null;
 }
 
 function describePosition(order: readonly NodeId[], id: NodeId): string {
@@ -222,16 +219,22 @@ export function bindAnnouncer(
             );
             if (parent.id === origin.parent) {
               const before = previousArrangement(parent, changes);
-              const { oldOrder } = reorderedPeers(
+              const { projection } = before;
+              const source = origin.before.parent;
+              if (before.parent.container?.strategyId !== source.container?.strategyId)
+                projection.retired = undefined;
+              const { oldOrder, comparisonOrder } = reorderedPeers(
                 store,
                 parent,
-                { order: origin.before.order, ...before.projection },
+                { order: origin.before.order, peers: origin.before.peers, ...projection },
                 geometry,
-                before.parent,
+                source,
               );
               if (
-                oldOrder?.length === order.length &&
-                oldOrder.indexOf(child) === order.indexOf(child)
+                oldOrder &&
+                comparisonOrder &&
+                oldOrder.length === comparisonOrder.length &&
+                oldOrder.indexOf(child) === comparisonOrder.indexOf(child)
               )
                 return;
             }
@@ -253,7 +256,10 @@ export function bindAnnouncer(
       moved.set(id, {
         parent: fromParentId,
         lifecycle,
-        before: earlier ? { ...before, order: earlier } : before,
+        before:
+          earlier && reorder
+            ? { ...before, order: earlier, peers: previousPeersOfReorder(reorder) }
+            : before,
       });
     }
   });
@@ -287,11 +293,12 @@ export function bindAnnouncer(
 
     const before = changes && previousArrangement(parent, changes);
     const placements = previousPlacementsOfReorder(event);
-    const { order, oldOrder } = reorderedPeers(
+    const { order, oldOrder, comparisonOrder } = reorderedPeers(
       store,
       parent,
       previous && {
         order: previous,
+        peers: previousPeersOfReorder(event),
         ...(before ? before.projection : placements && { placements }),
       },
       geometry,
@@ -299,7 +306,13 @@ export function bindAnnouncer(
     );
     judgedOrders.set(finalOrder, identity);
     const index = order.indexOf(node.id);
-    if (index < 0 || (oldOrder?.length === order.length && oldOrder.indexOf(node.id) === index))
+    if (
+      index < 0 ||
+      (oldOrder &&
+        comparisonOrder &&
+        oldOrder.length === comparisonOrder.length &&
+        oldOrder.indexOf(node.id) === comparisonOrder.indexOf(node.id))
+    )
       return;
     say(`${accessibleName(store.truth, node.id)} moved to ${describePosition(order, node.id)}`);
   };

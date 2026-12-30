@@ -4,6 +4,7 @@ import {
   collapseProjection,
   resolveCollapse,
 } from '../collapse.js';
+import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import {
   childrenShowing,
@@ -11,7 +12,6 @@ import {
   heldCollapse,
   measuredCollapsed,
   measuredUnplaced,
-  shownChildren,
   usableRect,
   withGeometry,
 } from '../showing.js';
@@ -26,9 +26,11 @@ export function visibleOrder(
   projection: VisibilityProjection = { navigation: { drag: undefined } },
 ): NodeId[] {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
-  const shown = parent && shownChildren(store.truth, parent, projection);
+  const shown = parent && childrenShowing(store.truth, parent, projection);
   return order.filter(
-    (cid) => (!shown || shown.has(cid)) && store.truth.getNode(cid)?.lifecycle.state === 'visible',
+    (cid) =>
+      ENTERABLE[shown?.get(cid) ?? 'hidden'] &&
+      store.truth.getNode(cid)?.lifecycle.state === 'visible',
   );
 }
 
@@ -62,31 +64,24 @@ export function reachableArrivals(
  * one shows, it counts where the difference between the two does not already
  * explain what it says.
  */
-export function reorderedPeers(
+function projectPeers(
   store: Store,
   parent: Node,
   previous: (Required<Pick<VisibilityProjection, 'order'>> & VisibilityProjection) | undefined,
   geometry: GeometrySource | undefined,
   previousParent = parent,
+  currentOrder = parent.container?.childOrder ?? [],
 ): { order: NodeId[]; oldOrder: NodeId[] | undefined } {
-  if (previous) {
-    previous = {
-      ...previous,
-      order: previous.order.filter(
-        (id) => store.truth.getNode(id)?.membership?.parentId === parent.id,
-      ),
-    };
-  }
   if (!geometry)
     return {
-      order: visibleOrder(store, parent),
+      order: visibleOrder(store, parent, { order: currentOrder, navigation: { drag: undefined } }),
       oldOrder:
         previous &&
         visibleOrder(store, previousParent, { ...previous, navigation: { drag: undefined } }),
     };
   const query = truthQuery(store, geometry);
   const navigation = { drag: query.drag };
-  const now = childrenShowing(store.truth, parent, { navigation });
+  const now = childrenShowing(store.truth, parent, { order: currentOrder, navigation });
   const before =
     previous && childrenShowing(store.truth, previousParent, { ...previous, navigation });
   const shows = (answers: typeof now | undefined, id: NodeId) =>
@@ -123,7 +118,11 @@ export function reorderedPeers(
   const admitted = (id: NodeId) => {
     const current = isCurrent(id);
     if (current || now.get(id) === 'unknown') return measured(now, id);
-    return (current === false && now.get(id) === 'open') || !isCollapsed(id) || heldBefore(id);
+    if (current === false && now.get(id) === 'open') return true;
+    const rect = geometry.rectOf(id);
+    // An old slot already known to be undersized explains an undated small box.
+    const fits = before?.get(id) === 'small' || rect === null || usableRect(rect);
+    return (!isCollapsed(id) && fits) || heldBefore(id);
   };
   // A layout that knows its viewport has already left out what has no room.
   const sized = Boolean(
@@ -140,7 +139,7 @@ export function reorderedPeers(
     return usable || heldNow(id);
   };
   return {
-    order: (parent.container?.childOrder ?? []).filter(
+    order: currentOrder.filter(
       (id) => shows(now, id) && (!before || shows(before, id) ? measured(now, id) : admitted(id)),
     ),
     oldOrder:
@@ -149,4 +148,39 @@ export function reorderedPeers(
         (id) => shows(before, id) && (shows(now, id) ? measured(before, id) : left(id)),
       ),
   };
+}
+
+/** Compare continuing peers in both projections and report the full final position. */
+export function reorderedPeers(
+  store: Store,
+  parent: Node,
+  previous:
+    | (VisibilityProjection & {
+        order: readonly NodeId[];
+        peers?: ReadonlyMap<NodeId, object> | undefined;
+      })
+    | undefined,
+  geometry: GeometrySource | undefined,
+  previousParent = parent,
+) {
+  if (!previous)
+    return { ...projectPeers(store, parent, undefined, geometry), comparisonOrder: undefined };
+  const continuing = new Set(
+    previous.order.filter((id) => {
+      const node = store.truth.getNode(id);
+      return (
+        node?.membership?.parentId === parent.id &&
+        (!previous.peers || previous.peers.get(id) === machineIdentity(node.lifecycle))
+      );
+    }),
+  );
+  const before = { ...previous, order: previous.order.filter((id) => continuing.has(id)) };
+  const current = parent.container?.childOrder ?? [];
+  const peers = current.filter((id) => continuing.has(id));
+  const comparison = projectPeers(store, parent, before, geometry, previousParent, peers);
+  const { order } =
+    peers.length === current.length
+      ? comparison
+      : projectPeers(store, parent, before, geometry, previousParent);
+  return { order, oldOrder: comparison.oldOrder, comparisonOrder: comparison.order };
 }

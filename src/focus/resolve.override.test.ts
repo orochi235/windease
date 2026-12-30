@@ -305,3 +305,27 @@ it('honors strategy navigation to a pane the layout places before geometry arriv
     }),
   ).toBeNull();
 });
+
+it.each([false, true, undefined])(
+  'checks withheld strategy targets against geometry currency (%s)',
+  (current) => {
+    const { store, geometry } = scene(() => 'b');
+    store.updateContainerConfig(id('z'), { fill: true });
+    const strategy = { ...stripStrategy, navigate: () => 'b' };
+    const strategies = new Map([['custom', strategy as LayoutStrategy]]);
+    runStrategyForContainer(store, id('z'), { w: 400, h: 100 }, strategy, undefined);
+    expect(
+      resolveNavigation({
+        store,
+        from: id('a'),
+        intent: 'right',
+        strategies,
+        geometry: {
+          rectOf: (node) => (node === id('b') ? null : geometry.rectOf(node)),
+          isPlaced: (node) => node !== id('b'),
+          isCurrent: () => current,
+        },
+      }),
+    ).toBe(current === false ? id('b') : null);
+  },
+);

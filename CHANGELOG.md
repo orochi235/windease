@@ -8,6 +8,28 @@ section below.
 
 ## Unreleased
 
+- Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.
+
+- Apply an inner desktop’s raise setting to minimized windows it draws.
+
+- Only treat a pane as a tab when a host drawing a stack admits it.
+
+- Keep reorder announcements quiet when arrivals or replacement panes account for the position change.
+
+- Use the capacity held when a pane moved away when announcing its return.
+
+- Keep moves into an unresolved branch silent when the host explicitly left that branch out.
+
+- Exclude newly admitted panes with undersized boxes from reorder announcements.
+
+- Preserve explicit exclusions in position announcements when another pane’s visibility is unknown.
+
+- Keep focus cycling stable when raising panes changes their order before a redraw.
+
+- Let arrow navigation target a measured container while its descendants await a redraw.
+
+- Honor newly opened panes when a strategy or navigation policy selects them before the next draw.
+
 - Land a tab on the shown page when stacking it onto a tab in the same paged container.
 
 - Roll back a split or new stack when a layout hook moves or replaces a pane before the wrap completes.

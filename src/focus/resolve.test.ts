@@ -448,3 +448,63 @@ it('uses dated geometry for directional ranking and document order while cycling
   expect(resolveNavigation({ store, geometry: stale, from: id('a'), intent: 'right' })).toBeNull();
   expect(cycleOrder(store, stale)).toEqual([id('c'), id('a'), id('b')]);
 });
+
+it.each([false, true, undefined])(
+  'checks policy choices against geometry currency (%s)',
+  (current) => {
+    const { store, geometry } = grid(new Store({ navigationPolicy: () => id('b') }));
+    store.setStrategy(id('z'), 'strip');
+    store.updateContainerConfig(id('z'), { fill: true });
+    expect(
+      resolveNavigation({
+        store,
+        from: id('a'),
+        intent: 'down',
+        geometry: {
+          rectOf: (node) =>
+            node === id('b') ? { ...geometry.rectOf(node)!, w: 0 } : geometry.rectOf(node),
+          isCurrent: (node) => (node === id('b') ? current : true),
+        },
+      }),
+    ).toBe(id(current === false ? 'b' : 'c'));
+  },
+);
+
+it('ranks a measured container when its only descendant has stale geometry', () => {
+  const { store, geometry } = grid();
+  store.ensureContainer(id('b'), 'strip', { fill: true });
+  store.registerNode(createNode({ id: id('child'), parentId: id('b'), focus: true }));
+  store.showNode(id('child'));
+  expect(
+    resolveNavigation({
+      store,
+      from: id('a'),
+      intent: 'right',
+      geometry: {
+        rectOf: (node) => geometry.rectOf(node === id('child') ? id('b') : node),
+        isCurrent: (node) => node !== id('child'),
+      },
+    }),
+  ).toBe(id('b'));
+});
+
+it.each(['cyclePrev', 'cycleNext'] as const)(
+  'visits every raised pane with stale geometry using %s',
+  (intent) => {
+    const { store, geometry } = grid();
+    store.updateContainerConfig(id('z'), { raise: 'focus' });
+    store.focusNode(id('c'));
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      const to = resolveNavigation({
+        store,
+        geometry: { ...geometry, isCurrent: () => false },
+        from: store.truth.focusedId,
+        intent,
+      });
+      seen.push(to);
+      if (to) store.focusNode(to);
+    }
+    expect(seen).toEqual(intent === 'cyclePrev' ? ['b', 'a', 'c'] : ['a', 'b', 'c']);
+  },
+);
