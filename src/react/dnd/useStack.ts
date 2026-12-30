@@ -113,7 +113,7 @@ export function useStack(containerId: NodeId): StackModel {
         includeChild: inputs?.includeChild,
         pointer: inputs?.pointer,
         registry: inputs?.registry,
-        drag: undefined,
+        drag: inputs?.drag,
       },
       { children },
     );

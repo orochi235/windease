@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep external tab strips in sync with drag-dependent collapse policies.
+
 - Keep the drag ghost above popovers and attached to its drag document as bodies and shadow targets change.
 
 - Keep text selection and editing gestures inside explicit drag handles.
