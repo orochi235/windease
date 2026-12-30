@@ -19,6 +19,9 @@ import type { DropIntent } from '../dropIntent.js';
 import { orderIndexOfSeam } from '../seamIndex.js';
 import type { DropWorld } from './types.js';
 
+type DrawingWorld = Pick<DropWorld, 'store'> &
+  Partial<Pick<DropWorld, 'getStrategy' | 'suppliedStrategyDraws'>>;
+
 /** Whether `id` sits anywhere under `ancestor`. */
 export function isWithin(world: Pick<DropWorld, 'store'>, id: NodeId, ancestor: NodeId): boolean {
   let cursor = world.store.truth.getNode(id)?.membership?.parentId;
@@ -45,7 +48,7 @@ export function dropStackSelection(
 }
 
 function suppliedDrawingStrategy(
-  world: Pick<DropWorld, 'getStrategy' | 'suppliedStrategyDraws'>,
+  world: Partial<Pick<DropWorld, 'getStrategy' | 'suppliedStrategyDraws'>>,
   id: string,
 ) {
   const strategy = world.getStrategy?.(id);
@@ -74,10 +77,7 @@ export function noteDropStrategy(
 }
 
 /** The strategy that lays `parent` out, past a lookup that supplies admission alone. */
-export function drawingStrategyFor(
-  world: Pick<DropWorld, 'store' | 'getStrategy' | 'suppliedStrategyDraws'>,
-  parent: Node | undefined,
-) {
+export function drawingStrategyFor(world: DrawingWorld, parent: Node | undefined) {
   return (
     parent &&
     containerStrategy(world.store, parent, {
@@ -87,10 +87,7 @@ export function drawingStrategyFor(
 }
 
 /** `parent`'s stack and the strategy that draws it, when its layout is one. */
-export function stackArrangementFor(
-  world: Pick<DropWorld, 'store' | 'getStrategy' | 'suppliedStrategyDraws'>,
-  parent: Node,
-) {
+export function stackArrangementFor(world: DrawingWorld, parent: Node) {
   const { store } = world;
   const config = parent.container?.config;
   const strategy = drawingStrategyFor(world, parent);
@@ -205,10 +202,7 @@ export function sourceFloatStrategy(
 /** Whether committing `intent` wraps the onto-child in a new group, rather
  *  than adding the source to the hovered target's own children. A stack onto
  *  a child of a stack is the exception: `stackNodes` moves the source in. */
-export function wraps(
-  world: Pick<DropWorld, 'store' | 'getStrategy' | 'suppliedStrategyDraws'>,
-  intent: DropIntent,
-): boolean {
+export function wraps(world: DrawingWorld, intent: DropIntent): boolean {
   if (intent.kind === 'insert' || intent.kind === 'cell' || intent.kind === 'reject') return false;
   if (intent.kind === 'split') return true;
   const { store } = world;
