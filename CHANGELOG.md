@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve flow insertion from in-flow boxes, including boxes drawn inside display-contents panes.
+
 - Keep reorder grips aligned with hovered and upgraded content, and preserve touch styling shared by nested grips.
 
 - Preserve structural selectors in shadow-root reorder grips where constructable stylesheets are supported.

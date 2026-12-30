@@ -20,6 +20,7 @@ import {
   elementBorder,
   elementFrame,
   screenBox,
+  screenRectOf,
   scrollClip,
   scrollOffset,
   textBoxes,
@@ -262,18 +263,6 @@ function arrangedElement(element: Element): Element {
   return frame?.getAttribute('data-view-frame') === id ? (frame ?? element) : element;
 }
 
-function measuredChild(
-  element: Element,
-  readDepth: boolean,
-  style?: CSSStyleDeclaration,
-): ScreenRect {
-  const box = screenBox(element);
-  if (!readDepth) return box;
-  const view = element.ownerDocument.defaultView;
-  const z = Number((style ?? view?.getComputedStyle(arrangedElement(element)))?.zIndex);
-  return { ...box, z: Number.isFinite(z) ? z : 0 };
-}
-
 function flowAxis(
   rects: readonly { rect: ScreenRect }[],
   css: CSSStyleDeclaration | undefined,
@@ -343,6 +332,10 @@ type DropChild = {
   rect: ScreenRect;
   /** Separate painted boxes in the original measurement frame. */
   pieces?: readonly ScreenRect[];
+  /** In-flow boxes when they differ from the pane's painted union. */
+  lineBoxes?: readonly ScreenRect[];
+  /** Index of the member that owns a measured line box. */
+  memberIndex?: number;
 };
 
 function otherAxis(axis: 'x' | 'y'): 'x' | 'y' {
@@ -425,39 +418,89 @@ function contentsNodes(boxless: Element, view: Window, style: CSSStyleDeclaratio
   return nodes;
 }
 
+function inLayoutFlow(style: CSSStyleDeclaration | undefined): boolean {
+  return style?.position !== 'absolute' && style?.position !== 'fixed';
+}
+
+function inlineLayout(
+  pane: Element,
+  nodes: readonly Node[],
+  paint: CSSStyleDeclaration | undefined,
+): boolean {
+  const view = pane.ownerDocument.defaultView;
+  let inline = false;
+  for (const node of nodes) {
+    if (node.nodeType === 3) {
+      inline = true;
+      continue;
+    }
+    const style = node === pane ? paint : view?.getComputedStyle(node as Element);
+    if (!inLayoutFlow(style)) continue;
+    if (!style?.display.startsWith('inline')) return false;
+    inline = true;
+  }
+  return inline;
+}
+
 /** Sample the bounds and the individual fragments of the boxes that draw this pane. */
 function drawnChild(
   id: string,
   pane: Element,
   nodes: readonly Node[],
   readDepth: boolean,
+  lineLayout = false,
 ): DropChild | undefined {
   let bounds: ScreenRect | undefined;
   let pieces: ScreenRect[] | undefined =
     readDepth && (nodes.length > 1 || nodes[0]?.nodeType === 3) ? [] : undefined;
+  const view = pane.ownerDocument.defaultView;
+  const paneStyle = readDepth ? view?.getComputedStyle(arrangedElement(pane)) : undefined;
+  const depth = Number(paneStyle?.zIndex);
+  const lineBoxes: ScreenRect[] | undefined =
+    lineLayout && (nodes.length !== 1 || nodes[0] !== pane || !inLayoutFlow(paneStyle))
+      ? []
+      : undefined;
   for (const node of nodes) {
     if (node.nodeType === 3) {
+      let textItem: ScreenRect | undefined;
       for (const box of textBoxes(node)) {
         if (!box.w && !box.h) continue;
         pieces?.push(box);
         bounds = bounds ? unionBoxes(bounds, box) : box;
+        if (lineBoxes) textItem = textItem ? unionBoxes(textItem, box) : box;
       }
+      if (textItem) lineBoxes?.push(textItem);
       continue;
     }
     const element = node as Element;
-    const box = node === pane ? measuredChild(pane, readDepth) : screenBox(element);
-    const fragments =
-      readDepth || (!box.w && !box.h && node === pane) ? element.getClientRects() : undefined;
-    if (!box.w && !box.h && (node !== pane || !fragments?.length)) continue;
-    if (fragments && fragments.length > 1) {
-      pieces ??= [];
-      for (const { x, y, width: w, height: h } of fragments) {
-        if (w || h) pieces.push(onScreen({ x, y, w, h, z: box.z }));
-      }
-    } else pieces?.push(box);
+    const fragments = readDepth ? element.getClientRects() : undefined;
+    let box: ScreenRect;
+    if (fragments?.length) {
+      box = screenRectOf(fragments[0]!);
+      if (fragments.length > 1) {
+        pieces ??= [];
+        let union: ScreenRect | undefined;
+        for (let i = 0; i < fragments.length; i++) {
+          const piece = i === 0 ? box : screenRectOf(fragments[i]!);
+          if (!piece.w && !piece.h) continue;
+          union = union ? unionBoxes(union, piece) : piece;
+          pieces.push(piece);
+        }
+        box = union ?? box;
+      } else pieces?.push(box);
+    } else {
+      box = screenBox(element);
+      if (!box.w && !box.h && (node !== pane || !element.getClientRects().length)) continue;
+      pieces?.push(box);
+    }
+    if (node === pane && Number.isFinite(depth)) box = { ...box, z: depth };
+    if (lineBoxes && node !== pane && inLayoutFlow(view?.getComputedStyle(element)))
+      lineBoxes.push(box);
     bounds = bounds ? unionBoxes(bounds, box) : box;
   }
-  return bounds ? { id, rect: bounds, ...(pieces ? { pieces } : {}) } : undefined;
+  return bounds
+    ? { id, rect: bounds, ...(pieces ? { pieces } : {}), ...(lineBoxes ? { lineBoxes } : {}) }
+    : undefined;
 }
 
 function unionBoxes(a: ScreenRect, b: ScreenRect): ScreenRect {
@@ -550,6 +593,7 @@ function seamInLines(
   point: ScreenPoint,
   axis: 'x' | 'y',
   { oneLine, gutter, descending, backwards }: FlowDirection,
+  endIndex = panes.length,
 ): number {
   const across = otherAxis(axis);
   const end = (rect: ScreenRect, on: 'x' | 'y') => rect[on] + (on === 'x' ? rect.w : rect.h);
@@ -557,7 +601,8 @@ function seamInLines(
     Math.max(rect[on] - point[on], point[on] - end(rect, on), 0);
   const overlaps = ({ rect: a }: DropChild, { rect: b }: DropChild) =>
     a[across] < end(b, across) && end(a, across) > b[across];
-  let near = front && panes.find(({ id }) => id === front.id);
+  let near =
+    front && (front.memberIndex === undefined ? panes.find(({ id }) => id === front.id) : front);
   if (!near) {
     let under = oneLine ? panes : panes.filter((pane) => away(pane, across) === 0);
     if (!under.length) {
@@ -565,12 +610,12 @@ function seamInLines(
       const isAhead = ({ rect }: DropChild) => rect[across] > point[across] !== backwards;
       const next = byDistance.find(isAhead);
       const last = byDistance.find((pane) => !isAhead(pane));
-      if (!next) return panes.length;
+      if (!next) return endIndex;
       if (!last || away(next, across) + away(last, across) <= gutter + 0.5) {
         const first = byDistance
           .filter((pane) => isAhead(pane) && overlaps(pane, next))
           .sort((a, b) => (a.rect[axis] - b.rect[axis]) * (descending ? -1 : 1))[0]!;
-        return panes.indexOf(first);
+        return first.memberIndex ?? panes.indexOf(first);
       }
       under = [byDistance[0]!];
     }
@@ -583,9 +628,9 @@ function seamInLines(
       if (closer >= 0) near = pane;
     }
   }
-  if (!near) return panes.length;
+  if (!near) return endIndex;
   const past = point[axis] - (near.rect[axis] + end(near.rect, axis)) / 2;
-  return panes.indexOf(near) + Number(descending ? past <= 0 : past >= 0);
+  return (near.memberIndex ?? panes.indexOf(near)) + Number(descending ? past <= 0 : past >= 0);
 }
 
 type FlowDirection = {
@@ -778,13 +823,14 @@ export function useDropIntentTarget(
         const elements = childElementsForContainer(el).filter(({ id }) => liveIds.has(id));
         const painted = new Map<string, Element>();
         const drawnBy = new Map<string, readonly Node[]>();
-        const ordinaryFlow = isFlow && !isGrid(css) && !isFlex(css);
+        const lineLayout = isFlow && (isGrid(css) || isFlex(css));
+        const ordinaryFlow = isFlow && !lineLayout;
         let loneInline = false;
         for (const { id, element } of elements) {
           const paint = paintStyle(element, id === sourceId);
           const nodes = drawnNodes(element, el, paint);
           if (ordinaryFlow && nodes.length && !painted.size)
-            loneInline = paint?.display.startsWith('inline') ?? false;
+            loneInline = inlineLayout(element, nodes, paint);
           if (nodes.length === 0) continue;
           painted.set(id, element);
           drawnBy.set(id, nodes);
@@ -803,7 +849,7 @@ export function useDropIntentTarget(
             : elements.flatMap<DropChild>(({ id, element }) => {
                 const nodes = drawnBy.get(id);
                 if (!nodes) return [];
-                const child = drawnChild(id, element, nodes, true);
+                const child = drawnChild(id, element, nodes, true, lineLayout);
                 return child ? [child] : [];
               });
           original = { anchor, scale, children };
@@ -821,7 +867,7 @@ export function useDropIntentTarget(
             ? new Map(
                 childElementsForContainer(el)
                   .filter(({ id }) => sticky.has(id as NodeId))
-                  .map(({ id, element }) => [id, measuredChild(element, false)]),
+                  .map(({ id, element }) => [id, screenBox(element)]),
               )
             : undefined;
         const baselineChildren = original.children.filter(
@@ -842,7 +888,9 @@ export function useDropIntentTarget(
               const placed = project(rect);
               if (live && inset?.x !== undefined) placed.x = live.x;
               if (live && inset?.y !== undefined) placed.y = live.y;
-              return { ...child, rect: placed };
+              return child.lineBoxes
+                ? { ...child, rect: placed, lineBoxes: child.lineBoxes.map(project) }
+                : { ...child, rect: placed };
             }
           : undefined;
         const measured = atCurrentScreen ? baselineChildren.map(atCurrentScreen) : baselineChildren;
@@ -959,7 +1007,24 @@ export function useDropIntentTarget(
                   (isFlex(css) && css.flexWrap === 'wrap-reverse'),
               }
             : undefined;
+        const lineItems =
+          lineLayout && targetRects.some(({ lineBoxes }) => lineBoxes)
+            ? targetRects.flatMap(({ id, rect, lineBoxes }, memberIndex) =>
+                lineBoxes
+                  ? lineBoxes.map((box) => ({ id, rect: box, memberIndex }))
+                  : [{ id, rect, memberIndex }],
+              )
+            : undefined;
         const seamInFlow = (direction: FlowDirection): DropIntent => {
+          if (lineItems) {
+            const frontItem =
+              front &&
+              lineItems.find((item) => item.id === front.id && containsPoint(item.rect, point));
+            return {
+              kind: 'insert',
+              index: seamInLines(lineItems, frontItem, point, axis, direction, targetRects.length),
+            };
+          }
           // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.
           const inFrozen = !!gutter && gutter.held === heldAcross;
           const read =
