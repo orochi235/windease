@@ -189,7 +189,7 @@ function builtinResolve(
     case 'right':
     case 'up':
     case 'down': {
-      if (!isNavigationFocusable(store, from, check)) return null;
+      if (!isNavigationFocusable(store, from, { check, geometry })) return null;
       const parentId = store.published.getNode(from)?.membership?.parentId;
       const parent = parentId === undefined ? undefined : store.published.getNode(parentId);
       const inputs =

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Respect explicit placement exclusions when starting arrow navigation.
+
 - Keep portaled drop targets under the pointer when a preview moves their logical slots.
 
 - Document how to refresh a resting drag after a store-backed order callback’s external inputs change.

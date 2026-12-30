@@ -95,7 +95,7 @@ export function canNavigateWithin(
 export function isNavigationFocusable(
   store: Store,
   id: NodeId,
-  directional?: NavigationCheck,
+  directional?: { check: NavigationCheck; geometry: GeometrySource },
 ): boolean {
   if (store.published.getNode(id)?.lifecycle.state !== 'visible' || !isFocusable(store.truth, id))
     return false;
@@ -105,9 +105,12 @@ export function isNavigationFocusable(
     published.length === live.length &&
     published.every((node, index) => {
       const now = live[index];
-      const parent = directional && published[index - 1];
-      if (directional && parent) {
-        const showing = navigationShowing(store.published, parent, node.id, directional);
+      if (directional) {
+        const { check, geometry } = directional;
+        const { view = store.published, drag, strategies } = check;
+        const parent = published[index - 1];
+        const tree = parent ? navigationShowing(view, parent, node.id, check) : 'open';
+        const showing = withGeometry({ view, drag, strategies, geometry }, node.id, tree);
         if (showing === 'unplaced' || showing === 'filtered' || showing === 'hidden') return false;
       }
       // A replacement can reuse the ID its published predecessor was drawn under.

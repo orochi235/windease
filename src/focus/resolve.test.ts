@@ -540,3 +540,14 @@ it.each(['floating', 'strip'])(
     );
   },
 );
+
+it.each(['a', 'z'])('rejects an explicitly unplaced directional origin at %s', (unplaced) => {
+  const { store, geometry } = grid();
+  store.setStrategy(id('z'), 'external-layout');
+  expect(resolveNavigation({
+    store,
+    from: id('a'),
+    intent: 'right',
+    geometry: { ...geometry, isPlaced: (node) => node !== id(unplaced) },
+  })).toBeNull();
+});
