@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep tear sizing in the initiating view when layered target refs move.
+
 - Prefer the stack view containing the pressed grip over nearby mirrors when sizing a tear.
 
 - Keep drops inside a browser top layer from auto-scrolling the background.

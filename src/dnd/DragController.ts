@@ -379,7 +379,6 @@ export class DragController {
   private retired = false;
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
-  private targetRevision = 0;
   private dropModal: Element | undefined;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
@@ -654,7 +653,6 @@ export class DragController {
       },
     };
     layers.push(registration);
-    this.targetRevision++;
     this.elements.set(id, layers);
     const scrollingLayer = (el = registration.element()) => {
       if (!el) return null;
@@ -765,7 +763,6 @@ export class DragController {
       if (at < 0) return;
       layers.splice(at, 1);
       delete registration.target;
-      this.targetRevision++;
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
@@ -778,7 +775,6 @@ export class DragController {
         if (!layers.includes(registration)) return;
         options = next;
         registration.target = target();
-        this.targetRevision++;
         off.update(registration.target);
         this.syncDragShadows();
         this.reflectHover(this.engine.state());
@@ -915,17 +911,23 @@ export class DragController {
       releaseMeasurements?.();
     };
     if (view) {
-      let revision = -1;
-      let target: DropTarget | null = null;
+      let targets: DropTarget[] = [];
+      let merged: DropTarget | null = null;
       releaseTarget = this.engine.preferSourceTarget(parent, () => {
-        if (revision !== this.targetRevision) {
-          revision = this.targetRevision;
-          const targets = (this.elements.get(parent) ?? []).flatMap((layer) =>
+        const layers = this.elements.get(parent) ?? [];
+        let selected = 0;
+        let changed = false;
+        for (const layer of layers) {
+          if (layer.target && elementOf(layer) === view)
+            changed = targets[selected++] !== layer.target || changed;
+        }
+        if (changed || selected !== targets.length) {
+          targets = layers.flatMap((layer) =>
             layer.target && elementOf(layer) === view ? [layer.target] : [],
           );
-          target = mergedTarget(targets);
+          merged = mergedTarget(targets);
         }
-        return target ?? undefined;
+        return merged ?? undefined;
       });
     }
 
