@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore seam sizes on cancel even when a resize listener dispatches another sample.
+
 - Return an empty strategy layout for headless flow containers, including during previews.
 
 - Respect pins and membership changes made by a custom sibling sort.

@@ -1021,11 +1021,9 @@ export function dispatchWorkspaceSeam(
     if (log && root) logHint(log, root, to, hold, input.store);
   };
   const siblings = sharedSiblings(input, seam, read, sizing);
-  if (siblings.size === 0) write(id, size, false);
-  else
-    input.store.transact(() => {
-      for (const [sibling, drawn] of siblings) write(sibling, drawn, true);
-      write(id, size, false);
-    }, 'dispatchWorkspaceSeam');
+  input.store.transact(() => {
+    for (const [sibling, drawn] of siblings) write(sibling, drawn, true);
+    write(id, size, false);
+  }, 'dispatchWorkspaceSeam');
   if (live) onDispatched?.(live);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { createDragLog, undoDrag } from './drag-log.js';
+import { HistoryController } from './history.js';
 import { captureSeam, commitBury, commitReveal, restorableSeam } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
@@ -950,6 +951,46 @@ describe('dispatchWorkspaceSeam', () => {
       expect(store.truth.getNode(victim)?.hints?.size?.w).toBe(width);
     },
   );
+
+  it('restores a seam after a resize listener drains the next drag sample', () => {
+    const store = build({ side: { size: { w: 100 } } });
+    const workspace = input(store, {
+      rects: new Map([
+        [SIDE, rect(0, 0, 100, 100)],
+        [MAIN, rect(100, 0, 400, 100)],
+      ]),
+    });
+    const log = createDragLog();
+    const write = (dx: number) =>
+      dispatchWorkspaceSeam(
+        workspace,
+        drag('workspace-seam-side-main', dx),
+        undefined,
+        undefined,
+        undefined,
+        log,
+      );
+    let next = true;
+    store.events.on('node.hintsChanged', () => {
+      if (!next) return;
+      next = false;
+      write(10);
+    });
+    const size = () => store.truth.getNode(SIDE)?.hints?.size?.w;
+    const history = new HistoryController<number | undefined>();
+    history.push(size());
+    store.subscribe(() => history.push(size()));
+    store.events.on('transaction.begin', () => history.beginTransaction());
+    store.events.on('transaction.end', () => history.endTransaction(size()));
+    history.beginTransaction();
+    write(20);
+    history.endTransaction(size());
+    expect(size()).toBe(130);
+    expect(history.undo()).toBe(100);
+    expect(history.canUndo()).toBe(false);
+    expect(undoDrag(store, undefined, log)).toBe(true);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(100);
+  });
 
   it.each([false, true])('discards rolled-back workspace drag writes (nested: %s)', (nested) => {
     const store = build({ side: { size: { w: 200 } } });
