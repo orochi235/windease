@@ -79,9 +79,14 @@ export function reconcilePinned(store: Store, id: NodeId, pinned: number | boole
   }
   if (pinned === false) store.unpin(id);
   else {
-    const parent = store.truth.getNode(parentId)?.container;
-    if (parent?.allowsPinning) {
-      const at = pinned === true ? undefined : Math.min(pinned, parent.childOrder.length - 1);
+    const parent = store.truth.getNode(parentId);
+    if (parent?.lifecycle.state === 'destroyed') {
+      trace('layout', `pinned reconcile skipped for ${id}: parent ${parentId} destroyed`);
+      return;
+    }
+    if (parent?.container?.allowsPinning) {
+      const at =
+        pinned === true ? undefined : Math.min(pinned, parent.container.childOrder.length - 1);
       store.setPinned(id, at, { preserveCell: true });
     }
   }

@@ -304,6 +304,14 @@ describe('reconcile decisions, with no binding present', () => {
       expect(s.getPinnedIndex(asNodeId('c'))).toBe(0);
     });
 
+    it('skips pinning under a destroyed parent', () => {
+      const s = build();
+      const pane = asNodeId('c');
+      s.truth.getNode(Z)!.lifecycle.send('destroy');
+      expect(() => reconcilePinned(s, pane, true)).not.toThrow();
+      expect(s.getPinnedIndex(pane)).toBeNull();
+    });
+
     it('holds the last available slot until the declared pin fits again', () => {
       const s = build();
       const pane = asNodeId('c');
