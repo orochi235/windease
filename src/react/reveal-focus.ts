@@ -7,6 +7,7 @@ import {
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
+  hasFocusBox,
   isFocusRootFor,
   isRenderedFor,
   isVisibleFocusTarget,
@@ -236,7 +237,8 @@ export function revealAndFocus(
       return findInDomScope(
         search,
         `[data-node="${CSS.escape(candidate)}"]`,
-        (element) => isRenderedFor(store, element) && isVisibleFocusTarget(element),
+        (element) =>
+          isRenderedFor(store, element) && isVisibleFocusTarget(element) && hasFocusBox(element),
       );
     };
     const target = revealedFocusTarget(store, id, (candidate) => wrapperOf(candidate) !== null);

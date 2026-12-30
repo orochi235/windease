@@ -94,6 +94,21 @@ afterEach(() => {
 });
 
 describe('keyboard reveal focus handoff', () => {
+  it('waits for an unbound pane with a zero-sized box to open', async () => {
+    const { store, scope } = mount();
+    const pane = mountPane(scope);
+    let width = 0;
+    vi.spyOn(pane, 'getClientRects').mockImplementation(
+      () => [new DOMRect(0, 0, width, 100)] as unknown as DOMRectList,
+    );
+    await act(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(store.truth.focusedId).toBeNull();
+    width = 100;
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+  });
+
   it('releases the handoff when its transaction rolls back', () => {
     const { store, handle } = mount();
     store.hideNode(PANE);
