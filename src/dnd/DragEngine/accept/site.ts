@@ -19,6 +19,7 @@ export interface DropSite {
   readonly outerId: NodeId | undefined;
   /** The source's parent before the drop, where its natural size is measured. */
   readonly sourceParentId: NodeId;
+  readonly sourceParentLifecycle: Node['lifecycle'] | undefined;
   /** The source's kind before a landing hook can change it. */
   readonly sourceKind: string | undefined;
   readonly sourceLifecycle: Node['lifecycle'];
@@ -108,6 +109,22 @@ export function targetOpen(
     return false;
   }
   return true;
+}
+
+/** Whether a host callback left the identities the plan was made for in place. */
+export function sameSite(before: DropSite, after: DropSite): boolean {
+  return (
+    before.sourceLifecycle === after.sourceLifecycle &&
+    before.sourceParentId === after.sourceParentId &&
+    before.sourceParentLifecycle === after.sourceParentLifecycle &&
+    before.targetId === after.targetId &&
+    before.targetLifecycle === after.targetLifecycle &&
+    before.hoveredId === after.hoveredId &&
+    before.originalHover?.lifecycle === after.originalHover?.lifecycle &&
+    before.incumbent?.lifecycle === after.incumbent?.lifecycle &&
+    before.structural === after.structural &&
+    before.originalStrategy === after.originalStrategy
+  );
 }
 
 /** The checks that read the tree before the drop. `undefined` refuses it. */
@@ -200,6 +217,7 @@ export function siteFor(
     hoveredId,
     outerId: target.membership?.parentId,
     sourceParentId: parentId,
+    sourceParentLifecycle: store.truth.getNode(parentId)?.lifecycle,
     sourceKind: source.kind,
     sourceLifecycle: source.lifecycle,
     targetLifecycle: target.lifecycle,

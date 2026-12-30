@@ -1,9 +1,9 @@
 import type { NodeId } from '../../../node.js';
-import { coreOf } from '../../../store/core.js';
 import { trace } from '../../../trace.js';
 import { type DropPlan, planDrop } from '../commit/plan.js';
 import type { DropCandidate, DropWorld } from '../types.js';
-import { type DropSite, siteFor } from './site.js';
+import { tearStrategyFor } from '../tree.js';
+import { type DropSite, sameSite, siteFor } from './site.js';
 
 /** A plan and the site it was made for, which the drop's checks judge. */
 export interface PlannedDrop {
@@ -24,26 +24,17 @@ export function plannedDrop(
   options?: Parameters<typeof planDrop>[3],
 ): PlannedDrop | undefined {
   const site = siteFor(world, draggingId, drop);
-  const core = drop.tear ? coreOf(world.store) : undefined;
-  const version = core?.version;
-  const journalSize = core?.journal.size;
   const plan = site && planDrop(world, draggingId, drop, options);
   if (!plan) return undefined;
   const namesWrapper =
     (plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined;
-  if (
-    !namesWrapper &&
-    (plan.kind !== 'tear' || (version === core?.version && journalSize === core?.journal.size))
-  )
-    return { plan, site };
+  if (!namesWrapper && plan.kind !== 'tear') return { plan, site };
   const current = siteFor(world, draggingId, drop);
   if (
     !current ||
-    (namesWrapper && !current.structural) ||
-    current.sourceLifecycle !== site.sourceLifecycle ||
-    current.targetId !== site.targetId ||
-    current.targetLifecycle !== site.targetLifecycle ||
-    current.sourceParentId !== site.sourceParentId
+    !sameSite(site, current) ||
+    (plan.kind === 'tear' &&
+      tearStrategyFor(world, draggingId, current.targetId) !== plan.strategy)
   ) {
     trace('dnd', `${plan.kind} of ${draggingId}: ${site.targetId} changed while planning the drop`);
     return undefined;

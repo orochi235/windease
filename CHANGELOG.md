@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Discard tear and wrapper plans when a host callback changes their destination or incumbent.
+
 - Refuse drops when the view hit at release closes during resolution or admission.
 
 - Stop refreshing a drop preview when its offering registration is removed or replaced.
