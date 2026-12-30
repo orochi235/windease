@@ -633,7 +633,7 @@ it.each(['cycleNext', 'cyclePrev'] as const)(
     const { store, geometry } = grid();
     const root = id('z');
     store.setStrategy(root, 'floating');
-    const strategies = new Map([['floating', floatingStrategy(stripStrategy) as LayoutStrategy]]);
+    const strategies = new Map([['floating', floatingStrategy(stripStrategy)]]);
     for (const [index, child] of ['a', 'b', 'c'].entries()) {
       store.patchPlacement(id(child), {
         floating: true,
