@@ -37,6 +37,7 @@ import {
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { coordinatedSeamWriter, isBuryEndpoint, restorableSeam } from '../layout/seam-bury.js';
+import { STRIP_REACH_PROBE } from '../layout/strip/reach.js';
 import type { LifecycleCap } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
@@ -1020,6 +1021,8 @@ export function AffordanceHandle({
   const rangeless =
     bounds !== undefined && bounds.valueMax <= bounds.valueMin && !bury?.pushAtFixedExtent;
 
+  const unbounded = bounds?.valueMax === Infinity;
+
   return (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: role is separator whenever the key handler is attached; the rule cannot see through the conditional. */}
@@ -1045,10 +1048,13 @@ export function AffordanceHandle({
         aria-valuenow={bounds ? ariaValue(bounds.valueNow, bounds) : undefined}
         aria-valuemin={bounds ? ariaValue(bounds.valueMin, bounds) : undefined}
         aria-valuemax={
-          bounds && Number.isFinite(bounds.valueMax)
-            ? ariaValue(bounds.valueMax, bounds)
+          bounds
+            ? unbounded
+              ? Math.max(STRIP_REACH_PROBE, Math.round(bounds.valueNow) + 1)
+              : ariaValue(bounds.valueMax, bounds)
             : undefined
         }
+        aria-valuetext={bounds && unbounded ? `${Math.round(bounds.valueNow)} pixels` : undefined}
         aria-label={bounds || travel ? label : undefined}
         aria-disabled={rangeless ? true : undefined}
       >

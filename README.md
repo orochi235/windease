@@ -2488,7 +2488,7 @@ return cannot wait on consumer CSS. Override the two selectors to restyle:
 `Escape` cancels mid-drag and puts the panes back, and a cancelled pointer never commits. From the
 keyboard, arrow the seam past the floor to arm it and `Enter` to commit;
 `Escape` or arrowing back cancels, and `End` still jumps to `aria-valuemax`
-without ever destroying. Arming is announced in a polite live region.
+without ever destroying. For an unbounded seam, assistive technology gets the current size in pixels and `End` leaves the size in place. Arming is announced in a polite live region.
 
 A pane locked with `lock: { destroy: true }` — or holding any descendant that
 is — never arms; its seam still resizes down to the floor. The destroy runs in

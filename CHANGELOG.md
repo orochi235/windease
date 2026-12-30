@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Announce unbounded separator sizes in pixels with a finite accessibility range.
+
 - Preserve sticky travel, floats, and clearing when zooming out a block container.
 
 - Announce a controlled window move when its owner accepts the position after key release.

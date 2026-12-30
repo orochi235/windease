@@ -17,9 +17,9 @@ import { stepOf, stepUp } from './step.js';
 
 /** Farther than any row travels: a probe sent this far stops wherever the
  *  seam's own drag stops it. */
-const PROBE = 1e7;
+export const STRIP_REACH_PROBE = 1e7;
 /** Travel past this is a seam with no end, as a scrolling pane with no cap. */
-const UNBOUNDED = PROBE / 2;
+const UNBOUNDED = STRIP_REACH_PROBE / 2;
 /** Below this a probe did not move the seam: a ten-thousandth of a pixel is layout arithmetic's dust. */
 const STILL = 1e-4;
 
@@ -88,7 +88,7 @@ function heldFillTravel(
   probe: (distance: number) => DispatchResult | typeof MOVES_LOCKED_FILL,
 ): DispatchResult {
   let held = 0;
-  let rejected = PROBE;
+  let rejected = STRIP_REACH_PROBE;
   let accepted: Exclude<DispatchResult, void> | undefined;
   do {
     const distance = (held + rejected) / 2;
@@ -140,7 +140,7 @@ function farthest(
               : { dx: 0, dy: direction * distance },
         },
       });
-    const far = probe(PROBE);
+    const far = probe(STRIP_REACH_PROBE);
     const writes = far === MOVES_LOCKED_FILL ? heldFillTravel(probe) : far;
     const next = landed(items, writes);
     const to = seamOf(next, cfg, axis, main, id);

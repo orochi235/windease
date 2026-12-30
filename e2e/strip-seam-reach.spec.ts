@@ -113,7 +113,8 @@ test.describe('strip seam reach', () => {
   test('End leaves a seam with no upper limit in place', async ({ page }) => {
     await configure(page, { overflowMode: 'scroll' });
     const files = seam(page, 'files');
-    await expect(files).not.toHaveAttribute('aria-valuemax');
+    await expect(files).toHaveAttribute('aria-valuemax', '10000000');
+    await expect(files).toHaveAttribute('aria-valuetext', /^\d+ pixels$/);
     const from = await seamX(page, 'files');
     await files.focus();
     await page.keyboard.press('End');
