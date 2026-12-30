@@ -6,8 +6,10 @@
   "src/react/Workspace.tsx",
   "src/react/affordance-hit.ts",
   "src/react/affordances.tsx",
+  "src/react/container-controls.ts",
   "src/react/container-layout/binding.ts",
   "src/react/container-layout/layout.ts",
+  "src/react/container-layout/logical.ts",
   "src/react/container-layout/overflow.ts",
   "src/react/container-layout/styles.ts",
   "src/react/container/Container.tsx",
@@ -795,6 +797,78 @@
    "at": "2026-12-26T08:07:59.339Z",
    "matcher": "claude-opus-5-6",
    "findings": 12
+  },
+  {
+   "n": 71,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/71-codex.md",
+   "costUsd": 0.7801682999999999,
+   "minutes": 3.1470166666666666,
+   "at": "2026-12-29T23:49:09.993Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 72,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/72-codex.md",
+   "costUsd": 0.9832567,
+   "minutes": 4.897883333333334,
+   "at": "2026-12-29T23:54:08.178Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 73,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/73-codex.md",
+   "costUsd": 0.695945,
+   "minutes": 3.0726833333333334,
+   "at": "2026-12-29T23:57:29.600Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 74,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/74-codex.md",
+   "costUsd": 0.7446456,
+   "minutes": 3.6121000000000003,
+   "at": "2026-12-30T00:01:13.641Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 75,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/75-codex.md",
+   "costUsd": 0.7564326,
+   "minutes": 3.159533333333333,
+   "at": "2026-12-30T00:04:25.473Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 76,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/76-codex.md",
+   "costUsd": 0.9395990000000001,
+   "minutes": 4.485516666666667,
+   "at": "2026-12-30T00:08:56.828Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
   }
  ],
  "defects": [
@@ -8090,12 +8164,533 @@
      70
     ]
    }
+  },
+  {
+   "id": "D324",
+   "claim": "Holding Enter can activate a reveal after focus moves onto its handle, because repeated keydowns are not ignored",
+   "where": "src/react/RevealHandle.tsx:211 (RevealHandle)",
+   "severity": "low",
+   "scenario": "Hold Enter on a focused control and move focus to a hidden pane's reveal button while the key is still down → the next repeat shows the pane even though the new button never received the initial press. The click affordance in the same layer explicitly suppresses repeats that began on another control.",
+   "size": "line",
+   "cause": "keydown activation ignores repeat",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D325",
+   "claim": "Fitted styles break variable-backed margin shorthands when a logical margin is also present",
+   "where": "src/react/container-layout/logical.ts:43 (physicalEdges)",
+   "severity": "medium",
+   "scenario": "Fit a container with `margin: 'var(--card-margin)'`, `marginInlineStart: 6`, and an inherited `--card-margin: 8px 16px` → splitting the shorthand copies the unresolved variable into each physical margin. The two-value substitution is invalid in a longhand, so the frame loses its top, right, and bottom margins in LTR. The browser would resolve the shorthand first and override only the left margin.",
+   "fix": [
+    "src/react/container-layout/styles.ts",
+    "src/react/container-layout/overflow.ts"
+   ],
+   "size": "design",
+   "cause": "shorthand expansion happens before variable substitution",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71,
+    72,
+    73,
+    76
+   ],
+   "sources": {
+    "codex": [
+     71,
+     72,
+     73,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D326",
+   "claim": "A scroll ref can stay unbound when its element mounts in a separate, later commit",
+   "where": "src/react/container-layout/binding.ts:58 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "A mounted store-driven Container receives an object scrollRef whose target is rendered by a sibling that first shows its overflow wrapper after local state changes. While the ref is empty the binding installs no observer, and the sibling's commit does not rerender the Container. The Container keeps measuring its own box and never observes the scroller until the Container renders again. The same gap can recur when an existing target is removed and replaced in separate sibling commits.",
+   "fix": [
+    "src/react/container/store.tsx",
+    "src/react/container/props.ts"
+   ],
+   "size": "design",
+   "cause": "attachment detection only observes an already attached element",
+   "confidence": "sure",
+   "recurs": "D311",
+   "firstOccasion": 71,
+   "sightings": [
+    71,
+    74
+   ],
+   "sources": {
+    "codex": [
+     71,
+     74
+    ]
+   }
+  },
+  {
+   "id": "D327",
+   "claim": "A variable-backed transform origin can disable the entire container view",
+   "where": "src/react/container-layout/styles.ts:35 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Set a nonidentity view, an authored rotate transform, and `transformOrigin: 'var(--pivot)'` with `--pivot: right bottom`. The generated transform embeds the unresolved variable as one length in a translate and in a calc. After substitution the declaration is invalid, so the authored rotation and the view both disappear while the layout still reports its nonidentity view.",
+   "size": "design",
+   "cause": "parsing authored origin before CSS variable substitution",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71,
+    73,
+    74,
+    75,
+    76
+   ],
+   "sources": {
+    "codex": [
+     71,
+     73,
+     74,
+     75,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D328",
+   "claim": "Checking overflow margins can cancel an unrelated CSS transition",
+   "where": "src/react/container-layout/overflow.ts:129 (stylesheetMargins)",
+   "severity": "low",
+   "scenario": "A negative-overflow container already has a generated leading margin while its own opacity is transitioning. An ancestor attribute change triggers a style check. The check sets `transition: none !important` and forces style resolution to read the margins, which cancels the opacity transition and can snap the container to its target opacity.",
+   "size": "function",
+   "cause": "suppressing all transitions during a margin probe",
+   "confidence": "likely",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D329",
+   "claim": "Workspace dispatch acknowledges a custom resize before the outer transaction commits",
+   "where": "src/react/Workspace.tsx:515 (Workspace)",
+   "severity": "low",
+   "scenario": "A custom affordance dispatches a resize with an onDispatched callback inside store.transact, then a later operation throws. The workspace invokes the callback and marks dragResized before the transaction outcome is known. The sizes and journaled writes roll back, but the callback has already reported success and the added resize markers survive. ContainerHost dispatch defers the callback to successful settlement and journals its drag log updates.",
+   "fix": [
+    "src/workspace.ts",
+    "src/drag-log.ts"
+   ],
+   "size": "function",
+   "cause": "eager callback and unjournaled resize markers",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D330",
+   "claim": "Valid uppercase transform-origin keywords are not recognized, which disables the composed view transform",
+   "where": "src/react/container-layout/styles.ts:24 (originOffsets)",
+   "severity": "low",
+   "scenario": "Apply view={{ x: 0, y: 0, scale: 2 }} with style={{ transform: 'rotate(10deg)', transformOrigin: 'LEFT TOP' }}. CSS accepts the case-insensitive origin keywords, but the adapter embeds LEFT and TOP as lengths in translate(calc(...)), invalidating the whole transform. The box loses both the authored rotation and the view scale while the layout still reports scale 2.",
+   "size": "line",
+   "cause": "case-sensitive parsing of CSS keywords",
+   "confidence": "sure",
+   "firstOccasion": 72,
+   "sightings": [
+    72
+   ],
+   "sources": {
+    "codex": [
+     72
+    ]
+   }
+  },
+  {
+   "id": "D331",
+   "claim": "Dragging a workspace seam writes the wrong size to a rotated root",
+   "where": "src/react/Workspace.tsx:649 (writeDraggedSize)",
+   "severity": "medium",
+   "scenario": "Place a 200px by 100px root with a 30-degree CSS rotation beside another workspace root in a sufficiently large frame. Its drawn horizontal extent is about 223px. An x-seam gesture that asks for 40 more workspace pixels writes about 236px of CSS width, which adds only about 31px to the drawn extent. The reported width and the measured width disagree, so the seam falls behind successive pointer samples.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "design",
+   "cause": "treating a rotated bounding-box extent as a single scaled CSS dimension",
+   "confidence": "sure",
+   "firstOccasion": 72,
+   "sightings": [
+    72
+   ],
+   "sources": {
+    "codex": [
+     72
+    ]
+   }
+  },
+  {
+   "id": "D332",
+   "claim": "A theme variable that resolves to none invalidates the composed transform, dropping container pan and zoom",
+   "where": "src/react/container-layout/styles.ts:47 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Pass style={{ transform: 'var(--panel-transform, none)' }} to a Container with a nonidentity view. With no theme override the authored transform validly resolves to none. Appending the generated translate and scale makes the substituted transform list start with none, which invalidates the entire declaration. The container renders without the view its layout reports.",
+   "size": "design",
+   "cause": "concatenating an unresolved authored transform into a transform list",
+   "confidence": "sure",
+   "firstOccasion": 72,
+   "sightings": [
+    72
+   ],
+   "sources": {
+    "codex": [
+     72
+    ]
+   }
+  },
+  {
+   "id": "D333",
+   "claim": "A clipped seam segment can take the only tab stop from a visible segment of the same seam",
+   "where": "src/react/affordances.tsx:574 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "Use a Warp grid with a track seam split into row segments and scroll until frozen panes cover the first segment while a later segment of the same keyboard group remains visible. The first segment claims the group's tab stop even when clipping reduced it to zero area, so Tab focuses an invisible element and skips the visible handle.",
+   "size": "function",
+   "cause": "keyboard group selection ignores clipped geometry",
+   "confidence": "likely",
+   "firstOccasion": 72,
+   "sightings": [
+    72
+   ],
+   "sources": {
+    "codex": [
+     72
+    ]
+   }
+  },
+  {
+   "id": "D334",
+   "claim": "A Space press can trigger a desktop control after Enter changes its action while Space is held",
+   "where": "src/react/affordances.tsx:746 (ClickAffordance)",
+   "severity": "low",
+   "scenario": "Focus a desktop minimize button, hold Space, press and release Enter, then release Space. Enter replaces the held Space record and its keyup clears the record. The browser's Space click is then treated as assistive activation with no recorded press. If Enter changed the button's action, the stale Space press can act on that changed action. Holding both keys should preserve each press's identity through its own release.",
+   "size": "function",
+   "cause": "one keyboard press slot shared by two activation keys",
+   "confidence": "likely",
+   "recurs": "D309",
+   "firstOccasion": 73,
+   "sightings": [
+    73
+   ],
+   "sources": {
+    "codex": [
+     73
+    ]
+   }
+  },
+  {
+   "id": "D335",
+   "claim": "Explicit zero margins declared in a stylesheet are overridden by overflow compensation",
+   "where": "src/react/container-layout/overflow.ts:131 (stylesheetMargins)",
+   "severity": "medium",
+   "scenario": "A container's class explicitly sets `margin-left: 0` to keep its origin flush. Drag a desktop window past its left edge so the layout requests a 40px leading margin. The stylesheet reader treats the resolved zero as an absent declaration and writes a 40px inline margin, with corresponding scroll compensation when a scroller is supplied. The authored margin should take precedence just as `style={{ marginLeft: 0 }}` does.",
+   "size": "design",
+   "cause": "computed zero used as a test for declaration presence",
+   "confidence": "sure",
+   "recurs": "D322",
+   "firstOccasion": 73,
+   "sightings": [
+    73,
+    74,
+    75,
+    76
+   ],
+   "sources": {
+    "codex": [
+     73,
+     74,
+     75,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D336",
+   "claim": "Logical margin shorthands lose their second value when it comes from a CSS variable",
+   "where": "src/react/container-layout/logical.ts:57 (physicalEdges)",
+   "severity": "medium",
+   "scenario": "A fitted container has style={{ marginInline: 'var(--pane-margin)' }} and inherits --pane-margin: 8px 16px from its parent. The adapter writes var(--pane-margin) to both physical margin longhands. Both declarations become invalid because a longhand accepts only one margin value. The shorthand should resolve to an 8px start margin and a 16px end margin.",
+   "size": "design",
+   "cause": "splitting a shorthand before CSS variable substitution",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    75
+   ],
+   "sources": {
+    "codex": [
+     74,
+     75
+    ]
+   }
+  },
+  {
+   "id": "D337",
+   "claim": "Fitting a container breaks frame styles that reference local custom properties",
+   "where": "src/react/container-layout/styles.ts:214 (splitFrameStyles)",
+   "severity": "medium",
+   "scenario": "Render a fitted Container with style={{ '--gutter': '12px', marginLeft: 'var(--gutter)' }}, using the usual CSSProperties intersection to type the custom property. The margin is moved to the outer frame while --gutter stays on its child. The frame cannot resolve the variable, so the authored margin disappears.",
+   "size": "function",
+   "cause": "moving CSS declarations outside their custom property scope",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    76
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D338",
+   "claim": "Hiding a fitted container through its class leaves a blank frame in the layout",
+   "where": "src/react/container/store.tsx:306 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "A tab host hides a fitted Container by toggling a class whose rule sets display: none. The class is on the inner box, while the outer frame still occupies its configured width and height. The same Container without fit leaves no slot when hidden.",
+   "fix": [
+    "src/react/container-layout/overflow.ts"
+   ],
+   "size": "design",
+   "cause": "frame visibility only accounts for lifecycle and inline display",
+   "confidence": "sure",
+   "recurs": "D304",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D339",
+   "claim": "A split preview makes undrawn overlay panes eligible drop targets",
+   "where": "src/react/container/store.tsx:206 (readRenderedBaseLayout)",
+   "severity": "medium",
+   "scenario": "Adapt the overlay-only split example in src/react/container.dropIntent.test.tsx to draw and mark pane B while omitting pane A. Hover B to start a layout split preview, then move onto A's base slot. The existence of B's marker makes the base-layout reader include A too. While the preview is active the drop resolver tests all those base placements, so the empty slot can take a split onto A.",
+   "size": "function",
+   "cause": "a single marker admits every overlay pane to the base layout",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    75,
+    76
+   ],
+   "sources": {
+    "codex": [
+     74,
+     75,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D340",
+   "claim": "An unregistered workspace root can keep its old slot in the row",
+   "where": "src/react/Workspace.tsx:693 (WorkspaceRoot)",
+   "severity": "medium",
+   "scenario": "Keep the host's WorkspaceRoot wrappers mounted in a flex row and unregister the sidebar's store node. The registration history correctly keeps the missing endpoint in the arrangement so its neighbor can fill, but the sidebar wrapper is still reported placed. Its authored width still takes up space, preventing the neighbor from filling the vacated slot.",
+   "size": "function",
+   "cause": "the wrapper's visibility ignores known unregistration",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D341",
+   "claim": "Workspace resize completion ignores pending size publications for roots outside the active seam",
+   "where": "src/react/Workspace.tsx:539 (onActiveChange)",
+   "severity": "medium",
+   "scenario": "Put two fixed side roots around one flexible center and resize either seam while workspace sizing is reducing both side widths. The dispatch saves the other side's drawn width in the same transaction. If that other root alone has a pending publication, release checks only the seam's own panes for pending writes. The workspace ends resize suppression before that sibling's final width publishes, so its nested panes can settle-animate the delayed resize.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "final-paint tracking uses declared endpoints in place of actual writes",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75
+   ],
+   "sources": {
+    "codex": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D342",
+   "claim": "Applying a view changes the pivot of a rotation styled by a class",
+   "where": "src/react/container-layout/styles.ts:42 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Give the Container class a stylesheet rule `transform-origin: left top`, pass `style={{ transform: 'rotate(10deg)' }}`, then turn on a non-identity `view`. Before the view, the class supplies the rotation pivot. With the view, the renderer adds an inline `transformOrigin: '50% 50%'`, shifting the rotation and the pane positions even though the class and authored transform stayed the same.",
+   "fix": [
+    "src/react/container/store.tsx"
+   ],
+   "size": "design",
+   "cause": "composed transform defaults to center without consulting the authored CSS",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75
+   ],
+   "sources": {
+    "codex": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D343",
+   "claim": "Pressing Enter and Space together can click a control twice for the same Enter press",
+   "where": "src/react/affordances.tsx:744 (ClickAffordance)",
+   "severity": "low",
+   "scenario": "On a focused desktop toggle, press and hold Enter so it clicks, then press Space while Enter is held → Space replaces the sole key record with an unspent record, so the next Enter repeat generates a second click and consumes Space's record. Each key press should keep its own activation state.",
+   "size": "function",
+   "cause": "one activation record shared by two keys",
+   "confidence": "sure",
+   "recurs": "D296",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "codex": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D344",
+   "claim": "A custom neighbor resize can switch to a different pane before React redraws the seam",
+   "where": "src/react/affordances.tsx:506 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "Start a custom drag of the A–B seam in a neighbor-resize strip ordered A, B, C. Reorder C between A and B through the store, then dispatch another sample while the old callback is still committed, for example while publication is throttled. A and B still have the same registration, lifecycle and parent, so the binding check passes. The host resolves the same seam ID to A–C and resizes C. The built-in path checks the live participants and rejects this sample.",
+   "size": "function",
+   "cause": "custom drag validates old pane records but does not match them to the live seam",
+   "confidence": "sure",
+   "recurs": "D252",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "codex": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D345",
+   "claim": "Page scrolling leaves a workspace seam behind when one root sticks to the viewport",
+   "where": "src/react/Workspace.tsx:447 (Workspace)",
+   "severity": "medium",
+   "scenario": "Put a sticky sidebar beside a taller main root and scroll the page through the sidebar's sticky threshold. The sidebar moves relative to the workspace without changing size. The page's scroll event targets the document, which is absent from the element-only frames set, so the measured seam keeps its old cross-axis position or length until another refresh.",
+   "size": "line",
+   "cause": "document scroll is filtered out",
+   "confidence": "sure",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "codex": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D346",
+   "claim": "Placed overlay panes lose the geometry used for arrow-key navigation",
+   "where": "src/react/container/store.tsx:192 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Draw panes from a placed Container's overlay without chrome, using focusable data-node elements at the supplied placements. The base-layout path recognizes those markers for pointer drops, but geometry publishing is given an empty placement map and the flow measurement path is off. Keyboard navigation therefore cannot score these panes by their displayed positions.",
+   "size": "function",
+   "cause": "placed geometry is gated on the presence of chrome",
+   "confidence": "sure",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "codex": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D347",
+   "claim": "A workspace seam keeps stale bounds when a child is remeasured inside a fixed-size root",
+   "where": "src/react/Workspace.tsx:298 (Workspace)",
+   "severity": "medium",
+   "scenario": "Register a strategy whose limits hook uses the natural width of a content-sized child as its root's minimum. Change that child's text or load its image while the WorkspaceRoot and its ancestors keep the same border boxes. The host updates its natural measurements, but the Workspace listens only to store publications and host attachment changes. Its drawn separator can keep advertising the old minimum while a new drag uses the new limit.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "workspace cache invalidation omits host input changes",
+   "confidence": "sure",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "codex": [
+     76
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
+ "reviewAt": "44f597c71a658c07742d29d2ca39f54e783f2db6",
  "fixMoves": [
   {
    "run": 2,
@@ -8249,6 +8844,13 @@
    "after": 61,
    "from": "9ad268be996e33449688f0c06221d8c53c8b5a01",
    "to": "d80dd4771531838668fec78191b5af99adad4663",
+   "changed": true
+  },
+  {
+   "run": 467,
+   "after": 70,
+   "from": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
+   "to": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
    "changed": true
   }
  ],
@@ -8423,6 +9025,15 @@
    "from": "d80dd4771531838668fec78191b5af99adad4663",
    "to": "d80dd4771531838668fec78191b5af99adad4663",
    "changed": false
+  },
+  {
+   "id": "D293",
+   "run": null,
+   "verdict": "fixed",
+   "after": 70,
+   "from": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
+   "to": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
+   "changed": false
   }
  ],
  "drifts": [
@@ -8468,6 +9079,12 @@
    "to": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
    "kept": 0.459,
    "gained": 10
+  },
+  {
+   "after": 70,
+   "from": "53438eee2ed32f6f22e8a928f0b90259952b77c6",
+   "to": "44f597c71a658c07742d29d2ca39f54e783f2db6",
+   "kept": 0.988
   }
  ]
 }

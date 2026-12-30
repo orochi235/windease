@@ -1,11 +1,11 @@
 # react.gesture-binding: saturation
 
-Repeated blind reviews of the area `react.gesture-binding` (14 files, 1280 lines) at the frozen commit
+Repeated blind reviews of the area `react.gesture-binding` (16 files, 1280 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D293 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr ledger report react.gesture-binding` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D327 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr ledger report react.gesture-binding` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -85,6 +85,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  68 | codex  |        5 |   2 |      310 | 190 |  64 |      587.9 |  277.9 |    35.8% | $0.65 |    $0.14 |     2.9 |
 |  69 | codex  |       10 |   6 |      316 | 192 |  68 |      583.1 |  267.1 |    35.5% | $0.92 |    $0.14 |     4.7 |
 |  70 | codex  |       12 |   6 |      322 | 195 |  70 |      589.7 |  267.7 |    35.2% | $0.84 |    $0.14 |     4.3 |
+|  71 | codex  |        6 |   6 |      328 | 201 |  70 |      612.5 |  284.5 |    35.9% | $0.78 |    $0.14 |     3.1 |
+|  72 | codex  |        5 |   4 |      332 | 204 |  71 |      621.0 |  289.0 |    36.1% | $0.98 |    $0.14 |     4.9 |
+|  73 | codex  |        4 |   2 |      334 | 205 |  71 |      625.9 |  291.9 |    36.1% | $0.70 |    $0.14 |     3.1 |
+|  74 | codex  |        8 |   5 |      339 | 208 |  72 |      635.4 |  296.4 |    36.1% | $0.74 |    $0.14 |     3.6 |
+|  75 | codex  |        6 |   2 |      341 | 208 |  73 |      633.4 |  292.4 |    35.7% | $0.76 |    $0.14 |     3.2 |
+|  76 | codex  |       10 |   5 |      346 | 212 |  73 |      649.8 |  303.8 |    35.8% | $0.94 |    $0.14 |     4.5 |
 
 ## Estimates
 
@@ -93,8 +99,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         9 |       41 |       59.3 |   18.3 |    32.7% |       – |
-| all sources | Chao2     |        70 |      322 |       70.0 |  267.7 |    35.2% |       – |
+| codex       | Chao2     |         6 |       24 |       64.1 |   40.1 |    40.7% |       – |
+| all sources | Chao2     |        76 |      346 |       76.0 |  303.8 |    35.8% |       – |
 
 ## Defects
 
@@ -425,3 +431,27 @@ Each source's column counts the occasions that found the defect.
 | D321 | Removing a container can leave its overflow compensation applied to the scroller                                                               | src/react/container-layout/overflow.ts:234 (useOverflowOrigin)               |    70 |     1 | low      |
 | D322 | Overflow compensation overwrites a leading margin declared in a stylesheet                                                                     | src/react/container-layout/overflow.ts:40 (scrollExtentStyle)                |    70 |     1 | low      |
 | D323 | Workspace clip lengths cannot resolve percentage math containing atan2                                                                         | src/react/css-length.ts:37 (evaluate)                                        |    70 |     1 | low      |
+| D324 | Holding Enter can activate a reveal after focus moves onto its handle, because repeated keydowns are not ignored                               | src/react/RevealHandle.tsx:211 (RevealHandle)                                |    71 |     1 | low      |
+| D325 | Fitted styles break variable-backed margin shorthands when a logical margin is also present                                                    | src/react/container-layout/logical.ts:43 (physicalEdges)                     |    71 |     4 | medium   |
+| D326 | A scroll ref can stay unbound when its element mounts in a separate, later commit                                                              | src/react/container-layout/binding.ts:58 (useElementBinding)                 |    71 |     2 | medium   |
+| D327 | A variable-backed transform origin can disable the entire container view                                                                       | src/react/container-layout/styles.ts:35 (viewedStyle)                        |    71 |     5 | medium   |
+| D328 | Checking overflow margins can cancel an unrelated CSS transition                                                                               | src/react/container-layout/overflow.ts:129 (stylesheetMargins)               |    71 |     1 | low      |
+| D329 | Workspace dispatch acknowledges a custom resize before the outer transaction commits                                                           | src/react/Workspace.tsx:515 (Workspace)                                      |    71 |     1 | low      |
+| D330 | Valid uppercase transform-origin keywords are not recognized, which disables the composed view transform                                       | src/react/container-layout/styles.ts:24 (originOffsets)                      |    72 |     1 | low      |
+| D331 | Dragging a workspace seam writes the wrong size to a rotated root                                                                              | src/react/Workspace.tsx:649 (writeDraggedSize)                               |    72 |     1 | medium   |
+| D332 | A theme variable that resolves to none invalidates the composed transform, dropping container pan and zoom                                     | src/react/container-layout/styles.ts:47 (viewedStyle)                        |    72 |     1 | medium   |
+| D333 | A clipped seam segment can take the only tab stop from a visible segment of the same seam                                                      | src/react/affordances.tsx:574 (AffordanceLayer)                              |    72 |     1 | medium   |
+| D334 | A Space press can trigger a desktop control after Enter changes its action while Space is held                                                 | src/react/affordances.tsx:746 (ClickAffordance)                              |    73 |     1 | low      |
+| D335 | Explicit zero margins declared in a stylesheet are overridden by overflow compensation                                                         | src/react/container-layout/overflow.ts:131 (stylesheetMargins)               |    73 |     4 | medium   |
+| D336 | Logical margin shorthands lose their second value when it comes from a CSS variable                                                            | src/react/container-layout/logical.ts:57 (physicalEdges)                     |    74 |     2 | medium   |
+| D337 | Fitting a container breaks frame styles that reference local custom properties                                                                 | src/react/container-layout/styles.ts:214 (splitFrameStyles)                  |    74 |     2 | medium   |
+| D338 | Hiding a fitted container through its class leaves a blank frame in the layout                                                                 | src/react/container/store.tsx:306 (StoreContainer)                           |    74 |     1 | medium   |
+| D339 | A split preview makes undrawn overlay panes eligible drop targets                                                                              | src/react/container/store.tsx:206 (readRenderedBaseLayout)                   |    74 |     3 | medium   |
+| D340 | An unregistered workspace root can keep its old slot in the row                                                                                | src/react/Workspace.tsx:693 (WorkspaceRoot)                                  |    74 |     1 | medium   |
+| D341 | Workspace resize completion ignores pending size publications for roots outside the active seam                                                | src/react/Workspace.tsx:539 (onActiveChange)                                 |    75 |     1 | medium   |
+| D342 | Applying a view changes the pivot of a rotation styled by a class                                                                              | src/react/container-layout/styles.ts:42 (viewedStyle)                        |    75 |     1 | medium   |
+| D343 | Pressing Enter and Space together can click a control twice for the same Enter press                                                           | src/react/affordances.tsx:744 (ClickAffordance)                              |    76 |     1 | low      |
+| D344 | A custom neighbor resize can switch to a different pane before React redraws the seam                                                          | src/react/affordances.tsx:506 (AffordanceLayer)                              |    76 |     1 | medium   |
+| D345 | Page scrolling leaves a workspace seam behind when one root sticks to the viewport                                                             | src/react/Workspace.tsx:447 (Workspace)                                      |    76 |     1 | medium   |
+| D346 | Placed overlay panes lose the geometry used for arrow-key navigation                                                                           | src/react/container/store.tsx:192 (StoreContainer)                           |    76 |     1 | medium   |
+| D347 | A workspace seam keeps stale bounds when a child is remeasured inside a fixed-size root                                                        | src/react/Workspace.tsx:298 (Workspace)                                      |    76 |     1 | medium   |

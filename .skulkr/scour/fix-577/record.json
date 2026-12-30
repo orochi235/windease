@@ -1,0 +1,378 @@
+{
+ "run": 577,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "43fdfb89ab4246abaa454490c51b9ae1cd6e73c9",
+     "defects": [
+      {
+       "id": "D325",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts",
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D336",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/logical.ts"
+       ]
+      },
+      {
+       "id": "D330",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts"
+       ]
+      },
+      {
+       "id": "D327",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts"
+       ]
+      },
+      {
+       "id": "D332",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts"
+       ]
+      },
+      {
+       "id": "D337",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/styles.ts"
+       ]
+      },
+      {
+       "id": "D328",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D335",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D338",
+       "recurrent": false,
+       "files": [
+        "src/react/container-layout/overflow.ts"
+       ]
+      },
+      {
+       "id": "D344",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D333",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D343",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D334",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D341",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D324",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D329",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts",
+        "src/drag-log.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D325",
+       "verdict": "fixed",
+       "line": "[D325] Variable-backed physical margin shorthand (scour) | fixed `64cc4ee44`",
+       "sha": null
+      },
+      {
+       "id": "D336",
+       "verdict": "fixed",
+       "line": "[D336] Variable-backed logical margin shorthand (scour) | fixed `64cc4ee44`",
+       "sha": null
+      },
+      {
+       "id": "D330",
+       "verdict": "fixed",
+       "line": "[D330] Uppercase transform-origin keywords (scour) | fixed `d82f358be`",
+       "sha": null
+      },
+      {
+       "id": "D327",
+       "verdict": "fixed",
+       "line": "[D327] Variable-backed transform origin (scour) | fixed `64cc4ee44`",
+       "sha": null
+      },
+      {
+       "id": "D332",
+       "verdict": "fixed",
+       "line": "[D332] Authored transform resolving to `none` (scour) | fixed `64cc4ee44`",
+       "sha": null
+      },
+      {
+       "id": "D337",
+       "verdict": "fixed",
+       "line": "[D337] Fitted frame styles losing the box’s CSS scope (scour) | fixed `64cc4ee44` and `f5d56afc0`",
+       "sha": null
+      },
+      {
+       "id": "D328",
+       "verdict": "fixed",
+       "line": "[D328] Margin probing canceling opacity transitions (scour) | fixed `b913e5f21`",
+       "sha": null
+      },
+      {
+       "id": "D335",
+       "verdict": "fixed",
+       "line": "[D335] Stylesheet zero margins losing to overflow compensation (scour) | fixed `b913e5f21`. An authored margin equal to the generated amount remains indistinguishable by computed value. Is a computed-style read on generated-margin changes acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D338",
+       "verdict": "fixed",
+       "line": "[D338] Class-hidden fitted container leaving an empty frame (scour) | fixed `1486062cc`, `5a042dd23`, and `843269322`",
+       "sha": null
+      },
+      {
+       "id": "D344",
+       "verdict": "fixed",
+       "line": "[D344] Custom resize switching pane participants (scour) | fixed `949629409`. Is an ordered participant check per custom drag sample acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D333",
+       "verdict": "fixed",
+       "line": "[D333] Covered seam segment claiming the tab stop (scour) | fixed `216a2f57c`",
+       "sha": null
+      },
+      {
+       "id": "D343",
+       "verdict": "fixed",
+       "line": "[D343] Enter repeat activating during a Space press (scour) | fixed `684634980`",
+       "sha": null
+      },
+      {
+       "id": "D334",
+       "verdict": "fixed",
+       "line": "[D334] Held Space activating a changed action (scour) | fixed `684634980`",
+       "sha": null
+      },
+      {
+       "id": "D341",
+       "verdict": "fixed",
+       "line": "[D341] Resize completion missing pending sibling writes (scour) | fixed `04b699085`. Is scanning a custom renderer’s supplied write set per sample acceptable?",
+       "sha": null
+      },
+      {
+       "id": "D324",
+       "verdict": "fixed",
+       "line": "[D324] Repeated activation key triggering a reveal (scour) | fixed `182fff868`",
+       "sha": null
+      },
+      {
+       "id": "D329",
+       "verdict": "fixed",
+       "line": "[D329] Workspace acknowledging a rolled-back resize (scour) | fixed `9197b56db`",
+       "sha": null
+      }
+     ],
+     "commits": 15,
+     "branch": "scour577-react.gesture-binding-b1",
+     "verify": {
+      "ok": true,
+      "files": 33,
+      "testFiles": {
+       "failed": 0,
+       "passed": 277,
+       "total": 277
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 2.3510759000000006,
+     "minutes": 24.770683333333334
+    },
+    {
+     "n": 2,
+     "on": "64201b57384408c05485241a8ef661fd33ebb00a",
+     "defects": [
+      {
+       "id": "D326",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx",
+        "src/react/container/props.ts"
+       ]
+      },
+      {
+       "id": "D342",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D346",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D339",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D347",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D345",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D340",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D331",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D326",
+       "verdict": "fixed",
+       "line": "[D326] Late-mounted and replaced scroll refs (scour) fixed `33793e873`",
+       "sha": null
+      },
+      {
+       "id": "D342",
+       "verdict": "fixed",
+       "line": "[D342] Stylesheet transform pivots (scour) fixed `aa94abb10`",
+       "sha": null
+      },
+      {
+       "id": "D346",
+       "verdict": "fixed",
+       "line": "[D346] Keyboard geometry for marked overlay panes (scour) fixed `d31b9c194`",
+       "sha": null
+      },
+      {
+       "id": "D339",
+       "verdict": "fixed",
+       "line": "[D339] Split previews target undrawn overlay panes (scour) fixed `d31b9c194`",
+       "sha": null
+      },
+      {
+       "id": "D347",
+       "verdict": "fixed",
+       "line": "[D347] Stale workspace limits after content resize (scour) fixed `f5e301421`",
+       "sha": null
+      },
+      {
+       "id": "D345",
+       "verdict": "fixed",
+       "line": "[D345] Sticky workspace seams drift on page scroll (scour) fixed `5c7098b91`",
+       "sha": null
+      },
+      {
+       "id": "D340",
+       "verdict": "fixed",
+       "line": "[D340] Unregistered workspace roots retain their slots (scour) fixed `39a999eea`",
+       "sha": null
+      },
+      {
+       "id": "D331",
+       "verdict": "fixed",
+       "line": "[D331] Seam resizing writes the wrong dimension on rotated roots (scour) fixed `a6700b4a2`. Is the additional transform-chain read per workspace measurement acceptable?",
+       "sha": null
+      }
+     ],
+     "commits": 7,
+     "branch": "scour577-react.gesture-binding-b2",
+     "verify": {
+      "ok": true,
+      "files": 33,
+      "testFiles": {
+       "failed": 0,
+       "passed": 277,
+       "total": 277
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 1.3355058999999998,
+     "minutes": 15.011616666666667
+    }
+   ]
+  }
+ ],
+ "commit": "43fdfb89ab4246abaa454490c51b9ae1cd6e73c9",
+ "on": "main",
+ "started": "2026-12-30T02:02:49.159Z"
+}
