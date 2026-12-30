@@ -2,15 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import { machineIdentity } from '../fsm.js';
 import type { StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
-import {
-  ENTERABLE,
-  measuredCollapsed,
-  measuredUnplaced,
-  type Showing,
-  treeShowing,
-  usableRect,
-  withGeometry,
-} from '../showing.js';
+import { ENTERABLE, type Showing, treeShowing, withGeometry } from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
 import { isFocusable, rendersSubtree } from './successor.js';
@@ -32,11 +24,6 @@ export function navigationCheck(
   return { drag: geometry.activeDrag?.(), strategies, trees: new Map() };
 }
 
-/** Whether the host can measure a pane large enough for navigation. */
-export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean {
-  return usableRect(geometry.rectOf(id));
-}
-
 /** Whether the pane and every enclosing slot are reachable for this target. */
 export function hasReachableRect(
   store: Store,
@@ -50,18 +37,21 @@ export function hasReachableRect(
   if (!measured) {
     if (target === 'measured') return false;
     if (target === 'strategy') {
-      if (measuredUnplaced(geometry, id)) return false;
       const parent = view.getParent(id);
       if (!parent || navigationShowing(view, parent, id, check) !== 'open') return false;
-    } else if (measuredCollapsed(geometry, id) === true) return false;
+    }
   }
   // A preview can omit a mounted wrapper's own measurement while its ancestors still draw it.
   return view
     .getAncestors(id)
-    .every(
-      (node) =>
-        (!measured && target === 'mounted-wrapper' && node.id === id) ||
-        canNavigateWithin(store, geometry, node.id, check),
+    .every((node) =>
+      canNavigateWithin(
+        store,
+        geometry,
+        node.id,
+        check,
+        !measured && target === 'mounted-wrapper' && node.id === id,
+      ),
     );
 }
 
@@ -89,11 +79,12 @@ export function canNavigateWithin(
   geometry: GeometrySource,
   id: NodeId,
   check = navigationCheck(geometry),
+  mountedWrapper = false,
 ): boolean {
   const { view = store.published, drag, strategies } = check;
   const parent = view.getParent(id);
   const tree = parent ? navigationShowing(view, parent, id, check) : 'open';
-  return ENTERABLE[withGeometry({ view, geometry, drag, strategies }, id, tree)];
+  return ENTERABLE[withGeometry({ view, geometry, drag, strategies }, id, tree, mountedWrapper)];
 }
 
 /** Navigation needs both a published pane and a still-eligible live node. */

@@ -651,7 +651,13 @@ export function withGeometry(
   { view, geometry, drag, strategies }: ShowingQuery,
   id: NodeId,
   tree: Showing,
+  mountedWrapper = false,
 ): Showing {
+  if (mountedWrapper) {
+    // A preview may omit its own mounted box. A current explicit collapse still applies.
+    if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
+    return measuredCollapsed(geometry, id) === true ? 'collapsed' : 'open';
+  }
   if (tree !== 'open' && tree !== 'unknown') return tree;
   if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
   if (measuredUnplaced(geometry, id)) return 'unplaced';

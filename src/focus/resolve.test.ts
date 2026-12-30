@@ -448,3 +448,24 @@ it('uses dated geometry for directional ranking and document order while cycling
   expect(resolveNavigation({ store, geometry: stale, from: id('a'), intent: 'right' })).toBeNull();
   expect(cycleOrder(store, stale)).toEqual([id('c'), id('a'), id('b')]);
 });
+
+it.each([false, true, undefined])(
+  'checks policy choices against geometry currency (%s)',
+  (current) => {
+    const { store, geometry } = grid(new Store({ navigationPolicy: () => id('b') }));
+    store.setStrategy(id('z'), 'strip');
+    store.updateContainerConfig(id('z'), { fill: true });
+    expect(
+      resolveNavigation({
+        store,
+        from: id('a'),
+        intent: 'down',
+        geometry: {
+          rectOf: (node) =>
+            node === id('b') ? { ...geometry.rectOf(node)!, w: 0 } : geometry.rectOf(node),
+          isCurrent: (node) => (node === id('b') ? current : true),
+        },
+      }),
+    ).toBe(id(current === false ? 'b' : 'c'));
+  },
+);
