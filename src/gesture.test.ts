@@ -154,6 +154,30 @@ describe('Gesture — arming', () => {
     expect(onEnd.mock.calls).toEqual([['cancel']]);
   });
 
+  it('rejects an in-flight offer if its permission callback commits the existing arm', () => {
+    const store = new Store();
+    const onArm = vi.fn();
+    const commit = vi.fn();
+    const gesture = new Gesture<string>({
+      name: 'settling offer',
+      permits: (target) => {
+        if (target === 'B') gesture.release();
+        return true;
+      },
+      commit,
+      onArm,
+      settle: (done) => whenTransactionSettles(store, done),
+    });
+    store.transact(() => {
+      gesture.begin();
+      gesture.offer('A');
+      expect(gesture.offer('B')).toBe(false);
+      expect(gesture.state().armed).toBe('A');
+    });
+    expect(commit).toHaveBeenCalledExactlyOnceWith('A', expect.any(Function));
+    expect(onArm.mock.calls).toEqual([['A'], [null]]);
+  });
+
   describe('inside an outer transaction', () => {
     const setup = (label?: string) => {
       const store = new Store();

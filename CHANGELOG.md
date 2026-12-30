@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse in-flight gesture offers when a callback commits an arm and starts settlement.
+
 - Report when the browser declines a pointer capture request.
 
 - Cancel pointer sessions when the document becomes hidden.

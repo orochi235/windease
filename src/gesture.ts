@@ -130,13 +130,14 @@ export class Gesture<T> {
     if (!initial.active || this.settling === generation) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
-    if (this.current !== initial) return false;
+    if (this.current !== initial || this.settling === generation) return false;
     const was = initial.armed;
     const changed = next === null || was === null ? next !== was : !same(was, next);
+    if (this.current !== initial || this.settling === generation) return false;
     const message = this.describe(next);
-    if (this.current !== initial) return false;
+    if (this.current !== initial || this.settling === generation) return false;
     if (changed) this.trace(next, was);
-    if (this.current !== initial) return false;
+    if (this.current !== initial || this.settling === generation) return false;
     const messageChanged = message !== initial.message;
     const offered =
       changed || !Object.is(next, was) || messageChanged
