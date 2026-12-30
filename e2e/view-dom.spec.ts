@@ -81,3 +81,25 @@ for (const [name, declarations] of placements) {
       expect(value).toBeCloseTo(result.drawn[index]!, 1);
   });
 }
+
+test('measures nested SVG CSS percentages in the enclosing viewport', async ({ page }) => {
+  await page.goto('/');
+  const sizes = await page.evaluate(async (source) => {
+    const { ownBox }: typeof import('../src/view-dom.js') = await import(source);
+    const frame = document.body.appendChild(document.createElement('div'));
+    frame.innerHTML = `<svg style="width:400px;height:200px;rotate:30deg" viewBox="0 0 400 200">
+      <svg width="100" height="40" style="width:50%;height:calc(40% + 10px)">
+        <svg width="20" height="20" style="width:50%;height:50%"></svg>
+      </svg>
+    </svg>`;
+    const result = [...frame.querySelectorAll('svg svg')].map((svg) =>
+      ownBox(svg, svg.getBoundingClientRect()).size(),
+    );
+    frame.remove();
+    return result;
+  }, source);
+  expect(sizes).toEqual([
+    { w: 200, h: 90 },
+    { w: 100, h: 45 },
+  ]);
+});

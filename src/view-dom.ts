@@ -925,6 +925,37 @@ function viewportParent(el: Element): SVGGraphicsElement | undefined {
     : undefined;
 }
 
+/** SVG geometry percentages use the nearest viewport's own user coordinates. */
+function nestedViewportSize(
+  svg: SVGSVGElement,
+  css: CSSStyleDeclaration,
+): { w: number; h: number } {
+  let reference: { w: number; h: number } | undefined;
+  const length = (declared: string, attribute: SVGAnimatedLength | undefined, axis: 'w' | 'h') => {
+    const absolute = cssLength(declared, 0);
+    if (absolute !== undefined) {
+      if (!declared.includes('%')) return absolute;
+      if (!reference) {
+        const enclosing = svg.ownerSVGElement;
+        const box = enclosing?.viewBox?.baseVal;
+        if (box && box.width > 0 && box.height > 0) {
+          reference = { w: box.width, h: box.height };
+        } else if (enclosing) {
+          reference = enclosing.ownerSVGElement
+            ? nestedViewportSize(
+                enclosing,
+                enclosing.ownerDocument.defaultView!.getComputedStyle(enclosing),
+              )
+            : svgLayoutExtent(enclosing);
+        }
+      }
+      if (reference) return cssLength(declared, reference[axis]) ?? absolute;
+    }
+    return attribute?.baseVal.value ?? 0;
+  };
+  return { w: length(css.width, svg.width, 'w'), h: length(css.height, svg.height, 'h') };
+}
+
 /**
  * An element's own size and its transform into viewport space, from what lays it out: SVG user
  * units for a graphic, those of the SVG around it for a nested viewport, and CSS for the rest.
@@ -942,14 +973,7 @@ export function ownBox(
     const css = win.getComputedStyle(el);
     const own = withOwnTransform(win, el, css, IDENTITY_MATRIX);
     const matrix = composed(outer, own);
-    const length = (declared: string, attribute: SVGAnimatedLength | undefined) => {
-      const size = pixels(declared);
-      // A percentage stays one in computed style.
-      return Number.isFinite(size) ? size : (attribute?.baseVal.value ?? 0);
-    };
-    const svg = el as Partial<SVGSVGElement>;
-    const w = length(css.width, svg.width);
-    const h = length(css.height, svg.height);
+    const { w, h } = nestedViewportSize(el as SVGSVGElement, css);
     // The screen bounds keep the box's center.
     const x = rect.x + rect.width / 2 - (matrix.a * w + matrix.c * h) / 2;
     const y = rect.y + rect.height / 2 - (matrix.b * w + matrix.d * h) / 2;
