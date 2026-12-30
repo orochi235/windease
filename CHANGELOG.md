@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the last headless parent registry when resolving child limits through the public adapters.
+
 - Report an event-loop error for branching listener feedback before its delivery queue can grow without bound.
 
 - Compare cross-realm snapshot data and handle detached buffers and out-of-bounds views in history.

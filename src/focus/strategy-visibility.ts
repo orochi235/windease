@@ -871,6 +871,17 @@ export function focusLayoutInputs(
   };
 }
 
+/** The registry of the parent rendering, without reading unrelated layout inputs. */
+export function focusLayoutRegistry(store: Store, parent: Node): StrategyRegistry | undefined {
+  const host = focusHost(store, parent.id);
+  const noted = host ? undefined : notedLayout(store, parent);
+  recordLayoutSource(store, parent, host, noted);
+  if (host) return host.registry;
+  return capturingTrialInputs(store)
+    ? recordedInputs(store, parent, undefined, noted?.inputs, undefined).registry
+    : noted?.inputs?.registry;
+}
+
 /** The drag `parent` is laid out for: the caller's, or its renderer's where the caller has no
  *  say. Null is a say, that there is none. */
 export function layoutDrag(

@@ -10,7 +10,7 @@ import { arrangementOf } from './focus/arrangement.js';
 import {
   type AttachedHost,
   containerStrategy,
-  focusHost,
+  focusLayoutRegistry,
   focusLayoutInputs,
   resizeLockHosts,
 } from './focus/strategy-visibility.js';
@@ -262,7 +262,12 @@ type Inside = Pick<
 >;
 
 function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside {
-  const { natural, drag, registry = focusHost(tree.store, parentId)?.registry } = ctx;
+  const { natural, drag } = ctx;
+  let registry = ctx.registry;
+  if (!registry && !ctx.headlessRegistry) {
+    const parent = tree.getNode(parentId);
+    if (parent) registry = focusLayoutRegistry(tree.store, parent);
+  }
   return {
     natural,
     drag,
