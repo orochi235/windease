@@ -75,11 +75,14 @@ export function isEmptyContainer(
   return emptyContainer(view, (nodeId) => view.getNode(nodeId), id, departing);
 }
 
+type CollapseAdmission = typeof reachesLayout;
+
 function emptyContainer(
   view: StoreView,
   read: (id: NodeId) => Node | undefined,
   id: NodeId,
   departing?: ReadonlySet<NodeId>,
+  admits: CollapseAdmission = reachesLayout,
 ): boolean {
   const node = read(id);
   const container = node?.container;
@@ -89,11 +92,7 @@ function emptyContainer(
   for (const cid of container.childOrder) {
     if (departing?.has(cid)) continue;
     const child = read(cid);
-    if (
-      child &&
-      view.stateOf(child.lifecycle) === 'visible' &&
-      reachesLayout(view.store, node, child)
-    )
+    if (child && view.stateOf(child.lifecycle) === 'visible' && admits(view.store, node, child))
       return false;
   }
   return true;
@@ -130,6 +129,19 @@ export function resolveCollapse(
       undefined,
       input.parentId === undefined ? undefined : input.id,
     ),
+  );
+}
+
+/** @internal Collapse from an explicit headless rendering, whose visible children are admitted. */
+export function resolveHeadlessCollapse(
+  view: StoreView,
+  input: CollapseQuery,
+): CollapseAnswer | null {
+  return resolveCollapseFor(
+    view,
+    input,
+    (id) => view.getNode(id),
+    () => true,
   );
 }
 
@@ -402,6 +414,7 @@ function resolveCollapseFor(
   view: StoreView,
   input: CollapseQuery,
   read: (id: NodeId) => Node | undefined,
+  admits?: CollapseAdmission,
 ): CollapseAnswer | null {
   const { store } = view;
   const { id } = input;
@@ -409,7 +422,7 @@ function resolveCollapseFor(
   if (!policy) return null;
   const node = read(id);
   const parentId = input.parentId ?? node?.membership?.parentId;
-  if (parentId === undefined || !emptyContainer(view, read, id)) return null;
+  if (parentId === undefined || !emptyContainer(view, read, id, undefined, admits)) return null;
   const membership = node?.membership;
   const projected =
     node && membership && membership.parentId !== parentId

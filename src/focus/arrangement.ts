@@ -205,9 +205,10 @@ export function arrangementOf(
     previewStrategy?: object,
     host?: AttachedHost | null,
     trackSource?: boolean,
+    stateNote?: { state: unknown; storedState: unknown },
   ]
 ) {
-  const [config, previewStrategy, host, trackSource] = configAndStrategy;
+  const [config, previewStrategy, host, trackSource, stateNote] = configAndStrategy;
   const container = node.container;
   if (!container || node.hints?.render === 'flow') return undefined;
   const layout =
@@ -218,7 +219,10 @@ export function arrangementOf(
   const stored = view.getContainerState(node.id);
   const outerStrategy = previewStrategy ?? drawnStrategy;
   let strategy: object | undefined = outerStrategy;
-  const drawnState = drawnContainerState(stored, strategy === drawnStrategy ? noted : undefined);
+  const drawnState = drawnContainerState(
+    stored,
+    stateNote ?? (strategy === drawnStrategy ? noted : undefined),
+  );
   let state = drawnState;
   const outer = strategyOptions(configAndStrategy.length ? config : container.config);
   let options = outer;
@@ -318,14 +322,18 @@ export function arrangementOf(
     );
   };
   // The caller here is projecting one rendering. Capture admissions before wrapper filtering.
-  function memberItems(children: readonly Node[], admitted?: Node['id'][]): LayoutItem[] {
+  function memberItems(
+    children: readonly Node[],
+    admitted?: Node['id'][],
+    buildItem = nodeToLayoutItem,
+  ): LayoutItem[] {
     const accepts = admissions();
     return items(
       children
         .filter((child) => accepts.some((include) => include(child)))
         .map((child) => {
           admitted?.push(child.id);
-          return nodeToLayoutItem(child);
+          return buildItem(child);
         }),
     );
   }

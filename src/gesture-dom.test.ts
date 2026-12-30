@@ -93,6 +93,82 @@ describe('startPointerSession', () => {
     expect(touch.held.active).toBe(true);
   });
 
+  it.each([false, true])(
+    'attributes legacy chord release to the right pointer (late %s)',
+    (late) => {
+      const mouseUp = () =>
+        window.dispatchEvent(new MouseEvent('mouseup', { button: 0, buttons: 2 }));
+      const unidentified = session({}, { pointerId: 9 });
+      const heldMouse = session();
+      const afterUnidentified = vi.fn();
+      const afterMouse = vi.fn();
+      if (late) {
+        unidentified.held.end(afterUnidentified);
+        heldMouse.held.end(afterMouse);
+      }
+
+      send('pointermove', { pointerId: 8, pointerType: 'pen', button: 0, buttons: 2 });
+      mouseUp();
+      expect(late ? afterMouse : heldMouse.release).not.toHaveBeenCalled();
+      expect(late ? afterUnidentified : unidentified.release).not.toHaveBeenCalled();
+
+      send('pointermove', { button: 0, buttons: 2 });
+      mouseUp();
+      expect(late ? afterMouse : heldMouse.release).toHaveBeenCalledOnce();
+      expect(late ? afterUnidentified : unidentified.release).not.toHaveBeenCalled();
+    },
+  );
+
+  it('cancels a type-only session on a new primary mouse press', () => {
+    const on = session({}, { pointerType: 'mouse' });
+    send('pointerdown', { pointerType: 'pen', isPrimary: true });
+    expect(on.held.active).toBe(true);
+    send('pointerdown', { isPrimary: true });
+    expect(on.cancel).toHaveBeenCalledWith('new pointer press', expect.any(Event));
+  });
+
+  it('cancels when the document becomes hidden', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    onTestFinished(() => visibility.mockRestore());
+    const on = session();
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(on.held.active).toBe(true);
+    visibility.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(on.cancel).toHaveBeenCalledWith('page hidden', expect.any(Event));
+  });
+
+  it.each(['dragstart', 'selectstart'])('refuses %s only during the active press', (type) => {
+    const dispatch = (target: EventTarget) =>
+      target.dispatchEvent(new Event(type, { cancelable: true }));
+    expect(dispatch(window)).toBe(true);
+    const on = session();
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const shadow = host.attachShadow({ mode: 'closed' });
+    const grip = shadow.appendChild(document.createElement('div'));
+    grip.setPointerCapture = vi.fn();
+    grip.hasPointerCapture = () => true;
+    grip.releasePointerCapture = vi.fn();
+    expect(on.held.capture(grip)).toBe(true);
+    expect(dispatch(window)).toBe(false);
+    expect(dispatch(shadow)).toBe(false);
+    on.held.end(vi.fn());
+    expect(dispatch(window)).toBe(true);
+    expect(dispatch(shadow)).toBe(true);
+  });
+
+  it('reports a silently refused capture and still follows the window', () => {
+    const el = document.createElement('div');
+    el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => false;
+    const on = session();
+    expect(on.held.capture(el)).toBe(false);
+    send('pointerup');
+    expect(on.release).toHaveBeenCalledOnce();
+  });
+
   it('checks for button loss on a type-only press and ignores unbound hover', () => {
     const typed = session({}, { pointerType: 'mouse' });
     const unbound = session({}, {});
@@ -105,12 +181,14 @@ describe('startPointerSession', () => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
     el.setPointerCapture = vi.fn();
-    el.hasPointerCapture = () => false;
+    let holdsCapture = true;
+    el.hasPointerCapture = () => holdsCapture;
     const on = session();
     expect(on.held.capture(el)).toBe(true);
     const parent = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => parent.remove());
     parent.append(el);
+    holdsCapture = false;
     document.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
     expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
   });
@@ -226,8 +304,10 @@ describe('startPointerSession', () => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
     el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
     const on = session({ onLostCapture });
     on.held.capture(el);
+    el.hasPointerCapture = () => false;
     el.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
     expect(on.cancel).toHaveBeenCalledTimes(cancels);
     expect(on.held.active).toBe(cancels === 0);
@@ -303,8 +383,10 @@ describe('startPointerSession', () => {
     const shadow = host.attachShadow({ mode: 'open' });
     const el = shadow.appendChild(document.createElement('div'));
     el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
     const on = session();
     expect(on.held.capture(el)).toBe(true);
+    el.hasPointerCapture = () => false;
     el.dispatchEvent(
       new PointerEvent('lostpointercapture', { ...mouse, bubbles: true, composed: true }),
     );
@@ -318,8 +400,10 @@ describe('startPointerSession', () => {
     const el = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
     const child = el.appendChild(document.createElement('span'));
     el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
     const on = session();
     expect(on.held.capture(el)).toBe(true);
+    el.hasPointerCapture = () => false;
     const lose = (target: Element) =>
       target.dispatchEvent(
         new PointerEvent('lostpointercapture', { ...mouse, bubbles: true, composed: true }),
@@ -361,9 +445,11 @@ describe('startPointerSession', () => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
     el.setPointerCapture = vi.fn();
+    el.hasPointerCapture = () => true;
     const after = vi.fn();
     const on = session({ cancel: () => on.held.end(after) });
     on.held.capture(el);
+    el.hasPointerCapture = () => false;
     el.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
     send('pointerup');
     expect(after).toHaveBeenCalledOnce();

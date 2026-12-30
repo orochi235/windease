@@ -27,6 +27,37 @@ section below.
 - Preserve live inner strategy options and apply new wrapper options when declarations change shape.
 
 - Preserve class instances when updating or reconciling strategy configuration.
+- Count synchronous machine feedback as one response chain across standalone and store-owned machines.
+
+- Keep machine notifications in acceptance order when ownership changes before store delivery.
+
+- Deliver store transitions only through the current node attachment when a machine is reused.
+
+- Use headless child admission when deciding whether a container collapses in an explicit headless layout.
+
+- Respect a desktop’s projected icon size when finding visible resize locks inside a strip.
+
+- Make drawn strip seams honor the current geometry of resize-locked subtrees before publication.
+
+- Use the projected children and page state when deciding which nested strip locks hold a seam.
+
+- Prevent native drag and text selection from interrupting active pointer sessions such as custom seams.
+
+- Bound gesture offer feedback through subscribers and arm callbacks.
+
+- Allow gestures to commit their unchanged arm when a comparator only matches identified targets.
+
+- Refuse in-flight gesture offers when a callback commits an arm and starts settlement.
+
+- Report when the browser declines a pointer capture request.
+
+- Cancel pointer sessions when the document becomes hidden.
+
+- Cancel stale type-only pointer sessions on a new primary press of that type.
+
+- Keep foreign mouse and pen chord releases from ending a pointer session.
+
+- Keep buffer resize limits, built-in properties, property visibility, accessors, and retained lookup identities in history comparisons.
 
 - Refresh pending publication deadlines when container layout inputs change.
 

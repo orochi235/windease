@@ -333,8 +333,14 @@ export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['fo
 }
 
 /** Keep the store's focus index synchronized with both its facade and raw machine sends. */
-export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>) {
+export function observeFocus(
+  c: StoreCore,
+  id: NodeId,
+  focus: NonNullable<Node['focus']>,
+  isCurrent: () => boolean,
+) {
   return observeTransitions(focus, (to, from, _event, announce) => {
+    if (!isCurrent()) return;
     const live = c.nodes.get(id);
     if (live?.focus !== focus) return;
     writeNode(c, id, { ...live });

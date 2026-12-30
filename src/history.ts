@@ -1,5 +1,4 @@
 import { changeStands, runSynchronous, WindeaseError } from './errors.js';
-import { sameLeaf } from './same-config.js';
 import type { SynchronousCallback } from './store/core.js';
 import { trace } from './trace.js';
 
@@ -43,8 +42,11 @@ class SnapshotPairs {
   }
 
   keepIdentities(): boolean {
-    for (const value of this.firstIdentities)
-      if ((this.forward.get(value)?.size ?? 0) > 1) return false;
+    for (const value of this.firstIdentities) {
+      const partners = this.forward.get(value);
+      if ((partners?.size ?? 0) > 1) return false;
+      if (this.secondIdentities.has(value) && !partners?.has(value)) return false;
+    }
     for (const value of this.secondIdentities)
       if ((this.reverse.get(value)?.size ?? 0) > 1) return false;
     return true;
@@ -66,72 +68,175 @@ function sameSnapshotData(first: unknown, second: unknown, pairs: SnapshotPairs)
   if (!pairs.add(first, second)) return true;
   const prototype = Object.getPrototypeOf(first);
   if (prototype !== Object.getPrototypeOf(second)) return false;
-  if (first instanceof RegExp && second instanceof RegExp)
-    return sameLeaf(first, second) === true && Object.is(first.lastIndex, second.lastIndex);
-  const leaf = sameLeaf(first, second);
-  if (leaf !== undefined) return leaf;
-  if (ArrayBuffer.isView(first) && ArrayBuffer.isView(second))
-    return (
-      first.byteOffset === second.byteOffset &&
-      first.byteLength === second.byteLength &&
-      sameSnapshotData(first.buffer, second.buffer, pairs)
-    );
+  const slots = sameSnapshotSlots(first, second, pairs);
+  if (slots === false) return false;
   if (
-    (first instanceof ArrayBuffer && second instanceof ArrayBuffer) ||
-    (typeof SharedArrayBuffer !== 'undefined' &&
-      first instanceof SharedArrayBuffer &&
-      second instanceof SharedArrayBuffer)
-  ) {
-    pairs.identify([first], [second]);
-    if (first === second) return true;
-    if (first.byteLength !== second.byteLength) return false;
-    const bytes = new Uint8Array(second);
-    return new Uint8Array(first).every((byte, index) => byte === bytes[index]);
-  }
-  if (first instanceof Error && second instanceof Error)
-    return (
-      first.name === second.name &&
-      first.message === second.message &&
-      first.stack === second.stack &&
-      sameSnapshotProperties(first, second, pairs, errorValueKeys)
-    );
-  if (first instanceof Map && second instanceof Map) {
-    if (first.size !== second.size) return false;
-    pairs.identify(first.keys(), second.keys());
-    return sameSnapshotData([...first], [...second], pairs);
-  }
-  if (first instanceof Set && second instanceof Set) {
-    if (first.size !== second.size) return false;
-    pairs.identify(first, second);
-    return sameSnapshotData([...first], [...second], pairs);
-  }
-  if (!Array.isArray(first) && prototype !== Object.prototype && prototype !== null)
+    slots === undefined &&
+    !Array.isArray(first) &&
+    prototype !== Object.prototype &&
+    prototype !== null
+  )
     return first === second;
-  return sameSnapshotProperties(first, second, pairs);
+  const ignored =
+    first instanceof Error
+      ? isErrorValueKey
+      : first instanceof RegExp
+        ? isRegExpValueKey
+        : ArrayBuffer.isView(first) && !(first instanceof DataView)
+          ? isTypedArrayIndex
+          : undefined;
+  return sameSnapshotProperties(first, second, pairs, ignored);
 }
 
-const errorValueKeys = new Set<PropertyKey>(['name', 'message', 'stack']);
+// Read built-in state through its own accessor, without calling an attached property.
+function slot(prototype: object, key: PropertyKey): ((this: object) => unknown) | undefined {
+  return Object.getOwnPropertyDescriptor(prototype, key)?.get;
+}
+
+const urlHref = slot(URL.prototype, 'href')!;
+const regexpSource = slot(RegExp.prototype, 'source')!;
+const regexpFlags = [
+  'hasIndices',
+  'global',
+  'ignoreCase',
+  'multiline',
+  'dotAll',
+  'unicode',
+  'unicodeSets',
+  'sticky',
+].map((flag) => slot(RegExp.prototype, flag));
+const mapSize = slot(Map.prototype, 'size')!;
+const setSize = slot(Set.prototype, 'size')!;
+const typedArray = Object.getPrototypeOf(Uint8Array.prototype);
+const typedViewSlots = ['byteOffset', 'byteLength', 'buffer'].map((key) => slot(typedArray, key)!);
+const dataViewSlots = ['byteOffset', 'byteLength', 'buffer'].map(
+  (key) => slot(DataView.prototype, key)!,
+);
+const arrayBufferSlots = ['byteLength', 'resizable', 'maxByteLength'].map((key) =>
+  slot(ArrayBuffer.prototype, key),
+);
+const sharedBufferSlots =
+  typeof SharedArrayBuffer === 'undefined'
+    ? []
+    : ['byteLength', 'growable', 'maxByteLength'].map((key) =>
+        slot(SharedArrayBuffer.prototype, key),
+      );
+
+function sameSnapshotSlots(
+  first: object,
+  second: object,
+  pairs: SnapshotPairs,
+): boolean | undefined {
+  if (first instanceof Date && second instanceof Date)
+    return Object.is(Date.prototype.getTime.call(first), Date.prototype.getTime.call(second));
+  if (first instanceof URL && second instanceof URL)
+    return urlHref.call(first) === urlHref.call(second);
+  if (first instanceof RegExp && second instanceof RegExp)
+    return (
+      regexpSource.call(first) === regexpSource.call(second) &&
+      regexpFlags.every((read) => read?.call(first) === read?.call(second)) &&
+      Object.is(first.lastIndex, second.lastIndex)
+    );
+  if (ArrayBuffer.isView(first) && ArrayBuffer.isView(second)) {
+    const reads = first instanceof DataView ? dataViewSlots : typedViewSlots;
+    return reads.every((read) => sameSnapshotData(read.call(first), read.call(second), pairs));
+  }
+  if (first instanceof ArrayBuffer && second instanceof ArrayBuffer)
+    return sameBufferBytes(first, second, arrayBufferSlots, pairs);
+  if (
+    typeof SharedArrayBuffer !== 'undefined' &&
+    first instanceof SharedArrayBuffer &&
+    second instanceof SharedArrayBuffer
+  )
+    return sameBufferBytes(first, second, sharedBufferSlots, pairs);
+  if (first instanceof Error && second instanceof Error)
+    return errorValueKeys.every((key) => sameErrorValue(first, second, key));
+  if (first instanceof Map && second instanceof Map) {
+    if (mapSize.call(first) !== mapSize.call(second)) return false;
+    pairs.identify(Map.prototype.keys.call(first), Map.prototype.keys.call(second));
+    return sameSnapshotData(
+      [...Map.prototype.entries.call(first)],
+      [...Map.prototype.entries.call(second)],
+      pairs,
+    );
+  }
+  if (first instanceof Set && second instanceof Set) {
+    if (setSize.call(first) !== setSize.call(second)) return false;
+    const a = [...Set.prototype.values.call(first)];
+    const b = [...Set.prototype.values.call(second)];
+    pairs.identify(a, b);
+    return sameSnapshotData(a, b, pairs);
+  }
+  return undefined;
+}
+
+function sameBufferBytes(
+  first: ArrayBufferLike,
+  second: ArrayBufferLike,
+  slots: readonly ReturnType<typeof slot>[],
+  pairs: SnapshotPairs,
+): boolean {
+  pairs.identify([first], [second]);
+  if (first === second) return true;
+  if (!slots.every((read) => read?.call(first) === read?.call(second))) return false;
+  const bytes = new Uint8Array(second);
+  return new Uint8Array(first).every((byte, index) => byte === bytes[index]);
+}
+
+const errorValueKeys = ['name', 'message', 'stack'] as const;
+const nativeErrorStack = slot(new Error(), 'stack');
+const isErrorValueKey = (key: PropertyKey) =>
+  key === 'name' || key === 'message' || key === 'stack';
+
+function errorDescriptor(error: Error, key: PropertyKey): PropertyDescriptor | undefined {
+  for (let object: object | null = error; object; object = Object.getPrototypeOf(object)) {
+    const descriptor = Object.getOwnPropertyDescriptor(object, key);
+    if (descriptor) return descriptor;
+  }
+  return undefined;
+}
+
+function sameErrorValue(first: Error, second: Error, key: PropertyKey): boolean {
+  const a = errorDescriptor(first, key);
+  const b = errorDescriptor(second, key);
+  const aNative = key === 'stack' && nativeErrorStack && a?.get === nativeErrorStack;
+  const bNative = key === 'stack' && nativeErrorStack && b?.get === nativeErrorStack;
+  if (a && !('value' in a) && !aNative)
+    return !!b && !('value' in b) && a.get === b.get && a.set === b.set;
+  if (b && !('value' in b) && !bNative) return false;
+  // Some engines expose the stored stack through a built-in own accessor.
+  const firstValue = aNative ? nativeErrorStack!.call(first) : a?.value;
+  const secondValue = bNative ? nativeErrorStack!.call(second) : b?.value;
+  return Object.is(firstValue, secondValue);
+}
+
+const isRegExpValueKey = (key: PropertyKey) => key === 'lastIndex';
+// In a typed array's own keys, canonical numeric strings can only be its elements.
+const isTypedArrayIndex = (key: PropertyKey) =>
+  typeof key === 'string' && String(Number(key)) === key;
 
 function sameSnapshotProperties(
   first: object,
   second: object,
   pairs: SnapshotPairs,
-  ignored?: ReadonlySet<PropertyKey>,
+  ignored?: (key: PropertyKey) => boolean,
 ): boolean {
   const keys = Reflect.ownKeys(first);
   const secondKeys = Reflect.ownKeys(second);
   if (ignored) {
     if (
-      keys.filter((key) => !ignored.has(key)).length !==
-      secondKeys.filter((key) => !ignored.has(key)).length
+      keys.filter((key) => !ignored(key)).length !==
+      secondKeys.filter((key) => !ignored(key)).length
     )
       return false;
   } else if (keys.length !== secondKeys.length) return false;
   return keys.every((key) => {
-    if (ignored?.has(key)) return true;
+    if (ignored?.(key)) return true;
     const a = Object.getOwnPropertyDescriptor(first, key);
     const b = Object.getOwnPropertyDescriptor(second, key);
-    return !!a && !!b && 'value' in a && 'value' in b && sameSnapshotData(a.value, b.value, pairs);
+    if (!a || !b || a.enumerable !== b.enumerable) return false;
+    if ('value' in a) return 'value' in b && sameSnapshotData(a.value, b.value, pairs);
+    return !('value' in b) && a.get === b.get && a.set === b.set;
   });
 }
 

@@ -1,4 +1,5 @@
-import { changeStands, runSynchronous } from './errors.js';
+import { changeStands, InvariantViolationError, runSynchronous } from './errors.js';
+import { RESPONSE_LIMIT } from './response-limit.js';
 import type { SynchronousCallback } from './store/core.js';
 import { isTraceEnabled, trace } from './trace.js';
 
@@ -62,6 +63,10 @@ export interface GestureState<T> {
   readonly message: string;
 }
 
+function matches<T>(a: T, b: T, same: (a: T, b: T) => boolean): boolean {
+  return Object.is(a, b) || same(a, b);
+}
+
 const IDLE: GestureState<never> = Object.freeze({ active: false, armed: null, message: '' });
 
 /**
@@ -87,6 +92,9 @@ export class Gesture<T> {
   /** The release whose commit waits on an enclosing transaction. */
   private settling: number | null = null;
   private ending = false;
+  private publishing = false;
+  private published: GestureState<T> = IDLE;
+  private abandonedArm: GestureState<T> | null = null;
   private reportedArm: T | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
 
@@ -130,32 +138,60 @@ export class Gesture<T> {
     if (!initial.active || this.settling === generation) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
-    if (this.current !== initial) return false;
+    if (this.current !== initial || this.settling === generation) return false;
     const was = initial.armed;
-    const changed = next === null || was === null ? next !== was : !same(was, next);
+    const changed = next === null || was === null ? next !== was : !matches(was, next, same);
+    if (this.current !== initial || this.settling === generation) return false;
     const message = this.describe(next);
-    if (this.current !== initial) return false;
+    if (this.current !== initial || this.settling === generation) return false;
     if (changed) this.trace(next, was);
-    if (this.current !== initial) return false;
+    if (this.current !== initial || this.settling === generation) return false;
     const messageChanged = message !== initial.message;
     const offered =
       changed || !Object.is(next, was) || messageChanged
         ? { active: true, armed: next, message }
         : initial;
-    if (offered !== initial) this.set(offered);
-    if (this.current === offered) this.reportArm(offered);
+    if (offered !== initial) this.current = Object.freeze(offered);
+    this.publishArm();
 
     const settled = this.current;
     if (next === null || settled.armed === null || !this.isCurrent(generation)) return false;
-    const accepted = Object.is(settled.armed, next) || same(settled.armed, next);
+    const accepted = matches(settled.armed, next, same);
     return accepted && this.current === settled && this.isCurrent(generation);
   }
 
+  private publishArm(forRelease = false): void {
+    if (this.publishing) {
+      // A subscriber can release the offer it is hearing. Report that arm
+      // ahead of the commit, while the outer publication still owns refreshes.
+      if (forRelease) this.reportArm(this.current);
+      return;
+    }
+    this.publishing = true;
+    try {
+      for (let responses = 0; responses <= RESPONSE_LIMIT; responses++) {
+        const state = this.current;
+        if (!state.active || this.settling === this.generation) return;
+        if (state !== this.published) this.notify(state);
+        if (this.current === state && this.settling !== this.generation) this.reportArm(state);
+        if (this.current === state) return;
+      }
+      const message = `${this.options.name}: gesture callbacks kept offering past ${RESPONSE_LIMIT} responses`;
+      trace('dnd', message);
+      this.published = this.abandonedArm = this.current;
+      throw new InvariantViolationError('event-loop', message, { name: this.options.name });
+    } finally {
+      this.publishing = false;
+    }
+  }
+
   private reportArm(offered: GestureState<T>): void {
+    if (this.abandonedArm === offered) return;
     const next = offered.armed;
     const reported = this.reportedArm;
     const same = this.options.same ?? Object.is;
-    const changed = next === null || reported === null ? next !== reported : !same(reported, next);
+    const changed =
+      next === null || reported === null ? next !== reported : !matches(reported, next, same);
     if (changed && this.current === offered) {
       this.reportedArm = next;
       this.announceArm(next);
@@ -202,14 +238,15 @@ export class Gesture<T> {
         for (let attempt = 0; attempt < 8; attempt++) {
           const current = this.current;
           const armed = current.armed;
-          if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
+          if (!this.isCurrent(generation) || armed === null || !matches(target, armed, same))
+            return;
           if (
             this.releasing !== generation ||
             this.committing === generation ||
             this.current !== current
           )
             return;
-          this.reportArm(current);
+          this.publishArm(true);
           if (this.current !== current) continue;
           const label = undo?.label(armed);
           if (this.current !== current) continue;
@@ -233,7 +270,11 @@ export class Gesture<T> {
         const admit = () => {
           if (this.committing !== generation || !this.isCurrent(generation)) return false;
           const current = this.current;
-          if (current.armed === null || !same(armed, current.armed) || this.current !== current)
+          if (
+            current.armed === null ||
+            !matches(armed, current.armed, same) ||
+            this.current !== current
+          )
             return false;
           this.admitted = generation;
           return true;
@@ -328,6 +369,7 @@ export class Gesture<T> {
   private end(how: GestureEnd, reason?: string): void {
     const wasArmed = this.reportedArm !== null;
     this.reportedArm = null;
+    this.abandonedArm = null;
     this.current = IDLE;
     this.ending = true;
     const generation = this.generation;
@@ -364,6 +406,7 @@ export class Gesture<T> {
   }
 
   private notify(next: GestureState<T>): void {
+    this.published = next;
     const generation = this.generation;
     for (const fn of [...this.listeners]) {
       if (this.current !== next || this.generation !== generation) break;

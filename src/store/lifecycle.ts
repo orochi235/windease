@@ -139,14 +139,18 @@ export function registerSnapshotNode(
     if (!deferOrder) writeRoots(c, [...c.rootIds, node.id]);
   }
   if (node.container) markPopulating(c, node.id);
-  writeSubscription(c, id, () => {
+  writeSubscription(c, id, (isCurrent) => {
     const attached = [
-      observeLifecycle(c, id, lifecycle),
+      observeLifecycle(c, id, lifecycle, isCurrent),
       ownMachine(lifecycle, c.machineOwner, id),
     ];
-    if (focus) attached.push(observeFocus(c, id, focus), ownMachine(focus, c.machineOwner, id));
+    if (focus)
+      attached.push(observeFocus(c, id, focus, isCurrent), ownMachine(focus, c.machineOwner, id));
     if (transit)
-      attached.push(observeTransit(c, id, transit), ownMachine(transit, c.machineOwner, id));
+      attached.push(
+        observeTransit(c, id, transit, isCurrent),
+        ownMachine(transit, c.machineOwner, id),
+      );
     return () => {
       for (const off of attached) off();
     };
@@ -168,8 +172,14 @@ const unregisteringRows = new WeakMap<
 >();
 
 /** Keep the store in step with a node's lifecycle, whoever sends the event. */
-function observeLifecycle(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): () => void {
+function observeLifecycle(
+  c: StoreCore,
+  id: NodeId,
+  lifecycle: LifecycleCap,
+  isCurrent: () => boolean,
+): () => void {
   return observeTransitions(lifecycle, (to, from, _event, announce) => {
+    if (!isCurrent()) return;
     const live = c.nodes.get(id);
     if (live?.lifecycle !== lifecycle) return;
     writeNode(c, id, { ...live });

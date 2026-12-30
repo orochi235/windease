@@ -120,6 +120,8 @@ export interface PointerSessionOptions {
   /** Whether losing the capture {@link PointerSession.capture} took cancels
    *  the session. Default `'cancel'`. */
   onLostCapture?: 'cancel' | 'continue';
+  /** Who prevents native drag and text selection during the press. Default 'session'. */
+  nativeDrag?: 'session' | 'caller';
   move?(e: PointerEvent): void;
   release(e: PointerRelease): void;
   cancel(reason: PointerSessionCancel, e: Event): void;
@@ -153,19 +155,25 @@ export function closeTo(a: ClientPoint, b: ClientPoint): boolean {
 /** A mouse chord may release one button without a pointerup. */
 function watchMouseUp(
   targetWindow: Window,
+  followed: PointerPress,
   button: number,
   release: (event: MouseEvent) => void,
 ): () => void {
   const bit = buttonBit(button);
   let pen: PointerEvent | undefined;
   let touched = false;
-  const onForeignRelease = (event: PointerEvent) => {
+  let mouseId: number | undefined;
+  const observePointer = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') mouseId = event.pointerId;
     if (event.pointerType === 'touch' && event.type === 'pointerup') touched = true;
     if (event.pointerType === 'pen' && event.button === button && !(event.buttons & bit))
       pen = event;
   };
   const onMouseUp = (event: MouseEvent) => {
     if (event.button !== button) return;
+    if (followed.pointerType && followed.pointerType !== 'mouse') return;
+    if (followed.pointerId !== undefined && mouseId !== undefined && mouseId !== followed.pointerId)
+      return;
     if ('pointerType' in event && event.pointerType && event.pointerType !== 'mouse') return;
     const capabilities = (
       event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
@@ -180,16 +188,25 @@ function watchMouseUp(
       !event.buttons
     )
       return;
-    if (!event.buttons && pen && event.timeStamp - pen.timeStamp < 64 && closeTo(event, pen))
+    if (
+      pen &&
+      // A legacy mouseup may omit the buttons the pen still holds.
+      (!event.buttons || event.buttons === pen.buttons) &&
+      event.timeStamp >= pen.timeStamp &&
+      event.timeStamp - pen.timeStamp < 64 &&
+      closeTo(event, pen)
+    )
       return;
     release(event);
   };
-  targetWindow.addEventListener('pointermove', onForeignRelease, true);
-  targetWindow.addEventListener('pointerup', onForeignRelease, true);
+  targetWindow.addEventListener('pointerdown', observePointer, true);
+  targetWindow.addEventListener('pointermove', observePointer, true);
+  targetWindow.addEventListener('pointerup', observePointer, true);
   targetWindow.addEventListener('mouseup', onMouseUp, true);
   return () => {
-    targetWindow.removeEventListener('pointermove', onForeignRelease, true);
-    targetWindow.removeEventListener('pointerup', onForeignRelease, true);
+    targetWindow.removeEventListener('pointerdown', observePointer, true);
+    targetWindow.removeEventListener('pointermove', observePointer, true);
+    targetWindow.removeEventListener('pointerup', observePointer, true);
     targetWindow.removeEventListener('mouseup', onMouseUp, true);
   };
 }
@@ -245,7 +262,28 @@ export function startPointerSession(
   let afterRelease: ((e: PointerRelease) => void) | null = null;
   let expiry: number | undefined;
 
+  const guardNative = targetWindow && options.nativeDrag !== 'caller';
+  let nativeRoot: EventTarget | undefined;
+  const refuseNative = (event: Event) => event.preventDefault();
+  const watchNativeRoot = (root?: EventTarget) => {
+    if (!guardNative || root === nativeRoot) return;
+    nativeRoot?.removeEventListener('dragstart', refuseNative, true);
+    nativeRoot?.removeEventListener('selectstart', refuseNative, true);
+    nativeRoot = root;
+    root?.addEventListener('dragstart', refuseNative, true);
+    root?.addEventListener('selectstart', refuseNative, true);
+  };
+  if (guardNative) {
+    targetWindow.addEventListener('dragstart', refuseNative, true);
+    targetWindow.addEventListener('selectstart', refuseNative, true);
+  }
+
   const detach = () => {
+    if (guardNative) {
+      watchNativeRoot();
+      targetWindow.removeEventListener('dragstart', refuseNative, true);
+      targetWindow.removeEventListener('selectstart', refuseNative, true);
+    }
     active = false;
     targetWindow?.removeEventListener('lostpointercapture', onLostCapture, true);
     stopEscape();
@@ -272,6 +310,7 @@ export function startPointerSession(
     targetWindow?.removeEventListener('pointerdown', onPress, true);
     targetWindow?.removeEventListener('blur', onBlur);
     targetWindow?.removeEventListener('pagehide', onPageHide);
+    targetWindow?.removeEventListener('visibilitychange', onVisibility, true);
   };
   const settle = (call: () => void) => {
     detach();
@@ -342,15 +381,21 @@ export function startPointerSession(
     if (targetWindow) captured?.addEventListener('lostpointercapture', listener, true);
   };
   const onPress = (e: PointerEvent) => {
-    if (pointerId === undefined) return;
     // A pointer id pressed again was let go, whatever type it has now.
-    const again = e.pointerId === undefined || e.pointerId === pointerId;
-    if (again || (active && e.isPrimary && e.pointerType === followed.pointerType)) {
+    const again =
+      pointerId !== undefined && (e.pointerId === undefined || e.pointerId === pointerId);
+    if (
+      again ||
+      (active && e.isPrimary && followed.pointerType && e.pointerType === followed.pointerType)
+    ) {
       cancel('new pointer press', e);
     }
   };
   const onBlur = (e: Event) => cancel('window blur', e);
   const onPageHide = (e: Event) => cancel('page hidden', e);
+  const onVisibility = (e: Event) => {
+    if (targetWindow?.document.visibilityState === 'hidden') onPageHide(e);
+  };
 
   const stopEscape = cancelOnEscape((e) => cancel('escape', e), targetWindow ?? null);
   const stopRelease = watchRelease(
@@ -361,25 +406,27 @@ export function startPointerSession(
   const couldBeMouse = () =>
     followed.pointerType === 'mouse' || (!followed.pointerType && pointerId !== undefined);
   const stopMouseUp =
-    targetWindow && couldBeMouse()
-      ? watchMouseUp(targetWindow, button, (event) => {
-          if (couldBeMouse()) release(event);
-        })
-      : null;
+    targetWindow && couldBeMouse() ? watchMouseUp(targetWindow, followed, button, release) : null;
   targetWindow?.addEventListener('pointermove', onMove, true);
   targetWindow?.addEventListener('lostpointercapture', onLostCapture, true);
   targetWindow?.addEventListener('pointerdown', onPress, true);
   targetWindow?.addEventListener('blur', onBlur);
   targetWindow?.addEventListener('pagehide', onPageHide);
+  // Captured on the window, which sees the document's event without needing its document.
+  targetWindow?.addEventListener('visibilitychange', onVisibility, true);
 
   return {
     get active() {
       return active;
     },
     capture(el) {
-      if (!active || pointerId === undefined) return false;
+      if (!active) return false;
+      const root = el.getRootNode();
+      watchNativeRoot(root === targetWindow?.document ? undefined : root);
+      if (pointerId === undefined) return false;
       try {
         el.setPointerCapture(pointerId);
+        if (el.hasPointerCapture?.(pointerId) === false) return false;
       } catch {
         // Detached, or the browser already ended this pointer.
         return false;

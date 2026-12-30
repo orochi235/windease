@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { CollapseDrag, CollapsePolicy } from './collapse.js';
+import { type CollapseDrag, type CollapsePolicy, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
+import { pageStrategy } from './layout/page.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { childToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
+import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 const strip = stripStrategy as unknown as AnyStrategy;
@@ -278,5 +284,134 @@ describe('a resize lock while locks are suspended', () => {
     expect(width()).toBe(340);
     drag(40);
     expect(width()).toBe(340);
+  });
+});
+
+describe('consistent projections for nested strip locks and collapse', () => {
+  it('uses the requested assigned page with a mounted host on another page', () => {
+    const paged = pageStrategy(stripStrategy);
+    const group: Row = { id: GROUP, in: ROOT, as: 'strip' };
+    const store = tree([
+      { ...root, as: 'paged', config: { mode: 'assigned' } },
+      group,
+      side,
+      { id: A, in: GROUP, locked: true },
+      { id: B, in: ROOT },
+    ]);
+    store.patchPlacement(GROUP, { page: 1 });
+    store.patchPlacement(SIDE, { page: 1 });
+    const strategies = new Map(registry('strip'));
+    strategies.set('paged', paged as AnyStrategy);
+    const host = mount(store, ROOT, strategies);
+    expect(host.layout().placements.has(B)).toBe(true);
+    const second = runStrategyForContainer(store, ROOT, BOX, paged, { page: 1, inner: undefined });
+    expect(second.placements.has(GROUP)).toBe(true);
+    const bounds = second.affordances.find(({ affects }) => affects?.includes(GROUP))?.bounds;
+    expect(bounds).toBeDefined();
+    expect(bounds?.valueMin).toBe(bounds?.valueMax);
+    host.destroy();
+  });
+
+  it('inherits the same resize lock for a projected arrival and a moved strip', () => {
+    const strategies = new Map(registry('strip'));
+    strategies.set('float', floatingStrategy(stripStrategy) as AnyStrategy);
+    const store = tree([
+      root,
+      { id: GROUP, in: ROOT, as: 'strip' },
+      { id: A, in: GROUP, locked: true },
+      { id: INNER, as: 'float' },
+    ]);
+    const host = mount(store, INNER, strategies);
+    const projected = () =>
+      childToLayoutItem(
+        store.truth,
+        store.truth.getNode(GROUP)!,
+        undefined,
+        undefined,
+        undefined,
+        INNER,
+      );
+    expect(projected().lock?.resize).toBe(true);
+    store.moveNode(GROUP, INNER);
+    expect(projected().lock?.resize).toBe(true);
+    host.destroy();
+  });
+
+  it.each([{ turn: 90 }, { aspect: 2 }])(
+    'uses truth axis coupling for the drawn seam and dispatch before a flush (%o)',
+    (hints) => {
+      const store = tree(
+        [
+          { ...root, config: { ...root.config, crossAlign: 'center' } },
+          { id: GROUP, in: ROOT, as: 'strip', config: { axis: 'y', overflowMode: 'unplaced' } },
+          side,
+          { id: A, in: GROUP, hints: { preferredSize: { w: 150, h: 150 } } },
+          { id: B, in: GROUP, hints: { preferredSize: { w: 150, h: 150 } }, locked: true },
+        ],
+        { clock: new FakeClock(), throttle: { notifyMs: 120 } },
+      );
+      store.flushNow();
+      const outer = mount(store, ROOT, registry('strip'));
+      const inner = mount(store, GROUP, registry('strip'), { w: 200, h: 200 });
+      const seam = outer.layout().affordances.find(({ affects }) => affects?.includes(GROUP))!;
+      expect(reach(outer)).not.toBeNull();
+      store.setHints(GROUP, hints);
+      expect(store.published.getNode(GROUP)?.hints).toBeUndefined();
+      expect(reach(outer)).toBeNull();
+      expect(
+        outer.dispatchAffordance({
+          affordanceId: seam.id,
+          kind: 'drag',
+          payload: { dx: 25, dy: 0 },
+        }),
+      ).toBe(false);
+      inner.destroy();
+      outer.destroy();
+    },
+  );
+
+  it.each([60, 150])('uses the icon extent for wrapped overflow at height %s', (height) => {
+    const strategies = new Map(registry('strip'));
+    strategies.set('desktop', desktopStrategy(stripStrategy) as AnyStrategy);
+    const store = tree([
+      root,
+      {
+        id: GROUP,
+        in: ROOT,
+        as: 'desktop',
+        config: {
+          minimize: 'icon',
+          iconHeight: 48,
+          inner: { axis: 'y', overflowMode: 'unplaced' },
+        },
+      },
+      side,
+      { id: A, in: GROUP },
+      { id: B, in: GROUP },
+    ]);
+    store.patchPlacement(A, { icon: true, size: { h: 50 } });
+    store.patchPlacement(B, { minimized: true, size: { w: 120, h: 500 } });
+    store.setLock(B, { resize: true });
+    const outer = mount(store, ROOT, strategies);
+    const inner = mount(store, GROUP, strategies, { w: 200, h: height });
+    expect(inner.layout().placements.get(B)?.h).toBe(height === 150 ? 48 : 28);
+    expect(reach(outer) === null).toBe(height === 150);
+    inner.destroy();
+    outer.destroy();
+  });
+
+  it('uses the headless registry for collapse even when a host excludes the child', () => {
+    const store = tree(
+      [root, { id: GROUP, in: ROOT, as: 'strip' }, side, { id: A, in: GROUP, hints: min(100) }],
+      { collapsePolicy: collapse() },
+    );
+    const outer = mount(store, ROOT, registry('strip'));
+    const inner = mount(store, GROUP, registry('strip'), BOX, () => false);
+    expect(outer.layout().placements.get(GROUP)?.w ?? 0).toBe(0);
+    const headless = layoutTree(store, ROOT, BOX, { strip: stripStrategy });
+    expect(headless.rects.get(GROUP)?.w).toBeGreaterThan(0);
+    expect(headless.rects.has(A)).toBe(true);
+    inner.destroy();
+    outer.destroy();
   });
 });

@@ -3,6 +3,7 @@ import {
   type CollapseDrag,
   type CollapseQuery,
   resolveCollapse,
+  resolveHeadlessCollapse,
 } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
@@ -97,6 +98,7 @@ export interface LayoutContext {
   headlessViewports?: ReadonlyMap<NodeId, Size> | undefined;
   strategy?: object | undefined;
   options?: Record<string, unknown> | undefined;
+  stateNote?: { state: unknown; storedState: unknown } | undefined;
 }
 
 /** The context of a container nothing draws, as a scenario or a story lays one out. */
@@ -173,7 +175,7 @@ export function layoutItem(
     child,
     inside,
     { ...projection, parentId },
-    stripOver(tree, parentId, inside, ctx),
+    stripOver(tree, parentId, inside, ctx, undefined, child),
   );
 }
 
@@ -195,7 +197,7 @@ export function layoutRow(
               ? projection.readNatural(read, id)
               : read();
   const inside = insideOf(tree, parentId, ctx);
-  const strip = stripOver(tree, parentId, inside, ctx);
+  const strip = stripOver(tree, parentId, inside, ctx, children, undefined, departing);
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {
@@ -318,6 +320,9 @@ function stripOver(
   parentId: NodeId | undefined,
   inside: Inside,
   ctx: LayoutContext,
+  children?: readonly Node[],
+  force?: Node,
+  departing?: NodeId,
 ): StripAbove | undefined {
   const core = coreOf(tree.store);
   if (parentId === undefined || core.locksSuspended !== 0) return undefined;
@@ -334,6 +339,7 @@ function stripOver(
     strategy,
     ctx.headlessRegistry ? null : undefined,
     ctx.options,
+    ctx.stateNote,
   );
   if (!selection) return undefined;
   let members: Set<string> | undefined;
@@ -343,26 +349,38 @@ function stripOver(
     axis: axisOf(selection.options),
     ...(selection.filtersItems && {
       tiles: (id: NodeId) => {
-        members ??= new Set(
-          selection
-            .items(
-              lockTree
-                .getChildren(parentId)
-                .filter(
-                  (child) =>
-                    lockTree.stateOf(child.lifecycle) === 'visible' &&
-                    ctx.includeChild?.(child) !== false,
-                )
-                .map(nodeToLayoutItem),
+        if (!members) {
+          const candidates: LayoutItem[] = [];
+          let includedForce = false;
+          for (const proposed of children ?? tree.getChildren(parentId)) {
+            const forced = proposed.id === force?.id;
+            const child = forced
+              ? force
+              : lockTree === tree
+                ? proposed
+                : (lockTree.getNode(proposed.id) ?? proposed);
+            if (
+              !forced &&
+              (child.id === departing ||
+                lockTree.stateOf(child.lifecycle) !== 'visible' ||
+                ctx.includeChild?.(child) === false)
             )
-            .map((item) => item.id),
-        );
+              continue;
+            candidates.push(nodeToLayoutItem(child));
+            includedForce ||= forced;
+          }
+          if (force && !includedForce) candidates.push(nodeToLayoutItem(force));
+          members = new Set(selection.items(candidates).map((item) => item.id));
+        }
         return members.has(id);
       },
     }),
     ...(lockTree === tree
       ? {}
-      : { truthCollapse: (input: CollapseQuery) => resolveCollapse(lockTree, input) }),
+      : {
+          truthCollapse: (input: CollapseQuery) =>
+            (ctx.headlessRegistry ? resolveHeadlessCollapse : resolveCollapse)(lockTree, input),
+        }),
   };
 }
 
@@ -374,23 +392,27 @@ function itemIn(
   strip: StripAbove | undefined,
 ): LayoutItem {
   const read: ItemReaders = {
-    collapse: collapse ?? ((input) => resolveCollapse(tree, input)),
+    collapse:
+      collapse ??
+      ((input) =>
+        (inside.headlessRegistry ? resolveHeadlessCollapse : resolveCollapse)(tree, input)),
     readNatural,
     recordNestedAdmission,
   };
   const item = projectedItem(tree, child, parentId, inside, read);
   if (strip) {
     const root = strip.tree === tree ? child : strip.tree.getNode(child.id);
-    if (strip.tree !== tree && !!item.lock?.resize !== !!root?.lock?.resize)
-      item.lock = { ...item.lock, resize: root?.lock?.resize === true };
-    if (item.lock?.resize) return item;
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
-    if (
-      root?.container &&
-      strip.tiles?.(root.id) !== false &&
-      hasLockedStripDescendant(strip.tree, root, item, inside, strip, read)
-    )
-      item.lock = { ...item.lock, resize: true };
+    const inherited = root?.container && !root.lock?.resize && strip.tiles?.(root.id) !== false;
+    const rootItem =
+      inherited && strip.tree !== tree
+        ? projectItemGeometry(strip.tree, root, parentId, inside, read, nodeToLayoutItem(root))
+        : item;
+    const resize = !!(
+      root?.lock?.resize ||
+      (inherited && hasLockedStripDescendant(strip.tree, root, rootItem, inside, strip, read))
+    );
+    if (resize !== !!item.lock?.resize) item.lock = { ...item.lock, resize };
   }
   return item;
 }
@@ -409,7 +431,25 @@ function projectedItem(
   inside: Inside,
   read: ItemReaders,
 ): LayoutItem {
-  const item = limitedItem(tree, child, inside, read);
+  return projectItemGeometry(
+    tree,
+    child,
+    parentId,
+    inside,
+    read,
+    limitedItem(tree, child, inside, read),
+  );
+}
+
+/** The coupling check reads drawn shape, independent of child-derived limits. */
+function projectItemGeometry(
+  tree: StoreView,
+  child: Node,
+  parentId: NodeId | undefined,
+  inside: Inside,
+  read: ItemReaders,
+  item: LayoutItem,
+): LayoutItem {
   const { drag, natural } = inside;
   const held = read.collapse({
     id: child.id,
@@ -503,6 +543,7 @@ function stripSelection(
   strategy: object | undefined,
   host?: AttachedHost | null,
   options?: Record<string, unknown>,
+  stateNote?: LayoutContext['stateNote'],
 ) {
   if (!strategy || !node.container || node.hints?.render === 'flow') return undefined;
   const selection = arrangementOf(
@@ -512,6 +553,7 @@ function stripSelection(
     strategy,
     host,
     !host,
+    stateNote,
   );
   return selection?.arranges === 'row' ? selection : undefined;
 }
@@ -562,9 +604,6 @@ function hasLockedStripDescendant(
         .getChildren(node.id)
         .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
       const admitted = includeChild && read.recordNestedAdmission ? ([] as NodeId[]) : undefined;
-      const items = selection.memberItems(children, admitted);
-      if (includeChild && admitted)
-        read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
       // A flowed pager can move panes between pages when resized.
       const row: StripConfig = selection.flowed ? {} : selection.options;
       const axis = row.axis ?? 'x';
@@ -573,22 +612,32 @@ function hasLockedStripDescendant(
           ? entered.viewport
           : undefined;
       const { drag } = inside;
-      if (viewport || tree.store.collapsePolicy) {
-        for (let index = 0; index < items.length; index++) {
-          const item = items[index]!;
-          const child = tree.getNode(item.id as NodeId)!;
-          if (viewport) {
-            items[index] = projectedItem(tree, child, node.id, inside, read);
-          } else if (child.container) {
-            const held = read.collapse({
-              id: child.id,
-              parentId: node.id,
-              ...(drag ? { drag } : {}),
-            });
-            if (held) item.collapse = held;
-          }
+      const items = selection.memberItems(children, admitted, (child) => {
+        if (viewport) return projectedItem(tree, child, node.id, inside, read);
+        const item = nodeToLayoutItem(child);
+        if (child.container && tree.store.collapsePolicy) {
+          const held = read.collapse({
+            id: child.id,
+            parentId: node.id,
+            ...(drag ? { drag } : {}),
+          });
+          if (held) item.collapse = held;
         }
-      }
+        if (
+          child.container &&
+          !next.coupled &&
+          !item.lock?.resize &&
+          child.hints?.turn !== undefined &&
+          child.hints.sizing
+        ) {
+          const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
+          const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
+          if (natural) item.natural = natural;
+        }
+        return item;
+      });
+      if (includeChild && admitted)
+        read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
       const size = viewport && selection.area(viewport).size;
       const panes = stripPanes(items, row, axis, axis === 'x' ? size?.w : size?.h);
       const zoomed = 'id' in panes;
@@ -597,11 +646,6 @@ function hasLockedStripDescendant(
         if (item.lock?.resize) return true;
         const child = tree.getNode(item.id as NodeId);
         if (!child?.container) continue;
-        if (!viewport && !next.coupled && child.hints?.turn !== undefined && child.hints.sizing) {
-          const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
-          const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
-          if (natural) item.natural = natural;
-        }
         pending.push({
           node: child,
           around: inside,
@@ -788,7 +832,12 @@ export function runStrategyWithOptions<TState>(
   ctx: LayoutContext,
   preview?: LayoutPreview,
 ): LayoutResult<NodeId, unknown> {
-  const row = layoutRow(tree, parentId, { ...ctx, strategy, options });
+  const row = layoutRow(tree, parentId, {
+    ...ctx,
+    strategy,
+    options,
+    stateNote: { state, storedState: tree.getContainerState(parentId) },
+  });
   const landed = preview && landedPreview(tree, parentId, row.items, preview);
   return strategy.layout(
     layoutInput(row, ctx, { container: viewport, state, options, preview: landed }),

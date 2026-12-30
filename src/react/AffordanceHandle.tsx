@@ -45,7 +45,7 @@ import { captureContainerStrategy } from '../store/installation.js';
 import { RESIZE_PLACEMENT_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
-import { holdNativeDrag, preventNativeDrag } from './dnd/nativeDrag.js';
+import { preventNativeDrag } from './dnd/nativeDrag.js';
 import { affectedPanes, matchesParticipants, resolvedStrategy } from './press-binding.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
@@ -87,7 +87,6 @@ interface ResizeParticipants {
 interface AffordancePress extends ResizeParticipants {
   session: PointerSession;
   /** Lets the browser drag and select text again. */
-  allowNativeDrag: () => void;
   /** Whether a sample has moved or resized anything yet. */
   wrote: boolean;
   target: HTMLDivElement;
@@ -617,7 +616,6 @@ export function AffordanceHandle({
       pointer.current = null;
       last.current = null;
       drag.session.end();
-      drag.allowNativeDrag();
       let restored = false;
       const nested = landing.current !== 'no';
       if (!nested) landing.current = 'landing';
@@ -790,7 +788,6 @@ export function AffordanceHandle({
             };
       const press: AffordancePress = {
         session,
-        allowNativeDrag: holdNativeDrag(e.currentTarget),
         wrote: false,
         target: e.currentTarget,
         ...(snap

@@ -2549,7 +2549,9 @@ reconnects the gesture.
 moves, unmounts, or stops an event from propagating cannot strand the drag. It
 calls `move`, then exactly one of `release` or `cancel`, and has let go of every
 listener by then. Escape, `pointercancel`, a lost capture, the window blurring,
-its page going away, and a release nobody saw all cancel.
+its page going away, and a release nobody saw all cancel. While active, the
+session prevents native drag and text selection on its window and in the
+shadow root named by `capture`. Use `nativeDrag: 'caller'` to supply your own policy.
 Outside React, `new Gesture(options)` is the
 same object.
 

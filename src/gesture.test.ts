@@ -154,6 +154,76 @@ describe('Gesture — arming', () => {
     expect(onEnd.mock.calls).toEqual([['cancel']]);
   });
 
+  it('rejects an in-flight offer if its permission callback commits the existing arm', () => {
+    const store = new Store();
+    const onArm = vi.fn();
+    const commit = vi.fn();
+    const gesture = new Gesture<string>({
+      name: 'settling offer',
+      permits: (target) => {
+        if (target === 'B') gesture.release();
+        return true;
+      },
+      commit,
+      onArm,
+      settle: (done) => whenTransactionSettles(store, done),
+    });
+    store.transact(() => {
+      gesture.begin();
+      gesture.offer('A');
+      expect(gesture.offer('B')).toBe(false);
+      expect(gesture.state().armed).toBe('A');
+    });
+    expect(commit).toHaveBeenCalledExactlyOnceWith('A', expect.any(Function));
+    expect(onArm.mock.calls).toEqual([['A'], [null]]);
+  });
+
+  it('releases and admits the same anonymous arm without asking the comparator', () => {
+    const commit = vi.fn((_: object, admit: () => boolean) => admit());
+    const gesture = new Gesture<object>({
+      name: 'anonymous offer',
+      same: () => false,
+      commit,
+      interruptibleCommit: true,
+    });
+    gesture.begin();
+    const target = {};
+    expect(gesture.offer(target)).toBe(true);
+    expect(gesture.release()).toBe(true);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(target, expect.any(Function));
+  });
+
+  it.each(['subscriber', 'onArm'] as const)('bounds offers refreshed by %s', (source) => {
+    const gesture = new Gesture({
+      name: 'feedback',
+      same: (a: { id: number }, b) => a.id === b.id,
+      commit: () => true,
+      onArm: (target) => {
+        if (target && source === 'onArm') gesture.offer({ id: 1 - target.id });
+      },
+    });
+    const stop = gesture.subscribe(({ armed }) => {
+      if (armed && source === 'subscriber') gesture.offer({ ...armed });
+    });
+    gesture.begin();
+    expect(() => gesture.offer({ id: 0 })).toThrow(/past .* responses/);
+    expect(gesture.state().armed).not.toBeNull();
+    stop();
+    expect(gesture.release()).toBe(true);
+  });
+
+  it('publishes nested offer refreshes until callbacks leave the arm stable', () => {
+    const armed = vi.fn();
+    const gesture = new Gesture<number>({ name: 'refresh', onArm: armed, commit: () => true });
+    gesture.subscribe((state) => {
+      if (state.armed !== null && state.armed < 3) gesture.offer(state.armed + 1);
+    });
+    gesture.begin();
+    expect(gesture.offer(1)).toBe(false);
+    expect(gesture.state().armed).toBe(3);
+    expect(armed.mock.calls).toEqual([[3]]);
+  });
+
   describe('inside an outer transaction', () => {
     const setup = (label?: string) => {
       const store = new Store();

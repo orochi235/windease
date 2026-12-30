@@ -43,8 +43,7 @@ outstanding skulkr fixes?" All of it is done once `git merge-base --is-ancestor 
 - **Engines.** Run 52443381762 passed all three at 5ff264a5, before this branch took in the fix runs. The nightly on `main` is the
   first to test both together: `gh run list --workflow e2e-engines.yml`.
 - **A held handle froze in WebKit, fixed in the library.** A press on selected text makes WebKit drag the selection, and pointer events
-  stop. `holdNativeDrag` refuses `dragstart` and `selectstart` across the page while a built-in handle is held. A seam an app draws
-  itself with `startPointerSession` has no such guard.
+  stop. `startPointerSession` refuses `dragstart` and `selectstart` while the session is active, including custom seams.
 - **Linux WebKit runs here** in the `mcr.microsoft.com/playwright` image (arm64), against Ladle on this Mac. Copy `e2e/` in rather than
   mounting it, since a mount served a cut-off file. A Ladle left running can serve old code: start a new one after an edit.
 - `resting-pointer.spec.ts:108` was flaky in WebKit in run 52435353663. Cause unread.

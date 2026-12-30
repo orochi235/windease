@@ -509,6 +509,7 @@ export function trackPress(
   // and consumes the click before the controller's own session.
   const session = startPointerSession(start, {
     targetWindow,
+    nativeDrag: 'caller',
     move: (e) => onMove(e),
     release: (e) => onUp(e),
     cancel: (reason, e) => {

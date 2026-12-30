@@ -935,6 +935,7 @@ export class DragController {
       {
         targetWindow: this.targetWindow,
         onLostCapture: 'continue',
+        nativeDrag: 'caller',
         release: (event) => {
           trace('dnd', 'controller saw the pointer release — dispatching drop');
           this.drop(screenPoint(event));
