@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus_2` (4 files, 1016 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.47, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.47. `skulkr ledger report focus_2` rewrites this file from the ledger.
+Stopped: D118 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr ledger report focus_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -22,6 +22,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   5 | codex  |        3 |   1 |       13 |   7 |   3 |       19.5 |    6.5 |    26.2% | $0.69 |    $0.22 |     3.3 |
 |   6 | codex  |        4 |   0 |       13 |   7 |   1 |       21.8 |    8.8 |    25.5% | $0.44 |    $0.25 |     2.2 |
 |   7 | codex  |        2 |   1 |       14 |   8 |   0 |       38.0 |   24.0 |    27.3% | $0.44 |    $0.27 |     2.1 |
+|   8 | codex  |        4 |   4 |       18 |  12 |   0 |       75.8 |   57.8 |    36.6% | $0.68 |    $0.24 |     3.7 |
+|   9 | codex  |        2 |   1 |       19 |  12 |   1 |       48.3 |   29.3 |    34.6% | $0.45 |    $0.26 |     2.2 |
+|  10 | codex  |        4 |   3 |       22 |  15 |   0 |      116.5 |   94.5 |    38.9% | $0.57 |    $0.25 |     2.9 |
+|  11 | codex  |        4 |   1 |       23 |  14 |   2 |       67.5 |   44.5 |    32.4% | $0.54 |    $0.26 |     3.0 |
+|  12 | codex  |        4 |   1 |       24 |  14 |   2 |       68.9 |   44.9 |    29.7% | $0.64 |    $0.28 |     3.4 |
 
 ## Estimates
 
@@ -30,8 +35,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        85 |      113 |      229.0 |  116.0 |    30.7% |       – |
-| all sources | Chao2     |        85 |      113 |        7.0 |  116.0 |    30.7% |       – |
+| codex       | Chao2     |         5 |       10 |       17.2 |    7.2 |    28.6% |       – |
+| all sources | Chao2     |        90 |      123 |       12.0 |  124.6 |    30.9% |       – |
 
 ## Defects
 
@@ -153,3 +158,13 @@ Each source's column counts the occasions that found the defect.
 | D112 | A throwing ancestor layout subscriber can strand a child host during construction                                                                             | src/focus/strategy-visibility.ts:158 (registerFocusStrategies)                                                    |     4 |     1 | low      |
 | D113 | Mutating a measurement after a headless draw changes the remembered headless layout inputs before any redraw                                                  | src/focus/strategy-visibility.ts:262 (noteHeadlessStrategy)                                                       |     5 |     1 | medium   |
 | D114 | Move announcements undercount siblings that become visible because other panes were hidden                                                                    | src/focus/revealed.ts:73 (rearrangedIntoView)                                                                     |     7 |     1 | low      |
+| D115 | A strategy change can resurrect the layout of an earlier installation                                                                                         | src/focus/strategy-visibility.ts:425 (retiredLayout)                                                              |     8 |     2 | medium   |
+| D116 | Headless registry changes leave cached drop trials using old nested limits                                                                                    | src/focus/strategy-visibility.ts:370 (recordLayoutSource)                                                         |     8 |     1 | medium   |
+| D117 | Showing an entry can make the announcer disregard geometry that still marks its branch collapsed                                                              | src/focus/revealed.ts:153 (undrawnGeometry)                                                                       |     8 |     1 | low      |
+| D118 | A newly opened branch can stay blocked by an old collapsed or undersized box                                                                                  | src/focus/revealed.ts:131 (undrawnGeometry)                                                                       |     8 |     5 | medium   |
+| D119 | Visibility checks invalidate every cached drop trial when a container has two drawing hosts                                                                   | src/focus/strategy-visibility.ts:365 (recordLayoutSource)                                                         |     9 |     3 | medium   |
+| D120 | An unmeasured second host can disable stack arrival selection in the view that is drawing                                                                     | src/focus/strategy-visibility.ts:171 (focusHost)                                                                  |    10 |     1 | medium   |
+| D121 | Cached wrapper admission can recheck the wrong version of a prospective child                                                                                 | src/focus/strategy-visibility.ts:231 (layoutAdmissions)                                                           |    10 |     1 | low      |
+| D122 | Headless content measurements carry over to a different pane that reuses an ID                                                                                | src/focus/strategy-visibility.ts:575 (focusLayoutInputs)                                                          |    10 |     1 | medium   |
+| D123 | Cached trials can keep a focus successor after its host viewport changes                                                                                      | src/focus/strategy-visibility.ts:366 (recordLayoutSource)                                                         |    11 |     2 | medium   |
+| D124 | A headless redraw can install inputs from a retired strategy under a new installation                                                                         | src/focus/strategy-visibility.ts:320 (noteHeadlessStrategy)                                                       |    12 |     1 | medium   |

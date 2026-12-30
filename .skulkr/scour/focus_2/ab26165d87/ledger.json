@@ -91,6 +91,66 @@
    "at": "2026-12-29T06:21:22.355Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.6792047,
+   "minutes": 3.73715,
+   "at": "2026-12-30T00:01:18.398Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.45031220000000005,
+   "minutes": 2.2180500000000003,
+   "at": "2026-12-30T00:03:34.487Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5650083,
+   "minutes": 2.9436166666666668,
+   "at": "2026-12-30T00:06:32.443Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5445863,
+   "minutes": 3.028016666666667,
+   "at": "2026-12-30T00:09:35.170Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.6412464,
+   "minutes": 3.4283833333333336,
+   "at": "2026-12-30T00:13:02.621Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2819,6 +2879,228 @@
      7
     ]
    }
+  },
+  {
+   "id": "D115",
+   "claim": "A strategy change can resurrect the layout of an earlier installation",
+   "where": "src/focus/strategy-visibility.ts:425 (retiredLayout)",
+   "severity": "medium",
+   "scenario": "A headless container draws a custom strategy, switches away, and switches back to the same strategy ID without a headless redraw. The current installation correctly ignores the old note. On the next strategy change, the announcer captures that note as the outgoing layout because its ID matches. It then compares a focused pane's reorder against the earlier installation's strategy and measurements, which can suppress a real position change or announce one that did not happen. The retired layout should belong to the actual outgoing installation.",
+   "fix": [
+    "src/store/container.ts",
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "retired lookup matches only the strategy ID",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Headless registry changes leave cached drop trials using old nested limits",
+   "where": "src/focus/strategy-visibility.ts:370 (recordLayoutSource)",
+   "severity": "medium",
+   "scenario": "A headless floating parent draws a container pane whose child strategy is supplied by the parent's registry. A stack drop onto that pane captures the floating slot and projects nested size limits. Redraw the parent with the same strategy, viewport, state and measurements, but a replacement registry whose child strategy returns different limits. The source validator accepts the replacement note, and the nested lookup has no host or note of its own to invalidate. The same drop plan can reuse the old slot geometry in preview even though a fresh trial or commit measures it with the new limits.",
+   "size": "function",
+   "cause": "the registry read from a headless layout is missing from its trial dependencies",
+   "confidence": "likely",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Showing an entry can make the announcer disregard geometry that still marks its branch collapsed",
+   "where": "src/focus/revealed.ts:153 (undrawnGeometry)",
+   "severity": "low",
+   "scenario": "A headless renderer with no registered strategy supplies geometry that marks a dock as placed but collapsed. Show the dock and move the focused editor into a container nested inside the dock in the same synchronous burst while the renderer keeps the dock collapsed. The focus announcer checks the dock as an ancestor of the editor's new parent. The shown-node shortcut treats the dock's geometry as stale solely because it is placed, so the announcer speaks a move into a branch the user cannot enter. With no layout answer and no source date, the explicit collapse should still keep the announcement silent, just as explicit unplacement does.",
+   "size": "line",
+   "cause": "stale measurement detection preserves unplacement but drops collapse when geometry is the only authority",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A newly opened branch can stay blocked by an old collapsed or undersized box",
+   "where": "src/focus/revealed.ts:131 (undrawnGeometry)",
+   "severity": "medium",
+   "scenario": "A host supplies undated geometry for a dock drawn by an opaque custom renderer. The dock was placed but collapsed, or its box was zero pixels wide. Switch the dock's parent to a known layout that opens the dock, then move a focused editor into a container nested inside it before the geometry updates. The historical tree reports unknown for the dock and the new layout reports open. The comparison only checks old unplacement, so the old box still vetoes the move announcement even though the new layout has established that the dock is open.",
+   "size": "function",
+   "cause": "only unplacement is recognized as a stale refusal when historical visibility is unknown",
+   "confidence": "sure",
+   "recurs": "D106",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Visibility checks invalidate every cached drop trial when a container has two drawing hosts",
+   "where": "src/focus/strategy-visibility.ts:365 (recordLayoutSource)",
+   "severity": "medium",
+   "scenario": "Attach two ContainerHosts to the same container, such as a main view and a second view, and drag a pane where the trial checks that container's visibility. showing.ts visits the hosts oldest first and focusLayoutInputs records the oldest host under source:<id>. The check compares it with focusHost, which returns the newest host, and the new host's registration of the same dependency key is ignored. Every cache validation fails even with both hosts and their inputs unchanged, so steady pointer movement repeats the trial instead of reusing it.",
+   "fix": [
+    "src/showing.ts"
+   ],
+   "size": "function",
+   "cause": "per-host read validated against the newest host",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "An unmeasured second host can disable stack arrival selection in the view that is drawing",
+   "where": "src/focus/strategy-visibility.ts:171 (focusHost)",
+   "severity": "medium",
+   "scenario": "Mount a measured host for a stack configured with `show: 'dropped'`, then attach another host for the same container whose registry lacks the stack's strategy ID. While that second host is still unmeasured, move a visible tab into the stack. `selectArrival` uses the newer host's registry and sees no stack, so the measured view keeps showing its old tab. Visibility projection in `hostAnswers` still recognizes the original measured host as the drawing view.",
+   "fix": [
+    "src/showing.ts",
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "newest attachment is treated as the renderer even when only the older host draws",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Cached wrapper admission can recheck the wrong version of a prospective child",
+   "where": "src/focus/strategy-visibility.ts:231 (layoutAdmissions)",
+   "severity": "low",
+   "scenario": "Drag a pane with a grid cell assignment into a page-wrapped stack whose child filter excludes panes that still have a cell assignment. The move clears the cell before the arrival is evaluated, so the projected pane passes the filter. The trial rechecks admission against the live pane, which retains its cell after rollback. The check fails even with identical inputs, so the hover cannot reuse the trial.",
+   "size": "line",
+   "cause": "projected child replaced with the pre-drop truth record",
+   "confidence": "likely",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Headless content measurements carry over to a different pane that reuses an ID",
+   "where": "src/focus/strategy-visibility.ts:575 (focusLayoutInputs)",
+   "severity": "medium",
+   "scenario": "A headless shelf draws a content-sized pane using a measured size. Unregister it and register and show a new content-sized pane with the same ID under the same shelf. Before the next draw supplies the new pane's size, focus projection hands the replacement the old pane's measurement and can select it as a placed successor. A headless draw with no measurement or preferred size for the replacement leaves it unplaced.",
+   "size": "function",
+   "cause": "child measurements are keyed only by ID for the lifetime of the parent strategy installation",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Cached trials can keep a focus successor after its host viewport changes",
+   "where": "src/focus/strategy-visibility.ts:366 (recordLayoutSource)",
+   "severity": "medium",
+   "scenario": "A drop destination's land hook hides the currently focused pane in another container. Its sibling B and the fallback C are eligible at the first viewport, so the trial focuses B. Resize B's attached container so B is too small to enter, without writing to the store, and repeat the same drop plan. The trial's showing read used the old viewport, but its source check accepts the same host object after the resize. The preview can still return B where fresh succession would pick C.",
+   "size": "function",
+   "cause": "attached visibility dependencies compare host identity without layout inputs",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A headless redraw can install inputs from a retired strategy under a new installation",
+   "where": "src/focus/strategy-visibility.ts:320 (noteHeadlessStrategy)",
+   "severity": "medium",
+   "scenario": "On a throttled store, draw a container with strategy A. Within one transaction, set its strategy to B and back to A, then call runStrategyForContainer before commit. The helper draws from the old publication, which still has A and its old state. Its identity and string-id checks pass. The note captures the new truth installation token, so after commit, focus can use the caller-held state from the retired installation. For example, a caller-held page selection can still hide pages after changing the strategy cleared its state.",
+   "fix": [
+    "src/run-strategy.ts",
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "drawn inputs are stamped with the current truth installation",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3694,14 +3976,29 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "5fdd4a096b52e11aa7e5eba844e8338cd709da9b",
+ "reviewAt": "37036ab5aac187e06c76990eea60272243fd3d0c",
  "drifts": [
   {
    "after": 0,
    "from": "ab26165d878c31ce15897955a43dffe961758ea0",
    "to": "5fdd4a096b52e11aa7e5eba844e8338cd709da9b",
    "kept": 0.998
+  },
+  {
+   "after": 7,
+   "from": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+   "to": "37036ab5aac187e06c76990eea60272243fd3d0c",
+   "kept": 0.997
   }
  ],
- "lines": 1016
+ "lines": 1016,
+ "fixMoves": [
+  {
+   "run": 539,
+   "after": 7,
+   "from": "5fdd4a096b52e11aa7e5eba844e8338cd709da9b",
+   "to": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
+   "changed": true
+  }
+ ]
 }

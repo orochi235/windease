@@ -1,0 +1,171 @@
+{
+ "run": 596,
+ "areas": [
+  {
+   "area": "focus_2",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4397ff5b5321586d7ffc3e43d4f154f44ff7c9a1",
+     "defects": [
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts",
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": true,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts",
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts",
+        "src/focus/announcer.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] Unmeasured host overrides stack arrival selection (scour) | fixed 5e335d798",
+       "sha": "5e335d798"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Wrapper admission rechecks the live child instead of the projected child (scour) | fixed 3ee052ecf",
+       "sha": "3ee052ecf"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Two drawing hosts invalidate unchanged drop trials (scour) | fixed f3380b5a7",
+       "sha": "f3380b5a7"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] Resizing a host leaves cached focus succession stale (scour) | fixed f3380b5a7",
+       "sha": "f3380b5a7"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Headless registry changes leave cached nested limits stale (scour) | fixed f3380b5a7",
+       "sha": "f3380b5a7"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] A replacement pane inherits the previous pane’s measurements (scour) | fixed 3b577aea3",
+       "sha": "3b577aea3"
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] Stale geometry blocks a newly opened branch (scour) | fixed 9009f381c",
+       "sha": "9009f381c"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Newly shown panes lose explicit collapse geometry (scour) | fixed 9009f381c",
+       "sha": "9009f381c"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] A throttled redraw records inputs under the wrong strategy installation (scour) | fixed 88cc8c98e",
+       "sha": "88cc8c98e"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] Reorder announcements use an earlier strategy installation’s layout (scour) | fixed 44d91396c",
+       "sha": "44d91396c"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour596-focus_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 278,
+       "total": 278
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 2.4924427000000002,
+     "minutes": 23.357833333333332
+    }
+   ]
+  }
+ ],
+ "commit": "4397ff5b5321586d7ffc3e43d4f154f44ff7c9a1",
+ "on": "main",
+ "started": "2026-12-30T05:42:15.736Z"
+}
