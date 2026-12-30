@@ -278,7 +278,7 @@ test('text wraps beside the drawn edge of a zoomed float', async ({ page }) => {
   const scroller = page.locator('[data-zoom-case="fixed"]');
   await scroller.evaluate((el: HTMLElement) => {
     const box = el.querySelector<HTMLElement>('.zoom-case-fixed')!;
-    box.style.setProperty('width', '200px', 'important');
+    box.style.setProperty('width', '50%', 'important');
     box.style.setProperty('height', '100px', 'important');
     box.style.cssFloat = 'left';
     const text = el.querySelector<HTMLElement>('[data-zoom-next]')!;

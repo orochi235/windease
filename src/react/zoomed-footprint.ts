@@ -339,9 +339,13 @@ class Footprint {
         margin.top + natural.h > room.h + 0.5;
       if (pullY) {
         overlay.put('margin-bottom', `${pulledMargin(margin.bottom, natural.h, y, scale)}px`);
-        // With less to scroll, a scrollbar may have gone and left more width.
-        natural.w = borderBoxSize(el).w;
-        css.w = this.css(el).width;
+        // A floated frame shrink-wraps its track. Keep the width read before
+        // a percentage switched from the containing block to that track.
+        if (float === 'none') {
+          // With less to scroll, a scrollbar may have gone and left more width.
+          natural.w = borderBoxSize(el).w;
+          css.w = this.css(el).width;
+        }
       }
       const pullX =
         inline ||
