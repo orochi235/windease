@@ -4,12 +4,11 @@
  "files": [
   "src/child-sort.ts",
   "src/clip-box.ts",
+  "src/clip-path.ts",
   "src/close.ts",
   "src/collapse.ts",
   "src/constructors.ts",
-  "src/container-config.ts",
-  "src/drag-log.ts",
-  "src/drop-departure.ts"
+  "src/container-config.ts"
  ],
  "occasions": [
   {
@@ -606,6 +605,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D153"
    }
   },
   {
@@ -632,6 +635,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D154"
    }
   },
   {
@@ -661,6 +668,10 @@
      16,
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D155"
    }
   },
   {
@@ -710,6 +721,10 @@
     "sightings": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D156"
    }
   },
   {
@@ -805,6 +820,10 @@
     "sightings": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D157"
    }
   },
   {
@@ -993,6 +1012,10 @@
      28,
      29
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D158"
    }
   },
   {
@@ -1282,6 +1305,10 @@
      34,
      35
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D159"
    }
   },
   {
@@ -1309,6 +1336,10 @@
      34,
      35
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D160"
    }
   },
   {
@@ -1539,6 +1570,10 @@
      37,
      40
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D161"
    }
   },
   {
@@ -1563,6 +1598,10 @@
     "sightings": [
      38
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D162"
    }
   },
   {
@@ -1583,6 +1622,10 @@
     "sightings": [
      38
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D163"
    }
   },
   {
@@ -1655,6 +1698,10 @@
     "sightings": [
      39
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_2",
+    "id": "D164"
    }
   },
   {
@@ -3116,13 +3163,20 @@
   "lines": 1380
  },
  "lines": 1214,
- "reviewAt": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+ "reviewAt": "26733477098102c744a3c8dc13f73130059bea34",
  "fixMoves": [
   {
    "run": 476,
    "after": 5,
    "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
    "to": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "changed": true
+  },
+  {
+   "run": 580,
+   "after": 10,
+   "from": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "to": "26733477098102c744a3c8dc13f73130059bea34",
    "changed": true
   }
  ],
@@ -3143,6 +3197,15 @@
    "after": 5,
    "from": "04e265e2022d79e78236306f103be9efaabd5e57",
    "to": "04e265e2022d79e78236306f103be9efaabd5e57",
+   "changed": false
+  },
+  {
+   "id": "D83",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "26733477098102c744a3c8dc13f73130059bea34",
+   "to": "26733477098102c744a3c8dc13f73130059bea34",
    "changed": false
   }
  ],

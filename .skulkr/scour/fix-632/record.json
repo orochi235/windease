@@ -1,0 +1,551 @@
+{
+ "run": 632,
+ "areas": [
+  {
+   "area": "core.part1_3",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+     "defects": [
+      {
+       "id": "D390",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D387",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D388",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D383",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D384",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts",
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D385",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D386",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D382",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D389",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D390",
+       "verdict": "fixed",
+       "line": "[D390] Pen filtering of identified mouse releases (scour) — fixed 2e7672639",
+       "sha": "2e7672639"
+      },
+      {
+       "id": "D387",
+       "verdict": "fixed",
+       "line": "[D387] Shadow-root protection without pointer capture (scour) — fixed 41f4a4802",
+       "sha": "41f4a4802"
+      },
+      {
+       "id": "D388",
+       "verdict": "fixed",
+       "line": "[D388] Shadow-root protection after a refused capture transfer (scour) — fixed 41f4a4802",
+       "sha": "41f4a4802"
+      },
+      {
+       "id": "D383",
+       "verdict": "fixed",
+       "line": "[D383] Late release wait after a replacement press (scour) — fixed 9600497ed",
+       "sha": "9600497ed"
+      },
+      {
+       "id": "D384",
+       "verdict": "fixed",
+       "line": "[D384] Chord release without pointer metadata (scour) — fixed 9340f56d7",
+       "sha": "9340f56d7"
+      },
+      {
+       "id": "D385",
+       "verdict": "fixed",
+       "line": "[D385] Offers after commit admission (scour) — fixed 2c5f68991",
+       "sha": "2c5f68991"
+      },
+      {
+       "id": "D386",
+       "verdict": "fixed",
+       "line": "[D386] Recursive gesture restarts from subscribers (scour) — fixed 567b941a2",
+       "sha": "567b941a2"
+      },
+      {
+       "id": "D382",
+       "verdict": "fixed",
+       "line": "[D382] Detached transitions reaching later store observers (scour) — fixed 67525f840",
+       "sha": "67525f840"
+      },
+      {
+       "id": "D389",
+       "verdict": "fixed",
+       "line": "[D389] Cross-store registration during owed machine delivery (scour) — fixed f555a475b",
+       "sha": "f555a475b"
+      }
+     ],
+     "commits": 36,
+     "branch": "scour632-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 57,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.05043542,
+     "minutes": 7.26468
+    }
+   ]
+  },
+  {
+   "area": "core.part1_1",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+     "defects": [
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts",
+        "src/react/presets/Panel.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] Multiple delayed clamped placement answers (scour) — fixed 984bf6ecd. Resource-cost: Controlled drag proposals retain acknowledgement callbacks and check placement after synchronous owner callbacks.",
+       "sha": "984bf6ecd"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] Unrelated placement edits lost on cancel (scour) — fixed 984bf6ecd. Resource-cost: Controlled drag proposals retain acknowledgement callbacks and check placement after synchronous owner callbacks.",
+       "sha": "984bf6ecd"
+      }
+     ],
+     "commits": 36,
+     "branch": "scour632-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 57,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.2334300933333333,
+     "minutes": 1.6143733333333334
+    }
+   ]
+  },
+  {
+   "area": "core.part1_2",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+     "defects": [
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] Unbounded branching listener feedback (scour) — fixed ef0df2969. Resource-cost: Each machine or store delivery tracks whether it produced a response within the shared synchronous operation.",
+       "sha": "ef0df2969"
+      }
+     ],
+     "commits": 36,
+     "branch": "scour632-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 57,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.11671504666666666,
+     "minutes": 0.8071866666666667
+    }
+   ]
+  },
+  {
+   "area": "core.part1_4",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+     "defects": [
+      {
+       "id": "D334",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D324",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D331",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D336",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D325",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D332",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D326",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D335",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D330",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D333",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D327",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/swell.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D334",
+       "verdict": "fixed",
+       "line": "[D334] Retained Map keys changing snapshot roles (scour) — fixed 142c10355",
+       "sha": "142c10355"
+      },
+      {
+       "id": "D324",
+       "verdict": "fixed",
+       "line": "[D324] Cross-realm records in history snapshots (scour) — fixed 1e54d5d37. Resource-cost: Built-in slot classification adds work per object in a history snapshot comparison.",
+       "sha": "1e54d5d37"
+      },
+      {
+       "id": "D331",
+       "verdict": "fixed",
+       "line": "[D331] Out-of-bounds DataViews in history snapshots (scour) — fixed 1e54d5d37. Resource-cost: Built-in slot classification adds work per object in a history snapshot comparison.",
+       "sha": "1e54d5d37"
+      },
+      {
+       "id": "D336",
+       "verdict": "fixed",
+       "line": "[D336] Detached buffers in history snapshots (scour) — fixed 1e54d5d37. Resource-cost: Built-in slot classification adds work per object in a history snapshot comparison.",
+       "sha": "1e54d5d37"
+      },
+      {
+       "id": "D325",
+       "verdict": "fixed",
+       "line": "[D325] Error field enumerability in history snapshots (scour) — fixed 1139d0c32",
+       "sha": "1139d0c32"
+      },
+      {
+       "id": "D332",
+       "verdict": "fixed",
+       "line": "[D332] Headless registry lost during child projection (scour) — fixed 67ebd57fa",
+       "sha": "67ebd57fa"
+      },
+      {
+       "id": "D326",
+       "verdict": "fixed",
+       "line": "[D326] Resize locks computed from unflushed row config (scour) — fixed fc9ce3260. Resource-cost: Filtered rows lazily project candidate geometry and retain a map during nested resize-lock checks.",
+       "sha": "fc9ce3260"
+      },
+      {
+       "id": "D335",
+       "verdict": "fixed",
+       "line": "[D335] Stale rotation in minimized-icon lock projection (scour) — fixed fc9ce3260. Desktop suppresses resize handles on projected minimized icons, so the regression checks the projected lock directly. Resource-cost: Filtered rows lazily project candidate geometry and retain a map during nested resize-lock checks.",
+       "sha": "fc9ce3260"
+      },
+      {
+       "id": "D330",
+       "verdict": "fixed",
+       "line": "[D330] Stale resize handles after a live lock change (scour) — fixed 65214638e. Resource-cost: Published rows read one live node per pane while publication is held, including non-strip layouts.",
+       "sha": "65214638e"
+      },
+      {
+       "id": "D333",
+       "verdict": "fixed",
+       "line": "[D333] Unused nested drag invalidates drop trials (scour) — fixed 4b7cc288a",
+       "sha": "4b7cc288a"
+      },
+      {
+       "id": "D327",
+       "verdict": "fixed",
+       "line": "[D327] Warp sizing omitted from resize-lock coupling (scour) — fixed 79543ea54. Resource-cost: Row coupling reads each moving warp pass’s sizing declaration once per arrangement.",
+       "sha": "79543ea54"
+      }
+     ],
+     "commits": 36,
+     "branch": "scour632-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 57,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.2838655133333332,
+     "minutes": 8.879053333333333
+    }
+   ]
+  },
+  {
+   "area": "core.part1_5",
+   "ledgerCommit": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+     "defects": [
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/guide/07-09-writing-a-strategy.stories.mdx"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Proportional seam placement documentation (scour) — fixed 590422be2",
+       "sha": "590422be2"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] Position-only changes in the affordance contract (scour) — fixed 95c67b8a9",
+       "sha": "95c67b8a9"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Strategy typing erases required command state (scour) — fixed 39a64f011",
+       "sha": "39a64f011"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Departure handlers accept narrowed child IDs (scour) — fixed 39a64f011",
+       "sha": "39a64f011"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] Acceptance handlers require optional context (scour) — fixed 39a64f011",
+       "sha": "39a64f011"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] Hosted split preview documentation (scour) — fixed fdfa3cd04",
+       "sha": "fdfa3cd04"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] Persisted-state requirement for departure hooks (scour) — fixed 089c91073",
+       "sha": "089c91073"
+      }
+     ],
+     "commits": 36,
+     "branch": "scour632-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 57,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.8170053266666666,
+     "minutes": 5.650306666666666
+    }
+   ]
+  }
+ ],
+ "commit": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T20:07:12.920Z"
+}
