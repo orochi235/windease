@@ -45,6 +45,13 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it('falls through to insertion when the strategy has no cell probe', () => {
+    const h = host(build());
+    expect(h.cellAt({ x: 10, y: 10 })).toBeNull();
+    h.destroy();
+    expect(h.cellAt({ x: 10, y: 10 })).toBeUndefined();
+  });
+
   it.each(['autoPrune', 'autoUnsplit'] as const)(
     'invalidates layout immediately on %s changes',
     (flag) => {
