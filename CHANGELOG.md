@@ -8,6 +8,49 @@ section below.
 
 ## Unreleased
 
+- Refresh pending publication deadlines when container layout inputs change.
+
+- Place torn tabs using the destination coordinates rechecked at release.
+
+- Release cached drag admission answers when their containers are removed.
+
+- Speed up hover admission in compact grids with fixed columns.
+
+- Show store-backed owner writes in mixed drop previews and tell host owners where the pane settles.
+
+- Respect modal backdrops in closed shadow roots registered with the drag controller.
+
+- Keep hover markers, previews, and releases on the sampled modal drop layer.
+
+- Keep drop hit bounds aligned with one-axis overflow clips in rotated views.
+
+- Keep controlled hover work independent of unrelated order registrations.
+
+- Check drop child limits without measuring descendants.
+
+- Refresh stationary drop previews when a controlled owner changes pane hints or other layout inputs.
+
+- Refuse an arrival during hover if its landing hook removes or replaces the dragged pane.
+
+- Keep the active stack tab during a host-controlled insert preview.
+
+- Refresh redirected drop admission when the resolved layout strategy changes.
+
+- Trace unusable acceptPolicy answers before deferring to the layout strategy.
+- Keep anchored and resize-locked floating panes at their displayed geometry when a tile leaves.
+
+- Keep warped resize trials on the same page and hidden slots as the actual drag.
+
+- Preserve size and share changes made by earlier placement owners during a seam hide.
+
+- Keep the longest exposed stretch when clipping a frozen seam without a viewport.
+
+- Restore root seam sizes on cancel when the affordance names its root through childId.
+
+- Restore a pane’s fixed size when docking after a float hook cleared it.
+
+- Preserve caller-owned sizeRecord metadata when floating and docking a pane.
+
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
 
 - Respect browser paint order where placed panes overlap at their base positions.

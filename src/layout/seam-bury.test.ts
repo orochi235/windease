@@ -4,9 +4,11 @@ import type { Affordance } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import {
+  captureSeam,
   commitBury,
   commitReveal,
   DEFAULT_BURY_THRESHOLD,
+  restoreSeam,
   trackBury,
   trackReveal,
 } from './seam-bury.js';
@@ -352,4 +354,20 @@ describe('seam action transaction guards', () => {
     expect(store.truth.getNode(a)?.lifecycle.state).toBe('hidden');
     expect(store.getPlacement(b).size).toEqual({ w: 45 });
   });
+});
+
+it('restores a workspace root resized by a seam naming only its child', () => {
+  const store = new Store();
+  const id = asNodeId('root');
+  store.registerNode(createNode({ id, kind: 'zone', hints: { size: { w: 240 } } }));
+  const seam: Affordance = {
+    id: 'root-edge',
+    kind: 'resize-x',
+    childId: id,
+    rect: { x: 240, y: 0, z: 0, w: 4, h: 100 },
+  };
+  const before = captureSeam(store, seam);
+  store.setHints(id, { size: { w: 160 } });
+  expect(restoreSeam(store, before)).toBe(true);
+  expect(store.truth.getNode(id)?.hints?.size).toEqual({ w: 240 });
 });

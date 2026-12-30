@@ -115,7 +115,7 @@ export function prepareControlled(
   requestedParentId: NodeId,
   reader: TruthView,
   insertIndex?: number,
-): ((storeBacked?: boolean) => void) | undefined {
+): ((storeBacked?: boolean, admitted?: TruthView) => void) | undefined {
   const membership = store.truth.getNode(movedId)?.membership;
   const settled = reader.getNode(movedId)?.membership;
   if (!membership || !settled) return undefined;
@@ -132,10 +132,9 @@ export function prepareControlled(
 
   const order = (id: NodeId, tree = reader) => [...(tree.getNode(id)?.container?.childOrder ?? [])];
   const destinationOrder = order(toParentId);
-  const index = redirected
-    ? destinationOrder.indexOf(movedId)
-    : requestedIndex(store, movedId, toParentId, insertIndex);
+  const index = requestedIndex(store, movedId, requestedParentId, insertIndex);
   const proposal = (tree: TruthView, landing = settled): ChildOrderChange => {
+    const destination = landing.parentId;
     const settledCell = landing.placement.cell as LayoutCell | undefined;
     const cell =
       typeof settledCell?.col === 'number' && typeof settledCell.row === 'number'
@@ -145,9 +144,12 @@ export function prepareControlled(
     return {
       movedId,
       fromParentId,
-      toParentId,
-      insertIndex: index,
-      ...(fromParentId !== toParentId ? { toOrder: order(toParentId, tree) } : {}),
+      toParentId: destination,
+      insertIndex:
+        destination === requestedParentId
+          ? index
+          : (tree.getNode(destination)?.container?.childOrder.indexOf(movedId) ?? -1),
+      ...(fromParentId !== destination ? { toOrder: order(destination, tree) } : {}),
       ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
     };
   };
@@ -156,7 +158,25 @@ export function prepareControlled(
   const requestedOrder = requestedCommit && order(requestedParentId);
   const sourceChange = fromCommit && proposal(reader);
   const requestedChange = requestedCommit && proposal(reader);
-  return (storeBacked) => {
+  return (storeBacked, admitted) => {
+    if (admitted) {
+      const landing = admitted.getNode(movedId)?.membership;
+      if (!landing) return;
+      const handoff = (commit: ChildOrderCommit | undefined, id: NodeId) =>
+        commit && !isStoreOrderCommit(commit)
+          ? { commit, order: order(id, admitted), change: proposal(admitted, landing) }
+          : undefined;
+      const destination = handoff(toCommit, toParentId);
+      const source = handoff(fromCommit, fromParentId);
+      const requested = handoff(requestedCommit, requestedParentId);
+      store.transact(() => {
+        destination?.commit(destination.order, destination.change);
+        source?.commit(source.order, source.change);
+        requested?.commit(requested.order, requested.change);
+      }, 'controlledDrop');
+      trace('dnd', `drop: ${movedId} → ${landing.parentId} (controlled)`);
+      return;
+    }
     const matches = (commit: ChildOrderCommit) =>
       storeBacked === undefined || isStoreOrderCommit(commit) === storeBacked;
     store.transact(() => {

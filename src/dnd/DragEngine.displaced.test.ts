@@ -222,6 +222,49 @@ it('commits a tear its own resolver accepts only where the target belongs', () =
   expect(store.getPlacement(MOVING)).toMatchObject({ x: 50, y: 110 });
 });
 
+it('commits a tear using the displacement sampled again after release publication', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: OUTER, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(
+    createNode({ id: MIDDLE, parentId: OUTER, container: { strategyId: 'desktop', config: {} } }),
+  );
+  store.registerNode(
+    createNode({
+      id: HOME,
+      parentId: MIDDLE,
+      container: { strategyId: 'stack', config: { tear: 'float' } },
+    }),
+  );
+  for (const id of [MOVING, INNER]) store.registerNode(createNode({ id, parentId: HOME }));
+  for (const id of [OUTER, MIDDLE, HOME, MOVING, INNER]) store.showNode(id);
+  // The desktop refuses a window with no size of its own.
+  store.setHints(MOVING, { preferredSize: { w: 100, h: 50 } });
+  const engine = new DragEngine(store);
+  let displacement = 100;
+  engine.addDropTarget(OUTER, {
+    bounds: () => box(0, 0, 100, 400),
+    childPoints: () => {
+      const dy = displacement;
+      return (_, { x, y }) => onScreen({ x, y: y + dy });
+    },
+  });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, displacement, 100, 200),
+    depth: () => 1,
+    // Its header, drawn at the pointer's own point, takes no drop.
+    getDropIntent: ({ y }) => (y < 130 ? { kind: 'reject' } : undefined),
+  });
+  engine.tryBegin(MOVING);
+  engine.updateHoverByPoint(50, 110);
+  expect(engine.state()?.hover).toMatchObject({ targetId: MIDDLE, tear: true, accepted: true });
+  engine.subscribe((state) => {
+    if (state?.cursor.y === 120) displacement = 140;
+  });
+  engine.drop({ x: 50, y: 120 });
+  expect(store.truth.getParent(MOVING)?.id).toBe(MIDDLE);
+  expect(store.getPlacement(MOVING)).toMatchObject({ x: 50, y: 120 });
+});
+
 it('leaves a target drawn at another point out of the paint order there', () => {
   // `home` covers `middle` where `middle` is drawn, but the pointer is not over it there.
   const topmost = vi.fn((ids: readonly NodeId[], { y }: { y: number }) =>

@@ -53,6 +53,8 @@ export type ScheduledFlush = {
 export interface ShownLookup {
   /** Differs after every write to truth. */
   version(): number;
+  /** Undefined when a layout answer cannot be cached across reads. */
+  inputs(view: 'truth' | 'published', parent: NodeId): readonly unknown[] | undefined;
   /** Whether the parent's layout draws the child or leaves it out; undefined
    *  where the layout has no say. */
   draws(view: 'truth' | 'published', parent: NodeId, child: NodeId): boolean | undefined;
@@ -64,6 +66,11 @@ export interface ShownLookup {
 export interface PublicationLinks {
   readonly revision: number;
   readonly version: number;
+  readonly layouts: readonly {
+    view: 'truth' | 'published';
+    parent: NodeId;
+    inputs: readonly unknown[] | undefined;
+  }[];
   readonly publishedFocusedId: NodeId | null;
   readonly focusedId: NodeId | null;
   /** The dirty records of a pending focus handoff. */

@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LayoutItem } from '../../layout-types.js';
+import type { GridConfig } from './config.js';
 import { gridStrategy, gridTiling } from './index.js';
+import * as tiling from './tiling.js';
 
 function units(n: number): LayoutItem[] {
   return Array.from({ length: n }, (_, i) => ({ id: `i${i}` }));
@@ -154,5 +156,45 @@ describe('gridTiling agrees with layout', () => {
       const items = units(count);
       expect(gridTiling(items, options)).toEqual(placedTracks(items, options));
     });
+  }
+});
+
+it('admits compact fixed-column grids without packing when every pane fits', () => {
+  const pack = vi.spyOn(tiling, 'resolveTiling');
+  try {
+    for (const rows of [undefined, 3]) {
+      for (const displace of [false, true]) {
+        const options = {
+          cols: 3,
+          ...(rows === undefined ? {} : { rows }),
+          compact: 'up',
+          ...(displace ? { drop: { cell: 'displace' } } : {}),
+        } satisfies GridConfig;
+        for (let offset = 0; offset < 9; offset++) {
+          const items = units(8).map((item, index) => ({
+            ...item,
+            placement: {
+              pinned: index % 2 === 0,
+              ...(index % 3 !== 2
+                ? {
+                    cell: {
+                      col: (index + Math.floor(index / 3) + offset) % 3,
+                      row: offset,
+                      before: 'i0',
+                    },
+                  }
+                : {}),
+              ...(rows === undefined && index % 2 ? { span: { cols: 2, rows: 2 } } : {}),
+            },
+          }));
+          expect(tiling.resolveTiling(items, options).cells.size).toBe(items.length);
+          pack.mockClear();
+          expect(gridStrategy.canAccept?.(items, options, { sourceId: 'i0' })).toBe(true);
+          expect(pack).not.toHaveBeenCalled();
+        }
+      }
+    }
+  } finally {
+    pack.mockRestore();
   }
 });

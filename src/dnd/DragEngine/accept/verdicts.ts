@@ -78,9 +78,9 @@ export class AcceptVerdicts {
   }
 
   private current(target: NodeId, verdict: boolean): boolean {
-    this.#used.add(target);
     const kept = this.#kept.get(target);
     if (kept?.verdict !== verdict || kept.generation !== this.#generation) return false;
+    this.#used.add(target);
     if (this.#checking.has(target)) return true;
     this.#checking.add(target);
     try {
@@ -142,6 +142,7 @@ export class AcceptVerdicts {
   forget(id: NodeId): void {
     this.#kept.delete(id);
     this.#missed.delete(id);
+    this.#used.delete(id);
   }
 
   clear(): void {

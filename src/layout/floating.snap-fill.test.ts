@@ -483,3 +483,15 @@ it('keeps a locked fill size after changing to corner snapping', () => {
     s.layout({ items: lockedItems, container, options, state: moved }).placements.get(win.id),
   ).toMatchObject({ x: 40, w: 200, h: 300 });
 });
+
+it.each([false, true])('releases a filled float when resize lock is %s', (locked) => {
+  const row = [...zones, { ...win, lock: { resize: locked } }];
+  const before = state({ x: 40, y: 50, anchor: null, fill: 'right' });
+  const context = { items: row, container, options: fill };
+  const after = s.depart!('right', before, context);
+  expect(after.at.win).toEqual(
+    locked
+      ? { x: 200, y: 0, anchor: null, detachedSize: { w: 200, h: 300 } }
+      : { x: 40, y: 50, anchor: null },
+  );
+});

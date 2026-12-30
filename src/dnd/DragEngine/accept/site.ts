@@ -21,6 +21,7 @@ export interface DropSite {
   readonly sourceParentId: NodeId;
   /** The source's kind before a landing hook can change it. */
   readonly sourceKind: string | undefined;
+  readonly sourceLifecycle: Node['lifecycle'];
   /** The source already sits in the target. */
   readonly withinParent: boolean;
   /** The drop wraps the onto-child in a new group. */
@@ -116,7 +117,7 @@ export function siteFor(
   const { store, orderControls } = world;
   const source = store.truth.getNode(draggingId);
   const parentId = source?.membership?.parentId;
-  if (parentId === undefined || !sourceFree(store, draggingId)) return undefined;
+  if (!source || parentId === undefined || !sourceFree(store, draggingId)) return undefined;
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
   if (specialized && intent?.kind !== 'cell' && orderControls.has(parentId)) return undefined;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
@@ -186,7 +187,8 @@ export function siteFor(
     hoveredId,
     outerId: target.membership?.parentId,
     sourceParentId: parentId,
-    sourceKind: source?.kind,
+    sourceKind: source.kind,
+    sourceLifecycle: source.lifecycle,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
     originalStrategy: dropStrategyAt(world, target),

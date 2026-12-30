@@ -183,8 +183,6 @@ function publishWave(
   full: boolean,
 ): void {
   const now = s.clock.now();
-  // A layout can answer differently after a resize, which no mark reports.
-  s.links = undefined;
   // Oldest-dirty-first, ties by registration order, so waves are
   // deterministic and reproducible across runs.
   const snapshot = new Map(dirty);
@@ -246,7 +244,9 @@ function publishWave(
       let group: [NodeId, DirtyEntry][];
       for (;;) {
         if (dirty.get(id) !== entry) continue entriesLoop;
-        group = full ? linkedEntries(s, id, entry, dirty, true) : readyGroup(s, id, entry, dirty);
+        group = full
+          ? linkedEntries(s, id, entry, dirty, focus.publication, true)
+          : readyGroup(s, id, entry, dirty, focus);
         const handoffAt = handoffNotifyAt(group, focus);
         if (!full && group.some(([, member]) => !ready(member, handoffAt))) {
           for (const [, member] of group) checked.add(member);
@@ -300,7 +300,7 @@ function publishWave(
               : !related || prior !== undefined || related.membership?.parentId !== parent) ||
             (!full && !ready(sibling)) ||
             !sibling.pendingAnnounced ||
-            linkedEntries(s, sibling.id, sibling, dirty).some(
+            linkedEntries(s, sibling.id, sibling, dirty, focus.publication).some(
               ([key]) => key !== sibling.id && !grouped.has(key),
             ) ||
             pendingGroupParents(s, [[sibling.id, sibling]]).some((key) => !grouped.has(key))
@@ -316,7 +316,7 @@ function publishWave(
 
       // Records install before their announcements can throw.
       publishedCount += group.length;
-      publishGroup(s, published, dirty, group);
+      publishGroup(s, published, dirty, group, focus);
       let unblocked = false;
       for (const [key] of group) {
         const waiters = waiting.get(key);
@@ -350,9 +350,9 @@ function publishGroup(
   published: Map<NodeId, Node>,
   dirty: Map<NodeId, DirtyEntry>,
   group: [NodeId, DirtyEntry][],
+  focus: ReturnType<typeof focusGate>,
 ): void {
   const publishedAt = s.clock.now();
-  const focus = focusGate(s);
   const affectedOrders = new Set<NodeId>();
   const notices = group.map(([id, entry]) => ({
     id,
@@ -371,6 +371,7 @@ function publishGroup(
     dirty.delete(id);
   }
   projectPublishedOrders(published, affectedOrders);
+  s.links = undefined;
   publishGlobals(s);
   s.batchEpisodeEvents(() => {
     for (const { id, entry, removed, forced } of notices) {
@@ -389,15 +390,16 @@ function readyGroup(
   id: NodeId,
   entry: DirtyEntry,
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
+  focus: ReturnType<typeof focusGate>,
 ): [NodeId, DirtyEntry][] {
-  const initial = linkedEntries(s, id, entry, dirty);
+  const initial = linkedEntries(s, id, entry, dirty, focus.publication);
   if (pendingGroupParents(s, initial).length === 0) return initial;
-  const closure = linkedEntries(s, id, entry, dirty, true);
+  const closure = linkedEntries(s, id, entry, dirty, focus.publication, true);
   const components = new Map<NodeId, NodeId>();
   const groups = new Map<NodeId, [NodeId, DirtyEntry][]>();
   for (const [key, member] of closure) {
     if (components.has(key)) continue;
-    const group = linkedEntries(s, key, member, dirty);
+    const group = linkedEntries(s, key, member, dirty, focus.publication);
     groups.set(key, group);
     for (const [related] of group) components.set(related, key);
   }
@@ -430,7 +432,7 @@ function* groupTimings(
   const checked = new Set<NodeId>();
   for (const [id, entry] of dirty) {
     if (checked.has(id)) continue;
-    const group = readyGroup(s, id, entry, dirty);
+    const group = readyGroup(s, id, entry, dirty, focus);
     const waitsForParent = pendingGroupParents(s, group).length > 0;
     const handoffAt = handoffNotifyAt(group, focus);
     let due = -Infinity;
@@ -440,7 +442,9 @@ function* groupTimings(
       due = Math.max(due, Math.min(member.notifyAt, handoffAt));
     }
     const closure =
-      includeParents && waitsForParent ? linkedEntries(s, id, entry, dirty, true) : group;
+      includeParents && waitsForParent
+        ? linkedEntries(s, id, entry, dirty, focus.publication, true)
+        : group;
     for (const [, member] of closure) {
       due = Math.max(due, eligibleAt(s, member, focus));
       if (closure !== group) due = Math.max(due, member.notifyAt);

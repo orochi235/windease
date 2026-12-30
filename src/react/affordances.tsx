@@ -172,7 +172,7 @@ function clipFrozenHit(hit: Rect, visible: Rect, axis: 'x' | 'y', band: Rect): R
     return { ...hit, [cross]: crossLimit, [length]: hit[cross] + hit[length] - crossLimit };
   if (visible[cross] + visible[length] <= band[cross])
     return { ...hit, [length]: band[cross] - hit[cross] };
-  return clipUnderBand(hit, axis, { [axis]: band }, undefined);
+  return clipUnderBand(hit, axis, { [axis]: band }, undefined, visible);
 }
 
 /**

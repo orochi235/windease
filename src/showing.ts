@@ -269,8 +269,10 @@ function askHost(
         const beforeDeparture = layoutRow(view, parent.id, ctx, {
           children: order.flatMap((child) => read(child) ?? []),
         });
+        const layoutViewport = host?.layoutViewport?.();
         return {
           items: beforeDeparture.items,
+          ...(layoutViewport ? { layoutViewport } : {}),
           container: viewport,
           options: strategyOptions(container.config),
           ...(pointer ? { pointer } : {}),
@@ -394,8 +396,7 @@ const SHOWN_ORDER: readonly Showing[] = [
   'hidden',
 ];
 
-function hostAnswers(view: StoreView, parent: Node, projection: ShowingProjection) {
-  const { store } = view;
+function hostLayouts(store: StoreView['store'], parent: Node, projection: ShowingProjection) {
   const hosts = focusHosts(store, parent.id);
   const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
     focusLayoutInputs(
@@ -411,21 +412,71 @@ function hostAnswers(view: StoreView, parent: Node, projection: ShowingProjectio
   // A host draws nothing until it is measured, unless the browser arranges its children, so
   // what its strategy would infer does not outrank what another host has drawn.
   const measured = parent.hints?.render === 'flow' ? [] : every.filter((layout) => layout.viewport);
-  const layouts = measured.length > 0 ? measured : every;
-  return {
-    layouts,
-    ask: () => {
-      const merged = new Map<NodeId, Showing>();
-      for (const layout of layouts) {
-        for (const [id, showing] of askHost(view, parent, projection, layout)) {
-          const other = merged.get(id);
-          if (!other || SHOWN_ORDER.indexOf(showing) < SHOWN_ORDER.indexOf(other))
-            merged.set(id, showing);
-        }
-      }
-      return merged;
-    },
-  };
+  return measured.length > 0 ? measured : every;
+}
+
+function askHosts(
+  view: StoreView,
+  parent: Node,
+  projection: ShowingProjection,
+  layouts: readonly LayoutInputs[],
+): ReadonlyMap<NodeId, Showing> {
+  const merged = new Map<NodeId, Showing>();
+  for (const layout of layouts) {
+    for (const [id, showing] of askHost(view, parent, projection, layout)) {
+      const other = merged.get(id);
+      if (!other || SHOWN_ORDER.indexOf(showing) < SHOWN_ORDER.indexOf(other))
+        merged.set(id, showing);
+    }
+  }
+  return merged;
+}
+
+function layoutAnswerInputs(
+  store: StoreView['store'],
+  parent: Node,
+  projection: ShowingProjection,
+  layouts: readonly LayoutInputs[],
+): readonly unknown[] {
+  const { navigation } = projection;
+  const { version, locksSuspended } = coreOf(store);
+  return [
+    parent,
+    version,
+    // Suspended locks are off the items a strategy reads.
+    locksSuspended !== 0,
+    naturalSizeRevision(store),
+    navigation !== undefined,
+    ...layouts.flatMap((layout) => [
+      layout.host,
+      // Replaced as the host redraws, which asks a filter over its own state again.
+      layout.host?.inputs(),
+      drawingStrategy(projection, layout),
+      layout.viewport,
+      layout.natural,
+      layout.includeChild,
+      layout.pointer,
+      layout.noted,
+      navigation && (navigation.drag === undefined ? layout.drag : navigation.drag),
+    ]),
+  ];
+}
+
+/** Layout inputs for an unprojected publication query. Collapse policy reads live drag state. */
+export function publicationLayoutInputs(
+  view: StoreView,
+  parentId: NodeId,
+): readonly unknown[] | undefined {
+  if (view.store.collapsePolicy) return undefined;
+  const parent = view.getNode(parentId);
+  if (!parent) return [];
+  const projection = {};
+  return layoutAnswerInputs(
+    view.store,
+    parent,
+    projection,
+    hostLayouts(view.store, parent, projection),
+  );
 }
 
 interface Memo {
@@ -446,7 +497,7 @@ export function childrenShowing(
   projection: ShowingProjection = {},
 ): ReadonlyMap<NodeId, Showing> {
   const { store } = view;
-  const { layouts, ask } = hostAnswers(view, parent, projection);
+  const layouts = hostLayouts(store, parent, projection);
   const { strategy: _strategy, strategies: _strategies, navigation, ...rest } = projection;
   // A collapse policy can answer differently as the drag it is shown moves, and
   // the version the memo is keyed on counts writes to truth.
@@ -455,31 +506,12 @@ export function childrenShowing(
     view.view !== 'truth' ||
     Object.values(rest).some((v) => v !== undefined)
   )
-    return ask();
-  const { version, locksSuspended } = coreOf(store);
-  const inputs = [
-    version,
-    // Suspended locks are off the items a strategy reads.
-    locksSuspended !== 0,
-    naturalSizeRevision(store),
-    navigation !== undefined,
-    ...layouts.flatMap((layout) => [
-      layout.host,
-      // Replaced as the host redraws, which asks a filter over its own state again.
-      layout.host?.inputs(),
-      drawingStrategy(projection, layout),
-      layout.viewport,
-      layout.natural,
-      layout.includeChild,
-      layout.pointer,
-      layout.noted,
-      navigation && (navigation.drag === undefined ? layout.drag : navigation.drag),
-    ]),
-  ];
+    return askHosts(view, parent, projection, layouts);
+  const inputs = layoutAnswerInputs(store, parent, projection, layouts);
   const memo = memos.get(parent);
   if (memo?.inputs.length === inputs.length && memo.inputs.every((input, i) => input === inputs[i]))
     return memo.answers;
-  const answers = ask();
+  const answers = askHosts(view, parent, projection, layouts);
   memos.set(parent, { inputs, answers });
   return answers;
 }

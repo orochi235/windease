@@ -1,0 +1,55 @@
+{
+ "run": 585,
+ "areas": [
+  {
+   "area": "throttle",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
+     "defects": [
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/state.ts",
+        "src/throttle/publisher/flush.ts",
+        "src/store/store.ts",
+        "src/container-host/state.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] Pending deadlines used the child selected before a resize (scour) — fixed a913e25e0",
+       "sha": "a913e25e0"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour585-throttle-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 256,
+       "total": 256
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3677673,
+     "minutes": 6.667083333333333
+    }
+   ]
+  }
+ ],
+ "commit": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
+ "on": "main",
+ "spot": true,
+ "started": "2026-12-30T03:50:22.199Z"
+}

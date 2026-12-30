@@ -7,6 +7,7 @@ import { coreOf } from '../store/core.js';
 import { parentBeforeRemoval } from '../store/events.js';
 import { type Participant, registerParticipant, watchParticipants } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
+import { visibleRect } from '../view.js';
 import { undisplacedLayout } from './compute.js';
 import { recheck, recollapse, writeNatural } from './inputs.js';
 import { filterChanged, type HostState, holdNotices, invalidate, payNotice } from './state.js';
@@ -62,6 +63,7 @@ export function wire(s: HostState, identity: object): boolean {
         identity,
         registry: s.registry,
         viewport: () => s.viewport,
+        layoutViewport: () => visibleRect(s.scroll, s.view, s.viewport, s.clip),
         natural: () => s.natural,
         drag: () => s.drag ?? undefined,
         pointer: () => s.pointer ?? undefined,

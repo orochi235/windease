@@ -43,8 +43,7 @@ export function updateFocusEpisode(s: PublisherState, nextFocus: NodeId | null):
 
 /**
  * The focus handoff and the chosen children waiting to publish. Both ask
- * layouts, so one answer serves until a write or a new mark; publishing some
- * records only takes members away.
+ * layouts. Reuse their answers while the queried views and layout inputs agree.
  */
 export function publicationLinks(s: PublisherState): PublicationLinks {
   const { revision, publishedFocusedId, links } = s;
@@ -54,20 +53,42 @@ export function publicationLinks(s: PublisherState): PublicationLinks {
     links?.revision === revision &&
     links.version === version &&
     links.publishedFocusedId === publishedFocusedId &&
-    links.focusedId === focusedId
+    links.focusedId === focusedId &&
+    links.layouts.every(({ view, parent, inputs }) => {
+      const current = s.shown?.inputs(view, parent);
+      return (
+        current !== undefined &&
+        inputs?.length === current.length &&
+        inputs.every((input, index) => input === current[index])
+      );
+    })
   )
     return links;
   const dirty = s.dirty ?? new Map<NodeId, DirtyEntry>();
+  const layouts = {
+    truth: new Map<NodeId, readonly unknown[] | undefined>(),
+    published: new Map<NodeId, readonly unknown[] | undefined>(),
+  };
+  const track: TrackLayout = (view, parent) => {
+    if (!layouts[view].has(parent)) layouts[view].set(parent, s.shown?.inputs(view, parent));
+  };
+  const focus = focusLinks(s, dirty, focusedId, track);
+  const chosen = chosenLinks(s, dirty, track);
   s.links = {
     revision,
     version,
     publishedFocusedId,
     focusedId,
-    focus: focusLinks(s, dirty, focusedId),
-    chosen: chosenLinks(s, dirty),
+    focus,
+    chosen,
+    layouts: (['truth', 'published'] as const).flatMap((view) =>
+      [...layouts[view]].map(([parent, inputs]) => ({ view, parent, inputs })),
+    ),
   };
   return s.links;
 }
+
+type TrackLayout = (view: 'truth' | 'published', parent: NodeId) => void;
 
 /**
  * A container published without the child its layout has chosen would show
@@ -76,6 +97,7 @@ export function publicationLinks(s: PublisherState): PublicationLinks {
 function chosenLinks(
   s: PublisherState,
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
+  track: TrackLayout,
 ): Map<NodeId, NodeId[]> {
   const links = new Map<NodeId, NodeId[]>();
   if (!s.shown) return links;
@@ -87,7 +109,10 @@ function chosenLinks(
     const published = s.publishedNodes?.get(id);
     if (published?.lifecycle.state === 'visible' && published.membership?.parentId === parent)
       continue;
-    if (!chosen.has(parent)) chosen.set(parent, s.shown.chosen(parent));
+    if (!chosen.has(parent)) {
+      track('truth', parent);
+      chosen.set(parent, s.shown.chosen(parent));
+    }
     if (chosen.get(parent) !== id) continue;
     for (const [from, to] of [
       [id, parent],
@@ -102,16 +127,20 @@ function chosenLinks(
 }
 
 /** Whether the layout of `parent` draws `child` in one view and leaves it out in the other. */
-function switches(s: PublisherState, parent: NodeId, child: NodeId): boolean {
-  const truth = s.shown?.draws('truth', parent, child);
+function switches(s: PublisherState, parent: NodeId, child: NodeId, track: TrackLayout): boolean {
+  if (!s.shown) return false;
+  track('truth', parent);
+  const truth = s.shown.draws('truth', parent, child);
   if (truth === undefined) return false;
-  return s.shown?.draws('published', parent, child) === !truth;
+  track('published', parent);
+  return s.shown.draws('published', parent, child) === !truth;
 }
 
 function focusLinks(
   s: PublisherState,
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
   nextFocus: NodeId | null,
+  track: TrackLayout,
 ): Set<NodeId> {
   const oldFocus = s.publishedFocusedId;
   const links = new Set<NodeId>();
@@ -139,7 +168,7 @@ function focusLinks(
   for (const path of [before, after]) {
     path.forEach((id, index) => {
       const child = path[index - 1];
-      if (child !== undefined && dirty.has(id) && !links.has(id) && switches(s, id, child))
+      if (child !== undefined && dirty.has(id) && !links.has(id) && switches(s, id, child, track))
         links.add(id);
     });
   }
@@ -158,6 +187,7 @@ export function linkedEntries(
   id: NodeId,
   entry: DirtyEntry,
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
+  { focus, chosen }: PublicationLinks,
   includeParents = false,
 ): [NodeId, DirtyEntry][] {
   const linked: [NodeId, DirtyEntry][] = [[id, entry]];
@@ -168,7 +198,6 @@ export function linkedEntries(
     seen.add(key);
     linked.push([key, member]);
   };
-  const { focus, chosen } = publicationLinks(s);
   let includedFocus = false;
   let visited = 0;
   while (visited < linked.length) {

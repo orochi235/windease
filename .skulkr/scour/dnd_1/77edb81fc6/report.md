@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_1` (15 files, 1171 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D345 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.45. `skulkr ledger report dnd_1` rewrites this file from the ledger.
+Stopped: D361 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -93,6 +93,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  76 | codex  |        5 |   3 |      329 | 211 |  51 |      759.7 |  430.7 |    37.6% | $0.90 |    $0.16 |     4.1 |
 |  77 | codex  |        5 |   1 |      330 | 211 |  50 |      769.4 |  439.4 |    37.2% | $0.72 |    $0.16 |     2.9 |
 |  78 | codex  |        5 |   1 |      331 | 211 |  50 |      770.5 |  439.5 |    36.9% | $0.87 |    $0.16 |     3.9 |
+|  79 | codex  |        5 |   5 |      336 | 216 |  50 |      796.7 |  460.7 |    37.5% | $0.89 |    $0.16 |     4.7 |
+|  80 | codex  |        5 |   3 |      339 | 217 |  52 |      786.1 |  447.1 |    37.3% | $0.79 |    $0.17 |     3.6 |
+|  81 | codex  |        7 |   3 |      342 | 218 |  52 |      793.3 |  451.3 |    37.0% | $0.95 |    $0.17 |     4.8 |
+|  82 | codex  |        7 |   4 |      346 | 221 |  53 |      801.1 |  455.1 |    37.1% | $0.88 |    $0.17 |     3.9 |
+|  83 | codex  |        4 |   1 |      347 | 222 |  52 |      815.2 |  468.2 |    37.0% | $0.82 |    $0.17 |     4.1 |
+|  84 | codex  |        5 |   2 |      349 | 223 |  52 |      821.5 |  472.5 |    36.9% | $0.73 |    $0.17 |     3.1 |
 
 ## Estimates
 
@@ -101,8 +107,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       19 |       35.8 |   16.8 |    28.3% |       – |
-| all sources | Chao2     |        81 |      354 |       78.0 |  367.3 |    33.8% |       – |
+| codex       | Chao2     |         6 |       18 |       48.0 |   30.0 |    34.1% |       – |
+| all sources | Chao2     |        87 |      372 |       84.0 |  397.2 |    34.0% |       – |
 
 ## Defects
 
@@ -470,3 +476,21 @@ Each source's column counts the occasions that found the defect.
 | D358 | A tear-only container admits redirected tears from outside its branch                                                                                          | src/dnd/DragEngine/accept/check.ts:112 (admitsRedirect)                     |    76 |     1 | medium   |
 | D359 | A throwing element reader can leave a registered drop target without a disposer                                                                                | src/dnd/DragController.ts:690 (registerDropTarget)                          |    77 |     1 | medium   |
 | D360 | Edge auto-scroll keeps sampling at a scroll snap point that refuses movement                                                                                   | src/dnd/DragController.ts:256 (scrollAxis)                                  |    78 |     1 | low      |
+| D361 | Release can refuse a drop that the front modal accepted on hover                                                                                               | src/dnd/DragEngine/engine.ts:753 (drop)                                     |    79 |     6 | medium   |
+| D362 | A hover marker can move from the front modal to a background copy of the target                                                                                | src/dnd/DragController.ts:531 (requestFrame)                                |    79 |     5 | medium   |
+| D363 | Pointer admission runs full grid packing on compact grids during hover                                                                                         | src/dnd/DragEngine/accept/check.ts:481 (admitsTarget)                       |    79 |     1 | medium   |
+| D364 | A count-only drop limit builds the entire recursive layout projection just to check the count                                                                  | src/dnd/DragEngine/accept/check.ts:446 (admitsTarget)                       |    79 |     1 | medium   |
+| D365 | Direct collapse probes can accumulate cached verdicts throughout a drag                                                                                        | src/dnd/DragEngine/accept/verdicts.ts:69 (answer)                           |    79 |     1 | low      |
+| D366 | Preview reads can judge the drop with a different registration's policy from the one the accepted modal hover used                                             | src/dnd/DragEngine/engine.ts:191 (previewOutcome)                           |    80 |     3 | medium   |
+| D367 | A redirected hover keeps the old strategy's admission verdict after a strategy lookup changes                                                                  | src/dnd/DragEngine/accept/check.ts:467 (admitsTarget)                       |    80 |     2 | medium   |
+| D368 | A transformed overflow ancestor's clip is applied to drop targets inside a top-layer dialog, which escapes that clip                                           | src/dnd/DragController.ts:204 (eachClip)                                    |    80 |     3 | medium   |
+| D369 | A replacement controlled-order callback can change layout without publishing the new preview to subscribers                                                    | src/dnd/DragEngine/engine.ts:899 (samePreview)                              |    81 |     1 | medium   |
+| D370 | A native modal in a closed shadow root is not accounted for, so background drop targets behind it stay exposed to the drag                                     | src/dnd/DragController.ts:387 (constructor)                                 |    81 |     1 | medium   |
+| D371 | A controlled hover trial scans the entire order-owner registry, so hover cost grows with unrelated registered owners                                           | src/dnd/DragEngine/commit/apply.ts:153 (commitOrder)                        |    81 |     1 | low      |
+| D372 | A controlled insert still selects the arriving tab in its hypothetical move                                                                                    | src/dnd/DragEngine/commit/apply.ts:288 (write)                              |    82 |     1 | medium   |
+| D373 | A store-backed order owner can redirect a pane while its host-backed source owner is told it went to the original destination                                  | src/dnd/DragEngine/commit/apply.ts:209 (commitOrder)                        |    82 |     1 | medium   |
+| D374 | A quarter turn applies one-axis overflow clipping along the wrong screen axis                                                                                  | src/dnd/DragController.ts:230 (eachClip)                                    |    82 |     1 | low      |
+| D375 | A mixed controlled hover drops the store-backed owner's writes before checking a host-owned transfer                                                           | src/dnd/DragEngine/commit/apply.ts:194 (commitOrder)                        |    82 |     2 | medium   |
+| D376 | The tear commit rechecks the destination but keeps an obsolete pointer mapping, so the tab is placed from stale coordinates                                    | src/dnd/DragEngine/engine.ts:792 (commitDrop)                               |    83 |     1 | medium   |
+| D377 | An unusable accept-policy answer bypasses the documented fallback semantics                                                                                    | src/dnd/DragEngine/accept/check.ts:502 (policyVerdict)                      |    84 |     1 | low      |
+| D378 | Hover can accept a move whose landing hook destroys the dragged pane                                                                                           | src/dnd/DragEngine/accept/check.ts:112 (admitsRedirect)                     |    84 |     1 | medium   |

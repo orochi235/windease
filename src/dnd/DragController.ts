@@ -96,15 +96,18 @@ function pageClipFor(el: Element, style?: CSSStyleDeclaration): ScreenRect | und
   return documentViewport(document);
 }
 
-function clientViewport(el: Element, style?: CSSStyleDeclaration): ScreenRect {
-  const page = pageClipFor(el, style);
+function clientViewport(el: Element): ScreenRect {
+  const page = pageClipFor(el);
   if (page) return page;
   return elementFrame(el).client;
 }
 
-function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
+function overflowClipEdge(
+  parent: Element,
+  style: CSSStyleDeclaration,
+  { box, frame }: ReturnType<typeof elementBorder>,
+) {
   const tokens = (style.getPropertyValue?.('overflow-clip-margin') ?? '').split(/\s+/);
-  const { box, frame } = elementBorder(parent);
   const px = (size: string) => Number.parseFloat(size) || 0;
   const margin = px(tokens.find((token) => token.endsWith('px')) ?? '');
   if (tokens.includes('border-box')) {
@@ -213,15 +216,31 @@ function eachClip(
     const x = overflowOf(style, 'x');
     const y = overflowOf(style, 'y');
     if (x === 'visible' && y === 'visible' && !paint) continue;
-    const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : undefined;
-    const viewport =
-      (x !== 'clip' && (x !== 'visible' || paint)) || (y !== 'clip' && (y !== 'visible' || paint))
-        ? clientViewport(parent, style)
-        : undefined;
+    const border = x === 'clip' || y === 'clip' ? elementBorder(parent) : undefined;
+    const edge = border && overflowClipEdge(parent, style, border);
+    const clipsViewport =
+      (x !== 'clip' && (x !== 'visible' || paint)) || (y !== 'clip' && (y !== 'visible' || paint));
+    // A quirks-mode body that clips as its own box is not the page scroller here.
+    const pageClip = pageClipFor(parent, style);
+    const frame = clipsViewport && !pageClip ? elementFrame(parent) : undefined;
+    const viewport = clipsViewport ? (pageClip ?? frame?.client) : undefined;
     const horizontal = x === 'clip' ? edge : x !== 'visible' || paint ? viewport : undefined;
     const vertical = y === 'clip' ? edge : y !== 'visible' || paint ? viewport : undefined;
-    if (horizontal) clip('x', horizontal, parent);
-    if (vertical) clip('y', vertical, parent);
+    const matrix = border?.frame ?? frame?.matrix;
+    if (pageClip || !matrix) {
+      if (horizontal) clip('x', horizontal, parent);
+      if (vertical) clip('y', vertical, parent);
+      continue;
+    }
+    const { a, b, c, d } = matrix;
+    const epsilon = 1e-10;
+    if (Math.abs(a) < epsilon && Math.abs(d) < epsilon) {
+      if (horizontal) clip('y', horizontal, parent);
+      if (vertical) clip('x', vertical, parent);
+    } else {
+      if (horizontal && (vertical || Math.abs(c) < epsilon)) clip('x', horizontal, parent);
+      if (vertical && (horizontal || Math.abs(b) < epsilon)) clip('y', vertical, parent);
+    }
   }
   return true;
 }
@@ -354,6 +373,8 @@ export class DragController {
   private pointerSession: PointerSession | null = null;
   /** The roots followed now, each with a token for the notification that added it. */
   private readonly dragShadows = new Map<ShadowRoot, object>();
+  private readonly dragShadowHosts = new Map<Element, ShadowRoot>();
+  private readonly shadowAtHost = (host: Element) => this.dragShadowHosts.get(host);
   private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
   private sourceElement: Element | undefined;
   /** The pointer that began the drag, when the host said which. The safety
@@ -375,14 +396,9 @@ export class DragController {
     const options: DragEngineOptions = {
       schedule: rafScheduler,
       [withDropScope]: (point, sample) => {
-        const previous = this.dropModal;
         const document = this.dragDocument;
-        this.dropModal = document && nativeModalAt(document, point.x, point.y);
-        try {
-          return sample();
-        } finally {
-          this.dropModal = previous;
-        }
+        this.dropModal = document && nativeModalAt(document, point.x, point.y, this.shadowAtHost);
+        return sample();
       },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
       topmost: (ids, point) => topmostAt(ids, point.x, point.y, (id) => this.elementOf(id)),
@@ -414,6 +430,7 @@ export class DragController {
       } else {
         if (this.frame !== undefined) rafScheduler.cancel(this.frame);
         this.frame = undefined;
+        this.dropModal = undefined;
         for (const layers of this.elements.values()) {
           for (const layer of layers) layer.clearScroll();
         }
@@ -428,6 +445,7 @@ export class DragController {
         pointerSession?.end();
         const removed = [...this.dragShadows.keys()];
         this.dragShadows.clear();
+        this.dragShadowHosts.clear();
         this.reflectHover(state);
         for (const root of removed) this.announceDragShadow(root, undefined);
       }
@@ -454,8 +472,13 @@ export class DragController {
 
   private publishDragShadow(root: ShadowRoot, present: boolean): void {
     const token = present ? {} : undefined;
-    if (token) this.dragShadows.set(root, token);
-    else this.dragShadows.delete(root);
+    if (token) {
+      this.dragShadows.set(root, token);
+      this.dragShadowHosts.set(root.host, root);
+    } else {
+      this.dragShadows.delete(root);
+      this.dragShadowHosts.delete(root.host);
+    }
     this.announceDragShadow(root, token);
   }
 
@@ -574,7 +597,8 @@ export class DragController {
     const readElement = () => {
       const target = readRawElement();
       if (!target || target.isConnected === false) return null;
-      const modal = this.dropModal;
+      const scoped = this.dropModal;
+      const modal = scoped && isNativeModal(scoped) ? scoped : undefined;
       for (let node: Element | null = target; node; node = composedParent(node)) {
         if (node.hasAttribute?.('inert')) return null;
         if (modal ? node === modal : isNativeModal(node)) return target;

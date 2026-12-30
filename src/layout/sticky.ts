@@ -184,13 +184,16 @@ export function clipUnderBands<T extends Rect>(
     const width = to - from;
     if (width <= 0) return;
     const shownWidth = seen(from, to, across, span);
-    if (shownWidth * shownLength < bestArea) return;
+    if (visible && shownWidth * shownLength < bestArea) return;
     let cursor = lo;
     const consider = (end: number) => {
       const stretch = end - cursor;
       if (stretch <= 0) return;
-      const area = shownWidth * seen(cursor, end, along, length);
-      if (area > bestArea || (area === bestArea && stretch > longest)) {
+      const area = visible ? shownWidth * seen(cursor, end, along, length) : 0;
+      const better = visible
+        ? area > bestArea || (area === bestArea && stretch > longest)
+        : stretch > longest || (stretch === longest && width > bestWidth);
+      if (better) {
         start = cursor;
         longest = stretch;
         bestLeft = from;
