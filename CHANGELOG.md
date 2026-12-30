@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the replacement drop target’s coordinates and scale for torn panes.
+
 - Include unpublished children in the full order reported for pinned drop previews.
 
 - Keep mutations to a controlled order proposal from leaking from a drop trial into release.

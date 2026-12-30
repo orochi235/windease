@@ -1374,7 +1374,25 @@ it('inherits geometry and resolver fields only from the layers present for the p
   expect(merged?.getDropIntent?.(point)).toBe(localIntent);
   portal = true;
   expect(merged?.getDropIntent?.(point)).toBe(laterIntent);
+  expect(merged?.contentPoint).toBeUndefined();
+  portal = false;
   expect(merged?.contentPoint?.(point)).toEqual({ x: 5, y: 6 });
+});
+
+it('takes coordinate conversion from the registration that owns the bounds', () => {
+  const merged = mergedTarget([
+    {
+      bounds: () => SQUARE,
+      contentPoint: () => ({ x: 420, y: 50 }),
+      layoutExtent: () => ({ w: 25, h: 25 }),
+      scale: () => ({ x: 4, y: 4 }),
+    },
+    { bounds: () => ({ ...SQUARE, x: 400 }) },
+  ]);
+  expect(merged?.bounds()?.x).toBe(400);
+  expect(merged?.contentPoint).toBeUndefined();
+  expect(merged?.layoutExtent).toBeUndefined();
+  expect(merged?.scale).toBeUndefined();
 });
 
 describe('DragEngine — an inner target ceding to an enclosing split', () => {
