@@ -18,6 +18,34 @@ function fitsPackedArrival(cfg: GridConfig, items: LayoutItem[], sourceId: strin
   return true;
 }
 
+/** With no count overflow, compact unit cells fill a column from its top. */
+function fitsCompactColumns(items: LayoutItem[], cols: number, rows: number | undefined): boolean {
+  if (rows === undefined) return items.every((item) => (explicitCell(item)?.col ?? 0) < cols);
+  let columnLoads: Map<number, number> | undefined;
+  for (const item of items) {
+    if (placementOf(item).span) return false;
+    const cell = explicitCell(item);
+    if (!cell) continue;
+    if (cell.col >= cols) return false;
+    columnLoads ??= new Map();
+    const load = (columnLoads.get(cell.col) ?? 0) + 1;
+    if (load > rows) return false;
+    columnLoads.set(cell.col, load);
+  }
+  return true;
+}
+
+function fitsPackedSource(
+  cfg: GridConfig,
+  items: LayoutItem[],
+  sourceId: string,
+  reorder: boolean | undefined,
+): boolean {
+  return reorder
+    ? resolveTiling(items, cfg).cells.has(sourceId)
+    : fitsPackedArrival(cfg, items, sourceId);
+}
+
 export function fitsCapacity(
   cfg: GridConfig,
   items: LayoutItem[],
@@ -31,6 +59,16 @@ export function fitsCapacity(
   const rowCap = dims.rows ?? dims.maxRows;
   const source = sourceId === undefined ? undefined : items.find(({ id }) => id === sourceId);
   if (source) {
+    if (
+      !overCap &&
+      cfg.compact === 'up' &&
+      dims.cols !== undefined &&
+      (rowCap === undefined || items.length <= dims.cols * rowCap)
+    )
+      return (
+        fitsCompactColumns(items, dims.cols, rowCap) ||
+        fitsPackedSource(cfg, items, source.id, reorder)
+      );
     let hasCells = false;
     const units =
       !overCap &&
@@ -56,9 +94,7 @@ export function fitsCapacity(
       requestedArea(items, dims.cols, rowCap, true) === items.length
     )
       return true;
-    return reorder
-      ? resolveTiling(items, cfg).cells.has(source.id)
-      : fitsPackedArrival(cfg, items, source.id);
+    return fitsPackedSource(cfg, items, source.id, reorder);
   }
   // Source-free queries, including a wrap that replaces its source, have no
   // pane whose placement can be checked.

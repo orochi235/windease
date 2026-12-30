@@ -34,6 +34,7 @@ import { immediate, SampleQueue } from './samples.js';
 import {
   candidateFor,
   drawnPoints,
+  effectiveTarget,
   hitTargetAt,
   mergedTarget,
   type PointIn,
@@ -67,6 +68,7 @@ export class DragEngine {
   private sourceTarget: ((id: NodeId) => DropTarget | undefined) | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly previewModes = new Map<NodeId, { mode: SplitPreviewMode }[]>();
+  private storeOrderControlCount = 0;
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
   private readonly samples: SampleQueue;
@@ -86,7 +88,7 @@ export class DragEngine {
   private sampledThisFrame = false;
   private publishedGeometry: ReturnType<typeof readGeometry>;
   private readTearSize: (() => Size | undefined) | undefined;
-  private unbindSource: (() => void) | undefined;
+  private unbindNodeRemoval: (() => void) | undefined;
   /** The view this engine's own drag left, whatever other drags are in flight on the store. */
   private sourceView: DragMeasurements | undefined;
 
@@ -114,6 +116,7 @@ export class DragEngine {
         measuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
+      hasStoreOrderControl: false,
       splitPreviewOf: (id) => this.previewModes.get(id)?.at(-1)?.mode,
       get newStackConfig() {
         return readStackConfig();
@@ -305,7 +308,7 @@ export class DragEngine {
     this.rememberOrderPreview();
     owners.push(registration);
     this.orderControlLayers.set(id, owners);
-    this.orderControls.set(id, registration);
+    this.setOrderControl(id, registration);
     trace('dnd', `registerOrderControl: ${id} (total: ${this.orderControls.size})`);
     this.resample();
     return () => {
@@ -315,11 +318,8 @@ export class DragEngine {
       if (this.orderControls.get(id) !== registration) return;
       this.rememberOrderPreview();
       const previous = owners.at(-1);
-      if (previous) this.orderControls.set(id, previous);
-      else {
-        this.orderControls.delete(id);
-        this.orderControlLayers.delete(id);
-      }
+      this.setOrderControl(id, previous);
+      if (!previous) this.orderControlLayers.delete(id);
       trace('dnd', `unregisterOrderControl: ${id} (total: ${this.orderControls.size})`);
       this.resample();
     };
@@ -341,6 +341,16 @@ export class DragEngine {
     const drag = this.inFlight;
     const held = resolveCollapse(this.store.published, { id, ...(drag ? { drag } : {}) });
     return held?.extent === 0;
+  }
+
+  private setOrderControl(id: NodeId, next: ChildOrderCommit | undefined): void {
+    const previous = this.orderControls.get(id);
+    if (previous && isStoreOrderCommit(previous)) this.storeOrderControlCount--;
+    if (next) {
+      this.orderControls.set(id, next);
+      if (isStoreOrderCommit(next)) this.storeOrderControlCount++;
+    } else this.orderControls.delete(id);
+    this.world.hasStoreOrderControl = this.storeOrderControlCount > 0;
   }
 
   tryBegin(sourceId: NodeId, cursor?: ScreenPointInput): boolean {
@@ -396,14 +406,6 @@ export class DragEngine {
     const readTearSize = tearSizeReader(this.world, sourceId);
     this.readTearSize = readTearSize;
     this.gesture = gesture;
-    this.unbindSource = this.store.events.on('node.unregistered', ({ id }) => {
-      if (
-        id === sourceId &&
-        this.gesture === gesture &&
-        this.store.truth.getNode(sourceId)?.lifecycle !== node?.lifecycle
-      )
-        this.cancel('unregistered');
-    });
     this.lastSample = cursor ? onScreen({ ...cursor }) : null;
     this.active = {
       draggingId: sourceId,
@@ -424,6 +426,15 @@ export class DragEngine {
       },
     );
     this.verdicts = verdicts;
+    this.unbindNodeRemoval = this.store.events.on('node.unregistered', ({ id }) => {
+      verdicts.forget(id);
+      if (
+        id === sourceId &&
+        this.gesture === gesture &&
+        this.store.truth.getNode(sourceId)?.lifecycle !== node?.lifecycle
+      )
+        this.cancel('unregistered');
+    });
     this.inFlight = { ids: [sourceId], accepts };
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
       const current = isCurrent();
@@ -789,18 +800,23 @@ export class DragEngine {
       return sameCandidate(this.collapseCandidate, hover);
     };
     const live = () => sameRelease() && offered?.present?.() !== false && sameRelease();
-    const checkPointer = (cursor: ScreenPoint) => {
+    const checkPointer = (cursor: ScreenPoint, layer: DropTarget | undefined) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
-      if (hit?.id !== hover.targetId || !sameRelease()) return false;
+      if (hit?.id !== hover.targetId || layer !== effectiveTarget(offered) || !sameRelease())
+        return undefined;
       const current = candidateFor(this.world, source, hit, offered);
-      return sameCandidate(current, hover) && sameRelease();
+      return sameCandidate(current, hover) && sameRelease() ? current : undefined;
     };
-    const stillUnderPointer = () =>
-      !cursor ||
-      (this.withScope ? this.withScope(cursor, () => checkPointer(cursor)) : checkPointer(cursor));
+    const releaseCandidate = () => {
+      if (!cursor) return hover;
+      const layer = effectiveTarget(offered);
+      return this.withScope
+        ? this.withScope(cursor, () => checkPointer(cursor, layer))
+        : checkPointer(cursor, layer);
+    };
     this.committing = true;
     try {
-      return commitDrop(this.world, this.makers, source, hover, live, stillUnderPointer, admit);
+      return commitDrop(this.world, this.makers, source, releaseCandidate, live, admit);
     } finally {
       this.committing = false;
     }
@@ -820,8 +836,8 @@ export class DragEngine {
     this.world.traceCede?.();
     this.refreshGeometry = false;
     this.sampledThisFrame = false;
-    this.unbindSource?.();
-    this.unbindSource = undefined;
+    this.unbindNodeRemoval?.();
+    this.unbindNodeRemoval = undefined;
     this.active = null;
     this.lastSample = null;
     this.orderPreviewBefore = undefined;
@@ -908,8 +924,17 @@ function samePreview(a: PreviewOutcome | undefined, b: PreviewOutcome | undefine
       before.membership?.parentId === after.membership?.parentId &&
       sameConfig(before.membership?.placement, after.membership?.placement) &&
       a.reader.stateOf(before.lifecycle) === b.reader.stateOf(after.lifecycle) &&
-      sameConfig(before.container?.childOrder, after.container?.childOrder) &&
-      sameConfig(before.container?.state, after.container?.state)
+      (before.membership && a.reader.stateOf(before.membership.transit)) ===
+        (after.membership && b.reader.stateOf(after.membership.transit)) &&
+      (before.focus && a.reader.stateOf(before.focus)) ===
+        (after.focus && b.reader.stateOf(after.focus)) &&
+      before.kind === after.kind &&
+      before.order === after.order &&
+      sameConfig(before.hints, after.hints) &&
+      sameConfig(before.meta, after.meta) &&
+      sameConfig(before.activity, after.activity) &&
+      sameConfig(before.lock, after.lock) &&
+      sameConfig(before.container, after.container)
     );
   };
   for (const id of a.touched) if (!matches(id)) return false;

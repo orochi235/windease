@@ -1,6 +1,7 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { DragController } from '../../dnd/DragController.js';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
@@ -364,6 +365,50 @@ describe('live drop target registrations', () => {
       else Reflect.deleteProperty(document, 'elementFromPoint');
     }
   });
+
+  it.each(['document', 'closed shadow'])(
+    'keeps the %s modal registration through preview and drop',
+    async (surface) => {
+      const store = fixture();
+      const controller = new DragController(store);
+      const host = document.body.appendChild(document.createElement('div'));
+      const shadow =
+        surface === 'closed shadow' ? host.attachShadow({ mode: 'closed' }) : undefined;
+      const dialog = (shadow ?? host).appendChild(document.createElement('dialog'));
+      dialog.open = true;
+      const front = dialog.appendChild(document.createElement('div'));
+      const back = host.appendChild(document.createElement('div'));
+      const matches = dialog.matches.bind(dialog);
+      vi.spyOn(dialog, 'matches').mockImplementation(
+        (selector) => selector === 'dialog:modal' || matches(selector),
+      );
+      const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: () => (shadow ? host : dialog),
+      });
+      if (shadow) Object.defineProperty(shadow, 'elementFromPoint', { value: () => dialog });
+      box(front);
+      box(back);
+      controller.registerDropTarget(target, front, { acceptPolicy: () => true });
+      controller.registerDropTarget(target, back, { acceptPolicy: () => false });
+      try {
+        expect(controller.tryBegin(source)).toBe(true);
+        controller.updateHoverByPoint(50, 50);
+        await waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+        expect(front.getAttribute('data-drop-target')).toBe('true');
+        expect(back.getAttribute('data-drop-target')).toBeNull();
+        expect(controller.previewOutcome?.reader.getParent(source)?.id).toBe(target);
+        controller.drop({ x: 50, y: 50 });
+        expect(store.truth.getParent(source)?.id).toBe(target);
+      } finally {
+        controller.cancel();
+        host.remove();
+        if (original) Object.defineProperty(document, 'elementFromPoint', original);
+        else Reflect.deleteProperty(document, 'elementFromPoint');
+      }
+    },
+  );
 
   describe('under a still pointer', () => {
     async function still(

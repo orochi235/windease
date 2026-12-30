@@ -20,8 +20,8 @@ import type { DropPlan } from './plan.js';
 
 /** What applying a plan reads besides the plan. */
 export type DropApplyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'> & {
-  /** Every registered owner, where the caller has them, so a drop none of whose owners write the store is tried once. */
-  readonly orderControls?: DropWorld['orderControls'];
+  /** False if the registry is known to have no current store-backed owner. */
+  readonly hasStoreOrderControl?: boolean;
   /** The host that owns a parent's child order, if one does. */
   readonly orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined;
 };
@@ -38,7 +38,6 @@ export interface DropChecks {
 }
 
 const REFUSED = Symbol('drop refused');
-const NOT_MOVED = Symbol('pane left for its host to move');
 
 /**
  * Carry out `plan` in one transaction, and report whether it committed. A
@@ -139,7 +138,7 @@ function commitOrder(
   written: () => boolean,
   admitted: () => boolean,
 ): boolean {
-  const { store, orderControlFor, orderControls } = world;
+  const { store, orderControlFor, hasStoreOrderControl } = world;
   const { draggingId, targetId } = plan;
   const core = coreOf(store);
   const insertIndex = plan.kind === 'insert' ? plan.index : undefined;
@@ -150,7 +149,7 @@ function commitOrder(
     if (!trial.ok) throw trial.refusal;
     return trial.result;
   };
-  if (orderControls && ![...orderControls.values()].some(isStoreOrderCommit)) {
+  if (hasStoreOrderControl === false) {
     if (core.trial) return bare();
     const tried = runTrial(store, bare);
     return (
@@ -183,31 +182,22 @@ function commitOrder(
     return parent;
   };
   const waitsForHost = (parent: NodeId) => hostOwned && parent === source && parent !== settled;
-  const attempt = () => {
-    if (!storeOwned) return bare();
-    try {
-      return mutate(core, () => {
-        if (waitsForHost(writeOwners())) throw NOT_MOVED;
-        return admitted();
-      });
-    } catch (error) {
-      if (error !== NOT_MOVED) throw error;
-      return bare();
+  const settle = (handoff?: (tree: TruthView) => void) => {
+    const needsMove = !storeOwned || waitsForHost(writeOwners());
+    if (needsMove && handoff) {
+      const tried = runTrial(store, bare);
+      if (!trialResult(tried)) return false;
+      handoff(tried.reader);
+      return true;
     }
+    if (!(needsMove ? bare() : admitted())) return false;
+    handoff?.(store.truth);
+    return true;
   };
-  if (core.trial) return attempt();
-  if (!hostOwned) {
-    writeOwners();
-    return admitted();
-  }
+  if (core.trial || !hostOwned) return settle();
 
-  if (!trialResult(runTrial(store, attempt))) return false;
-  if (storeOwned) {
-    const parent = writeOwners();
-    if (waitsForHost(parent) ? !trialResult(runTrial(store, bare)) : !admitted()) return false;
-  }
-  calls(false);
-  return true;
+  if (storeOwned && !trialResult(runTrial(store, () => settle()))) return false;
+  return settle((tree) => calls(false, tree));
 }
 
 function refused(): false {
@@ -285,7 +275,7 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
       }
       const options: WrapperMoveOptions = {
         ...(plan.clearCell ? { clearCell: true } : {}),
-        ...(plan.select ? { [STACK_ARRIVAL]: true } : {}),
+        ...(plan.select === undefined ? {} : { [STACK_ARRIVAL]: plan.select }),
       };
       store.moveNode(draggingId, targetId, index, options);
       trace('dnd', `drop: ${draggingId} → ${targetId}@${index ?? 'append'}`);

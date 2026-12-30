@@ -66,6 +66,8 @@ A decision here changes only by a new ruling; add its date.
 ## Workspace seam clipping
 
 Workspace seams and box pointer tracking are clipped to the bounding rectangle of each transformed CSS clip.
+For a one-axis overflow clip, a quarter turn swaps the clipped screen axis.
+An oblique band that is unbounded on both screen axes adds no rectangular clip.
 Rounded, concave, and slanted clips can leave excess seam outside the shape.
 Unresolved CSS clips, including `url()` references, are traced and skipped.
 
@@ -75,3 +77,11 @@ Store-backed owners run before host-backed owners at release. The drop checks
 and can roll back the store-backed writes before passing the prepared orders
 to the host. Once host callbacks start, their own writes are actions of the
 host, whose state is outside the drop transaction's rollback.
+
+### Compact grid admission with fixed columns
+
+Admission skips packing when every explicit cell is in range, the item cap
+allows the whole row of items, and there is no row cap. With a row cap and unit
+items, every pane fits if each column can hold its explicit items and the grid
+has room for the total count. Other compact grids still use the packer so
+admission preserves its answer for spans, capacity priority, and displacement.

@@ -6,8 +6,10 @@ import {
   gridStrategy,
   type LayoutStrategy,
   Store,
+  stackStrategy,
   storeOrderCommit,
 } from '../index.js';
+import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { DragController } from './DragController.js';
@@ -199,7 +201,8 @@ describe('controlled child order', () => {
     const to = vi.fn();
     engine.registerOrderControl(Z1, storeOrderCommit(from));
     engine.registerOrderControl(Z2, to);
-    const acceptPolicy = vi.fn(() => undefined);
+    const acceptPolicy = () =>
+      (s.truth.getContainerState(Z1) as { left?: boolean } | undefined)?.left === true;
     engine.addDropTarget(Z2, {
       bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
       acceptPolicy,
@@ -212,6 +215,34 @@ describe('controlled child order', () => {
     engine.drop();
     expect(to).toHaveBeenCalledTimes(1);
     expect(s.getContainerState(Z1)).toEqual({ left: true });
+  });
+
+  it('gives the source host the destination settled by the store owner', () => {
+    const s = buildStore();
+    const overflow = asNodeId('overflow');
+    const moved = asNodeId('b');
+    s.registerNode(createNode({ id: overflow, container: { strategyId: 'strip', config: {} } }));
+    const engine = new DragEngine(s);
+    const source = vi.fn();
+    engine.registerOrderControl(Z1, source);
+    engine.registerOrderControl(
+      Z2,
+      storeOrderCommit(() => s.moveNode(moved, overflow)),
+    );
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    engine.tryBegin(moved);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(source).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({
+        fromParentId: Z1,
+        toParentId: overflow,
+        toOrder: [moved],
+        insertIndex: 0,
+      }),
+    );
   });
 
   it.each(['unregister', 'mixed unregister', 'unrelated', 'live', 'store live'] as const)(
@@ -252,6 +283,38 @@ describe('controlled child order', () => {
     },
   );
 
+  it('lets the host own the active tab during a controlled insert', () => {
+    const s = buildStore();
+    const moved = asNodeId('b');
+    const active = asNodeId('active');
+    s.registerNode(createNode({ id: active, parentId: Z2 }));
+    s.updateContainerConfig(Z2, { show: 'dropped', activeId: active });
+    const canAccept = vi.fn(() => true);
+    const engine = new DragEngine(s, { getStrategy: () => ({ ...stackStrategy, canAccept }) });
+    engine.registerOrderControl(Z2, vi.fn());
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    expect(engine.tryBegin(moved)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.previewOutcome?.reader.getNode(Z2)?.container?.config).toMatchObject({
+      activeId: active,
+    });
+    expect(canAccept).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ activeId: active }),
+      expect.any(Object),
+    );
+    engine.cancel();
+
+    const keyboard = buildStore();
+    keyboard.registerNode(createNode({ id: active, parentId: Z2 }));
+    for (const id of [Z1, Z2, moved, active]) keyboard.showNode(id);
+    keyboard.updateContainerConfig(Z1, { activeId: moved });
+    keyboard.updateContainerConfig(Z2, { show: 'dropped', activeId: active });
+    applyMove(keyboard, { kind: 'reparent', id: moved, fromParentId: Z1, parentId: Z2, at: 1 });
+    expect(keyboard.truth.getParent(moved)?.id).toBe(Z2);
+    expect(keyboard.truth.getNode(Z2)?.container?.config).toMatchObject({ activeId: moved });
+  });
+
   it('publishes a changed order preview at a stationary pointer', () => {
     const s = buildStore();
     const engine = new DragEngine(s);
@@ -283,6 +346,27 @@ describe('controlled child order', () => {
     equivalent();
     engine.sampleFrame();
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it('publishes a controlled preview when only the pane hints change', () => {
+    const s = buildStore();
+    const engine = new DragEngine(s);
+    const notify = vi.fn();
+    engine.subscribe(notify);
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    const moved = asNodeId('b');
+    const owner = (minW: number) =>
+      storeOrderCommit(() => {
+        s.moveNode(moved, Z2);
+        s.setHints(moved, { preferredSize: { w: minW, h: 50 } });
+      });
+    engine.registerOrderControl(Z2, owner(10));
+    engine.tryBegin(moved);
+    engine.updateHoverByPoint(50, 50);
+    notify.mockClear();
+    engine.registerOrderControl(Z2, owner(20));
+    engine.sampleFrame();
+    expect(notify).toHaveBeenCalledOnce();
   });
 
   it('keeps a commit that is not declared out of the hover trial', () => {
