@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse saved collapse probes after the source pane is replaced.
+
 - Check the actual writes of store-backed order owners installed during release.
 
 - Use the active view’s containment test for layered drop targets.

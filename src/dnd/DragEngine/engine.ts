@@ -438,6 +438,7 @@ export class DragEngine {
     });
     this.inFlight = { ids: [sourceId], accepts };
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
+      if (this.store.truth.getNode(sourceId)?.lifecycle !== node?.lifecycle) return false;
       const current = isCurrent();
       const candidate = current ? this.collapseCandidate : undefined;
       const offered = candidate?.targetId === targetId ? candidate : undefined;
