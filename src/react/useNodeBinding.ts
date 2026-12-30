@@ -123,6 +123,12 @@ function finishTeardowns(scope: BindingScope): void {
   }
 }
 
+/** Render before a preset's shell so its descendants see completed replacements. */
+export function FinishBindingTeardowns({ store }: { store: Store }): null {
+  useLayoutEffect(() => finishTeardowns(scopeFor(store)));
+  return null;
+}
+
 /** The microtask serves a commit that leaves no binding to finish it sooner. */
 function deferTeardown(scope: BindingScope, id: NodeId, teardown: Register): void {
   if (scope.pendingTeardown.size === 0) queueMicrotask(() => finishTeardowns(scope));

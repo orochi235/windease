@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Make a rekeyed preset’s new store record available to descendant layout effects.
+
 - Keep newly mounted explicit children with a rekeyed Zone when its previous instance rehomes children.
 
 - Route provisional reveal focus to the owning workspace, including workspaces inside another store’s focus binding.

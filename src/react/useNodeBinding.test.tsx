@@ -714,6 +714,40 @@ it.each([false, true])(
   },
 );
 
+it('publishes a replacement Zone to descendant layout effects after deferred teardown', async () => {
+  const store = setupStore();
+  const zone = asNodeId('zone');
+  const retained = asNodeId('retained');
+  const archive = asNodeId('archive');
+  const read = vi.fn();
+  store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+  function ReadZone() {
+    useLayoutEffect(() => {
+      read(store.truth.getNode(zone));
+    }, []);
+    return null;
+  }
+  const view = (next: boolean) => (
+    <StrictMode>
+      <Provider store={store}>
+        <Zone key={String(next)} id={zone} strategyId="strip" rehome={archive}>
+          {next && <ReadZone />}
+        </Zone>
+        <Panel id={retained} parentId={zone} />
+      </Provider>
+    </StrictMode>
+  );
+  const { rerender } = render(view(false));
+  const before = store.truth.getNode(zone)?.lifecycle;
+  await act(async () => rerender(view(true)));
+  expect(read).toHaveBeenCalled();
+  for (const [node] of read.mock.calls) {
+    expect(node?.lifecycle).toBe(store.truth.getNode(zone)?.lifecycle);
+    expect(node?.lifecycle).not.toBe(before);
+    expect(node?.container?.childOrder).toEqual([]);
+  }
+});
+
 it('rehomes a group’s last pane when the auto-pruning group in it unmounts first', async () => {
   const store = setupStore();
   const outer = asNodeId('outer');

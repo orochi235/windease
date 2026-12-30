@@ -8,7 +8,7 @@ import { useLayoutContext } from '../../LayoutContext.js';
 import { useParentId } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
-import { useNodeBinding } from '../../useNodeBinding.js';
+import { FinishBindingTeardowns, useNodeBinding } from '../../useNodeBinding.js';
 import { defined } from '../defined.js';
 import { useMeasure, usePresetStrategy } from '../layout-hooks.js';
 import type { AffordanceHostProps, CommonBindingProps, PresentationalProps } from '../props.js';
@@ -195,13 +195,16 @@ export function Zone({ fit, ...props }: ZoneProps) {
   // Read the parent's scope here, before the shell provides its own.
   const measure = useMeasure(id, useLayoutContext());
   return (
-    <ZoneShell
-      {...props}
-      {...(props.viewport && fit ? { fit } : {})}
-      id={id}
-      elementRef={elementRef}
-      measure={measure}
-      hasStrategy={hasStrategy}
-    />
+    <>
+      <FinishBindingTeardowns store={store} />
+      <ZoneShell
+        {...props}
+        {...(props.viewport && fit ? { fit } : {})}
+        id={id}
+        elementRef={elementRef}
+        measure={measure}
+        hasStrategy={hasStrategy}
+      />
+    </>
   );
 }
