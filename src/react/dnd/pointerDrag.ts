@@ -51,6 +51,8 @@ export interface TrackPressOptions {
   canBegin?: () => boolean;
   /** The pressed grip, when currentTarget is a wrapper around it. */
   modalGrip?: Element;
+  /** Claim the first touch while a newly discovered grip receives its CSS policy. */
+  claimTouch?: boolean;
   onStop?: () => void;
 }
 
@@ -560,6 +562,7 @@ export function trackPress(
     );
     if (!touch) return;
     touchId = touch.identifier;
+    if (options?.claimTouch) releaseClaim = claimTouchMovesFor(targetWindow, touchId);
     targetWindow.removeEventListener('touchstart', onTouchStart, true);
   };
 
@@ -699,8 +702,10 @@ export function trackPress(
   shadow?.addEventListener('selectstart', suppressSelection, true);
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   shadow?.addEventListener('dragstart', suppressNativeDrag, true);
-  if (start.pointerType === 'touch')
+  if (start.pointerType === 'touch') {
+    if (options?.claimTouch) releaseGuard = retainTouchMoveGuardFor(targetWindow);
     targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+  }
   if (options?.touchHold && start.pointerType === 'touch') {
     const { x, y } = screenPoint(start);
     hold = startTouchHold(

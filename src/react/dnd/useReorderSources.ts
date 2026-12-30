@@ -459,6 +459,8 @@ export function bindGripDisplay(element: Element): () => void {
   };
 }
 
+const refreshHandlePolicy = new WeakMap<Element, () => void>();
+
 function bindHandlePolicy(
   source: Element | null,
   policy: 'claim' | 'hold',
@@ -486,18 +488,32 @@ function bindHandlePolicy(
     ],
   };
   const watched = new Set<GripWatchNode>();
+  let releaseLateGuard: (() => void) | undefined;
   const update = () => {
     const next = new Set<Element>();
     const roots = new Set<GripWatchNode>();
     const elements = [source];
+    let hasLateHost = false;
     for (const element of elements) {
       upgrades.see(element);
       if (element.shadowRoot) roots.add(element.shadowRoot);
+      else if (
+        policy === 'claim' &&
+        !hasLateHost &&
+        element.localName.includes('-') &&
+        view?.customElements.get(element.localName)
+      )
+        hasLateHost = true;
       if (element === source || element.localName === 'slot' || element.assignedSlot)
         roots.add(element);
       for (const child of renderedChildren(element)) {
         if (child.nodeType === 1) elements.push(child as Element);
       }
+    }
+    if (hasLateHost) releaseLateGuard ??= retainGripTouchGuard(source);
+    else {
+      releaseLateGuard?.();
+      releaseLateGuard = undefined;
     }
     for (const handle of elements) {
       if (!handle.matches('[data-windease-handle]')) continue;
@@ -528,10 +544,13 @@ function bindHandlePolicy(
   const observer = view?.MutationObserver && new view.MutationObserver(update);
   const upgrades = watchUpgrades(view, update);
   update();
+  if (policy === 'claim') refreshHandlePolicy.set(source, update);
   const releaseHold = policy === 'hold' ? retainGripTouchGuard(source) : undefined;
   return () => {
     upgrades.dispose();
     watchGripTree(observer, watched, new Set(), watchOptions, update);
+    refreshHandlePolicy.delete(source);
+    releaseLateGuard?.();
     releaseHold?.();
     for (const [handle, bound] of marked) unmark(handle, bound);
   };
@@ -656,6 +675,13 @@ export function useReorderSources(
       if (!drawn || !live) return;
       const identity = machineIdentity(drawn.lifecycle);
       if (identity !== machineIdentity(live.lifecycle)) return;
+      const refresh =
+        mode === 'handle' &&
+        e.pointerType === 'touch' &&
+        !touchScroll &&
+        !handle.hasAttribute(GRIP_POLICY)
+          ? refreshHandlePolicy.get(grip)
+          : undefined;
       const at = screenPoint(e);
       trace('dnd', `pointerDown on reorder child ${childId} at (${at.x},${at.y})`);
       replaceTrackedPress(
@@ -667,6 +693,7 @@ export function useReorderSources(
         {
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           modalGrip: mode === 'handle' ? handle : target,
+          ...(refresh ? { claimTouch: true } : {}),
           canBegin: () => {
             const child = store.truth.getNode(childId);
             const current = currentGripPath(path, grip);
@@ -684,6 +711,7 @@ export function useReorderSources(
           },
         },
       );
+      refresh?.();
     },
     [controller, threshold, touchHold, mode, touchScroll, store, parentId, canReorder],
   );
