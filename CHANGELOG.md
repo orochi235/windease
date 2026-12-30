@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore the authored display of a reorder grip after its pressed state ends.
+
 - Keep insertion on the frozen track when dragging a sticky pane over its original slot.
 
 - Use the published arrangement and resting sticky insets when resolving drops against resting panes.

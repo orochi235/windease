@@ -18,7 +18,11 @@ import { trace } from '../../index.js';
 import { screenPoint } from '../../space.js';
 import { composedParent, isOrdinaryInline, renderedChildren } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
-import { STYLE_INTERACTION_EVENTS, watchStyleInputs } from '../stylesheet-watch.js';
+import {
+  STYLE_INTERACTION_EVENTS,
+  STYLE_PRESS_EVENTS,
+  watchStyleInputs,
+} from '../stylesheet-watch.js';
 import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import { isEditable, preventNativeDrag } from './nativeDrag.js';
 import {
@@ -305,6 +309,7 @@ function gripDisplayWatch(doc: Document) {
       return false;
     },
     ['change', ...STYLE_INTERACTION_EVENTS],
+    STYLE_PRESS_EVENTS,
   );
   const follow = () => {
     const trees = new Set<ShadowRoot>();
