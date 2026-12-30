@@ -1202,6 +1202,33 @@ describe('resolveMove — refusals', () => {
 });
 
 describe('resolveMove — pins', () => {
+  it.each(['left', 'right'] as const)(
+    'ignores a pinned fallback across a hidden slot to the %s',
+    (direction) => {
+      const { store, geometry } = row();
+      const from = id(direction === 'right' ? 'a' : 'c');
+      const target = id(direction === 'right' ? 'c' : 'a');
+      store.setPinned(target, direction === 'right' ? 2 : 0);
+      store.hideNode(id('b'));
+      expect(resolveMove({ store, from, direction, geometry })).toBeNull();
+    },
+  );
+
+  it('keeps the order when a pinned fallback slot becomes hidden before commit', () => {
+    const { store } = row();
+    store.setPinned(id('c'), 2);
+    const geometry = geometryOf({
+      a: { x: 0, y: 0, z: 0, w: 100, h: 100 },
+      c: { x: 100, y: 0, z: 0, w: 100, h: 100 },
+      b: { x: 0, y: 120, z: 0, w: 100, h: 100 },
+    });
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reorder', at: 1, target: id('c') });
+    store.hideNode(id('b'));
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
   it('a pinned neighbor keeps its index when passed', () => {
     const { store, geometry } = row();
     store.setPinned(id('a'), 0);

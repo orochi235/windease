@@ -9,6 +9,7 @@ import {
 import type { Rect, StrategyRegistry } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
+import { childrenShowing, DROPPABLE } from '../../../showing.js';
 import { wrapperSlotNaturalSize } from '../../../split-fit.js';
 import { coreOf } from '../../../store/core.js';
 import type { Store } from '../../../store/index.js';
@@ -396,16 +397,30 @@ export function reparentChecks(
       ...(promoted ? { promoted } : {}),
     }),
   };
+  const drawnOrder = (node: Node): NodeId[] => {
+    const answers = childrenShowing(store.truth, node, {
+      strategies: world.strategies,
+      navigation: { drag: world.readCollapseDrag?.() },
+    });
+    return (node.container?.childOrder ?? []).filter(
+      (id) => DROPPABLE[answers.get(id) ?? 'hidden'],
+    );
+  };
   let originalRect: Rect | undefined;
+  let originalOrder: NodeId[] | undefined;
   return {
     ready: () => {
       if (!targetOpen(world, parent)) return false;
-      if (sourceParentId === parent) originalRect = keyboardCellRect(world, parent, source);
+      if (sourceParentId === parent) {
+        originalRect = keyboardCellRect(world, parent, source);
+        if (!originalRect && target) originalOrder = drawnOrder(target);
+      }
       return true;
     },
     admits: (plan, start) => {
       const checked = { ...measured, before: rowCountsBefore(store, source, start) };
-      const container = store.truth.getNode(parent)?.container;
+      const settledTarget = store.truth.getNode(parent);
+      const container = settledTarget?.container;
       if (!originalTarget || !moving || sourceParentId === undefined) return false;
       const focused = store.truth.focusedId;
       if (
@@ -427,6 +442,14 @@ export function reparentChecks(
           settled.y === originalRect.y &&
           settled.w === originalRect.w &&
           settled.h === originalRect.h
+        )
+          return false;
+      }
+      if (originalOrder && settledTarget) {
+        const settled = drawnOrder(settledTarget);
+        if (
+          originalOrder.length === settled.length &&
+          originalOrder.every((id, index) => id === settled[index])
         )
           return false;
       }
