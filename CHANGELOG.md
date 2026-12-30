@@ -138,6 +138,8 @@ section below.
 - Treat empty tracks between sticky grid headers as scrolling content.
 
 - Resolve flow drop seams along the block axis when offset children do not share an inline line.
+- Flow drop seams skip absolutely positioned panes.
+- A flow pane is one box to a drop: a `display: contents` pane has the box around its content, a wrapped inline pane the box around its lines, and a pane with `visibility: hidden` takes no drop, whatever it shows inside.
 
 - Include panes with an empty string ID in flow drop geometry.
 
@@ -146,13 +148,9 @@ section below.
 - Include unpublished children in the full order reported for pinned drop previews.
 
 - Keep mutations to a controlled order proposal from leaking from a drop trial into release.
-- Resolve flow insertion from in-flow boxes, including boxes drawn inside display-contents panes.
-
 - Keep reorder grips aligned with hovered and upgraded content, and preserve touch styling shared by nested grips.
 
 - Preserve structural selectors in shadow-root reorder grips where constructable stylesheets are supported.
-
-- Keep holes between wrapped inline fragments out of pane stack and split hit testing.
 
 - Keep fallback drag ghosts above preexisting popovers under the cursor and order newly opened layers correctly.
 
@@ -248,11 +246,7 @@ section below.
 
 - Respect browser paint order where placed panes overlap at their base positions.
 
-- Keep unpainted gaps between wrapped text fragments out of split and stack hit regions.
-
 - Preserve inline-flow insertion when a Zone has a single inline pane left.
-
-- Allow structural drops on a pane’s visible descendants when its own box is hidden.
 
 - Keep text-only touch grips usable beside icons that are hidden with CSS.
 
@@ -719,8 +713,6 @@ section below.
 
 - Custom nested splits preview in the hovered container’s mode along the entire route.
 
-- Drops in gaps between the boxes of a flow pane resolve as insertions.
-
 - A strategy switch keeps the new config out of the outgoing drop resolver.
 
 - An inline reorder handle keeps its touch styling when moved between wrappers.
@@ -732,8 +724,6 @@ section below.
 - React drop targets accept callbacks typed with ScreenPoint. See [React drop resolver points](README.md#react-drop-resolver-points).
 
 - Desktop drop bands rotate with their container.
-
-- Visible content inside a hidden boxless pane can receive drops.
 
 - Directional focus projects placed panes through their containing blocks and CSS transforms, with scroll and sticky offsets applied once.
 
