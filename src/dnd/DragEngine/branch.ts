@@ -14,7 +14,7 @@ export function dropBranchVisible(store: Store, id: NodeId, world?: BranchWorld)
     while (node) {
       const { state } = node.lifecycle;
       if (state === 'hidden' || state === 'destroyed') return false;
-      const parentId = node.membership?.parentId;
+      const parentId: NodeId | undefined = node.membership?.parentId;
       node = parentId === undefined ? undefined : store.truth.getNode(parentId);
     }
     return true;

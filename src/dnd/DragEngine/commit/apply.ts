@@ -83,9 +83,7 @@ export function applyDrop(
         /** The orders the host is handed, which it may refuse itself. */
         const offered: (NodeId | undefined)[] = [];
         if (ordered) {
-          let finalized = false;
-      const finalize = () => (finalized ||= checks.finalize?.() ?? true);
-      const settled = store.truth.getNode(plan.draggingId)?.membership?.parentId;
+          const settled = store.truth.getNode(plan.draggingId)?.membership?.parentId;
           if (controlled && settled === undefined) return false;
           if (
             !controlled &&
@@ -101,6 +99,8 @@ export function applyDrop(
       // A savepoint of its own, so the journal notes every order the move changes.
       const written = () => mutate(core, moveUnlessOwned);
       const admitted = () => withTrialInputChecks(store, () => checks.admits(plan, start));
+      let finalized = false;
+      const finalize = () => (finalized ||= checks.finalize?.() ?? true);
       const settled =
         ordered && controlled
           ? commitOrder(world, plan, written, admitted, finalize)

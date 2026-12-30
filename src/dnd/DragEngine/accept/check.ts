@@ -140,7 +140,7 @@ function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
 export function redirectedTo(
   store: Store,
   draggingId: NodeId,
-  site: DropSite,
+  site: Pick<DropSite, 'targetId' | 'outerId' | 'promoted' | 'targetLifecycle'>,
   plan: DropPlan,
 ): NodeId | undefined {
   const { targetId, outerId, promoted } = site;
@@ -149,7 +149,9 @@ export function redirectedTo(
   const settledId = store.truth.getParent(wrapped ? wrapperId : draggingId)?.id;
   if (settledId === targetId) return undefined;
   const tookSlot = wrapped || promoted?.id === draggingId;
-  return tookSlot && settledId === outerId && !siteNode(store, targetId, site)
+  return tookSlot &&
+    settledId === outerId &&
+    store.truth.getNode(targetId)?.lifecycle !== site.targetLifecycle
     ? undefined
     : settledId;
 }

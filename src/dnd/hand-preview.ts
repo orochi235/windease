@@ -121,10 +121,13 @@ export function tryHandPreview(
 
   const apply = (plan: DropPlan) => {
     const targetId = plan.kind === 'split' || plan.kind === 'stack' ? plan.parentId : plan.targetId;
-    const outerId = store.truth.getParent(targetId)?.id;
+    const target = store.truth.getNode(targetId);
+    if (!target) return false;
+    const outerId = target.membership?.parentId;
     const { replacement } = departureNodes(store.truth, draggingId, targetId);
     const site = {
       targetId,
+      targetLifecycle: target.lifecycle,
       outerId,
       ...(replacement
         ? { promoted: { id: replacement.survivor.id, parent: replacement.group.id } }
