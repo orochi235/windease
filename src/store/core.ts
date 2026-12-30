@@ -16,7 +16,13 @@ import {
   type Transaction,
 } from './transaction.js';
 import type { PendingTurn } from './turn.js';
-import { type Journal, type NodeRanks, type Subscription, writeNode } from './write.js';
+import {
+  type Journal,
+  type NodeRanks,
+  type Subscription,
+  type TruthNodes,
+  writeNode,
+} from './write.js';
 
 /**
  * The state a `Store` keeps private, handed to the modules that implement its
@@ -27,7 +33,7 @@ export interface StoreCore {
   /** The facade, for calls that must go through public methods (and any spy on them). */
   readonly store: Store;
   // Truth is written only through `write.ts`, which keeps how to undo it.
-  readonly nodes: ReadonlyMap<NodeId, Node>;
+  readonly nodes: TruthNodes;
   readonly ranks: NodeRanks;
   /** How to undo every write since the last commit. */
   readonly journal: Journal;

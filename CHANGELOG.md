@@ -94,6 +94,19 @@ section below.
 - Refuse keyboard transfers into hidden destinations and saved moves blocked by a new lock.
 
 - Defer keyboard moves until ancestor moves and reorders are published.
+- Remove or restore over deeply nested trees in time proportional to their size.
+
+- Use nested viewport sizes when headless strip layouts compute seam bounds.
+
+- Keep outer strip seams movable when a nested locked pane is collapsed to zero or its unturned zoom ignores aspect.
+
+- Refresh outer strip seam bounds when any nested host changes which locked panes it shows.
+
+- Keep desktop window resize handles when only the icon strip inherits a nested resize lock.
+
+- Update strip seam bounds as soon as a pane is resize-locked or unlocked.
+
+- Record history changes to member errors and custom Error properties.
 
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.
 

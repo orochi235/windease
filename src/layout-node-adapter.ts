@@ -13,13 +13,11 @@ import {
   focusLayoutInputs,
   resizeLockHosts,
 } from './focus/strategy-visibility.js';
-import { readCount, selectByCapacity } from './layout/capacity.js';
 import { type LimitScale, withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
 import type { StripConfig } from './layout/strip/config.js';
-import { placedOf } from './layout/strip/placed.js';
-import { shapedCross } from './layout/strip/shape.js';
-import { turns } from './layout/turn.js';
+import { stripPanes } from './layout/strip/placed.js';
+import { couplesAxes } from './layout/strip/shape.js';
 import type {
   HiddenItem,
   LayoutCell,
@@ -95,6 +93,8 @@ export interface LayoutContext {
   registry: StrategyRegistry | undefined;
   /** An explicit headless pass owns strategy resolution throughout its subtree. */
   headlessRegistry?: StrategyRegistry | undefined;
+  /** Viewports measured by the headless caller for nested containers. */
+  headlessViewports?: ReadonlyMap<NodeId, Size> | undefined;
   strategy?: object | undefined;
   options?: Record<string, unknown> | undefined;
 }
@@ -130,6 +130,7 @@ type CollapseOf = (input: CollapseQuery) => CollapseAnswer | null;
 
 /** What differs from the tree for one child. */
 export type RecordNestedAdmission = (
+  tree: StoreView,
   id: NodeId,
   include: (node: Node) => boolean,
   admitted: readonly NodeId[],
@@ -253,11 +254,20 @@ export function childToLayoutItem(
 }
 
 /** What one container hands the children it lays out, and what carries on into those inside them. */
-type Inside = Pick<LayoutContext, 'natural' | 'drag' | 'registry' | 'headlessRegistry'>;
+type Inside = Pick<
+  LayoutContext,
+  'natural' | 'drag' | 'registry' | 'headlessRegistry' | 'headlessViewports'
+>;
 
 function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside {
   const { natural, drag, registry = focusHost(tree.store, parentId)?.registry } = ctx;
-  return { natural, drag, registry, headlessRegistry: ctx.headlessRegistry };
+  return {
+    natural,
+    drag,
+    registry,
+    headlessRegistry: ctx.headlessRegistry,
+    headlessViewports: ctx.headlessViewports,
+  };
 }
 
 /**
@@ -267,7 +277,7 @@ function insideOf(tree: StoreView, parentId: NodeId, ctx: LayoutContext): Inside
 function entering(
   store: Store,
   node: Node,
-  around: Pick<Inside, 'drag' | 'registry' | 'headlessRegistry'>,
+  around: Pick<Inside, 'drag' | 'registry' | 'headlessRegistry' | 'headlessViewports'>,
   host?: AttachedHost,
 ) {
   if (around.headlessRegistry) {
@@ -275,7 +285,7 @@ function entering(
       strategy: containerStrategy(store, node, { drawnBy: around.headlessRegistry }),
       includeChild: undefined,
       inside: { ...around, natural: undefined },
-      viewport: undefined,
+      viewport: around.headlessViewports?.get(node.id),
     };
   }
   const inputs = focusLayoutInputs(store, node, around.registry, host, undefined, !host);
@@ -298,6 +308,7 @@ interface StripAbove {
   options: StripConfig;
   axis: 'x' | 'y';
   truthCollapse?: CollapseOf;
+  tiles?: (id: NodeId) => boolean;
 }
 
 const axisOf = (options: Record<string, unknown>) => (options as StripConfig).axis ?? 'x';
@@ -324,16 +335,35 @@ function stripOver(
     ctx.headlessRegistry ? null : undefined,
     ctx.options,
   );
-  return (
-    selection && {
-      tree: lockTree,
-      options: selection.options,
-      axis: axisOf(selection.options),
-      ...(lockTree === tree
-        ? {}
-        : { truthCollapse: (input: CollapseQuery) => resolveCollapse(lockTree, input) }),
-    }
-  );
+  if (!selection) return undefined;
+  let members: Set<string> | undefined;
+  return {
+    tree: lockTree,
+    options: selection.options,
+    axis: axisOf(selection.options),
+    ...(selection.filtersItems && {
+      tiles: (id: NodeId) => {
+        members ??= new Set(
+          selection
+            .items(
+              lockTree
+                .getChildren(parentId)
+                .filter(
+                  (child) =>
+                    lockTree.stateOf(child.lifecycle) === 'visible' &&
+                    ctx.includeChild?.(child) !== false,
+                )
+                .map(nodeToLayoutItem),
+            )
+            .map((item) => item.id),
+        );
+        return members.has(id);
+      },
+    }),
+    ...(lockTree === tree
+      ? {}
+      : { truthCollapse: (input: CollapseQuery) => resolveCollapse(lockTree, input) }),
+  };
 }
 
 function itemIn(
@@ -349,12 +379,17 @@ function itemIn(
     recordNestedAdmission,
   };
   const item = projectedItem(tree, child, parentId, inside, read);
-  if (strip && !item.lock?.resize) {
+  if (strip) {
     const root = strip.tree === tree ? child : strip.tree.getNode(child.id);
+    if (strip.tree !== tree && !!item.lock?.resize !== !!root?.lock?.resize)
+      item.lock = { ...item.lock, resize: root?.lock?.resize === true };
+    if (item.lock?.resize) return item;
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
-    // Admissions are checked against the drawn tree, so a walk of another one must not record its own.
-    if (strip.tree !== tree) read.recordNestedAdmission = undefined;
-    if (root?.container && hasLockedStripDescendant(strip.tree, root, item, inside, strip, read))
+    if (
+      root?.container &&
+      strip.tiles?.(root.id) !== false &&
+      hasLockedStripDescendant(strip.tree, root, item, inside, strip, read)
+    )
       item.lock = { ...item.lock, resize: true };
   }
   return item;
@@ -425,7 +460,7 @@ function derivedLimits(
     admitted?.push(child.id);
     items.push(projectedItem(tree, child, node.id, inside, read));
   }
-  if (includeChild && admitted) read.recordNestedAdmission?.(node.id, includeChild, admitted);
+  if (includeChild && admitted) read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
   try {
     return strategy.limits({ items, options: strategyOptions(node.container.config) });
   } catch (error) {
@@ -496,9 +531,12 @@ function hasLockedStripDescendant(
     {
       node: root,
       around,
-      coupled:
-        turns(root.hints?.turn) ||
-        shapedCross(rootItem, strip.options, strip.axis, 1) !== undefined,
+      coupled: couplesAxes(
+        rootItem,
+        strip.options,
+        strip.axis,
+        strip.options.zoom === root.id && rootItem.collapse === undefined,
+      ),
     },
   ];
   let visitedHosts: Map<NodeId, boolean> | undefined;
@@ -517,81 +555,60 @@ function hasLockedStripDescendant(
     for (const host of hosts ??
       (next.around.headlessRegistry ? headlessRendering : inheritedRendering)) {
       const entered = entering(tree.store, node, next.around, host ?? undefined);
-      const { strategy, inside } = entered;
+      const { strategy, inside, includeChild } = entered;
       const selection = stripSelection(tree, node, strategy, host);
       if (!selection) continue;
       const children = tree
         .getChildren(node.id)
         .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
-      const members = selection.members(children);
-      let drawn = children.filter((child) => members.has(child.id));
-      // A flowed pager applies these to one page, and resizing the strip can move a child to
-      // the page shown, so a lock on any page counts.
-      const row: Record<string, unknown> & StripConfig = selection.flowed ? {} : selection.options;
+      const admitted = includeChild && read.recordNestedAdmission ? ([] as NodeId[]) : undefined;
+      const items = selection.memberItems(children, admitted);
+      if (includeChild && admitted)
+        read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
+      // A flowed pager can move panes between pages when resized.
+      const row: StripConfig = selection.flowed ? {} : selection.options;
+      const axis = row.axis ?? 'x';
+      const viewport =
+        row.overflowMode === 'unplaced' && !next.coupled && axis !== strip.axis
+          ? entered.viewport
+          : undefined;
       const { drag } = inside;
-      const zoomed = drawn.find((child) => child.id === row.zoom);
-      const limit = readCount(row.maxItems);
-      // As in layoutStrip, an open zoomed child fills the strip whatever its capacity.
-      if (
-        zoomed &&
-        !read.collapse({ id: zoomed.id, parentId: node.id, ...(drag ? { drag } : {}) })
-      ) {
-        drawn = [zoomed];
-      } else {
-        const axis = axisOf(row);
-        let unplaced: readonly string[] = [];
-        // A pane with no room is out of reach only of a seam that leaves this strip's length alone.
-        const viewport =
-          row.overflowMode === 'unplaced' && !next.coupled && axis !== strip.axis
-            ? entered.viewport
-            : undefined;
-        if (viewport) {
-          const items = drawn.map((child) => projectedItem(tree, child, node.id, inside, read));
-          const { size } = selection.area(viewport);
-          const main = axis === 'x' ? size.w : size.h;
-          unplaced = placedOf(selection.items(items), row, axis, main).unplaced;
-        } else if (limit !== undefined && drawn.length > limit) {
-          unplaced = selectByCapacity(drawn.map(nodeToLayoutItem), limit).unplaced;
-        }
-        if (unplaced.length) {
-          const withheld = new Set(unplaced);
-          drawn = drawn.filter((child) => !withheld.has(child.id));
-        }
-      }
-      const layingAxis = axisOf(selection.options);
-      for (const child of drawn) {
-        if (child.lock?.resize) return true;
-        if (!child.container) continue;
-        const entry: LayoutItem & (typeof pending)[number] = {
-          node: child,
-          around: inside,
-          coupled: next.coupled || turns(child.hints?.turn),
-          id: child.id,
-          ...(child.hints && { hints: child.hints }),
-        };
-        if (
-          !entry.coupled &&
-          layingAxis === strip.axis &&
-          selection.options.crossAlign !== undefined &&
-          selection.options.crossAlign !== 'stretch' &&
-          (child.hints?.aspect !== undefined || child.hints?.turn !== undefined)
-        ) {
-          if (child.hints.turn !== undefined) {
+      if (viewport || tree.store.collapsePolicy) {
+        for (let index = 0; index < items.length; index++) {
+          const item = items[index]!;
+          const child = tree.getNode(item.id as NodeId)!;
+          if (viewport) {
+            items[index] = projectedItem(tree, child, node.id, inside, read);
+          } else if (child.container) {
             const held = read.collapse({
               id: child.id,
               parentId: node.id,
               ...(drag ? { drag } : {}),
             });
-            if (held) entry.collapse = held;
-            if (child.hints.sizing) {
-              const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
-              const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
-              if (natural) entry.natural = natural;
-            }
+            if (held) item.collapse = held;
           }
-          entry.coupled = shapedCross(entry, selection.options, layingAxis, 1) !== undefined;
         }
-        pending.push(entry);
+      }
+      const size = viewport && selection.area(viewport).size;
+      const panes = stripPanes(items, row, axis, axis === 'x' ? size?.w : size?.h);
+      const zoomed = 'id' in panes;
+      const layingAxis = axisOf(selection.options);
+      for (const item of zoomed ? [panes] : panes.placed) {
+        if (item.lock?.resize) return true;
+        const child = tree.getNode(item.id as NodeId);
+        if (!child?.container) continue;
+        if (!viewport && !next.coupled && child.hints?.turn !== undefined && child.hints.sizing) {
+          const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
+          const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
+          if (natural) item.natural = natural;
+        }
+        pending.push({
+          node: child,
+          around: inside,
+          coupled:
+            next.coupled ||
+            couplesAxes(item, selection.options, layingAxis, zoomed, layingAxis === strip.axis),
+        });
       }
     }
   }
@@ -639,9 +656,17 @@ export function nestedLayoutDependency(
 }
 
 /** Whether what `parent` hands up a strip depends on the size of its own box. */
-export function limitsReadViewport(tree: StoreView, parentId: NodeId): boolean {
+export function limitsReadViewport(
+  tree: StoreView,
+  parentId: NodeId,
+  headlessStrategy?: object,
+): boolean {
   const parent = tree.getNode(parentId);
   if (!parent?.container) return false;
+  if (headlessStrategy) {
+    const row = stripSelection(tree, parent, headlessStrategy, null);
+    return row?.flowed === false && row.options.overflowMode === 'unplaced';
+  }
   const hosts = resizeLockHosts(tree.store, parentId);
   const readsViewport = (host?: AttachedHost) => {
     const { strategy } = focusLayoutInputs(tree.store, parent, undefined, host, undefined, !host);

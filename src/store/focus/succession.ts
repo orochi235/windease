@@ -123,6 +123,8 @@ function clearFocusMemory(c: StoreCore, id: NodeId): void {
 
 /** Drop `id` from every ancestor starting at `fromParentId` that remembers it. */
 export function forgetFocus(c: StoreCore, fromParentId: NodeId | undefined, id: NodeId): void {
+  // A cascade asks this of every node it removes, and climbing each time is quadratic in depth.
+  if (!c.nodes.isRemembered(id)) return;
   let cursor = fromParentId;
   while (cursor !== undefined) {
     const parent = c.nodes.get(cursor);

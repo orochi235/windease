@@ -215,8 +215,60 @@ export class Journal {
   }
 }
 
+/** The live nodes, with what a cascade would otherwise climb every ancestor to learn. */
+export interface TruthNodes extends ReadonlyMap<NodeId, Node> {
+  /** Counts records added, removed, or given another parent, rollback included. */
+  readonly structureVersion: number;
+  /** Whether any container has `id` as its `lastFocusedId`. */
+  isRemembered(id: NodeId): boolean;
+}
+
 /** Preserve traversal progress when rollback has to rebuild the live map. */
-export class TruthNodeMap extends Map<NodeId, Node> {
+export class TruthNodeMap extends Map<NodeId, Node> implements TruthNodes {
+  /** How many containers have each id as their `lastFocusedId`. */
+  readonly #remembered = new Map<NodeId, number>();
+  #structureVersion = 0;
+
+  get structureVersion(): number {
+    return this.#structureVersion;
+  }
+
+  isRemembered(id: NodeId): boolean {
+    return this.#remembered.has(id);
+  }
+
+  override set(id: NodeId, node: Node): this {
+    const prior = this.get(id);
+    if (!prior || prior.membership?.parentId !== node.membership?.parentId)
+      this.#structureVersion += 1;
+    this.#remember(prior?.container?.lastFocusedId, node.container?.lastFocusedId);
+    return super.set(id, node);
+  }
+
+  override delete(id: NodeId): boolean {
+    const prior = this.get(id);
+    if (!prior) return false;
+    this.#structureVersion += 1;
+    this.#remember(prior.container?.lastFocusedId, undefined);
+    return super.delete(id);
+  }
+
+  override clear(): void {
+    this.#structureVersion += 1;
+    this.#remembered.clear();
+    super.clear();
+  }
+
+  #remember(from: NodeId | undefined, to: NodeId | undefined): void {
+    if (from === to) return;
+    if (from !== undefined) {
+      const left = (this.#remembered.get(from) ?? 0) - 1;
+      if (left > 0) this.#remembered.set(from, left);
+      else this.#remembered.delete(from);
+    }
+    if (to !== undefined) this.#remembered.set(to, (this.#remembered.get(to) ?? 0) + 1);
+  }
+
   override keys() {
     return this.#iterate((id) => id);
   }

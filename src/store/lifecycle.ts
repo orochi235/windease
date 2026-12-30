@@ -427,13 +427,17 @@ function unregisterSubtree(
   };
   const descendants = collectDescendants(c, node.container?.childOrder ?? []);
   const descendantIds: NodeId[] = [];
+  // Until something besides these removals changes the tree, every one collected is still below `id`.
+  let settled = c.nodes.structureVersion;
   for (const child of descendants) {
     // The departure hook of one already gone can have moved this one out, or locked it.
-    if (!isSameRecord(c, child.id, child.lifecycle) || !isDescendantOf(c, child.id, id)) continue;
+    if (!isSameRecord(c, child.id, child.lifecycle)) continue;
+    if (c.nodes.structureVersion !== settled && !isDescendantOf(c, child.id, id)) continue;
     assertUnlocked(c, child.id, 'destroy', 'unregisterNode', opts);
     if (c.focusedId === child.id) handOff();
     const removal = detachAndRemove(c, child);
     if (!removal) continue;
+    settled += 1;
     descendantIds.push(child.id);
     emitUnregistered(c.store.events, child.id, removal.parent?.id);
   }

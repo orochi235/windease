@@ -1,13 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
+import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { createDragLog, dragResized, logPlacement, undoDrag } from './drag-log.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { bow, tilt, warp } from './layout/warp.js';
+import { layoutItem, layoutRow, UNHOSTED } from './layout-node-adapter.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
@@ -759,6 +762,58 @@ describe('nested strip resize permissions', () => {
     host.setViewport(viewport);
     return host;
   }
+  it.each(['desktop', 'floating'])('projects strip locks only onto tiled %s panes', (wrapper) => {
+    const store = nested();
+    store.setLock(locked, { resize: true });
+    store.updateContainerConfig(root, { resizable: true, minimize: 'icon' });
+    const stacked = wrapper === 'desktop';
+    store.patchPlacement(group, stacked ? { size: { w: 180, h: 140 } } : { floating: true });
+    store.patchPlacement(other, { icon: true });
+    const strategies = new Map(registry);
+    strategies.set(
+      'outer-strip',
+      stacked ? desktopStrategy(stripStrategy) : floatingStrategy(stripStrategy),
+    );
+    const host = outerHost(store, strategies);
+    const item = () =>
+      layoutItem(store.published, store.published.getNode(group)!, {
+        ...UNHOSTED,
+        registry: strategies,
+        strategy: strategies.get('outer-strip') as object,
+      });
+    expect(item().lock?.resize).toBeFalsy();
+    if (stacked)
+      expect(
+        host.layout().affordances.some((a) => a.childId === group && a.kind.startsWith('resize-')),
+      ).toBe(true);
+    store.setLock(group, { resize: true });
+    expect(item().lock?.resize).toBe(true);
+    store.setLock(group, { resize: false });
+    store.patchPlacement(group, stacked ? { minimized: true } : { floating: false });
+    expect(item().lock?.resize).toBe(true);
+    host.destroy();
+  });
+
+  it('uses the full assigned page when projecting a single strip pane', () => {
+    const store = nested();
+    store.setLock(locked, { resize: true });
+    store.updateContainerConfig(root, { mode: 'assigned', inner: outer });
+    store.patchPlacement(other, { page: 1 });
+    store.setContainerState(root, { page: 1 });
+    const strategy = pageStrategy(stripStrategy);
+    const strategies = new Map(registry);
+    strategies.set('outer-strip', strategy);
+    const context = { ...UNHOSTED, registry: strategies, strategy };
+    const item = () => layoutItem(store.published, store.published.getNode(group)!, context);
+    const rowItem = () =>
+      layoutRow(store.published, root, context).items.find(({ id }) => id === group);
+    expect(item().lock?.resize).toBeFalsy();
+    expect(rowItem()?.lock?.resize).toBeFalsy();
+    store.setContainerState(root, { page: 0 });
+    expect(item().lock?.resize).toBe(true);
+    expect(rowItem()?.lock?.resize).toBe(true);
+  });
+
   it.each([false, true])(
     'uses the outer strip strategy with grid attached first: %s',
     (gridFirst) => {
@@ -835,6 +890,34 @@ describe('nested strip resize permissions', () => {
     host.destroy();
   });
 
+  it.each([200, 350])('matches mounted seam bounds in headless overflow at height %s', (h) => {
+    const store = nested(new Store(), { overflowMode: 'unplaced' });
+    store.showNode(root);
+    store.setChildOrder(group, [clear, locked]);
+    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 150 } });
+    store.setLock(locked, { resize: true });
+    const size = { w: 400, h };
+    const inner = new ContainerHost(store, group, registry);
+    inner.setViewport({ w: 200, h });
+    const host = outerHost(store);
+    host.setViewport(size);
+    const bounds = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(bounds).toBeDefined();
+    expect(bounds?.valueMin === bounds?.valueMax).toBe(h === 350);
+    // The headless pass must get its measurement from the tree it lays out.
+    inner.setViewport({ w: 200, h: h === 200 ? 350 : 200 });
+    const { passes, rects } = layoutTree(store, root, size, {
+      'outer-strip': stripStrategy,
+      'inner-strip': stripStrategy,
+    });
+    expect(rects.has(locked)).toBe(h === 350);
+    expect(
+      passes[0]?.result.affordances.find(({ id }) => id === seam.affordanceId)?.bounds,
+    ).toEqual(bounds);
+    host.destroy();
+    inner.destroy();
+  });
+
   it('projects headless locks without mounted child filters', () => {
     const store = nested();
     store.showNode(root);
@@ -855,9 +938,11 @@ describe('nested strip resize permissions', () => {
     { crossAlign: 'stretch', deep: false, upright: false, held: false },
     { crossAlign: 'start', deep: false, upright: true, held: true },
     { crossAlign: 'start', deep: true, upright: false, held: true },
+    { crossAlign: 'start', deep: true, upright: false, zoom: true, held: false },
+    { crossAlign: 'start', deep: true, upright: true, zoom: true, held: true },
   ])(
-    'checks cross-axis coupling with $crossAlign, deep=$deep, upright=$upright',
-    ({ crossAlign, deep, upright, held }) => {
+    'checks cross-axis coupling with $crossAlign, deep=$deep, upright=$upright, zoom=$zoom',
+    ({ crossAlign, deep, upright, zoom, held }) => {
       const store = nested(new Store(), { overflowMode: 'unplaced' });
       const nestedId = asNodeId('deeper');
       const sized = deep ? nestedId : group;
@@ -877,7 +962,12 @@ describe('nested strip resize permissions', () => {
         );
         store.showNode(nestedId);
         for (const pane of [clear, locked]) store.moveNode(pane, nestedId);
-        store.updateContainerConfig(group, { axis: 'x', crossAlign, overflowMode: 'overflow' });
+        store.updateContainerConfig(group, {
+          axis: 'x',
+          crossAlign,
+          overflowMode: 'overflow',
+          ...(zoom ? { zoom: nestedId } : {}),
+        });
       } else {
         store.updateContainerConfig(root, { crossAlign });
       }
@@ -900,6 +990,35 @@ describe('nested strip resize permissions', () => {
       expect(range?.valueMin === range?.valueMax).toBe(held);
       host.destroy();
       for (const inner of hosts) inner.destroy();
+    },
+  );
+
+  it.each([
+    { extent: 0, maxItems: undefined },
+    { extent: 0, maxItems: 2 },
+    { extent: 24, maxItems: undefined },
+  ])(
+    'counts only participating collapsed panes: $extent, capacity=$maxItems',
+    ({ extent, maxItems }) => {
+      const store = nested(new Store({ collapsePolicy: collapse({ to: extent }) }), {
+        axis: 'x',
+        maxItems,
+      });
+      const extra = asNodeId('extra');
+      store.registerNode(createNode({ id: extra, parentId: group }));
+      store.showNode(extra);
+      store.ensureContainer(locked, 'inner-strip', {});
+      store.setLock(locked, { resize: true });
+      const inner = new ContainerHost(store, group, registry);
+      inner.setViewport(viewport);
+      expect(inner.layout().placements.get(locked)?.w).toBe(extent);
+      expect(inner.layout().placements.has(extra)).toBe(maxItems === undefined);
+      const host = outerHost(store);
+      const bounds = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+      expect(bounds).toBeDefined();
+      expect(bounds?.valueMin === bounds?.valueMax).toBe(extent > 0);
+      host.destroy();
+      inner.destroy();
     },
   );
 
@@ -1002,6 +1121,68 @@ describe('nested strip resize permissions', () => {
     inner.destroy();
     host.destroy();
   });
+
+  it.each([true, false])('draws direct pane resize locks before publication: %s', (lock) => {
+    const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
+    if (lock) {
+      store.updateContainerConfig(root, { resizeMode: 'redistribute' });
+      store.patchPlacement(group, { size: { w: 200 } });
+      store.patchPlacement(other, { fill: true });
+    }
+    store.setLock(other, { resize: !lock });
+    store.flushNow();
+    const host = outerHost(store);
+    host.layout();
+    store.setLock(other, { resize: lock });
+    expect(!!store.published.getNode(other)?.lock?.resize).toBe(!lock);
+    const affordance = host.layout().affordances.find(({ id }) => id === seam.affordanceId);
+    if (lock) expect(affordance?.affects).toEqual([group]);
+    const range = affordance?.bounds;
+    expect(range).toBeDefined();
+    expect(range?.valueMin === range?.valueMax).toBe(lock);
+    const dx = range!.valueMax > range!.valueNow ? 35 : -35;
+    host.dispatchAffordance({ ...seam, payload: { dx, dy: 0 } });
+    expect(store.truth.getNode(group)?.membership?.placement.size).toEqual(
+      lock ? { w: 200 } : { w: 235 },
+    );
+    host.destroy();
+  });
+
+  it.each([false, true])(
+    'refreshes nested locks when a secondary view changes its filter: throttled=%s',
+    (throttled) => {
+      const store = nested(
+        new Store(throttled ? { clock: new FakeClock(), throttle: { notifyMs: 120 } } : {}),
+      );
+      const unrelated = asNodeId('unrelated');
+      store.registerNode(createNode({ id: unrelated }));
+      store.setLock(locked, { resize: true });
+      store.flushNow();
+      let showLocked = true;
+      const older = new ContainerHost(store, group, registry, {
+        includeChild: (child) => child.id !== locked || showLocked,
+      });
+      const newer = new ContainerHost(store, group, registry, {
+        includeChild: (child) => child.id !== locked,
+      });
+      const host = outerHost(store);
+      const clamped = () => {
+        const bounds = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+        expect(bounds).toBeDefined();
+        return bounds?.valueMin === bounds?.valueMax;
+      };
+      expect(clamped()).toBe(true);
+      showLocked = false;
+      store.setMeta(unrelated, { title: 'hidden' });
+      expect(clamped()).toBe(false);
+      showLocked = true;
+      store.setMeta(unrelated, { title: 'shown' });
+      expect(clamped()).toBe(true);
+      host.destroy();
+      newer.destroy();
+      older.destroy();
+    },
+  );
 
   it('uses the new truth lock before the descendant publishes', () => {
     const clock = new FakeClock();

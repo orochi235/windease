@@ -93,7 +93,7 @@ function sameSnapshotData(first: unknown, second: unknown, pairs: SnapshotPairs)
       first.name === second.name &&
       first.message === second.message &&
       first.stack === second.stack &&
-      sameSnapshotData(first.cause, second.cause, pairs)
+      sameSnapshotProperties(first, second, pairs, errorValueKeys)
     );
   if (first instanceof Map && second instanceof Map) {
     if (first.size !== second.size) return false;
@@ -107,9 +107,28 @@ function sameSnapshotData(first: unknown, second: unknown, pairs: SnapshotPairs)
   }
   if (!Array.isArray(first) && prototype !== Object.prototype && prototype !== null)
     return first === second;
+  return sameSnapshotProperties(first, second, pairs);
+}
+
+const errorValueKeys = new Set<PropertyKey>(['name', 'message', 'stack']);
+
+function sameSnapshotProperties(
+  first: object,
+  second: object,
+  pairs: SnapshotPairs,
+  ignored?: ReadonlySet<PropertyKey>,
+): boolean {
   const keys = Reflect.ownKeys(first);
-  if (keys.length !== Reflect.ownKeys(second).length) return false;
+  const secondKeys = Reflect.ownKeys(second);
+  if (ignored) {
+    if (
+      keys.filter((key) => !ignored.has(key)).length !==
+      secondKeys.filter((key) => !ignored.has(key)).length
+    )
+      return false;
+  } else if (keys.length !== secondKeys.length) return false;
   return keys.every((key) => {
+    if (ignored?.has(key)) return true;
     const a = Object.getOwnPropertyDescriptor(first, key);
     const b = Object.getOwnPropertyDescriptor(second, key);
     return !!a && !!b && 'value' in a && 'value' in b && sameSnapshotData(a.value, b.value, pairs);

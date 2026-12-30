@@ -317,6 +317,18 @@ export function arrangementOf(
       group.some(({ id }) => id === child.id),
     );
   };
+  // The caller here is projecting one rendering. Capture admissions before wrapper filtering.
+  function memberItems(children: readonly Node[], admitted?: Node['id'][]): LayoutItem[] {
+    const accepts = admissions();
+    return items(
+      children
+        .filter((child) => accepts.some((include) => include(child)))
+        .map((child) => {
+          admitted?.push(child.id);
+          return nodeToLayoutItem(child);
+        }),
+    );
+  }
   const takesTab = (child: Node): boolean =>
     tabFilters.length === 0 ||
     tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0;
@@ -325,6 +337,7 @@ export function arrangementOf(
     options,
     outer,
     items,
+    filtersItems: filters.length > 0,
     paged,
     /** A flowed pager moves a child that does not fit to the next page. */
     flowed,
@@ -387,15 +400,11 @@ export function arrangementOf(
       );
     },
     members(children: readonly Node[]): Set<string> {
-      if (!pageScoped || host !== undefined) {
-        const accepts = admissions();
-        const candidates = children
-          .filter((child) => accepts.some((include) => include(child)))
-          .map(nodeToLayoutItem);
-        return new Set(items(candidates).map(({ id }) => id));
-      }
-      return new Set(arrangedByViews(children).flatMap((group) => group.map(({ id }) => id)));
+      if (pageScoped && host === undefined)
+        return new Set(arrangedByViews(children).flatMap((group) => group.map(({ id }) => id)));
+      return new Set(memberItems(children).map(({ id }) => id));
     },
+    memberItems,
     includes(child: Node): boolean {
       return admits(child) && tiles(child);
     },

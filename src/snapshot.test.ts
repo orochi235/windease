@@ -9,7 +9,7 @@ import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
-import { asNodeId, type Node, type NodeHints, type NodeId } from './node.js';
+import { asNodeId, type NodeHints } from './node.js';
 import {
   deserialize,
   graft,
@@ -19,6 +19,7 @@ import {
 } from './snapshot/index.js';
 import { coreOf } from './store/core.js';
 import { Store } from './store/index.js';
+import type { TruthNodeMap } from './store/write.js';
 
 function buildSampleStore(): Store {
   const s = new Store();
@@ -1354,7 +1355,7 @@ it('installs a wide restored child order with one append write', () => {
   const store = new Store();
   const parent = asNodeId('wide');
   const childOrder = Array.from({ length: 100 }, (_, i) => asNodeId(`child-${i}`));
-  const nodes = coreOf(store).nodes as Map<NodeId, Node>;
+  const nodes = coreOf(store).nodes as TruthNodeMap;
   const writes = vi.spyOn(nodes, 'set');
   try {
     deserialize(store, {
