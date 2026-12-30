@@ -597,9 +597,6 @@ function hasLockedStripDescendant(
         .getChildren(node.id)
         .filter((child) => tree.stateOf(child.lifecycle) === 'visible');
       const admitted = includeChild && read.recordNestedAdmission ? ([] as NodeId[]) : undefined;
-      const items = selection.memberItems(children, admitted);
-      if (includeChild && admitted)
-        read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
       // A flowed pager can move panes between pages when resized.
       const row: StripConfig = selection.flowed ? {} : selection.options;
       const axis = row.axis ?? 'x';
@@ -608,22 +605,32 @@ function hasLockedStripDescendant(
           ? entered.viewport
           : undefined;
       const { drag } = inside;
-      if (viewport || tree.store.collapsePolicy) {
-        for (let index = 0; index < items.length; index++) {
-          const item = items[index]!;
-          const child = tree.getNode(item.id as NodeId)!;
-          if (viewport) {
-            items[index] = projectedItem(tree, child, node.id, inside, read);
-          } else if (child.container) {
-            const held = read.collapse({
-              id: child.id,
-              parentId: node.id,
-              ...(drag ? { drag } : {}),
-            });
-            if (held) item.collapse = held;
-          }
+      const items = selection.memberItems(children, admitted, (child) => {
+        if (viewport) return projectedItem(tree, child, node.id, inside, read);
+        const item = nodeToLayoutItem(child);
+        if (child.container && tree.store.collapsePolicy) {
+          const held = read.collapse({
+            id: child.id,
+            parentId: node.id,
+            ...(drag ? { drag } : {}),
+          });
+          if (held) item.collapse = held;
         }
-      }
+        if (
+          child.container &&
+          !next.coupled &&
+          !item.lock?.resize &&
+          child.hints?.turn !== undefined &&
+          child.hints.sizing
+        ) {
+          const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
+          const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
+          if (natural) item.natural = natural;
+        }
+        return item;
+      });
+      if (includeChild && admitted)
+        read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
       const size = viewport && selection.area(viewport).size;
       const panes = stripPanes(items, row, axis, axis === 'x' ? size?.w : size?.h);
       const zoomed = 'id' in panes;
@@ -632,11 +639,6 @@ function hasLockedStripDescendant(
         if (item.lock?.resize) return true;
         const child = tree.getNode(item.id as NodeId);
         if (!child?.container) continue;
-        if (!viewport && !next.coupled && child.hints?.turn !== undefined && child.hints.sizing) {
-          const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
-          const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
-          if (natural) item.natural = natural;
-        }
         pending.push({
           node: child,
           around: inside,

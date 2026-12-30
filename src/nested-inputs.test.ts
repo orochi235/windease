@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type CollapseDrag, type CollapsePolicy, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { pageStrategy } from './layout/page.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -367,4 +368,34 @@ describe('consistent projections for nested strip locks and collapse', () => {
       outer.destroy();
     },
   );
+
+  it.each([60, 150])('uses the icon extent for wrapped overflow at height %s', (height) => {
+    const strategies = new Map(registry('strip'));
+    strategies.set('desktop', desktopStrategy(stripStrategy) as AnyStrategy);
+    const store = tree([
+      root,
+      {
+        id: GROUP,
+        in: ROOT,
+        as: 'desktop',
+        config: {
+          minimize: 'icon',
+          iconHeight: 48,
+          inner: { axis: 'y', overflowMode: 'unplaced' },
+        },
+      },
+      side,
+      { id: A, in: GROUP },
+      { id: B, in: GROUP },
+    ]);
+    store.patchPlacement(A, { icon: true, size: { h: 50 } });
+    store.patchPlacement(B, { minimized: true, size: { w: 120, h: 500 } });
+    store.setLock(B, { resize: true });
+    const outer = mount(store, ROOT, strategies);
+    const inner = mount(store, GROUP, strategies, { w: 200, h: height });
+    expect(inner.layout().placements.get(B)?.h).toBe(height === 150 ? 48 : 28);
+    expect(reach(outer) === null).toBe(height === 150);
+    inner.destroy();
+    outer.destroy();
+  });
 });

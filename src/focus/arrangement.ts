@@ -322,14 +322,18 @@ export function arrangementOf(
     );
   };
   // The caller here is projecting one rendering. Capture admissions before wrapper filtering.
-  function memberItems(children: readonly Node[], admitted?: Node['id'][]): LayoutItem[] {
+  function memberItems(
+    children: readonly Node[],
+    admitted?: Node['id'][],
+    buildItem = nodeToLayoutItem,
+  ): LayoutItem[] {
     const accepts = admissions();
     return items(
       children
         .filter((child) => accepts.some((include) => include(child)))
         .map((child) => {
           admitted?.push(child.id);
-          return nodeToLayoutItem(child);
+          return buildItem(child);
         }),
     );
   }

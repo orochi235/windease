@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Respect a desktop’s projected icon size when finding visible resize locks inside a strip.
+
 - Make drawn strip seams honor the current geometry of resize-locked subtrees before publication.
 
 - Use the projected children and page state when deciding which nested strip locks hold a seam.
