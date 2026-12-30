@@ -190,6 +190,14 @@ describe('startPointerSession', () => {
     expect(on.release).toHaveBeenCalledOnce();
   });
 
+  it.each(['mouseup', 'pointermove'])('releases an unbound mouse chord on %s', (type) => {
+    const on = session({}, {});
+    send(type, { button: 0, buttons: 2 });
+    expect(on.release).toHaveBeenCalledOnce();
+    send('pointerup', { button: 2, buttons: 0 });
+    expect(on.cancel).not.toHaveBeenCalled();
+  });
+
   it('checks for button loss on a type-only press and ignores unbound hover', () => {
     const typed = session({}, { pointerType: 'mouse' });
     const unbound = session({}, {});

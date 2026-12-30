@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Recognize mouse chord releases for drags started without pointer metadata.
+
 - Stop waiting for a missed release when a new primary press of the same pointer type arrives.
 
 - Honor explicitly identified mouse releases even immediately after a pen release.

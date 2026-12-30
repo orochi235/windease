@@ -160,6 +160,7 @@ function watchMouseUp(
   release: (event: MouseEvent) => void,
 ): () => void {
   const bit = buttonBit(button);
+  const unbound = followed.pointerId === undefined && !followed.pointerType;
   let pen: PointerEvent | undefined;
   let touched = false;
   let mouseId: number | undefined;
@@ -170,7 +171,7 @@ function watchMouseUp(
       pen = event;
   };
   const onMouseUp = (event: MouseEvent) => {
-    if (event.button !== button) return;
+    if (event.button !== button || (unbound && !event.buttons)) return;
     if (followed.pointerType && followed.pointerType !== 'mouse') return;
     if (followed.pointerId !== undefined && mouseId !== undefined && mouseId !== followed.pointerId)
       return;
@@ -352,7 +353,7 @@ export function startPointerSession(
   const onMove = (e: PointerEvent) => {
     if (!ours(e)) return;
     const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
-    if (bound && buttoned && (e.buttons & bit) === 0) {
+    if (buttoned && (e.buttons & bit) === 0 && (bound || e.button === button)) {
       // A move that names the pressed button is a chord letting go of it. One
       // that names none came back from wherever the release went unseen.
       if (e.button === button) release(e);
@@ -406,10 +407,9 @@ export function startPointerSession(
     { up: onUp, cancel: (e) => cancel('pointercancel', e) },
     { targetWindow: targetWindow ?? null },
   );
-  const couldBeMouse = () =>
-    followed.pointerType === 'mouse' || (!followed.pointerType && pointerId !== undefined);
+  const couldBeMouse = !followed.pointerType || followed.pointerType === 'mouse';
   const stopMouseUp =
-    targetWindow && couldBeMouse() ? watchMouseUp(targetWindow, followed, button, release) : null;
+    targetWindow && couldBeMouse ? watchMouseUp(targetWindow, followed, button, release) : null;
   targetWindow?.addEventListener('pointermove', onMove, true);
   targetWindow?.addEventListener('lostpointercapture', onLostCapture, true);
   targetWindow?.addEventListener('pointerdown', onPress, true);
