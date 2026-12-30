@@ -1,0 +1,72 @@
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+
+const sourcePath = fileURLToPath(new URL('../src/view-dom.ts', import.meta.url)).replaceAll(
+  '\\',
+  '/',
+);
+const source = `/@fs/${sourcePath.replace(/^\//, '')}`;
+
+const placements = [
+  ['calc translate', 'translate:calc(50% + 8px) 0'],
+  ['percentage transform', 'transform:translateX(50%) rotate(20deg)'],
+  ['origin without Typed OM', 'transform:rotate(90deg)'],
+  [
+    'content box',
+    'padding:20px;border:2px solid;transform-box:content-box;translate:50% 0;rotate:20deg',
+  ],
+  ['path', 'offset-path:path("M 0 0 L 0 100");offset-distance:50%;offset-rotate:auto'],
+  [
+    'before a corner',
+    'offset-path:path("M 0 0 L 100 0 L 100 100");offset-distance:99.75px;offset-rotate:auto',
+  ],
+  [
+    'on a corner',
+    'offset-path:path("M 0 0 L 100 0 L 100 100");offset-distance:100px;offset-rotate:auto',
+  ],
+  [
+    'mixed path distance',
+    'offset-path:path("M 0 0 L 100 0 L 100 100");offset-distance:calc(50% + 10px);offset-rotate:auto',
+  ],
+  [
+    'shape and anchor',
+    'offset-path:circle(50%) content-box;offset-distance:140%;offset-rotate:auto 30deg;offset-anchor:20% 30%;offset-position:30% 40%;scale:1.2;transform:translateX(50%)',
+  ],
+  ['polygon', 'offset-path:polygon(0 0, 100% 0, 50% 100%);offset-distance:-30%;offset-rotate:auto'],
+  ['inset', 'offset-path:inset(10% round 12px);offset-distance:60%;offset-rotate:auto'],
+  ['ray', 'offset-path:ray(45deg closest-side contain);offset-distance:60%;offset-rotate:auto'],
+] as const;
+
+for (const [name, declarations] of placements) {
+  test(`measures the drawn transform with ${name}`, async ({ page }) => {
+    await page.goto('/');
+    const result = await page.evaluate(
+      async ({ source, declarations, noTypedOM }) => {
+        const view: typeof import('../src/view-dom.js') = await import(source);
+        const frame = document.body.appendChild(document.createElement('div'));
+        frame.style.cssText =
+          'position:relative;width:300px;height:240px;border:8px solid;padding:12px';
+        const slot = frame.appendChild(document.createElement('div'));
+        slot.style.cssText = `position:absolute;box-sizing:border-box;left:20px;top:30px;width:100px;height:100px;${declarations}`;
+        if (noTypedOM) Object.defineProperty(slot, 'computedStyleMap', { value: undefined });
+
+        const matrix = view.linearTransform(slot);
+        const marker = slot.appendChild(document.createElement('div'));
+        marker.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0';
+        const from = marker.getBoundingClientRect();
+        marker.style.left = '32px';
+        const right = marker.getBoundingClientRect();
+        marker.remove();
+
+        frame.remove();
+        return {
+          linear: [matrix.a, matrix.b],
+          measured: [(right.x - from.x) / 32, (right.y - from.y) / 32],
+        };
+      },
+      { source, declarations, noTypedOM: name === 'origin without Typed OM' },
+    );
+    for (const [index, value] of result.linear.entries())
+      expect(value).toBeCloseTo(result.measured[index]!, 3);
+  });
+}

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the browser’s motion-path direction for pointer mapping and preserve explicit rotation on unread paths.
+
 - Keep shared workspace ceiling sizes proportional and respect saved-zero and resize-lock priorities.
 
 - Repeat the current drag decision when the trace collector changes.
