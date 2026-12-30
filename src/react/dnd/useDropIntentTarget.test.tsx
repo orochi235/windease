@@ -3062,3 +3062,77 @@ it('keeps an older keyboard policy behind a newer view after clearing and restor
   view.rerender(tree(accept));
   expect(containerControl(store, Z, 'acceptPolicy')).toBe(refuse);
 });
+
+it.each([
+  { name: 'hidden boxes', hidden: true, reverse: false, fragments: false },
+  { name: 'boxless fragments', hidden: false, reverse: false, fragments: true },
+  {
+    name: 'hidden boxes and fragments in reversed RTL lines',
+    hidden: true,
+    reverse: true,
+    fragments: true,
+  },
+])('uses the flex items taking up each line with $name', async ({ hidden, reverse, fragments }) => {
+  const store = storeWithNodes();
+  for (const id of [THIRD, FOURTH]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+  }
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+          measureThird
+          measureFourth
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const width = fragments ? 200 : 300;
+  for (const id of ['target', 'inner']) bounds(getByTestId(id), 0, width, 80);
+  const target = getByTestId('target');
+  Object.assign(target.style, {
+    display: 'flex',
+    flexWrap: reverse ? 'wrap-reverse' : 'wrap',
+    direction: reverse ? 'rtl' : 'ltr',
+    alignContent: 'flex-start',
+  });
+  const place = (element: Element, x: number, line: number, w: number) => {
+    element.getBoundingClientRect = () =>
+      new DOMRect(reverse ? width - x - w : x, (reverse ? 1 - line : line) * 40, w, 40);
+  };
+  const header = getByTestId('header');
+  const body = getByTestId('body');
+  const third = getByTestId('third');
+  const fourth = getByTestId('fourth');
+  if (fragments) {
+    place(header, 0, 0, 120);
+    body.style.display = 'contents';
+    place(body.appendChild(document.createElement('div')), 120, 0, 70);
+    place(body.appendChild(document.createElement('div')), 0, 1, 110);
+    place(third, 110, 1, 80);
+    fourth.style.display = hidden ? 'block' : 'none';
+    fourth.style.visibility = 'hidden';
+    place(fourth, 0, 2, 80);
+  } else {
+    place(header, 0, 0, 80);
+    place(body, 80, 0, 130);
+    place(third, 0, 1, 100);
+    place(fourth, 100, 1, 80);
+    body.style.visibility = 'hidden';
+    third.style.visibility = 'hidden';
+  }
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  const x = reverse ? 120 : fragments ? 80 : 220;
+  const y = reverse ? 20 : fragments ? 60 : 20;
+  await sample(controller, x, y);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: fragments ? 2 : 3 });
+});

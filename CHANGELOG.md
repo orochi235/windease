@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use actual CSS flex items to find wrapped drop lines and pane seams.
+
 - Respect browser paint order where placed panes overlap at their base positions.
 
 - Keep unpainted gaps between wrapped text fragments out of split and stack hit regions.
