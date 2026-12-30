@@ -199,7 +199,7 @@ describe('commitBury', () => {
     expect(store.getPlacement(panel).size).toEqual({ w: 45 });
   });
 
-  it('merges each owner’s restored axis with placement changes from the preceding owner', () => {
+  it.each([200, 300])('honors the preceding owner’s width of %i during a seam hide', (width) => {
     const store = seed('hide');
     const side = asNodeId('side');
     const editor = asNodeId('editor');
@@ -213,7 +213,7 @@ describe('commitBury', () => {
     store.patchPlacement(panel, { size: { w: 200, h: 70 } });
     host.registerPlacementControl(editor, (bag) => {
       store.patchPlacement(editor, bag);
-      store.patchPlacement(panel, { size: { w: 200, h: 100 }, marker: 'new' });
+      store.patchPlacement(panel, { size: { w: width, h: 100 }, marker: 'new' });
     });
     host.registerPlacementControl(panel, (bag) => store.patchPlacement(panel, bag));
     const write = coordinatedSeamWriter((id, patch, opts) =>
@@ -221,7 +221,10 @@ describe('commitBury', () => {
     );
 
     expect(commitBury(store, aff, side, before, write, new Set([editor, panel]))).toBe(true);
-    expect(store.getPlacement(panel)).toMatchObject({ size: { w: 250, h: 100 }, marker: 'new' });
+    expect(store.getPlacement(panel)).toMatchObject({
+      size: { w: width === 200 ? 250 : width, h: 100 },
+      marker: 'new',
+    });
     host.destroy();
   });
 

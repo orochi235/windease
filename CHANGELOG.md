@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve size and share changes made by earlier placement owners during a seam hide.
+
 - Keep the longest exposed stretch when clipping a frozen seam without a viewport.
 
 - Restore root seam sizes on cancel when the affordance names its root through childId.
