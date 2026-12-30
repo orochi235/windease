@@ -325,6 +325,7 @@ export function arrangementOf(
     options,
     outer,
     items,
+    filtersItems: filters.length > 0,
     paged,
     /** A flowed pager moves a child that does not fit to the next page. */
     flowed,

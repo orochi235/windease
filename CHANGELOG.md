@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep desktop window resize handles when only the icon strip inherits a nested resize lock.
+
 - Update strip seam bounds as soon as a pane is resize-locked or unlocked.
 
 - Record history changes to member errors and custom Error properties.

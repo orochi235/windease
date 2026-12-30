@@ -298,6 +298,7 @@ interface StripAbove {
   options: StripConfig;
   axis: 'x' | 'y';
   truthCollapse?: CollapseOf;
+  tiles?: (id: NodeId) => boolean;
 }
 
 const axisOf = (options: Record<string, unknown>) => (options as StripConfig).axis ?? 'x';
@@ -324,16 +325,35 @@ function stripOver(
     ctx.headlessRegistry ? null : undefined,
     ctx.options,
   );
-  return (
-    selection && {
-      tree: lockTree,
-      options: selection.options,
-      axis: axisOf(selection.options),
-      ...(lockTree === tree
-        ? {}
-        : { truthCollapse: (input: CollapseQuery) => resolveCollapse(lockTree, input) }),
-    }
-  );
+  if (!selection) return undefined;
+  let members: Set<string> | undefined;
+  return {
+    tree: lockTree,
+    options: selection.options,
+    axis: axisOf(selection.options),
+    ...(selection.filtersItems && {
+      tiles: (id: NodeId) => {
+        members ??= new Set(
+          selection
+            .items(
+              lockTree
+                .getChildren(parentId)
+                .filter(
+                  (child) =>
+                    lockTree.stateOf(child.lifecycle) === 'visible' &&
+                    ctx.includeChild?.(child) !== false,
+                )
+                .map(nodeToLayoutItem),
+            )
+            .map((item) => item.id),
+        );
+        return members.has(id);
+      },
+    }),
+    ...(lockTree === tree
+      ? {}
+      : { truthCollapse: (input: CollapseQuery) => resolveCollapse(lockTree, input) }),
+  };
 }
 
 function itemIn(
@@ -357,7 +377,11 @@ function itemIn(
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
     // Admissions are checked against the drawn tree, so a walk of another one must not record its own.
     if (strip.tree !== tree) read.recordNestedAdmission = undefined;
-    if (root?.container && hasLockedStripDescendant(strip.tree, root, item, inside, strip, read))
+    if (
+      root?.container &&
+      strip.tiles?.(root.id) !== false &&
+      hasLockedStripDescendant(strip.tree, root, item, inside, strip, read)
+    )
       item.lock = { ...item.lock, resize: true };
   }
   return item;

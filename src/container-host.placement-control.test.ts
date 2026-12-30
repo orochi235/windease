@@ -3,11 +3,13 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { createDragLog, dragResized, undoDrag } from './drag-log.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { bow, tilt, warp } from './layout/warp.js';
+import { layoutItem, UNHOSTED } from './layout-node-adapter.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
@@ -759,6 +761,38 @@ describe('nested strip resize permissions', () => {
     host.setViewport(viewport);
     return host;
   }
+  it.each(['desktop', 'floating'])('projects strip locks only onto tiled %s panes', (wrapper) => {
+    const store = nested();
+    store.setLock(locked, { resize: true });
+    store.updateContainerConfig(root, { resizable: true, minimize: 'icon' });
+    const stacked = wrapper === 'desktop';
+    store.patchPlacement(group, stacked ? { size: { w: 180, h: 140 } } : { floating: true });
+    store.patchPlacement(other, { icon: true });
+    const strategies: StrategyRegistry = new Map(registry);
+    strategies.set(
+      'outer-strip',
+      stacked ? desktopStrategy(stripStrategy) : floatingStrategy(stripStrategy),
+    );
+    const host = outerHost(store, strategies);
+    const item = () =>
+      layoutItem(store.published, store.published.getNode(group)!, {
+        ...UNHOSTED,
+        registry: strategies,
+        strategy: strategies.get('outer-strip') as object,
+      });
+    expect(item().lock?.resize).toBeFalsy();
+    if (stacked)
+      expect(
+        host.layout().affordances.some((a) => a.childId === group && a.kind.startsWith('resize-')),
+      ).toBe(true);
+    store.setLock(group, { resize: true });
+    expect(item().lock?.resize).toBe(true);
+    store.setLock(group, { resize: false });
+    store.patchPlacement(group, stacked ? { minimized: true } : { floating: false });
+    expect(item().lock?.resize).toBe(true);
+    host.destroy();
+  });
+
   it.each([false, true])(
     'uses the outer strip strategy with grid attached first: %s',
     (gridFirst) => {
@@ -1005,16 +1039,24 @@ describe('nested strip resize permissions', () => {
 
   it.each([true, false])('draws direct pane resize locks before publication: %s', (lock) => {
     const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
+    if (lock) {
+      store.updateContainerConfig(root, { resizeMode: 'redistribute' });
+      store.patchPlacement(group, { size: { w: 200 } });
+      store.patchPlacement(other, { fill: true });
+    }
     store.setLock(other, { resize: !lock });
     store.flushNow();
     const host = outerHost(store);
     host.layout();
     store.setLock(other, { resize: lock });
-    expect(store.published.getNode(other)?.lock?.resize).toBe(!lock);
-    const range = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(!!store.published.getNode(other)?.lock?.resize).toBe(!lock);
+    const affordance = host.layout().affordances.find(({ id }) => id === seam.affordanceId);
+    if (lock) expect(affordance?.affects).toEqual([group]);
+    const range = affordance?.bounds;
     expect(range).toBeDefined();
     expect(range?.valueMin === range?.valueMax).toBe(lock);
-    expect(host.dispatchAffordance(seam)).toBe(!lock);
+    const dx = range!.valueMax > range!.valueNow ? 35 : -35;
+    expect(host.dispatchAffordance({ ...seam, payload: { dx, dy: 0 } })).toBe(!lock);
     host.destroy();
   });
 
