@@ -233,12 +233,12 @@ export function useDropIntentTarget(
     const scrollElement = () => bindingElement(latest.current.scrollRef);
     const arrangement = () => {
       const { strategyId, strategy } = latest.current;
-      const node = store.truth.getNode(parentId);
+      const node = store.published.getNode(parentId);
       if (strategyId === undefined || !node) return undefined;
       // The config of a container now under another strategy is not this one's to read.
       const config = strategyId === node.container?.strategyId ? node.container?.config : {};
       return arrangementOf(
-        store.truth,
+        store.published,
         node,
         config,
         strategy ?? strategyNamed(store, strategyId, undefined),
@@ -281,7 +281,8 @@ export function useDropIntentTarget(
         });
       }
       if (order) children.sort((a, b) => rank(a.id) - rank(b.id));
-      return { visible, members, frame, scroller, previewed, elements, base, children };
+      const sticky = base ? base.sticky : latest.current.sticky;
+      return { visible, members, frame, scroller, previewed, elements, base, children, sticky };
     };
     return {
       ...(hasScroll ? { scrollEl: scrollElement } : {}),
@@ -336,13 +337,12 @@ export function useDropIntentTarget(
           dropIntent,
           cellAt,
           requireCell,
-          sticky,
         } = latest.current;
         const sourceId = controller.state()?.draggingId;
         const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
-        const { visible, members, frame, scroller, previewed, elements, base, children } =
+        const { visible, members, frame, scroller, previewed, elements, base, children, sticky } =
           samplePanes(el, sourceId);
-        const hasSticky = !isFlow && (sticky?.size || base?.sticky?.size);
+        const hasSticky = !isFlow && sticky?.size;
         const stickyArrangement = hasSticky ? arrangement() : undefined;
         const gap = stickyArrangement?.options.gap;
         const stickyGap = typeof gap === 'number' ? Math.max(0, gap) : 0;

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the published arrangement and resting sticky insets when resolving drops against resting panes.
+
 - Keep fallback drag overlays aligned when CSS zoom scales their fixed coordinates.
 
 - Release closed or removed top-layer elements from the drag overlay’s layer history.
