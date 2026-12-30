@@ -302,9 +302,21 @@ const cleared = (bag: OptionBag): OptionBag =>
 function reachedOptions(
   declared: OptionBag,
   live: OptionBag,
+  scope: ReconcileInnerOptions | undefined,
   path: readonly OptionBag[] = [],
 ): OptionBag {
   if (path.includes(declared)) return declared;
+  const nextPath = [...path, declared];
+  if (scope?.mode === 'flat' && !isRecord(declared.inner) && isPlainRecord(live.inner)) {
+    // A forwarded declaration can have reached the strategy inside another
+    // wrapper even when that wrapper holds nothing under its own flat key.
+    const from = readScope(declared, scope);
+    const at = readScope(live, scope);
+    return {
+      ...reachedOptions(from.outer, at.outer, undefined, nextPath),
+      inner: reachedOptions(from.inner, at.inner, scope.inner, nextPath),
+    };
+  }
   return Object.fromEntries(
     Object.entries(declared).flatMap(([key, value]) => {
       if (!Object.hasOwn(live, key)) return [];
@@ -313,7 +325,7 @@ function reachedOptions(
         [
           key,
           isOptionGroup(key) && isPlainRecord(value) && isPlainRecord(at)
-            ? reachedOptions(value, at, [...path, declared])
+            ? reachedOptions(value, at, key === 'inner' ? scope?.inner : undefined, nextPath)
             : value,
         ],
       ];
@@ -371,7 +383,7 @@ function scopedConfigPatch(
   let baseline =
     prev.nested === live.nested || (prev.nested && next.nested)
       ? prev.inner
-      : reachedOptions(prev.inner, live.inner);
+      : reachedOptions(prev.inner, live.inner, scope.inner);
   // A setting both scopes read stays declared for the inner one while the outer keeps it.
   if (next.nested && !prev.nested)
     baseline = omitOptions(

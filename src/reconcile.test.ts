@@ -756,6 +756,28 @@ describe('strategy options written between declarative changes', () => {
     expect(read()).toEqual({ resizable: true, inner: { resizable: false, tracks: resized } });
   });
 
+  it('keeps a resized track when a flat declaration becomes explicit under two wrappers', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(desktopStrategy(gridStrategy)));
+    const tracks = { cols: [100, 100] };
+    const resized = { cols: [120, 80] };
+    const grid = { resizable: true, tracks };
+    const initial = { inner: { inner: grid } };
+    reconcileContainerConfig(store, Z, initial, {}, scope);
+    store.updateContainerConfig(Z, { inner: { inner: { resizable: false, tracks: resized } } });
+    const flat = { resizable: true, tracks };
+    reconcileContainerConfig(store, Z, flat, initial, scope);
+    const retained = {
+      resizable: true,
+      inner: { resizable: true, inner: { resizable: false, tracks: resized } },
+    };
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    expect(read()).toEqual(retained);
+    const explicit = { resizable: true, inner: { resizable: true, inner: grid } };
+    reconcileContainerConfig(store, Z, explicit, flat, scope);
+    expect(read()).toEqual(retained);
+  });
+
   it('keeps an edited inner option when its retained flat declaration becomes explicit', () => {
     const store = build();
     const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
