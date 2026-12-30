@@ -1526,6 +1526,40 @@ describe('DragEngine — config.accepts', () => {
     },
   );
 
+  it('invalidates a reused trial when a redirected container changes strategy', () => {
+    const s = acceptsStore(undefined);
+    const source = asNodeId('p');
+    const target = asNodeId('z2');
+    const alternate = asNodeId('alternate');
+    s.registerNode(
+      createNode({ id: alternate, container: { strategyId: 'alternate', config: {} } }),
+    );
+    const layout = () => ({ placements: new Map(), affordances: [] });
+    const routing: LayoutStrategy<unknown> = {
+      name: 'routing',
+      layout,
+      land: ({ store, state }) => {
+        store.moveNode(source, alternate);
+        return state;
+      },
+    };
+    const host = new ContainerHost(s, target, new Map([['none', routing as never]]));
+    const accepting = { name: 'accepting', layout, canAccept: () => true };
+    const refusing = { name: 'refusing', layout, canAccept: () => false };
+    let alternateStrategy = accepting;
+    const engine = new DragEngine(s, {
+      getStrategy: (id) => (id === 'alternate' ? alternateStrategy : undefined),
+    });
+    engine.addDropTarget(target, at(SQUARE));
+    expect(engine.tryBegin(source)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    alternateStrategy = refusing;
+    engine.updateHoverByPoint(51, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    host.destroy();
+  });
+
   it('kinds refuses a source with no kind', () => {
     const s = acceptsStore({ kinds: ['panel'] });
     s.registerNode(createNode({ focus: true, id: asNodeId('bare'), parentId: asNodeId('z1') }));

@@ -789,7 +789,6 @@ export class DragEngine {
         this.store.truth.getNode(source)?.lifecycle !== lifecycle ||
         offered === undefined ||
         offered !== this.offeredTarget ||
-        layer !== effectiveTarget(offered) ||
         this.dropTargets.get(hover.targetId) !== offered ||
         this.samples.revision !== revision ||
         this.lastSample?.x !== cursor?.x ||

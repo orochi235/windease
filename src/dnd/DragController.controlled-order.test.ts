@@ -6,8 +6,10 @@ import {
   gridStrategy,
   type LayoutStrategy,
   Store,
+  stackStrategy,
   storeOrderCommit,
 } from '../index.js';
+import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { DragController } from './DragController.js';
@@ -280,6 +282,32 @@ describe('controlled child order', () => {
       expect(hostOwner).not.toHaveBeenCalled();
     },
   );
+
+  it('lets the host own the active tab during a controlled insert', () => {
+    const s = buildStore();
+    const moved = asNodeId('b');
+    const active = asNodeId('active');
+    s.registerNode(createNode({ id: active, parentId: Z2 }));
+    s.updateContainerConfig(Z2, { show: 'dropped', activeId: active });
+    const canAccept = vi.fn(() => true);
+    const engine = new DragEngine(s, { getStrategy: () => ({ ...stackStrategy, canAccept }) });
+    engine.registerOrderControl(Z2, vi.fn());
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    expect(engine.tryBegin(moved)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.previewOutcome?.reader.getNode(Z2)?.container?.config).toMatchObject({
+      activeId: active,
+    });
+    expect(canAccept).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ activeId: active }),
+      expect.any(Object),
+    );
+    engine.cancel();
+
+    applyMove(s, { kind: 'reparent', id: moved, fromParentId: Z1, parentId: Z2, at: 1 });
+    expect(s.truth.getNode(Z2)?.container?.config).toMatchObject({ activeId: moved });
+  });
 
   it('publishes a changed order preview at a stationary pointer', () => {
     const s = buildStore();
