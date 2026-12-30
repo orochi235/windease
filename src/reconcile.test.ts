@@ -655,7 +655,8 @@ describe('strategy options written between declarative changes', () => {
     const before = { collection, selected: first };
     reconcileContainerConfig(store, Z, before, {});
     reconcileContainerConfig(store, Z, { collection, selected: second }, before);
-    expect((store.truth.getNode(Z)?.container?.config as typeof before).selected).toBe(second);
+    const config = store.truth.getNode(Z)?.container?.config as typeof before | undefined;
+    expect(config?.selected).toBe(second);
   });
 
   it.each([
@@ -677,9 +678,8 @@ describe('strategy options written between declarative changes', () => {
     expect(store.truth.getNode(Z)?.container?.config).toHaveProperty('inner', inner);
     const replacement = new Options();
     reconcileContainerConfig(store, Z, { ...next, inner: replacement }, next, scope);
-    expect((store.truth.getNode(Z)?.container?.config as { inner: unknown }).inner).toBe(
-      replacement,
-    );
+    const config = store.truth.getNode(Z)?.container?.config as { inner: unknown } | undefined;
+    expect(config?.inner).toBe(replacement);
   });
 
   it('keeps a changed flat declaration separate from the live outer value', () => {

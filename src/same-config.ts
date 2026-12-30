@@ -37,7 +37,9 @@ function collectionIdentities(root: unknown): Set<object> | undefined {
   let identities: Set<object> | undefined;
   const visited = new Set<object>();
   const mark = (value: unknown) => {
-    if (isObject(value)) (identities ??= new Set()).add(value);
+    if (!isObject(value)) return;
+    identities ??= new Set();
+    identities.add(value);
   };
   const visit = (value: unknown) => {
     if (!isObject(value) || visited.has(value)) return;
@@ -147,7 +149,10 @@ export function configComparator(
     pairs ??= new WeakMap();
     let right = pairs.get(a);
     if (right?.has(b)) return true;
-    if (!right) pairs.set(a, (right = new WeakSet()));
+    if (!right) {
+      right = new WeakSet();
+      pairs.set(a, right);
+    }
     right.add(b);
     try {
       return compareContents(a, b, compare);
