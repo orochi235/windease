@@ -91,7 +91,7 @@ export function claimStrategySize(
     keys.includes('size') ? placed.size : undefined,
     paneFixedSize(placement, saved?.record),
   );
-  if (!saved && placed.size === undefined) return placed;
+  if (!saved && written === undefined) return placed;
   const { wrote, prior } = saved?.record ?? {};
   return {
     ...placed,

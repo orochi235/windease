@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore a pane’s fixed size when docking after a float hook cleared it.
+
 - Preserve caller-owned sizeRecord metadata when floating and docking a pane.
 
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
