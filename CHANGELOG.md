@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Release closed or removed top-layer elements from the drag overlay’s layer history.
+
 - Pick the next row’s seam in grid gutters beside a pane spanning both rows.
 
 - Return ordinary insertion from ContainerHost.cellAt when the placed strategy has no cell probe.

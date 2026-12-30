@@ -158,6 +158,18 @@ export function useOverlayMount(
     let lastY: number | undefined;
     let front: Element | undefined;
     let currentFullscreen: Element | null = null;
+    const pruneObserved = (fullscreen: Element | null) => {
+      for (let i = observed.length - 1; i >= 0; i--) {
+        const element = observed[i];
+        if (
+          element &&
+          (element.ownerDocument !== target ||
+            !element.isConnected ||
+            (element !== fullscreen && !isTopLayer(element)))
+        )
+          observed.splice(i, 1);
+      }
+    };
     const resolveMount = (joined?: 'start' | ShadowRoot, frameOnly = false) => {
       let frameHit: Element | undefined;
       if (
@@ -193,16 +205,7 @@ export function useOverlayMount(
         (joined === 'start' || fullscreens.some((outer) => composedContains(outer, fullscreen)))
       )
         fullscreens.push(fullscreen);
-      for (let i = observed.length - 1; i >= 0; i--) {
-        const element = observed[i];
-        if (
-          element &&
-          (element.ownerDocument !== target ||
-            !element.isConnected ||
-            (element !== fullscreen && !isTopLayer(element)))
-        )
-          observed.splice(i, 1);
-      }
+      pruneObserved(fullscreen);
       uncertainOrder ||= joined !== undefined && joined !== 'start';
       const hit =
         frameHit ?? (uncertainOrder || !observed.length ? layerAtCursor(fullscreen) : undefined);
@@ -274,6 +277,7 @@ export function useOverlayMount(
         resolveMount(joined);
         return;
       }
+      pruneObserved(fullscreens.at(-1) ?? null);
       const detached = !host.isConnected || host.ownerDocument !== target;
       if (detached) target.body?.append(host);
       if (opened || detached) raise();
