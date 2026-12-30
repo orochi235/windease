@@ -48,7 +48,9 @@ export function captureTrace(...categories: TraceCategory[]): TraceCapture {
   const capture: ActiveCapture = {
     categories,
     write(tag, message, data) {
-      lines.push(data === undefined ? `${tag} ${message}` : `${tag} ${message} ${renderData(data)}`);
+      lines.push(
+        data === undefined ? `${tag} ${message}` : `${tag} ${message} ${renderData(data)}`,
+      );
     },
   };
   const stop = (): void => {
