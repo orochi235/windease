@@ -79,6 +79,20 @@ function publishedOrderMatches(store: Store, parent: NodeId, order: readonly Nod
   return published?.length === order.length && order.every((id, i) => published[i] === id);
 }
 
+function publishedPathMatches(store: Store, id: NodeId): boolean {
+  const truth = store.truth.getNode(id);
+  const published = store.published.getNode(id);
+  const parent = truth?.membership?.parentId;
+  if (!truth || !published || parent !== published.membership?.parentId) return false;
+  if (parent === undefined) return true;
+  const order = store.truth.getNode(parent)?.container?.childOrder;
+  return (
+    order !== undefined &&
+    publishedOrderMatches(store, parent, order) &&
+    publishedPathMatches(store, parent)
+  );
+}
+
 function reorderSlot(
   store: Store,
   order: readonly NodeId[],
@@ -211,17 +225,9 @@ export function resolveMove({
   if (fromParentId === undefined || parentId === undefined) return null;
   // The arrow used published geometry. Defer while live membership or order
   // differs from the arrangement the arrow navigated.
-  if (
-    store.published.getNode(from)?.membership?.parentId !== fromParentId ||
-    store.published.getNode(target)?.membership?.parentId !== parentId
-  )
-    return null;
+  if (!publishedPathMatches(store, from) || !publishedPathMatches(store, target)) return null;
   const order = store.truth.getNode(parentId)?.container?.childOrder;
-  if (!order || !publishedOrderMatches(store, parentId, order)) return null;
-  if (fromParentId !== parentId) {
-    const sourceOrder = store.truth.getNode(fromParentId)?.container?.childOrder;
-    if (!sourceOrder || !publishedOrderMatches(store, fromParentId, sourceOrder)) return null;
-  }
+  if (!order) return null;
   const at = order.indexOf(target);
   if (at < 0 || !allowsMoveBetween(store, fromParentId, parentId)) return null;
 

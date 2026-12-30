@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Defer keyboard moves until ancestor moves and reorders are published.
+
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.
 
 - Apply an inner desktop’s raise setting to minimized windows it draws.
