@@ -9,14 +9,14 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 
 Mike, 2026-12-29 late evening: "how the fuck is useDropIntentTarget 1600 lines?"; "definitely split it"; "exact is preferable but i refuse
 to believe we need 1500 lines of code to do it". **The number it moved:** 2,047 lines, then 1,048 after the first half (fix runs grew it to
-1,134), now 830 over three files: the hook (528), `flowSeams.ts` (seams CSS lays out), `paneGeometry.ts` (boxes a preview displaces).
+1,134), now 835 over three files: the hook (533), `flowSeams.ts` (seams CSS lays out), `paneGeometry.ts` (boxes a preview displaces).
 
 - **Cut without changing an answer:** the remembered pre-preview sample (both hosts always pass a base layout when they preview), the SVG
   container branch, and a second copy of the sampling in `cedes`.
 - **Cut on purpose:** fragments, boxless panes and hidden panes with visible children; see "A flow pane is one box to a drop" in
   `decisions.md`. This reverts fixes for `react.dnd_2` D235, D240, D242 and D246. Dismiss a scour defect that asks for them back.
 - **How it was checked:** real `Container`s and `Zone`s in Chromium with every import of the hook routed to a wrapper that calls the old and
-  the new one, comparing both `registerDropTarget` options at the same points, at rest and mid-preview.
+  the new one, comparing answers and what a custom `dropIntent` is handed at the same points, at rest and mid-preview.
 - A local command that mixes vitest with other test runs is refused. Send each to `onto do` as its own job, and read each exit code: a
   trailing `tail` once hid a Playwright run that had never started.
 

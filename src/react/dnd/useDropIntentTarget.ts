@@ -152,10 +152,15 @@ function isDrawn(pane: Element, container: Element, dragged: boolean): boolean {
 
 /** A pane's box on screen. A `display: contents` one has the box around what it renders, if any. */
 function paneBox(pane: Element): ScreenRect | undefined {
-  const css = pane.ownerDocument.defaultView?.getComputedStyle(pane);
-  return css?.display === 'contents'
-    ? contentBox(pane)
-    : { ...screenBox(pane), z: Number(css?.zIndex) || 0 };
+  const view = pane.ownerDocument.defaultView;
+  if (view?.getComputedStyle(pane).display === 'contents') return contentBox(pane);
+  // The frame around a fitted or zoomed pane holds its depth.
+  const frame = pane.parentElement?.closest('[data-view-frame]');
+  const framed = frame && frame.getAttribute('data-view-frame') === pane.getAttribute('data-node');
+  return {
+    ...screenBox(pane),
+    z: Number(view?.getComputedStyle(framed ? frame : pane).zIndex) || 0,
+  };
 }
 
 function previewDisplaces(el: Element): boolean {
