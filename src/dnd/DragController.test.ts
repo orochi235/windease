@@ -960,6 +960,23 @@ describe('DragController', () => {
       expect(hoverAt(pointer)).toBe(expected);
       // Past the bottom of the pane, and still over the uncut target.
       expect(hoverAt(rest + 60)).toBeNull();
+
+      // A second rendering of the target has its own fixed geometry even
+      // when it bears the same pane marker as the content in the strip.
+      let portal: Element | null = Object.assign(makeFakeElement(0, 500, 100, 50), {
+        parentElement: outerEl,
+        getAttribute: (name: string) => (name === 'data-node' ? 'inner' : null),
+        ownerDocument: {
+          defaultView: {
+            getComputedStyle: (el: Element) =>
+              el === portal ? { position: 'fixed' } : { position: 'static', overflow: 'hidden' },
+          },
+        },
+      });
+      controller.registerDropTarget(inner, () => portal);
+      expect(hoverAt(510)).toBe(inner);
+      portal = null;
+      expect(hoverAt(pointer)).toBe(expected);
     },
   );
 
@@ -1220,6 +1237,35 @@ describe('DragController', () => {
       expect(store.truth.getParent(asNodeId('p'))?.id).toBe(contained || explicit ? 'z1' : 'z2');
     },
   );
+
+  it('hits a modal target outside its explicitly linked scroller', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const scroller = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      clientWidth: 100,
+      clientHeight: 100,
+    });
+    const dialog = Object.assign(makeFakeElement(125, 0, 100, 100), {
+      localName: 'dialog',
+      isConnected: true,
+      matches: (selector: string) => selector === 'dialog:modal',
+      parentElement: scroller,
+    });
+    const target = Object.assign(makeFakeElement(125, 0, 100, 100), {
+      parentElement: dialog,
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: (el: Element) => ({
+            overflow: el === scroller ? 'hidden' : 'visible',
+          }),
+        },
+      },
+    });
+    controller.registerDropTarget(asNodeId('z2'), target, { scrollEl: scroller });
+    expect(controller.tryBegin(asNodeId('p'))).toBe(true);
+    controller.drop({ x: 150, y: 50 });
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
+  });
 
   it.each(['ltr', 'rtl'])(
     'keeps fractional edge scrolling active in a row-reverse scroller (%s)',

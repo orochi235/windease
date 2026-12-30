@@ -1521,6 +1521,34 @@ it('discards a controlled insert once the offered target goes absent', () => {
   expect(store.truth.getParent(pane)?.id).toBe(other);
 });
 
+it('keeps a resize-locked float in the configured split source wrapper', () => {
+  const store = setup();
+  const desktop = desktopStrategy();
+  const wrapper = asNodeId('new-desktop');
+  store.setStrategy(other, 'desktop');
+  store.setHints(pane, { preferredSize: { w: 100, h: 80 } });
+  floatNode(store, desktop as never, pane, other, {
+    at: { x: 50, y: 30 },
+    size: { w: 180, h: 160 },
+  });
+  store.setLock(pane, { resize: true });
+  store.updateContainerConfig(zone, { drop: { wrap: { strategyId: 'desktop' } } });
+  const engine = new DragEngine(store, {
+    getStrategy: (name) => (name === 'desktop' ? (desktop as never) : undefined),
+    makeStackId: () => wrapper,
+  });
+  engine.addDropTarget(zone, {
+    bounds: () => bounds,
+    getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
+  });
+  expect(engine.tryBegin(pane)).toBe(true);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  engine.drop();
+  expect(store.truth.getParent(pane)?.id).toBe(wrapper);
+  expect(store.truth.getNode(pane)?.hints?.preferredSize).toEqual({ w: 180, h: 160 });
+});
+
 it('docks into a split source wrapper after its ID callback enables tearing', () => {
   const store = setup();
   const desktop = desktopStrategy();

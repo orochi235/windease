@@ -1657,6 +1657,32 @@ describe('DragEngine — the torn size of a mounted stack', () => {
     }
   });
 
+  it('keeps the tab’s fallback size when only a floating sibling has a drawn body', () => {
+    const { s, e } = setup({
+      root: 'desktop',
+      stackStrategyId: 'floating-stack',
+      stackConfig: { inner: stacked },
+    });
+    const tab = id('a');
+    const floating = id('floating');
+    s.registerNode(createNode({ id: floating, parentId: STACK, placement: { floating: true } }));
+    s.showNode(floating);
+    s.setHints(tab, { preferredSize: { w: 140, h: 90 } });
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      layoutExtent: () => ({ w: 200, h: 50 }),
+      drawnPlacements: () =>
+        new Map([
+          [tab, { x: 0, y: 0, z: 0, w: 200, h: 0 }],
+          [floating, { x: 0, y: 0, z: 1, w: 320, h: 180 }],
+        ]),
+    });
+    expect(e.tryBegin(tab)).toBe(true);
+    e.drop({ x: 500, y: 200 });
+    expect(s.truth.getParent(tab)?.id).toBe(ROOT);
+    expect(s.truth.getNode(tab)?.hints?.preferredSize).toEqual({ w: 140, h: 90 });
+  });
+
   it('runs the stack strategy only when the host itself would', () => {
     const layout = vi.fn(stackStrategy.layout);
     const { s, e } = setup({ stackConfig: stacked, stackLayout: layout });
@@ -1825,9 +1851,13 @@ it('refuses a saved keyboard dock when restoring size is newly locked', () => {
   expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
 });
 
-it.each([0, 45, 90].flatMap((angle) => [1, 2].map((scale) => ({ angle, scale }))))(
-  'keeps the right edge of an SVG tear viewport ($angle° at scale $scale)',
-  ({ angle, scale }) => {
+it.each(
+  (['outer', 'nested', 'graphics'] as const).flatMap((mode) =>
+    [0, 45, 90].flatMap((angle) => [1, 2].map((scale) => ({ mode, angle, scale }))),
+  ),
+)(
+  'keeps the right edge of an SVG tear viewport ($mode, $angle° at scale $scale)',
+  ({ mode, angle, scale }) => {
     const float: LayoutStrategy = {
       name: 'svg-float',
       layout: () => ({ placements: new Map(), affordances: [] }),
@@ -1844,10 +1874,29 @@ it.each([0, 45, 90].flatMap((angle) => [1, 2].map((scale) => ({ angle, scale }))
     const width = 300 * a + 100 * b;
     const height = 300 * b + 100 * a;
     const left = -100 * b;
-    const target = {
+    const namespaceURI = 'http://www.w3.org/2000/svg';
+    const outer = {
       localName: 'svg',
-      clientWidth: 300 * scale,
-      clientHeight: 100 * scale,
+      namespaceURI,
+      getScreenCTM: () => ({ a: a / scale, b: b / scale, c: -b / scale, d: a / scale, e: 0, f: 0 }),
+    };
+    const target = {
+      localName: mode === 'graphics' ? 'g' : 'svg',
+      namespaceURI,
+      ...(mode === 'nested'
+        ? {
+            ownerSVGElement: outer,
+            parentElement: outer,
+            ownerDocument: {
+              defaultView: {
+                getComputedStyle: () => ({ width: `${300 * scale}px`, height: `${100 * scale}px` }),
+              },
+            },
+          }
+        : {}),
+      clientWidth: mode === 'outer' ? 300 * scale : 0,
+      clientHeight: mode === 'outer' ? 100 * scale : 0,
+      getBBox: () => ({ x: 0, y: 0, width: 300, height: 100 }),
       viewBox: { baseVal: { width: 300, height: 100 } },
       getAttribute: () => null,
       getScreenCTM: () => ({ a, b, c: -b, d: a, e: 0, f: 0 }),
