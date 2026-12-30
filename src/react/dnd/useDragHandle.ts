@@ -135,7 +135,16 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       press.current?.dispose();
       press.current = null;
     },
-    [controller, nodeId, enabled, holds, leavesTouch, threshold, touchHold],
+    [controller, nodeId, enabled, threshold],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: touch policy changes only invalidate a touch press.
+  useLayoutEffect(
+    () => () => {
+      if (!press.current?.touch) return;
+      press.current.dispose();
+      press.current = null;
+    },
+    [holds, leavesTouch, touchHold],
   );
 
   const onPointerDown = useCallback(

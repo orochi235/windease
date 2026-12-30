@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep pending mouse and pen drags when touch-hold settings change.
+
 - Allow mouse dragging from visible text in a boxless drag handle.
 
 - Block pending drag presses covered by a native modal in the grip’s closed slot tree.

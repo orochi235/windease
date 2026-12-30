@@ -527,7 +527,16 @@ export function useReorderSources(
       press.current?.dispose();
       press.current = null;
     },
-    [controller, parentId, mode, touchScroll, threshold, touchHold],
+    [controller, parentId, mode, threshold],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: touch policy changes only invalidate a touch press.
+  useLayoutEffect(
+    () => () => {
+      if (!press.current?.touch) return;
+      press.current.dispose();
+      press.current = null;
+    },
+    [touchScroll, touchHold],
   );
 
   useEffect(() => {

@@ -330,6 +330,7 @@ function swallowNextClick(
 }
 
 export interface TrackedPress {
+  readonly touch: boolean;
   dispose(): void;
   /** Whether this press is still undecided and `other` comes from another pointer. */
   blocks(other: PressStart): boolean;
@@ -375,7 +376,8 @@ export function trackPress(
   const targetWindow =
     start.currentTarget?.ownerDocument?.defaultView ??
     (typeof window === 'undefined' ? undefined : window);
-  if (!targetWindow) return { dispose() {}, blocks: () => false };
+  const touch = start.pointerType === 'touch';
+  if (!targetWindow) return { touch, dispose() {}, blocks: () => false };
   const captureTarget = targetWindow.document.documentElement;
   const grip = start.currentTarget;
   const target = start.target;
@@ -398,6 +400,7 @@ export function trackPress(
   const pending = pendingPresses.get(controller) ?? new Set<TrackedPress>();
   pendingPresses.set(controller, pending);
   const tracked: TrackedPress = {
+    touch,
     dispose() {
       // An active drag still belongs to the controller after its grip unmounts.
       if (!startSession) stop('press owner unmounted');
