@@ -1,6 +1,6 @@
-import { layoutRow } from '../layout-node-adapter.js';
+import { layoutInput, layoutRow } from '../layout-node-adapter.js';
 import type { StrategyRegistry } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { askPolicy } from '../store/transaction.js';
@@ -8,6 +8,7 @@ import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { raiseModeFor } from './arrangement.js';
 import {
+  canNavigateFromStrategy,
   canNavigateTo,
   isNavigationFocusable,
   type NavigationCheck,
@@ -102,6 +103,32 @@ function siblingsOf(store: Store, from: NodeId): readonly NodeId[] {
 }
 
 /** Independent of stacking order: a raise changes z and childOrder, not x/y. */
+/** Project positions without publishing a frame or writing back strategy state. */
+function cyclePlacements(store: Store, parent: Node, check: NavigationCheck) {
+  const inputs = focusLayoutInputs(store, parent, check.strategies);
+  const { strategy, viewport } = inputs;
+  if (!strategy || !viewport || parent.hints?.render === 'flow') return undefined;
+  const view = check.view ?? store.published;
+  const options = strategyOptions(parent.container?.config);
+  const drawn = drawnContainerState(view.getContainerState(parent.id), inputs.noted);
+  const context = {
+    ...inputs,
+    strategy,
+    options,
+    drag: check.drag === undefined ? inputs.drag : (check.drag ?? undefined),
+    stateNote: { state: drawn, storedState: view.getContainerState(parent.id) },
+  };
+  try {
+    const row = layoutRow(view, parent.id, context);
+    const state = strategyStateFor({ state: drawn }, strategy, row.items, options);
+    return strategy.layout(layoutInput(row, context, { container: viewport, state, options }))
+      .placements;
+  } catch (error) {
+    trace('workspace', `${strategy.name}.layout threw while resolving focus order: ${error}`);
+    return undefined;
+  }
+}
+
 export function cycleOrder(
   store: Store,
   geometry: GeometrySource,
@@ -126,8 +153,21 @@ export function cycleOrder(
         })
         .map(({ id }) => id)
     : navigableLeaves(store, geometry, check, undefined, (parent, children) => {
-        if (raiseModeFor(view, parent, check.strategies))
-          children.sort((a, b) => (created.get(a) ?? 0) - (created.get(b) ?? 0));
+        const placements = cyclePlacements(store, parent, check);
+        const byCreation = (a: NodeId, b: NodeId) => (created.get(a) ?? 0) - (created.get(b) ?? 0);
+        if (placements && children.some((id) => placements.has(id))) {
+          children.sort((a, b) => {
+            const first = placements.get(a);
+            const second = placements.get(b);
+            if (first && second)
+              return first.y - second.y || first.x - second.x || byCreation(a, b);
+            if (first) return -1;
+            if (second) return 1;
+            return 0;
+          });
+        } else if (raiseModeFor(view, parent, check.strategies)) {
+          children.sort(byCreation);
+        }
       });
 }
 
@@ -162,7 +202,7 @@ function builtinResolve(
             )
           : undefined;
       const strategy = inputs?.strategy;
-      if (strategy?.navigate && inputs && parentId !== undefined) {
+      if (strategy?.navigate && inputs && parent && parentId !== undefined) {
         try {
           const { items } = layoutRow(store.published, parentId, {
             natural: inputs.natural,
@@ -202,7 +242,7 @@ function builtinResolve(
               .find((node) => node.membership?.parentId === parentId);
             if (
               items.some((item) => item.id === (branch?.id ?? id)) &&
-              canNavigateTo(store, geometry, id, check, 'strategy')
+              canNavigateFromStrategy(store, geometry, id, check, parent, inputs.host)
             )
               return id;
             trace(

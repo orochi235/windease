@@ -10,6 +10,7 @@ import {
 import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
+  type AttachedHost,
   focusChildOrder,
   focusHosts,
   focusLayoutInputs,
@@ -80,6 +81,7 @@ export const DROPPABLE: Accepts = {
 };
 
 export interface ShowingProjection extends VisibilityProjection {
+  host?: AttachedHost | undefined;
   /** The strategy that draws the container, where the caller has already resolved it and no
    *  host does. Each host draws with its own. */
   strategy?: LayoutStrategy<unknown, string, unknown> | undefined;
@@ -452,7 +454,7 @@ const SHOWN_ORDER: readonly Showing[] = [
 ];
 
 function hostLayouts(store: StoreView['store'], parent: Node, projection: ShowingProjection) {
-  const hosts = focusHosts(store, parent.id);
+  const hosts = projection.host ? [projection.host] : focusHosts(store, parent.id);
   const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
     focusLayoutInputs(
       store,
@@ -697,10 +699,12 @@ export interface ShowingQuery {
 export function treeShowing(
   { view, drag, strategies }: Omit<ShowingQuery, 'geometry'>,
   parent: Node,
+  host?: AttachedHost,
 ): (id: NodeId) => Showing {
-  const answers = childrenShowing(view, parent, { navigation: { drag }, strategies });
+  const answers = childrenShowing(view, parent, { navigation: { drag }, strategies, host });
   const { store } = view;
-  if (hasCurrentFocusLayout(store, parent, strategies)) return (id) => answers.get(id) ?? 'unknown';
+  if (host || hasCurrentFocusLayout(store, parent, strategies))
+    return (id) => answers.get(id) ?? 'unknown';
   const row = focusLayoutInputs(store, parent, strategies).strategy?.arranges === 'row';
   return (id) => {
     const showing = answers.get(id) ?? 'unknown';

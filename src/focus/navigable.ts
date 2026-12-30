@@ -5,6 +5,7 @@ import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, type Showing, treeShowing, withGeometry } from '../showing.js';
 import type { Store } from '../store/index.js';
 import type { StoreView } from '../store/view.js';
+import type { AttachedHost } from './strategy-visibility.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
@@ -15,6 +16,7 @@ export interface NavigationCheck {
   /** The tree the panes are judged in. Navigation asks about the published one. */
   view?: StoreView;
   trees: Map<NodeId, (id: NodeId) => Showing>;
+  sourceTree?: { parent: NodeId; showing: (id: NodeId) => Showing };
 }
 
 export function navigationCheck(
@@ -60,8 +62,9 @@ function navigationShowing(
   view: StoreView,
   parent: Node,
   id: NodeId,
-  { drag, strategies, trees }: NavigationCheck,
+  { drag, strategies, trees, sourceTree }: NavigationCheck,
 ): Showing {
+  if (sourceTree?.parent === parent.id) return sourceTree.showing(id);
   let showing = trees.get(parent.id);
   if (!showing) {
     showing = treeShowing({ view, drag, strategies }, parent);
@@ -125,6 +128,33 @@ export function canNavigateTo(
   target: 'measured' | 'strategy' = 'measured',
 ): boolean {
   return isNavigationFocusable(store, id) && hasReachableRect(store, geometry, id, check, target);
+}
+
+/** An override is judged against the view that supplied its layout. */
+export function canNavigateFromStrategy(
+  store: Store,
+  geometry: GeometrySource,
+  id: NodeId,
+  check: NavigationCheck,
+  parent: Node,
+  host: AttachedHost | undefined,
+): boolean {
+  if (!host) return canNavigateTo(store, geometry, id, check, 'strategy');
+  const showing = treeShowing(
+    { view: store.published, drag: check.drag, strategies: check.strategies },
+    parent,
+    host,
+  );
+  return canNavigateTo(
+    store,
+    geometry,
+    id,
+    {
+      ...check,
+      sourceTree: { parent: parent.id, showing },
+    },
+    'strategy',
+  );
 }
 
 /**

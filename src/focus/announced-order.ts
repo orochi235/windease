@@ -41,6 +41,8 @@ const truthQuery = (store: Store, geometry: GeometrySource) => ({
   drag: geometry.activeDrag?.(),
 });
 
+const inScope = (geometry: GeometrySource, id: NodeId) => geometry.isInFocusScope?.(id) !== false;
+
 /** The panes a user can reach in a container something just moved into. */
 export function reachableArrivals(
   store: Store,
@@ -51,7 +53,8 @@ export function reachableArrivals(
   const query = truthQuery(store, geometry);
   const answers = childrenShowing(store.truth, parent, { navigation: { drag: query.drag } });
   return (parent.container?.childOrder ?? []).filter(
-    (id) => ENTERABLE[withGeometry(query, id, answers.get(id) ?? 'hidden')],
+    (id) =>
+      inScope(geometry, id) && ENTERABLE[withGeometry(query, id, answers.get(id) ?? 'hidden')],
   );
 }
 
@@ -85,7 +88,7 @@ function projectPeers(
   const before =
     previous && childrenShowing(store.truth, previousParent, { ...previous, navigation });
   const shows = (answers: typeof now | undefined, id: NodeId) =>
-    ENTERABLE[answers?.get(id) ?? 'hidden'];
+    inScope(geometry, id) && ENTERABLE[answers?.get(id) ?? 'hidden'];
   const measured = (answers: typeof now, id: NodeId) =>
     ENTERABLE[withGeometry(query, id, answers.get(id) ?? 'hidden')];
   const isCurrent = (id: NodeId) => geometry.isCurrent?.(id, store.truth);

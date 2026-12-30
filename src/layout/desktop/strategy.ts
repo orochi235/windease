@@ -42,10 +42,13 @@ export function hasDesktopLayout(strategy: object): boolean {
   return DESKTOP_LAYOUT in strategy;
 }
 
-/** The windows a desktop's icon layer turns away, shaded, in the layout `layOut` runs around it. */
-export function desktopShades(strategy: object, layOut: () => unknown): ReadonlySet<string> {
-  const mark = (strategy as { [DESKTOP_LAYOUT]?: object })[DESKTOP_LAYOUT];
-  return mark ? shadesDrawn(mark, layOut) : new Set();
+/** Collect the windows shaded at each requested desktop in one layout run. */
+export function desktopShades(strategies: readonly object[], layOut: () => unknown) {
+  const marks = strategies.map(
+    (strategy) => (strategy as { [DESKTOP_LAYOUT]: object })[DESKTOP_LAYOUT],
+  );
+  const shades = shadesDrawn(marks, layOut);
+  return new Map(strategies.map((strategy, index) => [strategy, shades.get(marks[index]!)!]));
 }
 
 /**

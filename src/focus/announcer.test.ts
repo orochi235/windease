@@ -1985,3 +1985,97 @@ it('compares a reorder with the outgoing installation even after reusing its str
   });
   expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
 });
+
+it('counts only in-scope peers in move and reorder announcements', async () => {
+  const store = row('source', ['editor']);
+  row('target', ['outside', 'logs'], store);
+  store.setMeta(id('target'), { title: 'Target' });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isInFocusScope: (node) => node !== id('outside'),
+  });
+  store.moveNode(id('editor'), id('target'));
+  await Promise.resolve();
+  store.reorderInParent(id('editor'), 0);
+  expect(adapter.spoken).toEqual([
+    'Editor moved to Target, position 2 of 2',
+    'Editor moved to position 1 of 2',
+  ]);
+});
+
+it.each(['reorder', 'return'] as const)(
+  'counts a newly shown peer before drawing: %s',
+  async (operation) => {
+    const store = row('source', ['editor', 'notes']);
+    row('target', [], store);
+    store.hideNode(id('notes'));
+    store.updateContainerConfig(id('source'), { fill: true });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('source'), { title: 'Source' });
+    const host = new ContainerHost(store, id('source'), new Map([['strip', stripStrategy]]));
+    host.setViewport({ w: 400, h: 100 });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node === id('notes') ? null : BOX),
+      isPlaced: (node) => node !== id('notes'),
+    });
+    store.showNode(id('notes'));
+    if (operation === 'reorder') store.reorderInParent(id('editor'), 1);
+    else
+      store.transact(() => {
+        store.moveNode(id('editor'), id('target'));
+        store.moveNode(id('editor'), id('source'), 1);
+      });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([
+      operation === 'reorder'
+        ? 'Editor moved to position 2 of 2'
+        : 'Editor moved to Source, position 2 of 2',
+    ]);
+    host.destroy();
+  },
+);
+
+it.each(['moveNode', 'moveNodes'] as const)(
+  'compares %s returns with the departure placement',
+  async (operation) => {
+    for (const transactional of [false, true]) {
+      for (const when of ['before', 'during', 'after']) {
+        const store = row('source', ['editor', 'logs']);
+        row('target', [], store);
+        store.setMeta(id('source'), { title: 'Source' });
+        store.setMeta(id('editor'), { title: 'Editor' });
+        const host = new ContainerHost(store, id('source'), new Map([['strip', stripStrategy]]));
+        host.setViewport({ w: 400, h: 100 });
+        store.patchPlacement(id('editor'), { size: { w: 100 } });
+        store.patchPlacement(id('logs'), { size: { w: 100 } });
+        store.focusNode(id('editor'));
+        const adapter = spyAdapter();
+        bindAnnouncer(store, adapter);
+        const resize = () => store.patchPlacement(id('logs'), { size: { w: 0 } });
+        const move = (parent: string) =>
+          operation === 'moveNode'
+            ? store.moveNode(id('editor'), id(parent), 0)
+            : store.moveNodes([id('editor')], id(parent), 0);
+        const roundTrip = () => {
+          move('target');
+          if (when === 'during') resize();
+          move('source');
+        };
+        if (when === 'before') resize();
+        if (transactional) store.transact(roundTrip);
+        else roundTrip();
+        if (when === 'after') resize();
+        await Promise.resolve();
+        expect(adapter.spoken, `${when}, transaction: ${transactional}`).toEqual(
+          when === 'before' ? [] : ['Editor moved to Source, position 1 of 1'],
+        );
+        host.destroy();
+      }
+    }
+  },
+);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { floatingStrategy } from '../layout/floating.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -506,5 +507,36 @@ it.each(['cyclePrev', 'cycleNext'] as const)(
       if (to) store.focusNode(to);
     }
     expect(seen).toEqual(intent === 'cyclePrev' ? ['b', 'a', 'c'] : ['a', 'b', 'c']);
+  },
+);
+
+it.each(['floating', 'strip'])(
+  'cycles through the current %s layout after a manual raise',
+  (kind) => {
+    const { store } = grid();
+    const parent = id('z');
+    const strategy = kind === 'floating' ? floatingStrategy(stripStrategy) : stripStrategy;
+    store.setStrategy(parent, kind);
+    store.updateContainerConfig(parent, { fill: true });
+    for (const [index, child] of ['a', 'b', 'c'].entries()) {
+      store.patchPlacement(id(child), {
+        size: { w: 80, h: 80 },
+        ...(kind === 'floating' ? { floating: true, at: { x: index * 100, y: 0 } } : {}),
+      });
+    }
+    const drawn = runStrategyForContainer(
+      store,
+      parent,
+      { w: 500, h: 200 },
+      strategy as LayoutStrategy,
+      undefined,
+    );
+    const geometry = { rectOf: (child: NodeId) => drawn.placements.get(child) ?? null };
+    expect(cycleOrder(store, geometry)).toEqual(['a', 'b', 'c']);
+    store.raise(id('b'));
+    expect(store.published.getNode(parent)?.container?.childOrder).toEqual(['a', 'c', 'b']);
+    expect(cycleOrder(store, { ...geometry, isCurrent: () => false })).toEqual(
+      kind === 'floating' ? ['a', 'b', 'c'] : ['a', 'c', 'b'],
+    );
   },
 );

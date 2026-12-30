@@ -67,6 +67,20 @@ section below.
 
 - Refuse workspace seam actions drawn against a root whose replacement has yet to publish.
 
+- Raise shaded windows in the nested desktop that draws them.
+
+- Open the flowed page containing a programmatically selected tab.
+
+- Keep keyboard cycling spatial after a raise while the host redraws.
+
+- Validate arrow navigation overrides in the view that supplied the strategy.
+
+- Compare round-trip moves with the peer placements and layout at departure.
+
+- Count newly shown panes in reorder positions before the next draw.
+
+- Exclude panes outside the host’s focus scope from move and reorder positions.
+
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
 
 - Allow pushing a fixed-size pane past its floor to hide it when its neighbor has room.
