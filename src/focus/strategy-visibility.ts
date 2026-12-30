@@ -214,6 +214,10 @@ function defaultHost(store: Store, parentId: NodeId): AttachedHost | undefined {
   return store.truth.getNode(parentId)?.hints?.render === 'flow' ? latest : measured;
 }
 
+export function hasMultipleFocusHosts(store: Store, parentId: NodeId): boolean {
+  return (attached.get(store)?.get(parentId)?.hosts.size ?? 0) > 1;
+}
+
 /** Every host drawing this container, oldest first. Two views can show one container. */
 export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHost[] {
   const hosts = [...(attached.get(store)?.get(parentId)?.hosts ?? [])];
@@ -276,11 +280,19 @@ export function layoutAdmissions(
         current.length === drawing.length && current.every((host, index) => host === drawing[index])
       );
     });
-  return drawing.map(({ includeChild }) => (child) => {
+  return drawing.map(({ includeChild }) => layoutAdmission(store, includeChild, recording));
+}
+
+export function layoutAdmission(
+  store: Store,
+  includeChild: AttachedHost['includeChild'],
+  recording = capturingTrialInputs(store),
+): (child: Node) => boolean {
+  return (child) => {
     const includes = includeChild?.(child) !== false;
     if (recording) recordTrialInput(store, () => (includeChild?.(child) !== false) === includes);
     return includes;
-  });
+  };
 }
 
 function passesFilters(store: Store, parent: Node, child: Node): boolean {

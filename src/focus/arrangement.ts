@@ -30,6 +30,8 @@ import {
   drawnContainerState,
   focusHosts,
   focusLayoutInputs,
+  hasMultipleFocusHosts,
+  layoutAdmission,
   layoutAdmissions,
   strategyNamed,
 } from './strategy-visibility.js';
@@ -307,9 +309,12 @@ function buildArrangement(
   const items = (candidates: LayoutItem[]) =>
     filters.reduce((result, filter) => filter(result), candidates);
   const matchesKind = previewStrategy === undefined || arrangementKind(drawnStrategy) === arranges;
+  const oneView =
+    host !== undefined ||
+    (previewStrategy === undefined && hasMultipleFocusHosts(view.store, node.id));
   const admissions = () =>
-    host !== undefined
-      ? [(child: Node) => includeChild?.(child) !== false]
+    oneView
+      ? [layoutAdmission(view.store, includeChild)]
       : layoutAdmissions(
           view.store,
           node,
@@ -369,6 +374,7 @@ function buildArrangement(
     tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0;
   return {
     arranges,
+    host: layout?.host,
     options,
     outer,
     items,
@@ -519,55 +525,39 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
   const [view, node, config, preview, host, trackSource] = args;
   const base = buildArrangement(...args);
   if (!base) return undefined;
-  if (host !== undefined || preview !== undefined) {
+  const preferred = { host: host === null ? null : base.host, arrangement: base };
+  if (host !== undefined || preview !== undefined || !hasMultipleFocusHosts(view.store, node.id)) {
     return {
       ...base,
-      selectTab: (child: Node) =>
-        base.includesTab(child) ? { host, arrangement: base } : undefined,
+      selectTab: (child: Node) => (base.includesTab(child) ? preferred : undefined),
     };
   }
-  const views = function* () {
-    const drawing = focusHosts(view.store, node.id).filter(
-      (candidate) => node.container && candidate.registry.has(node.container.strategyId),
-    );
-    if (drawing.length === 0) {
-      yield { host: undefined, arrangement: base };
-      return;
-    }
-    const preferred = focusLayoutInputs(
-      view.store,
-      node,
-      undefined,
-      undefined,
-      undefined,
-      trackSource,
-    ).host;
-    if (preferred && drawing.includes(preferred)) {
+
+  let views: (typeof preferred)[] | undefined;
+  const drawingViews = () => {
+    if (views) return views;
+    views = [preferred];
+    for (const candidate of focusHosts(view.store, node.id)) {
+      if (
+        candidate === base.host ||
+        !node.container ||
+        !candidate.registry.has(node.container.strategyId)
+      )
+        continue;
       const arrangement = buildArrangement(
         view,
         node,
-        args.length >= 3 ? config : node.container?.config,
-        undefined,
-        preferred,
-        trackSource,
-      );
-      if (arrangement) yield { host: preferred, arrangement };
-    }
-    for (const candidate of drawing) {
-      if (candidate === preferred) continue;
-      const arrangement = buildArrangement(
-        view,
-        node,
-        args.length >= 3 ? config : node.container?.config,
+        args.length >= 3 ? config : node.container.config,
         undefined,
         candidate,
         trackSource,
       );
-      if (arrangement?.arranges === base.arranges) yield { host: candidate, arrangement };
+      if (arrangement?.arranges === base.arranges) views.push({ host: candidate, arrangement });
     }
+    return views;
   };
   const selectTab = (child: Node) => {
-    for (const candidate of views()) {
+    for (const candidate of drawingViews()) {
       if (candidate.arrangement.includesTab(child)) return candidate;
     }
     return undefined;
@@ -577,16 +567,16 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
     selectTab,
     includesTab: (child: Node) => selectTab(child) !== undefined,
     includes(child: Node) {
-      for (const { arrangement } of views()) if (arrangement.includes(child)) return true;
+      for (const { arrangement } of drawingViews()) if (arrangement.includes(child)) return true;
       return false;
     },
     tiles(child: Node) {
-      for (const { arrangement } of views()) if (arrangement.tiles(child)) return true;
+      for (const { arrangement } of drawingViews()) if (arrangement.tiles(child)) return true;
       return false;
     },
     members(children: readonly Node[]) {
       const members = new Set<string>();
-      for (const { arrangement } of views()) {
+      for (const { arrangement } of drawingViews()) {
         for (const id of arrangement.members(children)) members.add(id);
       }
       return members;
