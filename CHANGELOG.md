@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the stack view nearest the pressed tab strip and preserve its drawn tear size when registrations are layered.
+
 - Refresh resting drag previews when a tracked landing input changes the outcome.
 
 - Keep the original drop target’s acceptance rules through landing hooks, layer changes and destination replacement.
