@@ -1,11 +1,11 @@
 # react.gesture-binding: saturation
 
-Repeated blind reviews of the area `react.gesture-binding` (16 files, 1280 lines) at the frozen commit
+Repeated blind reviews of the area `react.gesture-binding` (17 files, 1280 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D327 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr ledger report react.gesture-binding` rewrites this file from the ledger.
+Stopped: D350 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr ledger report react.gesture-binding` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -77,20 +77,25 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  60 | codex  |        5 |   3 |      281 | 173 |  54 |      553.5 |  272.5 |    35.6% | $0.53 |    $0.13 |     2.0 |
 |  61 | codex  |        4 |   0 |      281 | 171 |  56 |      537.8 |  256.8 |    34.9% | $0.52 |    $0.13 |     1.9 |
 |  62 | codex  |        5 |   5 |      286 | 176 |  56 |      558.1 |  272.1 |    35.6% | $0.74 |    $0.13 |     3.7 |
-|  63 | codex  |        7 |   7 |      293 | 183 |  56 |      587.3 |  294.3 |    36.5% | $0.85 |    $0.13 |     4.1 |
-|  64 | codex  |        7 |   4 |      297 | 184 |  59 |      579.4 |  282.4 |    36.2% | $0.78 |    $0.13 |     3.4 |
-|  65 | codex  |        6 |   5 |      302 | 188 |  60 |      592.0 |  290.0 |    36.6% | $0.81 |    $0.13 |     4.4 |
-|  66 | codex  |        7 |   4 |      306 | 190 |  61 |      597.4 |  291.4 |    36.5% | $0.72 |    $0.13 |     3.0 |
-|  67 | codex  |        5 |   2 |      308 | 190 |  63 |      590.2 |  282.2 |    36.1% | $0.94 |    $0.14 |     4.5 |
-|  68 | codex  |        5 |   2 |      310 | 190 |  64 |      587.9 |  277.9 |    35.8% | $0.65 |    $0.14 |     2.9 |
-|  69 | codex  |       10 |   6 |      316 | 192 |  68 |      583.1 |  267.1 |    35.5% | $0.92 |    $0.14 |     4.7 |
-|  70 | codex  |       12 |   6 |      322 | 195 |  70 |      589.7 |  267.7 |    35.2% | $0.84 |    $0.14 |     4.3 |
-|  71 | codex  |        6 |   6 |      328 | 201 |  70 |      612.5 |  284.5 |    35.9% | $0.78 |    $0.14 |     3.1 |
-|  72 | codex  |        5 |   4 |      332 | 204 |  71 |      621.0 |  289.0 |    36.1% | $0.98 |    $0.14 |     4.9 |
-|  73 | codex  |        4 |   2 |      334 | 205 |  71 |      625.9 |  291.9 |    36.1% | $0.70 |    $0.14 |     3.1 |
-|  74 | codex  |        8 |   5 |      339 | 208 |  72 |      635.4 |  296.4 |    36.1% | $0.74 |    $0.14 |     3.6 |
-|  75 | codex  |        6 |   2 |      341 | 208 |  73 |      633.4 |  292.4 |    35.7% | $0.76 |    $0.14 |     3.2 |
-|  76 | codex  |       10 |   5 |      346 | 212 |  73 |      649.8 |  303.8 |    35.8% | $0.94 |    $0.14 |     4.5 |
+|  63 | codex  |        7 |   7 |      292 | 182 |  56 |      583.1 |  291.1 |    36.4% | $0.85 |    $0.13 |     4.1 |
+|  64 | codex  |        7 |   4 |      296 | 183 |  59 |      575.4 |  279.4 |    36.1% | $0.78 |    $0.13 |     3.4 |
+|  65 | codex  |        6 |   5 |      301 | 187 |  60 |      587.9 |  286.9 |    36.4% | $0.81 |    $0.13 |     4.4 |
+|  66 | codex  |        7 |   4 |      305 | 189 |  61 |      593.4 |  288.4 |    36.3% | $0.72 |    $0.13 |     3.0 |
+|  67 | codex  |        5 |   2 |      307 | 190 |  62 |      593.8 |  286.8 |    36.3% | $0.94 |    $0.14 |     4.5 |
+|  68 | codex  |        5 |   2 |      309 | 190 |  63 |      591.3 |  282.3 |    35.9% | $0.65 |    $0.14 |     2.9 |
+|  69 | codex  |       10 |   6 |      315 | 192 |  67 |      586.1 |  271.1 |    35.6% | $0.92 |    $0.14 |     4.7 |
+|  70 | codex  |       12 |   6 |      321 | 195 |  70 |      588.7 |  267.7 |    35.4% | $0.84 |    $0.14 |     4.3 |
+|  71 | codex  |        6 |   6 |      327 | 201 |  70 |      611.5 |  284.5 |    36.1% | $0.78 |    $0.14 |     3.1 |
+|  72 | codex  |        5 |   4 |      331 | 204 |  71 |      620.0 |  289.0 |    36.3% | $0.98 |    $0.14 |     4.9 |
+|  73 | codex  |        4 |   2 |      333 | 205 |  71 |      624.9 |  291.9 |    36.3% | $0.70 |    $0.14 |     3.1 |
+|  74 | codex  |        8 |   5 |      338 | 208 |  72 |      634.4 |  296.4 |    36.3% | $0.74 |    $0.14 |     3.6 |
+|  75 | codex  |        6 |   2 |      340 | 208 |  73 |      632.4 |  292.4 |    35.9% | $0.76 |    $0.14 |     3.2 |
+|  76 | codex  |       10 |   5 |      345 | 212 |  73 |      648.8 |  303.8 |    36.0% | $0.94 |    $0.14 |     4.5 |
+|  77 | codex  |        7 |   6 |      351 | 218 |  73 |      672.3 |  321.3 |    36.6% | $0.71 |    $0.14 |     3.2 |
+|  78 | codex  |        4 |   3 |      354 | 220 |  74 |      676.8 |  322.8 |    36.7% | $0.71 |    $0.14 |     3.2 |
+|  79 | codex  |        7 |   4 |      358 | 223 |  74 |      689.8 |  331.8 |    36.9% | $0.72 |    $0.14 |     3.5 |
+|  80 | codex  |        5 |   2 |      360 | 224 |  74 |      694.8 |  334.8 |    36.7% | $0.76 |    $0.14 |     3.4 |
+|  81 | codex  |        4 |   1 |      361 | 224 |  75 |      691.4 |  330.4 |    36.5% | $0.81 |    $0.15 |     3.8 |
 
 ## Estimates
 
@@ -99,8 +104,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       24 |       64.1 |   40.1 |    40.7% |       – |
-| all sources | Chao2     |        76 |      346 |       76.0 |  303.8 |    35.8% |       – |
+| codex       | Chao2     |         5 |       16 |       44.8 |   28.8 |    44.3% |       – |
+| all sources | Chao2     |        81 |      361 |       81.0 |  330.4 |    36.5% |       – |
 
 ## Defects
 
@@ -399,7 +404,7 @@ Each source's column counts the occasions that found the defect.
 | D289 | A desktop button can act on a replacement pane while the old pane is still displayed                                                           | src/react/affordances.tsx:674 (ClickAffordance)                              |    63 |     2 | medium   |
 | D290 | An animated inset clip leaves the workspace seam active in the clipped region                                                                  | src/react/Workspace.tsx:377 (Workspace)                                      |    63 |     2 | medium   |
 | D291 | A zoomed workspace can reuse the previous store's intrinsic dimensions                                                                         | src/react/Workspace.tsx:300 (Workspace)                                      |    63 |     1 | low      |
-| D292 | A stable ref can move to another live element while its layout binding stays on the old one                                                    | src/react/container-layout/binding.ts:49 (useElementBinding)                 |    63 |     3 | low      |
+| D292 | A stable ref can move to another live element while its layout binding stays on the old one                                                    | src/react/container-layout/binding.ts:49 (useElementBinding)                 |    63 |     4 | medium   |
 | D293 | Keyboard navigation looks up the wrong layout when two views share a scroller                                                                  | src/react/container-layout/layout.ts:220 (useDropContainerLayout)            |    63 |     5 | medium   |
 | D294 | A change on one overflow axis can also shift the other scroll axis                                                                             | src/react/container-layout/overflow.ts:251 (compensatedScroll)               |    63 |     1 | low      |
 | D295 | A null scrollRef can make the container measure its own overflow as viewport space                                                             | src/react/container/store.tsx:254 (StoreContainer)                           |    64 |     2 | medium   |
@@ -455,3 +460,19 @@ Each source's column counts the occasions that found the defect.
 | D345 | Page scrolling leaves a workspace seam behind when one root sticks to the viewport                                                             | src/react/Workspace.tsx:447 (Workspace)                                      |    76 |     1 | medium   |
 | D346 | Placed overlay panes lose the geometry used for arrow-key navigation                                                                           | src/react/container/store.tsx:192 (StoreContainer)                           |    76 |     1 | medium   |
 | D347 | A workspace seam keeps stale bounds when a child is remeasured inside a fixed-size root                                                        | src/react/Workspace.tsx:298 (Workspace)                                      |    76 |     1 | medium   |
+| D348 | A workspace reveal can show a pane using a seam drawn against a replaced neighbor                                                              | src/react/Workspace.tsx:342 (Workspace)                                      |    77 |     1 | medium   |
+| D349 | A click affordance clears an unrelated pointer's pending press                                                                                 | src/react/affordances.tsx:779 (ClickAffordance)                              |    77 |     1 | low      |
+| D350 | Fitted containers resolve logical insets after they have left the scope needed to resolve them                                                 | src/react/container-layout/scoped-styles.ts:45 (useScopedStyles)             |    77 |     5 | medium   |
+| D351 | A stale pane click can raise a different registration with the same ID                                                                         | src/react/affordance-hit.ts:137 (clickRaiseHandler)                          |    77 |     1 | medium   |
+| D352 | A store container can measure an old pane as its replacement                                                                                   | src/react/container/store.tsx:543 (StoreContainer)                           |    77 |     1 | medium   |
+| D353 | A CSS comment in a margin shorthand changes fitted edge sizes                                                                                  | src/react/container-layout/logical.ts:56 (physicalEdges)                     |    77 |     1 | low      |
+| D354 | Applying a view erases a container's stylesheet transform                                                                                      | src/react/container-layout/styles.ts:53 (viewedStyle)                        |    78 |     4 | medium   |
+| D355 | Overflow compensation misses manual scrolling on the page                                                                                      | src/react/container-layout/overflow.ts:362 (useOverflowOrigin)               |    78 |     2 | medium   |
+| D356 | Resizing one workspace axis can overwrite the other axis's size                                                                                | src/react/Workspace.tsx:751 (WorkspaceRoot)                                  |    78 |     1 | low      |
+| D357 | A fitted frame's variable-backed margin does not update when hover changes the variable                                                        | src/react/container-layout/scoped-styles.ts:86 (useScopedStyles)             |    79 |     1 | low      |
+| D358 | A pane whose own click handler hides it is then raised by the wrapper's click-to-raise                                                         | src/react/affordance-hit.ts:137 (clickRaiseHandler)                          |    79 |     1 | low      |
+| D359 | A fitted frame's ch-unit margins resolve against the surrounding font instead of the container's own                                           | src/react/container-layout/scoped-styles.ts:50 (useScopedStyles)             |    79 |     1 | low      |
+| D360 | Zoom accepts a workspace that has no box to size the zoomed root into                                                                          | src/react/Workspace.tsx:224 (isLaidOut)                                      |    79 |     2 | medium   |
+| D361 | Resolving logical edges overwrites earlier declarations with empty values                                                                      | src/react/container-layout/logical.ts:69 (physicalEdges)                     |    80 |     1 | low      |
+| D362 | An animated overflow margin moves the origin before compensation kicks in                                                                      | src/react/container-layout/overflow.ts:143 (useOverflowExtent)               |    80 |     1 | medium   |
+| D363 | An authored margin equal to the overflow margin scrolls the container                                                                          | src/react/container-layout/overflow.ts:143 (useOverflowExtent)               |    81 |     1 | medium   |
