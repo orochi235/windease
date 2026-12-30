@@ -2241,6 +2241,13 @@ pane hears about that too. Without React, the same thing is
 `host.registerPlacementControl(id, commit)`, and `host.writePlacement` is the
 write that respects it.
 
+An exact proposal or a placement written synchronously inside the commit
+callback counts as the owner's answer for drag cancellation. If an owner
+clamps or otherwise changes the proposal and writes it later, call
+`change.acknowledge?.(placement)` with the placement it commits. Each
+proposal has its own acknowledgement, including in React's
+`onPlacementChange`.
+
 Gutters are operable from the keyboard. Each renders as `role="separator"`
 carrying `aria-orientation` and `aria-valuenow` / `aria-valuemin` /
 `aria-valuemax`, named after the panes it moves. Arrow keys along its

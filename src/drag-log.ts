@@ -13,10 +13,10 @@ import { trace } from './trace.js';
 /** A placement one owner was asked for, and what it put in the store in answer. */
 interface Handoff {
   readonly patch: Readonly<Record<string, unknown>>;
-  /** The first change its owner made to a value it was handed, which can be a clamped one. */
   answer?: Readonly<Record<string, unknown>>;
-  owner?: DragLog | undefined;
-  control?: object | undefined;
+  /** Equivalent repeated proposals share one slot per written key. */
+  repeated?: Map<string, { answer?: { value: unknown } }>;
+  acknowledge?: (placement: Readonly<Record<string, unknown>>) => void;
 }
 
 /** A proposal's range in the write history, including repeated unanswered offers. */
@@ -77,8 +77,15 @@ export function createDragLog(): DragLog {
   };
 }
 
+interface HandoffScope {
+  lifecycle: Node['lifecycle'];
+  control: object | undefined;
+  owner: DragLog;
+  live: { active: boolean };
+}
+
 type Awaiting = {
-  panes: Map<NodeId, Handoff & { lifecycle: Node['lifecycle'] }>;
+  panes: Map<NodeId, HandoffScope>;
   settle(id: NodeId): void;
 };
 /** Each store's panes whose owner has not answered its last handoff. */
@@ -88,22 +95,15 @@ const awaiting = new WeakMap<Store, Awaiting>();
 function watchAnswers(store: Store): Awaiting {
   const panes: Awaiting['panes'] = new Map();
   const settle = (id: NodeId) => {
-    if (!panes.delete(id) || panes.size > 0) return;
+    const scope = panes.get(id);
+    if (!scope) return;
+    scope.live.active = false;
+    panes.delete(id);
+    if (panes.size > 0) return;
     awaiting.delete(store);
-    for (const off of offs) off();
+    off();
   };
-  const offs = [
-    store.events.on('node.placementChanged', ({ id, changes }) => {
-      const handoff = panes.get(id);
-      if (!handoff) return;
-      const answer = Object.entries(changes).filter(([key]) => Object.hasOwn(handoff.patch, key));
-      if (answer.length === 0) return;
-      if (store.truth.getNode(id)?.lifecycle === handoff.lifecycle)
-        handoff.answer = Object.fromEntries(answer.map(([key, { to }]) => [key, to]));
-      settle(id);
-    }),
-    store.events.on('node.unregistered', ({ id }) => settle(id)),
-  ];
+  const off = store.events.on('node.unregistered', ({ id }) => settle(id));
   const watching = { panes, settle };
   awaiting.set(store, watching);
   return watching;
@@ -133,9 +133,35 @@ export function handOff(
   control?: object,
 ): Handoff {
   const { panes } = awaiting.get(store) ?? watchAnswers(store);
-  const handoff = { patch, lifecycle, owner, control };
-  panes.set(id, handoff);
+  let scope = panes.get(id);
+  if (!scope || scope.lifecycle !== lifecycle || scope.control !== control) {
+    if (scope) scope.live.active = false;
+    scope = { lifecycle, control, owner, live: { active: true } };
+    panes.set(id, scope);
+  }
+  scope.owner = owner;
+  return proposalHandoff(patch, scope.live);
+}
+
+function proposalHandoff(patch: Handoff['patch'], scope: HandoffScope['live']): Handoff {
+  const handoff: Handoff = {
+    patch,
+    acknowledge(placement) {
+      if (!scope.active || handoff.answer) return;
+      handoff.answer = Object.fromEntries(Object.keys(patch).map((key) => [key, placement[key]]));
+      for (const [key, slot] of handoff.repeated ?? []) slot.answer = { value: placement[key] };
+    },
+  };
   return handoff;
+}
+
+function answerFor(handoff: Handoff, key: string): { value: unknown } | undefined {
+  return (
+    handoff.repeated?.get(key)?.answer ??
+    (handoff.answer && Object.hasOwn(handoff.answer, key)
+      ? { value: handoff.answer[key] }
+      : undefined)
+  );
 }
 
 /**
@@ -162,13 +188,11 @@ function rebase(base: unknown, ours: unknown, theirs: unknown): unknown {
 
 /** Which of the values handed to an owner `current` is, or -1. */
 function handedAt(handoffs: readonly Offer[], key: string, current: unknown): number {
-  return handoffs.findIndex(
-    ({ handoff: { patch, answer } }) =>
-      samePlacementValue(patch[key], current) ||
-      (answer !== undefined &&
-        Object.hasOwn(answer, key) &&
-        samePlacementValue(answer[key], current)),
-  );
+  return handoffs.findIndex(({ handoff }) => {
+    if (samePlacementValue(handoff.patch[key], current)) return true;
+    const answer = answerFor(handoff, key);
+    return answer !== undefined && samePlacementValue(answer.value, current);
+  });
 }
 
 /** Capture which writes can still explain the drawn position of a pane after a key. */
@@ -208,8 +232,8 @@ function putBack(written: Written, key: string, current: unknown): unknown {
   const { from, to, handoffs } = written;
   if (!handoffs) return rebase(to, from, current);
   if (samePlacementValue(current, from) || handedAt(handoffs, key, current) >= 0) return from;
-  const answer = written.latest?.handoff.answer;
-  return rebase(answer && Object.hasOwn(answer, key) ? answer[key] : to, from, current);
+  const answer = written.latest && answerFor(written.latest.handoff, key);
+  return rebase(answer ? answer.value : to, from, current);
 }
 
 /** Add a write to those before it. One that started from an app's value is put back to that. */
@@ -243,7 +267,7 @@ function chain(seen: Written | undefined, key: string, next: Written): Written {
         ? -1
         : handoffs.findIndex(
             (offer) =>
-              !offer.handoff.answer &&
+              !answerFor(offer.handoff, key) &&
               samePlacementValue(offer.handoff.patch[key], handoff.patch[key]),
           );
       const offered = {
@@ -252,7 +276,14 @@ function chain(seen: Written | undefined, key: string, next: Written): Written {
         last: last + offset,
       };
       if (duplicate < 0) handoffs.push(offered);
-      else handoffs[duplicate] = offered;
+      else {
+        const previous = handoffs[duplicate]!.handoff;
+        previous.repeated ??= new Map();
+        const slot = previous.repeated.get(key) ?? {};
+        previous.repeated.set(key, slot);
+        (handoff.repeated ??= new Map()).set(key, slot);
+        handoffs[duplicate] = offered;
+      }
       if (!latest || latest.last < offered.last) latest = offered;
     }
   }

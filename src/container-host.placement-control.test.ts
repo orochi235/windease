@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
-import { ContainerHost } from './container-host/index.js';
+import { ContainerHost, type PlacementChange } from './container-host/index.js';
 import { createDragLog, dragResized, logPlacement, undoDrag } from './drag-log.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -79,6 +79,41 @@ describe('controlled placement', () => {
     expect(written.size).toBe(0);
     h.destroy();
   });
+
+  it.each([false, true])(
+    'restores acknowledged answers and preserves independent edits (%s)',
+    (acknowledged) => {
+      const store = build();
+      const h = host(store);
+      const log = createDragLog();
+      store.patchPlacement(P1, { size: { h: 100 } });
+      const offers: PlacementChange[] = [];
+      h.registerPlacementControl(P1, (_, change) => offers.push(change));
+      for (const dy of [40, 60]) {
+        h.dispatchAffordance(
+          { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy } },
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          log,
+        );
+      }
+      expect(offers).toHaveLength(2);
+      if (acknowledged) {
+        for (const [index, height] of [130, 150].entries()) {
+          const answer = { size: { h: height } };
+          offers[index]!.acknowledge?.(answer);
+          store.patchPlacement(P1, answer);
+        }
+      } else {
+        store.patchPlacement(P1, { size: { h: 200 } });
+      }
+      expect(undoDrag(store, Z, log)).toBe(true);
+      expect(store.getPlacement(P1).size).toEqual({ h: acknowledged ? 100 : 200 });
+      h.destroy();
+    },
+  );
 
   it('ignores a queued direct write after the host is destroyed', () => {
     const s = build();
@@ -1132,8 +1167,11 @@ describe('nested strip resize permissions', () => {
     store.setLock(other, { resize });
     expect(!!store.published.getNode(other)?.lock?.resize).toBe(!resize);
     const layout = host.layout();
-    expect(layout.affordances.some(({ childId, kind }) =>
-      childId === other && kind.startsWith('resize'))).toBe(!resize);
+    expect(
+      layout.affordances.some(
+        ({ childId, kind }) => childId === other && kind.startsWith('resize'),
+      ),
+    ).toBe(!resize);
     host.destroy();
   });
 

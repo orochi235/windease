@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Let controlled placement owners acknowledge delayed changes to gesture proposals, and preserve unrelated application edits when a gesture is canceled.
+
 - Update desktop resize handles from live move and resize permissions while publication is held.
 
 - Require custom strategy hooks to handle the full range of inputs their types declare, including optional context and uninitialized state.
