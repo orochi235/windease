@@ -122,10 +122,17 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
     path.some((element) => element.isConnected && isVisibleFocusTarget(element))
   )
     return true;
-  if (!isVisibleFocusTarget(grip as Element | null, true)) return false;
-  for (const node of renderedChildren(grip)) {
-    if (node.nodeType !== 3 || !node.textContent?.trim()) continue;
-    const range = grip.ownerDocument.createRange();
+  return renderedGripText(grip);
+}
+
+function renderedGripText(holder: Element): boolean {
+  const view = holder.ownerDocument.defaultView;
+  if (view?.getComputedStyle(holder).display !== 'contents') return false;
+  for (const node of renderedChildren(holder)) {
+    if (node.nodeType === 1 && renderedGripText(node as Element)) return true;
+    if (node.nodeType !== 3 || !node.textContent?.trim() || !isVisibleFocusTarget(holder, true))
+      continue;
+    const range = holder.ownerDocument.createRange();
     range.selectNodeContents(node);
     if (range.getClientRects?.().length) return true;
   }

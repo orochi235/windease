@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Start drags from visible text nested inside boxless grip wrappers.
+
 - Allow dragging inside viewport-filling closed shadow roots when no modal blocks the grip.
 
 - Apply custom drop target policies to keyboard moves and preserve view priority when enablement is unchanged.

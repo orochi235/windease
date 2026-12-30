@@ -1050,16 +1050,21 @@ it('drags within a closed root whose host takes viewport hits', () => {
   }
 });
 
-it('accepts visible bare text in a boxless grip', () => {
+it.each([false, true])('accepts visible text in a boxless grip, nested: %s', (nested) => {
   const grip = document.body.appendChild(document.createElement('div'));
   grip.style.display = 'contents';
-  grip.textContent = 'Move pane';
+  const holder = nested ? grip.appendChild(document.createElement('span')) : grip;
+  holder.style.display = 'contents';
+  holder.textContent = 'Move pane';
   const range = document.createRange();
   Object.defineProperty(range, 'getClientRects', { value: () => [new DOMRect(0, 0, 60, 10)] });
   const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
   try {
     expect(gripShows([], grip)).toBe(true);
-    grip.textContent = '';
+    holder.style.visibility = 'hidden';
+    expect(gripShows([], grip)).toBe(false);
+    holder.style.visibility = 'visible';
+    holder.textContent = '';
     expect(gripShows([], grip)).toBe(false);
   } finally {
     createRange.mockRestore();
