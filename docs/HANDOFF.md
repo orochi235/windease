@@ -7,11 +7,14 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 
 ## Next (2026-12-30)
 
-- **`main` was pushed on 2026-12-30 with Mike's okay**, the drop-hook work included. Check its CI: `gh run list --branch main`. Later ledger
-  commits need asking again.
-- **Then the nightly three-engine run**, `gh run list --workflow e2e-engines.yml`. Run 52708372106 (at 4397ff5b) failed four Firefox focus
-  tests: `focus-settle.spec.ts` 23, 36 and 59, and `focus-policies.spec.ts:119` with `modal: true`. In each, Tab did not focus the next pane.
-  Cause unread. Scour fix 608 on `focus_1` landed on `main` afterwards and may bear on it; check in Firefox before digging.
+- **`main` was pushed on 2026-12-30 with Mike's okay**, and its CI passed. Later ledger commits need asking again.
+- **The nightly's four Firefox focus failures were the tests, not the library.** Firefox makes Ladle's scrolling `<main>` a tab stop,
+  which took the Tab in `focus-settle.spec.ts`; and Firefox 162's own F6 takes focus off the page, which `focus-policies.spec.ts` now
+  holds off in both modal tests. Fixed on branch `firefox-focus-e2e`; both specs pass in all three engines on Linux. The next
+  `gh run list --workflow e2e-engines.yml` after it lands is the full check.
+- **This checkout's `node_modules` is behind the lockfile**: Playwright 1.64.1 (Firefox 157) against 1.66.1 (Firefox 162). Firefox 157
+  hides the F6 failure, and under Playwright it moves focus before a microtask runs, so the Tab tests fail there for another reason.
+  Run `npm ci` when no skulkr drain is using it, before trusting a local Firefox run.
 - Leftover worktrees and branches, listed under the dependency upgrade below. He has not said to delete them.
 
 ## Shrinking `useDropIntentTarget.ts` (done 2026-12-30)
