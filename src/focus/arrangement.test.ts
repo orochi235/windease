@@ -300,3 +300,17 @@ it.each([false, true])(
     for (const host of hosts) host.destroy();
   },
 );
+
+it('only counts filtered tabs through hosts that draw a stack', () => {
+  const { store, host: strip } = hosted(stripStrategy, {}, { preview: {}, tab: {} });
+  const stack = new ContainerHost(store, ROOT, new Map([['mine', stackStrategy as never]]), {
+    includeChild: (node) => node.id !== id('preview'),
+  });
+  const parent = store.truth.getNode(ROOT)!;
+  const preview = store.truth.getNode(id('preview'))!;
+  expect(arrangementOf(store.truth, parent)?.includes(preview)).toBe(false);
+  expect(arrangementOf(store.truth, parent)?.includesTab(preview)).toBe(false);
+  expect(arrangementOf(store.truth, parent, {}, gridStrategy)?.includes(preview)).toBe(true);
+  stack.destroy();
+  strip.destroy();
+});

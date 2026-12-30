@@ -204,13 +204,18 @@ export function reachesLayout(store: Store, parent: Node, child: Node): boolean 
 }
 
 /** One admission predicate per drawing view, so a wrapper sees the items that actually reach it. */
-export function layoutAdmissions(store: Store, parent: Node): Array<(child: Node) => boolean> {
+export function layoutAdmissions(
+  store: Store,
+  parent: Node,
+  matches?: (host: AttachedHost) => boolean,
+): Array<(child: Node) => boolean> {
   const drawingHosts = () =>
     focusHosts(store, parent.id).filter(
       (host) =>
-        parent.hints?.render === 'flow' ||
-        parent.container === undefined ||
-        host.registry.has(parent.container.strategyId),
+        (parent.hints?.render === 'flow' ||
+          parent.container === undefined ||
+          host.registry.has(parent.container.strategyId)) &&
+        matches?.(host) !== false,
     );
   const drawing = drawingHosts();
   if (!attached.get(store)?.get(parent.id)?.size)

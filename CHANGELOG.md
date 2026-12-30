@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Only treat a pane as a tab when a host drawing a stack admits it.
+
 - Keep reorder announcements quiet when arrivals or replacement panes account for the position change.
 
 - Use the capacity held when a pane moved away when announcing its return.
