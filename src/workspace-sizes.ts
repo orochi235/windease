@@ -13,7 +13,7 @@ export interface GroupMember {
   /** Where the root lies across the axis. */
   start: number;
   end: number;
-  /** Where the measured root lies along the resize axis. */
+  /** Where the root’s margin box starts along the resize axis. */
   along: number;
 }
 
@@ -151,12 +151,10 @@ function solveConnectedSizes(
   const floored = settle(ordered, saved, (group, sizes) => shrink(group, sizes, saved, roots));
   // Try the proportional split first. It is sufficient for a single row, and
   // for shared rows when the result already fits without moving lower tiers.
-  let proposed = floored;
-  for (const group of ordered) {
-    proposed = raise(group, proposed, floored, roots, ordered.length === 1) ?? proposed;
-  }
+  const proposed = settle(ordered, floored, (group, sizes) =>
+    raise(group, sizes, floored, roots, ordered.length === 1),
+  );
   if (
-    proposed === floored ||
     ordered.length === 1 ||
     ordered.every((group) => {
       const held = heldBy(group, proposed);
@@ -281,10 +279,11 @@ function raise(
   base: Sizes,
   roots: ReadonlyMap<NodeId, SizedRoot>,
   allTiers: boolean,
-): Sizes | undefined {
+): Fit | undefined {
   const least = Math.min(group.least, group.most);
   if (least - heldBy(group, sizes) <= TINY) return undefined;
   const out = new Map(sizes);
+  let strain = 0;
   for (const locked of allTiers ? [false, true] : [false]) {
     for (const empty of allTiers ? [false, true] : [false]) {
       for (let step = stepsFor(roots, 1); step > 0; step--) {
@@ -314,6 +313,7 @@ function raise(
           need / lead.reduce((sum, { weight }) => sum + weight, 0),
           ...lead.map(({ extent, weight, reach }) => (reach - extent) / weight),
         );
+        strain = Math.max(strain, level + by);
         for (const { members, extent, weight } of lead)
           for (const { id, outside } of members) out.set(id, extent + by * weight - outside);
       }
@@ -327,7 +327,7 @@ function raise(
       if (size !== undefined && size + outside < extent - TINY) out.set(id, sizes.get(id)!);
     }
   }
-  return out;
+  return strain > 0 ? { group, sizes: out, tier: 0, strain } : undefined;
 }
 
 /** The roots that carry a column wider: the widest with room for it. */

@@ -31,9 +31,10 @@ import type { Store } from './store/index.js';
  * from the drag's trial, or for one set by hand, a trial run here without
  * asking accept policies. That layout reads the container's state from the
  * trial, not `state`. `registry`, over the store's own, lays out a container
- * the drop creates, such as a split's new strip; without its strategy the
- * preview lays out the tree as it is. It also names the strategies of the
- * containers inside, for the size limits and resize locks they hand up.
+ * the drop creates, such as a split's new strip. The supplied root strategy
+ * can also draw a new wrapper with the same strategy ID when the registry has
+ * no entry for it. The registry names the strategies of existing containers
+ * inside, for the resize locks they hand up.
  */
 export function runStrategyForContainer<TState>(
   store: Store,
@@ -50,6 +51,9 @@ export function runStrategyForContainer<TState>(
 ): LayoutResult<NodeId, unknown> {
   const tree = store.published;
   const parent = tree.getNode(parentId);
+  if (parent?.container && parent.hints?.render === 'flow')
+    return { placements: new Map(), affordances: [] };
+
   const live = store.truth.getNode(parentId);
   const erased = strategy as LayoutStrategy<unknown, string, unknown>;
   const filter = guardChildFilter(store, includeChild, (node) =>
@@ -57,7 +61,6 @@ export function runStrategyForContainer<TState>(
   );
   if (preview && parent?.container) {
     const strategies = new Map([...(store.strategies ?? []), ...(registry ?? [])]);
-    strategies.set(parent.container.strategyId, erased);
     const run = runPreview(
       store,
       parentId,
@@ -65,6 +68,21 @@ export function runStrategyForContainer<TState>(
       {
         viewport,
         registry: strategies,
+        root: {
+          id: parentId,
+          strategyId: parent.container.strategyId,
+          strategy: erased,
+          inputs: {
+            viewport,
+            state,
+            storedState: parent.container.state,
+            natural,
+            includeChild: filter,
+            pointer,
+            drag,
+            registry,
+          },
+        },
         ...(natural ? { natural } : {}),
         ...(filter ? { includeChild: filter } : {}),
         ...(drag ? { drag } : {}),

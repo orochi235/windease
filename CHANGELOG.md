@@ -46,6 +46,30 @@ section below.
 
 - Respect the pressed element’s editability in slotted content and design-mode documents.
 
+- Use the supplied root strategy for hand-preview drops and keep descendant strategies independent.
+
+- Support cyclic strategy options and preserve references to Map keys and Set members.
+
+- Preserve grid resize declarations independently of the live desktop resize setting.
+
+- Keep inherited options on desktop and pager configurations supplied as instances.
+
+- Keep collapsed and margin-bearing sidebars in the correct workspace track.
+
+- Keep shared sidebar widths stable when workspace root IDs change.
+
+- Restore seam sizes on cancel even when a resize listener dispatches another sample.
+
+- Return an empty strategy layout for headless flow containers, including during previews.
+
+- Respect pins and membership changes made by a custom sibling sort.
+
+- Speed up large multi-pane moves that respect pinned slots.
+
+- Clarify when splitting clears fixed pane sizes and how gutter drags save sizes.
+
+- Skip pin declarations when a destroyed container can no longer change child order.
+
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.
 
 - Apply an inner desktop’s raise setting to minimized windows it draws.

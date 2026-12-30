@@ -237,6 +237,36 @@ describe('previewLayout', () => {
     host.destroy();
   });
 
+  it('preserves collection key identity and cycles in hand-set split options', () => {
+    const { store, z, a, p } = sideBySide();
+    const selected = { name: 'pane' };
+    const sizes = new Map([[selected, 100]]);
+    const graph: { self?: unknown } = {};
+    graph.self = graph;
+    const inspect = vi.fn();
+    const strategy = {
+      ...stripStrategy,
+      layout(input: Parameters<typeof stripStrategy.layout>[0]) {
+        if ('sizes' in input.options) inspect(input.options);
+        return stripStrategy.layout(input);
+      },
+    };
+    const host = new ContainerHost(store, z, new Map([...registry, ['strip', strategy as never]]));
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 5, y: 5 },
+      split: { ontoId: a, axis: 'x', edge: 'start', config: { sizes, selected, graph } },
+    });
+    expect(host.layout().isPreview).toBe(true);
+    expect(inspect).toHaveBeenCalled();
+    const options = inspect.mock.calls[0]![0];
+    expect(options.sizes.get(options.selected)).toBe(100);
+    expect(options.graph).not.toBe(graph);
+    expect(options.graph.self).toBe(options.graph);
+    host.destroy();
+  });
+
   it('gives a split the pointer only while it is inside the new wrapper', () => {
     const { store, z, a, b, p } = sideBySide();
     const strategy = {

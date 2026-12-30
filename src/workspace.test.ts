@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { createDragLog, dragResized, undoDrag } from './drag-log.js';
+import { HistoryController } from './history.js';
 import { captureSeam, commitBury, commitReveal, restorableSeam } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
@@ -951,6 +952,46 @@ describe('dispatchWorkspaceSeam', () => {
     },
   );
 
+  it('restores a seam after a resize listener drains the next drag sample', () => {
+    const store = build({ side: { size: { w: 100 } } });
+    const workspace = input(store, {
+      rects: new Map([
+        [SIDE, rect(0, 0, 100, 100)],
+        [MAIN, rect(100, 0, 400, 100)],
+      ]),
+    });
+    const log = createDragLog();
+    const write = (dx: number) =>
+      dispatchWorkspaceSeam(
+        workspace,
+        drag('workspace-seam-side-main', dx),
+        undefined,
+        undefined,
+        undefined,
+        log,
+      );
+    let next = true;
+    store.events.on('node.hintsChanged', () => {
+      if (!next) return;
+      next = false;
+      write(10);
+    });
+    const size = () => store.truth.getNode(SIDE)?.hints?.size?.w;
+    const history = new HistoryController<number | undefined>();
+    history.push(size());
+    store.subscribe(() => history.push(size()));
+    store.events.on('transaction.begin', () => history.beginTransaction());
+    store.events.on('transaction.end', () => history.endTransaction(size()));
+    history.beginTransaction();
+    write(20);
+    history.endTransaction(size());
+    expect(size()).toBe(130);
+    expect(history.undo()).toBe(100);
+    expect(history.canUndo()).toBe(false);
+    expect(undoDrag(store, undefined, log)).toBe(true);
+    expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(100);
+  });
+
   it.each([false, true])('discards rolled-back workspace drag writes (nested: %s)', (nested) => {
     const store = build({ side: { size: { w: 200 } } });
     const log = createDragLog();
@@ -1053,6 +1094,62 @@ describe('dispatchWorkspaceSeam', () => {
       expect(roots.get(DOCK)?.size?.w).toBe(200);
     },
   );
+
+  it.each(['x', 'y'] as const)('matches stacked tracks by margin boxes on %s', (axis) => {
+    const key = axis === 'x' ? 'w' : 'h';
+    const box = (at: number, across: number, extent: number, cross: number) =>
+      axis === 'x' ? rect(at, across, extent, cross) : rect(across, at, cross, extent);
+    const leading = axis === 'x' ? 'left' : 'top';
+    const trailing = axis === 'x' ? 'right' : 'bottom';
+    const seams = [SIDE, DOCK].map((after) => ({
+      before: MAIN,
+      after,
+      axis,
+      sizes: 'after' as const,
+    }));
+    for (const [position, max] of [
+      [276, 0],
+      [300, 100],
+      [400, 100],
+    ] as const) {
+      const store = build({
+        main: { minSize: { w: axis === 'x' ? 300 : 0, h: axis === 'y' ? 300 : 0 } },
+        side: { size: { [key]: 0 } },
+      });
+      const workspace = input(store, {
+        seams,
+        rects: new Map([
+          [MAIN, box(0, 0, 300, 200)],
+          [SIDE, box(position, 0, 0, 100)],
+          [DOCK, box(300, 100, 100, 100)],
+        ]),
+      });
+      const handle = arrangeWorkspace(workspace).affordances[0]!;
+      dispatchWorkspaceSeam(workspace, drag(handle.id, -100, -100));
+      expect(store.truth.getNode(SIDE)?.hints?.size?.[key]).toBe(max);
+    }
+
+    for (const content of [0, 50]) {
+      const store = build({
+        main: { maxSize: { w: axis === 'x' ? 250 : 500, h: axis === 'y' ? 250 : 500 } },
+        side: { size: { [key]: content } },
+        dock: { size: { [key]: 50 } },
+      });
+      const workspace = input(store, {
+        seams,
+        rects: new Map([
+          [MAIN, box(0, 0, 300, 200)],
+          [SIDE, box(450 - content, 0, content, 100)],
+          [DOCK, box(300, 100, 50, 100)],
+        ]),
+        outside: new Map([
+          [SIDE, { [leading]: 150 - content }],
+          [DOCK, { [trailing]: 100 }],
+        ]),
+      });
+      expect(arrangeWorkspace(workspace).roots.get(DOCK)?.size?.[key]).toBe(100);
+    }
+  });
 
   it.each(['x', 'y'] as const)(
     'charges staggered tracks separately when sizing after on %s',

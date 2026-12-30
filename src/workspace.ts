@@ -330,6 +330,13 @@ interface AxisLimits {
   size?: number;
 }
 
+function sharesTrack(a: GroupMember, b: GroupMember): boolean {
+  const aExtent = a.measured + a.outside;
+  const bExtent = b.measured + b.outside;
+  const overlap = Math.min(a.along + aExtent, b.along + bExtent) - Math.max(a.along, b.along);
+  return aExtent === 0 || bExtent === 0 ? overlap >= -EPSILON : overlap > EPSILON;
+}
+
 function groupColumns(members: readonly GroupMember[]): GroupMember[][] {
   const columns: GroupMember[][] = [];
   const ordered = [...members].sort(
@@ -344,11 +351,7 @@ function groupColumns(members: readonly GroupMember[]): GroupMember[][] {
         (other) =>
           other.after === member.after &&
           other.end <= member.start + EPSILON &&
-          (member.measured === 0 ||
-            other.measured === 0 ||
-            Math.min(member.along + member.measured, other.along + other.measured) -
-              Math.max(member.along, other.along) >
-              EPSILON),
+          sharesTrack(member, other),
       ),
     );
     if (column) column.push(member);
@@ -505,17 +508,15 @@ function sharedGroups(
     const box = input.rects.get(id)!;
     const start = axis === 'x' ? box.y : box.x;
     const space = input.outside?.get(id);
-    const outside =
-      axis === 'x'
-        ? (space?.left ?? 0) + (space?.right ?? 0)
-        : (space?.top ?? 0) + (space?.bottom ?? 0);
+    const leading = (axis === 'x' ? space?.left : space?.top) ?? 0;
+    const trailing = (axis === 'x' ? space?.right : space?.bottom) ?? 0;
     const held = members.get(key) ?? new Map<NodeId, GroupMember>();
     members.set(key, held);
     held.set(id, {
       id,
       measured: box[dim(axis)],
-      outside,
-      along: axis === 'x' ? box.x : box.y,
+      outside: leading + trailing,
+      along: (axis === 'x' ? box.x : box.y) - leading,
       after: seam.sizes === 'after',
       start,
       end: start + (axis === 'x' ? box.h : box.w),
@@ -1033,11 +1034,9 @@ export function dispatchWorkspaceSeam(
     if (log && root) logHint(log, root, to, hold, input.store);
   };
   const siblings = sharedSiblings(input, seam, read, sizing);
-  if (siblings.size === 0) write(id, size, false);
-  else
-    input.store.transact(() => {
-      for (const [sibling, drawn] of siblings) write(sibling, drawn, true);
-      write(id, size, false);
-    }, 'dispatchWorkspaceSeam');
+  input.store.transact(() => {
+    for (const [sibling, drawn] of siblings) write(sibling, drawn, true);
+    write(id, size, false);
+  }, 'dispatchWorkspaceSeam');
   acknowledge();
 }

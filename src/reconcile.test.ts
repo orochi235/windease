@@ -268,6 +268,27 @@ describe('reconcile decisions, with no binding present', () => {
       expect(order(s)?.[1]).toBe('b');
     });
 
+    it.each(['pin', 'add', 'remove'] as const)(
+      'uses current membership and pins after a sort can %s',
+      (change) => {
+        const s = build(['a', 'b', 'c']);
+        const sort = () => {
+          if (change === 'pin') s.setPinned(asNodeId('a'), 0);
+          if (change === 'add') s.registerNode(createNode({ id: asNodeId('d'), parentId: Z }));
+          if (change === 'remove') s.unregisterNode(asNodeId('c'));
+          return ['c', 'b', 'a'].map(asNodeId);
+        };
+        reconcileChildOrder(s, Z, seen(['a', 'b', 'c']), { sort });
+        expect(order(s)).toEqual(
+          {
+            pin: ['a', 'c', 'b'],
+            add: ['c', 'b', 'a', 'd'],
+            remove: ['b', 'a'],
+          }[change],
+        );
+      },
+    );
+
     it('drops ids that are not children of this parent', () => {
       const s = build();
       reconcileChildOrder(s, Z, seen(['c', 'nonsense', 'a', 'b']));
@@ -302,6 +323,14 @@ describe('reconcile decisions, with no binding present', () => {
       const s = build();
       reconcilePinned(s, asNodeId('c'), 0);
       expect(s.getPinnedIndex(asNodeId('c'))).toBe(0);
+    });
+
+    it('skips pinning under a destroyed parent', () => {
+      const s = build();
+      const pane = asNodeId('c');
+      s.truth.getNode(Z)!.lifecycle.send('destroy');
+      expect(() => reconcilePinned(s, pane, true)).not.toThrow();
+      expect(s.getPinnedIndex(pane)).toBeNull();
     });
 
     it('holds the last available slot until the declared pin fits again', () => {
@@ -595,6 +624,79 @@ describe('strategy options written between declarative changes', () => {
     });
   });
 
+  it('reconciles rebuilt cyclic options by content', () => {
+    const store = build();
+    const declared = (width: number) => {
+      const graph: { width: number; children: { parent: unknown }[] } = { width, children: [] };
+      graph.children.push({ parent: graph });
+      return { graph };
+    };
+    const read = () => store.truth.getNode(Z)?.container?.config;
+    const first = declared(100);
+    reconcileContainerConfig(store, Z, first, {});
+    const live = read();
+    reconcileContainerConfig(store, Z, declared(100), first);
+    expect(read()).toBe(live);
+    reconcileContainerConfig(store, Z, declared(200), first);
+    expect(read()).toHaveProperty('graph.width', 200);
+  });
+
+  it.each(['Map', 'Set'])('reconciles a different object selected from a %s', (kind) => {
+    const store = build();
+    const first = { name: 'pane' };
+    const second = { name: 'pane' };
+    const collection =
+      kind === 'Map'
+        ? new Map([
+            [first, 100],
+            [second, 200],
+          ])
+        : new Set([first, second]);
+    const before = { collection, selected: first };
+    reconcileContainerConfig(store, Z, before, {});
+    reconcileContainerConfig(store, Z, { collection, selected: second }, before);
+    const config = store.truth.getNode(Z)?.container?.config as typeof before | undefined;
+    expect(config?.selected).toBe(second);
+  });
+
+  it.each([
+    reconciliationOptionsFor(desktopStrategy(gridStrategy)),
+    reconciliationOptionsFor(pageStrategy(gridStrategy)),
+    undefined,
+  ])('keeps and replaces opaque inner options', (scope) => {
+    class Options {
+      get resizable() {
+        return true;
+      }
+    }
+    const store = build();
+    const inner = new Options();
+    const previous = { inner };
+    reconcileContainerConfig(store, Z, previous, {}, scope);
+    const next = { inner, iconFrom: 'first' };
+    reconcileContainerConfig(store, Z, next, previous, scope);
+    expect(store.truth.getNode(Z)?.container?.config).toHaveProperty('inner', inner);
+    const replacement = new Options();
+    reconcileContainerConfig(store, Z, { ...next, inner: replacement }, next, scope);
+    const config = store.truth.getNode(Z)?.container?.config as { inner: unknown } | undefined;
+    expect(config?.inner).toBe(replacement);
+  });
+
+  it('keeps a changed flat declaration separate from the live outer value', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const before = { resizable: true, inner: { resizable: false } };
+    reconcileContainerConfig(store, Z, before, {}, scope);
+    store.updateContainerConfig(Z, { resizable: false });
+    const next = { resizable: true };
+    reconcileContainerConfig(store, Z, next, before, scope);
+    const config = () => store.truth.getNode(Z)?.container?.config;
+    expect(config()).toEqual({ resizable: false, inner: { resizable: true } });
+    const settled = config();
+    reconcileContainerConfig(store, Z, { ...next }, next, scope);
+    expect(config()).toBe(settled);
+  });
+
   describe('a setting the desktop and its tiled strategy both read, as inner goes', () => {
     const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
     const inner = { overflowMode: 'unplaced' };
@@ -613,7 +715,7 @@ describe('strategy options written between declarative changes', () => {
     const scroll = { overflowMode: 'scroll' };
 
     it('keeps the live value of an unchanged outer declaration', () => {
-      expect(settle(clip, scroll, clip)).toEqual(scroll);
+      expect(settle(clip, scroll, clip)).toEqual({ ...scroll, inner: clip });
     });
 
     it('writes an outer declaration that changes in the same render', () => {
@@ -637,7 +739,9 @@ describe('strategy options written between declarative changes', () => {
         const previous = reconcileContainerConfig(store, Z, before, {}, nested);
         store.updateContainerConfig(Z, { inner: { ...scroll, inner } });
         reconcileContainerConfig(store, Z, { ...declared }, previous, nested);
-        expect(store.truth.getNode(Z)?.container?.config).toEqual(scroll);
+        expect(store.truth.getNode(Z)?.container?.config).toEqual(
+          declared === clip ? { ...scroll, inner: { ...scroll, inner: clip } } : scroll,
+        );
       }
     });
   });

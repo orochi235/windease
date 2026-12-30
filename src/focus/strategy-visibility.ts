@@ -325,7 +325,7 @@ export function noteHeadlessStrategy(
     strategyId,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
-    ...(inputs ? { inputs: rememberInputs(inputs) } : {}),
+    ...(inputs ? { inputs: core.trial ? inputs : rememberInputs(inputs) } : {}),
   };
   entries.set(lifecycle, noted);
   if (notify === 'immediate') publish();
