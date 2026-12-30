@@ -268,6 +268,27 @@ describe('reconcile decisions, with no binding present', () => {
       expect(order(s)?.[1]).toBe('b');
     });
 
+    it.each(['pin', 'add', 'remove'] as const)(
+      'uses current membership and pins after a sort can %s',
+      (change) => {
+        const s = build(['a', 'b', 'c']);
+        const sort = () => {
+          if (change === 'pin') s.setPinned(asNodeId('a'), 0);
+          if (change === 'add') s.registerNode(createNode({ id: asNodeId('d'), parentId: Z }));
+          if (change === 'remove') s.unregisterNode(asNodeId('c'));
+          return ['c', 'b', 'a'].map(asNodeId);
+        };
+        reconcileChildOrder(s, Z, seen(['a', 'b', 'c']), { sort });
+        expect(order(s)).toEqual(
+          {
+            pin: ['a', 'c', 'b'],
+            add: ['c', 'b', 'a', 'd'],
+            remove: ['b', 'a'],
+          }[change],
+        );
+      },
+    );
+
     it('drops ids that are not children of this parent', () => {
       const s = build();
       reconcileChildOrder(s, Z, seen(['c', 'nonsense', 'a', 'b']));

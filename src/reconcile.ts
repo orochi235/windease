@@ -7,6 +7,7 @@ import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
 import { isRecord, sameConfig, strategyOptions } from './same-config.js';
+import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { type ConfigWriteOptions, DECLARES_SELECTION } from './store/options.js';
 import { trace } from './trace.js';
@@ -470,10 +471,10 @@ export function reconcileChildOrder(
   observed: readonly ObservedChild[],
   opts?: { sort?: ChildSort },
 ): void {
-  const view = store.truth.getContainerView(parentId);
+  let view = store.truth.getContainerView(parentId);
   if (!view) return;
-  const currentIds = view.childOrder;
-  const currentSet = new Set(currentIds);
+  let currentIds = view.childOrder;
+  let currentSet = new Set(currentIds);
   // A binding can report one child twice — StrictMode double-renders, and a
   // child re-renders without its parent. Map.set keeps the first position and
   // takes the latest order.
@@ -488,15 +489,23 @@ export function reconcileChildOrder(
     trace('layout', `${parentId}: collapsed ${reported} child reports to ${latest.size} ids`);
   }
   const entries = [...latest.values()];
-  const pinnedIds = new Set(currentIds.filter((cid) => store.truth.getPinnedIndex(cid) !== null));
+  let pinnedIds = new Set(currentIds.filter((cid) => store.truth.getPinnedIndex(cid) !== null));
 
-  const sortFn = opts?.sort ?? defaultChildSort;
-  const ordered = new Set(
-    sortFn(
-      entries.filter((e) => !pinnedIds.has(e.id)).map((e) => ({ id: e.id, order: e.order })),
-      currentIds,
-    ).filter((cid) => currentSet.has(cid) && !pinnedIds.has(cid)),
+  const customSort = opts?.sort;
+  const version = customSort && coreOf(store).version;
+  const sortFn = customSort ?? defaultChildSort;
+  const sorted = sortFn(
+    entries.filter((e) => !pinnedIds.has(e.id)).map((e) => ({ id: e.id, order: e.order })),
+    currentIds,
   );
+  if (customSort && version !== coreOf(store).version) {
+    view = store.truth.getContainerView(parentId);
+    if (!view) return;
+    currentIds = view.childOrder;
+    currentSet = new Set(currentIds);
+    pinnedIds = new Set(currentIds.filter((cid) => store.truth.getPinnedIndex(cid) !== null));
+  }
+  const ordered = new Set(sorted.filter((cid) => currentSet.has(cid) && !pinnedIds.has(cid)));
   const fillQueue = [
     ...ordered,
     ...currentIds.filter((cid) => !pinnedIds.has(cid) && !ordered.has(cid)),

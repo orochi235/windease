@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Respect pins and membership changes made by a custom sibling sort.
+
 - Speed up large multi-pane moves that respect pinned slots.
 
 - Clarify when splitting clears fixed pane sizes and how gutter drags save sizes.
