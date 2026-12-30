@@ -5,7 +5,7 @@ Repeated blind reviews of the area `core.part1_3` (8 files, 1265 lines) at the f
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D278 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr ledger report core.part1_3` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.46, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.46. `skulkr ledger report core.part1_3` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        3 |   0 |       19 |  12 |   2 |       50.5 |   31.5 |    33.7% | $0.52 |    $0.22 |     1.9 |
 |   9 | codex  |        5 |   1 |       20 |  12 |   2 |       52.0 |   32.0 |    29.5% | $0.51 |    $0.23 |     2.3 |
 |  10 | codex  |        7 |   3 |       23 |  15 |   1 |       70.3 |   47.3 |    32.1% | $0.54 |    $0.22 |     2.1 |
+|  11 | codex  |        3 |   2 |       26 |  18 |   1 |       95.5 |   69.5 |    36.3% | $0.60 |    $0.22 |     2.5 |
+|  12 | codex  |        5 |   5 |       31 |  23 |   1 |      147.0 |  116.0 |    42.3% | $0.54 |    $0.20 |     2.7 |
+|  13 | codex  |        3 |   1 |       32 |  22 |   3 |      106.5 |   74.5 |    37.7% | $0.53 |    $0.21 |     2.4 |
+|  14 | codex  |        5 |   1 |       33 |  20 |   5 |       70.1 |   37.1 |    31.1% | $0.64 |    $0.23 |     2.7 |
+|  15 | codex  |        5 |   1 |       34 |  20 |   4 |       80.7 |   46.7 |    29.0% | $0.73 |    $0.24 |     3.4 |
 
 ## Estimates
 
@@ -33,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       12 |       34.4 |   22.4 |    29.9% |       – |
-| all sources | Chao2     |        68 |      278 |       10.0 |  401.6 |    34.6% |       – |
+| codex       | Chao2     |         5 |       11 |       14.3 |    3.3 |    18.3% |       – |
+| all sources | Chao2     |        73 |      288 |       15.0 |  376.2 |    33.8% |       – |
 
 ## Defects
 
@@ -153,7 +158,7 @@ Each source's column counts the occasions that found the defect.
 | D109 | While publication is held, a descendant's new resize lock is ignored, so the outer seam can still resize it                                                                                 | src/layout-node-adapter.ts:135 (hasLockedStripDescendant)                                                        |     – |     0 | medium   |
 | D110 | A Warp-wrapped strip is not recognized as a strip, so descendant resize locks do not propagate                                                                                              | src/layout-node-adapter.ts:120 (isLayoutStrip)                                                                   |     – |     0 | medium   |
 | D111 | Published headless layouts lose their registered strip aliases, so an aliased strip is not recognized                                                                                       | src/layout-node-adapter.ts:120 (isLayoutStrip)                                                                   |     – |     0 | medium   |
-| D112 | A resize-locked pane that strip zoom has withheld still blocks the outer seam from resizing                                                                                                 | src/layout-node-adapter.ts:134 (hasLockedStripDescendant)                                                        |     – |     0 | medium   |
+| D112 | A resize-locked pane that strip zoom has withheld still blocks the outer seam from resizing                                                                                                 | src/layout-node-adapter.ts:134 (hasLockedStripDescendant)                                                        |    11 |     1 | medium   |
 | D113 | A descendant that a nested layout filter excludes still counts as a resize-locked descendant, so an unrelated outer seam stays locked                                                       | src/layout-node-adapter.ts:135 (hasLockedStripDescendant)                                                        |     – |     0 | medium   |
 | D114 | Landed previews of cross-container drops leave out the arrival flag                                                                                                                         | src/layout-node-adapter.ts:282 (landedPreview)                                                                   |     – |     0 | medium   |
 | D115 | A nested resize-locked pane withheld for capacity still disables the outer resize seam                                                                                                      | src/layout-node-adapter.ts:257 (hasLockedStripDescendant)                                                        |     – |     0 | medium   |
@@ -329,3 +334,13 @@ Each source's column counts the occasions that found the defect.
 | D285 | A transaction that leaves an Error in snapshot metadata unchanged still creates a spurious history entry                                                                                    | src/history.ts:53 (sameTransactionSnapshot)                                                                      |    10 |     1 | low      |
 | D286 | The core entry point exports the DOM measurement helper elementFrame, so the core is not DOM-independent                                                                                    | src/index.ts:74 (elementFrame export)                                                                            |    10 |     1 | low      |
 | D287 | A redraw in the headless tree can apply a mounted host's child filter when deciding descendant resize locks                                                                                 | src/layout-node-adapter.ts:467 (hasLockedStripDescendant)                                                        |    10 |     1 | low      |
+| D288 | History drops a transaction that changes only the errors inside an AggregateError, treating the before and after snapshots as equal                                                         | src/history.ts:91 (sameSnapshotData)                                                                             |    11 |     3 | medium   |
+| D289 | A strip gutter can still look movable after a direct pane is resize-locked                                                                                                                  | src/layout-node-adapter.ts:352 (itemIn)                                                                          |    11 |     1 | medium   |
+| D290 | History drops a transaction that changes only application-defined fields on an Error, treating the before and after snapshots as equal                                                      | src/history.ts:94 (sameSnapshotData)                                                                             |    12 |     2 | medium   |
+| D291 | History drops a transaction that changes only the key iteration order of a plain record, treating the before and after snapshots as equal                                                   | src/history.ts:112 (sameSnapshotData)                                                                            |    12 |     4 | medium   |
+| D292 | A resize lock that has been released can still clamp a published strip seam                                                                                                                 | src/layout-node-adapter.ts:351 (itemIn)                                                                          |    12 |     2 | medium   |
+| D293 | A zoomed nested strip can freeze an outer seam because of an aspect ratio that the zoomed strip ignores                                                                                     | src/layout-node-adapter.ts:573 (hasLockedStripDescendant)                                                        |    12 |     2 | medium   |
+| D294 | Headless tree layout clamps a seam on behalf of a pane that it leaves unplaced                                                                                                              | src/layout-node-adapter.ts:278 (entering)                                                                        |    12 |     1 | low      |
+| D295 | A zero-width collapsed pane in a nested strip can freeze an outer strip seam                                                                                                                | src/layout-node-adapter.ts:563 (hasLockedStripDescendant)                                                        |    13 |     3 | medium   |
+| D296 | Adding an icon strip disables resize handles on unrelated desktop windows                                                                                                                   | src/layout-node-adapter.ts:352 (itemIn)                                                                          |    14 |     1 | medium   |
+| D297 | An outer seam keeps stale bounds when a secondary inner view changes its filter                                                                                                             | src/layout-node-adapter.ts:526 (hasLockedStripDescendant)                                                        |    15 |     1 | medium   |

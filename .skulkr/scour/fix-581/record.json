@@ -1,0 +1,157 @@
+{
+ "run": 581,
+ "areas": [
+  {
+   "area": "core.part1_3",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "18f8086bdac700cac9294a614928a5da3393ff50",
+     "defects": [
+      {
+       "id": "D292",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D289",
+       "recurrent": false,
+       "files": [
+        "src/container-host.placement-control.test.ts"
+       ]
+      },
+      {
+       "id": "D296",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D297",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/container-host/state.ts"
+       ]
+      },
+      {
+       "id": "D295",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D293",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D288",
+       "recurrent": false,
+       "files": [
+        "src/history.snapshot.test.ts",
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D290",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D294",
+       "recurrent": false,
+       "files": [
+        "src/nuts/tree-scenarios/layout-tree.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D292",
+       "verdict": "fixed",
+       "line": "[D292] Stale seam bounds after unlocking (scour) | fixed da6ebfe5a",
+       "sha": "da6ebfe5a"
+      },
+      {
+       "id": "D289",
+       "verdict": "fixed",
+       "line": "[D289] Movable seam after locking (scour) | fixed da6ebfe5a",
+       "sha": "da6ebfe5a"
+      },
+      {
+       "id": "D296",
+       "verdict": "fixed",
+       "line": "[D296] Icon strip suppresses window resize handles (scour) | fixed 7e3ba076e. Is one membership pass per filtered row acceptable?",
+       "sha": "7e3ba076e"
+      },
+      {
+       "id": "D297",
+       "verdict": "fixed",
+       "line": "[D297] Secondary host filter leaves stale seam bounds (scour) | fixed 1d961384b",
+       "sha": "1d961384b"
+      },
+      {
+       "id": "D295",
+       "verdict": "fixed",
+       "line": "[D295] Zero-width collapsed pane freezes outer seam (scour) | fixed db312c889. Is resolving collapse once per nested candidate container acceptable when a collapse policy is configured?",
+       "sha": "db312c889"
+      },
+      {
+       "id": "D293",
+       "verdict": "fixed",
+       "line": "[D293] Unturned zoom aspect freezes outer seam (scour) | fixed db312c889",
+       "sha": "db312c889"
+      },
+      {
+       "id": "D288",
+       "verdict": "fixed",
+       "line": "[D288] History drops changed AggregateError members (scour) | fixed 2757a91a9",
+       "sha": "2757a91a9"
+      },
+      {
+       "id": "D290",
+       "verdict": "fixed",
+       "line": "[D290] History drops changed custom Error fields (scour) | fixed 2757a91a9",
+       "sha": "2757a91a9"
+      },
+      {
+       "id": "D294",
+       "verdict": "fixed",
+       "line": "[D294] Headless seam clamps for an unplaced pane (scour) | fixed 7d361a9bd",
+       "sha": "7d361a9bd"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour581-core.part1_3-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 277,
+       "total": 277
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.9660115000000002,
+     "minutes": 12.461266666666667
+    }
+   ]
+  }
+ ],
+ "commit": "18f8086bdac700cac9294a614928a5da3393ff50",
+ "on": "main",
+ "started": "2026-12-30T02:59:37.317Z"
+}
