@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
-import { ContainerHost } from './container-host/index.js';
+import { ContainerHost, type PlacementChange } from './container-host/index.js';
 import { createDragLog, dragResized, logPlacement, undoDrag } from './drag-log.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -9,13 +9,14 @@ import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
-import { bow, tilt, warp } from './layout/warp.js';
+import { bow, type Pass, swell, tilt, warp } from './layout/warp.js';
 import { layoutItem, layoutRow, UNHOSTED } from './layout-node-adapter.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
+import { captureTrialInputs, trialInputsCurrent } from './store/trial.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
@@ -79,6 +80,41 @@ describe('controlled placement', () => {
     expect(written.size).toBe(0);
     h.destroy();
   });
+
+  it.each([false, true])(
+    'restores acknowledged answers and preserves independent edits (%s)',
+    (acknowledged) => {
+      const store = build();
+      const h = host(store);
+      const log = createDragLog();
+      store.patchPlacement(P1, { size: { h: 100 } });
+      const offers: PlacementChange[] = [];
+      h.registerPlacementControl(P1, (_, change) => offers.push(change));
+      for (const dy of [40, 60]) {
+        h.dispatchAffordance(
+          { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy } },
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          log,
+        );
+      }
+      expect(offers).toHaveLength(2);
+      if (acknowledged) {
+        for (const [index, height] of [130, 150].entries()) {
+          const answer = { size: { h: height } };
+          offers[index]!.acknowledge?.(answer);
+          store.patchPlacement(P1, answer);
+        }
+      } else {
+        store.patchPlacement(P1, { size: { h: 200 } });
+      }
+      expect(undoDrag(store, Z, log)).toBe(true);
+      expect(store.getPlacement(P1).size).toEqual({ h: acknowledged ? 100 : 200 });
+      h.destroy();
+    },
+  );
 
   it('ignores a queued direct write after the host is destroyed', () => {
     const s = build();
@@ -1121,6 +1157,162 @@ describe('nested strip resize permissions', () => {
     inner.destroy();
     host.destroy();
   });
+
+  it.each([
+    { axis: 'x', pass: tilt({ tilt: 1 }), held: false },
+    { axis: 'y', pass: tilt({ tilt: 1 }), held: true },
+    { axis: 'x', pass: tilt({ tilt: 0 }), held: false },
+    { axis: 'x', pass: swell({ gain: 2 }), held: true },
+    { axis: 'y', pass: swell({ gain: 2 }), held: false },
+    { axis: 'y', pass: swell({ gain: 2 }), options: { swellAxis: 'y' }, held: true },
+    { axis: 'x', pass: swell({ gain: 1, lift: 10 }), held: false },
+    {
+      axis: 'x',
+      pass: { name: 'custom', moves: true, apply: (r) => r, invert: (p) => p } satisfies Pass,
+      held: true,
+    },
+  ] as const)(
+    'holds the $axis seam for $pass.name when it can change cross size ($held)',
+    ({ axis, pass, held, ...config }) => {
+      const innerAxis = axis === 'x' ? 'y' : 'x';
+      const store = nested(new Store(), { axis: innerAxis, overflowMode: 'unplaced' });
+      store.updateContainerConfig(root, { axis, ...('options' in config ? config.options : {}) });
+      store.setChildOrder(group, [clear, locked]);
+      for (const pane of [clear, locked])
+        store.setHints(pane, {
+          preferredSize: innerAxis === 'y' ? { w: 0, h: 60 } : { w: 60, h: 0 },
+        });
+      store.setLock(locked, { resize: true });
+      const inner = new ContainerHost(store, group, registry);
+      inner.setViewport({ w: 100, h: 100 });
+      expect(inner.layout().placements.has(locked)).toBe(false);
+      const strategy = warp(stripStrategy, [pass]);
+      const item = layoutItem(store.published, store.published.getNode(group)!, {
+        ...UNHOSTED,
+        registry,
+        strategy,
+      });
+      expect(!!item.lock?.resize).toBe(held);
+      inner.destroy();
+    },
+  );
+
+  it.each([false, true])(
+    'tracks only a nested drag the collapse policy can read (%s)',
+    (withPolicy) => {
+      const policy = vi.fn(() => undefined);
+      const store = nested(new Store(withPolicy ? { collapsePolicy: policy } : {}));
+      if (withPolicy) store.ensureContainer(clear, 'inner-strip', {});
+      store.setLock(locked, { resize: true });
+      const inner = new ContainerHost(store, group, registry);
+      const context = { ...UNHOSTED, registry, strategy: stripStrategy };
+      const { inputs } = captureTrialInputs(store, () => layoutRow(store.truth, root, context));
+      expect(trialInputsCurrent(store, inputs)).toBe(true);
+      if (withPolicy) expect(policy).toHaveBeenCalled();
+      inner.setDrag({ ids: [other], accepts: () => true });
+      expect(trialInputsCurrent(store, inputs)).toBe(!withPolicy);
+      inner.destroy();
+    },
+  );
+
+  it('uses live row options for lock coupling before publication', () => {
+    const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }), {
+      overflowMode: 'unplaced',
+    });
+    store.setChildOrder(group, [clear, locked]);
+    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 60 } });
+    store.setHints(group, { aspect: 1 });
+    store.setLock(locked, { resize: true });
+    store.updateContainerConfig(root, { crossAlign: 'stretch' });
+    store.flushNow();
+    const inner = new ContainerHost(store, group, registry);
+    inner.setViewport({ w: 100, h: 100 });
+    const host = outerHost(store);
+    const bounds = () =>
+      host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(inner.layout().placements.has(locked)).toBe(false);
+    expect(bounds()!.valueMax).toBeGreaterThan(bounds()!.valueMin);
+    store.updateContainerConfig(root, { crossAlign: 'start' });
+    expect(store.published.getNode(root)?.container?.config).toMatchObject({
+      crossAlign: 'stretch',
+    });
+    expect(bounds()!.valueMax).toBe(bounds()!.valueMin);
+    expect(host.dispatchAffordance(seam)).toBe(false);
+    inner.destroy();
+    host.destroy();
+  });
+
+  it('uses an icon’s projected shape for nested lock coupling', () => {
+    const store = nested(new Store(), { overflowMode: 'unplaced' });
+    store.setChildOrder(group, [clear, locked]);
+    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 60 } });
+    store.setHints(group, { turn: 35 });
+    store.setLock(locked, { resize: true });
+    store.patchPlacement(group, { minimized: true });
+    store.patchPlacement(other, { icon: true, size: { w: 120, h: 100 } });
+    store.updateContainerConfig(root, {
+      minimize: 'icon',
+      iconWidth: 100,
+      iconHeight: 100,
+      inner: { resizable: true, resizeMode: 'neighbor' },
+    });
+    const wrapped = new Map([...registry, ['outer-strip', desktopStrategy(stripStrategy)]]);
+    const inner = new ContainerHost(store, group, registry);
+    inner.setViewport({ w: 100, h: 100 });
+    expect(inner.layout().placements.has(locked)).toBe(false);
+    const item = layoutItem(store.published, store.published.getNode(group)!, {
+      ...UNHOSTED,
+      registry: wrapped,
+      strategy: wrapped.get('outer-strip'),
+    });
+    expect(item.lock?.resize).toBeFalsy();
+    inner.destroy();
+  });
+
+  it.each([false, true])('draws desktop resize edges with live locks (%s)', (resize) => {
+    const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
+    store.updateContainerConfig(root, { resizable: true });
+    store.patchPlacement(other, { size: { w: 100, h: 80 } });
+    store.setLock(other, { resize: !resize });
+    store.flushNow();
+    const host = outerHost(store, new Map([...registry, ['outer-strip', desktopStrategy()]]));
+    host.layout();
+    store.setLock(other, { resize });
+    expect(!!store.published.getNode(other)?.lock?.resize).toBe(!resize);
+    const layout = host.layout();
+    expect(
+      layout.affordances.some(
+        ({ childId, kind }) => childId === other && kind.startsWith('resize'),
+      ),
+    ).toBe(!resize);
+    host.destroy();
+  });
+
+  it.each([false, true])(
+    'keeps floating geometry at the published size during a live lock change (%s)',
+    (resize) => {
+      const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
+      const strategy = floatingStrategy();
+      store.patchPlacement(other, { floating: true, size: { w: 100, h: 80 } });
+      store.setContainerState(root, {
+        at: { [other]: { x: 10, y: 10, anchor: null, detachedSize: { w: 130, h: 90 } } },
+      });
+      store.setLock(other, { resize: !resize });
+      store.flushNow();
+      const host = outerHost(store, new Map([...registry, ['outer-strip', strategy]]));
+      const before = host.layout().placements.get(other);
+      expect(before?.w).toBe(resize ? 100 : 130);
+      store.setLock(other, { resize });
+      expect(host.layout().placements.get(other)).toEqual(before);
+      expect(
+        layoutRow(store.published, root, {
+          ...UNHOSTED,
+          strategy: gridStrategy,
+        }).items.find(({ id }) => id === other)?.lock?.resize ?? false,
+      ).toBe(resize);
+      host.destroy();
+    },
+  );
 
   it.each([true, false])('draws direct pane resize locks before publication: %s', (lock) => {
     const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));

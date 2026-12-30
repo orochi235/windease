@@ -100,7 +100,12 @@ export interface LayoutPlacement {
   [key: string]: unknown;
 }
 
+/** @internal */
+export const drawnResizeLock = Symbol('drawnResizeLock');
+
 export interface LayoutItem {
+  /** @internal Resize lock of the record that supplied this item’s geometry. */
+  [drawnResizeLock]?: boolean;
   /** The source node’s kind, when projected from a store. */
   kind?: string;
   id: ItemId;
@@ -130,7 +135,8 @@ export interface LayoutItem {
    * strategy reads (`pinned`, `x`, `floating`, your own).
    * `size` is the public "fixed-px pane" API: set it via `store.patchPlacement`
    * to fix a pane's main-axis extent. A strip gutter drag writes the
-   * adjusted pixel size back. Either `Size` dimension is optional.
+   * adjusted pixel size or updates `share` for proportional panes. Either
+   * `Size` dimension is optional.
    *
    * `span` is grid's cell-count analog of `size` — `cols`/`rows` are counts,
    * not pixels. Only `gridStrategy` reads it.
@@ -185,47 +191,25 @@ export interface LayoutNode {
   activity: Record<string, unknown>;
 }
 
-/** Check parameters contravariantly while retaining the registry's erased return types. */
-type HookParameters<T> = {
-  [K in keyof T]: NonNullable<T[K]> extends (...args: infer Args) => unknown
+/** A strategy whose state and affordance metadata are managed by its host. */
+// biome-ignore lint/suspicious/noExplicitAny: the host pairs each strategy with its own state and affordance metadata.
+export type AnyLayoutStrategy<TState = any> = LayoutStrategy<TState, string, any>;
+
+// An unseeded strategy must read undefined, but may create state when it writes.
+type UnseededInputs<Hooks> = {
+  [K in keyof Hooks]: NonNullable<Hooks[K]> extends (...args: infer Args) => unknown
     ? (...args: Args) => unknown
-    : never;
+    : Hooks[K];
 };
-
-declare const stateParameter: unique symbol;
-type StateParameter = typeof stateParameter;
-type HooksWithMarker = LayoutStrategyHooks<StateParameter>;
-type TakesState<Arg> = Arg extends StateParameter
-  ? true
-  : Arg extends { state?: infer State }
-    ? [State] extends [never]
-      ? false
-      : State extends StateParameter
-        ? true
-        : false
-    : false;
-type StatefulKeys<Hooks> = {
-  [K in keyof Hooks]-?: NonNullable<Hooks[K]> extends (...args: infer Args) => unknown
-    ? true extends TakesState<Args[number]>
-      ? K
-      : never
-    : never;
-}[keyof Hooks];
-
-// A never-valued affordance meta fits every strategy's own metadata type.
-type UnseededHooks = Pick<
-  LayoutStrategyHooks<undefined, string, never>,
-  StatefulKeys<HooksWithMarker>
->;
 
 /** A registered strategy must seed its state or accept undefined in every state hook. */
 export type StrategyRegistryEntry =
-  | (LayoutStrategy<unknown> & {
-      initialState: NonNullable<LayoutStrategy<unknown>['initialState']>;
+  | (AnyLayoutStrategy & {
+      initialState: NonNullable<AnyLayoutStrategy['initialState']>;
     })
-  | (LayoutStrategy<unknown> &
-      HookParameters<UnseededHooks> & {
-        float?: HookParameters<Pick<FloatHook<undefined>, 'place' | 'release'>>;
+  | (AnyLayoutStrategy &
+      UnseededInputs<Omit<LayoutStrategyHooks<undefined, string, never>, 'float'>> & {
+        float?: UnseededInputs<FloatHook<undefined>>;
       });
 
 /** Strategies by `container.strategyId`, available to headless and React hosts. */
@@ -345,10 +329,8 @@ export interface Affordance<TMeta = unknown> {
    */
   childId?: NodeId | string;
   /**
-   * Every id whose rendered rect changes when this affordance is dragged.
-   * Populated on gutters (all leaves on both sides) and on single-child
-   * resize affordances (`[childId]`), so the React layer can suppress a
-   * drag when any affected pane is resize-locked without branching on kind.
+   * Every pane the gesture can resize. Omit panes that only change position.
+   * A `lock.resize` on any listed pane disables the affordance.
    */
   affects?: (NodeId | string)[];
   /**
@@ -454,13 +436,10 @@ export interface LayoutPreview {
   /** @internal The row already holds an admitted drop and needs no further admission. */
   landed?: true;
   /**
-   * Present when the drop splits `ontoId`'s slot instead of inserting a
-   * sibling. `insertIndex` and `cell` are ignored because the group takes
-   * the slot `ontoId` already held.
-   *
-   * `config` is the prospective group's strategy config, which the host cannot
-   * derive; without it the halves are off by whatever `gap` and `padding` the
-   * drop will actually commit with.
+   * A direct `layout` caller can describe a group that replaces `ontoId` in
+   * its slot. Supply the prospective group's strategy config to match the
+   * committed gap and padding. `insertIndex` and `cell` are ignored.
+   * Hosted split previews already include the group in the trial tree.
    */
   split?: {
     ontoId: string;
@@ -719,10 +698,10 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * when `TState` excludes `undefined`.
    * `options` is the container's strategy config.
    */
-  initialState?(items: LayoutItem[], options?: Record<string, unknown>): TState;
+  initialState?: (items: LayoutItem[], options?: Record<string, unknown>) => TState;
   /** Which children can receive focus in the current layout. Return
    *  undefined when visibility requires a layout run. This query is pure. */
-  shownChildren?(input: {
+  shownChildren?: (input: {
     items: LayoutItem[];
     state: TState;
     options: Record<string, unknown>;
@@ -731,7 +710,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     pointer?: LayoutPoint;
     /** The hidden children the matching full layout is given, if any. */
     hidden?: HiddenItem[];
-  }): readonly TId[] | undefined;
+  }) => readonly TId[] | undefined;
   /**
    * The least and most this container can measure with its children inside their
    * own limits, spacing included. Its parent lays it out with that, along with
@@ -740,11 +719,11 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * in `items` with its limits already worked out. Leave the hook off, or an axis
    * out, when the children set no limit. This query is pure.
    */
-  limits?(input: {
+  limits?: (input: {
     items: LayoutItem[];
     options: Record<string, unknown>;
-  }): LayoutLimits | undefined;
-  layout(input: {
+  }) => LayoutLimits | undefined;
+  layout: (input: {
     items: LayoutItem[];
     container: Size;
     /** Persisted or seeded state. The host passes `undefined` before the first
@@ -755,8 +734,10 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
      * For inserts and reorders, `items` already contains `preview.insertId`
      * in its prospective slot. Lay out the supplied row and use the ID to
      * recognize the preview pane. Direct callers must prepare the row first.
-     * For splits, see `preview.split`. Set `result.isPreview = true` when the
-     * preview is honored. Strategies may return the regular layout instead.
+     * For hosted splits, the parent's items hold the new group in the target
+     * slot. The group receives the dragged pane among its items with an ordinary
+     * landed preview. Only direct callers supply `preview.split`.
+     * Set `result.isPreview = true` when the preview is honored.
      */
     preview?: LayoutPreview;
     /**
@@ -776,8 +757,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     /** The container's hidden children, in child order; absent when it has
      *  none. A strategy that ignores it lays out exactly as before. */
     hidden?: HiddenItem[];
-  }): LayoutResult<TId, TMeta>;
-  reduce?(
+  }) => LayoutResult<TId, TMeta>;
+  reduce?: (
     state: TState,
     event: LayoutEvent,
     context: {
@@ -788,13 +769,13 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
       /** The currently rendered affordance, when dispatched through a host. */
       affordance?: Affordance<TMeta>;
     },
-  ): TState;
+  ) => TState;
   /**
    * Handle an affordance and return any per-child placement patches it
    * proposes. `ContainerHost` computes the next state with `reduce`, commits
    * it with any uncontrolled patches, then notifies controlled owners.
    */
-  dispatchAffordance?(ctx: {
+  dispatchAffordance?: (ctx: {
     event: LayoutEvent;
     affordance: Affordance<TMeta>;
     store: Omit<Store, 'patchPlacement' | 'setPlacement'>;
@@ -806,13 +787,13 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     hidden?: HiddenItem[];
     /** The strategy state in the dispatching wrapper's own frame. */
     state?: TState | undefined;
-  }): readonly PlacementProposal[] | void;
+  }) => readonly PlacementProposal[] | void;
   /**
    * Answers a host command — a request with no affordance behind it, such as a
    * keyboard shortcut. Sent through `ContainerHost.command`; the state it
    * returns is stored. Return `state` itself for a command it does not know.
    */
-  command?(
+  command?: (
     state: TState,
     cmd: StrategyCommand,
     context: {
@@ -822,7 +803,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
       pointer?: LayoutPoint | undefined;
       hidden?: HiddenItem[];
     },
-  ): TState;
+  ) => TState;
   /**
    * Called by `ContainerHost` when children arrive from another parent or
    * join the shown stack from another page of the same parent. Runs
@@ -831,7 +812,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * A drag also runs it while trying a drop during hover; those writes are
    * taken back, so keep it free of effects outside the store.
    */
-  land?(ctx: {
+  land?: (ctx: {
     ids: NodeId[];
     /** An unsplit survivor that inherits its former group’s placement slot. */
     promotedId?: NodeId;
@@ -843,10 +824,12 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     items: LayoutItem[];
     pointer?: LayoutPoint | undefined;
     hidden?: HiddenItem[];
-  }): TState;
-  /** Drop state belonging to a child that left the container structurally.
-   * Visibility changes keep its state. Runs synchronously while a host is attached. */
-  depart?(id: ItemId, state: TState, context?: DepartureLayout): TState;
+  }) => TState;
+  /** Drop persisted state belonging to a child that left structurally. Runs
+   * synchronously while a host is attached, with persisted state and outside
+   * flow mode. Seeded state does not trigger this hook. Visibility changes
+   * keep the child's state. */
+  depart?: (id: ItemId, state: TState, context?: DepartureLayout) => TState;
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every
@@ -856,7 +839,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * replacement, with `from` in its slot even while it is hidden. Pure. A strategy that keeps child
    * ids in its state or config needs this; without it they go stale.
    */
-  renameChild?(input: {
+  renameChild?: (input: {
     from: ItemId;
     to: ItemId;
     /** Whether a saved ID still belongs to this container, including hidden children. */
@@ -867,7 +850,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     hidden?: HiddenItem[];
     state: TState;
     options: Record<string, unknown>;
-  }): { state?: TState | undefined; options?: Record<string, unknown> };
+  }) => { state?: TState | undefined; options?: Record<string, unknown> };
   /**
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.
@@ -875,11 +858,11 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * carries the container's persisted or initial state and the child being dropped.
    * `reorder` is true when the child already belongs to the destination.
    */
-  canAccept?(
+  canAccept?: (
     items: LayoutItem[],
     options: Record<string, unknown>,
     context?: { state?: TState | undefined; sourceId?: ItemId; reorder?: boolean },
-  ): boolean;
+  ) => boolean;
   /**
    * Optional override for directional keyboard navigation within this
    * container. Return an item id to win, `undefined` to fall through to
@@ -888,7 +871,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * A winning id must name a focusable, visible node. An id that doesn't, and
    * a call that throws, are traced and answered by geometry instead.
    */
-  navigate?(input: {
+  navigate?: (input: {
     items: LayoutItem[];
     from: ItemId;
     direction: 'left' | 'right' | 'up' | 'down';
@@ -899,14 +882,14 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     state?: TState | undefined;
     /** The layout pointer in the container's frame, when tracked. */
     pointer?: LayoutPoint;
-  }): TId | null | undefined;
+  }) => TId | null | undefined;
   /**
    * The grid cell under `point`, in the container's layout pixels, for a
    * `drop.cell` placement. The dragged child (`sourceId`) does not occupy
    * any cells during the check. Returns undefined at an invalid drop point.
    */
   /** Return null when this source uses ordinary insertion, or undefined when it has no valid cell. */
-  cellAt?(input: {
+  cellAt?: (input: {
     items: LayoutItem[];
     container: Size;
     options: Record<string, unknown>;
@@ -920,7 +903,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     insertItem?: LayoutItem;
     /** The container's persisted state, or its strategy's initial state. */
     state?: TState | undefined;
-  }): LayoutDropCell | null | undefined;
+  }) => LayoutDropCell | null | undefined;
   /**
    * Present on a strategy that places children free of any tiling — floating,
    * desktop. A stack's `tear: 'float'` looks for it on an ancestor, and
@@ -939,13 +922,13 @@ export interface FloatHook<TState = unknown> {
    *  has them cleared, since they mean nothing to a stack. */
   keys: readonly string[];
   /** Whether this child is in the floating layer. Omitted when all children float. */
-  floats?(item: LayoutItem, options: Record<string, unknown>): boolean;
+  floats?: (item: LayoutItem, options: Record<string, unknown>) => boolean;
   /** Whether a raise may persist this child's implicit position through `place`. */
-  hasImplicitPosition?(item: LayoutItem, options: Record<string, unknown>): boolean;
+  hasImplicitPosition?: (item: LayoutItem, options: Record<string, unknown>) => boolean;
   /** What to write so child `id` floats with its top-left corner at `at`,
    *  container-relative: placement keys, and the container's next state for a
    *  strategy that keeps positions there. Pure. */
-  place(input: {
+  place: (input: {
     id: string;
     at: LayoutPoint;
     /** Destination layout pointer in the same frame as `at`. */
@@ -960,8 +943,8 @@ export interface FloatHook<TState = unknown> {
     incumbent?: LayoutItem;
     /** A transferring child, whose sizing is available before it joins this container. */
     incoming?: LayoutItem;
-  }): { placement: Record<string, unknown>; state?: TState };
+  }) => { placement: Record<string, unknown>; state?: TState };
   /** The container's next state once child `id` docks out of it, for a
    *  strategy that keeps positions there. Pure. */
-  release?(input: { id: string; state: TState }): TState;
+  release?: (input: { id: string; state: TState }) => TState;
 }

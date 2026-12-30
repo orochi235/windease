@@ -244,6 +244,7 @@ export type {
   Affordance,
   AffordanceBury,
   AffordanceReveal,
+  AnyLayoutStrategy,
   Arrangement,
   BuiltinAffordanceKind,
   DepartureLayout,

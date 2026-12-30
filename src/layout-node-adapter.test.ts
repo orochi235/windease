@@ -4,9 +4,11 @@ import { ContainerHost } from './container-host/index.js';
 import { pageStrategy } from './layout/page.js';
 import { stripStrategy } from './layout/strip/index.js';
 import {
+  childToLayoutItem,
   getLayoutNodes,
   layoutContextOf,
   layoutRow,
+  limitHints,
   nodeToLayoutItem,
   nodeToLayoutNode,
 } from './layout-node-adapter.js';
@@ -299,6 +301,51 @@ describe('runStrategyForContainer', () => {
     expect(result.placements.size).toBeGreaterThan(0);
     expect(result.placements.has(asNodeId('a'))).toBe(true);
     expect(result.placements.has(asNodeId('b'))).toBe(true);
+  });
+
+  it('uses the headless parent registry for later child and limit projections', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const group = asNodeId('group');
+    const child = asNodeId('child');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(
+      createNode({ id: group, parentId: parent, container: { strategyId: 'alias', config: {} } }),
+    );
+    store.registerNode(
+      createNode({ id: child, parentId: group, hints: { minSize: { w: 80, h: 0 } } }),
+    );
+    store.showNode(group);
+    store.showNode(child);
+    const registry = new Map([['alias', stripStrategy]]);
+    runStrategyForContainer(
+      store,
+      parent,
+      { w: 300, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      registry,
+    );
+    const node = store.published.getNode(group)!;
+    expect(childToLayoutItem(store.published, node).hints?.minSize?.w).toBe(80);
+    expect(limitHints(store.published, node)?.minSize?.w).toBe(80);
+
+    const mounted = new ContainerHost(
+      store,
+      parent,
+      new Map([
+        ['strip', stripStrategy],
+        ['alias', { ...stripStrategy, limits: () => ({ min: { w: 96 } }) }],
+      ]),
+    );
+    expect(childToLayoutItem(store.published, node).hints?.minSize?.w).toBe(96);
+    expect(limitHints(store.published, node)?.minSize?.w).toBe(96);
+    mounted.destroy();
   });
 
   it('gives a child that was registered and never shown no room and no seam', () => {

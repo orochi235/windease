@@ -51,7 +51,10 @@ shown. A direct caller must splice the pane into the row before calling
 `layout`. Some built-ins can use `preview.insertItem` as fallback data for a
 missing arrival. A custom strategy can rely on the supplied row.
 
-A split preview describes the group replacing a target slot in `preview.split`.
+For a hosted split, the parent's items include the new group in the target
+slot. The group receives the dragged pane among its items and an ordinary
+landed preview. A direct caller can supply `preview.split` when it calls
+`layout`.
 
 ## The rules
 
@@ -73,7 +76,7 @@ children past their constraints, so a host can scroll or resize deliberately.
 | `reduce` | fold a gesture into your own state |
 | `dispatchAffordance` | write per-child placement instead of container state |
 | `canAccept` | refuse a drop you cannot lay out |
-| `depart` | drop what your state holds for a child that left |
+| `depart` | drop persisted state for a child that left a non-flow container |
 | `renameChild` | rename a child in your state and config when another takes its slot |
 | `navigate` | override directional navigation inside you |
 

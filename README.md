@@ -2241,6 +2241,15 @@ pane hears about that too. Without React, the same thing is
 `host.registerPlacementControl(id, commit)`, and `host.writePlacement` is the
 write that respects it.
 
+An exact proposal or a placement written synchronously inside the commit
+callback counts as the owner's answer for drag cancellation. If an owner
+clamps or otherwise changes the proposal and writes it later, call
+`change.acknowledge?.(placement)` with the placement it commits. Each
+proposal has its own acknowledgement, including in React's
+`onPlacementChange`. A keyboard move is announced where the owner put
+the pane, including a clamp that lands in a later render: the owner's first
+change to the placement answers the key, acknowledged or not.
+
 Gutters are operable from the keyboard. Each renders as `role="separator"`
 carrying `aria-orientation` and `aria-valuenow` / `aria-valuemin` /
 `aria-valuemax`, named after the panes it moves. Arrow keys along its
@@ -2554,7 +2563,7 @@ calls `move`, then exactly one of `release` or `cancel`, and has let go of every
 listener by then. Escape, `pointercancel`, a lost capture, the window blurring,
 its page going away, and a release nobody saw all cancel. While active, the
 session prevents native drag and text selection on its window and in the
-shadow root named by `capture`. Use `nativeDrag: 'caller'` to supply your own policy.
+shadow roots enclosing the press or any capture target. Use `nativeDrag: 'caller'` to supply your own policy.
 Outside React, `new Gesture(options)` is the
 same object.
 
@@ -2814,6 +2823,10 @@ const focusedRoot = store.focusedId ? store.getRoot(store.focusedId) : undefined
 a root. Something that follows focus, such as a dock rendered beside whichever
 root holds it, reads that and places the dock in your own layout, since your
 CSS places the roots.
+
+A node machine can move to another store after its previous store has finished
+delivering its queued transitions. Registration while those deliveries are
+pending raises `machine-already-owned`.
 
 Roots can come and go: `registerNode` one and render a `<WorkspaceRoot>` for
 it, and recompute `seams` to include it. Removing a zone destroys what is in it,
@@ -3310,6 +3323,11 @@ converts between the two.
 `ItemId` (a string) to `depart`, `renameChild`, `navigate`, and `canAccept`.
 Update those hooks to accept strings and narrow IDs before looking up entries
 keyed by a subset of the container's children.
+
+Hook parameters are checked against every input their callers can supply.
+Handle an omitted `canAccept` context and an undefined state whenever the
+corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
+that hold strategies with different state and affordance metadata types.
 
 ### 3.0.0 — strategies rename a replaced child
 

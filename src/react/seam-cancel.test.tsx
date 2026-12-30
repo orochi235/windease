@@ -277,11 +277,16 @@ describe('canceling a resize drag', () => {
             <Panel
               id={id('a')}
               placement={{ size: { w } }}
-              onPlacementChange={(next: Record<string, unknown>) => {
+              onPlacementChange={(next, change) => {
                 const { w: asked } = next.size as { w: number };
                 handed.push(asked);
-                if (late) owed.push(() => setW(answer(asked)));
-                else setW(answer(asked));
+                const land = () => {
+                  const width = answer(asked);
+                  if (width !== asked) change.acknowledge?.({ size: { w: width } });
+                  setW(width);
+                };
+                if (late) owed.push(land);
+                else land();
               }}
             />
             <Panel id={id('b')} />
@@ -314,6 +319,19 @@ describe('canceling a resize drag', () => {
       ]);
       expect(placement(store, 'a')).toEqual({ size: { w: answer(handed.at(-1)!) } });
       await pressEscape();
+      expect(placement(store, 'a')).toEqual(was);
+    });
+
+    it('restores after two clamped answers arrive after their proposals', async () => {
+      const { store, container, handed, flush } = await owned((w) => (w === 200 ? w : w - 5), true);
+      await drag(container, 'resize-x-a', [
+        [20, 0],
+        [40, 0],
+      ]);
+      await flush();
+      expect(placement(store, 'a')).toEqual({ size: { w: handed.at(-1)! - 5 } });
+      await pressEscape();
+      await flush();
       expect(placement(store, 'a')).toEqual(was);
     });
 

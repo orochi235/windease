@@ -7,6 +7,7 @@ import {
   logPlacement,
   releaseDragHandoffs,
   undoDrag,
+  watchDragAnswers,
 } from './drag-log.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
@@ -41,7 +42,9 @@ describe('controlled drag history', () => {
       expect(log[dragPanes].get(id)?.placement.get('size')?.handoffs).toHaveLength(
         alternating ? 2 : 1,
       );
-      store.patchPlacement(id, { size: { w: 110 } });
+      const answer = { size: { w: 110 } };
+      log[dragPanes].get(id)?.placement.get('size')?.latest?.handoff.acknowledge?.(answer);
+      store.patchPlacement(id, answer);
       expect(undoDrag(store, parentId, log)).toBe(true);
       expect(store.truth.getNode(id)?.membership?.placement).toEqual(before);
     },
@@ -113,11 +116,24 @@ it('stops tracking unanswered offers when their gesture ends', () => {
   const offer = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
   expect(offer).toBeDefined();
   releaseDragHandoffs(store, log);
-  store.patchPlacement(a, { size: { w: 115, h: 80 } });
+  offer?.acknowledge?.({ size: { w: 115, h: 80 } });
   expect(offer?.answer).toBeUndefined();
 
   step(a, { w: 130, h: 80 }, true);
   const active = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
-  store.patchPlacement(a, { size: { w: 125, h: 80 } });
+  active?.acknowledge?.({ size: { w: 125, h: 80 } });
   expect(active?.answer).toEqual({ size: { w: 125, h: 80 } });
+});
+
+it('reports a late stored size without taking it as the owner’s answer', () => {
+  const { store, a, log, step } = resizeHistory();
+  step(a, { w: 120, h: 80 }, true);
+  const offer = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
+  const reports: unknown[] = [];
+  expect(watchDragAnswers(store, log, (...report) => reports.push(report))).toBe(true);
+  store.patchPlacement(a, { size: { w: 115, h: 80 } });
+  store.patchPlacement(a, { size: { w: 130, h: 80 } });
+  expect(reports).toEqual([[a, true, true]]);
+  expect(offer?.answer).toBeUndefined();
+  expect(watchDragAnswers(store, log, () => {})).toBe(false);
 });

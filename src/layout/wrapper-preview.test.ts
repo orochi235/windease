@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { checkAccept, dropOutcomeFor } from '../dnd/DragEngine/accept/trial.js';
 import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
-import type { HostPreview, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
+import type { AnyLayoutStrategy, HostPreview, StrategyRegistry } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { commitDrop, withDropOutcome } from '../test-utils/drop-outcome.js';
@@ -31,7 +31,7 @@ const Z = asNodeId('z');
 
 function host(
   c: Case,
-  strategy: LayoutStrategy<never, string, unknown>,
+  strategy: AnyLayoutStrategy,
 ): { h: ContainerHost; store: Store; registry: StrategyRegistry } {
   const store = new Store();
   store.registerNode(
@@ -62,7 +62,7 @@ function host(
 }
 
 it('previews a same-grid cell drop in the committed compacting order', () => {
-  const strategy = gridStrategy as LayoutStrategy<never, string, unknown>;
+  const strategy = gridStrategy as AnyLayoutStrategy;
   const config = { cols: 2, rows: 2, compact: 'up' };
   const cell = { col: 0, row: 1 };
   const c: Case = {
@@ -95,7 +95,7 @@ it('previews a same-grid cell drop in the committed compacting order', () => {
  * layout once the drop commits. `arrival` starts in another zone.
  */
 async function previewAndCommit(
-  strategy: LayoutStrategy<never, string, unknown>,
+  strategy: AnyLayoutStrategy,
   config: Record<string, unknown>,
   children: Child[],
   request: HostPreview,
@@ -115,7 +115,7 @@ async function previewAndCommit(
 
 /** {@link host}, with `arrivalId` in a strip zone of its own unless it is one of `children`. */
 function withArrival(
-  strategy: LayoutStrategy<never, string, unknown>,
+  strategy: AnyLayoutStrategy,
   config: Record<string, unknown>,
   children: Child[],
   arrivalId: string,

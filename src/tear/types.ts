@@ -1,9 +1,9 @@
 import type { CollapseDrag } from '../collapse.js';
-import type { LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import type { AnyLayoutStrategy, LayoutItem, Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { LayoutPoint } from '../space.js';
 
-export type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+export type AnyStrategy = AnyLayoutStrategy;
 
 export type Measure = (id: NodeId) => Size | undefined;
 

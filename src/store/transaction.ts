@@ -6,7 +6,17 @@ import {
 } from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
-import { RESPONSE_LIMIT } from '../response-limit.js';
+import {
+  enterResponseDelivery,
+  leaveResponseDelivery,
+  NOTIFICATION_LIMIT,
+  noteDeliveryResponse,
+  RESPONSE_DELIVERY_LIMIT,
+  RESPONSE_LIMIT,
+  type ResponseSource,
+  responseDeliveryExceeded,
+  setResponseSource,
+} from '../response-limit.js';
 import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
@@ -26,7 +36,7 @@ export const MACHINE = 'machine';
 
 type DeliveryName = keyof StoreEvents | typeof MACHINE;
 
-interface Delivery {
+interface Delivery extends ResponseSource {
   readonly name: DeliveryName;
   readonly run: () => void;
   readonly dropped?: (() => void) | undefined;
@@ -83,7 +93,6 @@ export interface DeliverySession {
 
 const NAMED_IN_LOOP_ERROR = 6;
 // Subscriber flushes are synchronous and each nested notification uses stack space.
-const NOTIFICATION_LIMIT = 32;
 const notifications = new WeakMap<
   StoreCore,
   {
@@ -260,6 +269,7 @@ export function transact<T>(c: StoreCore, fn: SynchronousCallback<T>, label?: st
 
 function commit(c: StoreCore, tx: Transaction): void {
   if (!tx.touched && tx.queue.length === 0 && !tx.pair && !tx.flush && !tx.reset) return;
+  noteDeliveryResponse();
   if (!c.delivery && !tx.flush && !tx.reset && c.publisher.passthrough && c.emitter.unheard(tx)) {
     if (tx.touched) c.publisher.schedule();
     return;
@@ -313,6 +323,7 @@ function queue(
   run: () => void,
   dropped: (() => void) | undefined,
 ): void {
+  noteDeliveryResponse();
   const { current } = session;
   session.queue.push({
     name,
@@ -341,6 +352,15 @@ export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => voi
     fn(c.delivery);
     return;
   }
+  enterResponseDelivery();
+  try {
+    startDelivery(c, fn);
+  } finally {
+    leaveResponseDelivery();
+  }
+}
+
+function startDelivery(c: StoreCore, fn: (session: DeliverySession) => void): void {
   const session: DeliverySession = {
     queue: [],
     at: 0,
@@ -368,9 +388,10 @@ function deliver(c: StoreCore, session: DeliverySession): InvariantViolationErro
   for (;;) {
     const next = session.queue[session.at];
     if (next) {
-      if (next.responses > RESPONSE_LIMIT) return abandonLoop(c, session, next);
+      if (responseDeliveryExceeded(next.responses)) return abandonLoop(c, session, next);
       session.at += 1;
       session.current = next;
+      const source = setResponseSource(next);
       try {
         next.run();
       } catch (error) {
@@ -378,9 +399,15 @@ function deliver(c: StoreCore, session: DeliverySession): InvariantViolationErro
         if (!(error instanceof InvariantViolationError)) throw error;
         abandon(c, session);
         return error;
+      } finally {
+        setResponseSource(source);
       }
-    } else if (session.pair) closePair(c, session);
-    else return undefined;
+      if (responseDeliveryExceeded(next.responses)) return abandonLoop(c, session, next);
+    } else if (session.pair) {
+      closePair(c, session);
+      if (session.current && responseDeliveryExceeded(session.current.responses))
+        return abandonLoop(c, session, session.current);
+    } else return undefined;
   }
 }
 
@@ -391,7 +418,12 @@ function closePair(c: StoreCore, session: DeliverySession): void {
   // It answers whatever came last, so a listener that keeps reopening the pair is a loop too.
   const name = 'transaction.end';
   session.current = { name, run: nothing, responses: session.current?.responses ?? 0 };
-  c.emitter.deliver(name, { ...pair });
+  const source = setResponseSource(session.current);
+  try {
+    c.emitter.deliver(name, { ...pair });
+  } finally {
+    setResponseSource(source);
+  }
 }
 
 /** Drop what is queued unheard. What committed stands. */
@@ -415,14 +447,15 @@ function abandonLoop(
   session: DeliverySession,
   next: Delivery,
 ): InvariantViolationError {
+  const limit = next.responses > RESPONSE_LIMIT ? RESPONSE_LIMIT : RESPONSE_DELIVERY_LIMIT;
   const events = [...session.queue.slice(Math.max(0, session.at - NAMED_IN_LOOP_ERROR), session.at)]
     .map(({ name }) => name)
     .concat(next.name);
   abandon(c, session);
-  trace('store', `event loop: stopped after ${RESPONSE_LIMIT} responses`, events);
+  trace('store', `event loop: stopped after ${limit} responses`, events);
   return new InvariantViolationError(
     'event-loop',
-    `listeners kept answering each other past ${RESPONSE_LIMIT} changes: … → ${events.join(' → ')}`,
+    `listeners kept answering each other past ${limit} changes: … → ${events.join(' → ')}`,
     { events },
   );
 }

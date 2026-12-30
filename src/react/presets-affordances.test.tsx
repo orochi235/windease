@@ -275,7 +275,11 @@ describe('controlled placement in the declarative path', () => {
 
     expect(onA).toHaveBeenCalledTimes(1);
     expect(onA.mock.calls[0]?.[0]).toEqual({ size: { h: 208 } });
-    expect(onA.mock.calls[0]?.[1]).toEqual({ affordanceId: 'resize-y-a', parentId: Z });
+    expect(onA.mock.calls[0]?.[1]).toEqual({
+      affordanceId: 'resize-y-a',
+      parentId: Z,
+      acknowledge: expect.any(Function),
+    });
   });
 
   it('routes placement changes through the actual parent of an externally declared Panel', () => {
@@ -304,7 +308,11 @@ describe('controlled placement in the declarative path', () => {
     fireEvent.keyDown(gutter(host(Z)), { key: 'ArrowDown' });
     expect(commit).toHaveBeenLastCalledWith(
       { size: { h: 108 } },
-      { affordanceId: 'resize-y-a', parentId: Z },
+      {
+        affordanceId: 'resize-y-a',
+        parentId: Z,
+        acknowledge: expect.any(Function),
+      },
     );
     expect(sizeH(store, A)).toBe(100);
 
@@ -312,7 +320,7 @@ describe('controlled placement in the declarative path', () => {
     fireEvent.keyDown(gutter(host(other)), { key: 'ArrowDown' });
     expect(commit).toHaveBeenLastCalledWith(
       { size: { h: 108 } },
-      { affordanceId: 'resize-y-a', parentId: other },
+      { affordanceId: 'resize-y-a', parentId: other, acknowledge: expect.any(Function) },
     );
     expect(commit).toHaveBeenCalledTimes(2);
     expect(sizeH(store, A)).toBe(100);

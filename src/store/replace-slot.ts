@@ -8,7 +8,13 @@ import {
 } from '../focus/strategy-visibility.js';
 import { claimStrategySize, rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
-import type { FloatHook, HiddenItem, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import type {
+  AnyLayoutStrategy,
+  FloatHook,
+  HiddenItem,
+  LayoutItem,
+  Size,
+} from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { sameConfig, strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
@@ -24,7 +30,7 @@ import { getPinnedIndex } from './reads.js';
 import { readTrialSize, recordTrialInput } from './trial.js';
 import type { StoreView } from './view.js';
 
-type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+type AnyStrategy = AnyLayoutStrategy;
 
 /** Whether the settled row drew the incoming child in the slot it inherited. */
 export function keptSlotPosition(
