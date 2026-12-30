@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Repeat the current drag decision when the trace collector changes.
+
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
 
 - Allow pushing a fixed-size pane past its floor to hide it when its neighbor has room.

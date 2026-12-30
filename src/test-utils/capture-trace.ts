@@ -14,7 +14,7 @@ export interface TraceCapture {
 
 interface ActiveCapture {
   categories: TraceCategory[];
-  lines: string[];
+  write: NonNullable<Parameters<typeof setTraceSink>[0]>;
 }
 
 const captures: ActiveCapture[] = [];
@@ -35,11 +35,7 @@ function renderData(data: unknown): string {
 function refreshCapture(): void {
   const active = captures.at(-1);
   if (active) {
-    setTraceSink((tag, message, data) => {
-      active.lines.push(
-        data === undefined ? `${tag} ${message}` : `${tag} ${message} ${renderData(data)}`,
-      );
-    }, active.categories);
+    setTraceSink(active.write, active.categories);
   } else {
     restore?.();
     restore = undefined;
@@ -49,7 +45,12 @@ function refreshCapture(): void {
 /** Capture trace logs until the test finishes or the capture is stopped. */
 export function captureTrace(...categories: TraceCategory[]): TraceCapture {
   const lines: string[] = [];
-  const capture = { categories, lines };
+  const capture: ActiveCapture = {
+    categories,
+    write(tag, message, data) {
+      lines.push(data === undefined ? `${tag} ${message}` : `${tag} ${message} ${renderData(data)}`);
+    },
+  };
   const stop = (): void => {
     const index = captures.indexOf(capture);
     if (index < 0) return;
