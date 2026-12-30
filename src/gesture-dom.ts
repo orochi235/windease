@@ -309,7 +309,7 @@ export function startPointerSession(
     targetWindow?.removeEventListener('pointerdown', onPress, true);
     targetWindow?.removeEventListener('blur', onBlur);
     targetWindow?.removeEventListener('pagehide', onPageHide);
-    targetWindow?.document.removeEventListener('visibilitychange', onVisibility);
+    targetWindow?.removeEventListener('visibilitychange', onVisibility, true);
   };
   const settle = (call: () => void) => {
     detach();
@@ -411,7 +411,8 @@ export function startPointerSession(
   targetWindow?.addEventListener('pointerdown', onPress, true);
   targetWindow?.addEventListener('blur', onBlur);
   targetWindow?.addEventListener('pagehide', onPageHide);
-  targetWindow?.document.addEventListener('visibilitychange', onVisibility);
+  // Captured on the window, which sees the document's event without needing its document.
+  targetWindow?.addEventListener('visibilitychange', onVisibility, true);
 
   return {
     get active() {
