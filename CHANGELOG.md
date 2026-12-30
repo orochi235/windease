@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the scroll origin steady when generated overflow margins change, and preserve authored margins even when their sizes match.
+
 - Keep both stored workspace seam extents when a skewed or turned root is resized.
 
 - Keep logical insets, commented shorthands, and box-relative font lengths intact in fitted layouts, and ignore cleared edge declarations.

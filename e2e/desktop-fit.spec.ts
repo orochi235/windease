@@ -249,6 +249,18 @@ test('lets class margins override overflow compensation and beats a universal re
   await expect(box).toHaveCSS('margin-left', '80px');
 });
 
+test('keeps an authored margin equal to the overflow extent visible', async ({ page }) => {
+  await page.goto('/?story=desktop--overflow-cascade');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  await expect(box).toHaveCSS('margin-left', '80px', { timeout: 25_000 });
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(80);
+  await page.addStyleTag({ content: '.authored-overflow-margin { margin-left: 80px; }' });
+  await box.evaluate((el) => el.classList.add('authored-overflow-margin'));
+  await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(0);
+  await expect(box).toHaveCSS('margin-left', '80px');
+});
+
 test('keeps an opacity transition running during overflow style refresh', async ({ page }) => {
   await page.goto('/?story=desktop--overflow-cascade');
   const scroller = page.getByTestId('cascade-scroller');
