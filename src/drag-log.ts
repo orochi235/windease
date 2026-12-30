@@ -269,6 +269,7 @@ export function logHint(
   pane.hold &&= hold;
   log[dragWrites]++;
   pane.hint = chain(pane.hint, 'size', { from: hints?.size, to });
+  if (!hold) log[dragResized].add(id);
 }
 
 export function logConfig(log: DragLog, from: unknown, to: unknown): void {

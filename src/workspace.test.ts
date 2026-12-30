@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
-import { createDragLog, undoDrag } from './drag-log.js';
+import { createDragLog, dragResized, undoDrag } from './drag-log.js';
 import { captureSeam, commitBury, commitReveal, restorableSeam } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
@@ -1254,6 +1254,36 @@ describe('dispatchWorkspaceSeam', () => {
     dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', 50));
     expect(store.truth.getNode(SIDE)?.hints?.size?.w).toBe(350);
     expect(store.truth.getNode(DOCK)?.hints?.size?.w).toBe(250);
+  });
+
+  it.each([0, 30])('acknowledges a workspace resize only after settlement (%s)', (dx) => {
+    const store = build();
+    const workspace = input(store);
+    const notify = vi.fn();
+    const log = createDragLog();
+    const dispatch = () =>
+      dispatchWorkspaceSeam(
+        workspace,
+        drag('workspace-seam-side-main', dx),
+        undefined,
+        undefined,
+        notify,
+        log,
+      );
+    expect(() =>
+      store.transact(() => {
+        dispatch();
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    expect(notify).not.toHaveBeenCalled();
+    expect(log[dragResized].size).toBe(0);
+    store.transact(() => {
+      dispatch();
+      expect(notify).not.toHaveBeenCalled();
+    });
+    expect(notify).toHaveBeenCalledOnce();
+    expect([...log[dragResized]]).toEqual(dx ? [SIDE] : []);
   });
 
   it('honors a resize lock acquired during the dispatch guard', () => {

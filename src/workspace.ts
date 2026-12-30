@@ -5,6 +5,7 @@ import { limitHints } from './layout-node-adapter.js';
 import type { Affordance, AffordanceBury, LayoutEvent, Rect } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import type { Store } from './store/index.js';
+import { whenTransactionSettles } from './store/transaction.js';
 import type { StoreView } from './store/view.js';
 import { trace } from './trace.js';
 import {
@@ -999,10 +1000,19 @@ export function dispatchWorkspaceSeam(
   }
   const next = Math.min(g.max, Math.max(g.min, g.pos + delta));
   const live = onDispatched && seamAffordance(input, g, read);
+  const acknowledge = () => {
+    if (!live || !onDispatched) return;
+    if (
+      !whenTransactionSettles(input.store, (stood) => {
+        if (stood) onDispatched(live);
+      })
+    )
+      onDispatched(live);
+  };
   // A stale measurement can put the seam outside its new range. An outward
   // drag must stall until the user moves it toward the attainable range.
   if (next === g.pos || delta === 0 || next > g.pos !== delta > 0) {
-    if (live) onDispatched?.(live);
+    acknowledge();
     return;
   }
   const id = sizedOf(seam);
@@ -1027,5 +1037,5 @@ export function dispatchWorkspaceSeam(
       for (const [sibling, drawn] of siblings) write(sibling, drawn, true);
       write(id, size, false);
     }, 'dispatchWorkspaceSeam');
-  if (live) onDispatched?.(live);
+  acknowledge();
 }

@@ -12,7 +12,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { dragResized } from '../drag-log.js';
 import { watchHosts } from '../focus/strategy-visibility.js';
 import { machineIdentity } from '../fsm.js';
 import {
@@ -525,12 +524,7 @@ export function Workspace({
           if (seam && !endpointsHeld(seam)) return false;
           return permits?.(affordance) ?? true;
         },
-        (affordance) => {
-          // The others a seam writes are scaled-down roots, saved as they are drawn.
-          for (const id of (affordance.affects ?? []) as readonly NodeId[])
-            if (written?.has(id)) log?.[dragResized].add(id);
-          onDispatched?.(affordance);
-        },
+        onDispatched,
         log,
       );
     },

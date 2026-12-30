@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Acknowledge workspace resize dispatches after the enclosing transaction commits.
+
 - Compose container views with mixed-case CSS transform keywords.
 
 - Track Enter and Space independently when both keys are held on a control.
