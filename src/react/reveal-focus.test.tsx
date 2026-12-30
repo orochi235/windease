@@ -145,8 +145,13 @@ describe('keyboard reveal focus handoff', () => {
     const read = window.getComputedStyle.bind(window);
     const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
       const style = read(element, pseudo);
-      if (element === pane && hidden) style.visibility = 'hidden';
-      return style;
+      if (element !== pane) return style;
+      return new Proxy(style, {
+        get(target, key) {
+          if (key === 'visibility' && hidden) return 'hidden';
+          return Reflect.get(target, key);
+        },
+      });
     });
     try {
       await settle();
@@ -242,7 +247,8 @@ describe('keyboard reveal focus handoff', () => {
     const outer = attach(scope);
     await settle();
     const removed = attach(outer);
-    await settle();
+    const followed = vi.spyOn(removed, 'addEventListener');
+    await waitFor(() => expect(followed).toHaveBeenCalled());
     const released = vi.spyOn(removed, 'removeEventListener');
     removed.host.remove();
     await settle();
@@ -252,6 +258,58 @@ describe('keyboard reveal focus handoff', () => {
     const pane = mountPane(inner);
     await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
     expect(inner.activeElement).toBe(pane);
+  });
+
+  it.each(['same binding', 'foreign binding'] as const)(
+    'takes provisional focus in the owning workspace under a %s',
+    (kind) => {
+      const store = new Store();
+      const foreign = new Store();
+      store.registerNode(
+        createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(ROOT);
+      store.hideNode(ROOT);
+      const { container, getByRole } = render(
+        <div className="windease-focus-root">
+          <div className="windease-workspace">
+            <div data-workspace-root={ROOT} />
+          </div>
+          <div className="windease-workspace">
+            <button type="button">Show root</button>
+            <div data-workspace-root={ROOT} />
+          </div>
+        </div>,
+      );
+      const binding = container.firstElementChild!;
+      const [other, own] = binding.querySelectorAll<HTMLElement>('[data-workspace-root]');
+      markRenderer(other!, foreign);
+      markRenderer(own!, store);
+      const unbind = bindFocusRoot(binding, kind === 'same binding' ? store : foreign);
+      try {
+        const button = getByRole('button') as HTMLButtonElement;
+        button.focus();
+        revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+        expect(document.activeElement).toBe(own);
+      } finally {
+        unbind();
+      }
+    },
+  );
+
+  it('stops using a provisional root moved out of its workspace', async () => {
+    const { store, root } = revealRoot();
+    const foreign = document.body.appendChild(document.createElement('div'));
+    foreign.className = 'windease-workspace';
+    try {
+      foreign.append(root);
+      mountPane(root);
+      await waitFor(() => expect(document.activeElement).not.toBe(root));
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      expect(store.truth.focusedId).toBeNull();
+    } finally {
+      foreign.remove();
+    }
   });
 
   it('keeps watching a binding’s portal after the provisional root takes focus', async () => {

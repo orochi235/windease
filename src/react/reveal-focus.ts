@@ -7,6 +7,7 @@ import {
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
+  isFocusRootFor,
   isRenderedFor,
   isVisibleFocusTarget,
   nativeModalFor,
@@ -84,7 +85,8 @@ export function revealAndFocus(
 ): void {
   const doc = button.ownerDocument;
   const view = doc.defaultView;
-  const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
+  const focusRoot = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
+  const binding = focusRoot && isFocusRootFor(focusRoot, store) ? focusRoot : null;
   const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
   const workspace = store.truth.getNode(id)?.membership === undefined ? workspaceScope : null;
   const scope = binding ?? workspaceScope ?? (composedParent(button) as HTMLElement | null);
@@ -104,6 +106,13 @@ export function revealAndFocus(
     );
   };
   const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
+  const ownsRoot = (candidate: HTMLElement): boolean => {
+    if (!candidate.matches(rootSelector) || !isRenderedFor(store, candidate)) return false;
+    const owner = closestInComposedTree(candidate, '.windease-workspace');
+    return owner === workspace || (binding !== null && owner === null);
+  };
+  const visibleRoot = (candidate: HTMLElement) =>
+    ownsRoot(candidate) && isVisibleFocusTarget(candidate);
   let fallback: HTMLElement | null = null;
   let cancelled = false;
   let frame: number | undefined;
@@ -203,20 +212,13 @@ export function revealAndFocus(
       retry();
     });
     // The host can replace the root's element while its pane loads.
-    if (fallback && !(fallback.isConnected && fallback.matches(rootSelector))) fallback = null;
+    if (fallback && !(fallback.isConnected && ownsRoot(fallback))) fallback = null;
     const modal = binding ? nativeModalFor(binding) : null;
     if (!fallback && workspace) {
       fallback = binding
-        ? (findInFocusScope(binding, rootSelector, isVisibleFocusTarget) ??
-          visibleFocusWrapper(binding, id, undefined, modal))
-        : findInDomScope(
-            workspace,
-            rootSelector,
-            (candidate) =>
-              isVisibleFocusTarget(candidate) &&
-              isRenderedFor(store, candidate) &&
-              closestInComposedTree(candidate, '.windease-workspace') === workspace,
-          );
+        ? (findInFocusScope(binding, rootSelector, visibleRoot) ??
+          visibleFocusWrapper(binding, id, undefined, modal, ownsRoot))
+        : findInDomScope(workspace, rootSelector, visibleRoot);
       if (fallback) takeCaret(fallback);
     }
     if (store.truth.focusedId !== selected || cancelled) {

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Route provisional reveal focus to the owning workspace, including workspaces inside another store’s focus binding.
+
 - End a pending keyboard focus handoff when its reveal handle unmounts during show.
 
 - Hand off keyboard focus when a revealed pane becomes eligible through layout, CSS state or a newly attached shadow root.
