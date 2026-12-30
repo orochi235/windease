@@ -27,7 +27,7 @@ export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null 
     machine: entry.machine,
     bypass: entry.bypass,
     coalesced: entry.coalesced,
-    eligibleAt: linkedEntries(s, id, entry, dirty, true).reduce(
+    eligibleAt: linkedEntries(s, id, entry, dirty, focus.publication, true).reduce(
       (latest, [, member]) => Math.max(latest, eligibleAt(s, member, focus)),
       eligibleAt(s, entry, focus),
     ),

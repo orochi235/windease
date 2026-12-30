@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import { viewOf } from './fsm.js';
 import { HistoryController } from './history.js';
 import { pageStrategy } from './layout/page.js';
@@ -2697,6 +2698,44 @@ describe('a container publishes with the child its layout has chosen', () => {
     expect(fronts).toEqual(['b']);
     clock.advance(1);
     expect(fronts).toEqual(['b', 'd']);
+  });
+
+  it('updates the pending deadline when a resize changes the chosen child', () => {
+    const clock = new FakeClock();
+    const strategy: LayoutStrategy = {
+      ...stackStrategy,
+      layout: (input) =>
+        stackStrategy.layout({
+          ...input,
+          options: { ...input.options, activeId: input.container.w < 200 ? b : a },
+        }),
+    };
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { lifecycle: 100 } },
+      strategies: { responsive: strategy },
+    });
+    store.registerNode(
+      createNode({ id: region, container: { strategyId: 'responsive', config: {} } }),
+    );
+    store.registerNode(panel(a, region));
+    store.registerNode(panel(b, region));
+    store.showNode(region);
+    store.showNode(a);
+    store.flushNow();
+
+    const host = new ContainerHost(store, region, new Map([['responsive', strategy]]));
+    host.setViewport({ w: 100, h: 100 });
+    store.showNode(b);
+    store.updateContainerConfig(region, { edited: true });
+    expect(store.getPending(region)?.eligibleAt).toBe(100);
+
+    host.setViewport({ w: 300, h: 100 });
+    expect(store.getPending(region)?.eligibleAt).toBe(0);
+    clock.advance(10);
+    expect(store.published.getNode(region)?.container?.config).toEqual({ edited: true });
+    expect(store.published.getNode(b)?.lifecycle.state).not.toBe('visible');
+    host.destroy();
   });
 
   it('publishes an edit to a container that shows the same child without waiting for focus', () => {

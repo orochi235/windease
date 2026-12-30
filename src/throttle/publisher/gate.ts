@@ -54,7 +54,8 @@ export function emitPublished(
 }
 
 export function focusGate(s: PublisherState) {
-  const links = publicationLinks(s).focus;
+  const publication = publicationLinks(s);
+  const links = publication.focus;
   const focusHandoff = s.publishedFocusedId !== s.readGlobals().focusedId;
   const structural =
     focusHandoff &&
@@ -64,7 +65,7 @@ export function focusGate(s: PublisherState) {
     );
   const episode = s.focusEpisode;
   const deadline = s.maxWaitMs > 0 && episode ? episode.since + s.maxWaitMs : Infinity;
-  return { links, structural, deadline, notifyAt: episode?.notifyAt ?? Infinity };
+  return { publication, links, structural, deadline, notifyAt: episode?.notifyAt ?? Infinity };
 }
 
 type FocusGate = ReturnType<typeof focusGate>;
