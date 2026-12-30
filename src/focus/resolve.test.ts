@@ -487,3 +487,24 @@ it('ranks a measured container when its only descendant has stale geometry', () 
     }),
   ).toBe(id('b'));
 });
+
+it.each(['cyclePrev', 'cycleNext'] as const)(
+  'visits every raised pane with stale geometry using %s',
+  (intent) => {
+    const { store, geometry } = grid();
+    store.updateContainerConfig(id('z'), { raise: 'focus' });
+    store.focusNode(id('c'));
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      const to = resolveNavigation({
+        store,
+        geometry: { ...geometry, isCurrent: () => false },
+        from: store.truth.focusedId,
+        intent,
+      });
+      seen.push(to);
+      if (to) store.focusNode(to);
+    }
+    expect(seen).toEqual(intent === 'cyclePrev' ? ['b', 'a', 'c'] : ['a', 'b', 'c']);
+  },
+);

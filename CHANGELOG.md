@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep focus cycling stable when raising panes changes their order before a redraw.
+
 - Let arrow navigation target a measured container while its descendants await a redraw.
 
 - Honor newly opened panes when a strategy or navigation policy selects them before the next draw.

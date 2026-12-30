@@ -5,6 +5,7 @@ import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { askPolicy } from '../store/transaction.js';
 import { trace } from '../trace.js';
+import { raiseModeFor } from './arrangement.js';
 import {
   canNavigateTo,
   isNavigationFocusable,
@@ -123,7 +124,10 @@ export function cycleOrder(
           return a.index - b.index;
         })
         .map(({ id }) => id)
-    : leaves;
+    : navigableLeaves(store, geometry, check, undefined, (parent, children) => {
+        if (raiseModeFor(view, parent, check.strategies))
+          children.sort((a, b) => (created.get(a) ?? 0) - (created.get(b) ?? 0));
+      });
 }
 
 function builtinResolve(

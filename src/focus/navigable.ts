@@ -136,6 +136,7 @@ export function navigableLeaves(
   geometry: GeometrySource,
   check = navigationCheck(geometry),
   eligible?: (id: NodeId) => boolean,
+  orderChildren?: (parent: Node, children: NodeId[]) => void,
 ): NodeId[] {
   const out: NodeId[] = [];
   const walk = (ids: readonly NodeId[]): void => {
@@ -154,6 +155,7 @@ export function navigableLeaves(
       if (children.length > 0) {
         if (!canNavigateWithin(store, geometry, nid, check)) continue;
         const before = out.length;
+        orderChildren?.(node, children);
         walk(children);
         if (out.length > before) continue;
       }
