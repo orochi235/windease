@@ -469,3 +469,21 @@ it.each([false, true, undefined])(
     ).toBe(id(current === false ? 'b' : 'c'));
   },
 );
+
+it('ranks a measured container when its only descendant has stale geometry', () => {
+  const { store, geometry } = grid();
+  store.ensureContainer(id('b'), 'strip', { fill: true });
+  store.registerNode(createNode({ id: id('child'), parentId: id('b'), focus: true }));
+  store.showNode(id('child'));
+  expect(
+    resolveNavigation({
+      store,
+      from: id('a'),
+      intent: 'right',
+      geometry: {
+        rectOf: (node) => geometry.rectOf(node === id('child') ? id('b') : node),
+        isCurrent: (node) => node !== id('child'),
+      },
+    }),
+  ).toBe(id('b'));
+});

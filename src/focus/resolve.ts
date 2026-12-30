@@ -49,8 +49,14 @@ function directional(
   const origin = center(source);
 
   let best: { id: NodeId; score: number } | null = null;
-  for (const candidate of navigableLeaves(store, geometry, check)) {
-    if (candidate === from || geometry.isCurrent?.(candidate, view) === false) continue;
+  const candidates = navigableLeaves(
+    store,
+    geometry,
+    check,
+    (id) => geometry.isCurrent?.(id, view) !== false,
+  );
+  for (const candidate of candidates) {
+    if (candidate === from) continue;
     const r = geometry.rectOf(candidate);
     if (!r) continue;
     const c = center(r);

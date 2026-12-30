@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Let arrow navigation target a measured container while its descendants await a redraw.
+
 - Honor newly opened panes when a strategy or navigation policy selects them before the next draw.
 
 - Land a tab on the shown page when stacking it onto a tab in the same paged container.

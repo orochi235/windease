@@ -135,6 +135,7 @@ export function navigableLeaves(
   store: Store,
   geometry: GeometrySource,
   check = navigationCheck(geometry),
+  eligible?: (id: NodeId) => boolean,
 ): NodeId[] {
   const out: NodeId[] = [];
   const walk = (ids: readonly NodeId[]): void => {
@@ -156,7 +157,7 @@ export function navigableLeaves(
         walk(children);
         if (out.length > before) continue;
       }
-      if (!canNavigateTo(store, geometry, nid, check)) continue;
+      if (eligible?.(nid) === false || !canNavigateTo(store, geometry, nid, check)) continue;
       out.push(nid);
     }
   };
