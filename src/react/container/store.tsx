@@ -469,7 +469,7 @@ export function StoreContainer({
                 {...source}
                 // Keep the containing block stable as the pane acquires a paint rank.
                 style={{ ...source.style, position: 'relative', zIndex: depth?.get(id) }}
-                onClick={clickRaiseHandler(store, parentId, id)}
+                {...clickRaiseHandler(store, parentId, id)}
                 data-node={id}
                 tabIndex={paneTabIndex(focusBinding, rovingId, id, ref.current, true)}
                 role="group"
@@ -616,7 +616,7 @@ export function StoreContainer({
           <div
             {...source}
             style={{ ...childStyle, ...source?.style }}
-            onClick={placement ? clickRaiseHandler(store, parentId, id) : undefined}
+            {...(placement ? clickRaiseHandler(store, parentId, id) : undefined)}
             data-node={placement ? id : undefined}
             {...buryArmed(buryArmedId === id)}
             tabIndex={

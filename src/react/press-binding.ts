@@ -112,7 +112,7 @@ export function samePane(a: BoundPane, b: BoundPane): boolean {
   );
 }
 
-function boundPane(view: StoreView, id: string): BoundPane {
+export function boundPane(view: StoreView, id: string): BoundPane {
   const node = view.getNode(id as NodeId);
   return {
     id,
@@ -126,7 +126,7 @@ function participantIds(affordance: Affordance): readonly string[] | undefined {
   return affordance.resizeParticipants ?? affordance.affects;
 }
 
-function paneIsLive(pane: BoundPane, view: StoreView): boolean {
+export function paneIsLive(pane: BoundPane, view: StoreView): boolean {
   const node = view.getNode(pane.id as NodeId);
   return (
     (node && machineIdentity(node.lifecycle)) === pane.registration &&

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Ignore click-to-raise after the clicked pane is hidden or replaced.
+
 - Keep overflow compensation in sync with manual page scrolling.
 
 - Keep a click affordance armed when an unrelated pointer is canceled.

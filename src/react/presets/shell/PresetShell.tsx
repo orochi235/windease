@@ -177,7 +177,7 @@ export function PresetShell({
     },
     [claimsTouch, holdRef, registry, wrapperRef],
   );
-  const onClick = clickRaiseHandler(store, parentId, id);
+  const clickRaise = clickRaiseHandler(store, parentId, id);
 
   // After children render and self-report, reconcile sibling order.
   useSiblingOrder(id, wrapperRef, registry, sort);
@@ -272,7 +272,7 @@ export function PresetShell({
                 }
               : reorderSource.onPointerDown
           }
-          onClick={onClick}
+          {...clickRaise}
           ref={bindWrapper}
           className={compose(wrapperClass, className)}
           style={
