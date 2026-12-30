@@ -37,7 +37,7 @@ export interface DropChecks {
    * Asked of the tree the drop leaves, before it commits. Where a store-backed
    * commit writes the order, that is the tree the commit leaves.
    */
-  readonly admits: (plan: DropPlan, start: number, hostHandoff: boolean) => boolean;
+  readonly admits: (plan: DropPlan, start: number, hostHandoff?: boolean) => boolean;
   /** Final admission, before handing a committed result to an external owner. */
   readonly finalize?: () => boolean;
 }
