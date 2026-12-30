@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Document the strategy inputs for hosted split previews and direct layout calls.
+
 - Clarify which panes custom resize affordances should list in affects.
 
 - Explain how strip seams persist proportional sizes in placement shares.

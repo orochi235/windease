@@ -453,13 +453,10 @@ export interface LayoutPreview {
   /** @internal The row already holds an admitted drop and needs no further admission. */
   landed?: true;
   /**
-   * Present when the drop splits `ontoId`'s slot instead of inserting a
-   * sibling. `insertIndex` and `cell` are ignored because the group takes
-   * the slot `ontoId` already held.
-   *
-   * `config` is the prospective group's strategy config, which the host cannot
-   * derive; without it the halves are off by whatever `gap` and `padding` the
-   * drop will actually commit with.
+   * A direct `layout` caller can describe a group that replaces `ontoId` in
+   * its slot. Supply the prospective group's strategy config to match the
+   * committed gap and padding. `insertIndex` and `cell` are ignored.
+   * Hosted split previews already include the group in the trial tree.
    */
   split?: {
     ontoId: string;
@@ -750,8 +747,10 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
      * For inserts and reorders, `items` already contains `preview.insertId`
      * in its prospective slot. Lay out the supplied row and use the ID to
      * recognize the preview pane. Direct callers must prepare the row first.
-     * For splits, see `preview.split`. Set `result.isPreview = true` when the
-     * preview is honored. Strategies may return the regular layout instead.
+     * For hosted splits, the parent's items hold the new group in the target
+     * slot. The group receives the dragged pane among its items with an ordinary
+     * landed preview. Only direct callers supply `preview.split`.
+     * Set `result.isPreview = true` when the preview is honored.
      */
     preview?: LayoutPreview;
     /**
