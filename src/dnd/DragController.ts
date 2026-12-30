@@ -691,7 +691,8 @@ export class DragController {
       },
       layoutExtent: () => {
         const el = registration.element();
-        if (el?.namespaceURI === 'http://www.w3.org/2000/svg') return svgLayoutExtent(el);
+        if (el && (el.localName === 'svg' || el.namespaceURI === 'http://www.w3.org/2000/svg'))
+          return svgLayoutExtent(el);
         return el && (el.clientWidth || el.clientHeight) ? contentBoxSize(el) : null;
       },
       contentPoint: (point) => {
@@ -781,14 +782,20 @@ export class DragController {
     if (!el.ownerDocument?.defaultView) return undefined;
     const parent = this.store.truth.getNode(id)?.membership?.parentId;
     const views = parent === undefined ? undefined : this.elements.get(parent);
+    let parentView: Element | null = null;
+    for (let index = (views?.length ?? 0) - 1; index >= 0; index--) {
+      parentView = views![index]!.element();
+      if (parentView) break;
+    }
     for (const { element, holds } of holdingAncestors(el)) {
       if (!holds) continue;
-      const pane = element.getAttribute('data-placement-box') ?? element.getAttribute('data-node');
-      if (pane !== null && pane !== id) return pane as NodeId;
       if (parent !== undefined) {
-        if (element.getAttribute('data-node-container') === parent) return id;
-        if (views?.some((view) => view.element() === element)) return id;
+        if (parentView === element) return id;
+        if (element.getAttribute?.('data-node-container') === parent) return undefined;
       }
+      const pane =
+        element.getAttribute?.('data-placement-box') ?? element.getAttribute?.('data-node');
+      if (pane != null && pane !== id) return pane as NodeId;
     }
     return null;
   }

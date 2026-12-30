@@ -7,8 +7,8 @@ import {
 } from '../../../store/wrap.js';
 import { assertFloatWrapPlacement } from '../../../tear.js';
 import type { DropIntent } from '../../dropIntent.js';
-import { splitDropWrap } from '../../structuralDrop.js';
 import { traceReject } from '../../reject-trace.js';
+import { splitDropWrap } from '../../structuralDrop.js';
 import { dropBranchVisible } from '../branch.js';
 import { isWithin, wraps } from '../tree.js';
 import type { DropWorld } from '../types.js';

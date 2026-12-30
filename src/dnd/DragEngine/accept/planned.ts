@@ -1,4 +1,5 @@
 import type { NodeId } from '../../../node.js';
+import { coreOf } from '../../../store/core.js';
 import { trace } from '../../../trace.js';
 import { type DropPlan, planDrop } from '../commit/plan.js';
 import type { DropCandidate, DropWorld } from '../types.js';
@@ -23,17 +24,20 @@ export function plannedDrop(
   options?: Parameters<typeof planDrop>[3],
 ): PlannedDrop | undefined {
   const site = siteFor(world, draggingId, drop);
+  const version = drop.tear ? coreOf(world.store).version : undefined;
   const plan = site && planDrop(world, draggingId, drop, options);
   if (!plan) return undefined;
   const namesWrapper =
     (plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined;
-  if (plan.kind !== 'tear' && !namesWrapper) return { plan, site };
+  if (!namesWrapper && (plan.kind !== 'tear' || version === coreOf(world.store).version))
+    return { plan, site };
   const current = siteFor(world, draggingId, drop);
   if (
     !current ||
     (namesWrapper && !current.structural) ||
     current.sourceLifecycle !== site.sourceLifecycle ||
     current.targetId !== site.targetId ||
+    current.targetLifecycle !== site.targetLifecycle ||
     current.sourceParentId !== site.sourceParentId
   ) {
     trace('dnd', `${plan.kind} of ${draggingId}: ${site.targetId} changed while planning the drop`);

@@ -192,6 +192,7 @@ function admitsRedirect(
       {
         ...site,
         targetId: settledId,
+        targetLifecycle: settled.lifecycle,
         hoveredId: settledId,
         withinParent: site.sourceParentId === settledId,
         originalTarget: settled.container,
