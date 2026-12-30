@@ -567,24 +567,26 @@ function hasLockedStripDescendant(
         read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
       // A flowed pager can move panes between pages when resized.
       const row: StripConfig = selection.flowed ? {} : selection.options;
-      const axis = axisOf(row);
+      const axis = row.axis ?? 'x';
       const viewport =
         row.overflowMode === 'unplaced' && !next.coupled && axis !== strip.axis
           ? entered.viewport
           : undefined;
       const { drag } = inside;
-      for (let index = 0; index < items.length; index++) {
-        const item = items[index]!;
-        const child = tree.getNode(item.id as NodeId)!;
-        if (viewport) {
-          items[index] = projectedItem(tree, child, node.id, inside, read);
-        } else if (child.container && tree.store.collapsePolicy) {
-          const held = read.collapse({
-            id: child.id,
-            parentId: node.id,
-            ...(drag ? { drag } : {}),
-          });
-          if (held) item.collapse = held;
+      if (viewport || tree.store.collapsePolicy) {
+        for (let index = 0; index < items.length; index++) {
+          const item = items[index]!;
+          const child = tree.getNode(item.id as NodeId)!;
+          if (viewport) {
+            items[index] = projectedItem(tree, child, node.id, inside, read);
+          } else if (child.container) {
+            const held = read.collapse({
+              id: child.id,
+              parentId: node.id,
+              ...(drag ? { drag } : {}),
+            });
+            if (held) item.collapse = held;
+          }
         }
       }
       const size = viewport && selection.area(viewport).size;

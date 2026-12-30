@@ -83,8 +83,10 @@ it.each([
   const before = make(404);
   const unchanged = make(404);
   const after = make(503);
-  unchanged.stack = before.stack;
-  after.stack = before.stack;
+  if (before.stack !== undefined) {
+    unchanged.stack = before.stack;
+    after.stack = before.stack;
+  }
   if (before instanceof AggregateError && unchanged instanceof AggregateError)
     unchanged.errors[0].stack = before.errors[0].stack;
   expect(transactionHistory(before, unchanged).canUndo()).toBe(false);

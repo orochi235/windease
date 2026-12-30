@@ -10,7 +10,7 @@ import { pageStrategy } from './layout/page.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { bow, tilt, warp } from './layout/warp.js';
-import { layoutItem, UNHOSTED } from './layout-node-adapter.js';
+import { layoutItem, layoutRow, UNHOSTED } from './layout-node-adapter.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
@@ -769,7 +769,7 @@ describe('nested strip resize permissions', () => {
     const stacked = wrapper === 'desktop';
     store.patchPlacement(group, stacked ? { size: { w: 180, h: 140 } } : { floating: true });
     store.patchPlacement(other, { icon: true });
-    const strategies: StrategyRegistry = new Map(registry);
+    const strategies = new Map(registry);
     strategies.set(
       'outer-strip',
       stacked ? desktopStrategy(stripStrategy) : floatingStrategy(stripStrategy),
@@ -792,6 +792,26 @@ describe('nested strip resize permissions', () => {
     store.patchPlacement(group, stacked ? { minimized: true } : { floating: false });
     expect(item().lock?.resize).toBe(true);
     host.destroy();
+  });
+
+  it('uses the full assigned page when projecting a single strip pane', () => {
+    const store = nested();
+    store.setLock(locked, { resize: true });
+    store.updateContainerConfig(root, { mode: 'assigned', inner: outer });
+    store.patchPlacement(other, { page: 1 });
+    store.setContainerState(root, { page: 1 });
+    const strategy = pageStrategy(stripStrategy);
+    const strategies = new Map(registry);
+    strategies.set('outer-strip', strategy);
+    const context = { ...UNHOSTED, registry: strategies, strategy };
+    const item = () => layoutItem(store.published, store.published.getNode(group)!, context);
+    const rowItem = () =>
+      layoutRow(store.published, root, context).items.find(({ id }) => id === group);
+    expect(item().lock?.resize).toBeFalsy();
+    expect(rowItem()?.lock?.resize).toBeFalsy();
+    store.setContainerState(root, { page: 0 });
+    expect(item().lock?.resize).toBe(true);
+    expect(rowItem()?.lock?.resize).toBe(true);
   });
 
   it.each([false, true])(
