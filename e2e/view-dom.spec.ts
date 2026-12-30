@@ -38,7 +38,7 @@ const placements = [
 ] as const;
 
 for (const [name, declarations] of placements) {
-  test(`measures the drawn transform with ${name}`, async ({ page }) => {
+  test(`projects drawn destination bounds with ${name}`, async ({ page }) => {
     await page.goto('/');
     const result = await page.evaluate(
       async ({ source, declarations, noTypedOM }) => {
@@ -58,15 +58,26 @@ for (const [name, declarations] of placements) {
         const right = marker.getBoundingClientRect();
         marker.remove();
 
+        const rect = { x: 20, y: 30, z: 0, w: 200, h: 110 };
+        const own = view.placementTransform(slot, getComputedStyle(slot), rect);
+        const projected = view.transformedPlacementBounds({ a: 1, b: 0, c: 0, d: 1 }, rect, own);
+        slot.style.width = '200px';
+        slot.style.height = '110px';
+        const drawn = slot.getBoundingClientRect();
+        const parent = frame.getBoundingClientRect();
         frame.remove();
         return {
           linear: [matrix.a, matrix.b],
           measured: [(right.x - from.x) / 32, (right.y - from.y) / 32],
+          projected: [projected.x, projected.y, projected.w, projected.h],
+          drawn: [drawn.x - parent.x - 8, drawn.y - parent.y - 8, drawn.width, drawn.height],
         };
       },
       { source, declarations, noTypedOM: name === 'origin without Typed OM' },
     );
     for (const [index, value] of result.linear.entries())
       expect(value).toBeCloseTo(result.measured[index]!, 3);
+    for (const [index, value] of result.projected.entries())
+      expect(value).toBeCloseTo(result.drawn[index]!, 1);
   });
 }

@@ -1,3 +1,4 @@
+import { cssLength, cssParts } from './css-length.js';
 import type { PlacedRect } from './layout-types.js';
 import type { ScreenPoint } from './space.js';
 import { trace } from './trace.js';
@@ -681,15 +682,83 @@ function withOwnTransform(
   };
 }
 
-function along(value: string | undefined, size: number): number {
-  const amount = Number.parseFloat(value ?? '') || 0;
-  return value?.endsWith('%') ? (amount / 100) * size : amount;
-}
-
 function originAlong(value: string | undefined, size: number): number {
   if (value === 'left' || value === 'top') return 0;
   if (value === 'right' || value === 'bottom') return size;
-  return !value || value === 'center' ? size / 2 : along(value, size);
+  if (!value || value === 'center') return size / 2;
+  return cssLength(value, size) ?? 0;
+}
+
+type StyleMap = { get(name: string): { toString(): string } | undefined };
+
+function styleMapOf(el: Element): StyleMap | undefined {
+  return (el as Element & { computedStyleMap?(): StyleMap }).computedStyleMap?.();
+}
+
+/** CSSOM resolves these properties against the current size. On engines without
+ * Typed OM, read them on a shallow, out-of-flow copy sized to the destination. */
+function resizedStyle(
+  el: Element,
+  css: CSSStyleDeclaration,
+  w: number,
+  h: number,
+): { transform: string; origin: string } {
+  const html = el as HTMLElement;
+  const map = styleMapOf(el);
+  const current = { transform: css.transform, origin: css.transformOrigin };
+  if (map) {
+    return {
+      transform: map.get('transform')?.toString() || current.transform,
+      origin: map.get('transform-origin')?.toString() || current.origin,
+    };
+  }
+  const view = el.ownerDocument.defaultView;
+  if (
+    !view ||
+    !html.style ||
+    !el.isConnected ||
+    !el.parentNode ||
+    (html.offsetWidth === w && html.offsetHeight === h)
+  )
+    return current;
+
+  const copy = html.cloneNode(false) as HTMLElement;
+  const fixed: Record<string, string> = {
+    position: 'absolute',
+    visibility: 'hidden',
+    'pointer-events': 'none',
+    'box-sizing': 'border-box',
+    width: `${w}px`,
+    height: `${h}px`,
+    'min-width': '0',
+    'min-height': '0',
+    'max-width': 'none',
+    'max-height': 'none',
+    transition: 'none',
+  };
+  for (const name in fixed) copy.style.setProperty(name, fixed[name]!, 'important');
+  el.parentNode.insertBefore(copy, el.nextSibling);
+  try {
+    const destination = view.getComputedStyle(copy);
+    return { transform: destination.transform, origin: destination.transformOrigin };
+  } finally {
+    copy.remove();
+  }
+}
+
+function resolveTransform(transform: string, w: number, h: number): string {
+  if (!/(?:%|calc\(|min\(|max\(|clamp\()/i.test(transform)) return transform;
+  return cssParts(transform)
+    .map((functionText) => {
+      const call = /^(translate(?:3d|[xyz])?)\((.*)\)$/i.exec(functionText);
+      if (!call) return functionText;
+      const name = call[1]!;
+      const args = cssParts(call[2]!, /[,\s]/);
+      const sizes = name.toLowerCase() === 'translatey' ? [h] : [w, h, 0];
+      const values = args.map((value, index) => `${cssLength(value, sizes[index] ?? 0) ?? 0}px`);
+      return `${name}(${values.join(', ')})`;
+    })
+    .join(' ');
 }
 
 /** The slot's CSS transform about the destination box's origin. */
@@ -700,24 +769,56 @@ export function placementTransform(
 ): ElementTransform | undefined {
   if (!css) return undefined;
   const { transform, translate, scale, rotate } = css;
-  const active = (value: string) => value && value !== 'none';
-  if (!(active(transform) || active(translate) || active(scale) || active(rotate))) return;
-  const Matrix = slot.ownerDocument.defaultView?.DOMMatrixReadOnly;
+  const path = css.getPropertyValue?.('offset-path');
+  const active = (value: string | undefined) => value && value !== 'none';
+  if (!(active(transform) || active(translate) || active(scale) || active(rotate) || active(path)))
+    return;
   const w = rect.turn?.w ?? rect.w;
   const h = rect.turn?.h ?? rect.h;
+  const style =
+    active(transform) || active(scale) || active(rotate) || active(path)
+      ? resizedStyle(slot, css, w, h)
+      : { transform, origin: css.transformOrigin };
+  const turned = rect.turn ? `rotate(${rect.turn.deg}deg)` : 'none';
+  const destinationTransform = active(style.transform) ? style.transform : turned;
+  if (active(path) && supportedMotionPath(slot, path!)) {
+    return motionFrame(
+      slot,
+      css,
+      motionContainer(slot, css),
+      {
+        x: rect.x + (rect.w - w) / 2,
+        y: rect.y + (rect.h - h) / 2,
+        w,
+        h,
+      },
+      { transform: destinationTransform, origin: style.origin },
+    );
+  }
+
+  const inset = css.transformBox === 'content-box' || css.transformBox === 'fill-box';
+  const left = inset ? (pixels(css.borderLeftWidth) || 0) + (pixels(css.paddingLeft) || 0) : 0;
+  const top = inset ? (pixels(css.borderTopWidth) || 0) + (pixels(css.paddingTop) || 0) : 0;
+  const rw = inset
+    ? Math.max(0, w - left - (pixels(css.borderRightWidth) || 0) - (pixels(css.paddingRight) || 0))
+    : w;
+  const rh = inset
+    ? Math.max(0, h - top - (pixels(css.borderBottomWidth) || 0) - (pixels(css.paddingBottom) || 0))
+    : h;
+  const Matrix = slot.ownerDocument.defaultView?.DOMMatrixReadOnly;
   let own: LinearTransform = rect.turn
     ? turnedMatrix(IDENTITY_MATRIX, rect.turn.deg)
     : IDENTITY_MATRIX;
   let x = 0;
   let y = 0;
-  if (active(transform)) {
+  if (active(style.transform)) {
     if (Matrix) {
-      const native = new Matrix(transform);
+      const native = new Matrix(resolveTransform(style.transform, rw, rh));
       own = native;
       x = native.e;
       y = native.f;
-    } else if (transform.startsWith('matrix(')) {
-      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = transform
+    } else if (style.transform.startsWith('matrix(')) {
+      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = style.transform
         .slice(7, -1)
         .split(',')
         .map(Number);
@@ -725,6 +826,11 @@ export function placementTransform(
       x = e;
       y = f;
     }
+  }
+  if (active(path)) {
+    const motion = motionRotation(slot, css, path!);
+    own = composed(motion, own);
+    [x, y] = [motion.a * x + motion.c * y, motion.b * x + motion.d * y];
   }
 
   const [sx, sy = sx] = scale?.split(/\s+/) ?? [];
@@ -737,16 +843,11 @@ export function placementTransform(
     c: own.c * scaleX,
     d: own.d * scaleY,
   });
-  const result = slot as Element & {
-    computedStyleMap?(): { get(name: string): { toString(): string } | undefined };
-  };
-  const origin =
-    result.computedStyleMap?.().get('transform-origin')?.toString() || css.transformOrigin;
-  const [first, second] = origin?.split(/\s+/) ?? [];
+  const [first, second] = cssParts(style.origin ?? '');
   const swapped = first === 'top' || first === 'bottom' || second === 'left' || second === 'right';
-  const ox = originAlong(swapped ? second : first, w);
-  const oy = originAlong(swapped ? first : second, h);
-  const [tx, ty] = translate?.split(/\s+/) ?? [];
+  const ox = left + originAlong(swapped ? second : first, rw);
+  const oy = top + originAlong(swapped ? first : second, rh);
+  const [tx, ty] = cssParts(translate ?? '');
   return {
     ...matrix,
     x:
@@ -755,14 +856,14 @@ export function placementTransform(
       matrix.c * oy +
       rotation.a * scaleX * x +
       rotation.c * scaleY * y +
-      along(tx, w),
+      (cssLength(tx ?? '', rw) ?? 0),
     y:
       oy -
       matrix.b * ox -
       matrix.d * oy +
       rotation.b * scaleX * x +
       rotation.d * scaleY * y +
-      along(ty, h),
+      (cssLength(ty ?? '', rh) ?? 0),
   };
 }
 
