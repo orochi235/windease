@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Compose container views with mixed-case CSS transform keywords.
+
 - Track Enter and Space independently when both keys are held on a control.
 
 - Ignore held activation keys when focus moves to a reveal button.

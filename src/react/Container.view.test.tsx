@@ -988,6 +988,13 @@ describe('authored style on a fitted container', () => {
 it.each([
   [{ transform: 'rotate(10deg)' }, 'rotate(10deg) ', '50%', '50%', '50% 50%'],
   [{ rotate: '10deg', transformOrigin: 'top right' }, '', '100%', '0%', 'right top'],
+  [
+    { transform: 'rotate(10deg)', transformOrigin: 'LEFT TOP' },
+    'rotate(10deg) ',
+    '0%',
+    '0%',
+    'LEFT TOP',
+  ],
 ])('applies an authored transform around the view (%o)', (style, own, x, y, origin) => {
   const { transform, transformOrigin } = viewedStyle({ x: 5, y: 6, scale: 2 }, style);
   expect(transform).toBe(
