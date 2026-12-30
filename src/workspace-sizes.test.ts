@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId } from './node.js';
+import { asNodeId, type NodeId } from './node.js';
 import { columnExtent, type SharedGroup, type SizedRoot, solveSizes } from './workspace-sizes.js';
 
 const member = (id: string, measured = 0) => ({
@@ -19,7 +19,7 @@ const group = (id: string, least: number, most: number, ...columns: string[][]):
   most,
   columns: columns.map((column) => column.map((name) => member(name))),
 });
-const saved = (entries: Record<string, [number, number, number?]>) =>
+const saved = (entries: Record<string, [number, number, number?]>): Map<NodeId, SizedRoot> =>
   new Map(
     Object.entries(entries).map(
       ([id, [size, max, min = 0]]) =>
@@ -39,6 +39,29 @@ const extent = (row: SharedGroup, sizes: ReturnType<typeof solveSizes>) =>
   row.columns.reduce((sum, column) => sum + columnExtent(column, sizes), 0);
 
 describe('shared workspace ceilings', () => {
+  it.each([
+    ['upper', 'lower'],
+    ['a', 'b'],
+  ])('fits the row needing the most growth first (%s, %s)', (upper, lower) => {
+    const rows = [group(upper, 300, 500, ['s'], ['u']), group(lower, 400, 500, ['s'], ['l'])];
+    const sizes = solveSizes(rows, saved({ s: [100, 500], u: [100, 500], l: [100, 500] }));
+    expect(['s', 'u', 'l'].map((id) => sizes.get(asNodeId(id)))).toEqual([200, 100, 200]);
+  });
+
+  it.each([0, 50])('fits connected ceilings with only a lower-tier root saved at %s', (size) => {
+    const root = asNodeId('s');
+    const roots = saved({ s: [size, 300] });
+    if (size > 0) roots.get(root)!.locked = true;
+    const rows = [group('a', 100, 300, ['s']), group('b', 100, 300, ['s'])];
+    expect(solveSizes(rows, roots).get(root)).toBe(100);
+    expect(
+      solveSizes(
+        rows.map((row) => ({ ...row, least: 0 })),
+        roots,
+      ).get(root),
+    ).toBe(size);
+  });
+
   it('trades room between positive saved roots before growing a zero-saved root at its floor', () => {
     const top = group('top', 300, 400, ['zero'], ['shared']);
     const lower = group('lower', 0, 200, ['shared'], ['other']);

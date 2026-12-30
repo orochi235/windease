@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep shared sidebar widths stable when workspace root IDs change.
+
 - Restore seam sizes on cancel even when a resize listener dispatches another sample.
 
 - Return an empty strategy layout for headless flow containers, including during previews.
