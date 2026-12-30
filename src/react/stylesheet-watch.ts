@@ -110,6 +110,18 @@ export const STYLE_INTERACTION_EVENTS = [
   'pointerover',
   'pointerout',
 ] as const;
+export const STYLE_STATE_EVENTS = [
+  ...STYLE_INTERACTION_EVENTS,
+  'input',
+  'change',
+  'reset',
+  'toggle',
+];
+export const FRAME_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'style',
+  'aria-valuenow',
+  'aria-valuetext',
+]);
 const STYLE_PRESS_EVENTS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
 
 /** Watch style inputs in the document and in the shadow trees reached by the reader. */
@@ -119,6 +131,7 @@ export function watchStyleInputs(
   accepts: (record: MutationRecord) => boolean = () => true,
   stateEvents: readonly string[] = [],
   deferState = false,
+  deferMutation?: (record: MutationRecord) => boolean,
 ): StylesheetWatch & { settled(): void } {
   const view = doc.defaultView;
   const options = {
@@ -137,6 +150,7 @@ export function watchStyleInputs(
     let stylesheetChanged = false;
     let textChanged = false;
     let attributes: MutationRecord[] | undefined;
+    let deferred = true;
     for (const record of records) {
       if (
         (record.type !== 'attributes' ||
@@ -145,6 +159,7 @@ export function watchStyleInputs(
       )
         stylesheetChanged = true;
       if (!accepts(record)) continue;
+      if (!deferMutation?.(record)) deferred = false;
       if (record.type === 'childList') topologyChanged = true;
       if (record.type === 'characterData') textChanged = true;
       if (record.type === 'attributes') {
@@ -159,8 +174,10 @@ export function watchStyleInputs(
       stylesheetChanged ||
       textChanged ||
       (attributes && changesAttribute(attributes))
-    )
-      read(topologyChanged);
+    ) {
+      if (deferred && !stylesheetChanged) schedule(topologyChanged);
+      else read(topologyChanged);
+    }
   };
   const changes = view?.MutationObserver && new view.MutationObserver(hear);
   const onEffect = () => hearPending(false);
@@ -180,16 +197,20 @@ export function watchStyleInputs(
   };
   // Default actions and the browser's interaction state settle after dispatch.
   let frame: number | undefined;
-  const onState = deferState
-    ? () => {
-        if (frame !== undefined) return;
-        frame = view?.requestAnimationFrame(() => {
-          frame = undefined;
-          hearPending(false);
-        });
-        if (frame === undefined) hearPending(false);
-      }
-    : onEffect;
+  let pendingTopology = false;
+  const schedule = (topologyChanged: boolean) => {
+    pendingTopology ||= topologyChanged;
+    if (frame !== undefined) return;
+    const flush = () => {
+      frame = undefined;
+      const topology = pendingTopology;
+      pendingTopology = false;
+      hearPending(topology);
+    };
+    frame = view?.requestAnimationFrame(flush);
+    if (frame === undefined) flush();
+  };
+  const onState = deferState ? () => schedule(false) : onEffect;
   const watched = new Set<Document | ShadowRoot>();
   const listen = (tree: Document | ShadowRoot) => {
     watched.add(tree);
@@ -241,7 +262,9 @@ export function watchStyleInputs(
  * Report stylesheet, viewport, and DOM changes that can affect the computed style
  * of `el`. Like watchStylesheets, this cannot observe CSSOM changes. For
  * elements off the ancestor line, watch inline style attribute presence, but
- * skip value edits and changes inside `el`. The reader's ResizeObserver
+ * skip value edits, and ignore frame writes and text changes inside `el`.
+ * Script-only form state changes that send no event are invisible, like CSSOM edits.
+ * The reader's ResizeObserver
  * handles their effects on box sizes. Readers that depend on sibling margins
  * must observe those separately.
  * `ownStyle: false` also leaves out the inline style of `el` itself.
@@ -268,18 +291,24 @@ export function watchComputedStyle(
       if (topologyChanged) sync();
       report();
     },
-    ({ target, attributeName, oldValue }) => {
+    ({ target, attributeName, oldValue, type }) => {
       if (target === el) return ownStyle || attributeName !== 'style';
       if (ancestors.has(target as Element)) return true;
+      if (el.contains(target)) {
+        return type === 'childList'
+          ? true
+          : type === 'attributes' &&
+              attributeName !== null &&
+              !FRAME_ATTRIBUTES.has(attributeName) &&
+              !attributeName.startsWith('data-windease-');
+      }
       return (
-        !el.contains(target) &&
-        (attributeName !== 'style' ||
-          oldValue === null ||
-          !(target as Element).hasAttribute('style'))
+        attributeName !== 'style' || oldValue === null || !(target as Element).hasAttribute('style')
       );
     },
-    [...STYLE_INTERACTION_EVENTS, ...STYLE_PRESS_EVENTS],
+    [...STYLE_STATE_EVENTS, ...STYLE_PRESS_EVENTS],
     true,
+    ({ target }) => target !== el && el.contains(target),
   );
   sync();
   return watch;

@@ -19,7 +19,7 @@ import { screenPoint } from '../../space.js';
 import { composedParent, isOrdinaryInline, renderedChildren } from '../../view-dom.js';
 import { watchUpgrades } from '../custom-element-upgrades.js';
 import { useStore } from '../Provider.js';
-import { STYLE_INTERACTION_EVENTS, watchStyleInputs } from '../stylesheet-watch.js';
+import { FRAME_ATTRIBUTES, STYLE_STATE_EVENTS, watchStyleInputs } from '../stylesheet-watch.js';
 import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import { isEditable, preventNativeDrag } from './nativeDrag.js';
 import {
@@ -228,7 +228,6 @@ interface DisplayWatcher {
   refresh(): void;
 }
 
-const FRAME_ATTRIBUTES: ReadonlySet<string> = new Set(['style', 'aria-valuenow', 'aria-valuetext']);
 const displayWatches = new WeakMap<Document, ReturnType<typeof gripDisplayWatch>>();
 
 function gripDisplayWatch(doc: Document) {
@@ -245,7 +244,7 @@ function gripDisplayWatch(doc: Document) {
       for (const grip of grips) if (grip.includes(record.target)) return true;
       return false;
     },
-    ['change', ...STYLE_INTERACTION_EVENTS],
+    STYLE_STATE_EVENTS,
   );
   const follow = () => {
     const trees = new Set<ShadowRoot>();
