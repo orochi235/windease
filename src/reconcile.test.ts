@@ -648,6 +648,21 @@ describe('strategy options written between declarative changes', () => {
     );
   });
 
+  it('keeps a changed flat declaration separate from the live outer value', () => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const before = { resizable: true, inner: { resizable: false } };
+    reconcileContainerConfig(store, Z, before, {}, scope);
+    store.updateContainerConfig(Z, { resizable: false });
+    const next = { resizable: true };
+    reconcileContainerConfig(store, Z, next, before, scope);
+    const config = () => store.truth.getNode(Z)?.container?.config;
+    expect(config()).toEqual({ resizable: false, inner: { resizable: true } });
+    const settled = config();
+    reconcileContainerConfig(store, Z, { ...next }, next, scope);
+    expect(config()).toBe(settled);
+  });
+
   describe('a setting the desktop and its tiled strategy both read, as inner goes', () => {
     const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
     const inner = { overflowMode: 'unplaced' };
@@ -666,7 +681,7 @@ describe('strategy options written between declarative changes', () => {
     const scroll = { overflowMode: 'scroll' };
 
     it('keeps the live value of an unchanged outer declaration', () => {
-      expect(settle(clip, scroll, clip)).toEqual(scroll);
+      expect(settle(clip, scroll, clip)).toEqual({ ...scroll, inner: clip });
     });
 
     it('writes an outer declaration that changes in the same render', () => {
@@ -690,7 +705,9 @@ describe('strategy options written between declarative changes', () => {
         const previous = reconcileContainerConfig(store, Z, before, {}, nested);
         store.updateContainerConfig(Z, { inner: { ...scroll, inner } });
         reconcileContainerConfig(store, Z, { ...declared }, previous, nested);
-        expect(store.truth.getNode(Z)?.container?.config).toEqual(scroll);
+        expect(store.truth.getNode(Z)?.container?.config).toEqual(
+          declared === clip ? { ...scroll, inner: { ...scroll, inner: clip } } : scroll,
+        );
       }
     });
   });

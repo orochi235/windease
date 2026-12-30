@@ -386,15 +386,19 @@ function scopedConfigPatch(
       Object.keys(inner).some(
         (key) =>
           outerOwns(key) &&
-          !Object.hasOwn(prev.inner, key) &&
-          !Object.hasOwn(next.outer, key) &&
-          !Object.hasOwn(next.inner, key) &&
           !sameConfig(
             inner[key],
             Object.hasOwn(outerPatch, key) ? outerPatch[key] : live.outer[key],
           ),
       ));
-  if (keepsNested) return { ...cleared(live.forwarded), ...outerPatch, inner };
+  if (keepsNested) {
+    // Keeping a deeper wrapper must not change which live shared value reaches this wrapper.
+    const carried =
+      prev.nested && Object.hasOwn(inner, 'inner')
+        ? omitOptions(inner, (key) => !isShared(key) || outerOwns(key))
+        : {};
+    return { ...cleared(live.forwarded), ...outerPatch, ...carried, inner };
+  }
   return {
     ...cleared(live.forwarded),
     inner: undefined,

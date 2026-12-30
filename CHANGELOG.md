@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve grid resize declarations independently of the live desktop resize setting.
+
 - Keep inherited options on desktop and pager configurations supplied as instances.
 
 - Keep collapsed and margin-bearing sidebars in the correct workspace track.
