@@ -121,7 +121,13 @@ export function invertFloatPoint(
   // The inner passes can change the depth the outer pass saw. Reproject the
   // candidate between inversions until its intermediate extents settle.
   for (let attempt = 0; attempt < 24; attempt++) {
-    const frame = { x: at.x - size.w * ratio.x, y: at.y - size.h * ratio.y, z: 0, ...size };
+    const frame = {
+      x: at.x - size.w * ratio.x,
+      y: at.y - size.h * ratio.y,
+      z: 0,
+      w: size.w,
+      h: size.h,
+    };
     let result: LayoutResult<string> = { placements: new Map([[id, frame]]), affordances: [] };
     const extents: Size[] = [size];
     for (let i = 0; i < outer; i++) {
@@ -180,7 +186,7 @@ export function invertEvent(
   const { point, rawPoint, dx, dy, grabOffset, grabRatio, press } = event.payload;
   const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
   const innerPointer = pointersFor(passes, at.pointer, at)[0];
-  if (!point && !innerPointer && !event.layoutViewport) return event;
+  if (!point && !rawPoint && !innerPointer && !event.layoutViewport) return event;
   const forwarded = {
     ...event,
     ...(innerPointer ? { layoutPointer: innerPointer } : {}),
@@ -192,7 +198,9 @@ export function invertEvent(
         }
       : {}),
   };
-  if (!point) return forwarded;
+  const payload: LayoutEvent['payload'] = { ...event.payload };
+  if (rawPoint) payload.rawPoint = invertPoint(passes, rawPoint, at);
+  if (!point) return rawPoint ? { ...forwarded, payload } : forwarded;
   const frames = mapped?.frames;
   const grip = desktopGrip(event, affordance, mapped);
   const previous =
@@ -224,7 +232,7 @@ export function invertEvent(
       ? { previous, panes, ratio: grabRatio, resize: edge !== undefined }
       : undefined,
   );
-  const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
+  payload.point = to;
   if (press) {
     const pressedAt = followsGesture ? { ...at, pointer: press.point } : at;
     payload.press = {
@@ -264,7 +272,6 @@ export function invertEvent(
       }
     }
   }
-  if (rawPoint) payload.rawPoint = invertPoint(passes, rawPoint, at);
   return { ...forwarded, payload };
 }
 

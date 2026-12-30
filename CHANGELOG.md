@@ -44,6 +44,35 @@ section below.
 - Long-lived machines release their last delivery snapshot when its subscribers unsubscribe.
 
 - Gestures and undo keep their position when a standalone machine loops before a store write.
+- Warped grid dividers track the pointer as gaps, alignment, and perspective change during resize.
+
+- Warped grid drops account for swell in empty cells and skip unrelated tracks when the projection shares an axis.
+
+- Warped strip reveal handles follow the pane beside the hidden slot.
+
+- Warp traces collisions between declared rectangle coordinates and channels emitted by its passes.
+
+- Dragging a floating pane out of a fill zone preserves the grab point through nested warps.
+
+- Warped grid divider bands follow their own pane edges and stay aligned with frozen headings.
+
+- Swell keeps the same grid divider segment IDs as a pointer arrives or leaves.
+
+- Warped seams defer measuring resize limits until a consumer reads the bounds.
+
+- Warped navigation, commands, lifecycle hooks, and visibility queries use the same pointer frame as layout.
+
+- Warped cell drops and previews use the same hidden slots as the drawn layout.
+
+- Warp preserves floating strategy methods defined on a class prototype.
+
+- Tilt preserves perspective depth for overlapping ordinary panes beside sticky headings.
+
+- A floating pane keeps its grab point when dragging through combined swell and tilt.
+
+- Warp maps raw drag points into strategy coordinates even when the drag has no adjusted point.
+
+- Viewport-only warp passes preserve scroll overflow even when no pane moves.
 
 - The Figma canvas preset supports pointer-anchored wheel zoom and keyboard-operable zoom controls.
 

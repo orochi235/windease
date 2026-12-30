@@ -499,6 +499,7 @@ export function pageStrategy<TInner>(
             insertItem,
             state,
             pointer,
+            hidden,
             ...context
           }) {
             const cfg = options as PageConfig;
@@ -513,6 +514,9 @@ export function pageStrategy<TInner>(
             return inner.cellAt?.call(inner, {
               ...context,
               items: shown,
+              ...(hidden?.length
+                ? { hidden: pageHidden(hidden, items, shown, options, state?.page ?? 0) }
+                : {}),
               container: size,
               options: innerOptions(options, inner),
               point: { x: point.x, y },

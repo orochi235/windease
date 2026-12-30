@@ -12,6 +12,7 @@ import type { LayoutPoint } from '../space.js';
 import { mapChannelRects } from './channel-rects.js';
 import { desktopResizeEdge } from './desktop/resize-edge.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
+import { REVEAL_ANCHOR, type RevealAffordance } from './strip/handles.js';
 
 /**
  * How each field a strategy returns, or is handed, relates to the frame it is
@@ -47,10 +48,11 @@ export const AFFORDANCE_FIELDS = {
   bury: 'ends',
   buryTravel: 'reach',
   reveal: 'direction',
+  [REVEAL_ANCHOR]: 'free',
   [GRID_SEAM_BANDS]: 'bands',
   [GRID_SEAM_NEIGHBORS]: 'free',
 } as const satisfies Table<
-  GridSeam,
+  GridSeam & RevealAffordance,
   | 'rect'
   | 'slice'
   | 'edge'
@@ -138,6 +140,47 @@ export type Handlers<TTable, TOwner, TContext> = Record<
 
 const geometric = new WeakMap<object, [PropertyKey, string][]>();
 
+/** Copy enumerable fields without evaluating an affordance's deferred bounds. */
+export function copyWithLazyBounds<T extends object>(
+  owner: T,
+  transform?: (value: unknown) => unknown,
+  omit?: PropertyKey,
+): T {
+  const lazy = Object.getOwnPropertyDescriptor(owner, 'bounds')?.get;
+  if (!lazy && omit === undefined) return { ...owner };
+  const source = owner as Record<PropertyKey, unknown>;
+  const copy = {} as Record<PropertyKey, unknown>;
+  for (const key of Reflect.ownKeys(owner)) {
+    if (key === omit || (key === 'bounds' && lazy)) continue;
+    if (Object.prototype.propertyIsEnumerable.call(owner, key)) {
+      Object.defineProperty(copy, key, {
+        value: source[key],
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
+  if (lazy) {
+    Object.defineProperty(copy, 'bounds', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const bounds = source.bounds;
+        const value = transform ? transform(bounds) : bounds;
+        Object.defineProperty(copy, 'bounds', {
+          value,
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+        return value;
+      },
+    });
+  }
+  return copy as T;
+}
+
 /** `owner` with every geometric field run through its kind's handler. */
 export function carryFields<TOwner extends object, TTable extends object, TContext>(
   owner: TOwner,
@@ -153,12 +196,17 @@ export function carryFields<TOwner extends object, TTable extends object, TConte
     });
     geometric.set(table, fields);
   }
-  const out = { ...owner } as Record<PropertyKey, unknown>;
   const byKind = handlers as unknown as Record<
     string,
     (v: unknown, o: TOwner, c: TContext) => unknown
   >;
+  const bounds = byKind.bounds;
+  const out = (
+    bounds ? copyWithLazyBounds(owner, (value) => bounds(value, owner, context)) : { ...owner }
+  ) as Record<PropertyKey, unknown>;
+  const deferred = bounds && Object.getOwnPropertyDescriptor(out, 'bounds')?.get;
   for (const [key, kind] of fields) {
+    if (key === 'bounds' && deferred) continue;
     const next = byKind[kind]?.((owner as Record<PropertyKey, unknown>)[key], owner, context);
     if (next === undefined) delete out[key];
     else out[key] = next;

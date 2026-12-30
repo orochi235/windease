@@ -301,7 +301,7 @@ export function cellAt(
   if (!container || !viewport || node.hints?.render === 'flow') return undefined;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.cellAt) return undefined;
-  const { items } = hostRow(s, s.store.published);
+  const { items, hidden } = hostRow(s, s.store.published);
   const incoming =
     sourceId !== undefined && !items.some(({ id }) => id === sourceId)
       ? incomingLayoutItem(s, s.store.published, sourceId)
@@ -318,6 +318,7 @@ export function cellAt(
   return strategy.cellAt({
     ...slots,
     items,
+    ...(hidden.length ? { hidden } : {}),
     container: viewport,
     options,
     point,

@@ -12,6 +12,11 @@ import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from '../seam-bury.js';
 import type { StripConfig } from './config.js';
 import { EPS } from './step.js';
 
+export const REVEAL_ANCHOR = Symbol('revealAnchor');
+export interface RevealAffordance extends Affordance {
+  [REVEAL_ANCHOR]?: string;
+}
+
 /** How far a seam travels before it arms. */
 const thresholdOf = (cfg: StripConfig) => cfg.buryThreshold ?? DEFAULT_BURY_THRESHOLD;
 
@@ -51,7 +56,7 @@ export function revealHandles(
   starts: number[],
   end: number,
   seams: readonly Affordance[] = [],
-): Affordance[] {
+): RevealAffordance[] {
   if (!hidden || hidden.length === 0) return [];
   if (cfg.overshoot !== 'hide' || cfg.resizeMode !== 'neighbor') return [];
   if (!(cfg.resizable ?? true)) return [];
@@ -114,7 +119,8 @@ export function revealHandles(
       at = end - thickness * (peers - nth);
       direction = -1;
     }
-    return { h, at, direction };
+    const anchor = placed[slot === -1 ? placed.length - 1 : Math.max(0, slot - 1)]?.id;
+    return { h, at, direction, anchor };
   });
 
   // Keep the hidden slots in child order when their preferred positions overlap.
@@ -136,7 +142,7 @@ export function revealHandles(
     available = position.at;
   }
 
-  return positions.map(({ h, at, direction }) => ({
+  return positions.map(({ h, at, direction, anchor }) => ({
     id: `reveal-${axis}-${h.id}`,
     kind: axis === 'x' ? 'resize-x' : 'resize-y',
     rect:
@@ -146,6 +152,7 @@ export function revealHandles(
     cursor: axis === 'x' ? 'ew-resize' : 'ns-resize',
     label: 'show',
     childId: h.id,
+    ...(anchor === undefined ? {} : { [REVEAL_ANCHOR]: anchor }),
     reveal: { id: h.id, threshold, direction },
   }));
 }

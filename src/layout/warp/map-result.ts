@@ -8,14 +8,22 @@ import type {
   StickyInset,
 } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
+import { isTraceEnabled } from '../../trace.js';
 import { mapChannelRects, readChannelRect } from '../channel-rects.js';
-import { AFFORDANCE_FIELDS, carryFields, type Handlers, RESULT_FIELDS } from '../frame-fields.js';
+import {
+  AFFORDANCE_FIELDS,
+  carryFields,
+  copyWithLazyBounds,
+  type Handlers,
+  RESULT_FIELDS,
+} from '../frame-fields.js';
 import {
   GRID_SEAM_BANDS,
   GRID_SEAM_NEIGHBORS,
   type GridSeam,
   type GridSeamBand,
 } from '../grid/seams.js';
+import { REVEAL_ANCHOR, type RevealAffordance } from '../strip/handles.js';
 import { FLAT_TRACK_SEAM, type TrackBand } from './pass.js';
 
 /** `base` with `extra` merged in per id, key by key. Neither map is mutated,
@@ -28,6 +36,24 @@ export function mergeChannels(
   for (const [id, values] of base ?? []) out.set(id, { ...values });
   for (const [id, values] of extra) out.set(id, { ...out.get(id), ...values });
   return out;
+}
+
+export const passChannelCollisions = new WeakMap<LayoutResult<string>, Set<string>>();
+
+export function notePassChannelCollisions(
+  result: LayoutResult<string>,
+  emitted: ReadonlyMap<string, Record<string, number>>,
+): LayoutResult<string> {
+  if (!result.channelRects?.length || !emitted.size || !isTraceEnabled('layout')) return result;
+  const declared = new Set(result.channelRects.flatMap(({ x, y, w, h }) => [x, y, w, h]));
+  const collisions = new Set<string>();
+  for (const values of emitted.values()) {
+    for (const key of Object.keys(values)) {
+      if (declared.has(key)) collisions.add(key);
+    }
+  }
+  if (collisions.size) passChannelCollisions.set(result, collisions);
+  return result;
 }
 
 export function frameScale(from: number, to: number): number {
@@ -61,8 +87,9 @@ type RectMapping = (
 };
 
 function mapBuryTravel(affordance: Affordance, map: RectMapping): Affordance['buryTravel'] {
+  if (!affordance.bury) return undefined;
   const { bounds, rect, id } = affordance;
-  if (!bounds || !affordance.bury) return undefined;
+  if (!bounds) return undefined;
   const axis = bounds.orientation === 'horizontal' ? 'x' : 'y';
   const extent = axis === 'x' ? 'w' : 'h';
   const center = (mapped: Rect) => mapped[axis] + mapped[extent] / 2;
@@ -155,8 +182,9 @@ export function mapResult(
     h: rect.h * frameScale(original.h, shown.h),
     z: shown.z + (rect.z - original.z),
   });
-  const affordances: Affordance<unknown>[] = result.affordances.map((affordance: GridSeam) => {
-    const { childId: child, rect: at, id } = affordance;
+  const affordances = result.affordances.map((affordance: GridSeam & RevealAffordance) => {
+    const { childId, rect: at, id } = affordance;
+    const child = affordance[REVEAL_ANCHOR] ?? childId;
     const oldPane = child === undefined ? undefined : result.placements.get(child);
     const pane = child === undefined ? undefined : placements.get(child);
     const project: RectMapping = (rect, id) =>
@@ -205,7 +233,10 @@ export function mapResult(
       const pane = neighbor === undefined ? undefined : placements.get(neighbor);
       const moved = project(from, id).rect;
       const edge = old && pane ? paneMap(from, old, pane) : moved;
-      const span = seamSpan(from, moved, cross, neighbors, result.placements, placements);
+      const span =
+        old && pane
+          ? paneSpan(from, old, pane, cross, size)
+          : seamSpan(from, moved, cross, neighbors, result.placements, placements);
       const shown = { ...edge, [cross]: span.start, [size]: span.size, z: moved.z };
       const next = insetFor(from, shown, inset, neighbor);
       return { ...shown, ...(next ? { sticky: next } : {}) };
@@ -271,15 +302,23 @@ export function mapResult(
       ? rectInFrame(rect, pane, placements.get(paneId)!)
       : map(rect, id).rect;
   });
-  return carryFields(result, RESULT_FIELDS, warpedResult, {
+  const mapped = carryFields(result, RESULT_FIELDS, warpedResult, {
     placements,
     affordances,
     insets: sticky?.insets,
     channels: emitted.size > 0 ? mergeChannels(channels, emitted) : channels,
   });
+  return notePassChannelCollisions(mapped, emitted);
 }
 
 /** The pane bordering this band, preferring a frozen cell when the seam sticks. */
+function paneSpan(from: Rect, before: Rect, after: Rect, axis: 'x' | 'y', extent: 'w' | 'h') {
+  const low = Math.max(from[axis], before[axis]);
+  const high = Math.min(from[axis] + from[extent], before[axis] + before[extent]);
+  const scale = frameScale(before[extent], after[extent]);
+  return { start: after[axis] + (low - before[axis]) * scale, size: (high - low) * scale };
+}
+
 function gridBandOwner(
   band: Rect,
   neighbors: readonly string[] | undefined,
@@ -287,15 +326,16 @@ function gridBandOwner(
   sticky: StickyInset | undefined,
   axis: 'x' | 'y',
 ): string | undefined {
-  let best: { id: string; distance: number; overlap: number } | undefined;
+  let best: { id: string; distance: number; overlap: number; matchesInset: boolean } | undefined;
   const cross = axis === 'x' ? 'y' : 'x';
   const mainSize = axis === 'x' ? 'w' : 'h';
   const crossSize = axis === 'x' ? 'h' : 'w';
   const center = band[axis] + band[mainSize] / 2;
   for (const id of neighbors ?? []) {
     const pane = result.placements.get(id);
-    if (!pane || (sticky?.[axis] !== undefined && result.sticky?.get(id)?.[axis] === undefined))
-      continue;
+    const inset = result.sticky?.get(id);
+    if (!pane || (sticky?.[axis] !== undefined && inset?.[axis] === undefined)) continue;
+    const matchesInset = sticky?.[cross] === undefined || inset?.[cross] !== undefined;
     const overlap =
       Math.min(band[cross] + band[crossSize], pane[cross] + pane[crossSize]) -
       Math.max(band[cross], pane[cross]);
@@ -306,10 +346,11 @@ function gridBandOwner(
     );
     if (
       !best ||
-      distance < best.distance ||
-      (distance === best.distance && overlap > best.overlap)
+      (matchesInset && !best.matchesInset) ||
+      (matchesInset === best.matchesInset &&
+        (distance < best.distance || (distance === best.distance && overlap > best.overlap)))
     ) {
-      best = { id, distance, overlap };
+      best = { id, distance, overlap, matchesInset };
     }
   }
   return best?.id;
@@ -535,17 +576,17 @@ export function splitGridSeams(
   return {
     ...result,
     affordances: result.affordances.flatMap((affordance: GridSeam): Affordance[] => {
-      const { [GRID_SEAM_BANDS]: bands, ...seam } = affordance;
+      const bands = affordance[GRID_SEAM_BANDS];
       if (!bands?.length || affordance.kind !== `resize-${axis}`) return [affordance];
       return bands.map(
-        ({ sticky, ...rect }, row): TrackBand => ({
-          ...seam,
-          id: `${seam.id}:${axis === 'x' ? 'row' : 'col'}-${row}`,
-          rect: { ...rect, z: seam.rect.z },
-          keyboardGroup: seam.keyboardGroup ?? seam.id,
-          ...(sticky ? { sticky } : {}),
-          [FLAT_TRACK_SEAM]: affordance,
-        }),
+        ({ sticky, ...rect }, row): TrackBand =>
+          Object.assign(copyWithLazyBounds(affordance, undefined, GRID_SEAM_BANDS), {
+            id: `${affordance.id}:${axis === 'x' ? 'row' : 'col'}-${row}`,
+            rect: { ...rect, z: affordance.rect.z },
+            keyboardGroup: affordance.keyboardGroup ?? affordance.id,
+            ...(sticky ? { sticky } : {}),
+            [FLAT_TRACK_SEAM]: affordance,
+          }),
       );
     }),
   };

@@ -15,18 +15,22 @@ import { asNodeId } from '../node.js';
 import type { LayoutPoint } from '../space.js';
 import { Store } from '../store/index.js';
 import { floatNode } from '../tear.js';
+import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop/index.js';
 import { desktopResizeAnchor } from './desktop/resize-edge.js';
 import { ZOOM_RECORD_KEY } from './desktop-controls.js';
 import { floatingStrategy } from './floating.js';
+import { GRID_CELLS } from './geometry-hooks.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { trackBury } from './seam-bury.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
-import { splitGridSeams } from './warp/map-result.js';
+import { withLazyBounds } from './strip/reach.js';
+import { invertEvent, invertFloatPoint } from './warp/invert.js';
+import { mapResult, splitGridSeams } from './warp/map-result.js';
 import {
   desktopResizeEdge,
   INVERT_FLOAT_GRAB,
@@ -53,7 +57,89 @@ it.each([
   },
 );
 
+it.each(['plain', 'pointer', 'viewport'])('inverts a raw-only drag with %s context', (context) => {
+  const point = { x: 120, y: 40 };
+  const viewport = { x: 20, y: 0, w: 400, h: 200 };
+  const pass: Pass = {
+    name: 'translate',
+    moves: true,
+    apply: (result) => result,
+    invert: ({ x, y }) => ({ x: x - 20, y }),
+  };
+  const event: LayoutEvent = {
+    kind: 'drag',
+    affordanceId: 'drag',
+    payload: { rawPoint: point, dx: 4 },
+    ...(context === 'pointer' ? { layoutPointer: point } : {}),
+    ...(context === 'viewport' ? { layoutViewport: viewport } : {}),
+  };
+  expect(invertEvent([pass], event, args()).payload).toEqual({
+    rawPoint: { x: 100, y: 40 },
+    dx: 4,
+  });
+});
+
+it('uses only the extent of a previous pane when projecting a trial grab', () => {
+  const passes = [swell({ axis: 'y', gain: 1.5 }), tilt({ tilt: 1 })];
+  const input = args({ container: { w: 400, h: 400 }, pointer: { x: 150, y: 140 } });
+  const point = { x: 150, y: 140 };
+  const ratio = { x: 0.5, y: 0.5 };
+  const previous = rect(0, 350, 80, 80);
+  const expected = invertFloatPoint(passes, point, input, { w: 80, h: 80 }, 'a', ratio);
+  const actual = invertFloatPoint(passes, point, input, previous, 'a', ratio);
+  expect(actual.x).toBeCloseTo(expected.x);
+  expect(actual.y).toBeCloseTo(expected.y);
+});
+
+it('keeps ordinary tilt depth when the base adds a sticky layer', () => {
+  const pass = tilt({ tilt: 1 });
+  const placements = { a: rect(0, 0, 100, 100), b: rect(0, 80, 100, 100) };
+  const flat = pass.apply(resultOf(placements), args());
+  const sticky = pass.apply(
+    {
+      ...resultOf({ ...placements, heading: { ...rect(100, 0, 100, 100), z: 4 } }),
+      sticky: new Map([['heading', { y: 0 }]]),
+    },
+    args(),
+  );
+  expect(sticky.placements.get('a')?.z).toBe(flat.placements.get('a')?.z);
+  expect(sticky.placements.get('b')?.z).toBe(flat.placements.get('b')?.z);
+  expect(sticky.placements.get('heading')?.z).toBe(4);
+});
+
+it('delegates prototype float methods with their original receiver', () => {
+  class Hook {
+    keys = ['marker'];
+    place() {
+      return { placement: { marker: this.keys[0] } };
+    }
+    floats(child: LayoutItem) {
+      return this.keys.includes(child.id);
+    }
+    hasImplicitPosition(child: LayoutItem) {
+      return this.floats(child);
+    }
+    release() {
+      expect(this).toBe(hook);
+    }
+  }
+  const hook = new Hook();
+  const strategy = warp({ ...fixedStrategy({}), float: hook }, [bow(0.4)]);
+  expect(
+    strategy.float?.place({ id: 'marker', options: {}, state: undefined, at: { x: 0, y: 0 } }),
+  ).toEqual({ placement: { marker: 'marker' } });
+  expect(strategy.float?.floats?.(item('marker'), {})).toBe(true);
+  expect(strategy.float?.hasImplicitPosition?.(item('other'), {})).toBe(false);
+  strategy.float?.release?.({ id: 'marker', state: undefined });
+  expect(
+    warp({ ...fixedStrategy({}), float: { keys: [], place: () => ({ placement: {} }) } }, [
+      bow(0.4),
+    ]).float?.release,
+  ).toBeUndefined();
+});
+
 const CONTAINER: Size = { w: 400, h: 200 };
+const layoutArgs = { items: [], container: CONTAINER, state: undefined, options: {} };
 
 const item = (id: string): LayoutItem => ({ id });
 
@@ -724,6 +810,142 @@ describe('warp uses the geometry that is drawn', () => {
     expect(risen.turn!.h).toBeCloseTo(risen.w);
   });
 
+  it('keeps seam bounds lazy across a moving pass', () => {
+    let measured = 0;
+    const base = fixedStrategy({ a: rect(0, 0, 100, 100) });
+    const flat = base.layout(layoutArgs);
+    const bounds = {
+      orientation: 'horizontal' as const,
+      valueNow: 100,
+      valueMin: 0,
+      valueMax: 200,
+      atMin: false,
+      atMax: false,
+    };
+    const seam = withLazyBounds({ id: 'seam', kind: 'resize-x', rect: rect(98, 0, 4, 100) }, () => {
+      measured++;
+      return bounds;
+    });
+    base.layout = () => ({ ...flat, affordances: [seam] });
+    const shown = warp(base, [swell({ gain: 2 })]).layout({
+      ...layoutArgs,
+      pointer: { x: 50, y: 50 },
+    });
+    expect(measured).toBe(0);
+    expect(shown.affordances[0]?.bounds).toEqual(bounds);
+    expect(shown.affordances[0]?.bounds).toEqual(bounds);
+    expect(measured).toBe(1);
+  });
+
+  it('keeps swell divider IDs and dispatch stable as a pointer arrives and leaves', () => {
+    const strategy = warp(gridStrategy, [swell({ lift: 40 })]);
+    const input = {
+      items: ['a', 'b', 'c', 'd'].map(item),
+      container: { w: 200, h: 400 },
+      options: { cols: 2, resizable: true, tracks: { cols: [100, 100], rows: [100, 100] } },
+      state: undefined,
+    };
+    const store = new Store();
+    const parentId = asNodeId('grid');
+    store.registerNode(
+      createNode({
+        id: parentId,
+        container: { strategyId: 'grid', config: input.options },
+      }),
+    );
+    for (const [step, pointer] of [undefined, { x: 50, y: 50 }, undefined].entries()) {
+      const options = store.truth.getNode(parentId)!.container!.config as Record<string, unknown>;
+      const result = strategy.layout({ ...input, options, ...(pointer ? { pointer } : {}) });
+      const affordance = result.affordances.find(({ id }) => id === 'track-y-0:col-0');
+      expect(affordance).toBeDefined();
+      dispatchStrategyAffordance(strategy, {
+        ...input,
+        options,
+        store,
+        parentId,
+        affordance: affordance!,
+        event: {
+          affordanceId: affordance!.id,
+          kind: 'drag',
+          payload: { dy: 5 },
+          ...(pointer ? { layoutPointer: pointer } : {}),
+        },
+      });
+      expect(store.truth.getNode(parentId)!.container!.config).toMatchObject({
+        tracks: { rows: [105 + 5 * step, 100] },
+      });
+    }
+  });
+
+  it.each(['overlap', 'sticky'] as const)(
+    'keeps the tilted band in its owner frame (%s)',
+    (scenario) => {
+      const items: LayoutItem[] =
+        scenario === 'overlap'
+          ? ['a', 'b', 'c', 'd'].map(item)
+          : [
+              { id: 'body', placement: { cell: { col: 0, row: 0 }, span: { rows: 2 } } },
+              { id: 'heading', placement: { cell: { col: 1, row: 0 }, sticky: 'y' } },
+              { id: 'below', placement: { cell: { col: 1, row: 1 } } },
+            ];
+      const result = warp(gridStrategy, [tilt({ tilt: 1, horizon: 0.1 })]).layout({
+        items,
+        container: { w: 400, h: 400 },
+        options: {
+          gap: scenario === 'overlap' ? -20 : 0,
+          overflowMode: 'scroll',
+          resizable: true,
+          tracks: { cols: [100, 100], rows: [100, 100] },
+        },
+        state: undefined,
+      });
+      const band = result.affordances.find(({ id }) => id === 'track-x-0:row-0')!;
+      const owner = result.placements.get(scenario === 'overlap' ? 'a' : 'heading')!;
+      expect(band.rect.y + band.rect.h).toBeCloseTo(owner.y + owner.h);
+      if (scenario === 'sticky') {
+        expect(band.rect.x + band.rect.w / 2).toBeCloseTo(owner.x);
+        expect(band.sticky?.y).toBeCloseTo(0);
+      }
+    },
+  );
+
+  it.each([
+    ['scale', tilt({ tilt: 1 })],
+    ['angle', bow(0.4)],
+  ] as const)('traces a collision with the pass channel %s', (key, pass) => {
+    const trace = captureTrace('layout');
+    for (const h of [key, 'badgeH']) {
+      const base = fixedStrategy({ a: rect(0, 0, 100, 100), b: rect(100, 0, 100, 100) });
+      const flat = base.layout(layoutArgs);
+      base.layout = () => ({
+        ...flat,
+        channelRects: [{ x: 'badgeX', y: 'badgeY', w: 'badgeW', h }],
+        channels: new Map([['a', { badgeX: 5, badgeY: 5, badgeW: 20, [h]: 10 }]]),
+      });
+      warp(base, [pass]).layout(layoutArgs);
+    }
+    expect(trace.matching(new RegExp(`pass channels reuse rectangle keys: ${key}`))).toHaveLength(
+      1,
+    );
+  });
+
+  it('keeps a tilted reveal handle beside the seam that opens its slot', () => {
+    const result = warp(stripStrategy, [tilt({ tilt: 2 })]).layout({
+      items: ['a', 'c'].map((id) => ({
+        id,
+        placement: { size: { w: 100, h: 100 } },
+        hints: { aspect: 1 },
+      })),
+      hidden: [{ id: 'b', before: 1 }],
+      container: { w: 400, h: 400 },
+      options: { crossAlign: 'start', gap: 0, resizeMode: 'neighbor', overshoot: 'hide' },
+      state: undefined,
+    });
+    const seam = result.affordances.find(({ childId, reveal }) => childId === 'a' && !reveal)!;
+    const reveal = result.affordances.find(({ childId }) => childId === 'b')!;
+    expect(reveal.rect.x).toBeCloseTo(seam.rect.x + seam.rect.w);
+  });
+
   it('gives a swelling row seam one hit region per visible column and one keyboard group', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 80, lift: 40 })]);
     const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
@@ -1316,6 +1538,43 @@ describe('warp preserves strategy geometry', () => {
     expect(run().overflow).toEqual(clear ? undefined : { w: 40, h: 0 });
   });
 
+  it.each([undefined, { w: 90, h: 0 }])('ignores viewport-only overflow %j', (overflow) => {
+    const base = fixedStrategy({});
+    base.layout = () => ({ ...resultOf({}), overflow: { w: 20, h: 0 } });
+    const viewport: Pass = {
+      name: 'viewport',
+      moves: false,
+      affectsOverflow: false,
+      apply: ({ overflow: _overflow, ...result }) => ({ ...result, ...(overflow && { overflow }) }),
+    };
+    const content: Pass = {
+      name: 'content',
+      moves: false,
+      apply: (result) => ({ ...result, overflow: { w: 40, h: 0 } }),
+    };
+    expect(warp(base, [viewport]).layout(layoutArgs).overflow).toEqual({ w: 20, h: 0 });
+    expect(warp(base, [viewport, content]).layout(layoutArgs).overflow).toEqual({ w: 40, h: 0 });
+    expect(warp(base, [content, viewport]).layout(layoutArgs).overflow).toEqual({ w: 40, h: 0 });
+  });
+
+  it('preserves a content overflow statement when a viewport pass restores the original extent', () => {
+    const original = { w: 20, h: 0 };
+    const base = fixedStrategy({});
+    base.layout = () => ({ ...resultOf({}), overflow: original });
+    const viewport: Pass = {
+      name: 'viewport',
+      moves: false,
+      affectsOverflow: false,
+      apply: (result) => ({ ...result, overflow: original }),
+    };
+    const content: Pass = {
+      name: 'content',
+      moves: false,
+      apply: ({ overflow: _overflow, ...result }) => result,
+    };
+    expect(warp(base, [content, viewport]).layout(layoutArgs).overflow).toBeUndefined();
+  });
+
   it.each([0, 20])('keeps paged swell overflow under outer tilt (bar %s)', (bar) => {
     const page = pageStrategy(warp(gridStrategy, [swell()]));
     const items = [item('a'), item('b')];
@@ -1333,7 +1592,11 @@ describe('warp preserves strategy geometry', () => {
     expect(nested.overflow).toEqual(paged.overflow);
   });
 
-  it('queries visibility with the same pointer that layout receives', () => {
+  it.each([
+    ['tilt', tilt({ tilt: 1 }), 'left', 'idle'],
+    ['bow', bow(0.4), 'right', 'right'],
+  ] as const)('queries every %s hook in the same pointer frame', (_, pass, drawn, unsized) => {
+    const seen: string[][] = [];
     const selected = (pointer?: LayoutPoint) => [
       pointer ? (pointer.x < 100 ? 'left' : 'right') : 'idle',
     ];
@@ -1341,13 +1604,38 @@ describe('warp preserves strategy geometry', () => {
       ...fixedStrategy({}),
       layout: ({ pointer }) => resultOf({ [selected(pointer)[0]!]: rect(0, 0, 100, 100) }),
       shownChildren: ({ pointer }) => selected(pointer),
+      navigate: ({ pointer }) => selected(pointer)[0],
+      command: (_, _command, { pointer }) => {
+        seen.push(selected(pointer));
+      },
+      land: ({ pointer }) => {
+        seen.push(selected(pointer));
+      },
+      depart: (_, _state, context) => {
+        seen.push(selected(context?.pointer));
+      },
     };
-    const strategy = warp(base, [tilt({ tilt: 1 })]);
+    const strategy = warp(base, [pass]);
     const input = { items: [], options: {}, state: undefined, pointer: { x: 120, y: 100 } };
     const sized = { ...input, container: { w: 400, h: 400 } };
-    expect([...strategy.layout(sized).placements.keys()]).toEqual(['left']);
-    expect(strategy.shownChildren?.(sized)).toEqual(['left']);
-    expect(strategy.shownChildren?.(input)).toEqual(['idle']);
+    expect([...strategy.layout(sized).placements.keys()]).toEqual([drawn]);
+    const navigate = { from: 'a', direction: 'right' } as const;
+    const landing = { ids: [], parentId: asNodeId('parent'), store: new Store() };
+    strategy.command?.(undefined, { type: 'next' }, sized);
+    strategy.depart?.('a', undefined, sized);
+    for (const [context, expected] of [
+      [sized, drawn],
+      [input, unsized],
+    ] as const) {
+      expect(strategy.shownChildren?.(context)).toEqual([expected]);
+      expect(strategy.navigate?.({ ...context, ...navigate })).toBe(expected);
+      strategy.land?.({
+        ...landing,
+        ...context,
+        container: 'container' in context ? sized.container : null,
+      });
+    }
+    expect(seen).toEqual([[drawn], [drawn], [drawn], [unsized]]);
   });
 
   it('swells slots a strategy draws through channels alone', () => {
@@ -1721,6 +2009,97 @@ describe('warp preserves strategy geometry', () => {
     },
   );
 
+  it.each(['x', 'y'] as const)('inverts empty cells through their own swell lift (%s)', (axis) => {
+    const transpose = ({ x, y }: LayoutPoint) => (axis === 'x' ? { x, y } : { x: y, y: x });
+    const strategy = warp(gridStrategy, [swell({ axis, gain: 1, reach: 100, lift: 40 })]);
+    const point = transpose({ x: 101, y: 175 });
+    expect(
+      strategy.cellAt?.({
+        items: [{ id: 'a', placement: { cell: { col: 0, row: 1 } } }],
+        container: { w: 200, h: 200 },
+        options: { cols: 2, rows: 2, cell: { w: 100, h: 100 } },
+        pointer: point,
+        point,
+      }),
+    ).toEqual({ col: 1, row: 1 });
+  });
+
+  it('projects a band of a sparse tilted grid on an empty-cell hit', () => {
+    let projected = 0;
+    const grid = {
+      ...gridStrategy,
+      [GRID_CELLS](input: Parameters<NonNullable<(typeof gridStrategy)[typeof GRID_CELLS]>>[0]) {
+        const cells = gridStrategy[GRID_CELLS]?.(input);
+        return (
+          cells && {
+            ...cells,
+            at(col: number, row: number) {
+              projected++;
+              return cells.at(col, row);
+            },
+          }
+        );
+      },
+    };
+    const strategy = warp(grid, [tilt({ tilt: 1 })]);
+    const container = { w: 400, h: 400 };
+    const point = forward(tilt({ tilt: 1 }), { x: 50, y: 50 }, args({ container }));
+    expect(
+      strategy.cellAt?.({
+        items: [{ id: 'far', placement: { cell: { col: 199, row: 199 } } }],
+        container,
+        options: {
+          cols: 200,
+          rows: 200,
+          cell: { w: 20, h: 20 },
+          fill: false,
+          overflowMode: 'scroll',
+        },
+        point,
+      }),
+    ).toBeDefined();
+    expect(projected).toBeGreaterThan(0);
+    expect(projected).toBeLessThan(2_000);
+  });
+
+  it.each(['tilt', 'swell-x', 'swell-y', 'tilt-then-swell', 'swell-then-tilt'] as const)(
+    'matches the full grid projection for %s',
+    (variant) => {
+      const lens = tilt({ tilt: 1 });
+      const lift = swell({ axis: variant === 'swell-x' ? 'x' : 'y', gain: 1.7, lift: 35 });
+      const passes =
+        variant === 'tilt'
+          ? [lens]
+          : variant === 'tilt-then-swell'
+            ? [lens, lift]
+            : variant === 'swell-then-tilt'
+              ? [lift, lens]
+              : [lift];
+      const unrelated: Pass = {
+        name: 'custom',
+        moves: true,
+        apply: (result) => result,
+        invert: (p) => p,
+      };
+      const fast = warp(gridStrategy, passes);
+      const full = warp(gridStrategy, [...passes, unrelated]);
+      for (const gap of [-15, 0, 20]) {
+        const input = {
+          items: [{ id: 'far', placement: { cell: { col: 2, row: 2 } } }],
+          container: { w: 400, h: 400 },
+          options: { cols: 3, rows: 3, gap, tracks: { cols: [75, 100, 85], rows: [80, 120, 65] } },
+          pointer: { x: 120, y: 100 },
+        };
+        for (let y = -10; y < 310; y += 37) {
+          for (let x = -10; x < 310; x += 39) {
+            const hit = { ...input, point: { x, y } };
+            expect(fast.cellAt?.(hit), `gap ${gap} at ${x},${y}`).toEqual(full.cellAt?.(hit));
+          }
+        }
+      }
+    },
+  );
+
   it('uses the later empty row where tilted cells overlap', () => {
     const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
     expect(
@@ -1766,6 +2145,36 @@ describe('warp preserves strategy geometry', () => {
     });
   });
 
+  it('inverts the preview and drop in the pane drawn beside a hidden child', () => {
+    let hit: LayoutPoint | undefined;
+    let cursor: LayoutPoint | undefined;
+    const base: LayoutStrategy<void, string> = {
+      ...fixedStrategy({}),
+      layout: ({ hidden, preview }) => {
+        if (preview) cursor = preview.cursor;
+        return resultOf({ a: rect(0, hidden?.length ? 100 : 0, 400, 100) });
+      },
+      cellAt: ({ point }) => {
+        hit = point;
+        return { col: 0, row: 0 };
+      },
+    };
+    const strategy = warp(base, [tilt({ tilt: 1 })]);
+    const input = {
+      items: [item('a')],
+      container: { w: 400, h: 400 },
+      options: {},
+      state: undefined,
+      hidden: [{ id: 'hidden', before: 0 }],
+    };
+    const pane = strategy.layout(input).placements.get('a')!;
+    const point = { x: pane.x + pane.w / 2, y: pane.y + pane.h / 2 };
+    strategy.cellAt?.({ ...input, point });
+    strategy.layout({ ...input, preview: { insertId: 'a', cursor: point } });
+    expect(hit!.y).toBeCloseTo(150);
+    expect(cursor).toEqual(hit);
+  });
+
   it('gives a preview cursor the point that a cell hit test gets', () => {
     let hit: LayoutPoint | undefined;
     let cursor: LayoutPoint | undefined;
@@ -1806,7 +2215,7 @@ describe('warp preserves strategy geometry', () => {
     ).toBeUndefined();
   });
 
-  it('rejects a drop that only the fallback placed inside a lifted cell', () => {
+  it('prefers the visible empty cell over the global inverse of a lifted pane', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 120, lift: 40 })]);
     const point = { x: 1, y: 65 };
     expect(
@@ -1818,7 +2227,7 @@ describe('warp preserves strategy geometry', () => {
         point,
         pointer: point,
       }),
-    ).toBeUndefined();
+    ).toEqual({ col: 0, row: 0 });
   });
 
   it.each([false, true])(
@@ -2209,13 +2618,22 @@ describe('warp inverts the motion of an affordance', () => {
     expect(next?.inner?.at.float?.fill).toBe('tile');
   });
 
-  it.each([false, true])(
-    'keeps the grab point when leaving a larger tilt fill (paged: %s)',
-    (paged) => {
+  it.each(['plain', 'paged', 'nested'] as const)(
+    'keeps the grab point when leaving a larger tilt fill (%s)',
+    (variant) => {
+      const paged = variant !== 'plain';
       const floating = floatingStrategy(gridStrategy);
-      const page = pageStrategy(floating);
+      const page = pageStrategy(
+        variant === 'nested' ? warp(floating, [tilt({ tilt: 1 })]) : floating,
+      );
       const base = (paged ? page : floating) as LayoutStrategy<unknown, string>;
-      const strategy = warp(base, [tilt({ tilt: 1 })]);
+      const pan: Pass = {
+        name: 'pan',
+        moves: true,
+        apply: (result) => mapResult(result, (rect) => ({ rect: { ...rect, x: rect.x + 20 } })),
+        invert: (point) => ({ ...point, x: point.x - 20 }),
+      };
+      const strategy = warp(base, [variant === 'nested' ? pan : tilt({ tilt: 1 })]);
       const items: LayoutItem[] = [
         { id: 'tile', placement: { cell: { col: 0, row: 0 }, span: { rows: 2 } } },
         { id: 'window', placement: { floating: true }, hints: { preferredSize: { w: 40, h: 40 } } },
@@ -2952,6 +3370,89 @@ describe('warp inverts the motion of an affordance', () => {
       }
     },
   );
+
+  it.each([
+    'column gap',
+    'shared columns',
+    'centered rows',
+    'end aligned rows',
+    'tilted row gap',
+    'paged rows',
+  ] as const)('keeps a warped grid divider under its cursor for %s', (variant) => {
+    const shared = variant === 'shared columns';
+    const column = variant === 'column gap' || shared;
+    const tilted = variant === 'tilted row gap';
+    const paged = variant === 'paged rows';
+    const axis = column ? 'x' : 'y';
+    const track = column ? 'cols' : 'rows';
+    const page = pageStrategy(gridStrategy);
+    const base = (paged ? page : gridStrategy) as LayoutStrategy<unknown, string>;
+    const passes = column
+      ? [tilt({ tilt: 1 }), swell({ gain: 2, reach: 100 })]
+      : tilted
+        ? [tilt({ tilt: 2 }), swell({ lift: 30, reach: 10 })]
+        : [swell({ gain: 2 })];
+    const strategy = warp(base, passes);
+    const items = (column || tilted ? ['a', 'b'] : ['a', 'b', 'c', 'd']).map(item);
+    const container = { w: 400, h: column ? 100 : 400 };
+    const pointer = { x: tilted ? 500 : column ? 100 : 50, y: 30 };
+    const grid = {
+      cols: variant === 'tilted row gap' ? 1 : 2,
+      resizable: true,
+      gap: variant === 'column gap' || tilted ? 80 : 0,
+      align: variant === 'end aligned rows' ? 'end' : column || tilted ? 'start' : 'center',
+      tracks: {
+        cols: shared ? [{ share: 0.5 }, { share: 0.5 }] : tilted ? [100] : [100, 100],
+        rows: column ? [100] : [100, 100],
+      },
+    };
+    const options = paged ? { bar: 0, inner: grid } : grid;
+    const state = base.initialState?.(items, options);
+    const input = { items, container, options, state, pointer };
+    const id = column ? 'track-x-0:row-0' : 'track-y-0:col-0';
+    const affordance = strategy.layout(input).affordances.find((handle) => handle.id === id)!;
+    const store = new Store();
+    const parentId = asNodeId('grid');
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: base.name, config: options } }),
+    );
+    const extent = axis === 'x' ? 'w' : 'h';
+    const center = (rect: Rect) => rect[axis] + rect[extent] / 2;
+    const changedTrack = shared ? [{ share: 0.4 }, { share: 0.6 }] : [140, 100];
+    const changedGrid = { ...grid, tracks: { ...grid.tracks, [track]: changedTrack } };
+    const changedOptions = paged ? { bar: 0, inner: changedGrid } : changedGrid;
+    const target = strategy
+      .layout({ ...input, options: changedOptions })
+      .affordances.find((handle) => handle.id === id)!;
+    const point = {
+      x: affordance.rect.x + affordance.rect.w / 2,
+      y: affordance.rect.y + affordance.rect.h / 2,
+      [axis]: center(target.rect),
+    };
+    dispatchStrategyAffordance(strategy, {
+      ...input,
+      store,
+      parentId,
+      affordance,
+      event: {
+        kind: 'drag',
+        affordanceId: id,
+        layoutPointer: pointer,
+        payload: {
+          point,
+          [axis === 'x' ? 'dx' : 'dy']: center(target.rect) - center(affordance.rect),
+        },
+      },
+    });
+    const actualOptions = store.truth.getNode(parentId)!.container!.config as Record<
+      string,
+      unknown
+    >;
+    const actual = strategy
+      .layout({ ...input, options: actualOptions })
+      .affordances.find((handle) => handle.id === id)!;
+    expect(Math.abs(center(actual.rect) - center(target.rect))).toBeLessThan(1);
+  });
 
   it.each([false, true])(
     'keeps a swelled grid track divider under its cursor (tilt=%s)',

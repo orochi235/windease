@@ -524,7 +524,10 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
    * by layout wrappers that change the coordinate space.
    */
   channels?: Map<TId, Record<string, number>>;
-  /** Rectangle channel definitions shared by the entries in `channels`. */
+  /**
+   * Rectangle channel definitions shared by the entries in `channels`.
+   * Coordinate keys must be distinct from every key emitted by a composed pass.
+   */
   channelRects?: readonly RectChannelKeys[];
   /**
    * Placements that stay in view while the container scrolls, like Firefox's
@@ -882,6 +885,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     /** The hover point used to draw the layout, when pointer tracking is active. */
     pointer?: LayoutPoint;
     sourceId?: string;
+    /** Hidden children in the same slots as the layout and its preview. */
+    hidden?: HiddenItem[];
     /** Layout data when the dragged child currently belongs to another container. */
     insertItem?: LayoutItem;
     /** The container's persisted state, or its strategy's initial state. */

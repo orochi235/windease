@@ -142,6 +142,23 @@ type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Parameters<Dispatch>[0];
 type DispatchResult = ReturnType<Dispatch>;
 
+export function gridTrackProposal({
+  event,
+  affordance,
+  items,
+  container,
+  options,
+}: Pick<DispatchContext, 'event' | 'affordance' | 'items' | 'container' | 'options'>) {
+  if (event.kind !== 'drag' || items.length === 0) return;
+  if (affordance.kind !== 'resize-x' && affordance.kind !== 'resize-y') return;
+  const seam = parseTrackSeam(affordance.id);
+  if (!seam) return;
+  const cfg = options as GridConfig;
+  const geom = gridGeometry(items, container, cfg);
+  const next = draggedTracks(geom, seam.axis, seam.index, event, cfg);
+  if (next) return { tracks: { ...cfg.tracks, [seam.axis]: next } };
+}
+
 /** `gridStrategy.dispatchAffordance`: a track seam drag rewrites `tracks`; a
  *  span handle drag writes the child's `placement.span`. */
 export function dispatchGrid({
@@ -159,11 +176,13 @@ export function dispatchGrid({
   const cfg = options as GridConfig;
   const seam = parseTrackSeam(affordance.id);
   if (seam) {
-    const geom = gridGeometry(items, container, cfg);
-    const next = draggedTracks(geom, seam.axis, seam.index, event, cfg);
-    if (!next) return;
-    trace('layout', `grid: track ${seam.axis}[${seam.index}] → ${JSON.stringify(next)}`);
-    store.updateContainerConfig(parentId, { tracks: { ...cfg.tracks, [seam.axis]: next } });
+    const patch = gridTrackProposal({ event, affordance, items, container, options });
+    if (!patch) return;
+    trace(
+      'layout',
+      `grid: track ${seam.axis}[${seam.index}] → ${JSON.stringify(patch.tracks[seam.axis])}`,
+    );
+    store.updateContainerConfig(parentId, patch);
     return;
   }
 
