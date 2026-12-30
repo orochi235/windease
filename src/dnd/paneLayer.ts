@@ -37,8 +37,16 @@ export function paneLayerAt(
     if (!front || rect.z > front.z || (rect.z === front.z && (stuck || !front.stuck)))
       front = { id, z: rect.z, stuck };
   }
-  if (front && front.id !== source) return { pane: front.id };
+  if (front) {
+    if (front.id !== source) return { pane: front.id };
+    return stickySlot(sticky, front.id);
+  }
   return stickyGutterAt(panes, sticky, point, quarter, gap);
+}
+
+/** The track held by the pane itself, with the frozen row taking precedence. */
+export function stickySlot(sticky: ReadonlyMap<string, StickyInset>, id: string): StickyGutter {
+  return { held: sticky.get(id)?.y === undefined ? 'x' : 'y', before: id };
 }
 
 /** The frozen track holding the point when no pane but the one in flight is under it. */

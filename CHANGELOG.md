@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep frozen corner drops in the corner’s own track when it overlaps another heading.
+
 - Keep portal hit testing, clipping and auto-scroll in the same coordinate space.
 
 - Keep portal drop geometry from inheriting displacement from another rendering.

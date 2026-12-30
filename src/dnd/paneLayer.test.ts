@@ -76,3 +76,14 @@ it('distinguishes a frozen gutter from an empty track in either orientation', ()
     ),
   ).toBeUndefined();
 });
+
+it('holds the front frozen corner over an earlier heading', () => {
+  const panes = [pane('colB', 110, 0, 2), pane('corner', 80, 0, 4)];
+  const layer = { held: 'y', before: 'corner' };
+  expect(paneLayerAt(panes, STICKY, { x: 130, y: 10 }, 10, 'corner')).toEqual(layer);
+  const turned = panes.map(({ id, rect: { x, y, z, w, h } }) => ({
+    id,
+    rect: { x: y, y: x, z, w: h, h: w },
+  }));
+  expect(paneLayerAt(turned, STICKY, { x: 10, y: 130 }, 10, 'corner', true)).toEqual(layer);
+});

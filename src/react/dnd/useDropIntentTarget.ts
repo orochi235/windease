@@ -12,7 +12,7 @@ import {
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
-import { stickyGutterAt } from '../../dnd/paneLayer.js';
+import { stickyGutterAt, stickySlot } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { contentBox, type ElementFrame, elementFrame, screenBox } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
@@ -424,19 +424,21 @@ export function useDropIntentTarget(
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
-        const front = frontPane(filtered, elements, point, previewed, heldPanes);
+        const stickySource = sourceId !== undefined && heldPanes?.has(sourceId);
+        const hit = frontPane(stickySource ? children : filtered, elements, point, previewed, heldPanes);
+        const front = hit?.id === sourceId ? undefined : hit;
         const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const gutter =
           !front &&
           heldPanes &&
-          stickyGutterAt(
+          (hit ? stickySlot(heldPanes, hit.id) : stickyGutterAt(
             children,
             heldPanes,
             point,
             quarter,
             stickyGap * Math.abs(sign('x')),
             stickyGap * Math.abs(sign('y')),
-          );
+          ));
         const tiled =
           isRow || isPlacedGrid
             ? arranged.members(visible)
