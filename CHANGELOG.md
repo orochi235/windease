@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Avoid replaying a drag shadow attachment twice to observers added during notification.
+
 - Keep modal drop targets reachable outside their linked scroller.
 
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.

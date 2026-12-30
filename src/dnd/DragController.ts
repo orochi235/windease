@@ -485,8 +485,9 @@ export class DragController {
   /** Tell every observer, until one of them changes whether the root is followed: that change
    *  has already been announced to all of them. */
   private announceDragShadow(root: ShadowRoot, token: object | undefined): void {
-    for (const listener of this.dragShadowListeners) {
+    for (const listener of [...this.dragShadowListeners]) {
       if (this.dragShadows.get(root) !== token) return;
+      if (!this.dragShadowListeners.has(listener)) continue;
       this.notifyDragShadow(listener, root, token !== undefined);
     }
   }
