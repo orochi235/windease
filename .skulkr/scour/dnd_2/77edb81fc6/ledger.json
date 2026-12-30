@@ -835,6 +835,102 @@
    "at": "2026-12-29T06:35:22.004Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 74,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/74-codex.md",
+   "costUsd": 0.7507836000000001,
+   "minutes": 4.5287999999999995,
+   "at": "2026-12-29T23:02:11.703Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 75,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/75-codex.md",
+   "costUsd": 0.7031181,
+   "minutes": 3.8568333333333333,
+   "at": "2026-12-29T23:06:11.583Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 76,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/76-codex.md",
+   "costUsd": 0.7496578999999999,
+   "minutes": 4.613016666666667,
+   "at": "2026-12-29T23:10:53.173Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 77,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/77-codex.md",
+   "costUsd": 0.6096098,
+   "minutes": 3.17455,
+   "at": "2026-12-29T23:14:07.093Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 78,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/78-codex.md",
+   "costUsd": 0.7553993999999999,
+   "minutes": 4.548266666666667,
+   "at": "2026-12-29T23:18:47.997Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 79,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/79-codex.md",
+   "costUsd": 0.9110831,
+   "minutes": 5.740333333333333,
+   "at": "2026-12-29T23:24:41.138Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 80,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/80-codex.md",
+   "costUsd": 0.6793963,
+   "minutes": 3.9764833333333334,
+   "at": "2026-12-29T23:28:45.400Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 81,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/81-codex.md",
+   "costUsd": 0.6296151,
+   "minutes": 3.7872833333333333,
+   "at": "2026-12-29T23:33:16.861Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -5553,6 +5649,357 @@
      73
     ]
    }
+  },
+  {
+   "id": "D192",
+   "claim": "A redirected controlled drop can report an index that disagrees with its final destination order",
+   "where": "src/dnd/controlledOrder.ts:135 (prepareControlled)",
+   "severity": "medium",
+   "scenario": "A pane leaves a host-controlled source, and the requested container's land hook redirects it to a third container with a store-backed order callback. The bare trial puts it last there, and the store-backed callback puts it first. The source owner receives the updated toOrder with the pane first, but insertIndex still names its last slot from the bare trial. A redirected drop should report the moved pane's actual slot in the order passed to that owner.",
+   "size": "line",
+   "cause": "refreshed order paired with a captured index",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "The source owner can receive a stale source order after the destination owner writes",
+   "where": "src/dnd/controlledOrder.ts:176 (prepareControlled)",
+   "severity": "medium",
+   "scenario": "Move a pane out of a host-controlled list whose remaining children are A and B. The store-backed destination callback moves the pane and uses setChildOrder on the source to put B before A. The drop permits writes to both participating orders. After admission, the source callback still receives [A, B] from the bare trial. Re-rendering from that order can undo the accepted [B, A] arrangement.",
+   "size": "function",
+   "cause": "source order captured before the store-backed move",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    78,
+    79,
+    80,
+    81
+   ],
+   "sources": {
+    "codex": [
+     74,
+     78,
+     79,
+     80,
+     81
+    ]
+   },
+   "fix": [
+    "src/dnd/controlledOrder.ts"
+   ]
+  },
+  {
+   "id": "D194",
+   "claim": "A hand-set preview keeps trial changes from a drop redirected into a hidden container",
+   "where": "src/dnd/hand-preview.ts:108 (tryHandPreview)",
+   "severity": "medium",
+   "scenario": "A visible destination's land hook reorders two of its existing panes, then moves the arriving pane into an unlocked, hidden parking container. The store permits the imperative redirect. Pointer release refuses it when admitsRedirect checks visibility and rolls back the reorder. A hand-set preview on the visible destination checks only the original destination and accepts the entire trial, so it shows the incumbent panes changing places for a drop that visibility refuses.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "visibility checked only before the trial",
+   "confidence": "sure",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "A store-backed controlled drop reuses callback arguments mutated by its own trial",
+   "where": "src/dnd/controlledOrder.ts:164 (prepareControlled)",
+   "severity": "medium",
+   "scenario": "A destination uses a storeOrderCommit callback that reverses its proposed child IDs in place before applying the order, and the source has a host-owned order callback. On release, commitOrder runs the store-backed callback in a trial, then calls the same prepared callback for the actual write. Both calls receive the same mutable array, so the second reverse undoes the first. The committed order can differ from the accepted preview, or release can reject an order the trial accepted. Both calls should receive the original proposal.",
+   "size": "function",
+   "cause": "mutable proposals reused across trial and commit",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75,
+    80
+   ],
+   "sources": {
+    "codex": [
+     75,
+     80
+    ]
+   },
+   "fix": [
+    "src/dnd/controlledOrder.ts"
+   ]
+  },
+  {
+   "id": "D196",
+   "claim": "A replacement bounds provider can inherit a previous provider's coordinate conversion",
+   "where": "src/dnd/DragEngine/targets.ts:100 (mergeAvailableLayers)",
+   "severity": "medium",
+   "scenario": "A headless host registers a floating destination with bounds at x=0 and contentPoint converting into that box, then adds a second registration for the destination with bounds at x=400 using the default conversion. A tab released at x=420 hits the second box but tearInputAt still calls the first box's contentPoint, placing the tab at local x=420 instead of 20. The replacement bounds provider already clears the old frame and clip callbacks and should also own the geometry used to convert coordinates.",
+   "size": "function",
+   "cause": "only part of the box geometry is invalidated on replacement",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75,
+    81
+   ],
+   "sources": {
+    "codex": [
+     75,
+     81
+    ]
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "Sticky grid hit testing treats holes between separated headers as gutters",
+   "where": "src/dnd/paneLayer.ts:62 (stickyGutterAt)",
+   "severity": "medium",
+   "scenario": "In a scrolled grid with sticky headings in columns one and three, leave the middle header cell empty and hover the middle column at the height of the headings. The function finds a sticky pane on each side and calls the entire empty cell a frozen gutter. The drop resolver can then scope the hit to the frozen header track even though this point is in scrolling content.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/paneLayer.ts"
+   ],
+   "size": "function",
+   "cause": "no check that the two panes share a gutter",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75,
+    76,
+    80
+   ],
+   "sources": {
+    "codex": [
+     75,
+     76,
+     80
+    ]
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "A host-owned destination receives an outdated proposal when the source owner writes the transfer",
+   "where": "src/dnd/controlledOrder.ts:166 (prepareControlled)",
+   "severity": "medium",
+   "scenario": "Register a host-owned destination and a storeOrderCommit for the source whose callback applies the transfer using change.toParentId and moves the arrival to the end of that destination. Drop the pane at the first seam. The store-backed callback runs and admission sees the pane at the end. The destination's host callback then receives the original first-seam order and cell metadata because prepareControlled refreshes the landing only when the destination callback itself is store-backed. Applying the host proposal can undo the accepted landing.",
+   "size": "function",
+   "cause": "settled proposal refresh assumes the destination is the only writer",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75,
+    76,
+    79
+   ],
+   "sources": {
+    "codex": [
+     75,
+     76,
+     79
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts"
+   ]
+  },
+  {
+   "id": "D199",
+   "claim": "A pinned hover can report an incomplete child order during throttled publication",
+   "where": "src/dnd/DragEngine/landing.ts:90 (landingPreviewFor)",
+   "severity": "medium",
+   "scenario": "The published destination order is [a, pinned] and a newly added trailing child c is still waiting for publication. Drop x at seam zero. Keeping the pin at index one can produce [x, pinned, a, c] in the admitted trial. The hover reports insertOrder [x, pinned, a] because it uses the filtered geometry order. An engine consumer relying on the documented full order loses c from its proposed ordering even though c survives the drop.",
+   "size": "line",
+   "cause": "public order taken from the mounted subset",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75,
+    79
+   ],
+   "sources": {
+    "codex": [
+     75,
+     79
+    ]
+   }
+  },
+  {
+   "id": "D200",
+   "claim": "Hand-set split previews can dock a floating pane into a custom non-stack layout",
+   "where": "src/dnd/DragEngine/tree.ts:166 (prospectiveStack)",
+   "severity": "low",
+   "scenario": "Use runStrategyForContainer with its documented registry argument to preview a split whose drop.wrap names 'stack' and carries tear: 'float'. In that registry, let 'stack' name a custom layout with only layout(), while the source is a desktop window. The registry supplies the custom layout when the preview draws the new wrapper, but suppliedDrawingStrategy filters it out when deciding how the pane lands. The built-in stack then answers the docking question, so the trial strips the pane's float metadata even though the registry's wrapper has no stack arrangement. With the same registry mounted on the destination, strategyNamed uses the custom strategy directly and the drop does not take that docking path.",
+   "fix": [
+    "src/dnd/hand-preview.ts"
+   ],
+   "size": "design",
+   "cause": "an authoritative drawing registry is passed through an admission-only lookup heuristic",
+   "confidence": "sure",
+   "recurs": "D170",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "codex": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "A controlled source can be told the wrong destination after a store-backed transfer",
+   "where": "src/dnd/controlledOrder.ts:169 (prepareControlled)",
+   "severity": "medium",
+   "scenario": "A source uses a host-owned order callback and the drop target uses a storeOrderCommit callback that routes the pane into another unlocked, uncontrolled container, for example an overflow container. The bare trial still lands in the requested target. The store-backed callback runs and the actual redirect passes admission, but the source callback receives the bare trial's toParentId, toOrder, and insertIndex because prepareControlled only refreshes the change when the committed parent equals the bare trial's parent. It should describe the actual admitted landing.",
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts"
+   ],
+   "size": "function",
+   "cause": "bare trial fixes the destination before the order owner writes",
+   "confidence": "sure",
+   "recurs": "D168",
+   "firstOccasion": 77,
+   "sightings": [
+    77,
+    79
+   ],
+   "sources": {
+    "codex": [
+     77,
+     79
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "Geometry collection silently omits a child with an empty-string ID",
+   "where": "src/dnd/insertionIndex.ts:65 (childElementsForContainer)",
+   "severity": "low",
+   "scenario": "A host uses an empty string as a registered pane ID, for example by forwarding an external string key unchanged through asNodeId. React emits data-node=\"\" for the pane. The flow drop resolver's child collection drops the pane even though it is a direct child carrying data-node, so its box cannot supply a midpoint or a structural drop target. An absent attribute and a present empty ID need distinct handling.",
+   "size": "line",
+   "cause": "truthiness check for a string ID",
+   "confidence": "sure",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "Preview displacement moves the hit test for an independently positioned portal target",
+   "where": "src/dnd/DragEngine/targets.ts:169 (drawnPoints)",
+   "severity": "medium",
+   "scenario": "Register a container both in its normal tree position and through a later portal registration, as supported by the live drop-target registrations. While a parent preview changes the normal pane's slot, the parent childPoints mapper also moves the sample passed to the portal's mayContain and bounds callbacks. For example, a 100 px preview displacement makes a sample at x=510 in a fixed portal spanning x=500–550 test at x=610. The fixed portal loses the hover even though its own element stayed under the pointer.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/types.ts"
+   ],
+   "size": "design",
+   "cause": "logical ancestry stands in for the active registration's geometry ancestry",
+   "confidence": "likely",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "Offset block children are mistaken for a horizontal flow",
+   "where": "src/dnd/insertionIndex.ts:133 (axisFromRects)",
+   "severity": "medium",
+   "scenario": "Use a flow Zone with ordinary block children A and B and a large left margin on B, such as A at (0,0) and B at (200,40), each 100 by 40. Neither pair of axis intervals overlaps and the fallback picks x. The React flow resolver therefore treats each horizontal half of B as a different seam, even though the block sequence runs top to bottom and its seam should be determined by the pointer's position on y.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "diagonal distance substitutes for the CSS block direction",
+   "confidence": "sure",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "A hand-set preview can stay visible after an ancestor stops placing its destination",
+   "where": "src/dnd/hand-preview.ts:93 (tryHandPreview)",
+   "severity": "medium",
+   "scenario": "Reverse the viewport sequence in the hand-preview test that retries a refused destination after its ancestor grows. Start with the shelf at 300px, preview the insert into its 200px-minimum child, then shrink the shelf to 100px while retaining the child host and its preview request. This time the first preflight passed, so the host retained no check of the ancestor's visibility. The move trial takes place below that ancestor and does not depend on the shelf's viewport. Reading the cached child layout still shows the insert after a fresh preflight would reject the unplaced destination.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "successful preflight dependencies are outside the cached trial",
+   "confidence": "likely",
+   "firstOccasion": 79,
+   "sightings": [
+    79
+   ],
+   "sources": {
+    "codex": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "A headless layout registered under a built-in ID can inherit the built-in's drag semantics",
+   "where": "src/dnd/DragEngine/tree.ts:44 (suppliedDrawingStrategy)",
+   "severity": "medium",
+   "scenario": "Supply a headless strategy with a layout that places all children side by side under the ID stack through DragEngineOptions.getStrategy. With no mounted host or layout note, a stack drop onto one of those children is treated as a move into the existing parent. The lookup discards the custom layout because it has none of the listed optional hooks, then recognizes the fallback built-in stack. The same registered strategy is used for admission by dropStrategyAt, so admission and structural planning disagree about which strategy owns the parent.",
+   "fix": [
+    "src/dnd/DragEngine/tree.ts",
+    "src/dnd/DragEngine/types.ts"
+   ],
+   "size": "design",
+   "cause": "strategy role inferred from optional hooks",
+   "confidence": "sure",
+   "recurs": "D170",
+   "firstOccasion": 80,
+   "sightings": [
+    80,
+    81
+   ],
+   "sources": {
+    "codex": [
+     80,
+     81
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5760,9 +6207,36 @@
    "from": "5955b1dc00860e78b25f3805a937fac6733184e0",
    "to": "5955b1dc00860e78b25f3805a937fac6733184e0",
    "changed": false
+  },
+  {
+   "id": "D182",
+   "run": null,
+   "verdict": "fixed",
+   "after": 73,
+   "from": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "to": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "changed": false
+  },
+  {
+   "id": "D183",
+   "run": null,
+   "verdict": "fixed",
+   "after": 73,
+   "from": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "to": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "changed": false
+  },
+  {
+   "id": "D193",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 81,
+   "from": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
+   "to": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
+   "changed": false
   }
  ],
- "reviewAt": "0f71cf9f94e7276f5c28bd7495741d380d0a9daf",
+ "reviewAt": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
  "fixMoves": [
   {
    "run": 39,
@@ -5889,6 +6363,13 @@
    "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
    "to": "5955b1dc00860e78b25f3805a937fac6733184e0",
    "changed": true
+  },
+  {
+   "run": 537,
+   "after": 73,
+   "from": "0f71cf9f94e7276f5c28bd7495741d380d0a9daf",
+   "to": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5952,6 +6433,18 @@
    "from": "5955b1dc00860e78b25f3805a937fac6733184e0",
    "to": "0f71cf9f94e7276f5c28bd7495741d380d0a9daf",
    "kept": 0.997
+  },
+  {
+   "after": 73,
+   "from": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "to": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
+   "kept": 0.976
+  },
+  {
+   "after": 80,
+   "from": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
+   "to": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
+   "kept": 1
   }
  ]
 }

@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_2` (19 files, 1131 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D182 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.36. `skulkr ledger report dnd_2` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.67, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.67. `skulkr ledger report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -88,6 +88,14 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  71 | codex  |        6 |   4 |      177 |  96 |  34 |      310.6 |  133.6 |    28.4% | $0.77 |    $0.22 |     3.8 |
 |  72 | codex  |        4 |   0 |      177 |  94 |  36 |      298.0 |  121.0 |    27.4% | $0.60 |    $0.23 |     2.9 |
 |  73 | codex  |        3 |   1 |      178 |  95 |  36 |      301.6 |  123.6 |    27.5% | $0.63 |    $0.23 |     3.4 |
+|  74 | codex  |        3 |   3 |      181 |  98 |  36 |      312.6 |  131.6 |    28.1% | $0.75 |    $0.23 |     4.5 |
+|  75 | codex  |        5 |   5 |      186 | 103 |  36 |      331.4 |  145.4 |    29.2% | $0.70 |    $0.23 |     3.9 |
+|  76 | codex  |        3 |   1 |      187 | 102 |  38 |      322.1 |  135.1 |    28.6% | $0.75 |    $0.23 |     4.6 |
+|  77 | codex  |        2 |   2 |      189 | 104 |  38 |      329.5 |  140.5 |    29.0% | $0.61 |    $0.23 |     3.2 |
+|  78 | codex  |        3 |   2 |      191 | 105 |  39 |      330.5 |  139.5 |    29.0% | $0.76 |    $0.23 |     4.5 |
+|  79 | codex  |        5 |   1 |      192 | 104 |  39 |      328.9 |  136.9 |    28.4% | $0.91 |    $0.24 |     5.7 |
+|  80 | codex  |        4 |   1 |      193 | 104 |  39 |      329.9 |  136.9 |    28.1% | $0.68 |    $0.24 |     4.0 |
+|  81 | codex  |        3 |   0 |      193 | 102 |  41 |      318.3 |  125.3 |    27.3% | $0.63 |    $0.24 |     3.8 |
 
 ## Estimates
 
@@ -96,8 +104,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       10 |       17.2 |    7.2 |    25.7% |       – |
-| all sources | Chao2     |        76 |      185 |       73.0 |  119.0 |    26.9% |       – |
+| codex       | Chao2     |         8 |       15 |       19.3 |    4.3 |    20.8% |       – |
+| all sources | Chao2     |        84 |      200 |       81.0 |  121.4 |    26.7% |       – |
 
 ## Defects
 
@@ -296,3 +304,18 @@ Each source's column counts the occasions that found the defect.
 | D189 | The source owner gets the bare proposal as toOrder after the destination owner reorders it                                                         | src/dnd/controlledOrder.ts:127 (commitControlled)                     |    71 |     1 | medium   |
 | D190 | A scrolling pane can steal the frozen slot of the heading being dragged                                                                            | src/dnd/paneLayer.ts:32 (paneLayerAt)                                 |    71 |     2 | medium   |
 | D191 | A replacement bounds callback loses authority when a preview displaces the target                                                                  | src/dnd/DragEngine/targets.ts:270 (hitTargetAt)                       |    73 |     1 | medium   |
+| D192 | A redirected controlled drop can report an index that disagrees with its final destination order                                                   | src/dnd/controlledOrder.ts:135 (prepareControlled)                    |    74 |     1 | medium   |
+| D193 | The source owner can receive a stale source order after the destination owner writes                                                               | src/dnd/controlledOrder.ts:176 (prepareControlled)                    |    74 |     5 | medium   |
+| D194 | A hand-set preview keeps trial changes from a drop redirected into a hidden container                                                              | src/dnd/hand-preview.ts:108 (tryHandPreview)                          |    74 |     1 | medium   |
+| D195 | A store-backed controlled drop reuses callback arguments mutated by its own trial                                                                  | src/dnd/controlledOrder.ts:164 (prepareControlled)                    |    75 |     2 | medium   |
+| D196 | A replacement bounds provider can inherit a previous provider's coordinate conversion                                                              | src/dnd/DragEngine/targets.ts:100 (mergeAvailableLayers)              |    75 |     2 | medium   |
+| D197 | Sticky grid hit testing treats holes between separated headers as gutters                                                                          | src/dnd/paneLayer.ts:62 (stickyGutterAt)                              |    75 |     3 | medium   |
+| D198 | A host-owned destination receives an outdated proposal when the source owner writes the transfer                                                   | src/dnd/controlledOrder.ts:166 (prepareControlled)                    |    75 |     3 | medium   |
+| D199 | A pinned hover can report an incomplete child order during throttled publication                                                                   | src/dnd/DragEngine/landing.ts:90 (landingPreviewFor)                  |    75 |     2 | medium   |
+| D200 | Hand-set split previews can dock a floating pane into a custom non-stack layout                                                                    | src/dnd/DragEngine/tree.ts:166 (prospectiveStack)                     |    76 |     1 | low      |
+| D201 | A controlled source can be told the wrong destination after a store-backed transfer                                                                | src/dnd/controlledOrder.ts:169 (prepareControlled)                    |    77 |     2 | medium   |
+| D202 | Geometry collection silently omits a child with an empty-string ID                                                                                 | src/dnd/insertionIndex.ts:65 (childElementsForContainer)              |    77 |     1 | low      |
+| D203 | Preview displacement moves the hit test for an independently positioned portal target                                                              | src/dnd/DragEngine/targets.ts:169 (drawnPoints)                       |    78 |     1 | medium   |
+| D204 | Offset block children are mistaken for a horizontal flow                                                                                           | src/dnd/insertionIndex.ts:133 (axisFromRects)                         |    78 |     1 | medium   |
+| D205 | A hand-set preview can stay visible after an ancestor stops placing its destination                                                                | src/dnd/hand-preview.ts:93 (tryHandPreview)                           |    79 |     1 | medium   |
+| D206 | A headless layout registered under a built-in ID can inherit the built-in's drag semantics                                                         | src/dnd/DragEngine/tree.ts:44 (suppliedDrawingStrategy)               |    80 |     2 | medium   |

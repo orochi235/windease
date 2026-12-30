@@ -1,0 +1,223 @@
+{
+ "run": 594,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4397ff5b5321586d7ffc3e43d4f154f44ff7c9a1",
+     "defects": [
+      {
+       "id": "D192",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D195",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D198",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D193",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D205",
+       "recurrent": false,
+       "files": [
+        "src/container-host/compute.ts",
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D194",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D204",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D197",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/dnd/paneLayer.ts"
+       ]
+      },
+      {
+       "id": "D199",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      },
+      {
+       "id": "D196",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/types.ts"
+       ]
+      },
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D202",
+       "recurrent": false,
+       "files": [
+        "src/dnd/insertionIndex.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D192",
+       "verdict": "not a defect",
+       "line": "[D192] Redirected handoff index (scour) | not a defect (no longer applies). The handoff computes the index from the admitted destination order.",
+       "sha": null
+      },
+      {
+       "id": "D195",
+       "verdict": "fixed",
+       "line": "[D195] Shared mutable callback proposals (scour) | fixed c4cd7cbf8",
+       "sha": "c4cd7cbf8"
+      },
+      {
+       "id": "D198",
+       "verdict": "not a defect",
+       "line": "[D198] Stale host destination proposal (scour) | not a defect (no longer applies). The destination host receives the order and cell from the admitted tree.",
+       "sha": null
+      },
+      {
+       "id": "D201",
+       "verdict": "not a defect",
+       "line": "[D201] Stale source handoff destination (scour) | not a defect (no longer applies). The source host receives the admitted parent, order, and index.",
+       "sha": null
+      },
+      {
+       "id": "D193",
+       "verdict": "not a defect",
+       "line": "[D193] Stale remaining source order (scour) | not a defect (no longer applies). The source host receives its remaining order from the admitted tree.",
+       "sha": null
+      },
+      {
+       "id": "D205",
+       "verdict": "fixed",
+       "line": "[D205] Preview survives ancestor shrink (scour) | fixed da8c79f7b. Can ancestor input changes invalidate the cache directly? Cached hand-set layouts now rerun preflight.",
+       "sha": "da8c79f7b"
+      },
+      {
+       "id": "D194",
+       "verdict": "fixed",
+       "line": "[D194] Preview retains a refused redirect (scour) | fixed da8c79f7b",
+       "sha": "da8c79f7b"
+      },
+      {
+       "id": "D204",
+       "verdict": "fixed",
+       "line": "[D204] Offset block children use the wrong axis (scour) | fixed ad6320f38",
+       "sha": "ad6320f38"
+      },
+      {
+       "id": "D197",
+       "verdict": "fixed",
+       "line": "[D197] Empty sticky track treated as a gutter (scour) | fixed f481a0d9b. Can the layout supply the gap directly? Sticky cell-only probes now resolve the arrangement options.",
+       "sha": "f481a0d9b"
+      },
+      {
+       "id": "D199",
+       "verdict": "fixed",
+       "line": "[D199] Pinned hover omits unpublished children (scour) | fixed 1d65e164f",
+       "sha": "1d65e164f"
+      },
+      {
+       "id": "D196",
+       "verdict": "fixed",
+       "line": "[D196] Replacement bounds inherit old coordinates (scour) | fixed 40e181cdb",
+       "sha": "40e181cdb"
+      },
+      {
+       "id": "D203",
+       "verdict": "question",
+       "line": "[D203] Preview displacement shifts a portal hit test (scour) | question (where should live portal ancestry be invalidated?). The defect still applies. Registrations can change their element or mount without a registration update, and reading composed ancestry during hit testing adds a per-sample traversal.",
+       "sha": null
+      },
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "[D200] Hand-set split ignores its drawing registry (scour) | fixed 9d06c3718. Follow-up b216bf555 preserves callers that omit the strategy lookup.",
+       "sha": "9d06c3718"
+      },
+      {
+       "id": "D202",
+       "verdict": "fixed",
+       "line": "[D202] Flow geometry omits empty pane IDs (scour) | fixed 5be20f491. A throwaway check failed before the fix and passed afterward.",
+       "sha": "5be20f491"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour594-dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 227,
+       "total": 227
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0388371,
+     "minutes": 13.7306
+    }
+   ]
+  }
+ ],
+ "commit": "4397ff5b5321586d7ffc3e43d4f154f44ff7c9a1",
+ "on": "main",
+ "started": "2026-12-30T05:27:30.165Z"
+}
