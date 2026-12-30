@@ -25,8 +25,8 @@ import type {
   StrategyCommand,
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
-import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
+import { captureContainerStrategy } from '../store/installation.js';
 import { afterCommit, mutate, whenTransactionSettles } from '../store/transaction.js';
 import { capturingTrialInputs, readTrialSize, recordTrialInput } from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';

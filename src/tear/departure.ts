@@ -1,8 +1,8 @@
 import { type DepartureReplacement, projectDeparture } from '../drop-departure.js';
 import { InvariantViolationError } from '../errors.js';
 import type { NodeId } from '../node.js';
-import { captureContainerStrategy } from '../store/container.js';
 import type { MutateOptions, Store } from '../store/index.js';
+import { captureContainerStrategy } from '../store/installation.js';
 import { trace } from '../trace.js';
 import { containerStateFor } from './hosts.js';
 import type { AnyStrategy } from './types.js';

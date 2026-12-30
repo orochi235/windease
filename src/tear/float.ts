@@ -16,9 +16,9 @@ import { type LayoutContext, layoutItem, layoutRow } from '../layout-node-adapte
 import type { LayoutItem, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
-import { captureContainerStrategy } from '../store/container.js';
 import { assertUnlocked, backingStore, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
+import { captureContainerStrategy } from '../store/installation.js';
 import { PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { readTrialSize } from '../store/trial.js';
 import { writeIdentity } from '../store/write.js';

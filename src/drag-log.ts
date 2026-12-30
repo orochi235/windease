@@ -5,9 +5,9 @@ import {
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { isPlainRecord, isRecord, samePlacementValue } from './same-config.js';
-import { captureContainerInstallation } from './store/container.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
+import { captureContainerInstallation } from './store/installation.js';
 import { trace } from './trace.js';
 
 /** A placement one owner was asked for, and what it put in the store in answer. */
