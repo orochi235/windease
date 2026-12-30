@@ -174,7 +174,9 @@ function watchMouseUp(
     if (followed.pointerType && followed.pointerType !== 'mouse') return;
     if (followed.pointerId !== undefined && mouseId !== undefined && mouseId !== followed.pointerId)
       return;
-    if ('pointerType' in event && event.pointerType && event.pointerType !== 'mouse') return;
+    const type = 'pointerType' in event ? event.pointerType : undefined;
+    if (type && type !== 'mouse') return;
+    const identified = type === 'mouse';
     const capabilities = (
       event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
     ).sourceCapabilities;
@@ -183,12 +185,13 @@ function watchMouseUp(
     // a touch ended, and the real mouse's final release already has pointerup.
     if (
       !capabilities &&
-      !('pointerType' in event && event.pointerType) &&
+      !identified &&
       touched &&
       !event.buttons
     )
       return;
     if (
+      !identified &&
       pen &&
       // A legacy mouseup may omit the buttons the pen still holds.
       (!event.buttons || event.buttons === pen.buttons) &&

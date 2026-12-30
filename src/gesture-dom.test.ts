@@ -119,6 +119,13 @@ describe('startPointerSession', () => {
     },
   );
 
+  it.each([0, 2])('accepts identified mouseup with buttons %s after a pen release', (buttons) => {
+    const on = session();
+    send('pointermove', { pointerId: 8, pointerType: 'pen', button: 0, buttons: 2 });
+    send('mouseup', { button: 0, buttons });
+    expect(on.release).toHaveBeenCalledOnce();
+  });
+
   it('cancels a type-only session on a new primary mouse press', () => {
     const on = session({}, { pointerType: 'mouse' });
     send('pointerdown', { pointerType: 'pen', isPrimary: true });

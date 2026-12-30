@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor explicitly identified mouse releases even immediately after a pen release.
+
 - Use the original peer hints and placements when announcing reordered panes and return moves.
 
 - Keep announcement geometry current across transient hides and refresh it when an enclosing branch becomes visible.
