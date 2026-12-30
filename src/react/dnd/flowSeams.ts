@@ -1,9 +1,10 @@
 import { axisFromRects } from '../../dnd/insertionIndex.js';
+import type { Rect } from '../../layout-types.js';
 import type { ScreenPoint, ScreenRect } from '../../space.js';
 import { contentBoxSize, renderedChildren } from '../../view-dom.js';
 
 /** A pane a drop can land beside, and its box on screen. */
-export type DropChild = { id: string; rect: ScreenRect; flowInline?: boolean };
+export type DropChild = { id: string; rect: ScreenRect; flowInline?: boolean; layoutRect?: Rect };
 
 export function otherAxis(axis: 'x' | 'y'): 'x' | 'y' {
   return axis === 'x' ? 'y' : 'x';

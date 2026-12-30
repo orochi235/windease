@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve insertion at either end of an obliquely turned strip in the strip’s own coordinates.
+
 - Keep nested targets aligned when a drop preview resizes a rotated pane.
 
 - Apply touch handling on the first press of a reorder grip in a shadow root attached after mount.

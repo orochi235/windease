@@ -2,6 +2,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
+import { elementFrame } from '../../element-frame.js';
 import {
   asNodeId,
   type ContainerLayout,
@@ -1963,6 +1964,69 @@ it('keeps a drop in the middle of a nested stack, however near the outer split b
   expect(c.state()?.hover?.targetId).toBe(stack);
   await sample(c, 50, 90);
   expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: outer });
+});
+
+it.each([30, 100, 150])('finds both ends of a placed strip turned %s degrees', async (angle) => {
+  const store = storeWithNodes();
+  store.updateContainerConfig(Z, { axis: 'x' });
+  let controller!: DragController;
+  const size = { w: 300, h: 100 };
+  const base: ContainerLayout = {
+    placements: new Map([
+      [HEADER, { x: 50, y: 0, w: 70, h: 100, z: 0 }],
+      [BODY, { x: 180, y: 0, w: 70, h: 100, z: 0 }],
+    ]),
+    affordances: [],
+    unplaced: [],
+    isPreview: false,
+    mode: 'placed',
+    viewport: size,
+    visible: { ...size, x: 0, y: 0 },
+    view: IDENTITY_VIEW,
+  };
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          retarget={false}
+          observe={() => {}}
+          strategyId="strip"
+          readBaseLayout={() => base}
+          stickyAxis={false}
+          useBuiltin
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  target.style.rotate = `${angle}deg`;
+  const radians = (angle * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(radians));
+  const sin = Math.abs(Math.sin(radians));
+  const w = size.w * cos + size.h * sin;
+  const h = size.w * sin + size.h * cos;
+  bounds(target, 0, w, h);
+  bounds(getByTestId('inner'), 0, w, h);
+  Object.defineProperties(target, {
+    offsetWidth: { value: size.w },
+    offsetHeight: { value: size.h },
+    clientWidth: { value: size.w },
+    clientHeight: { value: size.h },
+  });
+  const frame = elementFrame(target);
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  for (const [x, index] of [
+    [10, 0],
+    [290, 2],
+  ] as const) {
+    const at = frame.toScreen({ x, y: 50, z: 0, w: 0, h: 0 });
+    await sample(controller, at.x, at.y);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+  }
 });
 
 it.each(['strip', 'desktop'])(

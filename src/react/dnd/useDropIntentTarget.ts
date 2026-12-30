@@ -258,6 +258,11 @@ export function useDropIntentTarget(
       const order = flowOrder ?? (isFlow ? undefined : new Map(members.map((id, i) => [id, i])));
       const rank = (id: string) => order?.get(id as NodeId) ?? Infinity;
       const frame = elementFrame(el);
+      const { a, b, c, d } = frame.matrix;
+      const turned = Math.abs(b) >= 1e-7 || Math.abs(c) >= 1e-7;
+      const quarter =
+        Math.abs(a) < 1e-7 && Math.abs(d) < 1e-7 && Math.abs(b) >= 1e-7 && Math.abs(c) >= 1e-7;
+      const oblique = turned && !quarter;
       const scroller = scrollElement() ?? el;
       const previewed = previewDisplaces(el);
       const mounted = new Map<string, Element>();
@@ -276,7 +281,7 @@ export function useDropIntentTarget(
       if (base) {
         // A preview can leave out a pane that shows again without it.
         const ids = members.filter((id) => elements.has(id) || (previewed && !mounted.has(id)));
-        children = unshiftedChildren(frame, base, ids, scroller);
+        children = unshiftedChildren(frame, base, ids, scroller, oblique);
       } else {
         children = [...mounted.keys()].flatMap((id) => {
           const element = elements.get(id);
@@ -290,7 +295,19 @@ export function useDropIntentTarget(
       }
       if (order) children.sort((a, b) => rank(a.id) - rank(b.id));
       const sticky = base ? base.sticky : latest.current.sticky;
-      return { visible, members, frame, scroller, previewed, elements, base, children, sticky };
+      return {
+        visible,
+        members,
+        frame,
+        scroller,
+        previewed,
+        elements,
+        base,
+        children,
+        sticky,
+        quarter,
+        oblique,
+      };
     };
     return {
       ...(hasScroll ? { scrollEl: scrollElement } : {}),
@@ -348,8 +365,19 @@ export function useDropIntentTarget(
         } = latest.current;
         const sourceId = controller.state()?.draggingId;
         const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
-        const { visible, members, frame, scroller, previewed, elements, base, children, sticky } =
-          samplePanes(el, sourceId);
+        const {
+          visible,
+          members,
+          frame,
+          scroller,
+          previewed,
+          elements,
+          base,
+          children,
+          sticky,
+          quarter,
+          oblique,
+        } = samplePanes(el, sourceId);
         const hasSticky = !isFlow && sticky?.size;
         const stickyArrangement = hasSticky ? arrangement() : undefined;
         const gap = stickyArrangement?.options.gap;
@@ -378,12 +406,6 @@ export function useDropIntentTarget(
         const arranged = isFlow ? undefined : hasSticky ? stickyArrangement : arrangement();
         const isRow = arranged?.arranges === 'row';
         const isPlacedGrid = arranged?.arranges === 'grid';
-        const { matrix } = frame;
-        const quarter =
-          Math.abs(matrix.a) < 1e-7 &&
-          Math.abs(matrix.d) < 1e-7 &&
-          Math.abs(matrix.b) >= 1e-7 &&
-          Math.abs(matrix.c) >= 1e-7;
         const flowChildren =
           isFlow && !declaredAxis
             ? children.filter((pane) => pane.flowInline !== undefined)
@@ -410,6 +432,7 @@ export function useDropIntentTarget(
         const sign = (screenAxis: 'x' | 'y') => frameAxis(frame, screenAxis, quarter);
         const reflected = sign(axis) < 0;
         const mapped = [...filtered];
+        const rowPoint = isRow && base && oblique ? frame.toLayout(point) : undefined;
         // Strip children keep their DOM order through a raise, while layout
         // places them in the new order. Midpoint scanning needs that order.
         if (
@@ -417,7 +440,9 @@ export function useDropIntentTarget(
           !isFlow &&
           !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[layoutAxis] !== undefined)
         ) {
-          mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
+          if (rowPoint)
+            mapped.sort((a, b) => a.layoutRect![layoutAxis] - b.layoutRect![layoutAxis]);
+          else mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
         }
         const drawn = mapped.map((r) => r.id);
         const visibleIndex = (seam: number): number => {
@@ -502,6 +527,14 @@ export function useDropIntentTarget(
               layer.length > 0
                 ? seamAmongMapped(layer, seamInLines(layer, under, point, axis, flow))
                 : seamAmongMapped(targetRects, targetRects.length);
+          } else if (rowPoint) {
+            const slot = targetRects.findIndex(({ layoutRect }) => {
+              const rect = layoutRect!;
+              return (
+                rowPoint[layoutAxis] < rect[layoutAxis] + (layoutAxis === 'x' ? rect.w : rect.h) / 2
+              );
+            });
+            seam = seamAmongMapped(targetRects, slot < 0 ? targetRects.length : slot);
           } else if (front && band?.kind === 'insert' && targetRects.includes(front)) {
             seam = seamAmongMapped(targetRects, targetRects.indexOf(front) + band.index);
           } else {

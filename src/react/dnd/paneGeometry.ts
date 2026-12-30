@@ -11,13 +11,15 @@ import {
 } from '../../index.js';
 import { type LayoutPoint, onScreen, type ScreenPoint, type ScreenRect } from '../../space.js';
 import { visibleRect } from '../../view.js';
+import type { DropChild } from './flowSeams.js';
 
 export function unshiftedChildren(
   frame: ElementFrame,
   layout: ContainerLayout,
   order: readonly string[],
   scroller: Element,
-): { id: string; rect: ScreenRect }[] {
+  keepLocal = false,
+): DropChild[] {
   const { placements, sticky } = layout;
   const live = { placements, sticky, visible: liveVisible(layout, scroller) };
   return order.flatMap((id) => {
@@ -25,7 +27,8 @@ export function unshiftedChildren(
     if (!shown) return [];
     // A drop aims at the box reserved for a turned pane, not the one drawn in it.
     const { x, y, z, w, h } = shown;
-    return [{ id, rect: frame.toScreen({ x, y, z, w, h }) }];
+    const rect = frame.toScreen({ x, y, z, w, h });
+    return [keepLocal ? { id, rect, layoutRect: shown } : { id, rect }];
   });
 }
 
