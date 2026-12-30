@@ -16,8 +16,8 @@ import type { SplitStrict } from '../split-types.js';
 import { floatLayoutContext, floatViewport } from '../tear/hosts.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
-import { captureContainerStrategy } from './container.js';
 import { isSameRecord, isStillIn, replaceContainer, requireNode, type StoreCore } from './core.js';
+import { captureContainerStrategy } from './installation.js';
 import { arrange } from './move/order.js';
 import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
@@ -25,6 +25,17 @@ import { readTrialSize, recordTrialInput } from './trial.js';
 import type { StoreView } from './view.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+
+/** Whether the settled row drew the incoming child in the slot it inherited. */
+export function keptSlotPosition(
+  row: CapturedRow,
+  input: ReturnType<CapturedRow['settledInput']>,
+  incoming: NodeId,
+  held: { x: number; y: number },
+): boolean {
+  const drawn = row.strategy.layout(input).placements.get(incoming);
+  return drawn?.x === held.x && drawn.y === held.y;
+}
 
 /** A child's slot in its parent, read before another child takes it over. */
 export interface CapturedSlot {
@@ -142,8 +153,7 @@ export function captureSlot(
       const viewport = row?.float?.viewport;
       if (!held || !viewport || !row?.isCurrent()) return;
       const input = row.settledInput(viewport);
-      const drawn = row.strategy.layout(input).placements.get(incoming);
-      if (drawn?.x === held.x && drawn.y === held.y) return;
+      if (keptSlotPosition(row, input, incoming, held)) return;
       const placed = renamedState ? float?.placeRenamed(input.state) : unstored;
       if (!placed) return;
       if (Object.keys(placed.placement).length > 0) writePlaced(placed.placement);
@@ -170,7 +180,7 @@ export interface CapturedRow {
     incumbent?: LayoutItem,
   ): ReturnType<typeof layoutInput<unknown>>;
   /** The same for the row as it stands now, after the replacement. */
-  settledInput(container: Size): ReturnType<typeof layoutInput<unknown>>;
+  settledInput(container: Size, projected?: StoreView): ReturnType<typeof layoutInput<unknown>>;
   isCurrent(): boolean;
   /** The parent's state as its layout would see it: persisted, or seeded. */
   state(): unknown;
@@ -329,10 +339,10 @@ export function captureRow(
         },
       );
     },
-    settledInput(container) {
-      const settled = layoutRow(view, parent.id, ctx, { readNatural });
-      const config = options();
-      const state = containerStateFor(view, parent.id, strategy, {
+    settledInput(container, projected = view) {
+      const settled = layoutRow(projected, parent.id, ctx, { readNatural });
+      const config = strategyOptions(projected.getNode(parent.id)?.container?.config);
+      const state = containerStateFor(projected, parent.id, strategy, {
         items: settled.items,
         options: config,
       });

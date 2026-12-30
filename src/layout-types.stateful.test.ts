@@ -91,6 +91,43 @@ describe('LayoutStrategy state', () => {
     expect([commandEntry, reduceEntry]).toHaveLength(2);
   });
 
+  it('requires state-aware handling in optional-state hooks', () => {
+    const base = { name: 'unseeded', layout: () => ({ placements: new Map(), affordances: [] }) };
+    const dispatchAffordance = {
+      ...base,
+      dispatchAffordance(_input: { state: Ratios }) {
+        return undefined;
+      },
+    };
+    const canAccept = {
+      ...base,
+      canAccept(_items: LayoutItem[], _options: object, _input: { state: Ratios }) {
+        return true;
+      },
+    };
+    const navigate = {
+      ...base,
+      navigate(_input: { state: Ratios }) {
+        return null;
+      },
+    };
+    const cellAt = {
+      ...base,
+      cellAt(_input: { state: Ratios }) {
+        return null;
+      },
+    };
+    // @ts-expect-error dispatchAffordance can receive undefined state
+    const dispatchEntry: StrategyRegistryEntry = dispatchAffordance;
+    // @ts-expect-error canAccept can receive undefined state
+    const acceptEntry: StrategyRegistryEntry = canAccept;
+    // @ts-expect-error navigate can receive undefined state
+    const navigateEntry: StrategyRegistryEntry = navigate;
+    // @ts-expect-error cellAt can receive undefined state
+    const cellEntry: StrategyRegistryEntry = cellAt;
+    expect([dispatchEntry, acceptEntry, navigateEntry, cellEntry]).toHaveLength(4);
+  });
+
   it('allows a seeded rename hook to reset concrete state', () => {
     const strategy: LayoutStrategy<Ratios> = {
       ...ratioStrategy,

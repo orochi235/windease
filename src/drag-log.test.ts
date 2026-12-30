@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
-import { createDragLog, dragPanes, handOff, logPlacement, undoDrag } from './drag-log.js';
+import {
+  createDragLog,
+  dragPanes,
+  handOff,
+  logPlacement,
+  releaseDragHandoffs,
+  undoDrag,
+} from './drag-log.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
@@ -27,7 +34,7 @@ describe('controlled drag history', () => {
       for (let i = 0; i < 100; i++) {
         const patch = { size: { w: alternating && i % 2 === 0 ? 92 : 108 } };
         logPlacement(log, id, node.lifecycle, before, patch, {
-          handoff: handOff(store, node, patch),
+          handoff: handOff(store, node, patch, log),
           hold: false,
         });
       }
@@ -39,4 +46,78 @@ describe('controlled drag history', () => {
       expect(store.truth.getNode(id)?.membership?.placement).toEqual(before);
     },
   );
+});
+
+function resizeHistory() {
+  const store = new Store();
+  const parent = asNodeId('parent');
+  const ids = ['a', 'b'].map(asNodeId);
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  for (const id of ids) {
+    store.registerNode(
+      createNode({ id, parentId: parent, placement: { size: { w: 100, h: 80 } } }),
+    );
+  }
+  const log = createDragLog();
+  const placement = (id: (typeof ids)[number]) => store.truth.getNode(id)!.membership!.placement;
+  function step(id: (typeof ids)[number], size: { w: number; h: number }, control = false) {
+    const node = store.truth.getNode(id)!;
+    const patch = { size };
+    logPlacement(log, id, node.lifecycle, placement(id), patch, {
+      hold: false,
+      ...(control ? { handoff: handOff(store, node, patch, log) } : {}),
+    });
+    if (!control) store.patchPlacement(id, patch);
+  }
+  return { store, parent, a: ids[0]!, b: ids[1]!, log, placement, step };
+}
+
+it.each([false, true])(
+  'restores a drag across a change of placement owner (controlled first: %s)',
+  (first) => {
+    const { store, parent, a, log, placement, step } = resizeHistory();
+    step(a, { w: 120, h: 80 }, first);
+    if (first) store.patchPlacement(a, { size: { w: 120, h: 80 } });
+    step(a, { w: 140, h: 80 }, !first);
+    expect(undoDrag(store, parent, log)).toBe(true);
+    expect(placement(a).size).toEqual({ w: 100, h: 80 });
+  },
+);
+
+it('keeps the application’s size across a change of placement owner', () => {
+  const { store, parent, a, log, placement, step } = resizeHistory();
+  step(a, { w: 120, h: 80 }, true);
+  store.patchPlacement(a, { size: { w: 120, h: 80 } });
+  store.patchPlacement(a, { size: { w: 130, h: 80 } });
+  step(a, { w: 140, h: 80 });
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(placement(a).size).toEqual({ w: 130, h: 80 });
+});
+it.each([false, true])(
+  'refuses a resize lock only when the pane would change (changed by app: %s)',
+  (external) => {
+    const { store, parent, a, b, log, placement, step } = resizeHistory();
+    step(a, { w: 120, h: 80 });
+    step(b, { w: 110, h: 80 });
+    if (external) store.patchPlacement(a, { size: { w: 150, h: 80 } });
+    store.setLock(a, { resize: true });
+    expect(undoDrag(store, parent, log)).toBe(external);
+    expect(placement(a).size).toEqual({ w: external ? 150 : 120, h: 80 });
+    expect(placement(b).size).toEqual({ w: external ? 100 : 110, h: 80 });
+  },
+);
+
+it('stops tracking unanswered offers when their gesture ends', () => {
+  const { store, a, log, step } = resizeHistory();
+  step(a, { w: 120, h: 80 }, true);
+  const offer = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
+  expect(offer).toBeDefined();
+  releaseDragHandoffs(store, log);
+  store.patchPlacement(a, { size: { w: 115, h: 80 } });
+  expect(offer?.answer).toBeUndefined();
+
+  step(a, { w: 130, h: 80 }, true);
+  const active = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
+  store.patchPlacement(a, { size: { w: 125, h: 80 } });
+  expect(active?.answer).toEqual({ size: { w: 125, h: 80 } });
 });

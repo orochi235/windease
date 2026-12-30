@@ -1,4 +1,10 @@
-import { type DragLog, dragResized, handOff, logPlacement } from '../drag-log.js';
+import {
+  type DragLog,
+  dragResized,
+  handOff,
+  logPlacement,
+  releasePlacementHandoff,
+} from '../drag-log.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
@@ -64,10 +70,15 @@ export function registerPlacementControl(
 ): () => void {
   if (s.placementControlsClosed) return () => {};
   const registration = { commit };
+  const previous = s.placementControls.get(id);
+  if (previous) releasePlacementHandoff(s.store, id, previous);
   s.placementControls.set(id, registration);
   trace('layout', `registerPlacementControl: ${id} (total: ${s.placementControls.size})`);
   return () => {
-    if (s.placementControls.get(id) === registration) s.placementControls.delete(id);
+    if (s.placementControls.get(id) === registration) {
+      s.placementControls.delete(id);
+      releasePlacementHandoff(s.store, id, registration);
+    }
   };
 }
 
@@ -98,6 +109,7 @@ export function writePlacement(
     const live = s.store.truth.getNode(id);
     if (live?.lifecycle !== node.lifecycle || live.membership?.parentId !== s.parentId) return;
     const current = delivery?.[REFRESH_PLACEMENT_PATCH]?.(live.membership.placement) ?? patch;
+    if (current !== patch && Object.keys(current).length === 0) return;
     const { placement } = s.store.assertPlacementPatch(id, current, opts);
     trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
     control.commit(patchedPlacement(placement, current), { affordanceId, parentId: s.parentId });
@@ -204,7 +216,7 @@ export function applyPlacements(
       }
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
-      const handoff = log && handOff(s.store, { id, lifecycle }, patch);
+      const handoff = log && handOff(s.store, { id, lifecycle }, patch, log, control);
       control.commit(next, { affordanceId, parentId: s.parentId });
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);

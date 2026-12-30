@@ -14,60 +14,14 @@ import {
   type StoreCore,
 } from './core.js';
 import { effectiveStackActive, recentAfter } from './fallback.js';
+import { containerInstallations, strategyInstallations } from './installation.js';
 import { arrivalConfig } from './move/arrival-config.js';
 import { type ConfigWriteOptions, DECLARES_SELECTION, type MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
-import type { Store } from './store.js';
 import { linkChanges, markDirty } from './transaction.js';
 import { writeIdentity, writeNode, writePopulating } from './write.js';
 
-const containerInstallations = new WeakMap<LifecycleCap, object>();
-const strategyInstallations = new WeakMap<LifecycleCap, object>();
 const activeSelectionWrites = new WeakMap<LifecycleCap, object>();
-
-/** Capture even a container that is about to be registered. */
-export function captureContainerInstallation(
-  store: Store,
-  { id, lifecycle, container }: Node,
-): () => boolean {
-  const installation = containerInstallations.get(lifecycle);
-  return () => {
-    const live = store.truth.getNode(id);
-    return (
-      container !== undefined &&
-      live?.lifecycle === lifecycle &&
-      lifecycle.state !== 'destroyed' &&
-      live.container !== undefined &&
-      containerInstallations.get(lifecycle) === installation
-    );
-  };
-}
-
-/** The objects that identify one registration of a container and its strategy. */
-export function strategyInstallation(
-  lifecycle: LifecycleCap,
-): readonly [LifecycleCap, object | undefined, object | undefined] {
-  return [lifecycle, containerInstallations.get(lifecycle), strategyInstallations.get(lifecycle)];
-}
-
-/** Check whether a planned strategy operation still belongs to its installation. */
-export function captureContainerStrategy(store: Store, id: NodeId): () => boolean {
-  const node = store.truth.getNode(id);
-  if (!node?.container || node.lifecycle.state === 'destroyed') return () => false;
-  const { lifecycle, container } = node;
-  const installation = containerInstallations.get(lifecycle);
-  const strategy = strategyInstallations.get(lifecycle);
-  return () => {
-    const current = store.truth.getNode(id);
-    return (
-      current?.lifecycle === lifecycle &&
-      lifecycle.state !== 'destroyed' &&
-      current.container?.strategyId === container.strategyId &&
-      containerInstallations.get(lifecycle) === installation &&
-      strategyInstallations.get(lifecycle) === strategy
-    );
-  };
-}
 
 export function updateContainerConfig(
   c: StoreCore,

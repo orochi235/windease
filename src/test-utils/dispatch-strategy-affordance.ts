@@ -7,9 +7,9 @@ import {
 import { unwarpedPlacement } from '../layout/warp.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
+import { captureContainerStrategy } from '../store/installation.js';
 import { mutate } from '../store/transaction.js';
 
 /** Drive a strategy directly against fixture geometry, applying its proposed patches. */

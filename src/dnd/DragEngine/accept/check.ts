@@ -1,4 +1,12 @@
-import { layoutContextOf, layoutItem, layoutRow } from '../../../layout-node-adapter.js';
+import { drawnContainerState, focusLayoutInputs } from '../../../focus/strategy-visibility.js';
+import { isShownInAncestors } from '../../../focus/successor.js';
+import {
+  layoutContextOf,
+  layoutInput,
+  layoutItem,
+  layoutRow,
+} from '../../../layout-node-adapter.js';
+import type { Rect, StrategyRegistry } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
 import { wrapperSlotNaturalSize } from '../../../split-fit.js';
@@ -7,6 +15,7 @@ import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import { recordTrialInputOnce, runTrial } from '../../../store/trial.js';
 import { ProjectedView, type TruthView } from '../../../store/view.js';
+import { strategyStateFor } from '../../../strategy-state.js';
 import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
@@ -214,7 +223,10 @@ export function admitsOutcome(
 }
 
 /** What a keyboard move is tried and committed in. */
-export type MoveWorld = PolicyWorld & Pick<DropApplyWorld, 'orderControlFor'>;
+export type MoveWorld = PolicyWorld &
+  Pick<DropApplyWorld, 'orderControlFor'> & {
+    readonly strategies?: StrategyRegistry | undefined;
+  };
 
 /** Where `source` sits in `view` once moved out of `from`, or undefined if it never left. */
 export interface SettledPlace {
@@ -285,9 +297,35 @@ export function checkReparentPolicy(
     : undefined;
 }
 
+/** The local position a cell-based layout actually gives the moving pane. */
+function keyboardCellRect(world: MoveWorld, parentId: NodeId, source: NodeId): Rect | undefined {
+  const { store } = world;
+  const parent = store.truth.getNode(parentId);
+  if (!parent?.container) return undefined;
+  const inputs = focusLayoutInputs(store, parent, world.strategies);
+  const { strategy, viewport } = inputs;
+  if (!strategy?.cellAt || !viewport) return undefined;
+  const options = strategyOptions(parent.container.config);
+  const context = {
+    ...inputs,
+    drag: world.readCollapseDrag?.() ?? inputs.drag,
+    options,
+  };
+  const row = layoutRow(store.truth, parentId, context);
+  const state = strategyStateFor(
+    { state: drawnContainerState(parent.container.state, inputs.noted) },
+    strategy,
+    row.items,
+    options,
+  );
+  return strategy
+    .layout(layoutInput(row, context, { state, options, container: viewport }))
+    .placements.get(source);
+}
+
 /** The checks a keyboard move of `source` into `parent` commits behind. */
 export function reparentChecks(
-  world: PolicyWorld,
+  world: MoveWorld,
   source: NodeId,
   parent: NodeId,
   acceptPolicyFor: (id: NodeId) => AcceptPolicy | undefined = () => undefined,
@@ -307,11 +345,40 @@ export function reparentChecks(
       ...(promoted ? { promoted } : {}),
     }),
   };
+  let originalRect: Rect | undefined;
   return {
+    ready: () => {
+      if (!targetOpen(world, parent)) return false;
+      if (sourceParentId === parent) originalRect = keyboardCellRect(world, parent, source);
+      return true;
+    },
     admits: (plan, start) => {
       const checked = { ...measured, before: rowCountsBefore(store, source, start) };
       const container = store.truth.getNode(parent)?.container;
       if (!originalTarget || sourceParentId === undefined) return false;
+      const focused = store.truth.focusedId;
+      if (
+        focused !== null &&
+        !world.orderControlFor(parent) &&
+        !world.orderControlFor(sourceParentId) &&
+        (focused === source || isWithin({ store }, focused, source)) &&
+        !isShownInAncestors(store.truth, focused, {
+          strategies: world.strategies,
+          navigation: { drag: world.readCollapseDrag?.() },
+        })
+      )
+        return false;
+      if (originalRect) {
+        const settled = keyboardCellRect(world, parent, source);
+        if (
+          settled &&
+          settled.x === originalRect.x &&
+          settled.y === originalRect.y &&
+          settled.w === originalRect.w &&
+          settled.h === originalRect.h
+        )
+          return false;
+      }
       const site: DropSite = {
         targetId: parent,
         hoveredId: parent,
@@ -479,7 +546,7 @@ function admitsTarget(
     const items = prospective();
     if (
       !strategy.canAccept(items, options, {
-        state: container.state,
+        state: strategyStateFor(container, strategy, items, options),
         sourceId: draggingId,
         reorder: withinParent,
       })

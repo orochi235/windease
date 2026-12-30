@@ -1,6 +1,6 @@
-import { type LinearTransform, transformedBounds } from '../view-dom.js';
-import { components, cssLength, listItems } from './css-length.js';
-import { pathBounds } from './path-bounds.js';
+import { components, cssLength, listItems } from './react/css-length.js';
+import { pathBounds } from './react/path-bounds.js';
+import { type LinearTransform, transformedBounds } from './view-dom.js';
 
 const IDENTITY = { a: 1, b: 0, c: 0, d: 1 };
 

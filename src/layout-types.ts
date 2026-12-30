@@ -192,9 +192,30 @@ type HookParameters<T> = {
     : never;
 };
 
+declare const stateParameter: unique symbol;
+type StateParameter = typeof stateParameter;
+type HooksWithMarker = LayoutStrategyHooks<StateParameter>;
+type TakesState<Arg> = Arg extends StateParameter
+  ? true
+  : Arg extends { state?: infer State }
+    ? [State] extends [never]
+      ? false
+      : State extends StateParameter
+        ? true
+        : false
+    : false;
+type StatefulKeys<Hooks> = {
+  [K in keyof Hooks]-?: NonNullable<Hooks[K]> extends (...args: infer Args) => unknown
+    ? true extends TakesState<Args[number]>
+      ? K
+      : never
+    : never;
+}[keyof Hooks];
+
+// A never-valued affordance meta fits every strategy's own metadata type.
 type UnseededHooks = Pick<
-  LayoutStrategy<undefined>,
-  'layout' | 'shownChildren' | 'reduce' | 'command' | 'land' | 'depart' | 'renameChild'
+  LayoutStrategyHooks<undefined, string, never>,
+  StatefulKeys<HooksWithMarker>
 >;
 
 /** A registered strategy must seed its state or accept undefined in every state hook. */
@@ -843,7 +864,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.
    * Strategies that don't implement it are treated as accept-all. `context`
-   * carries the container's persisted state and the child being dropped.
+   * carries the container's persisted or initial state and the child being dropped.
    * `reorder` is true when the child already belongs to the destination.
    */
   canAccept?(

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
-import { createDragLog, dragResized, undoDrag } from './drag-log.js';
+import { createDragLog, dragResized, logPlacement, undoDrag } from './drag-log.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
@@ -1232,5 +1232,64 @@ it('keeps a replacement measurement reported inside the removal transaction', ()
   expect(h.naturalSize(P1)).toEqual({ w: 30, h: 30 });
   store.unregisterNode(P1);
   expect(h.naturalSize(P1)).toBeUndefined();
+  h.destroy();
+});
+
+it('refreshes a controlled cancel patch after another pane’s restore event', () => {
+  const store = build({ resizeMode: 'neighbor' });
+  const h = host(store);
+  for (const id of [P1, P2]) store.patchPlacement(id, { size: { w: 100, h: 80 } });
+  const log = createDragLog();
+  h.registerPlacementControl(P1, (placement) => store.patchPlacement(P1, placement));
+  for (const id of [P1, P2]) {
+    const node = store.truth.getNode(id)!;
+    const patch = { size: { w: 100, h: 90 } };
+    logPlacement(log, id, node.lifecycle, node.membership!.placement, patch, { hold: false });
+    store.patchPlacement(id, patch);
+  }
+  const off = store.events.on('node.placementChanged', ({ id }) => {
+    if (id === P2) store.patchPlacement(P1, { size: { w: 125, h: 90 } });
+  });
+  expect(
+    undoDrag(store, Z, log, (id, patch, opts) => h.writePlacement(id, patch, 'resize-y-p1', opts)),
+  ).toBe(true);
+  expect(store.truth.getPlacement(P1).size).toEqual({ w: 125, h: 80 });
+  expect(store.truth.getPlacement(P2).size).toEqual({ w: 100, h: 80 });
+  off();
+  h.destroy();
+});
+
+it('leaves a replacement container’s matching config alone on cancel', () => {
+  const store = build({});
+  const strategy: LayoutStrategy = {
+    ...stripStrategy,
+    layout: () => ({
+      placements: new Map(),
+      affordances: [{ id: 'resize', kind: 'resize-x', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 } }],
+    }),
+    dispatchAffordance: ({ store, parentId }) => {
+      store.updateContainerConfig(parentId, { track: 120 });
+    },
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy]]));
+  h.setViewport({ w: 200, h: 400 });
+  store.updateContainerConfig(Z, { track: 100 });
+  const log = createDragLog();
+  h.dispatchAffordance(
+    { affordanceId: 'resize', kind: 'drag', payload: { dx: 20, dy: 0 } },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    log,
+  );
+  expect(store.truth.getNode(Z)?.container?.config).toMatchObject({ track: 120 });
+  store.unregisterNode(Z);
+  store.registerNode(
+    createNode({ id: Z, container: { strategyId: 'stack', config: { track: 120 } } }),
+  );
+  store.setLock(Z, { arrange: true });
+  expect(undoDrag(store, Z, log)).toBe(true);
+  expect(store.truth.getNode(Z)?.container?.config).toMatchObject({ track: 120 });
   h.destroy();
 });

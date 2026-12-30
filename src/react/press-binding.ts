@@ -2,8 +2,8 @@ import { containerStrategy } from '../focus/strategy-visibility.js';
 import { machineIdentity } from '../fsm.js';
 import type { Affordance, Node, NodeId, StrategyRegistry } from '../index.js';
 import type { LifecycleCap } from '../node.js';
-import { strategyInstallation } from '../store/container.js';
 import type { Store } from '../store/index.js';
+import { strategyInstallation } from '../store/installation.js';
 import type { StoreView } from '../store/view.js';
 
 const bindingIds = new WeakMap<object, number>();

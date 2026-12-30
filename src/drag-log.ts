@@ -1,11 +1,13 @@
 import {
   DEFER_PLACEMENT_OWNERS,
   type DeferredPlacementOptions,
+  REFRESH_PLACEMENT_PATCH,
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { isPlainRecord, isRecord, samePlacementValue } from './same-config.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
+import { captureContainerInstallation } from './store/installation.js';
 import { trace } from './trace.js';
 
 /** A placement one owner was asked for, and what it put in the store in answer. */
@@ -13,6 +15,8 @@ interface Handoff {
   readonly patch: Readonly<Record<string, unknown>>;
   /** The first change its owner made to a value it was handed, which can be a clamped one. */
   answer?: Readonly<Record<string, unknown>>;
+  owner?: DragLog | undefined;
+  control?: object | undefined;
 }
 
 /** A proposal's range in the write history, including repeated unanswered offers. */
@@ -45,6 +49,8 @@ export const dragPanes = Symbol('drag panes');
 export const dragWrites = Symbol('drag write count');
 const dragConfig = Symbol('drag config');
 const dragState = Symbol('drag state');
+const dragContainer = Symbol('drag container installation');
+const dragHandoffParent = Symbol('drag handoff parent');
 
 /** Everything one drag has written, so canceling it can put each value back. */
 export interface DragLog {
@@ -53,6 +59,8 @@ export interface DragLog {
   readonly [dragPanes]: Map<NodeId, PaneLog>;
   /** The container's whole config, as a grid's `tracks` or a strategy's own number. */
   [dragConfig]: Written | undefined;
+  [dragContainer]?: { id: NodeId; installed: () => boolean } | undefined;
+  [dragHandoffParent]?: DragLog;
   /** The container's strategy state. */
   [dragState]: Written | undefined;
   /** How many values it has taken, which tells a step that wrote something from one that did not. */
@@ -69,14 +77,16 @@ export function createDragLog(): DragLog {
   };
 }
 
-type Awaiting = Map<NodeId, Handoff & { lifecycle: Node['lifecycle'] }>;
+type Awaiting = {
+  panes: Map<NodeId, Handoff & { lifecycle: Node['lifecycle'] }>;
+  settle(id: NodeId): void;
+};
 /** Each store's panes whose owner has not answered its last handoff. */
 const awaiting = new WeakMap<Store, Awaiting>();
 
 /** Listen for as long as any pane of `store` awaits its owner. */
 function watchAnswers(store: Store): Awaiting {
-  const panes: Awaiting = new Map();
-  awaiting.set(store, panes);
+  const panes: Awaiting['panes'] = new Map();
   const settle = (id: NodeId) => {
     if (!panes.delete(id) || panes.size > 0) return;
     awaiting.delete(store);
@@ -94,7 +104,24 @@ function watchAnswers(store: Store): Awaiting {
     }),
     store.events.on('node.unregistered', ({ id }) => settle(id)),
   ];
-  return panes;
+  const watching = { panes, settle };
+  awaiting.set(store, watching);
+  return watching;
+}
+
+export function releasePlacementHandoff(store: Store, id: NodeId, control: object): void {
+  const waiting = awaiting.get(store);
+  if (waiting?.panes.get(id)?.control === control) waiting.settle(id);
+}
+
+export function releaseDragHandoffs(store: Store, log: DragLog): void {
+  const waiting = awaiting.get(store);
+  if (!waiting) return;
+  for (const [id, handoff] of waiting.panes) {
+    let owner = handoff.owner;
+    while (owner && owner !== log) owner = owner[dragHandoffParent];
+    if (owner === log) waiting.settle(id);
+  }
 }
 
 /** Record `patch` as handed to the pane's owner, and watch for what the owner makes of it. */
@@ -102,9 +129,11 @@ export function handOff(
   store: Store,
   { id, lifecycle }: Pick<Node, 'id' | 'lifecycle'>,
   patch: Readonly<Record<string, unknown>>,
+  owner: DragLog,
+  control?: object,
 ): Handoff {
-  const panes = awaiting.get(store) ?? watchAnswers(store);
-  const handoff = { patch, lifecycle };
+  const { panes } = awaiting.get(store) ?? watchAnswers(store);
+  const handoff = { patch, lifecycle, owner, control };
   panes.set(id, handoff);
   return handoff;
 }
@@ -187,7 +216,14 @@ function putBack(written: Written, key: string, current: unknown): unknown {
 function chain(seen: Written | undefined, key: string, next: Written): Written {
   if (!seen) return next;
   const from = putBack(seen, key, next.from);
+  if (!next.handoffs) return { from, to: next.to };
   let { handoffs, latest } = seen;
+  if (!handoffs && !samePlacementValue(from, next.from)) {
+    // A newly controlled pane can still hold the value the drag wrote directly.
+    const direct = { [key]: next.from };
+    handoffs = [{ handoff: { patch: direct, answer: direct }, first: 0, last: 0 }];
+    latest = handoffs[0];
+  }
   if (handoffs) {
     const at = handedAt(handoffs, key, next.from);
     const landed = handoffs[at];
@@ -272,6 +308,10 @@ export function logHint(
   if (!hold) log[dragResized].add(id);
 }
 
+export function logDragContainer(log: DragLog, store: Store, node: Node): void {
+  log[dragContainer] = { id: node.id, installed: captureContainerInstallation(store, node) };
+}
+
 export function logConfig(log: DragLog, from: unknown, to: unknown): void {
   log[dragWrites]++;
   log[dragConfig] = chain(log[dragConfig], 'config', { from, to });
@@ -296,10 +336,12 @@ export function noteDragWrite(store: Store, into: Set<NodeId>, id: NodeId): void
 
 function noteDragTotals(journal: Journal, log: DragLog): void {
   const writes = log[dragWrites];
+  const installation = log[dragContainer];
   const config = log[dragConfig];
   const state = log[dragState];
   journal.note(log, dragWrites, () => {
     log[dragWrites] = writes;
+    log[dragContainer] = installation;
     log[dragConfig] = config;
     log[dragState] = state;
   });
@@ -337,6 +379,7 @@ export function mergeDragLog(into: DragLog, step: DragLog, store?: Store): void 
   }
   for (const id of step[dragResized]) into[dragResized].add(id);
   const writes = into[dragWrites] + step[dragWrites];
+  if (into !== step) step[dragHandoffParent] = into;
   for (const [id, pane] of step[dragPanes]) {
     const seen = into[dragPanes].get(id);
     if (!seen) {
@@ -346,6 +389,15 @@ export function mergeDragLog(into: DragLog, step: DragLog, store?: Store): void 
     seen.hold &&= pane.hold;
     for (const [key, written] of pane.placement) note(seen.placement, key, written);
     if (pane.hint) seen.hint = chain(seen.hint, 'size', pane.hint);
+  }
+  const installation = step[dragContainer];
+  const prior = into[dragContainer];
+  if (installation) {
+    if (!prior || prior.id !== installation.id || !prior.installed()) {
+      into[dragConfig] = undefined;
+      into[dragState] = undefined;
+    }
+    into[dragContainer] = installation;
   }
   if (step[dragConfig]) logConfig(into, step[dragConfig].from, step[dragConfig].to);
   if (step[dragState]) logState(into, step[dragState].from, step[dragState].to);
@@ -358,6 +410,7 @@ export function startOver(log: DragLog): void {
     pane.placement.clear();
     pane.hint = undefined;
   }
+  log[dragContainer] = undefined;
   log[dragConfig] = undefined;
   log[dragState] = undefined;
 }
@@ -401,19 +454,41 @@ type WritePlacement = (
   opts?: MutateOptions & DeferredPlacementOptions,
 ) => void;
 
+function restorePane(node: Node, pane: PaneLog, placement = node.membership?.placement) {
+  const now = node.hints?.size;
+  const size = pane.hint ? (putBack(pane.hint, 'size', now) as NodeHints['size']) : now;
+  const patch: Record<string, unknown> = {};
+  if (placement) {
+    for (const [key, written] of pane.placement) {
+      const back = putBack(written, key, placement[key]);
+      // An owner that has yet to answer can still commit what it was handed.
+      const pending = written.handoffs && samePlacementValue(back, written.from);
+      if (pending || !samePlacementValue(back, placement[key])) patch[key] = back;
+    }
+  }
+  return { size, restoreSize: !samePlacementValue(size, now), patch };
+}
+
 /**
  * Put back everything a canceled drag wrote, in one transaction. A value that is
  * no longer what the drag left belongs to whoever changed it, and stays. Returns
  * false, having written nothing, when a lock taken since the press forbids it.
  */
-export function undoDrag(
+function restoreDrag(
   store: Store,
   parentId: NodeId | undefined,
   log: DragLog,
   write?: WritePlacement,
 ): boolean {
   const truth = store.truth;
-  if (parentId !== undefined && (!truth.getNode(parentId) || truth.isLocked(parentId, 'arrange')))
+  const installation = log[dragContainer];
+  const sameContainer = () =>
+    !installation || (installation.id === parentId && installation.installed());
+  if (
+    parentId !== undefined &&
+    sameContainer() &&
+    (!truth.getNode(parentId) || truth.isLocked(parentId, 'arrange'))
+  )
     return false;
   const live = (id: NodeId, pane: PaneLog) => {
     const node = truth.getNode(id);
@@ -421,34 +496,32 @@ export function undoDrag(
       ? node
       : undefined;
   };
-  for (const [id, pane] of log[dragPanes])
-    if (!pane.hold && live(id, pane) && truth.isLocked(id, 'resize')) return false;
+  for (const [id, pane] of log[dragPanes]) {
+    if (pane.hold || !truth.isLocked(id, 'resize')) continue;
+    const node = live(id, pane);
+    if (!node) continue;
+    const { restoreSize, patch } = restorePane(node, pane);
+    if (restoreSize || Object.keys(patch).length > 0) return false;
+  }
 
   const owners: (() => void)[] = [];
   store.transact(() => {
     for (const [id, pane] of log[dragPanes]) {
       const node = live(id, pane);
       if (!node) continue;
-      if (pane.hint) {
-        const { size: now } = node.hints ?? {};
-        const size = putBack(pane.hint, 'size', now) as NodeHints['size'];
-        if (!samePlacementValue(size, now)) store.setHints(id, { size });
-      }
-      const placement = node.membership?.placement;
-      if (!placement) continue;
-      const patch: Record<string, unknown> = {};
-      for (const [key, written] of pane.placement) {
-        const back = putBack(written, key, placement[key]);
-        // An owner that has yet to answer would still commit what it was handed.
-        const pending = written.handoffs && samePlacementValue(back, written.from);
-        if (pending || !samePlacementValue(back, placement[key])) patch[key] = back;
-      }
+      const { size, restoreSize, patch } = restorePane(node, pane);
+      if (restoreSize) store.setHints(id, { size });
       if (Object.keys(patch).length === 0) continue;
-      if (write) write(id, patch, { force: true, [DEFER_PLACEMENT_OWNERS]: owners });
-      else store.patchPlacement(id, patch, { force: true });
+      if (write) {
+        write(id, patch, {
+          force: true,
+          [DEFER_PLACEMENT_OWNERS]: owners,
+          [REFRESH_PLACEMENT_PATCH]: (placement) => restorePane(node, pane, placement).patch,
+        });
+      } else store.patchPlacement(id, patch, { force: true });
     }
     const container = parentId === undefined ? undefined : truth.getNode(parentId)?.container;
-    if (parentId === undefined || !container) return;
+    if (parentId === undefined || !container || !sameContainer()) return;
     if (log[dragConfig]) {
       const now = container.config;
       const back = putBack(log[dragConfig], 'config', now);
@@ -469,4 +542,17 @@ export function undoDrag(
   for (const notify of owners) notify();
   trace('layout', `drag canceled: put back [${[...log[dragPanes].keys()]}]`);
   return true;
+}
+
+export function undoDrag(
+  store: Store,
+  parentId: NodeId | undefined,
+  log: DragLog,
+  write?: WritePlacement,
+): boolean {
+  try {
+    return restoreDrag(store, parentId, log, write);
+  } finally {
+    releaseDragHandoffs(store, log);
+  }
 }

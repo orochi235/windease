@@ -1,11 +1,6 @@
 import type { RaiseMode } from './policies.js';
 
 /**
- * Keys any container's `config` may carry whatever strategy it runs. The
- * strategy never reads them, so a strategy's `configSpec` does not list them.
- */
-
-/**
  * Which drops a container takes, checked by the drag engine after `lock.accept`
  * and before `acceptPolicy`. `false` refuses every drop, a reorder within the
  * container included; `'tear'` refuses every drop but a tab torn out of a
@@ -92,6 +87,10 @@ export type TouchScrollMode = true | 'hold';
  * The container-level keys of `node.container.config`.
  *
  * @group Drag and drop
+ */
+/**
+ * Shared keys any container's config may carry. Strategies may use them in
+ * layout and admission, and their individual config specs need not list them.
  */
 export interface ContainerConfigKeys {
   accepts?: AcceptsConfig;

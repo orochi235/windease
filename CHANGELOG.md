@@ -69,6 +69,31 @@ section below.
 - Clarify when splitting clears fixed pane sizes and how gutter drags save sizes.
 
 - Skip pin declarations when a destroyed container can no longer change child order.
+- Reduce keyboard reorder work in long strips with pinned panes.
+
+- Release unanswered resize handoff listeners when their gesture or placement control ends.
+
+- Preserve implicit floating slots in projected unsplits when a survivor would draw elsewhere.
+
+- Give collapse policies the settled strategy state, stack history, and membership of projected departures.
+
+- Preserve replacement containers’ configuration when canceling an earlier resize.
+
+- Preserve owner edits made during resize cancellation and ignore locks on panes with nothing to restore.
+
+- Restore drag-owned sizes on cancel when placement control changes during the resize.
+
+- Refuse keyboard grid reorders that would leave the pane in the same position.
+
+- Seed custom strategy state before admission and navigation, and require unseeded hooks to accept undefined state.
+
+- Clip tracked box pointers to the viewport and to hidden, shaped, and overflowing ancestor boxes.
+
+- Refuse keyboard moves that would leave the focused pane outside the drawn layout.
+
+- Refuse keyboard transfers into hidden destinations and saved moves blocked by a new lock.
+
+- Defer keyboard moves until ancestor moves and reorders are published.
 
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.
 

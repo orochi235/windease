@@ -11,9 +11,9 @@ import type { LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js'
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { sameConfig, strategyOptions } from '../same-config.js';
-import { captureContainerStrategy } from '../store/container.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
+import { captureContainerStrategy } from '../store/installation.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import { capturingTrialInputs, recordTrialInput, recordTrialInputOnce } from '../store/trial.js';
 import type { StoreView } from '../store/view.js';

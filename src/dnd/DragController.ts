@@ -1,4 +1,4 @@
-import { bodyClips, overflowOf } from '../clip-box.js';
+import { bodyClips, containsPaint, documentViewport, overflowOf } from '../clip-box.js';
 import type { CollapseDrag } from '../collapse.js';
 import { elementBorder, elementFrame, holdingAncestors, screenBox } from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
@@ -7,7 +7,6 @@ import type { NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { sameConfig } from '../same-config.js';
 import {
-  onScreen,
   onScreenDelta,
   type ScreenPoint,
   type ScreenPointInput,
@@ -88,18 +87,17 @@ export interface DropTargetOptions {
   acceptPolicy?: AcceptPolicy;
 }
 
-/** @internal The document's visible area without its classic scrollbars, ignoring pinch zoom. */
-export function documentViewport(document: Document | undefined): ScreenRect | undefined {
-  const view = document?.defaultView;
-  const root = document?.compatMode === 'BackCompat' ? document.body : document?.documentElement;
-  const w = root?.clientWidth || view?.innerWidth;
-  const h = root?.clientHeight || view?.innerHeight;
-  return w && h ? onScreen({ x: 0, y: 0, z: 0, w, h }) : undefined;
+function pageClipFor(el: Element, style?: CSSStyleDeclaration): ScreenRect | undefined {
+  const document = el.ownerDocument;
+  if (document?.scrollingElement !== el) return undefined;
+  const view = document.defaultView;
+  if (el === document.body && view && bodyClips(el, style ?? view.getComputedStyle(el), view))
+    return undefined;
+  return documentViewport(document);
 }
 
-function clientViewport(el: Element): ScreenRect {
-  const document = el.ownerDocument;
-  const page = document?.scrollingElement === el ? documentViewport(document) : undefined;
+function clientViewport(el: Element, style?: CSSStyleDeclaration): ScreenRect {
+  const page = pageClipFor(el, style);
   if (page) return page;
   return elementFrame(el).client;
 }
@@ -125,10 +123,7 @@ function overflowClipEdge(parent: Element, style: CSSStyleDeclaration) {
   const right = content ? px(style.paddingRight) : 0;
   const top = content ? px(style.paddingTop) : 0;
   const bottom = content ? px(style.paddingBottom) : 0;
-  const page =
-    parent.ownerDocument?.scrollingElement === parent
-      ? documentViewport(parent.ownerDocument)
-      : undefined;
+  const page = pageClipFor(parent, style);
   if (page) {
     // The page scroller clips against the viewport in screen space.
     const { a, d } = frame;
@@ -214,16 +209,14 @@ function eachClip(
       (style.display === 'inline' && parent.namespaceURI !== 'http://www.w3.org/2000/svg')
     )
       continue;
-    const paint =
-      /\b(?:paint|strict|content)\b/.test(style.contain ?? '') ||
-      style.contentVisibility === 'auto';
+    const paint = containsPaint(style);
     const x = overflowOf(style, 'x');
     const y = overflowOf(style, 'y');
     if (x === 'visible' && y === 'visible' && !paint) continue;
     const edge = x === 'clip' || y === 'clip' ? overflowClipEdge(parent, style) : undefined;
     const viewport =
       (x !== 'clip' && (x !== 'visible' || paint)) || (y !== 'clip' && (y !== 'visible' || paint))
-        ? clientViewport(parent)
+        ? clientViewport(parent, style)
         : undefined;
     const horizontal = x === 'clip' ? edge : x !== 'visible' || paint ? viewport : undefined;
     const vertical = y === 'clip' ? edge : y !== 'visible' || paint ? viewport : undefined;

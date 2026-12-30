@@ -1,6 +1,9 @@
+import { projectContainerDeparture, projectedDepartureState } from './collapse.js';
 import { claimStrategySize, rebaseFloatSizeRecord } from './layout/float-size-record.js';
+import { mergeConfigRecord } from './layout/inner-config.js';
 import type { Node, NodeId } from './node.js';
-import { captureRow } from './store/replace-slot.js';
+import { strategyOptions } from './same-config.js';
+import { captureRow, keptSlotPosition } from './store/replace-slot.js';
 import { ProjectedView, type StoreView } from './store/view.js';
 import { floatContext, floatSlotIn } from './tear.js';
 
@@ -9,6 +12,8 @@ export interface DepartureReplacement {
   survivor: Node;
   /** The parent's state, where its float hook keeps the survivor's position there. */
   parentState?: unknown;
+  /** A post-arrangement float correction runs after the renamed state settles. */
+  floatRestored?: boolean;
 }
 
 /** Find the auto-prune chain and the child lifted by an unsplit. */
@@ -90,18 +95,40 @@ export function projectDeparture(view: StoreView, source: NodeId, destination?: 
 
 /** `read` as an unsplit finds it: the departed gone, and the survivor alone in the group. */
 export function beforePromotion(
+  view: StoreView,
   read: (id: NodeId) => Node | undefined,
   departed: ReadonlySet<NodeId> | undefined,
   { group, survivor }: DepartureReplacement,
 ): (id: NodeId) => Node | undefined {
-  const left = group.container && {
+  const outgoing = view.getNode(survivor.id) ?? survivor;
+  const shown =
+    outgoing.membership && outgoing.membership.parentId !== group.id
+      ? { ...outgoing, membership: { ...outgoing.membership, parentId: group.id } }
+      : outgoing;
+  const original = group.container;
+  const parent =
+    original && !original.childOrder.includes(survivor.id)
+      ? { ...group, container: { ...original, childOrder: [...original.childOrder, survivor.id] } }
+      : group;
+  const leaving =
+    departed && !departed.has(survivor.id)
+      ? departed
+      : new Set([...(departed ?? [])].filter((id) => id !== survivor.id));
+  const left = original && {
     ...group,
-    container: { ...group.container, childOrder: [survivor.id] },
+    container: projectContainerDeparture(
+      view,
+      (id) => (id === survivor.id ? shown : read(id)),
+      parent,
+      [survivor.id],
+      leaving,
+      (id) => leaving.has(id),
+    ),
   };
   return (id) => {
     if (id === group.id) return left;
-    // The survivor may be the source itself, arriving in the group it dissolves.
-    return id !== survivor.id && departed?.has(id) ? undefined : read(id);
+    if (id === survivor.id) return shown;
+    return departed?.has(id) ? undefined : read(id);
   };
 }
 
@@ -121,13 +148,59 @@ function projectPromotion(
   const placement: Record<string, unknown> = { ...membership.placement };
   const before = new ProjectedView(
     view,
-    beforePromotion((id) => view.getNode(id), removed, { group, survivor }),
+    beforePromotion(view, (id) => view.getNode(id), removed, { group, survivor }),
   );
   const floats = floatContext(before, group.id, false) !== undefined;
   const row = floats ? captureRow(before, grandparent, group.id, survivor.id) : undefined;
   const slot = floatSlotIn(row, group, survivor.id);
   rebaseFloatSizeRecord(placement, survivor, slot?.size);
-  const placed = slot?.placed?.implicitAt ? undefined : slot?.placed;
+  const size = slot?.record?.record.wrote && slot.size;
+  const promoted = {
+    ...survivor,
+    ...(size ? { hints: { ...survivor.hints, preferredSize: size } } : {}),
+    membership: {
+      ...survivorMembership,
+      parentId: membership.parentId,
+      placement,
+    },
+  };
+  let placed = slot?.placed;
+  const held = slot?.slot?.renamed ? slot.slot.position : placed?.implicitAt;
+  const viewport = row?.float?.viewport;
+  const parent = grandparent.container;
+  if (held && viewport && row && parent) {
+    const renamed = slot?.slot?.rename ?? {};
+    const config = renamed.options
+      ? mergeConfigRecord(strategyOptions(parent.config), renamed.options)
+      : parent.config;
+    const state = projectedDepartureState(
+      before,
+      grandparent,
+      'state' in renamed ? renamed.state : parent.state,
+      group.id,
+    );
+    const settledParent = {
+      ...grandparent,
+      container: {
+        ...parent,
+        config,
+        state,
+        childOrder: parent.childOrder.map((id) => (id === group.id ? survivor.id : id)),
+      },
+    };
+    const settled = new ProjectedView(before, (id) =>
+      id === survivor.id
+        ? promoted
+        : id === grandparent.id
+          ? settledParent
+          : id === group.id
+            ? undefined
+            : before.getNode(id),
+    );
+    const input = row.settledInput(viewport, settled);
+    if (keptSlotPosition(row, input, survivor.id, held)) placed = undefined;
+    else if (slot?.slot?.renamed) placed = slot.slot.place(survivor.id, input.state, true);
+  } else if (placed?.implicitAt) placed = undefined;
   if (row?.float && placed) {
     const patch = claimStrategySize(row.float.hook.keys, placement, placed.placement);
     for (const [key, value] of Object.entries(patch)) {
@@ -135,18 +208,11 @@ function projectPromotion(
       else placement[key] = value;
     }
   }
-  const size = slot?.record?.record.wrote && slot.size;
   return {
     group,
-    survivor: {
-      ...survivor,
-      ...(size ? { hints: { ...survivor.hints, preferredSize: size } } : {}),
-      membership: {
-        ...survivorMembership,
-        parentId: membership.parentId,
-        placement,
-      },
-    },
-    ...(placed?.state !== undefined ? { parentState: placed.state } : {}),
+    survivor: promoted,
+    ...(placed?.state !== undefined
+      ? { parentState: placed.state, ...(held ? { floatRestored: true } : {}) }
+      : {}),
   };
 }

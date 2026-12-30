@@ -14,6 +14,7 @@ import {
   dragPanes,
   dragResized,
   mergeDragLog,
+  releaseDragHandoffs,
   startOver,
   undoDrag,
 } from '../drag-log.js';
@@ -39,8 +40,8 @@ import { coordinatedSeamWriter, restorableSeam } from '../layout/seam-bury.js';
 import type { LifecycleCap } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
-import { captureContainerStrategy } from '../store/container.js';
 import { type Store, whenTransactionSettles } from '../store/index.js';
+import { captureContainerStrategy } from '../store/installation.js';
 import { RESIZE_PLACEMENT_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
@@ -297,6 +298,16 @@ export function AffordanceHandle({
   const [stepWrites] = useState(() => new Set<NodeId>());
   const [paint] = useState(createPaintWatch);
   const unreported = useRef<ResizeReport | null>(null);
+  const keyMoveLog = useRef<DragLog | null>(null);
+  const discardReport = useCallback(() => {
+    const report = unreported.current;
+    unreported.current = null;
+    if (report) releaseDragHandoffs(report.store, report.log);
+  }, []);
+  const finishKeyMove = useCallback(() => {
+    if (keyMoveLog.current) releaseDragHandoffs(store, keyMoveLog.current);
+    keyMoveLog.current = null;
+  }, [store]);
   // What this keyboard gesture has reported, since a hiding bury then puts those sizes back.
   const reportedKeys = useRef<ResizeReport | null>(null);
   // A listener can end the gesture while a step lands. That step is logged once it has, so the
@@ -309,7 +320,11 @@ export function AffordanceHandle({
     }
     const report = unreported.current;
     unreported.current = null;
-    if (!report || (report.log[dragResized].size === 0 && !report.strategyChanged)) return;
+    if (!report) return;
+    if (report.log[dragResized].size === 0 && !report.strategyChanged) {
+      releaseDragHandoffs(report.store, report.log);
+      return;
+    }
     if (keyboardPress.current) {
       const before = reportedKeys.current;
       if (before) {
@@ -320,7 +335,11 @@ export function AffordanceHandle({
         reportedKeys.current = { ...report, wrote: new Set(report.wrote) };
       }
     }
-    emitResize(report);
+    try {
+      emitResize(report);
+    } finally {
+      if (!keyboardPress.current) releaseDragHandoffs(report.store, report.log);
+    }
   }, []);
   const bury = affordance.bury;
   const hides = bury?.action === 'hide';
@@ -458,7 +477,9 @@ export function AffordanceHandle({
       captured.current = null;
       keyboardArm.current = null;
       keyboardPress.current = null;
+      const reported = reportedKeys.current;
       reportedKeys.current = null;
+      if (reported) releaseDragHandoffs(reported.store, reported.log);
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -603,12 +624,12 @@ export function AffordanceHandle({
       try {
         restored = endGesture(commit, reason) && hides;
       } catch (error) {
-        if (hides && changeStands(error)) unreported.current = null;
+        if (hides && changeStands(error)) discardReport();
         if (!nested) landing.current = 'no';
         reportResize();
         throw error;
       } finally {
-        if (restored) unreported.current = null;
+        if (restored) discardReport();
         if (!nested) landing.current = 'no';
         onActiveChange(false, unpainted, writes);
       }
@@ -624,7 +645,7 @@ export function AffordanceHandle({
         if (!restored) unreported.current = report;
       }
       // A drag that ended any other way kept its sizes, so it is still reported.
-      if (restored) unreported.current = null;
+      if (restored) discardReport();
       else reportResize();
     },
     [
@@ -636,6 +657,7 @@ export function AffordanceHandle({
       store,
       hides,
       reportResize,
+      discardReport,
       writePlacement,
     ],
   );
@@ -832,11 +854,12 @@ export function AffordanceHandle({
   // rendering it — the owner would otherwise stay marked as resizing.
   useLayoutEffect(
     () => () => {
+      finishKeyMove();
       latestFinish.current(false, 'resize handle detached');
       // A key's step stands on its own, and no keyup will reach a handle that is gone.
       reportResize();
     },
-    [reportResize],
+    [finishKeyMove, reportResize],
   );
 
   // The resize keys now down. Their steps are one report, made when the last comes up.
@@ -847,6 +870,9 @@ export function AffordanceHandle({
   // A move a key wrote, and what to say of it once it has been drawn. A clamped window takes the
   // key and writes nothing, and a later move by the app is not the key's to announce.
   const [moved, setMoved] = useState<KeyMove | null>(null);
+  useLayoutEffect(() => {
+    if (moved?.message !== undefined) finishKeyMove();
+  }, [finishKeyMove, moved?.message]);
   const { x: atX, y: atY } = affordance.rect;
   const movedId = affordance.childId as NodeId | undefined;
   if (
@@ -878,6 +904,7 @@ export function AffordanceHandle({
         if ((dx === 0 || !travel.x) && (dy === 0 || !travel.y)) return;
         e.preventDefault();
         stepKeys.current.add(keyOf(e));
+        finishKeyMove();
         const log = movedId === undefined ? undefined : createDragLog();
         if (
           stepKeyboard(
@@ -888,6 +915,7 @@ export function AffordanceHandle({
           log &&
           movedId !== undefined
         ) {
+          keyMoveLog.current = log;
           setMoved({ x: atX, y: atY, stands: dragMoveStands(log, movedId, parentId) });
         }
         return;
@@ -938,6 +966,7 @@ export function AffordanceHandle({
     [
       bounds,
       travel,
+      finishKeyMove,
       affordance.id,
       atX,
       atY,
@@ -974,6 +1003,7 @@ export function AffordanceHandle({
   );
 
   const onBlur = useCallback(() => {
+    finishKeyMove();
     setMoved(null);
     stepKeys.current.clear();
     // A pointer gesture owns its accumulation; focus leaving mid-drag is not
@@ -981,7 +1011,7 @@ export function AffordanceHandle({
     if (pointer.current) return;
     reportResize();
     endGesture(false, 'blur');
-  }, [endGesture, reportResize]);
+  }, [endGesture, finishKeyMove, reportResize]);
 
   // A container squeezed under the sum of its panes' floors leaves every pane
   // at its floor, and the seam between them reports a range of one point.

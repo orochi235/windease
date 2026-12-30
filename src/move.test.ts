@@ -5,6 +5,7 @@ import { ContainerHost } from './container-host/index.js';
 import { storeOrderCommit } from './dnd/controlledOrder.js';
 import type { AcceptPolicy } from './dnd/DragEngine/types.js';
 import type { GeometrySource } from './focus/types.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -225,6 +226,33 @@ describe('a focused pane moved into a stack', () => {
     expect(order(store, 'z2')).toContain('b');
     expect(active).toBe('b');
     expect(store.focusedId).toBe('b');
+  });
+
+  it('refuses a focused transfer routed by a pin onto a different flowed page', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const { store, geometry } = twoZones(new Store({ strategies: { pager: strategy } }));
+    store.unregisterNode(id('d'));
+    store.setStrategy(id('z2'), 'pager');
+    store.updateContainerConfig(id('z2'), {
+      mode: 'flowed',
+      inner: { cols: 1, cell: { w: 100, h: 100 } },
+    });
+    const host = new ContainerHost(store, id('z2'), new Map([['pager', strategy]]));
+    host.setViewport({ w: 100, h: 132 });
+    store.setPinned(id('c'), 0);
+    store.focusNode(id('b'));
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    expect(resolveMove(input)).toBeNull();
+    applyMove(store, {
+      kind: 'reparent',
+      id: id('b'),
+      fromParentId: id('z1'),
+      parentId: id('z2'),
+      at: 0,
+    });
+    expect(order(store, 'z1')).toContain('b');
+    expect(store.focusedId).toBe('b');
+    host.destroy();
   });
 
   it('leaves the selected tab alone for a pane without focus', () => {
@@ -617,6 +645,31 @@ describe('resolveMove — within one parent', () => {
 });
 
 describe('resolveMove — across parents', () => {
+  it.each(['reparent', 'reorder'])(
+    'defers a transfer after an unpublished ancestor %s',
+    (change) => {
+      const { store, geometry } = twoZones(new Store({ throttle: { notifyMs: 1000 } }));
+      const group = id('group');
+      store.registerNode(
+        createNode({
+          id: group,
+          parentId: id('z2'),
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      store.showNode(group);
+      store.moveNode(id('c'), group);
+      store.flushNow();
+      const input = { store, from: id('b'), direction: 'right' as const, geometry };
+      expect(resolveMove(input)).toMatchObject({ parentId: group });
+      if (change === 'reparent') store.moveNode(group, id('z1'));
+      else store.setChildOrder(id('z2'), [group, id('d')]);
+      expect(resolveMove(input)).toBeNull();
+      store.flushNow();
+      expect(resolveMove(input)).toMatchObject({ parentId: group });
+    },
+  );
+
   it('reparents into the container the target leaf lives in', () => {
     const { store, geometry } = twoZones();
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });
@@ -659,6 +712,31 @@ describe('resolveMove — across parents', () => {
     expect(order(store, 'z1')).toEqual(['a']);
     expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
   });
+
+  it.each([false, true])(
+    'refuses an occupant-free transfer into a hidden branch (ancestor: %s)',
+    (ancestor) => {
+      const { store } = twoZones();
+      const stack = id('stack');
+      store.registerNode(
+        createNode({
+          id: stack,
+          parentId: id('z2'),
+          container: { strategyId: 'stack', config: {} },
+        }),
+      );
+      store.showNode(stack);
+      store.hideNode(ancestor ? id('z2') : stack);
+      applyMove(store, {
+        kind: 'reparent',
+        id: id('b'),
+        fromParentId: id('z1'),
+        parentId: stack,
+        at: 0,
+      });
+      expect(store.truth.getParent(id('b'))?.id).toBe(id('z1'));
+    },
+  );
 
   it('ignores a deferred transfer if the previewed destination was hidden', () => {
     const { store, geometry } = twoZones();
@@ -1134,6 +1212,29 @@ describe('resolveMove — pins', () => {
 });
 
 describe('live keyboard move admission', () => {
+  it.each([false, true])('refuses an in-place cell reorder (wrapped: %s)', (wrapped) => {
+    const strategy = wrapped ? pageStrategy(gridStrategy) : gridStrategy;
+    const { store, geometry } = row();
+    store.unregisterNode(id('c'));
+    store.setStrategy(id('z'), 'grid');
+    const options = { cols: 2, cell: { w: 100, h: 100 } };
+    store.updateContainerConfig(id('z'), wrapped ? { inner: options } : options);
+    const host = new ContainerHost(store, id('z'), new Map([['grid', strategy]]));
+    host.setViewport({ w: 200, h: 160 });
+    store.patchPlacement(id('b'), { cell: { col: 1, row: 0 } });
+    expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
+    applyMove(store, {
+      kind: 'reorder',
+      id: id('a'),
+      parentId: id('z'),
+      fromAt: 0,
+      at: 1,
+      occupant: id('b'),
+    });
+    expect(order(store, 'z')).toEqual(['a', 'b']);
+    host.destroy();
+  });
+
   it('checks sibling acceptance at both resolution and commit', () => {
     const { store, geometry } = row();
     const input = { store, from: id('a'), direction: 'right' as const, geometry };
@@ -1150,6 +1251,22 @@ describe('live keyboard move admission', () => {
     expect(resolveMove({ ...input, acceptPolicyFor })).toBeNull();
     applyMove(store, plan, { acceptPolicyFor });
     expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('seeds a new strategy before checking admission for a keyboard transfer', () => {
+    const strategy: LayoutStrategy<{ capacity: number }> = {
+      name: 'capacity',
+      layout: (input) => stripStrategy.layout({ ...input, state: undefined }),
+      initialState: () => ({ capacity: 3 }),
+      canAccept: (items, _options, context) => items.length <= context!.state!.capacity,
+    };
+    const { store, geometry } = twoZones(new Store({ strategies: { capacity: strategy } }));
+    store.setStrategy(id('z2'), 'capacity');
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    const plan = resolveMove(input);
+    expect(plan).toMatchObject({ parentId: id('z2') });
+    applyMove(store, plan!);
+    expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
   });
 
   it('uses the attached destination host strategy when no registry is passed', () => {

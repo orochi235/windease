@@ -9,6 +9,7 @@ import {
 } from './dnd/DragEngine/accept/check.js';
 import { applyDrop } from './dnd/DragEngine/commit/apply.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
+import { changeStands } from './errors.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
@@ -79,6 +80,20 @@ function publishedOrderMatches(store: Store, parent: NodeId, order: readonly Nod
   return published?.length === order.length && order.every((id, i) => published[i] === id);
 }
 
+function publishedPathMatches(store: Store, id: NodeId): boolean {
+  const truth = store.truth.getNode(id);
+  const published = store.published.getNode(id);
+  const parent = truth?.membership?.parentId;
+  if (!truth || !published || parent !== published.membership?.parentId) return false;
+  if (parent === undefined) return true;
+  const order = store.truth.getNode(parent)?.container?.childOrder;
+  return (
+    order !== undefined &&
+    publishedOrderMatches(store, parent, order) &&
+    publishedPathMatches(store, parent)
+  );
+}
+
 function reorderSlot(
   store: Store,
   order: readonly NodeId[],
@@ -87,14 +102,13 @@ function reorderSlot(
 ): number | undefined {
   if (fromAt < 0 || targetAt < 0 || fromAt === targetAt) return undefined;
   const step = targetAt > fromAt ? 1 : -1;
-  const held = new Set(
-    order.filter((_, i) => i !== fromAt).map((id) => store.truth.getPinnedIndex(id)),
-  );
+  const held = (slot: number) =>
+    slot !== fromAt && store.truth.getNode(order[slot]!)?.membership?.placement.pinned === true;
   let slot = targetAt;
-  while (slot >= 0 && slot < order.length && held.has(slot)) slot += step;
+  while (slot >= 0 && slot < order.length && held(slot)) slot += step;
   if (slot < 0 || slot >= order.length) {
     slot = targetAt - step;
-    while (slot !== fromAt && held.has(slot)) slot -= step;
+    while (slot !== fromAt && held(slot)) slot -= step;
   }
   return slot === fromAt ? undefined : slot;
 }
@@ -134,6 +148,7 @@ function moveWorld(
     // Only the caller's registry: `containerStrategy` puts each container's host,
     // headless layout, and the store's registry around it.
     getStrategy: strategyGetter(strategies),
+    strategies,
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
     orderControlFor: orderControlFor ?? (() => undefined),
@@ -212,17 +227,9 @@ export function resolveMove({
   if (fromParentId === undefined || parentId === undefined) return null;
   // The arrow used published geometry. Defer while live membership or order
   // differs from the arrangement the arrow navigated.
-  if (
-    store.published.getNode(from)?.membership?.parentId !== fromParentId ||
-    store.published.getNode(target)?.membership?.parentId !== parentId
-  )
-    return null;
+  if (!publishedPathMatches(store, from) || !publishedPathMatches(store, target)) return null;
   const order = store.truth.getNode(parentId)?.container?.childOrder;
-  if (!order || !publishedOrderMatches(store, parentId, order)) return null;
-  if (fromParentId !== parentId) {
-    const sourceOrder = store.truth.getNode(fromParentId)?.container?.childOrder;
-    if (!sourceOrder || !publishedOrderMatches(store, fromParentId, sourceOrder)) return null;
-  }
+  if (!order) return null;
   const at = order.indexOf(target);
   if (at < 0 || !allowsMoveBetween(store, fromParentId, parentId)) return null;
 
@@ -313,19 +320,26 @@ export function applyMove(
   const transfer = (verifySettlement: boolean) => {
     const from = store.truth.getNode(plan.id)?.membership?.parentId;
     const checks = reparentChecks(world, plan.id, requestedParent, acceptPolicyFor);
-    return applyDrop(
-      { ...world, newStackConfig: undefined },
-      () => movePlan(world, plan.id, requestedParent, anchor),
-      {
-        admits: (drop, start) => {
-          if (verifySettlement) {
-            const settled = settledPlace(store.truth, plan.id, from, requestedParent);
-            if (settled?.parentId !== plan.parentId || settled.at !== plan.at) return false;
-          }
-          return checks.admits(drop, start);
+    try {
+      return applyDrop(
+        { ...world, newStackConfig: undefined },
+        () => movePlan(world, plan.id, requestedParent, anchor),
+        {
+          ...checks,
+          admits: (drop, start) => {
+            if (verifySettlement) {
+              const settled = settledPlace(store.truth, plan.id, from, requestedParent);
+              if (settled?.parentId !== plan.parentId || settled.at !== plan.at) return false;
+            }
+            return checks.admits(drop, start);
+          },
         },
-      },
-    );
+      );
+    } catch (err) {
+      if (changeStands(err)) throw err;
+      trace('dnd', `keyboard drop failed: ${(err as Error).message}`);
+      return false;
+    }
   };
   if (plan.kind === 'reorder') {
     const movable = () => {
@@ -340,7 +354,7 @@ export function applyMove(
             reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === anchor)) &&
         (plan.occupant === undefined ||
           (order[anchor] === plan.occupant &&
-            store.truth.getPinnedIndex(plan.occupant) === null)) &&
+            store.truth.getNode(plan.occupant)?.membership?.placement.pinned !== true)) &&
         !store.truth.isLocked(plan.id, 'move') &&
         allowsSiblingReorder?.(plan.parentId) !== false &&
         allowsMoveBetween(store, plan.parentId, plan.parentId)
