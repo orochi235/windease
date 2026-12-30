@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Remove a temporary reveal tab stop when the caret leaves it.
+
 - Wait for a revealed pane to have measurable width and height before handing it focus.
 
 - Release a keyboard reveal handoff if its show transaction rolls back.

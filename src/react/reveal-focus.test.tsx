@@ -94,6 +94,14 @@ afterEach(() => {
 });
 
 describe('keyboard reveal focus handoff', () => {
+  it('returns the borrowed tabindex when a provisional root loses focus', () => {
+    const { root } = revealRoot();
+    expect(root.tabIndex).toBe(-1);
+    expect(root.hasAttribute('tabindex')).toBe(true);
+    root.blur();
+    expect(root.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('waits for an unbound pane with a zero-sized box to open', async () => {
     const { store, scope } = mount();
     const pane = mountPane(scope);

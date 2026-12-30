@@ -270,6 +270,16 @@ export function revealAndFocus(
 }
 
 function takeCaret(element: HTMLElement): void {
-  if (!element.hasAttribute('tabindex')) element.tabIndex = -1;
+  if (element.hasAttribute('tabindex')) {
+    element.focus({ preventScroll: true });
+    return;
+  }
+  const restore = () => {
+    if (element.getAttribute('tabindex') === '-1') element.removeAttribute('tabindex');
+  };
+  element.tabIndex = -1;
   element.focus({ preventScroll: true });
+  if (activeElementFor(element) === element)
+    element.addEventListener('blur', restore, { once: true });
+  else restore();
 }
