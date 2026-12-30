@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Update workspace seam limits when a child’s measured content size changes.
+
 - Follow scroll refs mounted or replaced by a sibling without rendering the container.
 
 - Keep workspace seams aligned with sticky roots as the page scrolls.

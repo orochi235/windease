@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   createNode,
   gridStrategy,
   type NodeId,
@@ -937,6 +938,45 @@ describe('<Workspace>', () => {
     expect(rootEl(container, 'side').style.width).toBe('208px');
     expect(rootEl(container, 'main').style.width).toBe('');
     expect(rootEl(container, 'side').className).toBe('windease-workspace-root side');
+  });
+
+  it('updates the seam minimum when a child’s natural size changes', async () => {
+    const store = build();
+    const child = asNodeId('content');
+    store.registerNode(
+      createNode({ id: child, parentId: SIDE, hints: { sizing: { w: 'content' } } }),
+    );
+    store.showNode(child);
+    stubRects();
+    const host = new ContainerHost(
+      store,
+      SIDE,
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            limits: ({ items }) => ({ min: { w: items[0]?.natural?.w ?? 0 } }),
+          },
+        ],
+      ]),
+    );
+    try {
+      host.setNaturalSize(child, { w: 130, h: 40 });
+      const { getByRole } = mount(store);
+      await act(async () => store.flushNow());
+      expect(getByRole('separator').getAttribute('aria-valuemin')).toBe('130');
+      await act(async () => host.setNaturalSize(child, { w: 180, h: 40 }));
+      const seam = getByRole('separator');
+      expect(seam.getAttribute('aria-valuemin')).toBe('180');
+      act(() => {
+        fireEvent.keyDown(seam, { key: 'Home' });
+        store.flushNow();
+      });
+      expect(store.getNode(SIDE)?.hints?.size?.w).toBe(180);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('follows the size limits of a strategy swapped in at any depth of a root', async () => {

@@ -44,13 +44,12 @@ const storeWatchers = new WeakMap<Store, Set<() => void>>();
 
 function hostsChanged(store: Store, parentId: NodeId): void {
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
-  for (const watcher of [...(storeWatchers.get(store) ?? [])]) watcher();
 }
 
 /**
- * Hear that hosts came or went anywhere in `store`, for a reader whose answer
- * descends through containers, as `limitHints` does. The hosts of one commit
- * attach one by one, so they are reported once, on the next microtask.
+ * Hear about host attachments and layout input changes anywhere in `store`.
+ * Readers such as `limitHints` descend through containers. Changes are
+ * reported together on the next microtask.
  */
 export function watchHosts(store: Store, listener: () => void): () => void {
   let live = true;
@@ -138,6 +137,9 @@ export function nestedHostChanged(
         trace('layout', `nested layout observer for ${above.id} threw: ${error}`);
       }
     }
+  // These watchers only schedule a microtask and cannot change the set here.
+  const watchers = storeWatchers.get(store);
+  if (watchers) for (const watcher of watchers) watcher();
 }
 
 /** Use the same strategy registry as the host that owns this container. */
