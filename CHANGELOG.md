@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- End a pending keyboard focus handoff when its reveal handle unmounts during show.
+
 - Hand off keyboard focus when a revealed pane becomes eligible through layout, CSS state or a newly attached shadow root.
 
 - Keep workspace seams usable through ordinary inline wrappers with overflow styles.

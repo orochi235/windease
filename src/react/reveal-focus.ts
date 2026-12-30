@@ -103,9 +103,6 @@ export function revealAndFocus(
       !active || active === doc.body || active === button || active === caret || hosts.has(active)
     );
   };
-  show();
-  if (!scope || !shown() || store.truth.focusedId !== selected || !caretUnclaimed()) return;
-
   const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
   let fallback: HTMLElement | null = null;
   let cancelled = false;
@@ -152,6 +149,23 @@ export function revealAndFocus(
     tree.removeEventListener('pointerdown', cancel, true);
     tree.removeEventListener('keydown', onKey, true);
   };
+  const releaseHold = hold?.(cancel);
+  if (cancelled) {
+    releaseHold?.();
+    return;
+  }
+  if (releaseHold) releases.push(releaseHold);
+  try {
+    show();
+  } catch (error) {
+    cancel();
+    throw error;
+  }
+  if (!scope || cancelled || !shown() || store.truth.focusedId !== selected || !caretUnclaimed()) {
+    cancel();
+    return;
+  }
+
   /** Follow every tree and ancestor that can make the wrapper eligible, and no detached one. */
   const track = () => {
     const root = binding ?? fallback ?? scope;
@@ -240,7 +254,6 @@ export function revealAndFocus(
   };
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
-  if (hold) releases.push(hold(cancel));
   track();
   releases.push(store.subscribe(() => queueMicrotask(retry)));
   retry();
