@@ -292,17 +292,10 @@ export function arrangementOf(
             : undefined,
         );
   const admits = (child: Node): boolean => admissions().some((include) => include(child));
-  const arrangedByViews = (
-    children: readonly Node[],
-    force?: Node,
-    admitted?: Node['id'][],
-  ): LayoutItem[][] => {
+  const arrangedByViews = (children: readonly Node[], force?: Node): LayoutItem[][] => {
     const candidatesByView = admissions();
     const candidates = candidatesByView.map((include) =>
-      children.filter(include).map((child) => {
-        admitted?.push(child.id);
-        return nodeToLayoutItem(child);
-      }),
+      children.filter(include).map(nodeToLayoutItem),
     );
     // A proposed arrival may have no host admitting it yet. Ask whether the wrapper
     // could tile it in the prospective order without making it a peer in other views.
@@ -324,6 +317,18 @@ export function arrangementOf(
       group.some(({ id }) => id === child.id),
     );
   };
+  // The caller here is projecting one rendering. Capture admissions before wrapper filtering.
+  function memberItems(children: readonly Node[], admitted?: Node['id'][]): LayoutItem[] {
+    const accepts = admissions();
+    return items(
+      children
+        .filter((child) => accepts.some((include) => include(child)))
+        .map((child) => {
+          admitted?.push(child.id);
+          return nodeToLayoutItem(child);
+        }),
+    );
+  }
   const takesTab = (child: Node): boolean =>
     tabFilters.length === 0 ||
     tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0;
@@ -394,23 +399,12 @@ export function arrangementOf(
         delta,
       );
     },
-    members(children: readonly Node[], admitted?: Node['id'][]): Set<string> {
-      if (!pageScoped || host !== undefined) {
-        const accepts = admissions();
-        const candidates = children
-          .filter((child) => accepts.some((include) => include(child)))
-          .map((child) => {
-            admitted?.push(child.id);
-            return nodeToLayoutItem(child);
-          });
-        return new Set(items(candidates).map(({ id }) => id));
-      }
-      return new Set(
-        arrangedByViews(children, undefined, admitted).flatMap((group) =>
-          group.map(({ id }) => id),
-        ),
-      );
+    members(children: readonly Node[]): Set<string> {
+      if (pageScoped && host === undefined)
+        return new Set(arrangedByViews(children).flatMap((group) => group.map(({ id }) => id)));
+      return new Set(memberItems(children).map(({ id }) => id));
     },
+    memberItems,
     includes(child: Node): boolean {
       return admits(child) && tiles(child);
     },

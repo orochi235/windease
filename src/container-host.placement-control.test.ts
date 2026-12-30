@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { createDragLog, dragResized, undoDrag } from './drag-log.js';
@@ -889,9 +890,11 @@ describe('nested strip resize permissions', () => {
     { crossAlign: 'stretch', deep: false, upright: false, held: false },
     { crossAlign: 'start', deep: false, upright: true, held: true },
     { crossAlign: 'start', deep: true, upright: false, held: true },
+    { crossAlign: 'start', deep: true, upright: false, zoom: true, held: false },
+    { crossAlign: 'start', deep: true, upright: true, zoom: true, held: true },
   ])(
-    'checks cross-axis coupling with $crossAlign, deep=$deep, upright=$upright',
-    ({ crossAlign, deep, upright, held }) => {
+    'checks cross-axis coupling with $crossAlign, deep=$deep, upright=$upright, zoom=$zoom',
+    ({ crossAlign, deep, upright, zoom, held }) => {
       const store = nested(new Store(), { overflowMode: 'unplaced' });
       const nestedId = asNodeId('deeper');
       const sized = deep ? nestedId : group;
@@ -911,7 +914,12 @@ describe('nested strip resize permissions', () => {
         );
         store.showNode(nestedId);
         for (const pane of [clear, locked]) store.moveNode(pane, nestedId);
-        store.updateContainerConfig(group, { axis: 'x', crossAlign, overflowMode: 'overflow' });
+        store.updateContainerConfig(group, {
+          axis: 'x',
+          crossAlign,
+          overflowMode: 'overflow',
+          ...(zoom ? { zoom: nestedId } : {}),
+        });
       } else {
         store.updateContainerConfig(root, { crossAlign });
       }
@@ -934,6 +942,35 @@ describe('nested strip resize permissions', () => {
       expect(range?.valueMin === range?.valueMax).toBe(held);
       host.destroy();
       for (const inner of hosts) inner.destroy();
+    },
+  );
+
+  it.each([
+    { extent: 0, maxItems: undefined },
+    { extent: 0, maxItems: 2 },
+    { extent: 24, maxItems: undefined },
+  ])(
+    'counts only participating collapsed panes: $extent, capacity=$maxItems',
+    ({ extent, maxItems }) => {
+      const store = nested(new Store({ collapsePolicy: collapse({ to: extent }) }), {
+        axis: 'x',
+        maxItems,
+      });
+      const extra = asNodeId('extra');
+      store.registerNode(createNode({ id: extra, parentId: group }));
+      store.showNode(extra);
+      store.ensureContainer(locked, 'inner-strip', {});
+      store.setLock(locked, { resize: true });
+      const inner = new ContainerHost(store, group, registry);
+      inner.setViewport(viewport);
+      expect(inner.layout().placements.get(locked)?.w).toBe(extent);
+      expect(inner.layout().placements.has(extra)).toBe(maxItems === undefined);
+      const host = outerHost(store);
+      const bounds = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+      expect(bounds).toBeDefined();
+      expect(bounds?.valueMin === bounds?.valueMax).toBe(extent > 0);
+      host.destroy();
+      inner.destroy();
     },
   );
 
@@ -1056,7 +1093,10 @@ describe('nested strip resize permissions', () => {
     expect(range).toBeDefined();
     expect(range?.valueMin === range?.valueMax).toBe(lock);
     const dx = range!.valueMax > range!.valueNow ? 35 : -35;
-    expect(host.dispatchAffordance({ ...seam, payload: { dx, dy: 0 } })).toBe(!lock);
+    host.dispatchAffordance({ ...seam, payload: { dx, dy: 0 } });
+    expect(store.truth.getNode(group)?.membership?.placement.size).toEqual(
+      lock ? { w: 200 } : { w: 235 },
+    );
     host.destroy();
   });
 

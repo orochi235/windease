@@ -1,6 +1,7 @@
 import type { LayoutItem } from '../../layout-types.js';
 import { isPinned, readCount, selectByCapacity } from '../capacity.js';
 import { fitsWithin } from '../pack.js';
+import { zoomedOf } from '../zoom.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
 import { intrinsicAxis, mainSizes, rowSpacing } from './row.js';
@@ -31,10 +32,11 @@ export function placedOf(
   items: LayoutItem[],
   cfg: StripConfig,
   axis: 'x' | 'y',
-  main: number,
+  main: number | undefined,
 ): { placed: LayoutItem[]; unplaced: string[]; shut: Shut[] } {
   const cap = readCount(cfg.maxItems) ?? items.length;
-  const counted = selectByCapacity(items, Math.min(items.length, cap));
+  const counted =
+    cap >= items.length ? { placed: items, unplaced: [] } : selectByCapacity(items, cap);
   const shut: Shut[] = [];
   const open: LayoutItem[] = [];
   for (const item of counted.placed) {
@@ -42,7 +44,7 @@ export function placedOf(
     else shut.push({ item, before: open.length });
   }
   const byCount = { placed: open, unplaced: counted.unplaced };
-  if (cfg.overflowMode !== 'unplaced') return { ...byCount, shut };
+  if (cfg.overflowMode !== 'unplaced' || main === undefined) return { ...byCount, shut };
 
   const gap = cfg.gap ?? 0;
   const padding = cfg.padding ?? 0;
@@ -89,4 +91,9 @@ export function placedOf(
     unplaced,
     shut: shut.map((entry) => ({ ...entry, before: before[entry.before] ?? placed.length })),
   };
+}
+
+/** The strip's open zoom takes precedence over row capacity and overflow. */
+export function stripPanes(items: LayoutItem[], cfg: StripConfig, axis: 'x' | 'y', main?: number) {
+  return zoomedOf(items, cfg.zoom) ?? placedOf(items, cfg, axis, main);
 }

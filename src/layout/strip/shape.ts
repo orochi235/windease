@@ -1,5 +1,5 @@
 import type { LayoutItem, PlacedRect, Rect, Size } from '../../layout-types.js';
-import { turnedExtent } from '../turn.js';
+import { turnedExtent, turns } from '../turn.js';
 import type { StripConfig } from './config.js';
 import { collapseOf, drawnBox, effectiveMaxAxis, sane, turnOf } from './extent.js';
 
@@ -92,6 +92,22 @@ export function shapedCross(
   if (shape === undefined) return undefined;
   const turned = turnedExtent(shape.w, shape.h, deg ?? 0);
   return mainExtent * (axis === 'x' ? turned.h / turned.w : turned.w / turned.h);
+}
+
+/** Whether a change to the slot's main axis can change the drawn cross axis. */
+export function couplesAxes(
+  item: LayoutItem,
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  zoomed: boolean,
+  mainMoves = true,
+): boolean {
+  if (turns(item.hints?.turn)) return true;
+  if (!zoomed) return mainMoves && shapedCross(item, cfg, axis, 1) !== undefined;
+  return (
+    shapeTurn(item) !== undefined &&
+    (drawnBox(item) !== undefined || aspectBox(item, cfg) !== undefined)
+  );
 }
 
 /** The rect a child is placed at, carrying the box it is drawn at when the row

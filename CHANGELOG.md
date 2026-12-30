@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep outer strip seams movable when a nested locked pane is collapsed to zero or its unturned zoom ignores aspect.
+
 - Refresh outer strip seam bounds when any nested host changes which locked panes it shows.
 
 - Keep desktop window resize handles when only the icon strip inherits a nested resize lock.

@@ -8,11 +8,11 @@ import type {
 } from '../../layout-types.js';
 import { PACK_EPSILON } from '../pack.js';
 import { SEAM_SIZE } from '../seam-bury.js';
-import { zoomedOf, zoomLayout } from '../zoom.js';
+import { zoomLayout } from '../zoom.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
-import { placedOf, seamed } from './placed.js';
+import { seamed, stripPanes } from './placed.js';
 import { seamBounds, withLazyBounds } from './reach.js';
 import { anchorsEnd, mainSizes, rowSpacing } from './row.js';
 import { crossOf, placedRect, zoomedStripRect } from './shape.js';
@@ -90,8 +90,10 @@ export function layoutStrip(
     return empty;
   }
 
-  const zoomed = zoomedOf(items, cfg.zoom);
-  if (zoomed) {
+  const main = axis === 'x' ? container.w : container.h;
+  const panes = stripPanes(items, cfg, axis, main);
+  if ('id' in panes) {
+    const zoomed = panes;
     const result = zoomLayout(items, zoomed, container, padding, (rect) =>
       zoomedStripRect(zoomed, rect, cfg),
     );
@@ -107,8 +109,7 @@ export function layoutStrip(
     return result;
   }
 
-  const main = axis === 'x' ? container.w : container.h;
-  const { placed: placedItems, unplaced, shut } = placedOf(items, cfg, axis, main);
+  const { placed: placedItems, unplaced, shut } = panes;
 
   const usableMain = main - 2 * padding - gap * Math.max(0, placedItems.length - 1);
   const sizes = mainSizes(placedItems, cfg, axis, usableMain, hinted);
