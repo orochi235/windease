@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse store-backed keyboard moves that would leave focus in a withheld tab.
+
 - Keep the source pane’s natural measurement during cross-container drop admission.
 
 - Refuse hover on a replacement pane registered under the dragged ID.

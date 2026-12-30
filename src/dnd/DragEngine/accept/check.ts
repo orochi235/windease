@@ -20,6 +20,7 @@ import { strategyStateFor } from '../../../strategy-state.js';
 import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
+import { isStoreOrderCommit } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
 import { type DropPlan, insertPlan } from '../commit/plan.js';
@@ -456,10 +457,12 @@ export function reparentChecks(
       const container = settledTarget?.container;
       if (!originalTarget || !moving || sourceParentId === undefined) return false;
       const focused = store.truth.focusedId;
+      const destinationOwner = world.orderControlFor(parent);
+      const sourceOwner = world.orderControlFor(sourceParentId);
       if (
         focused !== null &&
-        !world.orderControlFor(parent) &&
-        !world.orderControlFor(sourceParentId) &&
+        (!destinationOwner || isStoreOrderCommit(destinationOwner)) &&
+        (!sourceOwner || isStoreOrderCommit(sourceOwner)) &&
         (focused === source || isWithin({ store }, focused, source)) &&
         !keyboardMoveShown(
           world,
