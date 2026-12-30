@@ -26,6 +26,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
+import { projectExtent } from '../layout/limits.js';
 import { limitHints } from '../layout-node-adapter.js';
 import { borderBoxSize, composedParent } from '../view-dom.js';
 import {
@@ -645,11 +646,12 @@ function writeDraggedSize(
   extent: number,
   measured: MeasuredRoot | undefined,
 ): void {
-  const wide = axis === 'w';
+  const projection = axis === 'w' ? measured?.widthAxis : measured?.heightAxis;
+  const dimension = projection?.dimension ?? axis;
+  const wide = dimension === 'w';
   delete style[wide === (measured?.vertical ?? false) ? 'blockSize' : 'inlineSize'];
-  const scale = (wide ? measured?.scaleX : measured?.scaleY) ?? 1;
-  const outset = measured?.outset[axis] ?? 0;
-  style[wide ? 'width' : 'height'] = Math.max(0, extent / scale - outset);
+  const borderSize = projection ? projectExtent(projection, extent, true) : extent;
+  style[wide ? 'width' : 'height'] = Math.max(0, borderSize - (measured?.outset[dimension] ?? 0));
 }
 
 /** Props for {@link WorkspaceRoot}. */

@@ -1104,6 +1104,57 @@ describe('<Workspace>', () => {
     expect(rootEl(container, 'side').style.width).toBe('216px');
   });
 
+  it.each([
+    { angle: 90, w: 100, h: 200, dimension: 'height', size: 108 },
+    {
+      angle: 30,
+      w: (200 * Math.sqrt(3)) / 2 + 50,
+      h: 100 + 50 * Math.sqrt(3),
+      dimension: 'width',
+      size: 200 + 16 / Math.sqrt(3),
+    },
+  ] as const)('resizes a root turned $angle degrees', ({ angle, w, h, dimension, size }) => {
+    const store = build();
+    store.setHints(SIDE, { minSize: { w: 10, h: 0 } });
+    const boxes = {
+      ...BOXES,
+      side: { ...BOXES.side!, w, h },
+      main: { ...BOXES.main!, x: FRAME.x + w + 8 },
+    };
+    const radians = (angle * Math.PI) / 180;
+    const across = Math.abs(Math.cos(radians));
+    const down = Math.abs(Math.sin(radians));
+    stubRects(undefined, boxes, (el, box) => {
+      if (el.dataset.workspaceRoot !== SIDE || box.w === 0) return box;
+      const width = Number.parseFloat(el.style.width) || 200;
+      const height = Number.parseFloat(el.style.height) || 100;
+      return { ...box, w: across * width + down * height, h: down * width + across * height };
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === SIDE ? 200 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === SIDE ? 100 : 0;
+    });
+    const { container, getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} style={{ width: 200, height: 100, rotate: `${angle}deg` }} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    act(() => {
+      fireEvent.keyDown(getByRole('separator'), { key: 'ArrowRight' });
+      store.flushNow();
+    });
+    expect(Number.parseFloat(rootEl(container, SIDE).style[dimension])).toBeCloseTo(size);
+  });
+
   it('gives reveal handles on one edge a pointer target each', () => {
     const store = build();
     const alternate = asNodeId('alternate');

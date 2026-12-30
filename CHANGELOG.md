@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resize rotated workspace roots by the CSS dimension that drives the seam.
+
 - Preserve stylesheet rotation and scaling pivots when applying a container view.
 
 - Use marked overlay panes for keyboard navigation and split previews.
