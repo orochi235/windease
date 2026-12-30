@@ -1,0 +1,410 @@
+{
+ "run": 578,
+ "areas": [
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "38c343b31f8960ff674da14053f10078ff1fba39",
+     "defects": [
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts",
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts",
+        "src/react/dnd/pointerDrag.ts",
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/nativeDrag.ts"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/nativeDrag.ts"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      },
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] Adopted shadow root carries the fallback ghost into another document (scour) | fixed `568d2da8d`",
+       "sha": null
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Fallback ghost misses newly opened popovers (scour) | fixed `568d2da8d`",
+       "sha": null
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] Replacing the document body detaches the ghost (scour) | fixed `568d2da8d`",
+       "sha": null
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] Unregistering a shadow target loses its queued popover toggle (scour) | fixed `568d2da8d`",
+       "sha": null
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] An unslotted press can still start a drag (scour) | fixed `6a88bb141`",
+       "sha": null
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] A pending press misses a newly inserted nested grip (scour) | fixed `6a88bb141`",
+       "sha": null
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] A closed-slot modal fails to block a pending touch hold (scour) | fixed `8e2858bd1`",
+       "sha": null
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] Explicit handles take text selection from editors (scour) | fixed `536dbf6d0`",
+       "sha": null
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] Reorder inherits editability from a slot wrapper (scour) | fixed `c1e0db0ab`",
+       "sha": null
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] Reorder takes editing gestures in design mode (scour) | fixed `c1e0db0ab`",
+       "sha": null
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] Fallback frames include transforms above the top layer (scour) | fixed `f19c6feed`. Is checking top-layer membership while measuring ancestor transforms acceptable on the frame path?",
+       "sha": null
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Bare text in a boxless grip cannot start a mouse drag (scour) | fixed `294fbb181`",
+       "sha": null
+      },
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] Touch timing changes cancel pending mouse and pen presses (scour) | fixed `49bf59ec0`",
+       "sha": null
+      }
+     ],
+     "commits": 20,
+     "branch": "scour578-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 209,
+       "total": 209
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3431212499999998,
+     "minutes": 13.782433333333332
+    }
+   ]
+  },
+  {
+   "area": "react.dnd_2",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "38c343b31f8960ff674da14053f10078ff1fba39",
+     "defects": [
+      {
+       "id": "D230",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D221",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D231",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D233",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D227",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D224",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D232",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D228",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D230",
+       "verdict": "fixed",
+       "line": "[D230] A single inline pane switches insertion to the block axis (scour) | fixed `10430a834`",
+       "sha": null
+      },
+      {
+       "id": "D221",
+       "verdict": "fixed",
+       "line": "[D221] Grid sizing functions inflate the explicit track count (scour) | fixed `9bf16e02c`",
+       "sha": null
+      },
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "[D220] Named grid areas lose seams outside the painted pane (scour) | fixed `9bf16e02c`",
+       "sha": null
+      },
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "[D222] Stylesheet grids count implicit tracks as explicit without Typed OM (scour) | fixed `9bf16e02c`. Is fitting candidate explicit counts against the measured panes acceptable for large grids when the browser exposes only used tracks?",
+       "sha": null
+      },
+      {
+       "id": "D231",
+       "verdict": "fixed",
+       "line": "[D231] A hidden pane shell loses its visible descendants as drop targets (scour) | fixed `033bd4ed0`",
+       "sha": null
+      },
+      {
+       "id": "D233",
+       "verdict": "fixed",
+       "line": "[D233] Physical left alignment puts RTL grid seams in the wrong tracks (scour) | fixed `6593b8e18`",
+       "sha": null
+      },
+      {
+       "id": "D227",
+       "verdict": "fixed",
+       "line": "[D227] Boxless flex fragments share a midpoint across lines (scour) | fixed `e50f02df3`. Is the additional fragment measurement acceptable when a boxless pane contributes several flex items?",
+       "sha": null
+      },
+      {
+       "id": "D224",
+       "verdict": "fixed",
+       "line": "[D224] Invisible flex items can merge wrapped drop lines (scour) | fixed `e50f02df3`",
+       "sha": null
+      },
+      {
+       "id": "D234",
+       "verdict": "fixed",
+       "line": "[D234] Placed overlaps can target the pane painted underneath (scour) | fixed `d2d38b082`",
+       "sha": null
+      },
+      {
+       "id": "D232",
+       "verdict": "fixed",
+       "line": "[D232] A hidden icon breaks touch dragging on a text-only grip (scour) | fixed `12b7fd1cf`",
+       "sha": null
+      },
+      {
+       "id": "D228",
+       "verdict": "fixed",
+       "line": "[D228] Boxed grip children miss shadow stylesheet changes (scour) | fixed `822fcc62d`",
+       "sha": null
+      },
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "[D223] Wrapped text makes structural drops hit unpainted gaps (scour) | fixed `6cf2d69d1`",
+       "sha": null
+      },
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "[D226] External tabs miss drag-dependent collapse changes (scour) | fixed `ca2927245`",
+       "sha": null
+      }
+     ],
+     "commits": 20,
+     "branch": "scour578-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 209,
+       "total": 209
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3431212499999998,
+     "minutes": 13.782433333333332
+    }
+   ]
+  }
+ ],
+ "commit": "38c343b31f8960ff674da14053f10078ff1fba39",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T02:26:51.025Z"
+}

@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.dnd_1` (9 files, 856 lines) at the fro
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D161 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr ledger report react.dnd_1` rewrites this file from the ledger.
+Stopped: D179 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr ledger report react.dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -51,18 +51,25 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  34 | codex  |        5 |   5 |       96 |  61 |  14 |      225.0 |  129.0 |    35.4% | $0.45 |    $0.14 |     2.3 |
 |  35 | codex  |        3 |   2 |       98 |  62 |  15 |      222.5 |  124.5 |    35.3% | $0.40 |    $0.14 |     2.0 |
 |  36 | codex  |        4 |   2 |      100 |  62 |  17 |      209.9 |  109.9 |    34.5% | $0.42 |    $0.14 |     2.6 |
-|  37 | codex  |        6 |   2 |      102 |  63 |  15 |      230.7 |  128.7 |    34.0% | $0.47 |    $0.15 |     2.5 |
-|  38 | codex  |        3 |   0 |      102 |  62 |  15 |      226.8 |  124.8 |    32.9% | $0.39 |    $0.15 |     2.0 |
-|  39 | codex  |        6 |   1 |      103 |  61 |  16 |      216.3 |  113.3 |    31.3% | $0.42 |    $0.15 |     2.0 |
-|  40 | codex  |        6 |   3 |      105 |  62 |  17 |      215.2 |  110.2 |    31.0% | $0.49 |    $0.15 |     3.3 |
-|  41 | codex  |        4 |   4 |      109 |  66 |  17 |      234.0 |  125.0 |    32.4% | $0.56 |    $0.15 |     3.2 |
-|  42 | codex  |        3 |   1 |      110 |  65 |  19 |      218.5 |  108.5 |    31.4% | $0.47 |    $0.16 |     2.7 |
-|  43 | codex  |        4 |   3 |      113 |  68 |  18 |      238.5 |  125.5 |    32.3% | $0.50 |    $0.16 |     3.1 |
-|  44 | codex  |        4 |   4 |      117 |  72 |  18 |      257.7 |  140.7 |    33.6% | $0.38 |    $0.15 |     1.8 |
-|  45 | codex  |        4 |   2 |      119 |  72 |  20 |      245.7 |  126.7 |    32.9% | $0.47 |    $0.16 |     2.8 |
-|  46 | codex  |        6 |   2 |      121 |  73 |  20 |      251.3 |  130.3 |    32.6% | $0.45 |    $0.16 |     2.6 |
-|  47 | codex  |        4 |   0 |      121 |  70 |  23 |      225.3 |  104.3 |    30.7% | $0.44 |    $0.16 |     2.4 |
-|  48 | codex  |        4 |   1 |      122 |  71 |  21 |      239.5 |  117.5 |    30.6% | $0.41 |    $0.16 |     2.1 |
+|  37 | codex  |        6 |   2 |      101 |  62 |  15 |      225.7 |  124.7 |    33.6% | $0.47 |    $0.15 |     2.5 |
+|  38 | codex  |        3 |   0 |      101 |  61 |  15 |      221.8 |  120.8 |    32.5% | $0.39 |    $0.15 |     2.0 |
+|  39 | codex  |        6 |   1 |      102 |  60 |  16 |      211.6 |  109.6 |    31.0% | $0.42 |    $0.15 |     2.0 |
+|  40 | codex  |        6 |   3 |      104 |  61 |  17 |      210.7 |  106.7 |    30.7% | $0.49 |    $0.16 |     3.3 |
+|  41 | codex  |        4 |   4 |      108 |  65 |  17 |      229.2 |  121.2 |    32.1% | $0.56 |    $0.15 |     3.2 |
+|  42 | codex  |        3 |   1 |      109 |  64 |  19 |      214.2 |  105.2 |    31.1% | $0.47 |    $0.16 |     2.7 |
+|  43 | codex  |        4 |   3 |      112 |  67 |  18 |      233.8 |  121.8 |    32.0% | $0.50 |    $0.16 |     3.1 |
+|  44 | codex  |        4 |   4 |      116 |  71 |  18 |      252.8 |  136.8 |    33.3% | $0.38 |    $0.16 |     1.8 |
+|  45 | codex  |        4 |   2 |      118 |  71 |  20 |      241.2 |  123.2 |    32.6% | $0.47 |    $0.16 |     2.8 |
+|  46 | codex  |        6 |   2 |      119 |  71 |  20 |      242.3 |  123.3 |    32.0% | $0.45 |    $0.16 |     2.6 |
+|  47 | codex  |        4 |   0 |      119 |  68 |  23 |      217.4 |   98.4 |    30.1% | $0.44 |    $0.16 |     2.4 |
+|  48 | codex  |        4 |   1 |      120 |  69 |  21 |      231.0 |  111.0 |    30.0% | $0.41 |    $0.17 |     2.1 |
+|  49 | codex  |        4 |   4 |      124 |  73 |  21 |      248.3 |  124.3 |    31.2% | $0.39 |    $0.16 |     2.1 |
+|  50 | codex  |        2 |   2 |      126 |  75 |  21 |      257.3 |  131.3 |    31.8% | $0.43 |    $0.16 |     2.1 |
+|  51 | codex  |        3 |   1 |      127 |  75 |  22 |      252.3 |  125.3 |    31.5% | $0.44 |    $0.17 |     2.8 |
+|  52 | codex  |        4 |   2 |      129 |  76 |  22 |      257.7 |  128.7 |    31.4% | $0.51 |    $0.17 |     3.4 |
+|  53 | codex  |        3 |   2 |      131 |  78 |  21 |      273.1 |  142.1 |    31.9% | $0.45 |    $0.17 |     2.3 |
+|  54 | codex  |        4 |   1 |      132 |  78 |  22 |      267.7 |  135.7 |    31.5% | $0.49 |    $0.17 |     3.0 |
+|  55 | codex  |        3 |   2 |      134 |  80 |  22 |      276.8 |  142.8 |    31.9% | $0.49 |    $0.17 |     2.8 |
 
 ## Estimates
 
@@ -71,8 +78,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         8 |       17 |       25.9 |    8.9 |    25.0% |       – |
-| all sources | Chao2     |        68 |      171 |       48.0 |  160.9 |    31.2% |       – |
+| codex       | Chao2     |         7 |       14 |       37.6 |   23.6 |    50.8% |       – |
+| all sources | Chao2     |        75 |      183 |       55.0 |  185.6 |    32.2% |       – |
 
 ## Defects
 
@@ -233,7 +240,7 @@ Each source's column counts the occasions that found the defect.
 | D151 | Overlay mounts retain detached shadow trees for the rest of a drag                                                                                                    | src/react/dnd/overlayMount.ts:88 (useOverlayMount)                                                            |    36 |     4 | low      |
 | D152 | The fallback ghost can move behind the frontmost remaining modal                                                                                                      | src/react/dnd/overlayMount.ts:135 (fallback)                                                                  |    36 |     1 | low      |
 | D153 | The drag release guard can consume an unrelated legacy click after overlapping presses                                                                                | src/react/dnd/pointerDrag.ts:136 (swallowNextClick)                                                           |    37 |     1 | low      |
-| D154 | The fallback ghost drifts off the cursor under a perspective transform                                                                                                | src/react/dnd/overlayMount.ts:57 (alignFallback)                                                              |    37 |     1 | low      |
+| D154 | The fallback ghost drifts off the cursor under a perspective transform                                                                                                | src/react/dnd/overlayMount.ts:57 (alignFallback)                                                              |    37 |     2 | low      |
 | D155 | A later tap can let the drag's delayed release click through and have its own click swallowed instead                                                                 | src/react/dnd/pointerDrag.ts:161 (swallowNextClick)                                                           |    39 |     2 | medium   |
 | D156 | An explicit grip can drag a same-ID pane from a different store                                                                                                       | src/react/dnd/useDragHandle.ts:151 (useDragHandle)                                                            |    40 |     1 | medium   |
 | D157 | The fallback drag ghost disappears when a video element is fullscreen                                                                                                 | src/react/dnd/overlayMount.ts:141 (useOverlayMount)                                                           |    40 |     2 | low      |
@@ -253,5 +260,19 @@ Each source's column counts the occasions that found the defect.
 | D171 | A stale published lock can leave touch dragging disabled on a drag handle after it is unlocked                                                                        | src/react/dnd/useDragHandle.ts:138 (useDragHandle)                                                            |    45 |     2 | low      |
 | D172 | The fallback ghost can stay behind a shadow-root modal after the front modal closes                                                                                   | src/react/dnd/overlayMount.ts:281 (useOverlayMount)                                                           |    45 |     1 | low      |
 | D173 | A handle can start dragging a pane from a different store                                                                                                             | src/react/dnd/useDragHandle.ts:108 (useDragHandle)                                                            |    46 |     1 | medium   |
-| D174 | A delayed drag release click can be mistaken for a later tap's click                                                                                                  | src/react/dnd/pointerDrag.ts:239 (swallowNextClick)                                                           |    46 |     1 | low      |
+| D174 | A delayed drag release click can be mistaken for a later tap's click                                                                                                  | src/react/dnd/pointerDrag.ts:239 (swallowNextClick)                                                           |    46 |     2 | low      |
 | D175 | A pending drag press can select the handle's text before the drag starts                                                                                              | src/react/dnd/pointerDrag.ts:465 (trackPress)                                                                 |    48 |     1 | medium   |
+| D176 | A boxless handle whose content is bare text cannot start a mouse drag                                                                                                 | src/react/dnd/pointerDrag.ts:100 (gripShows)                                                                  |    49 |     1 | low      |
+| D177 | A dialog in a closed slot tree can open over a pending touch press without blocking the drag                                                                          | src/react/dnd/pointerDrag.ts:112 (watchModals)                                                                |    49 |     3 | medium   |
+| D178 | A focused editor inside an explicit drag handle loses mouse text selection when dragged                                                                               | src/react/dnd/useDragHandle.ts:156 (useDragHandle)                                                            |    49 |     2 | medium   |
+| D179 | The fallback overlay ignores a popover opened over the drag in the same document, so the popover covers the ghost                                                     | src/react/dnd/overlayMount.ts:238 (onToggle)                                                                  |    49 |     5 | medium   |
+| D180 | A popover opened in a drop target's shadow root can cover the drag ghost when that target unregisters just as the popover opens                                       | src/react/dnd/overlayMount.ts:287 (useOverlayMount)                                                           |    50 |     1 | low      |
+| D181 | A pending press on a grip whose contents are rebuilt can start the outer drag through a newly inserted nested source                                                  | src/react/dnd/useDragHandle.ts:173 (useDragHandle)                                                            |    50 |     1 | low      |
+| D182 | The popover drag ghost stays detached for the rest of the drag if the app replaces the document body mid-drag                                                         | src/react/dnd/overlayMount.ts:265 (useOverlayMount)                                                           |    51 |     1 | low      |
+| D183 | Moving a former drop target's shadow host to another window can take the fallback ghost with it                                                                       | src/react/dnd/overlayMount.ts:163 (resolveMount)                                                              |    52 |     1 | low      |
+| D184 | Replacing a tracked press silently discards its supplied stop callback                                                                                                | src/react/dnd/pointerDrag.ts:305 (replaceTrackedPress)                                                        |    52 |     1 | low      |
+| D185 | Changing touch-hold timing cancels a pending mouse or pen drag                                                                                                        | src/react/dnd/useDragHandle.ts:137 (useDragHandle)                                                            |    53 |     1 | low      |
+| D186 | A pending press can start a drag after its target is unslotted in a closed shadow root                                                                                | src/react/dnd/pointerDrag.ts:89 (currentGripPath)                                                             |    53 |     1 | low      |
+| D187 | The fallback ghost counter-rotates for a transformed ancestor outside the modal's top layer, which does not affect the ghost                                          | src/react/dnd/overlayMount.ts:62 (alignFallback)                                                              |    54 |     1 | low      |
+| D188 | Reorder uses the slot's editability instead of the pressed element's when deciding whether a press is on editable content                                             | src/react/dnd/nativeDrag.ts:46 (isEditable)                                                                   |    55 |     1 | low      |
+| D189 | Reorder starts pane drags from editable text in a design-mode document                                                                                                | src/react/dnd/nativeDrag.ts:46 (isEditable)                                                                   |    55 |     1 | low      |

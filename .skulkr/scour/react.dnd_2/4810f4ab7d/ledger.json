@@ -6,7 +6,8 @@
   "src/react/dnd/useDropPreview.ts",
   "src/react/dnd/useDropTarget.ts",
   "src/react/dnd/useReorderSources.ts",
-  "src/react/dnd/useStack.ts"
+  "src/react/dnd/useStack.ts",
+  "src/react/dnd/useStoreDragController.ts"
  ],
  "occasions": [
   {
@@ -481,6 +482,78 @@
    "costUsd": 0.7700914,
    "minutes": 3.657366666666667,
    "at": "2026-12-29T06:46:26.791Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.7464404,
+   "minutes": 4.44275,
+   "at": "2026-12-29T23:02:57.196Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.8450367,
+   "minutes": 5.0907,
+   "at": "2026-12-29T23:08:12.914Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.6842322999999999,
+   "minutes": 4.15865,
+   "at": "2026-12-29T23:12:35.488Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.7106676000000001,
+   "minutes": 4.310966666666667,
+   "at": "2026-12-29T23:17:01.514Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.8458558,
+   "minutes": 4.82405,
+   "at": "2026-12-29T23:21:58.429Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.7614647999999999,
+   "minutes": 4.52365,
+   "at": "2026-12-29T23:26:39.778Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
   }
@@ -4693,17 +4766,21 @@
    ],
    "size": "design",
    "cause": "the touch policy reads a child lock without subscribing to it",
-   "confidence": "likely",
+   "confidence": "sure",
    "recurs": "D67",
    "firstOccasion": 30,
    "sightings": [
     30,
-    37
+    37,
+    44,
+    45
    ],
    "sources": {
     "codex": [
      30,
-     37
+     37,
+     44,
+     45
     ]
    }
   },
@@ -5560,6 +5637,325 @@
      41
     ]
    }
+  },
+  {
+   "id": "D220",
+   "claim": "Panes placed by named grid areas lose their insertion seams on rows of the area outside the painted pane",
+   "where": "src/react/dnd/useDropIntentTarget.ts:670 (gridArea)",
+   "severity": "medium",
+   "scenario": "In a strategy-less flow Zone, give a narrow pane a named CSS grid area spanning the first two rows and align it to the area's start so it paints only in the first row. Put another pane in a different column on the second row. A drag over the empty portion of the first pane's area on row two resolves only against the second pane, whereas the same layout expressed with numeric grid lines keeps the spanning pane in both rows. Named computed line values fall back to intersection with the painted rectangle.",
+   "size": "function",
+   "cause": "named grid lines discarded before area projection",
+   "confidence": "sure",
+   "recurs": "D207",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    45,
+    47
+   ],
+   "sources": {
+    "codex": [
+     43,
+     45,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "Track counting treats spaces inside CSS grid sizing functions as separators, so it counts additional tracks that do not exist",
+   "where": "src/react/dnd/useDropIntentTarget.ts:307 (trackSizes)",
+   "severity": "medium",
+   "scenario": "A flow Zone declares `grid-template-rows: repeat(2, minmax(80px, 1fr))`, creates an implicit third row, and uses `grid-row: 1 / -1` on a child. The authored repeat isn't expanded and its three whitespace-separated pieces are counted as three explicit rows. The resolver interprets `-1` as the end of the implicit row and uses that pane's insertion seam there even though its area ends at the second row.",
+   "size": "function",
+   "cause": "whitespace splitting instead of parsing track lists",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    45,
+    46
+   ],
+   "sources": {
+    "codex": [
+     43,
+     45,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D222",
+   "claim": "In browsers without CSS Typed OM, grids defined in a stylesheet have their implicit tracks counted as explicit",
+   "where": "src/react/dnd/useDropIntentTarget.ts:789 (cssGridTracks)",
+   "severity": "medium",
+   "scenario": "In Firefox, style a flow Zone from a stylesheet with two explicit rows. Put one child at `grid-row: 1 / -1` and another on a third, implicit row. With no `computedStyleMap` and no inline template, the code uses the length of the resolved template, which includes the implicit row, as the explicit count. The spanning child's seam then appears on the third row. CSS negative line numbers are relative to the explicit grid, so this child should only contribute seams on rows one and two.",
+   "size": "function",
+   "cause": "resolved track count substituted for the explicit track count",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    47
+   ],
+   "sources": {
+    "codex": [
+     43,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D223",
+   "claim": "A wrapped text node makes the split and stack bands cover unpainted space",
+   "where": "src/react/dnd/useDropIntentTarget.ts:498 (drawnBox)",
+   "severity": "medium",
+   "scenario": "In a CSS flow Zone with stacking enabled, give a pane `display: contents` and a single text node that wraps to a long first line and a short second line. Hover the second line in the blank space after its text but inside the middle of the text range's overall bounding box. The resolver offers to stack onto that pane. The blank space lies outside every rendered fragment and should resolve by insertion, as it does in a gap between separate painted boxes.",
+   "fix": [
+    "src/element-frame.ts"
+   ],
+   "size": "function",
+   "cause": "a union rectangle is treated as a painted fragment",
+   "confidence": "sure",
+   "recurs": "D203",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    44,
+    46,
+    47,
+    48
+   ],
+   "sources": {
+    "codex": [
+     43,
+     44,
+     46,
+     47,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "Wrapped flex hit-testing merges rows when invisible items still consume space",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1103 (flowDropResolver)",
+   "severity": "medium",
+   "scenario": "In a 300px-wide wrapping flow Zone, give five non-shrinking panes widths 80, 130, 100, 80 and 80px, with the second and third set to CSS `visibility: hidden`. With start alignment, the first row draws A at x=0 and the second draws D and E at x=100 and x=180. Drop at x=220 on the first row. The resolver counts only visible boxes and merges the two rows because their surviving main-axis intervals advance and fit within 300px. It inserts after E instead of at the first row's seam after A.",
+   "size": "function",
+   "cause": "inferred flex line capacity excludes invisible layout items",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D225",
+   "claim": "A visible pane marked aria-hidden disappears from pointer drop geometry",
+   "where": "src/react/dnd/useDropIntentTarget.ts:460 (drawnNodes)",
+   "severity": "medium",
+   "scenario": "A layout overlay marks its own visible tile with `data-node` and `aria-hidden=\"true\"` because an accessible equivalent is rendered separately. The tile remains painted and its lifecycle is visible. Dragging to the tile's split band or stack center omits it from the candidates, so the default resolver inserts instead of targeting the visible tile. An accessibility-only attribute should leave the pointer geometry intact.",
+   "size": "function",
+   "cause": "accessibility hiding treated as visual hiding",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    48
+   ],
+   "sources": {
+    "codex": [
+     45,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "An external stack strip can label a different active tab from the one drawn during a drag",
+   "where": "src/react/dnd/useStack.ts:114 (useStack)",
+   "severity": "medium",
+   "scenario": "Render a stack with normal active tab A and an empty zoomed group tab B, with the tab strip outside its layout scope as shown in the README. Supply a collapse policy that leaves B open normally and collapses it while a drag is in flight. The mounted host supplies the drag to layout and shows A when B collapses. The external strip reprojects the layout with `drag: undefined`, so it keeps reporting B as active even though the stack body shows A.",
+   "size": "line",
+   "cause": "external projection discards host drag input",
+   "confidence": "sure",
+   "recurs": "D18",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    47,
+    48
+   ],
+   "sources": {
+    "codex": [
+     45,
+     47,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D227",
+   "claim": "A boxless pane's fragments on different flex lines share one drop midpoint",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1084 (flowDropResolver)",
+   "severity": "medium",
+   "scenario": "In a 200px-wide wrapping flex row, a 120px-wide pane P precedes a display: contents pane A with two block children of widths 70px and 110px, followed by an 80px-wide pane B. A contributes a block at x=120–190 on the first line and another at x=0–110 on the second. At x=80 on the second line, the pointer is past the midpoint of A's block and should insert between A and B. The resolver merges the two lines through A's union rectangle, tests x=80 against the union midpoint at x=95, and offers the seam between P and A.",
+   "size": "design",
+   "cause": "one flex track entry per pane instead of per rendered item",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D228",
+   "claim": "A nested custom element can lose touch dragging after a shadow stylesheet changes its display",
+   "where": "src/react/dnd/useReorderSources.ts:312 (bindGripDisplay)",
+   "severity": "medium",
+   "scenario": "A display: contents reorder grip contains a custom element with an open shadow root and a button inside. The custom element begins as a block, so it gets the touch-action marker. Editing a style element inside its shadow root to make its host display: contents removes the host box. The display watcher never followed this child's shadow root while it was a block, so it does not refresh or mark the button. A touch that should start reordering can scroll instead.",
+   "size": "line",
+   "cause": "child shadow style inputs watched only after the child becomes boxless",
+   "confidence": "sure",
+   "recurs": "D212",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D229",
+   "claim": "A sibling's inline style change can leave a reorder grip with stale touch styling",
+   "where": "src/react/dnd/useReorderSources.ts:273 (gripDisplayWatch)",
+   "severity": "low",
+   "scenario": "A reorder handle starts as display: block. A selector such as .settings[style*=\"display: none\"] + [data-windease-handle] switches it to inline when a sibling settings panel is hidden through a React style prop. The only mutation is the sibling's style, which is filtered out because the sibling is outside the watched grip and ancestor set. The handle stays inline without the inline-block marker needed to claim a touch, until some unrelated observed change refreshes it.",
+   "size": "function",
+   "cause": "style mutation filtering omits sibling selector dependencies",
+   "confidence": "sure",
+   "recurs": "D194",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D230",
+   "claim": "A flow Zone switches inline insertion to the block axis when only one pane remains",
+   "where": "src/react/dnd/useDropIntentTarget.ts:287 (flowAxis)",
+   "severity": "medium",
+   "scenario": "A flow Zone has no axis override and uses ordinary CSS inline flow with inline-block Panel shells. With two panes on the same line the hook infers a horizontal seam from their boxes. Close one pane, then drag a new pane over the left and right halves of the remaining pane at the same height. Both positions now choose the same index because the resolver uses y, even though a second pane will enter the same inline row.",
+   "size": "function",
+   "cause": "single-pane fallback ignores the pane's inline formatting role",
+   "confidence": "sure",
+   "recurs": "D16",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D231",
+   "claim": "A pane whose own visibility is hidden disappears from hit-testing even though it has an explicitly visible child",
+   "where": "src/react/dnd/useDropIntentTarget.ts:469 (drawnNodes)",
+   "severity": "low",
+   "scenario": "In a flow Zone with stackOnDrop, a Pane shell uses visibility: hidden to hide its own decoration, and its full-size content uses visibility: visible. A browser paints and hit-tests the content. The hook discards the whole pane because the shell is box-generating and hidden, so dropping on the visible center offers insertion instead of stacking. A boxless shell with the same visibility override already follows its visible children.",
+   "size": "function",
+   "cause": "regular pane visibility is read only from its own box",
+   "confidence": "sure",
+   "recurs": "D205",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D232",
+   "claim": "A text-only reorder grip loses touch dragging when its optional icon is hidden",
+   "where": "src/react/dnd/useReorderSources.ts:150 (hasOnlyGripText)",
+   "severity": "medium",
+   "scenario": "Style a reorder handle as `display: contents` and render a text label beside an icon with `hidden` or `display: none`. The README promises an inline-block touch target for text-only content, but the hidden icon still counts as an element. The grip stays boxless and the label has no box carrying `touch-action: none`, so swiping the visible label scrolls instead of starting a drag.",
+   "size": "function",
+   "cause": "the text-only test counts elements that draw no box",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D233",
+   "claim": "A left-aligned spanning item in an RTL grid contributes insertion seams to the wrong tracks",
+   "where": "src/react/dnd/useDropIntentTarget.ts:680 (gridArea)",
+   "severity": "medium",
+   "scenario": "In a CSS flow grid with three 100px columns, `direction: rtl`, and a narrow first item styled with `grid-column: auto / span 2; justify-self: left`, the item occupies the two rightmost columns. Its painted box starts at x=100. The span-inference code treats `left` as logical start, which is the right edge in RTL. For a 30px-wide box, it scores the two leftmost columns as a better fit, so the rightmost column loses the item's insertion seam and the leftmost column gains it.",
+   "size": "function",
+   "cause": "physical grid item alignment falls back to logical start",
+   "confidence": "sure",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D234",
+   "claim": "Where a placed overlay overlaps a lower pane, a drop can split the lower pane instead of the overlay on top",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1524 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Draw overlapping panes in a placed Container overlay, mark them with `data-node`, and paint one above its sibling with CSS z-index. With no live preview or settle animation running, drop in their overlapping split band. The resolver has a base layout, so it skips the browser paint hit-test and chooses by strategy depth and list order. When the overlay paints those panes in a different order, the split targets the lower pane.",
+   "size": "function",
+   "cause": "base geometry disables paint-order resolution even when the drawn panes coincide with it",
+   "confidence": "likely",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5793,7 +6189,7 @@
   "lines": 1096
  },
  "lines": 1150,
- "reviewAt": "538eafcb3a540628d1836198f8525d8812981483",
+ "reviewAt": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
  "fixMoves": [
   {
    "run": 241,
@@ -5850,6 +6246,13 @@
    "from": "e59464778f2af0a298d5882d68c3b7c284889ae8",
    "to": "73d210cc7480e88ae8c6e87eca3d987b98939d2b",
    "changed": true
+  },
+  {
+   "run": 535,
+   "after": 42,
+   "from": "538eafcb3a540628d1836198f8525d8812981483",
+   "to": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5894,6 +6297,13 @@
    "from": "73d210cc7480e88ae8c6e87eca3d987b98939d2b",
    "to": "538eafcb3a540628d1836198f8525d8812981483",
    "kept": 0.979
+  },
+  {
+   "after": 42,
+   "from": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
+   "to": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
+   "kept": 0.992,
+   "gained": 1
   }
  ],
  "spotFixes": [
@@ -6003,6 +6413,24 @@
    "after": 35,
    "from": "73d210cc7480e88ae8c6e87eca3d987b98939d2b",
    "to": "73d210cc7480e88ae8c6e87eca3d987b98939d2b",
+   "changed": false
+  },
+  {
+   "id": "D205",
+   "run": null,
+   "verdict": "fixed",
+   "after": 42,
+   "from": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
+   "to": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
+   "changed": false
+  },
+  {
+   "id": "D212",
+   "run": null,
+   "verdict": "fixed",
+   "after": 42,
+   "from": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
+   "to": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
    "changed": false
   }
  ]

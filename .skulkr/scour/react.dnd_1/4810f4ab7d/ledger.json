@@ -555,6 +555,90 @@
    "at": "2026-12-29T06:51:41.296Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.389313,
+   "minutes": 2.06775,
+   "at": "2026-12-29T23:51:41.341Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.4265654,
+   "minutes": 2.105716666666667,
+   "at": "2026-12-29T23:53:50.802Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.4443671,
+   "minutes": 2.830433333333333,
+   "at": "2026-12-29T23:56:51.337Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.5058133,
+   "minutes": 3.4479499999999996,
+   "at": "2026-12-30T00:00:29.126Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.4504357,
+   "minutes": 2.2933,
+   "at": "2026-12-30T00:02:47.597Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 54,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/54-codex.md",
+   "costUsd": 0.48699479999999995,
+   "minutes": 2.9958666666666667,
+   "at": "2026-12-30T00:05:48.262Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 55,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/55-codex.md",
+   "costUsd": 0.4935741,
+   "minutes": 2.7941833333333332,
+   "at": "2026-12-30T00:08:37.122Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -4061,11 +4145,13 @@
    "recurs": "D102",
    "firstOccasion": 37,
    "sightings": [
-    37
+    37,
+    54
    ],
    "sources": {
     "codex": [
-     37
+     37,
+     54
     ]
    }
   },
@@ -4514,11 +4600,13 @@
    "recurs": "D155",
    "firstOccasion": 46,
    "sightings": [
-    46
+    46,
+    51
    ],
    "sources": {
     "codex": [
-     46
+     46,
+     51
     ]
    }
   },
@@ -4541,6 +4629,315 @@
    "sources": {
     "codex": [
      48
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "A boxless handle whose content is bare text cannot start a mouse drag",
+   "where": "src/react/dnd/pointerDrag.ts:100 (gripShows)",
+   "severity": "low",
+   "scenario": "Render `<DragHandle touchScroll style={{ display: 'contents' }}>Move pane</DragHandle>` in a visible pane. The touch-scroll option skips the display binding that would give the text-only grip its own box. A mouse press on that text has no element below the grip in its event path, and the visibility check rejects the grip itself because it has display: contents. Moving past the threshold should drag the pane by mouse while leaving touch available for scrolling.",
+   "fix": [
+    "src/react/dnd/DragHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "visible text requires an element box on the press path",
+   "confidence": "likely",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A dialog in a closed slot tree can open over a pending touch press without blocking the drag",
+   "where": "src/react/dnd/pointerDrag.ts:112 (watchModals)",
+   "severity": "medium",
+   "scenario": "A web component projects a light-DOM DragHandle through a slot in its closed shadow root and opens a modal dialog in that same root during the handle's touch hold. The light-DOM handle's assignedSlot is null across the closed boundary, so rootsAroundGrip never includes the slot's root. Document hit-testing retargets the dialog to the shadow host and nativeModalAt cannot descend into its closed root. The hold can start a drag from the now-inert handle. This is the grip's own slot tree.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/pointerDrag.ts",
+    "src/dnd/DragController.ts"
+   ],
+   "size": "design",
+   "cause": "modal discovery loses the grip's closed slot ancestry",
+   "confidence": "likely",
+   "recurs": "D165",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    51,
+    52
+   ],
+   "sources": {
+    "codex": [
+     49,
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "A focused editor inside an explicit drag handle loses mouse text selection when dragged",
+   "where": "src/react/dnd/useDragHandle.ts:156 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Put a contenteditable title or an input in the title bar wrapped by DragHandle and drag across several letters to select them. The handle treats the text-field press as a valid pane press. Although trackPress detects the editor when deciding whether to suppress initial selection, crossing four pixels still begins the pane drag, clears the document selection, and captures the pointer. The editor should retain its editing gesture.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ],
+   "size": "function",
+   "cause": "explicit handles omit the editor exclusion",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    54
+   ],
+   "sources": {
+    "codex": [
+     49,
+     54
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "The fallback overlay ignores a popover opened over the drag in the same document, so the popover covers the ghost",
+   "where": "src/react/dnd/overlayMount.ts:238 (onToggle)",
+   "severity": "medium",
+   "scenario": "In a browser with the Popover API, an app's document-level beforetoggle policy cancels the library's manual overlay popover, so the ghost uses its fixed fallback in the body. During the drag the app opens an allowed popover in that document under the pointer. The toggle callback only calls raise(), which immediately returns in fallback mode. The fallback frame also skips resolving the mount when it has no front layer and is not provisional. The popover covers the ghost even though its open event was delivered.",
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ],
+   "size": "function",
+   "cause": "fallback ignores popover toggles",
+   "confidence": "sure",
+   "recurs": "D96",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    52,
+    53,
+    54,
+    55
+   ],
+   "sources": {
+    "codex": [
+     49,
+     52,
+     53,
+     54,
+     55
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "A popover opened in a drop target's shadow root can cover the drag ghost when that target unregisters just as the popover opens",
+   "where": "src/react/dnd/overlayMount.ts:287 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "During a drag, a component in a registered target's closed shadow root calls showPopover() on a manual popover and synchronously unmounts the last target in that root while leaving the popover open. The new popover goes above the ghost immediately, but its non-composed toggle is queued for a later task. Removing the root's listener misses the queued event, so the ghost stays behind the new popover. The root was registered when the popover opened. This is different from a popover opened in a root the drag never watched.",
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ],
+   "size": "function",
+   "cause": "shadow toggle listener removed before queued notification",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "A pending press on a grip whose contents are rebuilt can start the outer drag through a newly inserted nested source",
+   "where": "src/react/dnd/useDragHandle.ts:173 (useDragHandle)",
+   "severity": "low",
+   "scenario": "Press an element inside a title grip, then have the chrome rebuild around that same DOM element before the pointer crosses the threshold. If the rebuild removes the old immediate parent and reparents the surviving element into a nested grip under the title grip, currentGripPath accepts the surviving element using flatTreeContains. ownsPress only checks the old path and cannot see the new nested grip. The outer pane starts dragging even though the nested grip now owns the press location.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "ownership checked against stale press ancestry",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "The popover drag ghost stays detached for the rest of the drag if the app replaces the document body mid-drag",
+   "where": "src/react/dnd/overlayMount.ts:265 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "Start a drag in a same-origin iframe whose host app swaps the iframe document's body during navigation without replacing the document. The window pointer session and its document element survive, but the old body takes the popover host with it. While popover mode is active the observer ignores child-list changes, and the portal stays attached to the old host even as the drag continues in the same document.",
+   "size": "function",
+   "cause": "popover mount assumes the body stays connected",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "Moving a former drop target's shadow host to another window can take the fallback ghost with it",
+   "where": "src/react/dnd/overlayMount.ts:163 (resolveMount)",
+   "severity": "low",
+   "scenario": "During a drag that uses the fallback, unregister a target inside a shadow host and move that host to a same-origin popup document with adoptNode and append. The connected host stays in seen and its root stays observed. Open a dialog created in the original document inside that root after the move. The dialog retains its original prototype, so onMutations recognizes the opening, records the modal as frontmost, and appends the ghost into the popup even though the drag and cursor belong to the original document.",
+   "size": "function",
+   "cause": "retained shadow roots are checked for connection but not document ownership",
+   "confidence": "likely",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "Replacing a tracked press silently discards its supplied stop callback",
+   "where": "src/react/dnd/pointerDrag.ts:305 (replaceTrackedPress)",
+   "severity": "low",
+   "scenario": "Supply TrackPressOptions.onStop to replaceTrackedPress to clear application state tied to the press, then release below the threshold or cancel. The wrapper overwrites the supplied callback with its own owner cleanup, so the press stops and the application state stays set. The same options passed to trackPress directly do call the callback.",
+   "size": "line",
+   "cause": "internal stop handler replaces the supplied callback",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "Changing touch-hold timing cancels a pending mouse or pen drag",
+   "where": "src/react/dnd/useDragHandle.ts:137 (useDragHandle)",
+   "severity": "low",
+   "scenario": "Press a title-bar DragHandle with a mouse, then let the app update DragProvider's touchHold delay before the pointer crosses the drag threshold. The effect cleanup disposes the mouse press, so further movement cannot start the drag. Touch-hold timing applies only to touch presses in hold mode and should leave this mouse press intact.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "touch-only settings included in cleanup dependencies for every press",
+   "confidence": "sure",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "A pending press can start a drag after its target is unslotted in a closed shadow root",
+   "where": "src/react/dnd/pointerDrag.ts:89 (currentGripPath)",
+   "severity": "low",
+   "scenario": "A boxed DragHandle wraps a custom element with a closed shadow root and a named slot. Press a light-DOM child assigned to the slot, then let the component change the child's slot name so it no longer renders before crossing the threshold. Outside the closed root the captured path omits the slot, and composedParent still reports the light-DOM parent. The visible outer grip satisfies gripShows, so the press can drag even though the original connected target has left the rendered grip.",
+   "size": "function",
+   "cause": "closed-slot ownership is inferred from light-DOM ancestry",
+   "confidence": "likely",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "The fallback ghost counter-rotates for a transformed ancestor outside the modal's top layer, which does not affect the ghost",
+   "where": "src/react/dnd/overlayMount.ts:62 (alignFallback)",
+   "severity": "low",
+   "scenario": "Open a native modal from inside a pane wrapper styled with `transform: rotate(10deg)`, and give the dialog itself `transform: translateX(10px)`. When the fallback ghost mounts in the dialog, the dialog's transform makes alignment run. The measured frame includes the wrapper's rotation from DOM ancestry even though the browser paints the top-layer dialog free of that wrapper's transform. Applying its inverse visibly displaces and rotates the ghost as the cursor moves. The correction should include only transforms that affect the painted dialog and its descendants. This occurs even when the dialog allows overflow.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "frame measurement crosses the top-layer boundary",
+   "confidence": "sure",
+   "firstOccasion": 54,
+   "sightings": [
+    54
+   ],
+   "sources": {
+    "codex": [
+     54
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "Reorder uses the slot's editability instead of the pressed element's when deciding whether a press is on editable content",
+   "where": "src/react/dnd/nativeDrag.ts:46 (isEditable)",
+   "severity": "low",
+   "scenario": "Put an ordinary light-DOM label inside a reorder pane, and project it through a web component slot whose shadow wrapper has `contenteditable=\"true\"`. The label has no editable DOM ancestor, but the press path includes the shadow wrapper. The helper returns true and the reorder source refuses to drag the label as if it were editor text.",
+   "size": "function",
+   "cause": "editability derived from the composed event route",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "Reorder starts pane drags from editable text in a design-mode document",
+   "where": "src/react/dnd/nativeDrag.ts:46 (isEditable)",
+   "severity": "low",
+   "scenario": "Mount a reorderable pane in an iframe document set to `designMode = 'on'` and drag across its text to select it. With no input element or explicit `contenteditable` attribute on the path, the helper returns false. The reorder handler claims the press, suppresses selection, and can move the pane.",
+   "size": "function",
+   "cause": "document editability omitted",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
     ]
    }
   }
@@ -4776,7 +5173,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "d1cde0a033e26b69143fbe507b8a998c084e8486",
+ "reviewAt": "650f3275c131ed7337e44f2fb0552a1c844724e0",
  "fixMoves": [
   {
    "run": 243,
@@ -4833,6 +5230,13 @@
    "from": "7d2ed75a09a0a1e385a829cc920596c835b05660",
    "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
    "changed": true
+  },
+  {
+   "run": 534,
+   "after": 48,
+   "from": "d1cde0a033e26b69143fbe507b8a998c084e8486",
+   "to": "32c41288a38879e4341648a071c3bb62d803f3cb",
+   "changed": true
   }
  ],
  "drifts": [
@@ -4877,6 +5281,12 @@
    "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
    "to": "d1cde0a033e26b69143fbe507b8a998c084e8486",
    "kept": 0.974
+  },
+  {
+   "after": 48,
+   "from": "32c41288a38879e4341648a071c3bb62d803f3cb",
+   "to": "650f3275c131ed7337e44f2fb0552a1c844724e0",
+   "kept": 0.994
   }
  ],
  "spotFixes": [
@@ -4977,6 +5387,15 @@
    "after": 40,
    "from": "f4427c79bec291ed197c693fd775de05880ed5c9",
    "to": "f4427c79bec291ed197c693fd775de05880ed5c9",
+   "changed": false
+  },
+  {
+   "id": "D161",
+   "run": null,
+   "verdict": "fixed",
+   "after": 48,
+   "from": "32c41288a38879e4341648a071c3bb62d803f3cb",
+   "to": "32c41288a38879e4341648a071c3bb62d803f3cb",
    "changed": false
   }
  ]
