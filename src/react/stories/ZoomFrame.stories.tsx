@@ -36,7 +36,7 @@ const CASES: FrameCase[] = [
     id: 'inline',
     label: 'inline-block with an inline neighbor',
     parent: SCROLLER,
-    box: 'display: inline-block; vertical-align: top; width: 200px; height: 120px;',
+    box: 'display: inline-block !important; vertical-align: top; width: 200px !important; height: 120px !important;',
   },
   { id: 'fill', label: 'no size of its own', parent: SCROLLER, box: '' },
   {
