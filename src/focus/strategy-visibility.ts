@@ -38,12 +38,28 @@ export interface AttachedHost {
   watchInputs: (listener: () => void) => () => void;
 }
 
-const attached = new WeakMap<Store, Map<NodeId, Set<AttachedHost>>>();
+interface HostGroup {
+  hosts: Set<AttachedHost>;
+  latest?: AttachedHost | undefined;
+  measured?: AttachedHost | undefined;
+}
+
+const attached = new WeakMap<Store, Map<NodeId, HostGroup>>();
 const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 
 const storeWatchers = new WeakMap<Store, Set<() => void>>();
 
-function hostsChanged(store: Store, parentId: NodeId): void {
+/** Refresh the default choice when attachments or the presence of a viewport change. */
+export function hostMeasurementChanged(store: Store, parentId: NodeId): void {
+  const group = attached.get(store)?.get(parentId);
+  if (group) {
+    group.latest = undefined;
+    group.measured = undefined;
+    for (const host of group.hosts) {
+      group.latest = host;
+      if (host.viewport()) group.measured = host;
+    }
+  }
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
 }
 
@@ -78,14 +94,13 @@ export function navigationHost(
   sourceHost?: object,
   registry?: StrategyRegistry,
 ): AttachedHost | undefined {
-  let latest: AttachedHost | undefined;
+  if (!sourceHost && !registry) return focusHost(store, parentId);
   let matchingRegistry: AttachedHost | undefined;
-  for (const host of attached.get(store)?.get(parentId) ?? []) {
+  for (const host of attached.get(store)?.get(parentId)?.hosts ?? []) {
     if (host.identity === sourceHost) return host;
     if (host.registry === registry) matchingRegistry = host;
-    latest = host;
   }
-  return matchingRegistry ?? latest;
+  return matchingRegistry ?? focusHost(store, parentId);
 }
 
 /** Hear when the host `find` names for this container changes, or its `inputs` do. */
@@ -130,7 +145,7 @@ export function nestedHostChanged(
   let branch = parentId;
   let above = store.truth.getParent(branch);
   for (; above; branch = above.id, above = store.truth.getParent(branch))
-    for (const host of containers?.get(above.id) ?? []) {
+    for (const host of containers?.get(above.id)?.hosts ?? []) {
       try {
         if (change === 'undone') host.undone?.();
         else host.nestedChanged?.(parentId, change === 'last-detached' ? branch : undefined);
@@ -154,40 +169,45 @@ export function registerFocusStrategies(
     containers = new Map();
     attached.set(store, containers);
   }
-  let hosts = containers.get(parentId);
-  if (!hosts) {
-    hosts = new Set();
-    containers.set(parentId, hosts);
+  let group = containers.get(parentId);
+  if (!group) {
+    group = { hosts: new Set() };
+    containers.set(parentId, group);
   }
+  const { hosts } = group;
   hosts.add(host);
+  hostMeasurementChanged(store, parentId);
   nestedHostChanged(store, parentId);
-  hostsChanged(store, parentId);
   return () => {
     if (!hosts.delete(host)) return;
     const last = hosts.size === 0;
-    if (last && containers.get(parentId) === hosts) containers.delete(parentId);
+    if (last && containers.get(parentId) === group) containers.delete(parentId);
+    hostMeasurementChanged(store, parentId);
     nestedHostChanged(store, parentId, last ? 'last-detached' : 'updated');
-    hostsChanged(store, parentId);
   };
 }
 
 export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
-  return focusHosts(store, parentId).at(-1);
+  const group = attached.get(store)?.get(parentId);
+  if (!group) return undefined;
+  const { latest, measured } = group;
+  if (!measured || measured === latest) return latest;
+  return store.truth.getNode(parentId)?.hints?.render === 'flow' ? latest : measured;
 }
 
 /** Every host drawing this container, oldest first. Two views can show one container. */
 export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHost[] {
-  return [...(attached.get(store)?.get(parentId) ?? [])];
+  return [...(attached.get(store)?.get(parentId)?.hosts ?? [])];
 }
 
 /** The views read together by a nested resize-lock projection. */
 export function resizeLockHosts(store: Store, id: NodeId): ReadonlySet<AttachedHost> | undefined {
-  const hosts = attached.get(store)?.get(id);
+  const hosts = attached.get(store)?.get(id)?.hosts;
   if (capturingTrialInputs(store)) {
     recordTrialInputOnce(store, `resize-lock-hosts:${id}`, () => {
       const inputs = [...(hosts ?? [])].map((host) => [host, host.inputs()] as const);
       return () => {
-        const current = attached.get(store)?.get(id);
+        const current = attached.get(store)?.get(id)?.hosts;
         return (
           (current?.size ?? 0) === inputs.length &&
           inputs.every(([host, input]) => current?.has(host) && host.inputs() === input)
@@ -221,7 +241,7 @@ export function layoutAdmissions(
         matches?.(host) !== false,
     );
   const drawing = drawingHosts();
-  if (!attached.get(store)?.get(parent.id)?.size)
+  if (!attached.get(store)?.get(parent.id)?.hosts.size)
     return [(child) => reachesLayout(store, parent, child)];
   const recording = capturingTrialInputs(store);
   if (recording)
@@ -239,7 +259,7 @@ export function layoutAdmissions(
 }
 
 function passesFilters(store: Store, parent: Node, child: Node): boolean {
-  const hosts = attached.get(store)?.get(parent.id);
+  const hosts = attached.get(store)?.get(parent.id)?.hosts;
   if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
   // A host without the strategy draws nothing, except where CSS lays the children out.
   const strategyId = parent.hints?.render === 'flow' ? undefined : parent.container?.strategyId;
@@ -444,7 +464,7 @@ export function notedNaturalSizes(
   const parent = store.truth.getNode(parentId);
   const natural = parent && notedLayout(store, parent)?.inputs?.natural;
   if (!natural) return undefined;
-  for (const host of attached.get(store)?.get(parentId) ?? [])
+  for (const host of attached.get(store)?.get(parentId)?.hosts ?? [])
     if (host.natural().size > 0) return undefined;
   return natural;
 }
@@ -469,7 +489,7 @@ type Supplied = StrategyRegistry | ((id: string) => AnyStrategy | undefined);
 /** How a caller may steer {@link containerStrategy}. Every field narrows or adds a
  *  source; none reorders them. */
 export interface StrategyLookup {
-  /** The registry of the host drawing the container, in place of the newest attached one's. */
+  /** The registry of the host drawing the container, in place of the default drawing host. */
   drawnBy?: StrategyRegistry | undefined;
   /** The caller's own registry (a provider's, a headless caller's). It outranks a
    *  strategy-only note, never a host or a drawn layout. */
@@ -504,7 +524,8 @@ function registeredStrategy(
  * strategy for one container. In order:
  *
  * 1. a flow-rendered container has none;
- * 2. a mounted host's registry (`drawnBy`, else the newest attached host) is
+ * 2. a mounted host's registry (`drawnBy`, else the newest measured host, or the newest
+ *    attachment for flow and before measurement) is
  *    the whole answer, even when it lacks the id;
  * 3. a headless layout that drew the container names its own strategy;
  * 4. the caller's `supplied` registry;

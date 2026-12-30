@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Select dropped tabs using the measured view when another view is still attaching.
+
 - Reuse wrapped drop previews when admission still agrees with the projected placement.
 
 - Use current layout visibility for move announcements and honor explicit collapse when only geometry can answer.

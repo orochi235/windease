@@ -193,7 +193,7 @@ export function stackIncludes(view: StoreView, parent: Node, child: Node): boole
  * what kind of strategy a container has; its `strategyId` is only what the app
  * called it. Without a strategy in `configAndStrategy` it reads the mounted
  * host's, then a built-in registered under that id. `host` is the view to read
- * for. Without it the settings are the newest view's, and children count
+ * for. Without it the settings are the default drawing view's, and children count
  * when admitted by a view drawing the same kind of arrangement. A preview
  * of another kind uses the current views' combined admission.
  */
