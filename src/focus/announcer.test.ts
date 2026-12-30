@@ -1951,7 +1951,7 @@ it.each(['unplaced', 'collapsed', 'small'] as const)(
     const store = row('target', ['dock']);
     store.setStrategy(id('target'), 'custom-dock');
     const changes = createUndrawnChanges();
-    changes.shown.set(id('dock'), true);
+    changes.lifecycle.set(store.truth.getNode(id('dock'))!.lifecycle, 'hidden');
     const geometry = undrawnGeometry(
       store,
       {
