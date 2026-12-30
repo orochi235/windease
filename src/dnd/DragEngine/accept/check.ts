@@ -94,8 +94,14 @@ function promotedChild(store: Store, parentId: NodeId, { promoted }: Pick<DropSi
   }
 }
 
+function siteNode(store: Store, id: NodeId, site: DropSite): Node | undefined {
+  const node = store.truth.getNode(id);
+  const lifecycle = id === site.targetId ? site.targetLifecycle : site.originalHover?.lifecycle;
+  return !lifecycle || node?.lifecycle === lifecycle ? node : undefined;
+}
+
 function countItems(store: Store, parentId: NodeId, draggingId: NodeId, site: DropSite): number {
-  const parent = store.truth.getNode(parentId);
+  const parent = siteNode(store, parentId, site);
   return parent
     ? countRow(
         store,
@@ -134,15 +140,16 @@ function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
 export function redirectedTo(
   store: Store,
   draggingId: NodeId,
-  { targetId, outerId, promoted }: Pick<DropSite, 'targetId' | 'outerId' | 'promoted'>,
+  site: DropSite,
   plan: DropPlan,
 ): NodeId | undefined {
+  const { targetId, outerId, promoted } = site;
   const wrapperId = plan.kind === 'stack' || plan.kind === 'split' ? plan.wrapperId : undefined;
   const wrapped = wrapperId !== undefined && isWithin({ store }, draggingId, wrapperId);
   const settledId = store.truth.getParent(wrapped ? wrapperId : draggingId)?.id;
   if (settledId === targetId) return undefined;
   const tookSlot = wrapped || promoted?.id === draggingId;
-  return tookSlot && settledId === outerId && !store.truth.getNode(targetId)
+  return tookSlot && settledId === outerId && !siteNode(store, targetId, site)
     ? undefined
     : settledId;
 }
@@ -215,16 +222,15 @@ export function admitsOutcome(
   if (!sourceSettled(world, draggingId, site)) return false;
   const measured = { ...world, before: rowCountsBefore(store, draggingId, start) };
   const { targetId, hoveredId } = site;
-  const container = store.truth.getNode(targetId)?.container;
+  const container = siteNode(store, targetId, site)?.container;
   const tear = drop.tear === true;
   const redirectedVerdict =
     hoveredId === targetId
       ? undefined
       : () => {
-          const current = store.truth.getNode(hoveredId)?.container;
-          const hovered = current ?? site.originalHover?.container;
+          const hovered = site.originalHover;
           if (!hovered) return false;
-          const options = strategyOptions(hovered.config);
+          const options = strategyOptions(hovered.container.config);
           let items: AcceptItem[] | undefined;
           const prospective = () => (items ??= itemsIn(world, hoveredId, draggingId, site, tear));
           if (
@@ -240,9 +246,7 @@ export function admitsOutcome(
             })
           )
             return false;
-          const policy = current
-            ? world.dropTargets.get(hoveredId)?.acceptPolicy
-            : site.originalHover?.policy;
+          const policy = hovered.policy;
           return (
             policy &&
             policyVerdict(store, policy, hoveredId, {
@@ -265,7 +269,7 @@ export function admitsOutcome(
       targetId,
       container,
       site,
-      container ? acceptPolicyFor(targetId) : site.originalPolicy,
+      site.originalPolicy,
       drop,
       plan.kind,
       redirectedVerdict,
@@ -454,8 +458,9 @@ export function reparentChecks(
     admits: (plan, start) => {
       const checked = { ...measured, before: rowCountsBefore(store, source, start) };
       const settledTarget = store.truth.getNode(parent);
-      const container = settledTarget?.container;
-      if (!originalTarget || !moving || sourceParentId === undefined) return false;
+      const container =
+        settledTarget?.lifecycle === target?.lifecycle ? settledTarget?.container : undefined;
+      if (!target || !originalTarget || !moving || sourceParentId === undefined) return false;
       const focused = store.truth.focusedId;
       const destinationOwner = world.orderControlFor(parent);
       const sourceOwner = world.orderControlFor(sourceParentId);
@@ -497,6 +502,7 @@ export function reparentChecks(
         sourceParentId,
         sourceKind: moving.kind,
         sourceLifecycle: moving.lifecycle,
+        targetLifecycle: target.lifecycle,
         originalTarget,
         originalPolicy: acceptPolicy,
         originalStrategy,
@@ -527,11 +533,11 @@ function itemsIn(
   world: PolicyWorld,
   parentId: NodeId,
   draggingId: NodeId,
-  site: Pick<DropSite, 'sourceParentId' | 'promoted' | 'incumbent'>,
+  site: DropSite,
   tear: boolean,
 ): AcceptItem[] {
   const { store } = world;
-  const parent = store.truth.getNode(parentId);
+  const parent = siteNode(store, parentId, site);
   const incumbent = site.incumbent?.membership?.parentId === parentId ? site.incumbent : undefined;
   const wrapper = incumbent && store.truth.getParent(incumbent.id);
   const measure = (id: NodeId) => {
@@ -624,7 +630,7 @@ function admitsTarget(
       targetId,
       draggingId,
       sourceKind: site.sourceKind,
-      accepts: options.accepts,
+      accepts: strategyOptions(site.originalTarget.config).accepts,
       countBefore: () => world.before?.(targetId) ?? 0,
       prospectiveCount: () => countItems(store, targetId, draggingId, site),
       tear,
@@ -646,7 +652,7 @@ function admitsTarget(
     return false;
   }
   const override = verdict === true;
-  const target = store.truth.getNode(targetId);
+  const target = siteNode(store, targetId, site);
   const strategy = target ? dropStrategyAt(world, target) : site.originalStrategy;
   if (target)
     recordTrialInputOnce(

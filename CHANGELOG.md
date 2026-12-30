@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the original drop target’s acceptance rules through landing hooks, layer changes and destination replacement.
+
 - Avoid sizing a torn tab from an unrelated floating pane.
 
 - Honor cancellation during the final store-backed write of a mixed controlled drop.
