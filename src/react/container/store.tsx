@@ -464,12 +464,11 @@ export function StoreContainer({
             const source = reorderSource(id);
             const pane = (
               // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
-              // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
               <div
                 {...source}
                 // Keep the containing block stable as the pane acquires a paint rank.
                 style={{ ...source.style, position: 'relative', zIndex: depth?.get(id) }}
-                onClick={clickRaiseHandler(store, parentId, id)}
+                {...clickRaiseHandler(store, parentId, id)}
                 data-node={id}
                 tabIndex={paneTabIndex(focusBinding, rovingId, id, ref.current, true)}
                 role="group"
@@ -540,7 +539,7 @@ export function StoreContainer({
           isReal && chrome ? (
             <MeasuredContent
               id={id}
-              lifecycle={store.truth.getNode(id)?.lifecycle}
+              lifecycle={child?.lifecycle}
               widthByContent={sizing?.w === 'content'}
               heightByContent={sizing?.h === 'content'}
               observe={sizing ? layout.observeNatural : undefined}
@@ -616,7 +615,7 @@ export function StoreContainer({
           <div
             {...source}
             style={{ ...childStyle, ...source?.style }}
-            onClick={placement ? clickRaiseHandler(store, parentId, id) : undefined}
+            {...(placement ? clickRaiseHandler(store, parentId, id) : undefined)}
             data-node={placement ? id : undefined}
             {...buryArmed(buryArmedId === id)}
             tabIndex={

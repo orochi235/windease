@@ -89,7 +89,7 @@ export function useImperativeChildren(
         >
           <MeasuredContent
             id={node.id}
-            lifecycle={store.truth.getNode(node.id)?.lifecycle}
+            lifecycle={node.lifecycle}
             markContainer={sizing !== undefined}
             widthByContent={sizing?.w === 'content'}
             heightByContent={sizing?.h === 'content'}

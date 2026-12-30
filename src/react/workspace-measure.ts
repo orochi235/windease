@@ -30,8 +30,8 @@ export type ZoomFrame = {
 type Box = Omit<Rect, 'z'>;
 export type MeasuredRoot = Rect & {
   scaleX: number;
-  widthAxis: ExtentAxis;
-  heightAxis: ExtentAxis;
+  widthAxis: ExtentAxis & { cross: number };
+  heightAxis: ExtentAxis & { cross: number };
   left: number;
   right: number;
   top: number;
@@ -258,18 +258,24 @@ export function measure(
     const across = toLayoutDelta({ dx: matrix.a, dy: matrix.b } as ScreenDelta);
     const down = toLayoutDelta({ dx: matrix.c, dy: matrix.d } as ScreenDelta);
     const upright = Math.abs(across.dy) < 1e-4 && Math.abs(down.dx) < 1e-4;
-    const axis = (w: number, h: number, preferred: keyof Size): ExtentAxis => {
-      const horizontal = Math.abs(w);
-      const vertical = Math.abs(h);
-      const dimension = horizontal === vertical ? preferred : horizontal > vertical ? 'w' : 'h';
-      return dimension === 'w'
-        ? { dimension, factor: relativeScale(horizontal || 1), fixed: vertical * (own?.h ?? 0) }
-        : { dimension, factor: relativeScale(vertical || 1), fixed: horizontal * (own?.w ?? 0) };
-    };
-    const widthAxis =
-      upright && own?.w ? axis(bounds.w / own.w, 0, 'w') : axis(across.dx, down.dx, 'w');
-    const heightAxis =
-      upright && own?.h ? axis(0, bounds.h / own.h, 'h') : axis(across.dy, down.dy, 'h');
+    const ww = Math.abs(across.dx);
+    const wh = Math.abs(down.dx);
+    const hw = Math.abs(across.dy);
+    const hh = Math.abs(down.dy);
+    // The two workspace extents must drive different local dimensions.
+    const swapped = !upright && wh * hw > ww * hh;
+    const axis = (dimension: keyof Size, factor: number, cross: number) => ({
+      dimension,
+      factor: relativeScale(factor || 1),
+      cross,
+      fixed: cross * ((dimension === 'w' ? own?.h : own?.w) ?? 0),
+    });
+    const widthAxis = swapped
+      ? axis('h', wh, ww)
+      : axis('w', upright && own?.w ? bounds.w / own.w : ww, upright ? 0 : wh);
+    const heightAxis = swapped
+      ? axis('w', hw, hh)
+      : axis('h', upright && own?.h ? bounds.h / own.h : hh, upright ? 0 : hw);
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
     let clip = budget;
@@ -362,8 +368,10 @@ export function sameRects(
       o.scaleY !== r.scaleY ||
       o.widthAxis.dimension !== r.widthAxis.dimension ||
       o.widthAxis.fixed !== r.widthAxis.fixed ||
+      o.widthAxis.cross !== r.widthAxis.cross ||
       o.heightAxis.dimension !== r.heightAxis.dimension ||
       o.heightAxis.fixed !== r.heightAxis.fixed ||
+      o.heightAxis.cross !== r.heightAxis.cross ||
       o.outset.w !== r.outset.w ||
       o.outset.h !== r.outset.h ||
       o.vertical !== r.vertical ||

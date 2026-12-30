@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
 import type { NodeId, PlacedRect } from '../../../index.js';
 import { drawnSize, stuckRect } from '../../../index.js';
+import type { clickRaiseHandler } from '../../affordance-hit.js';
 import { buryArmed } from '../../affordance-hit.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
 import { paneTabIndex, useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
@@ -53,7 +54,7 @@ export function AbsoluteWrapper({
   measureUnplaced?: 'width' | 'height' | undefined;
   name?: string | undefined;
   tabIndex?: number | undefined;
-  clickRaise?: (() => void) | undefined;
+  clickRaise?: ReturnType<typeof clickRaiseHandler>;
   armed?: boolean | undefined;
   children: ReactNode;
 }) {
@@ -133,7 +134,7 @@ export function AbsoluteWrapper({
       <div
         {...reorderSource}
         ref={bindWrapper}
-        onClick={clickRaise}
+        {...clickRaise}
         style={{ ...style, ...reorderSource.style }}
         data-node={nodeId}
         data-placement-box={selfId}

@@ -18,12 +18,43 @@ const CONSTANTS: Record<string, number> = {
   nan: Number.NaN,
 };
 
+// Quoted strings, comments and escapes are opaque to CSS value readers.
+const OPAQUE = /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]/;
+const opaqueAt = new RegExp(OPAQUE.source, 'y');
+const DIMENSIONS = new RegExp(
+  `url\\((?:${OPAQUE.source}|[^)"'\\\\])*\\)|${OPAQUE.source}|(${NUMBER.source})([a-z]+)(?![\\w-])|[a-z_-][\\w-]*`,
+  'gi',
+);
+
+/** Rewrite dimensions while leaving strings, comments, URLs and identifiers alone. */
+export function replaceDimensions(
+  value: string,
+  replace: (amount: number, unit: string, token: string) => string,
+): string {
+  return value.replace(DIMENSIONS, (token, amount, unit) =>
+    amount === undefined ? token : replace(Number(amount), unit.toLowerCase(), token),
+  );
+}
+
 /** Split at a separator outside every parenthesis. */
 function splitOutside(value: string, separates: (char: string) => boolean): string[] {
   const parts: string[] = [];
   let depth = 0;
   let part = '';
-  for (const char of value) {
+  for (let i = 0; i < value.length; i++) {
+    let char = value[i]!;
+    if (char === '/' || char === '"' || char === "'" || char === '\\') {
+      opaqueAt.lastIndex = i;
+      const opaque = opaqueAt.exec(value)?.[0];
+      if (opaque) {
+        i += opaque.length - 1;
+        if (!opaque.startsWith('/*')) {
+          part += opaque;
+          continue;
+        }
+        char = ' ';
+      }
+    }
     if (char === '(') depth++;
     else if (char === ')') depth--;
     if (depth === 0 && separates(char)) {

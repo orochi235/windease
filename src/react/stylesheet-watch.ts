@@ -104,12 +104,21 @@ function changesAttribute(records: readonly MutationRecord[]): boolean {
   });
 }
 
+export const STYLE_INTERACTION_EVENTS = [
+  'focusin',
+  'focusout',
+  'pointerover',
+  'pointerout',
+] as const;
+const STYLE_PRESS_EVENTS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+
 /** Watch style inputs in the document and in the shadow trees reached by the reader. */
 export function watchStyleInputs(
   doc: Document,
   report: (topologyChanged: boolean) => void,
   accepts: (record: MutationRecord) => boolean = () => true,
   stateEvents: readonly string[] = [],
+  deferState = false,
 ): StylesheetWatch & { settled(): void } {
   const view = doc.defaultView;
   const options = {
@@ -169,19 +178,32 @@ export function watchStyleInputs(
     );
     read(topologyChanged || mayChangeTopology === true);
   };
-  const events = [...CSS_VISIBILITY_EVENTS, ...stateEvents];
+  // Default actions and the browser's interaction state settle after dispatch.
+  let frame: number | undefined;
+  const onState = deferState
+    ? () => {
+        if (frame !== undefined) return;
+        frame = view?.requestAnimationFrame(() => {
+          frame = undefined;
+          hearPending(false);
+        });
+        if (frame === undefined) hearPending(false);
+      }
+    : onEffect;
   const watched = new Set<Document | ShadowRoot>();
   const listen = (tree: Document | ShadowRoot) => {
     watched.add(tree);
     changes?.observe(tree, options);
     tree.addEventListener('load', onLoad, true);
     tree.addEventListener('slotchange', onSlot, true);
-    for (const type of events) tree.addEventListener(type, onEffect, true);
+    for (const type of CSS_VISIBILITY_EVENTS) tree.addEventListener(type, onEffect, true);
+    for (const type of stateEvents) tree.addEventListener(type, onState, true);
   };
   const unlisten = (tree: Document | ShadowRoot) => {
     tree.removeEventListener('load', onLoad, true);
     tree.removeEventListener('slotchange', onSlot, true);
-    for (const type of events) tree.removeEventListener(type, onEffect, true);
+    for (const type of CSS_VISIBILITY_EVENTS) tree.removeEventListener(type, onEffect, true);
+    for (const type of stateEvents) tree.removeEventListener(type, onState, true);
     watched.delete(tree);
   };
   listen(doc);
@@ -209,6 +231,7 @@ export function watchStyleInputs(
     stop() {
       changes?.disconnect();
       view?.removeEventListener('resize', onEffect);
+      if (frame !== undefined) view?.cancelAnimationFrame(frame);
       for (const tree of watched) unlisten(tree);
     },
   };
@@ -254,6 +277,8 @@ export function watchComputedStyle(
           !(target as Element).hasAttribute('style'))
       );
     },
+    [...STYLE_INTERACTION_EVENTS, ...STYLE_PRESS_EVENTS],
+    true,
   );
   sync();
   return watch;

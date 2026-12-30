@@ -1,5 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   createNode,
@@ -104,6 +104,34 @@ describe('<Container> — raise under flow', () => {
     expect(pressed.style.position).toBe('relative');
     expect(pressed.style.zIndex).toBe('2');
     expect(pane(container, 'b').style.zIndex).toBe('0');
+  });
+
+  it.each(['hide', 'replace'])('ignores a click after its pane changes (%s)', (change) => {
+    const store = makeStore('click');
+    const { container } = mount(store);
+    const a = asNodeId('a');
+    const pressed = pane(container, a);
+    const button = pressed.querySelector('button')!;
+    if (change === 'hide') button.addEventListener('click', () => store.hideNode(a));
+    fireEvent.pointerDown(button, { button: 0, pointerId: 1 });
+    if (change === 'replace') {
+      act(() => {
+        store.unregisterNode(a);
+        store.registerNode(createNode({ kind: 'panel', id: a, parentId: Z }));
+        store.showNode(a);
+        store.flushNow();
+      });
+    }
+    const targets = vi.spyOn(store, 'raise');
+    fireEvent(
+      pane(container, a).querySelector('button')!,
+      new PointerEvent('click', {
+        bubbles: true,
+        detail: 1,
+        pointerId: 1,
+      }),
+    );
+    expect(targets).not.toHaveBeenCalled();
   });
 
   it('renders a store reorder after a raise in childOrder, keeping depth', () => {

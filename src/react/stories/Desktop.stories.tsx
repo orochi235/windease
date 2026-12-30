@@ -888,6 +888,7 @@ export const ScopedFitStyles: Story = () => {
       'logical-margin',
       'local-margin',
       'font-margin',
+      'scoped-edges',
       'origin',
       'no-transform',
     ]) {
@@ -926,6 +927,27 @@ export const ScopedFitStyles: Story = () => {
             viewport={{ w: 400, h: 100 }}
             fit="width"
             style={{ fontSize: 24, marginLeft: 'calc(2em + 4px)' }}
+          />
+          <style>{`
+            .scoped-edges { --gutter: 12px; }
+            .scoped-edges:hover { --gutter: 24px; }
+            .scoped-edges:focus-within { --gutter: 32px; }
+            .scoped-edges:active { --gutter: 40px; }
+          `}</style>
+          <Container
+            parentId={asNodeId('scoped-edges')}
+            className="scoped-edges"
+            viewport={{ w: 400, h: 100 }}
+            fit="width"
+            style={{
+              position: 'relative',
+              insetInlineStart: 'var(--gutter)',
+              margin: '8px /* block */ 16px',
+              marginInlineStart: '4ch',
+              fontFamily: 'monospace',
+              fontSize: 24,
+            }}
+            overlay={<button type="button">Focus scoped edges</button>}
           />
           <Container
             parentId={asNodeId('origin')}
@@ -972,7 +994,14 @@ export const OverflowCascade: Story = () => {
           * { margin: 0; }
           .cascade-flush .cascade-desktop { margin-left: 0; }
           .cascade-desktop { transition: opacity 20s linear; }
+          .cascade-desktop.animated-margin { transition: margin-left 200ms, opacity 20s linear; }
         `}</style>
+        <button
+          type="button"
+          onClick={() => store.setPlacement(asNodeId('cascade-window'), 'x', -40)}
+        >
+          Shrink leading overflow
+        </button>
         <div ref={scroller} data-testid="cascade-scroller" style={{ width: 200, overflow: 'auto' }}>
           <Container
             parentId={asNodeId('cascade-desktop')}

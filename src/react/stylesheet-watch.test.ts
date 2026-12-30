@@ -126,3 +126,26 @@ it('follows sibling selectors and the composed ancestry after a slot changes', a
     stop();
   }
 });
+
+it('reports interaction state without a DOM mutation', async () => {
+  const el = document.body.appendChild(document.createElement('button'));
+  const report = vi.fn();
+  const { stop } = watchComputedStyle(el, report);
+  try {
+    for (const type of [
+      'pointerover',
+      'pointerout',
+      'focusin',
+      'focusout',
+      'pointerdown',
+      'pointerup',
+      'pointercancel',
+    ]) {
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    expect(report).toHaveBeenCalledTimes(7);
+  } finally {
+    stop();
+  }
+});
