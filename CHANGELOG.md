@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Record history changes to member errors and custom Error properties.
+
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.
 
 - Apply an inner desktop’s raise setting to minimized windows it draws.

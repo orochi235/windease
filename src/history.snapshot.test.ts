@@ -75,3 +75,18 @@ it('keeps redo after serializing shared and cyclic metadata again', () => {
   history.endTransaction(serialize(store));
   expect(history.canRedo()).toBe(true);
 });
+
+it.each([
+  ['member error', (value: number) => new AggregateError([new Error(String(value))], 'batch')],
+  ['custom field', (status: number) => Object.assign(new Error('request'), { status })],
+] as const)('compares an Error’s %s in transactions', (_field, make) => {
+  const before = make(404);
+  const unchanged = make(404);
+  const after = make(503);
+  unchanged.stack = before.stack;
+  after.stack = before.stack;
+  if (before instanceof AggregateError && unchanged instanceof AggregateError)
+    unchanged.errors[0].stack = before.errors[0].stack;
+  expect(transactionHistory(before, unchanged).canUndo()).toBe(false);
+  expect(transactionHistory(before, after).undo()).toBe(before);
+});
