@@ -175,7 +175,7 @@ export function cycleOrder(
         .map(({ id }) => id)
     : navigableLeaves(store, geometry, check, undefined, (parent, children) => {
         const byCreation = (a: NodeId, b: NodeId) => (created.get(a) ?? 0) - (created.get(b) ?? 0);
-        const boxes = new Map<NodeId, Rect>();
+        const boxes = new Map<NodeId, Pick<Rect, 'x' | 'y'>>();
         for (const id of children) {
           if (geometry.isCurrent?.(id, view) === false) break;
           const rect = geometry.rectOf(id);
