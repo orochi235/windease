@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep logical insets, commented shorthands, and box-relative font lengths intact in fitted layouts, and ignore cleared edge declarations.
+
 - Update stylesheet-driven layout values when hover, focus or active state changes.
 
 - Preserve class transforms when panning or zooming a Container or Zone.

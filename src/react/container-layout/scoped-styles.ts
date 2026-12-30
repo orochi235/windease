@@ -7,23 +7,40 @@ import {
   useState,
 } from 'react';
 import { isIdentityView, type View } from '../../view.js';
-import { listItems } from '../css-length.js';
+import { listItems, replaceDimensions } from '../css-length.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import { hasLogicalEdges } from './logical.js';
-import { type ComposedStyle, FRAME_ITEM_STYLES, transformValue } from './styles.js';
+import { type ComposedStyle, movesToFrame, transformValue } from './styles.js';
 
 const SUBSTITUTION = /\b(?:var|env)\(/i;
 const COMPOSED_STYLES = new Set(['transform', 'transformOrigin', 'rotate', 'scale']);
 
-// Skip string, URL and identifier tokens when finding em dimensions in moved CSS.
-const FONT_TOKENS =
-  /url\((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[^)"'\\])*\)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|([-+]?(?:\d*\.\d+|\d+)(?:e[-+]?\d+)?)em(?![\w-])|[a-z_-][\w-]*/gi;
+const FONT_UNITS = ['em', 'ex', 'ch', 'cap', 'ic', 'lh'] as const;
+const FONT_LENGTH = /(?:em|ex|ch|cap|ic|lh)\b/i;
+const fontProperties = new WeakMap<Document, ReadonlyMap<string, string>>();
 
-function resolveFontUnits(value: string, pixels: number): string {
-  return value.replace(FONT_TOKENS, (token, em) =>
-    em === undefined ? token : `${Number(em) * pixels}px`,
-  );
+function fontLengths(doc: Document): ReadonlyMap<string, string> {
+  const known = fontProperties.get(doc);
+  if (known) return known;
+  const css = doc.defaultView?.CSS;
+  const properties = new Map<string, string>();
+  if (css?.registerProperty) {
+    for (const unit of FONT_UNITS) {
+      if (!css.supports('width', `1${unit}`)) continue;
+      const name = `--windease-font-${unit}`;
+      try {
+        css.registerProperty({ name, syntax: '<length>', initialValue: '0px', inherits: false });
+      } catch (error) {
+        // More than one copy of the library can register the same lengths.
+        if (!(error instanceof DOMException) || error.name !== 'InvalidModificationError')
+          throw error;
+      }
+      properties.set(unit, name);
+    }
+  }
+  fontProperties.set(doc, properties);
+  return properties;
 }
 
 /** Sample a class transform without the generated inline view in its cascade. */
@@ -68,17 +85,22 @@ export function useScopedStyles(
     const logical = hasLogicalEdges(style);
     if (!fitted && !composed && !logical) return null;
     const carriers = Object.entries(style ?? {}).flatMap(([key, value]) => {
-      if (typeof value !== 'string') return [];
-      const moved = fitted && (FRAME_ITEM_STYLES.has(key) || key.startsWith('transition'));
+      if (typeof value !== 'string' || value === '') return [];
+      const moved = fitted && movesToFrame(key, value);
       const substitute =
         SUBSTITUTION.test(value) &&
         (moved || (logical && key.startsWith('margin')) || (composed && COMPOSED_STYLES.has(key)));
-      if (!substitute && !(moved && /em\b/i.test(value))) return [];
+      if (!substitute && !(moved && FONT_LENGTH.test(value))) return [];
       return [{ key, value, moved, carrier: substitute ? `--windease-scope-${key}` : undefined }];
     });
     if (carriers.length === 0 && !composed) return null;
     return function attach(element: Element) {
       const el = element as HTMLElement;
+      const fontLengthsUsed = carriers.some(({ moved }) => moved)
+        ? fontLengths(el.ownerDocument)
+        : undefined;
+      for (const [unit, property] of fontLengthsUsed ?? [])
+        el.style.setProperty(property, `1${unit}`);
       for (const { carrier, value } of carriers) if (carrier) el.style.setProperty(carrier, value);
       const read = () => {
         const css = el.ownerDocument.defaultView?.getComputedStyle(el);
@@ -86,7 +108,17 @@ export function useScopedStyles(
         const pixels = font?.endsWith('px') ? Number.parseFloat(font) : undefined;
         const values = carriers.map(({ carrier, value, moved }) => {
           const scoped = carrier ? (css?.getPropertyValue(carrier).trim() ?? '') : value;
-          return moved && pixels !== undefined ? resolveFontUnits(scoped, pixels) : scoped;
+          if (!moved) return scoped;
+          return replaceDimensions(scoped, (amount, unit, token) => {
+            const property = fontLengthsUsed?.get(unit);
+            const length = property && css?.getPropertyValue(property).trim();
+            const factor = length?.endsWith('px')
+              ? Number.parseFloat(length)
+              : unit === 'em'
+                ? pixels
+                : undefined;
+            return factor === undefined ? token : `${amount * factor}px`;
+          });
         });
         const individual = !!(transformValue(css?.rotate) || transformValue(css?.scale));
         const origin = composed ? css?.transformOrigin : undefined;
@@ -114,8 +146,12 @@ export function useScopedStyles(
       const resize = composed && Resize ? new Resize(read) : undefined;
       resize?.observe(el, { box: 'border-box' });
       const watch = watchComputedStyle(el, read, { ownStyle: false });
+      const fonts = fontLengthsUsed?.size ? el.ownerDocument.fonts : undefined;
+      fonts?.addEventListener('loadingdone', read);
       read();
       return () => {
+        fonts?.removeEventListener('loadingdone', read);
+        for (const property of fontLengthsUsed?.values() ?? []) el.style.removeProperty(property);
         readStyle.current = undefined;
         resize?.disconnect();
         watch.stop();

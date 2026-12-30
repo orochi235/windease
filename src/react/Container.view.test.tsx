@@ -1014,6 +1014,30 @@ describe('authored style on a fitted container', () => {
     },
   );
 
+  it.each([
+    ['ltr', 'horizontal-tb', 'marginLeft', 'left'],
+    ['rtl', 'horizontal-tb', 'marginRight', 'right'],
+    ['ltr', 'vertical-rl', 'marginTop', 'top'],
+  ] as const)('resolves moved edges in %s %s', (direction, writingMode, marginSide, insetSide) => {
+    const { frame } = mountFitted({
+      direction,
+      writingMode,
+      position: 'absolute',
+      '--dock-inset': '12px',
+      insetInlineStart: 'var(--dock-inset)',
+      margin: '8px /* vertical */ 16px',
+      marginInlineStart: 4,
+    } as CSSProperties);
+    expect(frame.style[insetSide]).toBe('12px');
+    expect(frame.style[marginSide]).toBe('4px');
+    expect(frame.style.marginBottom).toBe('8px');
+  });
+
+  it('keeps a physical margin when the logical declaration is empty', () => {
+    const { frame } = mountFitted({ marginLeft: 16, marginInlineStart: '' });
+    expect(frame.style.marginLeft).toBe('16px');
+  });
+
   it('keeps the frame positioned where the container is static, without its insets', () => {
     const { frame } = mountFitted({ position: 'static', left: 12 });
     expect([frame.style.position, frame.style.left]).toEqual(['relative', '']);

@@ -53,10 +53,16 @@ export function physicalEdges(style: CSSProperties, axes: WritingAxes | null): C
   }
   const out: Record<string, Edge> = {};
   for (const [key, value] of entries) {
-    const parts: Edge[] = typeof value === 'string' ? components(value) : [value];
-    const [first, second = first, third = first, fourth = second] = parts;
+    if (value === '' || value === undefined) continue;
     const logical = LOGICAL.exec(key);
     const physical = owner.get(key);
+    if (!logical && (!physical || physical.side)) {
+      out[key] = value;
+      continue;
+    }
+    const parts: Edge[] = typeof value === 'string' ? components(value) : [value];
+    const [first, second = first, third = first, fourth = second] = parts;
+    if (first === undefined) continue;
     if (logical) {
       const [, family, axis, edge] = logical as unknown as [
         string,
@@ -68,13 +74,11 @@ export function physicalEdges(style: CSSProperties, axes: WritingAxes | null): C
       const far = SIDES[(SIDES.indexOf(near) + 2) % 4]!;
       if (edge !== 'End') out[longhand(family, near)] = first;
       if (edge !== 'Start') out[longhand(family, far)] = edge ? first : second;
-    } else if (physical?.side) {
-      out[key] = value;
     } else if (physical) {
       for (const [i, side] of SIDES.entries()) {
         out[longhand(physical.family, side)] = [first, second, third, fourth][i];
       }
-    } else out[key] = value;
+    }
   }
   return out;
 }
