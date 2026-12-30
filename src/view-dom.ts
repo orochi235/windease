@@ -427,9 +427,16 @@ function viewBoxScale(svg: SVGSVGElement, { w, h } = contentBoxSize(svg)): AxisS
   return { x: scale, y: scale };
 }
 
-/** The untransformed CSS viewport, in the user units of an outer SVG. */
-export function svgLayoutExtent(svg: SVGSVGElement): { w: number; h: number } {
-  const box = contentBoxSize(svg);
+/** The extent in the same user units as the SVG element’s content point. */
+export function svgLayoutExtent(el: Element): { w: number; h: number } | null {
+  if (el.localName !== 'svg') {
+    const bounds = svgBounds(el);
+    return bounds ? { w: bounds.width, h: bounds.height } : null;
+  }
+  const svg = el as SVGSVGElement;
+  const box = svg.ownerSVGElement
+    ? ownBox(svg, svg.getBoundingClientRect()).size()
+    : contentBoxSize(svg);
   const scale = viewBoxScale(svg, box);
   return { w: box.w / scale.x, h: box.h / scale.y };
 }

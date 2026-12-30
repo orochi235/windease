@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use local viewport dimensions for tears into transformed SVG viewports and graphics.
+
 - Allow a split wrapper to preserve a resize-locked float’s sizing.
 
 - Refuse store-backed keyboard moves that would leave focus in a withheld tab.

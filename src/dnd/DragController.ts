@@ -682,10 +682,7 @@ export class DragController {
       },
       layoutExtent: () => {
         const el = registration.element();
-        if (el?.localName === 'svg') {
-          const svg = el as SVGSVGElement;
-          return svg.ownerSVGElement ? null : svgLayoutExtent(svg);
-        }
+        if (el?.namespaceURI === 'http://www.w3.org/2000/svg') return svgLayoutExtent(el);
         return el && (el.clientWidth || el.clientHeight) ? contentBoxSize(el) : null;
       },
       contentPoint: (point) => {
