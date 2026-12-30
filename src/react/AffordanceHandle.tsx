@@ -27,7 +27,6 @@ import {
   captureSeam,
   commitBury,
   destroyBlockedBy,
-  isBuryEndpoint,
   type LayoutEvent,
   type NodeId,
   type Rect,
@@ -37,7 +36,7 @@ import {
 } from '../index.js';
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
-import { coordinatedSeamWriter, restorableSeam } from '../layout/seam-bury.js';
+import { coordinatedSeamWriter, isBuryEndpoint, restorableSeam } from '../layout/seam-bury.js';
 import type { LifecycleCap } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
 import { type ClientPoint, type ScreenPoint, screenDelta, screenPoint } from '../space.js';
