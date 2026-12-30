@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Check drop child limits without measuring descendants.
+
 - Refresh stationary drop previews when a controlled owner changes pane hints or other layout inputs.
 
 - Refuse an arrival during hover if its landing hook removes or replaces the dragged pane.

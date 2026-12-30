@@ -62,6 +62,36 @@ function countsChild(store: Store, parent: Node, draggingId: NodeId) {
   return (child: Node) => child.id === draggingId || includeChild?.(child) !== false;
 }
 
+function countRow(
+  store: Store,
+  view: TruthView,
+  parent: Node,
+  draggingId: NodeId,
+  visible: (child: Node) => boolean,
+): number {
+  const counted = countsChild(store, parent, draggingId);
+  let count = 0;
+  for (const child of view.getChildren(parent.id))
+    if (counted(child) && visible(child)) count++;
+  return count;
+}
+
+function promotedChild(store: Store, parentId: NodeId, { promoted }: Pick<DropSite, 'promoted'>) {
+  if (promoted?.parent === parentId && promoted.admission) {
+    const child = store.truth.getNode(promoted.id);
+    if (child?.membership) return { child, admission: promoted.admission };
+  }
+}
+
+function countItems(store: Store, parentId: NodeId, draggingId: NodeId, site: DropSite): number {
+  const parent = store.truth.getNode(parentId);
+  return parent
+    ? countRow(store, store.truth, parent, draggingId, (child) =>
+        store.truth.stateOf(child.lifecycle) === 'visible',
+      )
+    : Number(promotedChild(store, parentId, site) !== undefined);
+}
+
 /** Count the same row before the drop, only when its final size exceeds the cap. */
 function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
   const { journal, nodes } = coreOf(store);
@@ -75,11 +105,9 @@ function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
     }
     const parent = view.getNode(id);
     if (!parent?.container) return 0;
-    const counted = countsChild(store, parent, draggingId);
-    let count = 0;
-    for (const child of view.getChildren(id))
-      if (journal.stateBefore(child.lifecycle, start) === 'visible' && counted(child)) count++;
-    return count;
+    return countRow(store, view, parent, draggingId, (child) =>
+      journal.stateBefore(child.lifecycle, start) === 'visible',
+    );
   };
 }
 
@@ -188,7 +216,7 @@ export function admitsOutcome(
               sourceKind: site.sourceKind,
               accepts: options.accepts,
               countBefore: () => measured.before(hoveredId),
-              prospectiveCount: () => prospective().length,
+              prospectiveCount: () => countItems(store, hoveredId, draggingId, site),
               tear,
             })
           )
@@ -387,11 +415,9 @@ function itemsIn(
     );
   };
   if (!parent) {
-    const { promoted } = site;
-    if (promoted?.parent !== parentId || !promoted.admission) return [];
-    const child = store.truth.getNode(promoted.id);
-    if (!child?.membership) return [];
-    const { host, placement, hints } = promoted.admission;
+    const promoted = promotedChild(store, parentId, site);
+    if (!promoted) return [];
+    const { child, admission: { host, placement, hints } } = promoted;
     const { hints: _promotedHints, ...survivor } = child;
     return [
       layoutItem(
@@ -460,7 +486,7 @@ function admitsTarget(
       sourceKind: site.sourceKind,
       accepts: options.accepts,
       countBefore: () => world.before?.(targetId) ?? 0,
-      prospectiveCount: () => prospective().length,
+      prospectiveCount: () => countItems(store, targetId, draggingId, site),
       tear,
     })
   ) {
