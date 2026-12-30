@@ -879,6 +879,7 @@ export function AffordanceHandle({
       // its panes, which has then already ended the press.
       reportResize();
       if (pointer.current !== press) return;
+      releasePendingResize();
       raiseOnPress(store, affordance, parentId);
       if (pointer.current !== press) return;
       gesture.cancel('pressed again');
@@ -903,6 +904,7 @@ export function AffordanceHandle({
       gesture,
       release,
       reportResize,
+      releasePendingResize,
       isLive,
     ],
   );
