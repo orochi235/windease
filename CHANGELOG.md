@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor caret moves made by show listeners during a keyboard reveal.
+
 - Use the original peer hints and placements when announcing reordered panes and return moves.
 
 - Keep announcement geometry current across transient hides and refresh it when an enclosing branch becomes visible.

@@ -164,6 +164,9 @@ export function revealAndFocus(
     return;
   }
   if (releaseHold) releases.push(releaseHold);
+  trees = new Set<Tree>([doc, ...openShadowAncestry(button)]);
+  if (scope) for (const tree of openShadowAncestry(scope)) trees.add(tree);
+  for (const tree of trees) listen(tree);
   try {
     show();
   } catch (error) {

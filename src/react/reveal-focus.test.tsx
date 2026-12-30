@@ -94,6 +94,23 @@ afterEach(() => {
 });
 
 describe('keyboard reveal focus handoff', () => {
+  it('ends when show briefly gives the caret to the host', async () => {
+    const { store, handle, scope, outside } = mount();
+    store.hideNode(PANE);
+    const toolbar = outside.appendChild(document.createElement('button'));
+    handle.focus();
+    revealAndFocus(store, PANE, handle as HTMLButtonElement, () => {
+      store.showNode(PANE);
+      toolbar.focus();
+      toolbar.blur();
+    });
+    mountPane(scope);
+    await act(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(store.truth.focusedId).toBeNull();
+  });
+
   it('moves the DOM caret to the pane when no focus binding does', async () => {
     const { store, scope } = mount();
     const pane = mountPane(scope);
