@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep insertion seams on authored CSS grid areas with named lines, sizing functions and implicit tracks.
+
 - Use actual CSS flex items to find wrapped drop lines and pane seams.
 
 - Respect browser paint order where placed panes overlap at their base positions.

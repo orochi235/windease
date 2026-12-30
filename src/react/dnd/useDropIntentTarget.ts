@@ -50,6 +50,15 @@ import {
 import { registerContainerControls } from '../container-controls.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
+import {
+  type GridEdge,
+  type GridLines,
+  gridEdge,
+  gridEdgeLine,
+  gridLines,
+  gridSpanLength,
+  gridTrackList,
+} from './gridDropLines.js';
 import type { SplitPreviewMode } from './useDropPreview.js';
 import { useCommittedOptions, useDropRegistration } from './useDropTarget.js';
 import { useStoreDragController } from './useStoreDragController.js';
@@ -296,7 +305,7 @@ function flowAxis(
   }
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
-  const tracks = trackSizes(template).filter((track) => !isCollapsedTrack(track));
+  const tracks = gridTrackList(template).tracks.filter((track) => !isCollapsedTrack(track));
   const preferred = columns ? block : block === 'x' ? 'y' : 'x';
   if (tracks.length > 1) return preferred;
   if (tracks.length === 1) return preferred === 'x' ? 'y' : 'x';
@@ -311,17 +320,6 @@ function isGrid(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaratio
 
 function isCollapsedTrack(track: string): boolean {
   return /^0(?:\.0+)?(?:px)?$/.test(track);
-}
-
-function trackSizes(template: string): string[] {
-  return (template ?? '')
-    .replace(/\[[^\]]*\]/g, '')
-    .replace(/repeat\(\s*(\d+)\s*,\s*([^()]+)\)/g, (_, count: string, tracks: string) =>
-      Array.from({ length: Math.min(Number(count), 1000) }, () => tracks).join(' '),
-    )
-    .trim()
-    .split(/\s+/)
-    .filter((track) => track && track !== 'none');
 }
 
 function isFlex(
@@ -758,44 +756,33 @@ function tracksCrossed(tracks: DropTrack[], rect: ScreenRect, axis: 'x' | 'y'): 
   return tracks.filter((track) => start < track.end - 0.01 && end > track.start + 0.01);
 }
 
-/** An explicit line index, or an area length when only a span is given. */
-function gridLine(value: string): number | undefined {
-  return /^-?[1-9]\d*$/.test(value) ? Number(value) : undefined;
-}
+type GridArea = { from?: number; length: number; fraction: number; stretch?: true };
+type GridPlacement = {
+  start: GridEdge;
+  end: GridEdge;
+  fraction: number;
+  stretch?: true;
+};
 
-function gridSpan(value: string): number | undefined {
-  const match = /^span ([1-9]\d*)$/.exec(value);
-  return match ? Number(match[1]) : value === 'span' ? 1 : undefined;
-}
-
-type GridArea = { from?: number; length: number; fraction: number };
-
-/** Resolve the authored area before consulting the painted rectangle. */
-function gridArea(
+function gridPlacement(
   style: CSSStyleDeclaration | undefined,
   rows: boolean,
-  explicit: number,
   containerAlign: string,
   physicalX: boolean,
   reverse: boolean,
-): GridArea | undefined {
+): GridPlacement | undefined {
   if (!style) return undefined;
-  const start = (rows ? style.gridRowStart : style.gridColumnStart)?.trim() ?? '';
-  const end = (rows ? style.gridRowEnd : style.gridColumnEnd)?.trim() ?? '';
-  const lineIndex = (value: string) => {
-    const line = gridLine(value);
-    return line === undefined ? undefined : line < 0 ? explicit + 1 + line : line - 1;
-  };
-  const a = lineIndex(start);
-  const b = lineIndex(end);
-  const spanA = gridSpan(start);
-  const spanB = gridSpan(end);
-  const unresolved = (value: string) =>
-    value !== '' &&
-    value !== 'auto' &&
-    gridLine(value) === undefined &&
-    gridSpan(value) === undefined;
-  if (unresolved(start) || unresolved(end)) return undefined;
+  const start = gridEdge((rows ? style.gridRowStart : style.gridColumnStart) ?? '');
+  const end = gridEdge((rows ? style.gridRowEnd : style.gridColumnEnd) ?? '');
+  if (
+    !start.span &&
+    !start.name &&
+    start.ordinal === undefined &&
+    !end.span &&
+    !end.name &&
+    end.ordinal === undefined
+  )
+    return undefined;
   const self = rows ? style.alignSelf : style.justifySelf;
   const alignment = self && self !== 'auto' ? self : containerAlign || '';
   const position = alignment.trim().replace(/^(?:safe|unsafe)\s+/, '');
@@ -803,12 +790,36 @@ function gridArea(
     physicalX && (position === 'left' || position === 'right')
       ? Number((position === 'left') === reverse)
       : (lineFraction(alignment, false) ?? 0);
+  return {
+    start,
+    end,
+    fraction,
+    ...(!position || position === 'normal' || position === 'stretch' ? { stretch: true } : {}),
+  };
+}
+
+/** Resolve the authored area before consulting the painted rectangle. */
+function gridArea(
+  placement: GridPlacement | undefined,
+  lines: GridLines,
+  explicit: number,
+  offset: number,
+): GridArea | undefined {
+  if (!placement) return undefined;
+  const { start, end, fraction, stretch } = placement;
+  const a = gridEdgeLine(start, true, lines, explicit, offset);
+  const b = gridEdgeLine(end, false, lines, explicit, offset);
+  const alignment = stretch ? { fraction, stretch } : { fraction };
   if (a !== undefined && b !== undefined)
-    return { from: Math.min(a, b), length: Math.max(1, Math.abs(a - b)), fraction };
-  const length = (a !== undefined ? spanB : (spanA ?? spanB)) ?? 1;
-  if (a !== undefined) return { from: a, length, fraction };
-  if (b !== undefined) return { from: b - length, length, fraction };
-  return spanA || spanB ? { length, fraction } : undefined;
+    return { from: Math.min(a, b), length: Math.max(1, Math.abs(a - b)), ...alignment };
+  if (a !== undefined)
+    return { from: a, length: gridSpanLength(end, a, 1, lines, explicit, offset), ...alignment };
+  if (b !== undefined) {
+    const length = gridSpanLength(start, b, -1, lines, explicit, offset);
+    return { from: b - length, length, ...alignment };
+  }
+  const span = start.span ? start : end;
+  return span.span ? { length: span.name ? 1 : (span.ordinal ?? 1), ...alignment } : undefined;
 }
 
 function gridAreaFit(
@@ -828,43 +839,68 @@ function gridAreaFit(
 function gridAreasOnTracks(
   tracks: DropTrack[],
   entries: DropTrackEntry[],
-  areas: readonly (GridArea | undefined)[],
+  placements: readonly (GridPlacement | undefined)[],
   axis: 'x' | 'y',
   backwards: boolean,
-  explicit: number,
+  lines: GridLines,
 ): { occupied: DropTrack[][]; misfit: number } {
-  const areaError = (first: number, length: number, rect: ScreenRect, fraction: number) => {
+  const areaError = (first: number, area: GridArea, rect: ScreenRect, fitCount = false) => {
     const a = tracks[first];
-    const b = tracks[first + length - 1];
+    const b = tracks[first + area.length - 1];
     if (!a || !b) return Infinity;
-    return gridAreaFit(a, b, rect, axis, backwards ? 1 - fraction : fraction);
+    const fraction = backwards ? 1 - area.fraction : area.fraction;
+    const error = gridAreaFit(a, b, rect, axis, fraction);
+    if (!fitCount || !area.stretch) return error;
+    // A stretched item supplies evidence for the opposite edge as well as the start.
+    const crossSize = rect[axis === 'x' ? 'w' : 'h'];
+    return error + Math.abs(Math.max(a.end, b.end) - Math.min(a.start, b.start) - crossSize);
   };
-  // The used template can begin with implicit tracks. Align the declared lines
-  // with their measured items as one grid, rather than shifting each area alone.
+  const anchored = placements.some(
+    (placement) =>
+      placement &&
+      ((!placement.start.span && (placement.start.ordinal !== undefined || placement.start.name)) ||
+        (!placement.end.span && (placement.end.ordinal !== undefined || placement.end.name))),
+  );
+  const countSensitive =
+    lines.explicit === undefined &&
+    placements.some(
+      (placement) =>
+        placement &&
+        [placement.start, placement.end].some(({ name, ordinal }) => name || (ordinal ?? 0) < 0),
+    );
+  // The used template can begin or end with implicit tracks. Fit one explicit
+  // grid to all the positioned items before inferring any auto-placed span.
   let implicitBefore = 0;
+  let explicit = lines.explicit ?? tracks.length;
   let best = Infinity;
-  const implicit = tracks.length - explicit;
-  for (let offset = 0; implicit > 0 && offset <= implicit; offset++) {
-    let error = 0;
-    for (const [i, area] of areas.entries()) {
-      if (area?.from === undefined) continue;
-      error += areaError(area.from + offset, area.length, entries[i]!.child.rect, area.fraction);
-    }
-    if (error < best) {
-      implicitBefore = offset;
-      best = error;
+  const smallest = Math.min(tracks.length, lines.explicit ?? lines.minimum);
+  if (anchored) {
+    const largest = lines.explicit ?? (countSensitive ? tracks.length : smallest);
+    fit: for (let count = largest; count >= smallest; count--) {
+      for (let offset = 0; offset <= tracks.length - count; offset++) {
+        let error = 0;
+        for (const [i, placement] of placements.entries()) {
+          const area = gridArea(placement, lines, count, offset);
+          if (area?.from === undefined) continue;
+          error += areaError(area.from + offset, area, entries[i]!.child.rect, countSensitive);
+        }
+        if (error >= best) continue;
+        implicitBefore = offset;
+        explicit = count;
+        best = error;
+        if (best === 0) break fit;
+      }
     }
   }
   let misfit = 0;
   const occupied = entries.map(({ child: { rect } }, i) => {
-    const area = areas[i];
+    const area = gridArea(placements[i], lines, explicit, implicitBefore);
     if (area) {
       let from = area.from === undefined ? -1 : area.from + implicitBefore;
-      let error =
-        area.from === undefined ? Infinity : areaError(from, area.length, rect, area.fraction);
+      let error = area.from === undefined ? Infinity : areaError(from, area, rect);
       if (area.from === undefined) {
         for (let at = 0; at + area.length <= tracks.length; at++) {
-          const next = areaError(at, area.length, rect, area.fraction);
+          const next = areaError(at, area, rect);
           if (next >= error) continue;
           error = next;
           from = at;
@@ -895,7 +931,8 @@ function cssGridTracks(
   const blockAxis = isVerticalWriting(css) ? 'x' : 'y';
   const local = turned ? otherAxis(axis) : axis;
   const rows = local === blockAxis;
-  const sizes = trackSizes(rows ? css.gridTemplateRows : css.gridTemplateColumns);
+  const used = gridTrackList(rows ? css.gridTemplateRows : css.gridTemplateColumns);
+  const sizes = used.tracks;
   const open = sizes.filter((track) => !isCollapsedTrack(track));
   if (!open.length || open.some((track) => !/^(?:\d+(?:\.\d+)?|\.\d+)px$/.test(track))) {
     return undefined;
@@ -913,14 +950,10 @@ function cssGridTracks(
   const authoredTemplate =
     el.computedStyleMap?.().get(property)?.toString() ||
     (el as HTMLElement).style?.getPropertyValue(property);
-  const declared =
-    authoredTemplate && !authoredTemplate.includes('repeat(auto-')
-      ? trackSizes(authoredTemplate).length
-      : 0;
-  const explicit = declared > 0 && declared <= sizes.length ? declared : sizes.length;
+  const lines = gridLines(used, authoredTemplate || undefined, css.gridTemplateAreas, rows);
   const itemAlignment = rows ? css.alignItems : css.justifyItems;
-  const areas = entries.map(({ child }) =>
-    gridArea(child.gridStyle, rows, explicit, itemAlignment, local === 'x', reverse),
+  const placements = entries.map(({ child }) =>
+    gridPlacement(child.gridStyle, rows, itemAlignment, local === 'x', reverse),
   );
   const project = (collapse: boolean): DropTrack[] => {
     const pixels = (collapse ? open : sizes).map(Number.parseFloat);
@@ -958,7 +991,7 @@ function cssGridTracks(
   };
   const hasZero = open.length < sizes.length;
   let measured = project(hasZero);
-  let chosen = gridAreasOnTracks(measured, entries, areas, axis, direction < 0, explicit);
+  let chosen = gridAreasOnTracks(measured, entries, placements, axis, direction < 0, lines);
   let collapsed = hasZero;
   if (hasZero) {
     // Both auto-fit collapse and an authored zero compute to `0px`. Compare
@@ -968,10 +1001,10 @@ function cssGridTracks(
       const withGutters = gridAreasOnTracks(
         authored,
         entries,
-        areas,
+        placements,
         axis,
         direction < 0,
-        explicit,
+        lines,
       );
       if (withGutters.misfit < chosen.misfit - 0.01) {
         chosen = withGutters;

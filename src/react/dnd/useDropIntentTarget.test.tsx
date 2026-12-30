@@ -3136,3 +3136,91 @@ it.each([
   await sample(controller, x, y);
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: fragments ? 2 : 3 });
 });
+
+it.each(
+  [
+    { name: 'a functional repeat', template: 'repeat(2, minmax(80px, 1fr))', negative: true },
+    { name: 'a stylesheet template', template: '100px 100px', negative: true, stylesheet: true },
+    {
+      name: 'a named area',
+      template: '100px 100px',
+      areas: '"pane ." "pane ."',
+      start: 'pane',
+      end: 'pane',
+    },
+    {
+      name: 'a named span',
+      template: '[start] 100px [start] 100px [edge]',
+      start: 'start 1',
+      end: 'span edge',
+    },
+    {
+      name: 'an automatic repeat with implicit rows',
+      template: 'repeat(auto-fit, 100px)',
+      negative: true,
+    },
+  ].flatMap((scene) => [false, true].map((typed) => ({ ...scene, typed }))),
+)(
+  'projects the grid lines of $name (Typed OM $typed)',
+  async ({ template, negative, stylesheet, areas, start, end, typed }) => {
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={storeWithNodes()}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+            flow="inferred"
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      display: 'grid',
+      gridTemplateColumns: '100px 100px',
+      gridTemplateRows: stylesheet || typed ? '' : template,
+    });
+    if (typed)
+      Object.defineProperty(target, 'computedStyleMap', {
+        value: () => ({ get: () => template }),
+      });
+    const pane = getByTestId('header');
+    const body = getByTestId('body');
+    const cross = negative ? 300 : 200;
+    bounds(target, 0, 200, cross);
+    bounds(getByTestId('inner'), 0, 200, cross);
+    bounds(pane, 0, 100, negative ? 200 : 30);
+    body.getBoundingClientRect = () => new DOMRect(100, negative ? 200 : 100, 100, 100);
+    const read = window.getComputedStyle.bind(window);
+    const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = read(element, pseudo);
+      if (element === target)
+        Object.defineProperties(style, {
+          gridTemplateRows: { value: negative ? '100px 100px 100px' : template },
+          gridTemplateAreas: { value: areas ?? 'none' },
+        });
+      if (element === pane)
+        Object.defineProperties(style, {
+          gridRowStart: { value: negative ? '1' : start },
+          gridRowEnd: { value: negative ? '-1' : end },
+          alignSelf: { value: negative ? 'stretch' : 'start' },
+        });
+      return style;
+    });
+    try {
+      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+      await sample(controller, 25, negative ? 250 : 150);
+      expect(controller.state()?.hover?.intent).toEqual({
+        kind: 'insert',
+        index: negative ? 1 : 0,
+      });
+    } finally {
+      computed.mockRestore();
+    }
+  },
+);
