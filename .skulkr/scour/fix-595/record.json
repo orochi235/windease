@@ -1,0 +1,368 @@
+{
+ "run": 595,
+ "areas": [
+  {
+   "area": "react.dnd_2",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4397ff5b5321586d7ffc3e43d4f154f44ff7c9a1",
+     "defects": [
+      {
+       "id": "D235",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D236",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D242",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D240",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D246",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D241",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D248",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D239",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D247",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D243",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D244",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D238",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D249",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D245",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D235",
+       "verdict": "fixed",
+       "line": "[D235] Wrapped inline pane hits (scour) fixed ccc015a88",
+       "sha": "ccc015a88"
+      },
+      {
+       "id": "D236",
+       "verdict": "not a defect",
+       "line": "[D236] Mixed CSS grid gaps (scour) not a defect (no longer applies). The explicit track probe was removed, and the reported point resolves to the nearer painted row.",
+       "sha": null
+      },
+      {
+       "id": "D242",
+       "verdict": "fixed",
+       "line": "[D242] Absolute panes invent grid rows (scour) fixed ac4191d29",
+       "sha": "ac4191d29"
+      },
+      {
+       "id": "D240",
+       "verdict": "fixed",
+       "line": "[D240] Boxless inline pane uses the block axis (scour) fixed ac4191d29",
+       "sha": "ac4191d29"
+      },
+      {
+       "id": "D246",
+       "verdict": "fixed",
+       "line": "[D246] Boxless panes anchor skipped grid rows (scour) fixed ac4191d29. The seam search now uses one entry per contributed box. Is that added cost acceptable for fragmented panes?",
+       "sha": "ac4191d29"
+      },
+      {
+       "id": "D241",
+       "verdict": "not a defect",
+       "line": "[D241] Disabled targets retain pane styles (scour) not a defect (no longer applies). Retained geometry contains rectangles without live computed styles.",
+       "sha": null
+      },
+      {
+       "id": "D248",
+       "verdict": "fixed",
+       "line": "[D248] Explicit enablement changes keyboard priority (scour) fixed 5a1f0c7d8",
+       "sha": "5a1f0c7d8"
+      },
+      {
+       "id": "D239",
+       "verdict": "fixed",
+       "line": "[D239] Custom target policy disappears on keyboard moves (scour) fixed 5a1f0c7d8",
+       "sha": "5a1f0c7d8"
+      },
+      {
+       "id": "D247",
+       "verdict": "fixed",
+       "line": "[D247] Shadow grip styles change structural selectors (scour) fixed 6428a7090. Legacy browsers without constructable stylesheets still receive a style sibling.",
+       "sha": "6428a7090"
+      },
+      {
+       "id": "D243",
+       "verdict": "fixed",
+       "line": "[D243] Hover leaves a grip forced to inline-block (scour) fixed e5fca89db. I kept the touch-action box approach because native WebKit touch-drag verification was unavailable.",
+       "sha": "e5fca89db"
+      },
+      {
+       "id": "D244",
+       "verdict": "fixed",
+       "line": "[D244] Removing an outer grip clears a shared touch claim (scour) fixed e5fca89db",
+       "sha": "e5fca89db"
+      },
+      {
+       "id": "D238",
+       "verdict": "fixed",
+       "line": "[D238] Custom-element upgrade leaves a generated grip box (scour) fixed e5fca89db",
+       "sha": "e5fca89db"
+      },
+      {
+       "id": "D249",
+       "verdict": "fixed",
+       "line": "[D249] Throttled publication delays reorder touch policy (scour) fixed 011082351",
+       "sha": "011082351"
+      },
+      {
+       "id": "D245",
+       "verdict": "fixed",
+       "line": "[D245] External stack strips replace explicit null state (scour) fixed 808188d18",
+       "sha": "808188d18"
+      }
+     ],
+     "commits": 14,
+     "branch": "scour595-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 205,
+       "total": 205
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3754888636363636,
+     "minutes": 13.373606060606061
+    }
+   ]
+  },
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4397ff5b5321586d7ffc3e43d4f154f44ff7c9a1",
+     "defects": [
+      {
+       "id": "D194",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/gridDropLines.ts"
+       ]
+      },
+      {
+       "id": "D197",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/gridDropLines.ts"
+       ]
+      },
+      {
+       "id": "D191",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/gridDropLines.ts"
+       ]
+      },
+      {
+       "id": "D190",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/gridDropLines.ts"
+       ]
+      },
+      {
+       "id": "D195",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D192",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D199",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D193",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D196",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D194",
+       "verdict": "not a defect",
+       "line": "[D194] Escaped CSS grid line names split incorrectly (scour) not a defect (no longer applies). The drop resolver no longer tokenizes authored line names.",
+       "sha": null
+      },
+      {
+       "id": "D197",
+       "verdict": "not a defect",
+       "line": "[D197] Large CSS grid repeats are truncated (scour) not a defect (no longer applies). The drop resolver reads painted geometry without expanding authored repeats.",
+       "sha": null
+      },
+      {
+       "id": "D191",
+       "verdict": "not a defect",
+       "line": "[D191] Dot runs hide CSS grid area names (scour) not a defect (no longer applies). The drop resolver no longer parses authored grid areas.",
+       "sha": null
+      },
+      {
+       "id": "D190",
+       "verdict": "not a defect",
+       "line": "[D190] Named spans count implicit lines in the wrong direction (scour) not a defect (no longer applies). The drop resolver no longer computes named spans from authored placement.",
+       "sha": null
+      },
+      {
+       "id": "D195",
+       "verdict": "fixed",
+       "line": "[D195] Fallback ghost stays behind a preexisting popover (scour) fixed 04b48ac82",
+       "sha": "04b48ac82"
+      },
+      {
+       "id": "D192",
+       "verdict": "fixed",
+       "line": "[D192] Delayed popover toggle supersedes a newer modal (scour) fixed 04b48ac82",
+       "sha": "04b48ac82"
+      },
+      {
+       "id": "D199",
+       "verdict": "fixed",
+       "line": "[D199] Nested boxless grip text cannot start a drag (scour) fixed 341bf26b5",
+       "sha": "341bf26b5"
+      },
+      {
+       "id": "D193",
+       "verdict": "fixed",
+       "line": "[D193] Viewport-filling closed shadow host blocks drags (scour) fixed 971bf28ae",
+       "sha": "971bf28ae"
+      },
+      {
+       "id": "D196",
+       "verdict": "question",
+       "line": "[D196] Hold grip blocks nested editor selection (scour) question (which WebKit device and version reproduce it?). Mouse selection worked in both nested editor scenarios with the shipped CSS in Chromium and desktop WebKit.",
+       "sha": null
+      }
+     ],
+     "commits": 14,
+     "branch": "scour595-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 205,
+       "total": 205
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7859936363636364,
+     "minutes": 7.642060606060607
+    }
+   ]
+  }
+ ],
+ "commit": "4397ff5b5321586d7ffc3e43d4f154f44ff7c9a1",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T05:33:56.327Z"
+}

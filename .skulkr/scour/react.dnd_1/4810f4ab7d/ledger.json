@@ -6,6 +6,7 @@
   "src/react/dnd/DragHandle.tsx",
   "src/react/dnd/DragProvider.tsx",
   "src/react/dnd/defaultDragOverlay.tsx",
+  "src/react/dnd/gridDropLines.ts",
   "src/react/dnd/nativeDrag.ts",
   "src/react/dnd/overlayMount.ts",
   "src/react/dnd/pointerDrag.ts",
@@ -637,6 +638,78 @@
    "costUsd": 0.4935741,
    "minutes": 2.7941833333333332,
    "at": "2026-12-30T00:08:37.122Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.4226594,
+   "minutes": 2.172816666666667,
+   "at": "2026-12-30T03:57:57.050Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.4135417,
+   "minutes": 2.2576666666666667,
+   "at": "2026-12-30T04:00:15.253Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.5091738,
+   "minutes": 3.3937666666666666,
+   "at": "2026-12-30T04:03:44.668Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 0.388097,
+   "minutes": 1.8022500000000001,
+   "at": "2026-12-30T04:05:36.535Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.47097920000000004,
+   "minutes": 2.5675833333333333,
+   "at": "2026-12-30T04:08:15.820Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.42128869999999996,
+   "minutes": 2.6231999999999998,
+   "at": "2026-12-30T04:10:59.775Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
   }
@@ -4940,6 +5013,244 @@
      55
     ]
    }
+  },
+  {
+   "id": "D190",
+   "claim": "A named grid span can end on the wrong side of the explicit grid",
+   "where": "src/react/dnd/gridDropLines.ts:168 (gridSpanLength)",
+   "severity": "medium",
+   "scenario": "A CSS grid has three explicit columns, a line named stop after the first, and a child with grid-column: -6 / span stop. The child starts two lines before the explicit grid. CSS searches forward past the leading implicit lines to stop. Windease counts the first leading implicit line as stop and assigns the child to just one track. The authored-area path in useDropIntentTarget accepts that in-bounds assignment even when the child's rectangle spans more tracks, so the child contributes insertion seams to the wrong set of tracks.",
+   "size": "line",
+   "cause": "named span counts implicit lines opposite the search direction",
+   "confidence": "sure",
+   "firstOccasion": 56,
+   "sightings": [
+    56,
+    58,
+    59,
+    60,
+    61
+   ],
+   "sources": {
+    "codex": [
+     56,
+     58,
+     59,
+     60,
+     61
+    ]
+   },
+   "fix": [
+    "src/react/dnd/gridDropLines.ts"
+   ]
+  },
+  {
+   "id": "D191",
+   "claim": "Dot runs can hide valid CSS grid area names from drop geometry",
+   "where": "src/react/dnd/gridDropLines.ts:82 (gridLines)",
+   "severity": "medium",
+   "scenario": "A CSS grid declares grid-template-areas: \"left...right\" with three explicit columns. CSS reads left, a blank cell, and right. Windease reads the whole string as a single area name. With a child assigned to right and another child in implicit column 5, Windease can resolve both edges of right to the same implicit line at column 5 and accept that in-bounds track. The right-hand child contributes a drop seam in column 5 instead of column 3.",
+   "size": "function",
+   "cause": "area parser splits only at whitespace",
+   "confidence": "sure",
+   "firstOccasion": 56,
+   "sightings": [
+    56,
+    57
+   ],
+   "sources": {
+    "codex": [
+     56,
+     57
+    ]
+   },
+   "fix": [
+    "src/react/dnd/gridDropLines.ts"
+   ]
+  },
+  {
+   "id": "D192",
+   "claim": "A delayed popover toggle can move the fallback ghost behind a newer modal",
+   "where": "src/react/dnd/overlayMount.ts:255 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "A page cancels the overlay host's own beforetoggle, causing the fallback mount tested in dragOverlay.test.tsx. During the drag, a handler shows a manual popover and then opens a modal over it in the same task. The modal's open-attribute observer records the modal first. The earlier popover's queued toggle task then moves it to the end of observed and remounts the ghost inside it. The modal is still above the popover and can cover the ghost for the rest of the drag.",
+   "size": "design",
+   "cause": "observer delivery order is treated as top-layer entry order",
+   "confidence": "sure",
+   "firstOccasion": 56,
+   "sightings": [
+    56,
+    60
+   ],
+   "sources": {
+    "codex": [
+     56,
+     60
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "A viewport-filling closed shadow host blocks drags inside itself even though no modal is open",
+   "where": "src/react/dnd/pointerDrag.ts:144 (watchModals)",
+   "severity": "medium",
+   "scenario": "Mount a DragHandle in a closed shadow root on a fixed host covering the viewport and drag its pane with no dialog open. Document hit testing retargets the grip's center and all four corners to the closed host. The host contains the grip in the composed tree and exposes no shadowRoot, so closedModalAt treats the ordinary host as a modal backdrop and refuses to begin. Reaching the grip's own shadow root in the subsequent loop cannot undo that refusal.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "closed-shadow hit retargeting mistaken for modal occlusion",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    60,
+    61
+   ],
+   "sources": {
+    "codex": [
+     57,
+     60,
+     61
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "Numeric escapes in CSS grid line names are split at their terminating space, so the name is broken into separate tokens",
+   "where": "src/react/dnd/gridDropLines.ts:13 (tokens)",
+   "severity": "low",
+   "scenario": "Define columns with named lines such as [\\31 main] 80px [\\31 side] 80px, using CSS escapes for names beginning with a digit, and anchor a narrow aligned item to one of those lines. The browser treats the space after the hexadecimal escape as part of the escape. The tokenizer skips only the first digit and splits at the space, so the placement's name can resolve to a different line (for example a separate [main] line earlier in the template). Drop seam occupancy can then use that line if its track is in bounds instead of the item's actual column.",
+   "fix": [
+    "src/react/dnd/gridDropLines.ts"
+   ],
+   "size": "function",
+   "cause": "CSS escape termination treated as a token separator",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    58,
+    59,
+    60
+   ],
+   "sources": {
+    "codex": [
+     57,
+     58,
+     59,
+     60
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "The fallback ghost stays beneath a preexisting popover when the pointer enters it",
+   "where": "src/react/dnd/overlayMount.ts:161 (resolveMount)",
+   "severity": "low",
+   "scenario": "Open a manual popover, then start a drag on the page beside it. An app-level beforetoggle handler allows the app's own popovers and cancels the ghost's opening, activating the fallback covered by dragOverlay.test.tsx. With no top layer under the source, the fallback mounts at the body and sets provisional to false. Moving into the existing popover produces no new toggle or DOM mutation, so the frame loop skips hit-testing and the ghost stays behind the popover.",
+   "size": "function",
+   "cause": "fallback mount considered settled before the pointer enters an existing layer",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "Hold-to-drag handles disable text selection in nested editable content",
+   "where": "src/react/dnd/useDragHandle.ts:207 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Put a contenteditable title in a DragHandle with touchScroll=\"hold\" and load the shipped stylesheet. A press on the title correctly declines to arm the drag, but the grip still matches the hold rule that applies user-select: none. In browsers where that rule propagates to the editor, users cannot select text there as the DragHandle contract promises.",
+   "fix": [
+    "src/react/styles.css"
+   ],
+   "size": "function",
+   "cause": "selection suppressed for the entire hold grip",
+   "confidence": "likely",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "Large CSS grids truncate the explicit track count used for drops",
+   "where": "src/react/dnd/gridDropLines.ts:53 (gridTrackList)",
+   "severity": "low",
+   "scenario": "Use a flow grid with 1,440 explicit one-minute columns declared inline as repeat(1440, 1px), with one pane anchored at 1 / 2 and another at -2 / -1. In a browser that lays out all 1,440 columns and exposes the repeat in the authored template, the drop calculation uses 1,000 explicit columns. No inferred implicit offset can place both panes on their browser-assigned tracks, so at least one contributes the wrong insertion seams.",
+   "size": "function",
+   "cause": "repeat expansion capped below the used grid's track count",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58,
+    61
+   ],
+   "sources": {
+    "codex": [
+     58,
+     61
+    ]
+   },
+   "fix": [
+    "src/react/dnd/gridDropLines.ts"
+   ]
+  },
+  {
+   "id": "D198",
+   "claim": "A refused drag start whose threshold crossing is first seen at release, not in a move event, does not suppress the release click",
+   "where": "src/react/dnd/pointerDrag.ts:601 (trackPress)",
+   "severity": "low",
+   "scenario": "Press a grip in a modal, then let the app lock the pane before release. Release on a wide grip beyond the threshold without an intervening sample beyond it. The release path attempts to start, gets refused, and lets the grip's click through. If one move sample had reported the same crossing before release, the refusal path would have consumed that click.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "release path ignores an unsuccessful threshold-triggered begin",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "A text-only boxless grip cannot start a drag when its text is wrapped in another boxless element",
+   "where": "src/react/dnd/pointerDrag.ts:126 (gripShows)",
+   "severity": "low",
+   "scenario": "Use the documented custom grip hook on a `display: contents` wrapper containing a `display: contents` span around its title. Press the visible title and move beyond the threshold. Both elements are filtered out by the initial visibility test because they are boxless, and the text fallback inspects only immediate rendered children, so the drag is refused. Putting the same text directly under the grip lets it drag.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "text visibility fallback does not descend through boxless wrappers",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5173,7 +5484,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "650f3275c131ed7337e44f2fb0552a1c844724e0",
+ "reviewAt": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
  "fixMoves": [
   {
    "run": 243,
@@ -5237,6 +5548,13 @@
    "from": "d1cde0a033e26b69143fbe507b8a998c084e8486",
    "to": "32c41288a38879e4341648a071c3bb62d803f3cb",
    "changed": true
+  },
+  {
+   "run": 578,
+   "after": 55,
+   "from": "650f3275c131ed7337e44f2fb0552a1c844724e0",
+   "to": "ddfaa55007bb2491460da15bb733bd1d389f6538",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5287,6 +5605,12 @@
    "from": "32c41288a38879e4341648a071c3bb62d803f3cb",
    "to": "650f3275c131ed7337e44f2fb0552a1c844724e0",
    "kept": 0.994
+  },
+  {
+   "after": 55,
+   "from": "ddfaa55007bb2491460da15bb733bd1d389f6538",
+   "to": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+   "kept": 0.999
   }
  ],
  "spotFixes": [
@@ -5396,6 +5720,24 @@
    "after": 48,
    "from": "32c41288a38879e4341648a071c3bb62d803f3cb",
    "to": "32c41288a38879e4341648a071c3bb62d803f3cb",
+   "changed": false
+  },
+  {
+   "id": "D179",
+   "run": null,
+   "verdict": "fixed",
+   "after": 55,
+   "from": "ddfaa55007bb2491460da15bb733bd1d389f6538",
+   "to": "ddfaa55007bb2491460da15bb733bd1d389f6538",
+   "changed": false
+  },
+  {
+   "id": "D190",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 61,
+   "from": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+   "to": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
    "changed": false
   }
  ]

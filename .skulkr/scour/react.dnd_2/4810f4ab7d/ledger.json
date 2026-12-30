@@ -556,6 +556,78 @@
    "at": "2026-12-29T23:26:39.778Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.7683411,
+   "minutes": 5.46755,
+   "at": "2026-12-30T04:24:29.406Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.8376473,
+   "minutes": 5.732900000000001,
+   "at": "2026-12-30T04:30:30.978Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 0.7150686,
+   "minutes": 4.448783333333334,
+   "at": "2026-12-30T04:35:06.698Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 52,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/52-codex.md",
+   "costUsd": 0.7829986,
+   "minutes": 4.835616666666667,
+   "at": "2026-12-30T04:40:09.096Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 53,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/53-codex.md",
+   "costUsd": 0.583049,
+   "minutes": 3.7184666666666666,
+   "at": "2026-12-30T04:44:02.064Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 54,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/54-codex.md",
+   "costUsd": 0.7253857,
+   "minutes": 3.9742333333333333,
+   "at": "2026-12-30T04:48:10.507Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -5852,11 +5924,13 @@
    "recurs": "D194",
    "firstOccasion": 47,
    "sightings": [
-    47
+    47,
+    51
    ],
    "sources": {
     "codex": [
-     47
+     47,
+     51
     ]
    }
   },
@@ -5954,6 +6028,347 @@
    "sources": {
     "codex": [
      48
+    ]
+   }
+  },
+  {
+   "id": "D235",
+   "claim": "A wrapped inline pane can receive a stack drop in the empty, unpainted part of its bounding rectangle",
+   "where": "src/react/dnd/useDropIntentTarget.ts:581 (drawnBox)",
+   "severity": "medium",
+   "scenario": "In a CSS-flow container with stackOnDrop, a pane rendered as a wrapping inline element can have a long first line and a short last line. A cursor beside the short line but inside the middle band of the union is treated as hitting the pane. Element nodes contribute one bounding rectangle, while only bare text nodes contribute individual line fragments. This should resolve to an insertion seam when no pane paints there.",
+   "size": "function",
+   "cause": "element fragments replaced by a single bounding rectangle",
+   "confidence": "sure",
+   "recurs": "D223",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    52,
+    54
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     52,
+     54
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ]
+  },
+  {
+   "id": "D236",
+   "claim": "A CSS grid gap that combines percentages and pixels loses the row hit-test",
+   "where": "src/react/dnd/useDropIntentTarget.ts:948 (cssGridTracks)",
+   "severity": "medium",
+   "scenario": "A two-column flow grid has two 100px rows, row-gap: calc(10px + 5%), and small cards centered in their cells. A point near the start of the columns and the bottom of the first row is still in the first row. The mixed gap comes back as calc(), so cssGridTracks falls back to the cards' short painted bounds. The point misses the first inferred track and resolves before the first card of the second row instead of before the first card of the first row.",
+   "size": "function",
+   "cause": "mixed length-percentage gap rejected",
+   "confidence": "sure",
+   "recurs": "D97",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    53
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     53
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ]
+  },
+  {
+   "id": "D237",
+   "claim": "Custom split intents are reinterpreted in screen axes, so the split can open on a different edge from the one the resolver returned",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1858 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "A quarter-turned container's dropIntent callback returns a split with axis: 'x' and edge: 'start' to create an x-axis strip in layout space, as specified by DropIntent. The hook treats this as a screen-axis result and returns a y-axis split. Reflections likewise reverse a directly requested edge. The built-in hit-test needs screen-to-layout normalization, while a callback's authored split already describes the group to create.",
+   "size": "function",
+   "cause": "built-in and authored splits normalized at the same boundary",
+   "confidence": "likely",
+   "recurs": "D91",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D238",
+   "claim": "A text-only reorder grip can retain its generated box after a child custom element becomes visible",
+   "where": "src/react/dnd/useReorderSources.ts:345 (bindGripDisplay)",
+   "severity": "low",
+   "scenario": "A display: contents grip has bare text and an undefined custom-element child hidden by a CSS fallback such as :not(:defined). The text-only branch gives the grip an inline-block box and skips addContent. hasOnlyGripText records the child for DOM observation but never subscribes to its upgrade. If the child becomes visible on definition without a light-DOM mutation, the generated box persists and groups the text and the newly visible element into one layout item until another refresh.",
+   "size": "function",
+   "cause": "text-only traversal skips custom-element upgrade subscriptions",
+   "confidence": "sure",
+   "recurs": "D228",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    53,
+    54
+   ],
+   "sources": {
+    "codex": [
+     49,
+     53,
+     54
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ]
+  },
+  {
+   "id": "D239",
+   "claim": "A custom drop target's accept policy can disappear on keyboard reparenting",
+   "where": "src/react/dnd/useDropTarget.ts:111 (useDropTarget)",
+   "severity": "medium",
+   "scenario": "Put FocusProvider around a DragProvider and layer useDropTarget(zoneId, ref, { acceptPolicy: () => false }) over a container that otherwise accepts arrivals. The pointer path sees the rejecting registration. Shift+Arrow can still move a pane into that zone because FocusProvider has no ancestor drag controller and falls back to the store's container controls. useDropTarget registers only with the controller, so its policy is absent from that fallback.",
+   "size": "design",
+   "cause": "custom target policy registered only on pointer controller",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D240",
+   "claim": "A boxless (display:contents) pane with a single inline child gets a vertical insertion seam instead of an inline-axis one",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1559 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "In a horizontal-writing flow Zone with no declared axis, render one pane as `display: contents` with a single visible inline span and drag in a pane from another Zone. The DOM probe finds the span and measures its inline box, but the single-pane axis hint reads `display` from the boxless pane. Both the left and right halves of the span then resolve to the same insertion index at a fixed height. The seam should run before and after the inline box along the horizontal axis.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "inline axis inferred from a boxless wrapper",
+   "confidence": "sure",
+   "recurs": "D230",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    52,
+    53,
+    54
+   ],
+   "sources": {
+    "codex": [
+     50,
+     52,
+     53,
+     54
+    ]
+   }
+  },
+  {
+   "id": "D241",
+   "claim": "The grid drop sampler can retain removed panes after drops are disabled",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1641 (useDropIntentTarget)",
+   "severity": "low",
+   "scenario": "Sample a drag over a CSS-grid Zone and then set `acceptsDrops` to false and remove its panes while the Zone stays mounted. The target is unregistered, but the memoized target's last geometry still holds each sampled pane's live computed style. In browsers where that style retains its element, the removed panes stay reachable until the memo is replaced or the Zone unmounts.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "persistent geometry sample holds live computed styles",
+   "confidence": "likely",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D242",
+   "claim": "An absolutely positioned CSS grid pane can invent a row for insertions",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1217 (flowDropResolver)",
+   "severity": "medium",
+   "scenario": "In a two-column flow grid, place pane C first in store order but give it `position: absolute; top: 150px`, below the last grid row. Let ordinary panes A and B fill the first row. The grid resolver passes C to the occupied-track probe even though CSS removed it from grid flow. With C outside the grid tracks, the probe falls back to its bounding box as another row. An insertion at y=160px to the left of C's midpoint then resolves before C instead of after the last in-flow row.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "out-of-flow panes included in grid track inference",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50,
+    52
+   ],
+   "sources": {
+    "codex": [
+     50,
+     52
+    ]
+   }
+  },
+  {
+   "id": "D243",
+   "claim": "A hover-triggered display change can leave a reorder grip forced to inline-block",
+   "where": "src/react/dnd/useReorderSources.ts:274 (gripDisplayWatch)",
+   "severity": "low",
+   "scenario": "Style a marked reorder grip as `display: inline` at rest and `display: inline-flex` while its row is hovered. The library sets an important inline-block rule at mount so the grip can carry touch-action. Entering the row triggers neither a watched style input nor a resize of an observed query container. The inline-block rule remains and prevents the grip and its children from taking the intended flex layout on hover.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "grip display observation misses hover state changes",
+   "confidence": "sure",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D244",
+   "claim": "An outer display-contents reorder grip can remove a nested grip's touch claim",
+   "where": "src/react/dnd/useReorderSources.ts:305 (bindGripDisplay)",
+   "severity": "low",
+   "scenario": "Nest marked display-contents grips around an ordinary inline span inside a reorder wrapper with reorder: 'handle'. Both display bindings mark the span for inline-block display. Remove the marker from the outer grip while leaving the span and inner grip mounted. The outer cleanup removes the inline-block marker even though the inner grip still needs it. The touch-action declaration can no longer claim touches on the ordinary inline span.",
+   "size": "design",
+   "cause": "shared attribute with independent cleanup",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51,
+    53
+   ],
+   "sources": {
+    "codex": [
+     51,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D245",
+   "claim": "An external stack tab strip substitutes the strategy's initial state for an explicit null state",
+   "where": "src/react/dnd/useStack.ts:125 (useStack)",
+   "severity": "medium",
+   "scenario": "Register a custom stack strategy whose initialState selects the first tab and whose null state selects the second. Call store.setContainerState(stackId, null). The ContainerHost passes null to layout and shows the second tab. The external useStack hook runs layout with the initial state and highlights the first tab.",
+   "size": "line",
+   "cause": "nullish fallback differs from the host's undefined check",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
+  },
+  {
+   "id": "D246",
+   "claim": "A boxless (display:contents) CSS grid pane creates insertion anchors in tracks it skips",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1594 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "In a flow Zone with a two-column CSS grid, give pane A display: contents and put its two element children in column 1 of rows 1 and 3. Put pane B in column 2 of row 2. A's combined rectangle becomes one grid item and tracksCrossed includes row 2. A drop in column 1 of row 2 then uses A's midpoint as an insertion anchor in that row even though only B occupies it. Stack and split hit-testing already exclude the empty area between A's boxes.",
+   "size": "design",
+   "cause": "grid track membership uses the union of disjoint boxes",
+   "confidence": "sure",
+   "firstOccasion": 51,
+   "sightings": [
+    51,
+    53
+   ],
+   "sources": {
+    "codex": [
+     51,
+     53
+    ]
+   }
+  },
+  {
+   "id": "D247",
+   "claim": "Binding a reorder grip inside a shadow root changes which elements the consumer's structural selectors match",
+   "where": "src/react/dnd/useReorderSources.ts:111 (retainGripStyles)",
+   "severity": "medium",
+   "scenario": "An open shadow root ends in a grip button styled with button:last-child, for example to remove its margin or border. Mounting a reorder source that claims it appends a style element after the button. The consumer's selector stops matching while the grip is bound and matches again on teardown, changing the UI when the reorder option or its lock changes.",
+   "size": "function",
+   "cause": "the private stylesheet is inserted as a sibling of consumer content",
+   "confidence": "sure",
+   "firstOccasion": 52,
+   "sightings": [
+    52
+   ],
+   "sources": {
+    "codex": [
+     52
+    ]
+   }
+  },
+  {
+   "id": "D248",
+   "claim": "Changing an enabled default can by itself change which view's keyboard policy takes precedence",
+   "where": "src/react/dnd/useDropIntentTarget.ts:1870 (useDropIntentTarget)",
+   "severity": "low",
+   "scenario": "Mount two enabled target views of the same container with opposing accept policies. With both views available and the pointer over the later registered one, its policy governs both that drop and a keyboard move. Rerender the earlier view with enabled explicitly true where it was omitted before. Its drag registration stays in place because its boolean enabled value is unchanged, but the keyboard effect unregisters and appends the earlier view's policy. A keyboard move now receives the opposite answer even though neither view's effective settings changed.",
+   "size": "line",
+   "cause": "keyboard registration depends on raw enablement",
+   "confidence": "sure",
+   "recurs": "D218",
+   "firstOccasion": 53,
+   "sightings": [
+    53
+   ],
+   "sources": {
+    "codex": [
+     53
+    ]
+   }
+  },
+  {
+   "id": "D249",
+   "claim": "Reorder touch grips can keep the wrong touch policy until a throttled store publishes",
+   "where": "src/react/dnd/useReorderSources.ts:524 (useReorderSources)",
+   "severity": "medium",
+   "scenario": "Render a phone list through `<Container chrome={chrome}>` with `reorder: true` and a store with `notifyMs`. Lock a pane with `lock.move` or the list with `lock.dragOut`, then swipe the row before publication. The press handler sees the new lock and refuses the drag, but the row still has `touch-action: none` and blocks scrolling. On unlock the stale touch policy can instead let the browser cancel a newly permitted drag. The explicit DragHandle already updates touch availability from the committed lock event during the same publication delay.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "design",
+   "cause": "touch styling reads truth during render but has no immediate lock subscription",
+   "confidence": "sure",
+   "firstOccasion": 54,
+   "sightings": [
+    54
+   ],
+   "sources": {
+    "codex": [
+     54
     ]
    }
   }
@@ -6189,7 +6604,7 @@
   "lines": 1096
  },
  "lines": 1150,
- "reviewAt": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
+ "reviewAt": "77e65325b3d9b290ce2d6ae4529081983af2eb29",
  "fixMoves": [
   {
    "run": 241,
@@ -6253,6 +6668,13 @@
    "from": "538eafcb3a540628d1836198f8525d8812981483",
    "to": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
    "changed": true
+  },
+  {
+   "run": 578,
+   "after": 48,
+   "from": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
+   "to": "ddfaa55007bb2491460da15bb733bd1d389f6538",
+   "changed": true
   }
  ],
  "drifts": [
@@ -6304,6 +6726,12 @@
    "to": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
    "kept": 0.992,
    "gained": 1
+  },
+  {
+   "after": 48,
+   "from": "ddfaa55007bb2491460da15bb733bd1d389f6538",
+   "to": "77e65325b3d9b290ce2d6ae4529081983af2eb29",
+   "kept": 1
   }
  ],
  "spotFixes": [
@@ -6431,6 +6859,15 @@
    "after": 42,
    "from": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
    "to": "ccafc90b6dffeb17fdaf889ab49cf8342f394fbf",
+   "changed": false
+  },
+  {
+   "id": "D223",
+   "run": null,
+   "verdict": "fixed",
+   "after": 48,
+   "from": "ddfaa55007bb2491460da15bb733bd1d389f6538",
+   "to": "ddfaa55007bb2491460da15bb733bd1d389f6538",
    "changed": false
   }
  ]

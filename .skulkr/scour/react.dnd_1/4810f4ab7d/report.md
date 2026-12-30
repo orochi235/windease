@@ -1,11 +1,11 @@
 # react.dnd_1: saturation
 
-Repeated blind reviews of the area `react.dnd_1` (9 files, 856 lines) at the frozen commit
+Repeated blind reviews of the area `react.dnd_1` (10 files, 856 lines) at the frozen commit
 `4810f4ab7d`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D179 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr ledger report react.dnd_1` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.39. `skulkr ledger report react.dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -70,6 +70,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  53 | codex  |        3 |   2 |      131 |  78 |  21 |      273.1 |  142.1 |    31.9% | $0.45 |    $0.17 |     2.3 |
 |  54 | codex  |        4 |   1 |      132 |  78 |  22 |      267.7 |  135.7 |    31.5% | $0.49 |    $0.17 |     3.0 |
 |  55 | codex  |        3 |   2 |      134 |  80 |  22 |      276.8 |  142.8 |    31.9% | $0.49 |    $0.17 |     2.8 |
+|  56 | codex  |        3 |   3 |      137 |  83 |  22 |      290.8 |  153.8 |    32.8% | $0.42 |    $0.17 |     2.2 |
+|  57 | codex  |        3 |   2 |      139 |  84 |  23 |      289.7 |  150.7 |    32.8% | $0.41 |    $0.17 |     2.3 |
+|  58 | codex  |        5 |   3 |      142 |  85 |  25 |      284.0 |  142.0 |    32.5% | $0.51 |    $0.17 |     3.4 |
+|  59 | codex  |        4 |   2 |      144 |  87 |  23 |      305.8 |  161.8 |    32.8% | $0.39 |    $0.17 |     1.8 |
+|  60 | codex  |        4 |   0 |      144 |  85 |  25 |      286.1 |  142.1 |    31.5% | $0.47 |    $0.18 |     2.6 |
+|  61 | codex  |        3 |   0 |      144 |  84 |  25 |      282.8 |  138.8 |    30.8% | $0.42 |    $0.18 |     2.6 |
 
 ## Estimates
 
@@ -78,8 +84,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       14 |       37.6 |   23.6 |    50.8% |       – |
-| all sources | Chao2     |        75 |      183 |       55.0 |  185.6 |    32.2% |       – |
+| codex       | Chao2     |         6 |       10 |       12.2 |    2.2 |    14.0% |       – |
+| all sources | Chao2     |        81 |      193 |       61.0 |  182.2 |    31.3% |       – |
 
 ## Defects
 
@@ -276,3 +282,13 @@ Each source's column counts the occasions that found the defect.
 | D187 | The fallback ghost counter-rotates for a transformed ancestor outside the modal's top layer, which does not affect the ghost                                          | src/react/dnd/overlayMount.ts:62 (alignFallback)                                                              |    54 |     1 | low      |
 | D188 | Reorder uses the slot's editability instead of the pressed element's when deciding whether a press is on editable content                                             | src/react/dnd/nativeDrag.ts:46 (isEditable)                                                                   |    55 |     1 | low      |
 | D189 | Reorder starts pane drags from editable text in a design-mode document                                                                                                | src/react/dnd/nativeDrag.ts:46 (isEditable)                                                                   |    55 |     1 | low      |
+| D190 | A named grid span can end on the wrong side of the explicit grid                                                                                                      | src/react/dnd/gridDropLines.ts:168 (gridSpanLength)                                                           |    56 |     5 | medium   |
+| D191 | Dot runs can hide valid CSS grid area names from drop geometry                                                                                                        | src/react/dnd/gridDropLines.ts:82 (gridLines)                                                                 |    56 |     2 | medium   |
+| D192 | A delayed popover toggle can move the fallback ghost behind a newer modal                                                                                             | src/react/dnd/overlayMount.ts:255 (useOverlayMount)                                                           |    56 |     2 | low      |
+| D193 | A viewport-filling closed shadow host blocks drags inside itself even though no modal is open                                                                         | src/react/dnd/pointerDrag.ts:144 (watchModals)                                                                |    57 |     3 | medium   |
+| D194 | Numeric escapes in CSS grid line names are split at their terminating space, so the name is broken into separate tokens                                               | src/react/dnd/gridDropLines.ts:13 (tokens)                                                                    |    57 |     4 | low      |
+| D195 | The fallback ghost stays beneath a preexisting popover when the pointer enters it                                                                                     | src/react/dnd/overlayMount.ts:161 (resolveMount)                                                              |    58 |     1 | low      |
+| D196 | Hold-to-drag handles disable text selection in nested editable content                                                                                                | src/react/dnd/useDragHandle.ts:207 (useDragHandle)                                                            |    58 |     1 | medium   |
+| D197 | Large CSS grids truncate the explicit track count used for drops                                                                                                      | src/react/dnd/gridDropLines.ts:53 (gridTrackList)                                                             |    58 |     2 | low      |
+| D198 | A refused drag start whose threshold crossing is first seen at release, not in a move event, does not suppress the release click                                      | src/react/dnd/pointerDrag.ts:601 (trackPress)                                                                 |    59 |     1 | low      |
+| D199 | A text-only boxless grip cannot start a drag when its text is wrapped in another boxless element                                                                      | src/react/dnd/pointerDrag.ts:126 (gripShows)                                                                  |    59 |     1 | low      |
