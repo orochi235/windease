@@ -12,7 +12,7 @@ import {
   requireNode,
   type StoreCore,
 } from '../core.js';
-import { emitMoved, emitReordered, peerIdentities } from '../events.js';
+import { emitMoved, emitReordered, peerRecords } from '../events.js';
 import {
   type GroupReplacementMoveOptions,
   KEEP_REPLACED_SLOT_PARENT,
@@ -129,9 +129,9 @@ export function moveNodes(
       focused = c.nodes.get(focused)?.membership?.parentId;
     }
     const focusedBefore = focusedChildOf(c, toParentId);
-    const peers = new Map<NodeId, ReadonlyMap<NodeId, object>>();
+    const peers = new Map<NodeId, ReadonlyMap<NodeId, Node>>();
     for (const [parent, order] of sourceOrders) {
-      if (focusPath.has(parent)) peers.set(parent, peerIdentities(c.nodes, order));
+      if (focusPath.has(parent)) peers.set(parent, peerRecords(c.nodes, order));
     }
     const moving = new Set(ordered);
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
@@ -188,13 +188,11 @@ export function moveNodes(
             parent: sourceRecords.get(from)!,
             peers: peers.get(from),
             order,
-            placements: previousPlacements,
             containedFocus: focusPath.has(id),
           },
         );
       } else if (fromIndex !== toIndex) {
         emitReordered(events, { parentId: toParentId, id, fromIndex, toIndex }, order, {
-          previousPlacements,
           focusedBefore,
           peers: peers.get(toParentId),
         });

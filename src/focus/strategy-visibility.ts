@@ -900,6 +900,7 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
+  records?: ReadonlyMap<NodeId, Node | undefined>;
   /** Renderers of the outgoing installation, including an empty list when none drew it. */
   retired?: readonly HeadlessLayout[] | undefined;
 }

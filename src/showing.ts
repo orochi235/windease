@@ -193,7 +193,10 @@ function askHost(
   const projected = focusChildOrder(pinnedOrder, replacement);
   const projectedNodes = new Map<NodeId, Node>();
   for (const id of projected) {
-    const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
+    const child =
+      replacement?.survivor.id === id
+        ? replacement.survivor
+        : (projection.records?.get(id) ?? read(id));
     if (!child) continue;
     const original = child.membership?.placement;
     const placement = projection.placements?.get(id) ?? original;

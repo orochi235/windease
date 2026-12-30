@@ -13,7 +13,7 @@ import type { GeometrySource } from './types.js';
 
 export type ArrangementChanges = Pick<
   UndrawnChanges,
-  'strategies' | 'configs' | 'states' | 'placements'
+  'strategies' | 'configs' | 'states' | 'records'
 >;
 
 /** A strategy a container had, and the headless layout that drew it, if one did. */
@@ -25,11 +25,11 @@ export interface PreviousStrategy {
 /** `parent` as it was before `changes`, and what else to project its children with. */
 export function previousArrangement(
   parent: Node,
-  { strategies: strategyChanges, configs, states, placements }: ArrangementChanges,
-): { parent: Node; projection: Pick<VisibilityProjection, 'placements' | 'retired'> } {
+  { strategies: strategyChanges, configs, states, records }: ArrangementChanges,
+): { parent: Node; projection: Pick<VisibilityProjection, 'records' | 'retired'> } {
   const { id, container } = parent;
   const strategy = strategyChanges.get(id);
-  const projection = { placements, retired: strategy?.layouts };
+  const projection = { records, retired: strategy?.layouts };
   if (!container || !(strategy || configs.has(id) || states.has(id))) return { parent, projection };
   const before: Pick<ContainerCap, 'strategyId' | 'config' | 'state'> = {
     strategyId: strategy?.container.strategyId ?? container.strategyId,
@@ -61,7 +61,6 @@ export interface UndrawnChanges {
   strategies: Map<NodeId, PreviousStrategy>;
   configs: Map<NodeId, unknown>;
   states: Map<NodeId, unknown>;
-  placements: Map<NodeId, Readonly<Record<string, unknown>>>;
 }
 
 export function createUndrawnChanges(): UndrawnChanges {
@@ -71,7 +70,6 @@ export function createUndrawnChanges(): UndrawnChanges {
     strategies: new Map(),
     configs: new Map(),
     states: new Map(),
-    placements: new Map(),
   };
 }
 

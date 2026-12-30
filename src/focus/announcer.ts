@@ -7,10 +7,8 @@ import {
   departureOf,
   focusBeforeReorder,
   moveOriginOf,
-  placementBefore,
   previousOrderOfReorder,
   previousPeersOfReorder,
-  previousPlacementsOfReorder,
   reorderWasRaise,
 } from '../store/events.js';
 import type { Store, StoreEvents } from '../store/index.js';
@@ -98,6 +96,7 @@ export function bindAnnouncer(
   /** Changes outlive a synchronous burst only while a move waits to read them. */
   const expire = () => {
     expiring = false;
+    latestRecords = new Map();
     if (moved.size === 0) clearUndrawnChanges(undrawn);
   };
   const scheduleExpiry = () => {
@@ -109,19 +108,27 @@ export function bindAnnouncer(
     changes.set(id, from);
     scheduleExpiry();
   };
-  const offHistory =
-    geometry &&
-    watchCommittedHistory(store, (records, states) => {
-      for (const [id, node] of records) noteChange(undrawn.records, id, node);
+  let latestRecords = new Map<NodeId, Node | undefined>();
+  const offHistory = watchCommittedHistory(store, (records, states) => {
+    latestRecords = new Map();
+    for (const [id, node] of records) {
+      if (!latestRecords.has(id)) latestRecords.set(id, node);
+      if (transactionChanges && !transactionChanges.records.has(id))
+        transactionChanges.records.set(id, node);
+      if (geometry) noteChange(undrawn.records, id, node);
+    }
+    scheduleExpiry();
+    if (geometry) {
       for (const [machine, state] of states) {
         if (!undrawn.lifecycle.has(machine)) undrawn.lifecycle.set(machine, state);
       }
-    });
+    }
+  });
   const arrangementChanges = (): ArrangementChanges => ({
     strategies: new Map(),
     configs: new Map(),
     states: new Map(),
-    placements: new Map(),
+    records: new Map(),
   });
   interface PendingMove {
     parent: NodeId | null;
@@ -147,12 +154,6 @@ export function bindAnnouncer(
     for (const origin of draining?.moves.values() ?? []) keep(origin.changes);
     noteChange(undrawn[field] as Map<NodeId, typeof from>, id, from);
   };
-  /** Patches, moves and reorders each say what a pane held before. The first to is the earliest. */
-  const notePlacements = (
-    before: Iterable<readonly [NodeId, Readonly<Record<string, unknown>>]> = [],
-  ) => {
-    for (const [id, placement] of before) noteArrangement('placements', id, placement);
-  };
   const retired = new WeakMap<StoreEvents['container.strategyChanged'], PreviousStrategy>();
   const offChanges = watchStoreChanges(store, {
     changed(change) {
@@ -175,10 +176,6 @@ export function bindAnnouncer(
   const offState = store.events.on('container.stateChanged', ({ id, from }) =>
     noteArrangement('states', id, from),
   );
-  const offPlacement = store.events.on('node.placementChanged', (event) => {
-    const before = placementBefore(event);
-    if (before) notePlacements([[event.id, before]]);
-  });
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
     draining?.moves.delete(id);
@@ -218,7 +215,6 @@ export function bindAnnouncer(
     const { id, fromParentId } = event;
     scheduleExpiry();
     const before = moveOriginOf(event);
-    notePlacements(before?.placements);
     if (store.truth.focusedId === null) return;
     const pending = draining?.moves.get(id);
     if (draining && pending && store.truth.getNode(id)?.lifecycle === pending.lifecycle) {
@@ -296,10 +292,6 @@ export function bindAnnouncer(
           : undefined;
       const fromTransaction = earlier !== undefined && transactionChanges !== undefined;
       const changes = fromTransaction ? transactionChanges! : arrangementChanges();
-      if (!fromTransaction && before.placements) {
-        for (const [child, placement] of before.placements)
-          changes.placements.set(child, placement);
-      }
       moved.set(id, {
         changes,
         fromTransaction,
@@ -341,14 +333,13 @@ export function bindAnnouncer(
     if (moved.has(node.id) || draining?.moves.has(node.id)) return;
 
     const before = changes && previousArrangement(parent, changes);
-    const placements = previousPlacementsOfReorder(event);
     const { order, oldOrder, comparisonOrder } = reorderedPeers(
       store,
       parent,
       previous && {
         order: previous,
         peers: previousPeersOfReorder(event),
-        ...(before ? before.projection : placements && { placements }),
+        ...before?.projection,
       },
       geometry && undrawnGeometry(store, geometry, undrawn, true),
       before?.parent,
@@ -368,7 +359,7 @@ export function bindAnnouncer(
   const offReorderBegin = store.events.on('transaction.begin', () => {
     reorders = new Map();
     spokenDepartures = new Set();
-    transactionChanges = arrangementChanges();
+    transactionChanges = { ...arrangementChanges(), records: latestRecords };
   });
   const offReorderEnd = store.events.on('transaction.end', () => {
     const ready = reorders;
@@ -380,7 +371,6 @@ export function bindAnnouncer(
   });
   const offReordered = store.events.on('node.reordered', (event) => {
     const { parentId, fromIndex, toIndex } = event;
-    notePlacements(previousPlacementsOfReorder(event));
     if (reorderWasRaise(event) || fromIndex === toIndex) return;
     if (!reorders) {
       announceReorder(event);
@@ -406,10 +396,9 @@ export function bindAnnouncer(
     offReorderEnd();
     offStrategy();
     offChanges();
-    offHistory?.();
+    offHistory();
     offConfig();
     offState();
-    offPlacement();
     offUnregistered();
     offSuccessor();
     offMoved();

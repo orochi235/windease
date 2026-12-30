@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the original peer hints and placements when announcing reordered panes and return moves.
+
 - Keep announcement geometry current across transient hides and refresh it when an enclosing branch becomes visible.
 
 - Compare move and reorder positions against the renderers of the outgoing strategy installation.

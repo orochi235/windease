@@ -2040,45 +2040,50 @@ it.each(['reorder', 'return'] as const)(
   },
 );
 
-it.each(['moveNode', 'moveNodes'] as const)(
-  'compares %s returns with the departure placement',
-  async (operation) => {
-    for (const transactional of [false, true]) {
-      for (const when of ['before', 'during', 'after']) {
-        const store = row('source', ['editor', 'logs']);
-        row('target', [], store);
-        store.setMeta(id('source'), { title: 'Source' });
-        store.setMeta(id('editor'), { title: 'Editor' });
-        const host = new ContainerHost(store, id('source'), new Map([['strip', stripStrategy]]));
-        host.setViewport({ w: 400, h: 100 });
-        store.patchPlacement(id('editor'), { size: { w: 100 } });
-        store.patchPlacement(id('logs'), { size: { w: 100 } });
-        store.focusNode(id('editor'));
-        const adapter = spyAdapter();
-        bindAnnouncer(store, adapter);
-        const resize = () => store.patchPlacement(id('logs'), { size: { w: 0 } });
-        const move = (parent: string) =>
-          operation === 'moveNode'
-            ? store.moveNode(id('editor'), id(parent), 0)
-            : store.moveNodes([id('editor')], id(parent), 0);
-        const roundTrip = () => {
-          move('target');
-          if (when === 'during') resize();
-          move('source');
-        };
-        if (when === 'before') resize();
-        if (transactional) store.transact(roundTrip);
-        else roundTrip();
-        if (when === 'after') resize();
-        await Promise.resolve();
-        expect(adapter.spoken, `${when}, transaction: ${transactional}`).toEqual(
-          when === 'before' ? [] : ['Editor moved to Source, position 1 of 1'],
-        );
-        host.destroy();
-      }
+it.each([
+  ['moveNode', 'placement'],
+  ['moveNodes', 'placement'],
+  ['moveNode', 'hints'],
+  ['moveNodes', 'hints'],
+] as const)('compares %s returns with the departure %s', async (operation, field) => {
+  for (const transactional of [false, true]) {
+    for (const when of ['before', 'during', 'after']) {
+      const store = row('source', ['editor', 'logs']);
+      row('target', [], store);
+      store.setMeta(id('source'), { title: 'Source' });
+      store.setMeta(id('editor'), { title: 'Editor' });
+      const host = new ContainerHost(store, id('source'), new Map([['strip', stripStrategy]]));
+      host.setViewport({ w: 400, h: 100 });
+      store.patchPlacement(id('editor'), { size: { w: 100 } });
+      store.patchPlacement(id('logs'), { size: { w: 100 } });
+      store.focusNode(id('editor'));
+      const adapter = spyAdapter();
+      bindAnnouncer(store, adapter);
+      const resize = () =>
+        field === 'placement'
+          ? store.patchPlacement(id('logs'), { size: { w: 0 } })
+          : store.setHints(id('logs'), { maxSize: { w: 0 } });
+      const move = (parent: string) =>
+        operation === 'moveNode'
+          ? store.moveNode(id('editor'), id(parent), 0)
+          : store.moveNodes([id('editor')], id(parent), 0);
+      const roundTrip = () => {
+        move('target');
+        if (when === 'during') resize();
+        move('source');
+      };
+      if (when === 'before') resize();
+      if (transactional) store.transact(roundTrip);
+      else roundTrip();
+      if (when === 'after') resize();
+      await Promise.resolve();
+      expect(adapter.spoken, `${when}, transaction: ${transactional}`).toEqual(
+        when === 'before' ? [] : ['Editor moved to Source, position 1 of 1'],
+      );
+      host.destroy();
     }
-  },
-);
+  }
+});
 
 it('does not announce a move outside the host focus scope', async () => {
   const store = row('source', ['editor']);
