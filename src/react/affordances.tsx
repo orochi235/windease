@@ -726,23 +726,23 @@ interface ClickAffordanceProps {
 /** A `click` affordance: an empty native button, which sends one `'click'` event
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
 function ClickAffordance({ affordance, binding, dispatch, tabStop, label }: ClickAffordanceProps) {
-  const pressed = useRef(false);
+  const pressed = useRef(new Set<number | undefined>());
   const keyed = useRef<Partial<Record<'Enter' | ' ', KeyPress>>>({});
   const rendered = useRef(binding);
   useLayoutEffect(() => {
     const before = rendered.current;
     rendered.current = binding;
     if (sameBinding(before, binding)) return;
-    pressed.current = false;
+    pressed.current.clear();
     const { Enter, ' ': space } = keyed.current;
     if (Enter) Enter.spent = true;
     if (space) space.spent = true;
   }, [binding]);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    const pointed = pressed.current;
-    pressed.current = false;
     if (event.detail > 0) {
-      if (!pointed) return;
+      const pointer = (event.nativeEvent as Partial<PointerEvent>).pointerId;
+      // Older browsers deliver mouse clicks without a pointer ID.
+      if (!pressed.current.delete(pointer ?? pressed.current.values().next().value)) return;
     } else {
       const { Enter, ' ': space } = keyed.current;
       const keyPress = space?.released ? space : (Enter ?? space);
@@ -774,10 +774,10 @@ function ClickAffordance({ affordance, binding, dispatch, tabStop, label }: Clic
       data-affordance={affordance.id}
       data-affordance-kind={affordance.kind}
       onPointerDown={(event) => {
-        if (event.button === 0) pressed.current = true;
+        if (event.button === 0) pressed.current.add(event.pointerId);
       }}
-      onPointerCancel={() => {
-        pressed.current = false;
+      onPointerCancel={(event) => {
+        pressed.current.delete(event.pointerId);
       }}
       onKeyDown={(event) => {
         const { key, repeat } = event;

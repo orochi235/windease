@@ -214,6 +214,19 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:close:undrawn')).toBeNull();
   });
 
+  it('keeps a click press when another pointer is canceled', () => {
+    const { store, hit } = renderDesktop({ controls: ['close'] });
+    const close = hit('desktop:close:a');
+    const request = vi.fn();
+    store.events.on('node.closeRequested', request);
+    fireEvent.pointerDown(close, { pointerId: 1, button: 0 });
+    fireEvent.pointerDown(close, { pointerId: 2, button: 0 });
+    fireEvent.pointerCancel(close, { pointerId: 2 });
+    const click = new PointerEvent('click', { bubbles: true, detail: 1, pointerId: 1 });
+    fireEvent(close, click);
+    expect(request).toHaveBeenCalledOnce();
+  });
+
   it('raises from custom clicks only while the pane still belongs to that desktop', () => {
     const store = new Store();
     const destination = asNodeId('destination');
