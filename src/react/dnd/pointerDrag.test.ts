@@ -1030,6 +1030,49 @@ it('blocks a pending press when a closed host takes hits across the viewport', (
   }
 });
 
+it.each(['clipped', 'off-center', 'slotted into a modal'])(
+  'keeps a press when its %s grip still receives hits',
+  (scenario) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    if (scenario !== 'clipped') {
+      const root = host.attachShadow({ mode: 'closed' });
+      root.innerHTML =
+        scenario === 'off-center' ? '<slot></slot>' : '<dialog open><slot></slot></dialog>';
+    }
+    const grip = host.appendChild(document.createElement('button'));
+    const pressed = grip.appendChild(document.createElement('span'));
+    const previous = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (x: number, y: number) => (x === 20 && y === 20 ? pressed : host),
+    });
+    vi.spyOn(grip, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 100, 100));
+    vi.spyOn(pressed, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 10, 10));
+    try {
+      const drag = controller();
+      trackPress(
+        drag,
+        A,
+        {
+          ...start,
+          clientX: 20,
+          clientY: 20,
+          currentTarget: grip,
+          path: [pressed],
+        },
+        4,
+      );
+      move(1);
+      expect(drag.state()?.draggingId).toBe(A);
+      drag.cancel();
+    } finally {
+      if (previous) Object.defineProperty(document, 'elementFromPoint', previous);
+      else Reflect.deleteProperty(document, 'elementFromPoint');
+      host.remove();
+    }
+  },
+);
+
 it('drags within a closed root whose host takes viewport hits', () => {
   const host = document.body.appendChild(document.createElement('div'));
   const root = host.attachShadow({ mode: 'closed' });

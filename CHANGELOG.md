@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow drags from visible parts of clipped, off-center and slotted handles when no new modal blocks the press.
+
 - Restore the authored display of a reorder grip after its pressed state ends.
 
 - Keep insertion on the frozen track when dragging a sticky pane over its original slot.
