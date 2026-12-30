@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { floatingStrategy } from '../layout/floating.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -593,5 +594,67 @@ it.each(['cycleNext', 'cyclePrev'] as const)(
         geometry: { ...geometry, isCurrent: () => false },
       }),
     ).toBe(intent === 'cycleNext' ? id('c') : id('a'));
+  },
+);
+
+it('passes nested resize locks from the strategy that drew the navigation source', () => {
+  const { store, geometry } = grid();
+  const root = id('z');
+  store.setStrategy(root, 'shared');
+  store.ensureContainer(id('b'), 'strip', { axis: 'x', fill: true });
+  store.registerNode(createNode({ id: id('inner'), parentId: id('b') }));
+  store.showNode(id('inner'));
+  store.setLock(id('inner'), { resize: true });
+  const inspected: (boolean | undefined)[] = [];
+  const strip = {
+    ...stripStrategy,
+    navigate: ({ items }: Parameters<NonNullable<LayoutStrategy['navigate']>>[0]) => {
+      inspected.push(items.find((item) => item.id === 'b')?.lock?.resize);
+      return null;
+    },
+  };
+  const strategies = new Map([
+    ['shared', strip],
+    ['strip', stripStrategy],
+  ]);
+  const source = new ContainerHost(store, root, strategies);
+  source.setViewport({ w: 300, h: 100 });
+  const other = new ContainerHost(store, root, new Map([['shared', gridStrategy]]));
+  other.setViewport({ w: 300, h: 100 });
+  resolveNavigation({ store, geometry, strategies, from: id('a'), intent: 'right' });
+  expect(inspected).toEqual([true]);
+  other.destroy();
+  source.destroy();
+});
+
+it.each(['cycleNext', 'cyclePrev'] as const)(
+  'preserves free-position cycle order after a manual raise without a host viewport for %s',
+  (intent) => {
+    const { store, geometry } = grid();
+    const root = id('z');
+    store.setStrategy(root, 'floating');
+    const strategies = new Map([['floating', floatingStrategy(stripStrategy) as LayoutStrategy]]);
+    for (const [index, child] of ['a', 'b', 'c'].entries()) {
+      store.patchPlacement(id(child), {
+        floating: true,
+        at: { x: index * 100, y: 0 },
+        size: { w: 80, h: 80 },
+      });
+    }
+    store.raise(id('a'));
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual(['b', 'c', 'a']);
+    expect(
+      resolveNavigation({
+        store,
+        strategies,
+        from: id('a'),
+        intent,
+        geometry: {
+          rectOf: (node) =>
+            node === root ? { x: 0, y: 0, z: 0, w: 500, h: 200 } : geometry.rectOf(node),
+          isCurrent: () => false,
+        },
+      }),
+    ).toBe(id(intent === 'cycleNext' ? 'b' : 'c'));
   },
 );

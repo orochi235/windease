@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { stackStrategy } from '../layout/stack.js';
@@ -206,4 +206,48 @@ it('restores headless natural sizes when host measurement is rolled back', () =>
   ).toThrow('rollback');
   host.destroy();
   expect(notedNaturalSizes(store, parent)?.get(child)).toEqual(initial);
+});
+
+it('scavenges dead parent references when publishing measurements for a moving pane', () => {
+  const store = new Store();
+  const child = asNodeId('child');
+  const parents = ['first', 'second', 'third'].map(asNodeId);
+  for (const parent of parents)
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: child, parentId: parents[0]! }));
+  store.showNode(child);
+  const draw = (parent: (typeof parents)[number], width: number) =>
+    runStrategyForContainer(
+      store,
+      parent,
+      { w: 300, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      new Map([[child, { w: width, h: 100 }]]),
+    );
+  const deref = WeakRef.prototype.deref;
+  let expiredReads = 0;
+  const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(function (
+    this: WeakRef<object>,
+  ) {
+    const target = deref.call(this);
+    if (target instanceof Map && target.get(child)?.w === 101) {
+      expiredReads++;
+      return undefined;
+    }
+    return target;
+  });
+  try {
+    draw(parents[0]!, 101);
+    store.moveNode(child, parents[1]!);
+    store.unregisterNode(parents[0]!);
+    draw(parents[1]!, 102);
+    expect(expiredReads).toBe(1);
+    store.moveNode(child, parents[2]!);
+    draw(parents[2]!, 103);
+    expect(expiredReads).toBe(1);
+  } finally {
+    spy.mockRestore();
+  }
 });

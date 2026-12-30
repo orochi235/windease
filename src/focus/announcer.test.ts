@@ -2178,3 +2178,94 @@ it.each(['move', 'reorder', 'return', 'unregister'] as const)(
     );
   },
 );
+
+it.each(['transient hide', 'shown ancestor'] as const)(
+  'dates destination geometry by the drawn tree after a %s',
+  async (operation) => {
+    const store = row('source', ['editor']);
+    row('frame', ['grandparent'], store);
+    store.ensureContainer(id('grandparent'), 'strip', { fill: true });
+    store.registerNode(
+      createNode({
+        id: id('dock'),
+        parentId: id('grandparent'),
+        container: { strategyId: 'strip', config: { fill: true } },
+      }),
+    );
+    store.showNode(id('dock'));
+    store.updateContainerConfig(id('frame'), { fill: true });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('dock'), { title: 'Dock' });
+    if (operation === 'shown ancestor') store.hideNode(id('grandparent'));
+    const registry = new Map([['strip', stripStrategy]]);
+    const hosts = ['frame', 'grandparent', 'dock'].map((node) => {
+      const host = new ContainerHost(store, id(node), registry);
+      host.setViewport({ w: 300, h: 100 });
+      return host;
+    });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node === id('dock') ? { ...BOX, w: 0 } : BOX),
+      isPlaced: (node) => operation !== 'shown ancestor' || node !== id('dock'),
+    });
+    store.transact(() => {
+      if (operation === 'transient hide') store.hideNode(id('dock'));
+      store.showNode(id(operation === 'transient hide' ? 'dock' : 'grandparent'));
+      store.moveNode(id('editor'), id('dock'));
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual(
+      operation === 'shown ancestor' ? ['Editor moved to Dock, position 1 of 1'] : [],
+    );
+    for (const host of hosts) host.destroy();
+  },
+);
+
+it('does not let a new installation supply the old arrangement under the same ID', () => {
+  const store = row(
+    'source',
+    ['editor', 'other'],
+    new Store({
+      strategies: new Map([['custom', stripStrategy]]),
+    }),
+  );
+  const source = id('source');
+  store.setStrategy(source, 'custom');
+  store.updateContainerConfig(source, { activeId: id('editor'), fill: true });
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.events.on('container.strategyChanged', ({ to }) => {
+    if (to === 'custom')
+      runStrategyForContainer(store, source, { w: 300, h: 100 }, stackStrategy, undefined);
+  });
+  store.transact(() => {
+    store.setStrategy(source, 'intermediate');
+    store.setStrategy(source, 'custom');
+    store.reorderInParent(id('editor'), 1);
+  });
+  expect(adapter.spoken).toEqual(['Editor moved to position 1 of 1']);
+});
+
+it('compares an outgoing headless layout before considering a newly attached host', () => {
+  const store = row('source', ['other', 'editor']);
+  const source = id('source');
+  store.setStrategy(source, 'stack');
+  store.setActiveChild(source, id('editor'));
+  runStrategyForContainer(store, source, { w: 300, h: 100 }, stackStrategy, undefined);
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  let host: ContainerHost | undefined;
+  store.transact(() => {
+    store.setStrategy(source, 'strip');
+    store.updateContainerConfig(source, { fill: true, maxItems: 1 });
+    host = new ContainerHost(store, source, new Map([['strip', stripStrategy]]));
+    host.setViewport({ w: 300, h: 100 });
+    store.reorderInParent(id('editor'), 0);
+  });
+  expect(adapter.spoken).toEqual([]);
+  host?.destroy();
+});
