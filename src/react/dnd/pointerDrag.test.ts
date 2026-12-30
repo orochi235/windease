@@ -1030,6 +1030,26 @@ it('blocks a pending press when a closed host takes hits across the viewport', (
   }
 });
 
+it('drags within a closed root whose host takes viewport hits', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({ mode: 'closed' });
+  const grip = root.appendChild(document.createElement('button'));
+  const previous = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => host });
+  vi.spyOn(grip, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 40, 20));
+  try {
+    const drag = controller();
+    trackPress(drag, A, { ...start, currentTarget: grip }, 4);
+    move(1);
+    expect(drag.state()?.draggingId).toBe(A);
+    drag.cancel();
+  } finally {
+    if (previous) Object.defineProperty(document, 'elementFromPoint', previous);
+    else Reflect.deleteProperty(document, 'elementFromPoint');
+    host.remove();
+  }
+});
+
 it('accepts visible bare text in a boxless grip', () => {
   const grip = document.body.appendChild(document.createElement('div'));
   grip.style.display = 'contents';

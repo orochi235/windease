@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow dragging inside viewport-filling closed shadow roots when no modal blocks the grip.
+
 - Apply custom drop target policies to keyboard moves and preserve view priority when enablement is unchanged.
 
 - Keep the active tab in external stack strips when a strategy uses explicit null state.
