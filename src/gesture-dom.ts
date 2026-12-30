@@ -190,7 +190,8 @@ function watchMouseUp(
       return;
     if (
       pen &&
-      event.buttons === pen.buttons &&
+      // A legacy mouseup may omit the buttons the pen still holds.
+      (!event.buttons || event.buttons === pen.buttons) &&
       event.timeStamp >= pen.timeStamp &&
       event.timeStamp - pen.timeStamp < 64 &&
       closeTo(event, pen)
