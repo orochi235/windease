@@ -5,7 +5,7 @@ import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import type { StrategyRegistry } from '../layout-types.js';
 import type { LockAxis, LockSet } from '../lock.js';
 import type { MembershipCap, Node, NodeHintsPatch, NodeId, NodeKind } from '../node.js';
-import { chosenChild, drawsChild } from '../showing.js';
+import { chosenChild, drawsChild, publicationLayoutInputs } from '../showing.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput } from '../split-types.js';
 import { ORDER_GRAFT_ROOT } from '../store-structure.js';
@@ -149,6 +149,7 @@ export class Store {
         readGlobals: () => ({ rootIds: c.rootIds, focusedId: c.focusedId }),
         shown: {
           version: () => c.version,
+          inputs: (view, parentId) => publicationLayoutInputs(this[view], parentId),
           draws: (view, parentId, childId) => {
             const parent = this[view].getNode(parentId);
             return parent && drawsChild(this[view], parent, childId);
