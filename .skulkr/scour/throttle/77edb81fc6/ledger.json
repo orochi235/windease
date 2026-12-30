@@ -498,6 +498,66 @@
    "at": "2026-12-26T06:23:09.877Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.3758269,
+   "minutes": 2.1619,
+   "at": "2026-12-29T17:28:27.189Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.3845702,
+   "minutes": 2.762583333333333,
+   "at": "2026-12-29T17:31:32.742Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.4030794,
+   "minutes": 2.766033333333333,
+   "at": "2026-12-29T17:34:32.463Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.47600849999999995,
+   "minutes": 2.7857166666666666,
+   "at": "2026-12-29T17:37:25.418Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.4662393,
+   "minutes": 3.32035,
+   "at": "2026-12-29T17:40:51.686Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2899,6 +2959,158 @@
      41
     ]
    }
+  },
+  {
+   "id": "D97",
+   "claim": "Switching an assigned page can publish before the pane assigned to it",
+   "where": "src/throttle/publisher/globals.ts:88 (chosenLinks)",
+   "severity": "medium",
+   "scenario": "Publish an assigned pager on page 0 with A on page 0 and visible B on page 2. With a 100 ms lifecycle dwell and a 10 ms notify window, hide and show B in separate commits, patch its placement to page 1, and switch the pager to page 1 in that same window. Truth draws only B. The link check skips B because its published lifecycle is already visible and its parent is the same. The pager can publish at 10 ms while B still has its old page assignment, leaving the selected page empty until B publishes. The pager and its withheld chosen child should publish together.",
+   "size": "function",
+   "cause": "lifecycle visibility used in place of layout eligibility",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    47,
+    48
+   ],
+   "sources": {
+    "codex": [
+     44,
+     47,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Pending deadlines can still describe the child chosen before a resize",
+   "where": "src/throttle/publisher/globals.ts:49 (publicationLinks)",
+   "severity": "medium",
+   "scenario": "A mounted container uses a responsive strategy that draws only B when narrow and only A when wide. A is already published, B has just been shown and has 100 ms of lifecycle dwell, and the container has a pending config edit with no dwell. Read getPending for the container while narrow, then set a wide viewport through ContainerHost and read it again before the 10 ms notify timer fires. The second read still reports B's 100 ms gate, even though A is already published and the timer can publish the container at 10 ms. A resize changes the layout's answer without changing any of the cache keys.",
+   "fix": [
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/flush.ts",
+    "src/store/store.ts",
+    "src/container-host/state.ts"
+   ],
+   "size": "design",
+   "cause": "publication link cache ignores layout inputs",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    45,
+    46,
+    47,
+    48
+   ],
+   "sources": {
+    "codex": [
+     44,
+     45,
+     46,
+     47,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "A stack can publish its tab switch while its chosen tab is still filtered out",
+   "where": "src/throttle/publisher/globals.ts:88 (chosenLinks)",
+   "severity": "medium",
+   "scenario": "Mount a stack with visible tabs A and B and an includeChild filter that excludes B while B's metadata says it is unavailable. With lifecycle dwell enabled, hide and immediately show B before the hide publishes, then update its metadata to make it available and select B in the stack. Truth chooses B, but the published B still fails the filter. Because published B is lifecycle-visible and has the same parent, the stack's selection publishes ahead of B and the layout falls back to A until B's dwell expires. The stack and B should publish together.",
+   "size": "function",
+   "cause": "lifecycle visibility used as a proxy for layout eligibility",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    46,
+    47,
+    48
+   ],
+   "sources": {
+    "codex": [
+     45,
+     46,
+     47,
+     48
+    ]
+   },
+   "fix": [
+    "src/showing.ts"
+   ]
+  },
+  {
+   "id": "D100",
+   "claim": "A visible floating pane can miss the wave that selects it as a tab",
+   "where": "src/throttle/publisher/globals.ts:88 (chosenLinks)",
+   "severity": "medium",
+   "scenario": "Use floatingStrategy(stackStrategy) with A and C tiled, A active, and visible B floating with a usable size. With stagger batch 1, update the inner stack selection to B and clear B's floating placement in one transaction. The older parent record can publish first. The published B is still floating and is excluded from the stack, which falls back to A until B's placement publishes in a later wave. Selection and the record that lets the selected pane enter the stack should publish together.",
+   "fix": [
+    "src/store/store.ts",
+    "src/showing.ts"
+   ],
+   "size": "function",
+   "cause": "published lifecycle and parent are treated as proof of layout eligibility",
+   "confidence": "sure",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A stack can switch away from a hidden tab before publishing its blur",
+   "where": "src/throttle/publisher/globals.ts:105 (switches)",
+   "severity": "medium",
+   "scenario": "Publish a stack with focused A in front and visible B behind it. With focus dwell enabled, blur A, hide it, and select B in one transaction. A is still visible and focused in published records during the dwell. The parent is left out of the handoff because drawsChild returns undefined for hidden A in truth, so the parent's new selection can publish immediately and draw B while published focus still points to A. The selection and the blur should publish together.",
+   "fix": [
+    "src/showing.ts"
+   ],
+   "size": "function",
+   "cause": "hidden layout children are treated as unknown during a focus switch",
+   "confidence": "sure",
+   "recurs": "D91",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "codex": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Switching a focused flow container to a stack can publish the strategy change while published focus is still on a child the stack hides",
+   "where": "src/throttle/publisher/globals.ts:105 (switches)",
+   "severity": "medium",
+   "scenario": "Publish a flow container with two visible panes A and B and focus on A. In one transaction set its render hint to placed, select B in its stack config, and focus B. With a 10 ms notification window and 100 ms focus dwell, the published flow view answers undefined for both panes in drawsChild. Neither comparison links the container to the focus handoff. The container publishes at 10 ms and stops drawing A, while published.focusedId still names A until 100 ms. The container should publish with the focus handoff.",
+   "fix": [
+    "src/showing.ts"
+   ],
+   "size": "function",
+   "cause": "visible flow children have no drawing classification in the handoff test",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2943,7 +3155,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "7d2ed75a09a0a1e385a829cc920596c835b05660",
+ "reviewAt": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
  "fixMoves": [
   {
    "run": 176,
@@ -3000,6 +3212,13 @@
    "from": "7ab1032c38aa4dd53a731660f99cf5a0b56134d1",
    "to": "6e8b9bbc6c0aba0e5ea3d0d5183f392bd614696a",
    "changed": true
+  },
+  {
+   "run": 406,
+   "after": 43,
+   "from": "7d2ed75a09a0a1e385a829cc920596c835b05660",
+   "to": "db7639457b82fbed6c5799aafeda3bab061bc50e",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3038,6 +3257,12 @@
    "from": "29c0a37f983938d5d920616894d64c3eff16d588",
    "to": "7d2ed75a09a0a1e385a829cc920596c835b05660",
    "kept": 0.988
+  },
+  {
+   "after": 43,
+   "from": "db7639457b82fbed6c5799aafeda3bab061bc50e",
+   "to": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "kept": 0.991
   }
  ],
  "spotFixes": [
@@ -3067,6 +3292,15 @@
    "from": "7aa19cab095ae50dca20d24f0226a27b7efc66d6",
    "to": "29c0a37f983938d5d920616894d64c3eff16d588",
    "changed": true
+  },
+  {
+   "id": "D86",
+   "run": null,
+   "verdict": "fixed",
+   "after": 43,
+   "from": "db7639457b82fbed6c5799aafeda3bab061bc50e",
+   "to": "db7639457b82fbed6c5799aafeda3bab061bc50e",
+   "changed": false
   }
  ]
 }
