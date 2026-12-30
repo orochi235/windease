@@ -765,7 +765,10 @@ export function AffordanceHandle({
         targetWindow: e.currentTarget.ownerDocument.defaultView,
         move: (move) => latestMove.current(move),
         release,
-        cancel: (reason) => latestFinish.current(false, reason, true),
+        cancel: (reason, event) => {
+          if (reason === 'escape') event.preventDefault();
+          latestFinish.current(false, reason, true);
+        },
       });
       last.current = screenPoint(e);
       const within = elementFrame(e.currentTarget).within(last.current);

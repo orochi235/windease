@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep a native dialog open when Escape cancels a resize or reveal drag.
+
 - Honor keyboard shortcuts claimed by the host before a resize or reveal.
 
 - Remove a temporary reveal tab stop when the caret leaves it.

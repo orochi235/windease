@@ -191,7 +191,10 @@ export function RevealHandle({
           trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
           latestFinish.current(true);
         },
-        cancel: (reason) => latestFinish.current(false, reason),
+        cancel: (reason, event) => {
+          if (reason === 'escape') event.preventDefault();
+          latestFinish.current(false, reason);
+        },
       });
       press.current = {
         session,
