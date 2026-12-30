@@ -383,6 +383,7 @@ export class DragController {
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private dropModal: Element | undefined;
+  private reflection = 0;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
   /** The roots followed now, each with a token for the notification that added it. */
@@ -1018,26 +1019,24 @@ export class DragController {
 
   /** Stamp `data-drop-target` / `data-drop-rejected` onto the hovered element
    *  so CSS can paint affordances. Clears them on hover-leave / drop / cancel. */
-  private reflection = 0;
-
   private reflectHover(state: DragState | null, onlyIfElementChanged = false): void {
-    const reflection = ++this.reflection;
-    const current = () => this.reflection === reflection && this.engine.state() === state;
+    const before = this.reflection;
     const next = state?.hover ?? null;
     const el = next ? this.elementOf(next.targetId) : null;
-    if (!current()) return;
+    if (this.reflection !== before || this.engine.state() !== state) return;
     if (onlyIfElementChanged && this.stamped === el) return;
+    const reflection = ++this.reflection;
     const previous = this.stamped;
     if (previous !== null && previous !== el) {
       previous.removeAttribute('data-drop-target');
-      if (!current()) return;
+      if (this.reflection !== reflection || this.engine.state() !== state) return;
       previous.removeAttribute('data-drop-rejected');
     }
-    if (!current()) return;
+    if (this.reflection !== reflection || this.engine.state() !== state) return;
     this.stamped = el;
     if (!next || !el) return;
     el.setAttribute(next.accepted ? 'data-drop-target' : 'data-drop-rejected', 'true');
-    if (!current()) return;
+    if (this.reflection !== reflection || this.engine.state() !== state) return;
     el.removeAttribute(next.accepted ? 'data-drop-rejected' : 'data-drop-target');
   }
 

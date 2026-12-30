@@ -425,20 +425,28 @@ export function useDropIntentTarget(
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
         const stickySource = sourceId !== undefined && heldPanes?.has(sourceId);
-        const hit = frontPane(stickySource ? children : filtered, elements, point, previewed, heldPanes);
+        const hit = frontPane(
+          stickySource ? children : filtered,
+          elements,
+          point,
+          previewed,
+          heldPanes,
+        );
         const front = hit?.id === sourceId ? undefined : hit;
         const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const gutter =
           !front &&
           heldPanes &&
-          (hit ? stickySlot(heldPanes, hit.id) : stickyGutterAt(
-            children,
-            heldPanes,
-            point,
-            quarter,
-            stickyGap * Math.abs(sign('x')),
-            stickyGap * Math.abs(sign('y')),
-          ));
+          (hit
+            ? stickySlot(heldPanes, hit.id)
+            : stickyGutterAt(
+                children,
+                heldPanes,
+                point,
+                quarter,
+                stickyGap * Math.abs(sign('x')),
+                stickyGap * Math.abs(sign('y')),
+              ));
         const tiled =
           isRow || isPlacedGrid
             ? arranged.members(visible)

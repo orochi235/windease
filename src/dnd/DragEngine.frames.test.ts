@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
-import { storeOrderCommit } from './controlledOrder.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { setTraceSink } from '../trace.js';
+import { storeOrderCommit } from './controlledOrder.js';
 import type { DropTarget } from './DragEngine/index.js';
 import { DragEngine } from './DragEngine/index.js';
 
@@ -225,7 +225,9 @@ describe('sampleFrame', () => {
 
   it('skips containment predicates for unavailable views', () => {
     const { engine, target, hover } = scene();
-    const absent = vi.fn(() => { throw new Error('view is unavailable'); });
+    const absent = vi.fn(() => {
+      throw new Error('view is unavailable');
+    });
     engine.addDropTarget(outer, target({ mayContain: ({ x }) => x < 20 }));
     engine.addDropTarget(outer, target({ present: () => false, mayContain: absent }));
     engine.tryBegin(moving, { x: 50, y: 50 });
@@ -245,31 +247,37 @@ describe('sampleFrame', () => {
     expect(preview?.refresh?.()).toBeUndefined();
   });
 
-  it.each(['resolver', 'admission'] as const)('refuses a release when its %s closes the hit view', (close) => {
-    const { engine, store, target } = scene({ schedule: { request: () => 1, cancel: () => {} } });
-    engine.addDropTarget(outer, target({ bounds: () => ({ x: 200, y: 0, w: 100, h: 100 }) }));
-    let present = true;
-    let releasing = false;
-    let releaseReads = 0;
-    engine.addDropTarget(outer, target({
-      present: () => present,
-      getInsertionIndex: () => {
-        if (releasing && ++releaseReads === 2 && close === 'resolver') present = false;
-        return 0;
-      },
-      acceptPolicy: () => {
-        if (releaseReads >= 2 && close === 'admission') present = false;
-        return true;
-      },
-    }));
-    engine.tryBegin(moving, { x: 50, y: 50 });
-    engine.sampleFrame();
-    expect(engine.state()?.hover?.accepted).toBe(true);
-    releasing = true;
-    engine.drop();
-    expect(releaseReads).toBeGreaterThanOrEqual(2);
-    expect(store.truth.getParent(moving)?.id).toBe(from);
-  });
+  it.each(['resolver', 'admission'] as const)(
+    'refuses a release when its %s closes the hit view',
+    (close) => {
+      const { engine, store, target } = scene({ schedule: { request: () => 1, cancel: () => {} } });
+      engine.addDropTarget(outer, target({ bounds: () => ({ x: 200, y: 0, w: 100, h: 100 }) }));
+      let present = true;
+      let releasing = false;
+      let releaseReads = 0;
+      engine.addDropTarget(
+        outer,
+        target({
+          present: () => present,
+          getInsertionIndex: () => {
+            if (releasing && ++releaseReads === 2 && close === 'resolver') present = false;
+            return 0;
+          },
+          acceptPolicy: () => {
+            if (releaseReads >= 2 && close === 'admission') present = false;
+            return true;
+          },
+        }),
+      );
+      engine.tryBegin(moving, { x: 50, y: 50 });
+      engine.sampleFrame();
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      releasing = true;
+      engine.drop();
+      expect(releaseReads).toBeGreaterThanOrEqual(2);
+      expect(store.truth.getParent(moving)?.id).toBe(from);
+    },
+  );
 
   it('checks writes from a store order owner installed by the release resolver', () => {
     const { engine, store, target } = scene({ schedule: { request: () => 1, cancel: () => {} } });
@@ -278,13 +286,17 @@ describe('sampleFrame', () => {
     const write = vi.fn(() => {
       store.moveNode(moving, outer, { at: 1 });
     });
-    engine.addDropTarget(outer, target({
-      getInsertionIndex: () => {
-        if (releasing && ++reads === 2) engine.registerOrderControl(outer, storeOrderCommit(write));
-        return 0;
-      },
-      acceptPolicy: ({ items }) => items[0]?.id === moving,
-    }));
+    engine.addDropTarget(
+      outer,
+      target({
+        getInsertionIndex: () => {
+          if (releasing && ++reads === 2)
+            engine.registerOrderControl(outer, storeOrderCommit(write));
+          return 0;
+        },
+        acceptPolicy: ({ items }) => items[0]?.id === moving,
+      }),
+    );
     engine.tryBegin(moving, { x: 50, y: 50 });
     engine.sampleFrame();
     expect(engine.state()?.hover?.accepted).toBe(true);

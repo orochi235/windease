@@ -1,10 +1,10 @@
 import type { NodeId } from '../../../node.js';
+import { sameConfig } from '../../../same-config.js';
 import { coreOf } from '../../../store/core.js';
 import { trace } from '../../../trace.js';
 import { type DropPlan, planDrop } from '../commit/plan.js';
-import type { DropCandidate, DropWorld } from '../types.js';
-import { sameConfig } from '../../../same-config.js';
 import { tearStrategyFor } from '../tree.js';
+import type { DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, sameSite, siteFor } from './site.js';
 
 /** A plan and the site it was made for, which the drop's checks judge. */
@@ -42,10 +42,7 @@ export function plannedDrop(
     if (!treeChanged) return { plan, site };
   }
   const current = siteFor(world, draggingId, drop);
-  if (
-    !current ||
-    !sameSite(site, current, treeChanged)
-  ) {
+  if (!current || !sameSite(site, current, treeChanged)) {
     trace('dnd', `${plan.kind} of ${draggingId}: ${site.targetId} changed while planning the drop`);
     return undefined;
   }

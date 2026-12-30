@@ -25,8 +25,7 @@ export function childSlotProjection(
   };
   const filterRecord = (child: Node): Node | undefined => {
     const drawn = drawnAs(child.id);
-    if (drawn !== undefined)
-      return (drawn !== child.id && mounted.getNode(drawn)) || child;
+    if (drawn !== undefined) return (drawn !== child.id && mounted.getNode(drawn)) || child;
     return beforeChildren().find(
       ({ id }) => id !== sourceId && tree.getAncestors(id).some(({ id }) => id === child.id),
     );

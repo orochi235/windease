@@ -1,5 +1,5 @@
-import { focusHost, type AttachedHost } from '../../../focus/strategy-visibility.js';
 import { departureNodes } from '../../../drop-departure.js';
+import { type AttachedHost, focusHost } from '../../../focus/strategy-visibility.js';
 import { layoutContextOf } from '../../../layout-node-adapter.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { sameConfig, strategyOptions } from '../../../same-config.js';

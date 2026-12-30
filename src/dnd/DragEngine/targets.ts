@@ -302,7 +302,9 @@ export function hitTargetAt(
     const at = pointIn.target(id);
     if (!at || target.mayContain?.(at) === false) continue;
     const r =
-      at !== point && target.clips ? displacedFrame(id, target, at, point, pointIn) : target.bounds();
+      at !== point && target.clips
+        ? displacedFrame(id, target, at, point, pointIn)
+        : target.bounds();
     if (!r || !contains(r, at) || !dropBranchVisible(world.store, id, world)) continue;
     if (shut(id, r)) continue;
     hits.push({ id, depth: target.depth?.() ?? 0, target, at });

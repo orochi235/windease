@@ -94,11 +94,21 @@ it('holds a complete gutter at fractional zoom on either axis', () => {
   const width = 100 * 1.1;
   const gap = 10 * 1.1;
   expect(
-    paneLayerAt([pane('colB', start, 0, 0, width), pane('colC', next, 0, 0, width)], STICKY,
-      { x: 181, y: 10 }, gap),
+    paneLayerAt(
+      [pane('colB', start, 0, 0, width), pane('colC', next, 0, 0, width)],
+      STICKY,
+      { x: 181, y: 10 },
+      gap,
+    ),
   ).toEqual({ held: 'y', before: 'colB' });
   expect(
-    paneLayerAt([pane('colB', 0, start, 0, 40, width), pane('colC', 0, next, 0, 40, width)], STICKY,
-      { x: 10, y: 181 }, gap, undefined, true),
+    paneLayerAt(
+      [pane('colB', 0, start, 0, 40, width), pane('colC', 0, next, 0, 40, width)],
+      STICKY,
+      { x: 10, y: 181 },
+      gap,
+      undefined,
+      true,
+    ),
   ).toEqual({ held: 'y', before: 'colB' });
 });

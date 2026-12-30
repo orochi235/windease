@@ -227,12 +227,19 @@ export function createPreviewProjection(
   const tree = trial.reader;
   const created = (id: NodeId) => trial.touched.has(id) && !store.truth.getNode(id);
   const { drawnAs, filterRecord } = childSlotProjection(
-    store.published, tree, parentId, sourceId, created, () => store.truth.getChildren(parentId),
+    store.published,
+    tree,
+    parentId,
+    sourceId,
+    created,
+    () => store.truth.getChildren(parentId),
   );
-  const filter = includeChild && ((child: Node) => {
-    const record = filterRecord(child);
-    return record !== undefined && includeChild(record);
-  });
+  const filter =
+    includeChild &&
+    ((child: Node) => {
+      const record = filterRecord(child);
+      return record !== undefined && includeChild(record);
+    });
   return { created, drawnAs, includeChild: filter };
 }
 

@@ -198,21 +198,20 @@ export class DragEngine {
     if (!active || !verdicts || collapseCandidate !== this.publishedCandidate) return undefined;
     const gesture = this.gesture;
     const offered = this.offeredTarget;
-    const live = () =>
+    if (!collapseCandidate || !offered) return undefined;
+    const targetId = collapseCandidate.targetId;
+    const registered = () =>
       this.gesture === gesture &&
       this.offeredTarget === offered &&
-      this.publishedCandidate === collapseCandidate &&
-      collapseCandidate !== undefined &&
-      offered !== undefined &&
-      world.dropTargets.get(collapseCandidate.targetId) === offered;
-    if (!live()) return undefined;
+      world.dropTargets.get(targetId) === offered;
+    if (!registered()) return undefined;
     const outcome = hoverOutcome(world, active, collapseCandidate, verdicts);
-    return (
-      outcome && live() ? {
-        ...outcome,
-        refresh: () => (live() ? this.previewOutcome : undefined),
-      } : undefined
-    );
+    if (!outcome || !registered() || this.publishedCandidate !== collapseCandidate)
+      return undefined;
+    return {
+      ...outcome,
+      refresh: () => (registered() ? this.previewOutcome : undefined),
+    };
   }
 
   state(): DragState | null {

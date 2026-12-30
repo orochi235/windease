@@ -80,7 +80,7 @@ function countsChild(store: Store, parent: Node, draggingId: NodeId, site?: Drop
     parent.id,
     draggingId,
     (id) => wrapper?.id === id && wrapper.id !== parent.id,
-    () => incumbent ? [incumbent] : [],
+    () => (incumbent ? [incumbent] : []),
   );
   return (child: Node) => {
     if (child.id === draggingId) return true;
@@ -99,7 +99,8 @@ function countRow(
 ): number {
   const counted = countsChild(store, parent, draggingId, site);
   let count = 0;
-  for (const child of view.getChildren(parent.id)) if (counted?.(child) !== false && visible(child)) count++;
+  for (const child of view.getChildren(parent.id))
+    if (counted?.(child) !== false && visible(child)) count++;
   return count;
 }
 

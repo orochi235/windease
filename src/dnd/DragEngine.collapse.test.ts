@@ -102,9 +102,17 @@ describe('DragEngine with a collapse policy', () => {
 
   it('reuses ancestor layout until the collapse answer changes', () => {
     let held = false;
-    const { engine, store } = scene(({ id }) => id === SIDE && held ? { extent: 30 } : null, {}, MAIN_RECT);
+    const { engine, store } = scene(
+      ({ id }) => (id === SIDE && held ? { extent: 30 } : null),
+      {},
+      MAIN_RECT,
+    );
     const layout = vi.fn(stripStrategy.layout);
-    const host = new ContainerHost(store, ROOT, new Map([['strip', { ...stripStrategy, layout } as never]]));
+    const host = new ContainerHost(
+      store,
+      ROOT,
+      new Map([['strip', { ...stripStrategy, layout } as never]]),
+    );
     try {
       host.setViewport({ w: 400, h: 300 });
       engine.tryBegin(DOC, { x: 50, y: 50 });

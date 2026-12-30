@@ -208,9 +208,11 @@ function readStrategyAnswer<Input extends object, Result>(
     return previous.result;
 
   let pointer: StrategyAnswer<Result>['pointer'];
-  const result = run(withLayoutPointer({ ...input }, layout, true, (value) => {
-    pointer = { value: value && { ...value } };
-  }));
+  const result = run(
+    withLayoutPointer({ ...input }, layout, true, (value) => {
+      pointer = { value: value && { ...value } };
+    }),
+  );
   answers[index] = { input, pointer, result };
   return result;
 }
@@ -415,17 +417,23 @@ function askHost(
     if (viewport) {
       if (cached && cached.shown.length > 1) cached.shown.length = 1;
       const placements = readStrategyAnswer(
-        cached?.placements, 0,
+        cached?.placements,
+        0,
         layoutInput(row, NO_POINTER, { state, options, container: viewport }),
-        layout, tracking,
+        layout,
+        tracking,
         (input) => strategy.layout(input).placements,
       );
-      const shown = strategy.shownChildren && readStrategyAnswer(
-        cached?.shown, 0,
-        { items, state, options, container: viewport, ...beside },
-        layout, tracking,
-        (input) => strategy.shownChildren!(input),
-      );
+      const shown =
+        strategy.shownChildren &&
+        readStrategyAnswer(
+          cached?.shown,
+          0,
+          { items, state, options, container: viewport, ...beside },
+          layout,
+          tracking,
+          (input) => strategy.shownChildren!(input),
+        );
       const enterable = shown && new Set<string>(shown);
       for (const id of asked.keys()) {
         const r = placements.get(id);
@@ -447,9 +455,8 @@ function askHost(
     const ask = (asking: typeof items) => {
       const query = { items: judge(asking), state, options, ...beside };
       if (strategy.shownChildren)
-        return readStrategyAnswer(
-          cached?.shown, queryIndex++, query, layout, tracking,
-          (input) => strategy.shownChildren!(input),
+        return readStrategyAnswer(cached?.shown, queryIndex++, query, layout, tracking, (input) =>
+          strategy.shownChildren!(input),
         );
       if (!stack) return undefined;
       const tabs = stack.items(query.items);

@@ -43,6 +43,8 @@ export class AcceptVerdicts {
 
   /** The answer for `targetId`: the kept one inside an operation, else `ask`'s. */
   answer(targetId: NodeId, ask: () => boolean): boolean {
+    // A detached probe inside another trial cannot start a trial or keep a missed answer.
+    if (this.#detached && !this.#asking.size && !this.#settling && this.inOperation()) return false;
     this.#used.add(targetId);
     const kept = this.#kept.get(targetId);
     if (this.#asking.has(targetId)) {

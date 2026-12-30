@@ -8,6 +8,7 @@ import { asNodeId, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { checkReparentPolicy } from './DragEngine/accept/check.js';
+import { checkAccept } from './DragEngine/accept/trial.js';
 import { commitDrop } from './DragEngine/commit/drop.js';
 import { DragEngine } from './DragEngine/index.js';
 import { createDropWorld } from './hand-preview.js';
@@ -716,4 +717,58 @@ describe('a landing that sends the pane to another container', () => {
     engine.cancel();
     for (const host of hosts) host.destroy();
   });
+});
+
+it.each(['stack', 'split'] as const)('discards a %s planned for a replaced incumbent', (kind) => {
+  const store = fixture();
+  const original = store.truth.getNode(onto)?.lifecycle;
+  const replace = () => {
+    store.unregisterNode(onto);
+    add(store, { id: onto, parentId: target });
+    return asNodeId('named');
+  };
+  const world = createDropWorld(store);
+  const offer = () => ({
+    targetId: target,
+    intent:
+      kind === 'split'
+        ? ({ kind, ontoId: onto, axis: 'x', edge: 'end' } as const)
+        : { kind, ontoId: onto },
+  });
+  expect(
+    commitDrop(
+      world,
+      { makeStackId: replace, makeSplitId: replace, splitConfig: undefined },
+      source,
+      offer,
+      () => true,
+      () => true,
+    ),
+  ).toBe(false);
+  expect(store.truth.getNode(onto)?.lifecycle).toBe(original);
+  expect(checkAccept({ ...world, readWrapperId: replace }, source, offer())).toBe(false);
+  expect(store.truth.getNode(onto)?.lifecycle).not.toBe(original);
+});
+
+it.each(['stack', 'split'] as const)('filters a new %s by the slot it takes', (kind) => {
+  const store = fixture();
+  const host = new ContainerHost(store, target, new Map([['strip', stripStrategy as never]]), {
+    includeChild: ({ id }) => id === onto,
+  });
+  const engine = new DragEngine(store);
+  engine.addDropTarget(target, {
+    bounds,
+    getDropIntent: () =>
+      kind === 'split' ? { kind, ontoId: onto, axis: 'x', edge: 'end' } : { kind, ontoId: onto },
+    acceptPolicy: ({ items }) => items.length === 1,
+  });
+  try {
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.truth.getParent(source)?.id).toBe(store.truth.getParent(onto)?.id);
+  } finally {
+    engine.cancel();
+    host.destroy();
+  }
 });
