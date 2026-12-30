@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Document that hosted departure hooks run only for persisted strategy state outside flow mode.
+
 - Document the strategy inputs for hosted split previews and direct layout calls.
 
 - Clarify which panes custom resize affordances should list in affects.

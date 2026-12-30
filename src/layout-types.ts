@@ -838,8 +838,10 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     pointer?: LayoutPoint | undefined;
     hidden?: HiddenItem[];
   }): TState;
-  /** Drop state belonging to a child that left the container structurally.
-   * Visibility changes keep its state. Runs synchronously while a host is attached. */
+  /** Drop persisted state belonging to a child that left structurally. Runs
+   * synchronously while a host is attached, with persisted state and outside
+   * flow mode. Seeded state does not trigger this hook. Visibility changes
+   * keep the child's state. */
   depart?(id: ItemId, state: TState, context?: DepartureLayout): TState;
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
