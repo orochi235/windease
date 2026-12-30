@@ -2246,7 +2246,9 @@ callback counts as the owner's answer for drag cancellation. If an owner
 clamps or otherwise changes the proposal and writes it later, call
 `change.acknowledge?.(placement)` with the placement it commits. Each
 proposal has its own acknowledgement, including in React's
-`onPlacementChange`.
+`onPlacementChange`. A keyboard move is announced where the owner put
+the pane, including a clamp set as React state in the callback; one that
+lands in a later render is announced only if acknowledged.
 
 Gutters are operable from the keyboard. Each renders as `role="separator"`
 carrying `aria-orientation` and `aria-valuenow` / `aria-valuemin` /

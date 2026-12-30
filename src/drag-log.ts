@@ -195,6 +195,23 @@ function handedAt(handoffs: readonly Offer[], key: string, current: unknown): nu
   });
 }
 
+/**
+ * Take where a pane now stands as its owner's answer to the last offer of each key it was handed.
+ * For a key's move once the owner's own render has committed: React holds a state update made in the
+ * commit callback until the event ends, so an owner that snapped the offer has not written it before.
+ */
+export function settleKeyMove(store: Store, log: DragLog, id: NodeId): void {
+  const pane = log[dragPanes].get(id);
+  const node = store.truth.getNode(id);
+  if (!pane || !node?.membership || node.lifecycle !== pane.lifecycle) return;
+  const { placement } = node.membership;
+  const moved = [...pane.placement].some(
+    ([key, { from, latest }]) => latest && !samePlacementValue(placement[key], from),
+  );
+  if (!moved) return;
+  for (const { latest } of pane.placement.values()) latest?.handoff.acknowledge?.(placement);
+}
+
 /** Capture which writes can still explain the drawn position of a pane after a key. */
 export function dragMoveStands(
   log: DragLog,

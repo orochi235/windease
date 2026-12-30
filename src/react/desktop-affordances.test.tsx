@@ -831,6 +831,51 @@ describe('desktop affordances in <Container>', () => {
     expect(handle.nextElementSibling?.textContent).toMatch(/ at 110, 0$/);
   });
 
+  it.each([false, true])(
+    'announces a late snapped answer only when its owner acknowledges it (%s)',
+    async (acknowledged) => {
+      const store = new Store();
+      let land = () => {};
+      function Desktop() {
+        const [x, setX] = useState(100);
+        return (
+          <Zone
+            strategyId="desktop"
+            config={{ drag: true }}
+            viewport={{ w: 200, h: 100 }}
+            affordances
+          >
+            <Panel
+              id={asNodeId('a')}
+              title="Window"
+              placement={{ x, y: 0 }}
+              hints={{ preferredSize: { w: 50, h: 50 } }}
+              onPlacementChange={(next, change) => {
+                land = () => {
+                  if (acknowledged) change.acknowledge?.({ ...next, x: 110 });
+                  setX(110);
+                };
+              }}
+            />
+          </Zone>
+        );
+      }
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={STRATEGIES}>
+            <Desktop />
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      const handle = container.querySelector('[data-affordance-hit="desktop:drag:a"]')!;
+      fireEvent.keyDown(handle, { key: 'ArrowRight' });
+      expect(handle.nextElementSibling?.textContent).toBe('');
+      await act(async () => land());
+      expect(placementOf(store, 'a').x).toBe(110);
+      expect(handle.nextElementSibling?.textContent).toMatch(acknowledged ? / at 110, 0$/ : /^$/);
+    },
+  );
+
   it('says nothing when the app moves a window after a key moved it, or a clamped one could not', async () => {
     const { store, hit } = renderDesktop({ drag: true, clamp: true });
     const said = (id: string) => hit(`desktop:drag:${id}`).nextElementSibling?.textContent;

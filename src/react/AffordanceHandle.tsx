@@ -2,6 +2,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,6 +16,7 @@ import {
   dragResized,
   mergeDragLog,
   releaseDragHandoffs,
+  settleKeyMove,
   startOver,
   undoDrag,
 } from '../drag-log.js';
@@ -872,6 +874,12 @@ export function AffordanceHandle({
   }, [finishKeyMove, moved?.message]);
   const { x: atX, y: atY } = affordance.rect;
   const movedId = affordance.childId as NodeId | undefined;
+  // Runs after the layout effects that write a controlled placement in the key's own commit, and
+  // before the render that draws it. A write after this is the app's unless its owner acknowledges it.
+  useEffect(() => {
+    if (moved && moved.message === undefined && keyMoveLog.current && movedId !== undefined)
+      settleKeyMove(store, keyMoveLog.current, movedId);
+  }, [moved, movedId, store]);
   if (
     moved &&
     moved.message === undefined &&
