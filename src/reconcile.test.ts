@@ -624,6 +624,30 @@ describe('strategy options written between declarative changes', () => {
     });
   });
 
+  it.each([
+    reconciliationOptionsFor(desktopStrategy(gridStrategy)),
+    reconciliationOptionsFor(pageStrategy(gridStrategy)),
+    undefined,
+  ])('keeps and replaces opaque inner options', (scope) => {
+    class Options {
+      get resizable() {
+        return true;
+      }
+    }
+    const store = build();
+    const inner = new Options();
+    const previous = { inner };
+    reconcileContainerConfig(store, Z, previous, {}, scope);
+    const next = { inner, iconFrom: 'first' };
+    reconcileContainerConfig(store, Z, next, previous, scope);
+    expect(store.truth.getNode(Z)?.container?.config).toHaveProperty('inner', inner);
+    const replacement = new Options();
+    reconcileContainerConfig(store, Z, { ...next, inner: replacement }, next, scope);
+    expect((store.truth.getNode(Z)?.container?.config as { inner: unknown }).inner).toBe(
+      replacement,
+    );
+  });
+
   describe('a setting the desktop and its tiled strategy both read, as inner goes', () => {
     const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
     const inner = { overflowMode: 'unplaced' };

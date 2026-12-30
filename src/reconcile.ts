@@ -6,7 +6,7 @@ import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layo
 import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
-import { isRecord, sameConfig, strategyOptions } from './same-config.js';
+import { isPlainRecord, isRecord, sameConfig, strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { type ConfigWriteOptions, DECLARES_SELECTION } from './store/options.js';
@@ -201,7 +201,7 @@ function unownedOptions(
     Object.entries(live).flatMap(([key, value]) => {
       if (!Object.hasOwn(declared, key)) return [[key, value]];
       const before = declared[key];
-      if (!isOptionGroup(key) || !isRecord(value) || !isRecord(before)) return [];
+      if (!isOptionGroup(key) || !isPlainRecord(value) || !isPlainRecord(before)) return [];
       const remaining = unownedOptions(value, before);
       return Object.keys(remaining).length > 0 ? [[key, remaining]] : [];
     }),
@@ -218,7 +218,7 @@ function preserveOptions(
       const existing = to[key];
       return [
         key,
-        isOptionGroup(key) && isRecord(value) && isRecord(existing)
+        isOptionGroup(key) && isPlainRecord(value) && isPlainRecord(existing)
           ? { ...value, ...existing }
           : existing,
       ];
@@ -314,6 +314,19 @@ function reachedOptions(
  * bag its strategy reads, whichever shape declared it; the result is written
  * in the shape `declared` uses.
  */
+function reconcileInnerBag(
+  next: OptionBag,
+  prev: OptionBag,
+  live: OptionBag,
+  scope: ReconcileInnerOptions | undefined,
+): OptionBag {
+  if (!isPlainRecord(next) || !isPlainRecord(prev) || !isPlainRecord(live)) {
+    return sameConfig(next, prev) ? live : next;
+  }
+  const patch = scopedConfigPatch(next, prev, live, scope);
+  return Object.keys(patch).length === 0 ? live : mergeConfigRecord(live, patch);
+}
+
 function scopedConfigPatch(
   declared: OptionBag,
   before: OptionBag,
@@ -330,10 +343,7 @@ function scopedConfigPatch(
     return configPatch(declared, before, current);
   if (scope.mode !== 'flat') {
     if (replaced) return configPatch(declared, before, current);
-    const inner = mergeConfigRecord(
-      live.inner,
-      scopedConfigPatch(next.inner, prev.inner, live.inner, scope.inner),
-    );
+    const inner = reconcileInnerBag(next.inner, prev.inner, live.inner, scope.inner);
     return {
       ...configPatch(next.outer, prev.outer, current),
       inner: next.nested || Object.keys(inner).length > 0 ? inner : undefined,
@@ -354,10 +364,7 @@ function scopedConfigPatch(
       baseline,
       (key) => isShared(key) && !Object.hasOwn(next.inner, key) && Object.hasOwn(next.outer, key),
     );
-  const inner = mergeConfigRecord(
-    live.inner,
-    scopedConfigPatch(next.inner, baseline, live.inner, scope.inner),
-  );
+  const inner = reconcileInnerBag(next.inner, baseline, live.inner, scope.inner);
 
   if (next.nested) {
     const { inner: _next, ...nextFlat } = declared;
@@ -374,6 +381,7 @@ function scopedConfigPatch(
   const keepsNested =
     !replaced &&
     (!prev.nested ||
+      !isPlainRecord(inner) ||
       Object.hasOwn(inner, 'inner') ||
       Object.keys(inner).some(
         (key) =>
@@ -403,7 +411,9 @@ function unscopedConfigPatch(
 ): OptionBag {
   if (!isRecord(before.inner) || declared.inner !== undefined)
     return configPatch(declared, before, current);
-  const remaining = unownedOptions(isRecord(current.inner) ? current.inner : {}, before.inner);
+  if (!isPlainRecord(before.inner) || !isPlainRecord(current.inner))
+    return configPatch(declared, before, current);
+  const remaining = unownedOptions(current.inner, before.inner);
   const moved = preserveOptions(forwardedOptions(remaining, undefined), current);
   return {
     ...moved,
@@ -428,16 +438,15 @@ function configPatch(
     const live = isRecord(current) ? current[key] : undefined;
     if (
       isOptionGroup(key) &&
-      (value === undefined || isRecord(value)) &&
-      (isRecord(live) || isRecord(before[key]))
+      (value === undefined || isPlainRecord(value)) &&
+      (live === undefined || isPlainRecord(live)) &&
+      (before[key] === undefined || isPlainRecord(before[key])) &&
+      (live !== undefined || before[key] !== undefined)
     ) {
       // These bags can carry independently written strategy options.
-      const edited: Record<string, unknown> = Object.assign(
-        Object.create(null),
-        isRecord(live) ? live : undefined,
-      );
-      const changes = configPatch(value, isRecord(before[key]) ? before[key] : {}, live);
-      const merged = mergeConfigRecord(edited, changes);
+      const baseline = before[key];
+      const changes = configPatch(value, isPlainRecord(baseline) ? baseline : {}, live);
+      const merged = mergeConfigRecord(live ?? {}, changes);
       patch[key] = value === undefined && Object.keys(merged).length === 0 ? undefined : merged;
     } else {
       patch[key] = value;

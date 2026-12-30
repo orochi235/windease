@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep inherited options on desktop and pager configurations supplied as instances.
+
 - Keep collapsed and margin-bearing sidebars in the correct workspace track.
 
 - Keep shared sidebar widths stable when workspace root IDs change.
