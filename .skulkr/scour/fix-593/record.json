@@ -1,0 +1,371 @@
+{
+ "run": 593,
+ "areas": [
+  {
+   "area": "core.part1_3",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c25a38bd8d354e55e8a2905f5ea37f29e4f13294",
+     "defects": [
+      {
+       "id": "D376",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.test.ts"
+       ]
+      },
+      {
+       "id": "D372",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D369",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.test.ts",
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D379",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.test.ts"
+       ]
+      },
+      {
+       "id": "D373",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D370",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D371",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D378",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D380",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D381",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts",
+        "src/store/focus/focus.ts",
+        "src/store/move/transit.ts"
+       ]
+      },
+      {
+       "id": "D374",
+       "recurrent": false,
+       "files": [
+        "src/fsm.test.ts"
+       ]
+      },
+      {
+       "id": "D377",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D376",
+       "verdict": "fixed",
+       "line": "[D376] Pen chord release ends a mouse drag (scour) | fixed 426dbb8e0",
+       "sha": "426dbb8e0"
+      },
+      {
+       "id": "D372",
+       "verdict": "fixed",
+       "line": "[D372] Foreign mouse chord ends an ID-only drag (scour) | fixed 426dbb8e0",
+       "sha": "426dbb8e0"
+      },
+      {
+       "id": "D369",
+       "verdict": "fixed",
+       "line": "[D369] New mouse press leaves a stale type-only session active (scour) | fixed 6626e19a8",
+       "sha": "6626e19a8"
+      },
+      {
+       "id": "D379",
+       "verdict": "fixed",
+       "line": "[D379] Native selection drag strands a custom pointer session (scour) | fixed 2bc6b633d",
+       "sha": "2bc6b633d"
+      },
+      {
+       "id": "D373",
+       "verdict": "fixed",
+       "line": "[D373] Hidden document leaves a pointer session active (scour) | fixed 3e5bc71b8",
+       "sha": "3e5bc71b8"
+      },
+      {
+       "id": "D370",
+       "verdict": "fixed",
+       "line": "[D370] Silently declined pointer capture reports success (scour) | fixed 080bc0126",
+       "sha": "080bc0126"
+      },
+      {
+       "id": "D371",
+       "verdict": "fixed",
+       "line": "[D371] In-flight offer changes the arm during settlement (scour) | fixed 6ca8be02d",
+       "sha": "6ca8be02d"
+      },
+      {
+       "id": "D378",
+       "verdict": "fixed",
+       "line": "[D378] Release rejects an unchanged anonymous arm (scour) | fixed 6a918f62a",
+       "sha": "6a918f62a"
+      },
+      {
+       "id": "D380",
+       "verdict": "fixed",
+       "line": "[D380] Reentrant offer publication recurses without bound (scour) | fixed d97107153",
+       "sha": "d97107153"
+      },
+      {
+       "id": "D381",
+       "verdict": "fixed",
+       "line": "[D381] Reused machine delivers a store transition twice (scour) | fixed c9dec04e9",
+       "sha": "c9dec04e9"
+      },
+      {
+       "id": "D374",
+       "verdict": "fixed",
+       "line": "[D374] Feedback across machines exceeds the response limit (scour) | fixed 4350cc32d",
+       "sha": "4350cc32d"
+      },
+      {
+       "id": "D377",
+       "verdict": "fixed",
+       "line": "[D377] Ownership changes reorder machine notifications (scour) | fixed 9535636bb",
+       "sha": "9535636bb"
+      }
+     ],
+     "commits": 20,
+     "branch": "scour593-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.2438034434782608,
+     "minutes": 11.141504347826087
+    }
+   ]
+  },
+  {
+   "area": "core.part1_4",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c25a38bd8d354e55e8a2905f5ea37f29e4f13294",
+     "defects": [
+      {
+       "id": "D315",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D317",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D321",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D316",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D319",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D318",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D322",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D323",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D314",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D313",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D320",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D315",
+       "verdict": "fixed",
+       "line": "[D315] History drops a buffer resize-limit change (scour) | fixed a80b82288",
+       "sha": "a80b82288"
+      },
+      {
+       "id": "D317",
+       "verdict": "fixed",
+       "line": "[D317] History drops changes to own properties on Maps (scour) | fixed a80b82288",
+       "sha": "a80b82288"
+      },
+      {
+       "id": "D321",
+       "verdict": "fixed",
+       "line": "[D321] History ignores property enumerability changes (scour) | fixed a80b82288",
+       "sha": "a80b82288"
+      },
+      {
+       "id": "D316",
+       "verdict": "fixed",
+       "line": "[D316] Unchanged accessors discard redo (scour) | fixed a80b82288",
+       "sha": "a80b82288"
+      },
+      {
+       "id": "D319",
+       "verdict": "fixed",
+       "line": "[D319] History matches retained lookup identities crosswise (scour) | fixed a80b82288",
+       "sha": "a80b82288"
+      },
+      {
+       "id": "D318",
+       "verdict": "fixed",
+       "line": "[D318] Mounted page state masks a lock in the requested page (scour) | fixed eff7480bc",
+       "sha": "eff7480bc"
+      },
+      {
+       "id": "D322",
+       "verdict": "fixed",
+       "line": "[D322] Projected arrivals lose inherited resize locks (scour) | fixed eff7480bc",
+       "sha": "eff7480bc"
+      },
+      {
+       "id": "D323",
+       "verdict": "fixed",
+       "line": "[D323] Published seam uses stale axis coupling (scour) | fixed 3db3c6f26. Is one additional shape projection per eligible nested root acceptable while publication is held?",
+       "sha": "3db3c6f26"
+      },
+      {
+       "id": "D314",
+       "verdict": "fixed",
+       "line": "[D314] Nested resize-lock walk uses stale pane geometry (scour) | fixed 3db3c6f26",
+       "sha": "3db3c6f26"
+      },
+      {
+       "id": "D313",
+       "verdict": "fixed",
+       "line": "[D313] Wrapped overflow measures the window instead of the icon (scour) | fixed e95211e31. Is projecting candidates that the wrapper may subsequently exclude acceptable on the overflow path?",
+       "sha": "e95211e31"
+      },
+      {
+       "id": "D320",
+       "verdict": "fixed",
+       "line": "[D320] Mounted filter incorrectly collapses a headless container (scour) | fixed 80fa089a4",
+       "sha": "80fa089a4"
+      }
+     ],
+     "commits": 20,
+     "branch": "scour593-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.140153156521739,
+     "minutes": 10.213045652173914
+    }
+   ]
+  }
+ ],
+ "commit": "c25a38bd8d354e55e8a2905f5ea37f29e4f13294",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T04:57:53.151Z"
+}
