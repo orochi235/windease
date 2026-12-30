@@ -90,7 +90,7 @@ export function seamInLines(
   const away = ({ rect }: DropChild, on: 'x' | 'y') =>
     Math.max(rect[on] - point[on], point[on] - end(rect, on), 0);
   const overlaps = ({ rect: a }: DropChild, { rect: b }: DropChild) =>
-    a[across] < end(b, across) && end(a, across) > b[across];
+    a[across] === b[across] || (a[across] < end(b, across) && end(a, across) > b[across]);
   let near = front;
   if (!near) {
     let under = oneLine ? panes : panes.filter((pane) => away(pane, across) === 0);

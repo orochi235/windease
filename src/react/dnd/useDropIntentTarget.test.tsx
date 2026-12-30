@@ -870,6 +870,17 @@ it.each([
 
 it.each([
   {
+    name: 'the gutter before a zero-height grid row',
+    css: { display: 'grid', gridTemplateColumns: '150px 150px', rowGap: '20px' },
+    boxes: [
+      [0, 0, 150, 100],
+      [150, 0, 150, 100],
+      [0, 120, 150, 0],
+    ],
+    point: [25, 110],
+    index: 2,
+  },
+  {
     name: 'a full-width heading',
     css: { display: 'grid', gridTemplateRows: '80px 100px', gridTemplateColumns: '150px 150px' },
     boxes: [

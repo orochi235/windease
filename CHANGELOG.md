@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the insertion seam before a zero-height grid row when hovering in its preceding gutter.
+
 - Keep portaled drop targets under the pointer when a preview moves their logical slots.
 
 - Document how to refresh a resting drag after a store-backed order callback’s external inputs change.
