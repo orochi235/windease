@@ -335,6 +335,7 @@ function ancestorDepth(el: Element): number {
 
 interface DropElementRegistration {
   target?: DropTarget;
+  readonly childPoints: DropTarget['childPoints'];
   readElement(): Element | null;
   element(): Element | null;
   scrollElement(): Element | null;
@@ -642,6 +643,9 @@ export class DragController {
         const scroll = options?.scrollEl;
         return (typeof scroll === 'function' ? scroll() : scroll) ?? null;
       },
+      get childPoints() {
+        return options?.childPoints;
+      },
       get edgeScroll() {
         return options?.edgeScroll;
       },
@@ -720,7 +724,19 @@ export class DragController {
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.drawnPlacements ? { drawnPlacements: options.drawnPlacements } : {}),
-      ...(options?.childPoints ? { childPoints: options.childPoints } : {}),
+      childPoints: () => {
+        if (registration.childPoints) return registration.childPoints();
+        const el = registration.element();
+        if (!el) return undefined;
+        for (let i = layers.length - 1; i >= 0; i--) {
+          const layer = layers[i]!;
+          if (!layer.childPoints) continue;
+          const owner = layer.element();
+          if (owner && (containsElement(owner, el) || containsElement(el, owner)))
+            return layer.childPoints();
+        }
+        return undefined;
+      },
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
       scroll: {

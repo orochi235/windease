@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep portal drop geometry from inheriting displacement from another rendering.
+
 - Release floating placement and state when structural drops dock panes from headless containers.
 
 - Refuse hand-set previews whose landing hooks remove or replace the dragged pane.
