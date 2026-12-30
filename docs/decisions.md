@@ -68,7 +68,8 @@ A decision here changes only by a new ruling; add its date.
 Ceiling fitting first finds the most coverage permitted by the floors. For a
 fixed choice of stacked suppliers it minimizes movement by sizing priority,
 then compares relative changes among positive unlocked sidebars from largest
-to smallest. The coverage search can prune a branch once its upper bound
+to smallest. Growth and shrinkage both count, so a sidebar in one row may give up
+room to keep growth even in another. The coverage search can prune a branch once its upper bound
 matches the fit already found.
 
 Starting with that fit, the solver tries replacing one stacked supplier at a
