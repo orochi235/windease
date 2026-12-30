@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep text-only touch grips usable beside icons that are hidden with CSS.
+
 - Refresh touch handling when a nested shadow stylesheet changes a drag grip’s layout.
 
 - Keep frame transforms and fallback drag ghosts aligned inside the browser top layer.

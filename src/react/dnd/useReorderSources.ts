@@ -148,18 +148,27 @@ type GripWatchNode = Node;
  * its place in the parent's layout, while one around text and elements would join them into one item.
  */
 function hasOnlyGripText(element: Element, watch: Set<GripWatchNode>): boolean {
+  const view = element.ownerDocument.defaultView;
   let text = false;
-  let elements = false;
-  for (const node of renderedChildren(element)) {
-    if (node.nodeType === 1) {
-      const { localName } = node as Element;
-      if (localName !== 'style' && localName !== 'script') elements = true;
+  let boxes = false;
+  const visit = (parent: Element) => {
+    for (const node of renderedChildren(parent)) {
+      if (node.nodeType === 3) {
+        watch.add(node);
+        if (node.textContent?.trim()) text = true;
+      } else if (node.nodeType === 1) {
+        const child = node as Element;
+        if (child.localName === 'style' || child.localName === 'script') continue;
+        watch.add(child);
+        if (child.shadowRoot) watch.add(child.shadowRoot);
+        const display = view?.getComputedStyle(child).display;
+        if (display === 'contents') visit(child);
+        else if (display !== 'none') boxes = true;
+      }
     }
-    if (node.nodeType !== 3) continue;
-    watch.add(node);
-    if (node.textContent?.trim()) text = true;
-  }
-  return text && !elements;
+  };
+  visit(element);
+  return text && !boxes;
 }
 
 function watchGripTree(
