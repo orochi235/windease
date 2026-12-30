@@ -2558,9 +2558,10 @@ it.each([
   { count: 1, visibility: 'visible' },
   { count: 2, visibility: 'visible' },
   { count: 1, visibility: 'hidden' },
+  { count: 1, visibility: 'hidden', boxed: true },
 ])(
-  'stacks onto a display: contents flow pane with $visibility visibility and $count boxes',
-  async ({ count, visibility }) => {
+  'stacks onto a flow pane with $visibility visibility and $count boxes (boxed $boxed)',
+  async ({ count, visibility, boxed }) => {
     let controller!: DragController;
     const tree = (preview: boolean) => (
       <Provider store={store}>
@@ -2584,8 +2585,11 @@ it.each([
     bounds(getByTestId('inner'), 0, 300, 200);
     bounds(getByTestId('header'), 0, 300, 50);
     const body = getByTestId('body');
-    body.style.display = 'contents';
-    body.getBoundingClientRect = () => new DOMRect();
+    if (boxed) bounds(body, 50, 300, 150);
+    else {
+      body.style.display = 'contents';
+      body.getBoundingClientRect = () => new DOMRect();
+    }
     body.style.visibility = visibility;
     for (let i = 0; i < count; i++) {
       const child = body.appendChild(document.createElement('div'));

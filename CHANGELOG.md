@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow structural drops on a pane’s visible descendants when its own box is hidden.
+
 - Keep text-only touch grips usable beside icons that are hidden with CSS.
 
 - Refresh touch handling when a nested shadow stylesheet changes a drag grip’s layout.

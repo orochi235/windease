@@ -479,7 +479,7 @@ function drawnNodes(pane: Element, container: Element, dragged = false): readonl
   for (let box = pane.parentElement; box && box !== container; box = box.parentElement) {
     if (view.getComputedStyle(box).display === 'none') return [];
   }
-  return css.display === 'contents' ? contentsNodes(pane, view, css) : isVisible(css) ? [pane] : [];
+  return css.display !== 'contents' && isVisible(css) ? [pane] : contentsNodes(pane, view, css);
 }
 
 function isVisible({ visibility }: CSSStyleDeclaration): boolean {
@@ -493,8 +493,8 @@ function contentsNodes(boxless: Element, view: Window, style: CSSStyleDeclaratio
     if (node.nodeType !== 1) continue;
     const css = view.getComputedStyle(node as Element);
     if (css.display === 'none') continue;
-    if (css.display === 'contents') nodes.push(...contentsNodes(node as Element, view, css));
-    else if (isVisible(css)) nodes.push(node);
+    if (css.display !== 'contents' && isVisible(css)) nodes.push(node);
+    else nodes.push(...contentsNodes(node as Element, view, css));
   }
   return nodes;
 }
