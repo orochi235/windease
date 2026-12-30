@@ -123,6 +123,12 @@ function finishTeardowns(scope: BindingScope): void {
   }
 }
 
+/** Render before a preset's shell so its descendants see completed replacements. */
+export function FinishBindingTeardowns({ store }: { store: Store }): null {
+  useLayoutEffect(() => finishTeardowns(scopeFor(store)));
+  return null;
+}
+
 /** The microtask serves a commit that leaves no binding to finish it sooner. */
 function deferTeardown(scope: BindingScope, id: NodeId, teardown: Register): void {
   if (scope.pendingTeardown.size === 0) queueMicrotask(() => finishTeardowns(scope));
@@ -342,11 +348,8 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           cancelWait = waitFor(scope.owners, id, again);
           return;
         }
-        // Rendered inside a preset, this belongs to the one replacing a node on its way out.
-        const parentLeaving =
-          parent !== null &&
-          latest.current.jsxParent === parent &&
-          scope.pendingTeardown.has(parent);
+        // A child declared in this commit belongs to the replacement of its parent.
+        const parentLeaving = parent !== null && scope.pendingTeardown.has(parent);
         if (parent !== null && (parentLeaving || !store.truth.getNode(parent)?.container)) {
           waiting.current = 'parent';
           retryParent.current = () => writeDuringRender(again);
@@ -543,9 +546,13 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         });
       const node = store.truth.getNode(id);
       const to = rehomeTarget(store, id, declared().opts.rehome);
-      if (owns(node) && rehomeWaitsForDeletion(store, scope, node, to))
-        deferTeardown(scope, id, teardown);
-      else teardown();
+      if (owns(node) && rehomeWaitsForDeletion(store, scope, node, to)) {
+        deferTeardown(scope, id, () => {
+          // Without a replacement, explicit children join the outgoing parent's rehome.
+          if (!scope.owners.has(id)) ready(scope.parents, id);
+          teardown();
+        });
+      } else teardown();
     };
   }, [id, store]);
 

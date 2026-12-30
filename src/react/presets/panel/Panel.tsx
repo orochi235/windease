@@ -5,7 +5,7 @@ import { assertPlacementProp } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
-import { useNodeBinding } from '../../useNodeBinding.js';
+import { FinishBindingTeardowns, useNodeBinding } from '../../useNodeBinding.js';
 import { defined } from '../defined.js';
 import { useMeasure, usePlacementControl, usePresetStrategy } from '../layout-hooks.js';
 import type { AffordanceHostProps, CommonBindingProps, PresentationalProps } from '../props.js';
@@ -185,12 +185,15 @@ export function Panel(props: PanelProps) {
   const strategyId = usePresetStrategy(id);
   const hostsLayout = strategyId !== undefined && registry?.has(strategyId) === true;
   return (
-    <PanelShell
-      {...props}
-      id={id}
-      elementRef={elementRef}
-      measure={measure}
-      hostsLayout={hostsLayout}
-    />
+    <>
+      <FinishBindingTeardowns store={store} />
+      <PanelShell
+        {...props}
+        id={id}
+        elementRef={elementRef}
+        measure={measure}
+        hostsLayout={hostsLayout}
+      />
+    </>
   );
 }

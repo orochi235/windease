@@ -36,6 +36,7 @@ import {
 } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
+import { markRenderer } from './focus/domFocusAdapter.js';
 import { ignoreMoves, listenForMoves } from './focus/geometry-moves.js';
 import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
@@ -258,6 +259,13 @@ export function Workspace({
   const owner = useMemo(() => ({ store, key: nextWorkspaceBinding++ }), [store]);
   const parentResizing = useContext(ResizeGestureContext);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const registerWrapper = useCallback(
+    (element: HTMLDivElement | null) => {
+      wrapperRef.current = element;
+      if (element) markRenderer(element, store);
+    },
+    [store],
+  );
   const [els, setEls] = useState<ReadonlyMap<NodeId, HTMLElement>>(() => new Map());
   const [rects, setRects] = useState<ReadonlyMap<NodeId, MeasuredRoot>>(() => new Map());
   const [draggingOwner, setDraggingOwner] = useState<number | null>(null);
@@ -606,7 +614,7 @@ export function Workspace({
       <LayoutContext.Provider value={shared}>
         <ResizeGestureContext.Provider value={parentResizing || dragging || resizePaintPending}>
           <div
-            ref={wrapperRef}
+            ref={registerWrapper}
             className={className ? `windease-workspace ${className}` : 'windease-workspace'}
             style={workspaceStyle}
             data-workspace-dragging={dragging ? 'true' : undefined}
@@ -683,6 +691,14 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
   const ancestorConcealed = useContext(GeometryConcealed);
   if (!register || !shared) throw new Error('<WorkspaceRoot> must be used inside <Workspace>');
   const ref = useRef<HTMLDivElement>(null);
+  const store = useStore();
+  const registerRoot = useCallback(
+    (element: HTMLDivElement | null) => {
+      ref.current = element;
+      if (element) markRenderer(element, store);
+    },
+    [store],
+  );
   useLayoutEffect(() => {
     register(id, ref.current);
     return () => register(id, null);
@@ -741,7 +757,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
 
   return (
     <div
-      ref={ref}
+      ref={registerRoot}
       className={className ? `windease-workspace-root ${className}` : 'windease-workspace-root'}
       style={sized}
       data-workspace-root={id}

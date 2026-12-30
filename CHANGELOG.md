@@ -51,6 +51,28 @@ section below.
 
 - Preserve caller-owned sizeRecord metadata when floating and docking a pane.
 
+- Keep zoomed inline containers on the same line as their neighbors.
+
+- Preserve authored size transitions while a zoomed container is out of flow.
+
+- Make a rekeyed preset’s new store record available to descendant layout effects.
+
+- Keep newly mounted explicit children with a rekeyed Zone when its previous instance rehomes children.
+
+- Route provisional reveal focus to the owning workspace, including workspaces inside another store’s focus binding.
+
+- End a pending keyboard focus handoff when its reveal handle unmounts during show.
+
+- Hand off keyboard focus when a revealed pane becomes eligible through layout, CSS state or a newly attached shadow root.
+
+- Keep workspace seams usable through ordinary inline wrappers with overflow styles.
+
+- Honor the CSS nonnegative range for calculated workspace clip radii and sizes.
+
+- Refresh fitted and zoomed boxes when adding or removing a sibling style attribute changes selector matching.
+
+- Give the Joint Filing spell an outcome for the chosen pile.
+
 - Refresh external stack tabs as drag-dependent collapse changes the host’s row.
 
 - Keep insertion seams on authored CSS grid areas with named lines, sizing functions and implicit tracks.

@@ -50,6 +50,10 @@ function center(position: string, w: number, h: number): [number, number] {
   return [axis(x, w, 'right', 'left'), axis(y, h, 'bottom', 'top')];
 }
 
+function nonnegativeLength(value: string, span: number): number {
+  return Math.max(0, cssLength(value, span));
+}
+
 function oval(
   kind: string,
   value: string,
@@ -65,7 +69,7 @@ function oval(
       ? Math.min(...near.map(Math.abs))
       : v === 'farthest-side'
         ? Math.max(...near.map(Math.abs))
-        : cssLength(v, span);
+        : nonnegativeLength(v, span);
   const circle = kind === 'circle';
   const rx = radius(
     horizontal,
@@ -140,7 +144,12 @@ export function clipPathBounds(
       box =
         kind === 'rect'
           ? fromEdges(edge(3, w, 0), edge(0, h, 0), edge(1, w, w), edge(2, h, h))
-          : { x: edge(0, w, 0), y: edge(1, h, 0), w: edge(2, w, w), h: edge(3, h, h) };
+          : {
+              x: edge(0, w, 0),
+              y: edge(1, h, 0),
+              w: nonnegativeLength(values[2]!, w),
+              h: nonnegativeLength(values[3]!, h),
+            };
       box = transformedBounds(matrix, box);
       break;
     }

@@ -11,7 +11,12 @@ import type { NodeId, Rect, Size } from '../index.js';
 import type { ExtentAxis } from '../layout/limits.js';
 import type { ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
-import { borderBoxSize, linearTransform, transformedBounds } from '../view-dom.js';
+import {
+  borderBoxSize,
+  isOrdinaryInline,
+  linearTransform,
+  transformedBounds,
+} from '../view-dom.js';
 
 export type ZoomFrame = {
   id: NodeId;
@@ -55,10 +60,11 @@ export function measureZoomFrame(
       const style = view.getComputedStyle(frame);
       if (
         style.display !== 'contents' &&
-        (containsPaint(style) ||
-          overflowOf(style, 'x') !== 'visible' ||
-          overflowOf(style, 'y') !== 'visible' ||
-          (style.clipPath && style.clipPath !== 'none'))
+        ((style.clipPath && style.clipPath !== 'none') ||
+          (!isOrdinaryInline(frame, style) &&
+            (containsPaint(style) ||
+              overflowOf(style, 'x') !== 'visible' ||
+              overflowOf(style, 'y') !== 'visible')))
       ) {
         trace('workspace', 'Ancestor can clip the zoomed root', { id, frame });
         break;
@@ -184,7 +190,8 @@ export function measure(
       h: Math.max(0, padding.h - top - bottom),
     };
     const hasBox = style?.display !== 'contents';
-    const paint = hasBox && containsPaint(style);
+    const clipsOverflow = hasBox && !(style && isOrdinaryInline(parent, style));
+    const paint = clipsOverflow && containsPaint(style);
     const clipPath = style?.clipPath;
     let shape: Box | undefined;
     if (hasBox && style && clipPath && clipPath !== 'none') {
@@ -198,8 +205,8 @@ export function measure(
       else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }
     const clips = {
-      x: hasBox && overflowOf(style, 'x') !== 'visible',
-      y: hasBox && overflowOf(style, 'y') !== 'visible',
+      x: clipsOverflow && overflowOf(style, 'x') !== 'visible',
+      y: clipsOverflow && overflowOf(style, 'y') !== 'visible',
     };
     // A quarter turn swaps the axes. At any other angle a single clipped axis
     // leaves a slanted band, whose bounds have no edge.

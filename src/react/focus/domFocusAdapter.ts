@@ -40,6 +40,10 @@ export function isRenderedFor(store: Store, element: Element): boolean {
   return true;
 }
 
+export function isFocusRootFor(root: Element, store: Store): boolean {
+  return focusRoots.get(root)?.store === store;
+}
+
 export function watchFocusRoot(root: Element, store: Store, cancel: () => void): () => void {
   const binding = focusRoots.get(root);
   if (binding?.store !== store) {
@@ -231,9 +235,11 @@ export function visibleFocusWrapper(
   id: NodeId,
   within?: Element,
   modal = nativeModalFor(root),
+  accept?: (element: HTMLElement) => boolean,
 ): HTMLElement | null {
   return focusWrapper(root, id, (wrapper) => {
-    if (within && !composedContains(wrapper, within)) return false;
+    if ((within && !composedContains(wrapper, within)) || (accept && !accept(wrapper)))
+      return false;
     if (!isVisibleFocusTarget(wrapper) || (modal && !composedContains(modal, wrapper)))
       return false;
     const box = wrapper.getClientRects()[0];

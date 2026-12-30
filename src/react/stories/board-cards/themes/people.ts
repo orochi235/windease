@@ -124,7 +124,7 @@ export const DIVORCE: Theme = {
   ],
   types: ['Asset', 'Asset — Contested', 'Proceeding', 'Chattel', 'Settlement', 'Effect — Ongoing'],
   lines: [
-    spellRule('Divide your permanents into two piles. Your opponent chooses one.'),
+    spellRule('Divide your permanents into two piles. Your opponent chooses one. Exile it.'),
     'You may keep this or the sofa. Not both.',
     permanentRule('Whenever this changes control, both players lose two life.'),
     permanentRule('At end of turn, return half of this to its owner.'),

@@ -106,7 +106,15 @@ it('follows sibling selectors and the composed ancestry after a slot changes', a
     report.mockClear();
     marker.style.width = '20px';
     await deliver();
+    expect(report).toHaveBeenCalledTimes(1);
+    report.mockClear();
+    marker.style.width = '30px';
+    await deliver();
     expect(report).not.toHaveBeenCalled();
+    marker.removeAttribute('style');
+    await deliver();
+    expect(report).toHaveBeenCalledTimes(1);
+    report.mockClear();
     el.slot = 'second';
     await deliver();
     expect(report).toHaveBeenCalled();

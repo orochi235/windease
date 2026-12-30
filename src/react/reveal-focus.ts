@@ -7,6 +7,7 @@ import {
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
+  isFocusRootFor,
   isRenderedFor,
   isVisibleFocusTarget,
   nativeModalFor,
@@ -14,7 +15,6 @@ import {
   visibleFocusWrapper,
   watchFocusRoot,
 } from './focus/domFocusAdapter.js';
-import { watchStyleInputs } from './stylesheet-watch.js';
 
 /** How long a shown pane may take to mount, or its first focusable child to register,
  *  before its reveal gives up the caret. */
@@ -84,7 +84,9 @@ export function revealAndFocus(
   hold?: (cancel: () => void) => () => void,
 ): void {
   const doc = button.ownerDocument;
-  const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
+  const view = doc.defaultView;
+  const focusRoot = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
+  const binding = focusRoot && isFocusRootFor(focusRoot, store) ? focusRoot : null;
   const workspaceScope = closestInComposedTree(button, '.windease-workspace') as HTMLElement | null;
   const workspace = store.truth.getNode(id)?.membership === undefined ? workspaceScope : null;
   const scope = binding ?? workspaceScope ?? (composedParent(button) as HTMLElement | null);
@@ -103,12 +105,17 @@ export function revealAndFocus(
       !active || active === doc.body || active === button || active === caret || hosts.has(active)
     );
   };
-  show();
-  if (!scope || !shown() || store.truth.focusedId !== selected || !caretUnclaimed()) return;
-
   const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
+  const ownsRoot = (candidate: HTMLElement): boolean => {
+    if (!candidate.matches(rootSelector) || !isRenderedFor(store, candidate)) return false;
+    const owner = closestInComposedTree(candidate, '.windease-workspace');
+    return owner === workspace || (binding !== null && owner === null);
+  };
+  const visibleRoot = (candidate: HTMLElement) =>
+    ownsRoot(candidate) && isVisibleFocusTarget(candidate);
   let fallback: HTMLElement | null = null;
   let cancelled = false;
+  let frame: number | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let trees = new Set<Tree>();
   const releases: (() => void)[] = [];
@@ -117,6 +124,7 @@ export function revealAndFocus(
     cancelled = true;
     for (const release of releases) release();
     clearTimeout(expiry);
+    if (frame !== undefined) view?.cancelAnimationFrame(frame);
     for (const tree of trees) unlisten(tree);
   };
   const onFocus = (event: Event) => {
@@ -150,6 +158,23 @@ export function revealAndFocus(
     tree.removeEventListener('pointerdown', cancel, true);
     tree.removeEventListener('keydown', onKey, true);
   };
+  const releaseHold = hold?.(cancel);
+  if (cancelled) {
+    releaseHold?.();
+    return;
+  }
+  if (releaseHold) releases.push(releaseHold);
+  try {
+    show();
+  } catch (error) {
+    cancel();
+    throw error;
+  }
+  if (!scope || cancelled || !shown() || store.truth.focusedId !== selected || !caretUnclaimed()) {
+    cancel();
+    return;
+  }
+
   /** Follow every tree and ancestor that can make the wrapper eligible, and no detached one. */
   const track = () => {
     const root = binding ?? fallback ?? scope;
@@ -163,7 +188,6 @@ export function revealAndFocus(
     for (const tree of trees) if (!next.has(tree)) unlisten(tree);
     for (const tree of next) if (!trees.has(tree)) listen(tree);
     trees = next;
-    styles.follow([...next].filter((tree): tree is ShadowRoot => tree !== doc));
   };
   const retry = () => {
     if (cancelled) return;
@@ -182,21 +206,19 @@ export function revealAndFocus(
       trace('container', `reveal: ${id} mounted no focus target in ${HANDOFF_MS}ms`);
       cancel();
     }, HANDOFF_MS);
+    // Eligibility can change in layout or CSS without an observable event.
+    frame ??= view?.requestAnimationFrame(() => {
+      frame = undefined;
+      retry();
+    });
     // The host can replace the root's element while its pane loads.
-    if (fallback && !(fallback.isConnected && fallback.matches(rootSelector))) fallback = null;
+    if (fallback && !(fallback.isConnected && ownsRoot(fallback))) fallback = null;
     const modal = binding ? nativeModalFor(binding) : null;
     if (!fallback && workspace) {
       fallback = binding
-        ? (findInFocusScope(binding, rootSelector, isVisibleFocusTarget) ??
-          visibleFocusWrapper(binding, id, undefined, modal))
-        : findInDomScope(
-            workspace,
-            rootSelector,
-            (candidate) =>
-              isVisibleFocusTarget(candidate) &&
-              isRenderedFor(store, candidate) &&
-              closestInComposedTree(candidate, '.windease-workspace') === workspace,
-          );
+        ? (findInFocusScope(binding, rootSelector, visibleRoot) ??
+          visibleFocusWrapper(binding, id, undefined, modal, ownsRoot))
+        : findInDomScope(workspace, rootSelector, visibleRoot);
       if (fallback) takeCaret(fallback);
     }
     if (store.truth.focusedId !== selected || cancelled) {
@@ -232,11 +254,8 @@ export function revealAndFocus(
       cancel();
     }
   };
-  const styles = watchStyleInputs(doc, retry);
-  releases.push(styles.stop);
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
-  if (hold) releases.push(hold(cancel));
   track();
   releases.push(store.subscribe(() => queueMicrotask(retry)));
   retry();
