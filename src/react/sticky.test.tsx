@@ -479,6 +479,8 @@ it('forwards a custom sticky seam drag with its write set and unscrolled coordin
       },
     },
     written,
+    undefined,
+    expect.any(Function),
   );
 });
 
@@ -517,7 +519,7 @@ it('uses the current scroll offset through a custom seam dispatch captured befor
     kind: 'drag',
     payload: { dx: 2, point: { x: 177, y: 20 } },
   });
-  expect(dispatch).toHaveBeenCalledWith({
+  expect(dispatch.mock.calls[0]?.[0]).toEqual({
     affordanceId: 'resize-x-sticky',
     kind: 'drag',
     payload: { dx: 2, point: { x: 102, y: 20 }, rawPoint: { x: 177, y: 20 } },
