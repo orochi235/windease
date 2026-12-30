@@ -132,9 +132,7 @@ export function prepareControlled(
 
   const order = (id: NodeId, tree = reader) => [...(tree.getNode(id)?.container?.childOrder ?? [])];
   const destinationOrder = order(toParentId);
-  const index = redirected
-    ? destinationOrder.indexOf(movedId)
-    : requestedIndex(store, movedId, toParentId, insertIndex);
+  const index = requestedIndex(store, movedId, requestedParentId, insertIndex);
   const proposal = (tree: TruthView, landing = settled): ChildOrderChange => {
     const destination = landing.parentId;
     const settledCell = landing.placement.cell as LayoutCell | undefined;
@@ -148,7 +146,7 @@ export function prepareControlled(
       fromParentId,
       toParentId: destination,
       insertIndex:
-        destination === toParentId
+        destination === requestedParentId
           ? index
           : (tree.getNode(destination)?.container?.childOrder.indexOf(movedId) ?? -1),
       ...(fromParentId !== destination ? { toOrder: order(destination, tree) } : {}),

@@ -196,7 +196,7 @@ function commitOrder(
   };
   if (core.trial || !hostOwned) return settle();
 
-  if (!trialResult(runTrial(store, () => settle()))) return false;
+  if (storeOwned && !trialResult(runTrial(store, () => settle()))) return false;
   return settle((tree) => calls(false, tree));
 }
 
