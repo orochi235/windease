@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the projected children and page state when deciding which nested strip locks hold a seam.
+
 - Prevent native drag and text selection from interrupting active pointer sessions such as custom seams.
 
 - Bound gesture offer feedback through subscribers and arm callbacks.

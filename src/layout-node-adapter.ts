@@ -97,6 +97,7 @@ export interface LayoutContext {
   headlessViewports?: ReadonlyMap<NodeId, Size> | undefined;
   strategy?: object | undefined;
   options?: Record<string, unknown> | undefined;
+  stateNote?: { state: unknown; storedState: unknown } | undefined;
 }
 
 /** The context of a container nothing draws, as a scenario or a story lays one out. */
@@ -173,7 +174,7 @@ export function layoutItem(
     child,
     inside,
     { ...projection, parentId },
-    stripOver(tree, parentId, inside, ctx),
+    stripOver(tree, parentId, inside, ctx, undefined, child),
   );
 }
 
@@ -195,7 +196,7 @@ export function layoutRow(
               ? projection.readNatural(read, id)
               : read();
   const inside = insideOf(tree, parentId, ctx);
-  const strip = stripOver(tree, parentId, inside, ctx);
+  const strip = stripOver(tree, parentId, inside, ctx, children, undefined, departing);
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {
@@ -318,6 +319,9 @@ function stripOver(
   parentId: NodeId | undefined,
   inside: Inside,
   ctx: LayoutContext,
+  children?: readonly Node[],
+  force?: Node,
+  departing?: NodeId,
 ): StripAbove | undefined {
   const core = coreOf(tree.store);
   if (parentId === undefined || core.locksSuspended !== 0) return undefined;
@@ -334,6 +338,7 @@ function stripOver(
     strategy,
     ctx.headlessRegistry ? null : undefined,
     ctx.options,
+    ctx.stateNote,
   );
   if (!selection) return undefined;
   let members: Set<string> | undefined;
@@ -343,20 +348,29 @@ function stripOver(
     axis: axisOf(selection.options),
     ...(selection.filtersItems && {
       tiles: (id: NodeId) => {
-        members ??= new Set(
-          selection
-            .items(
-              lockTree
-                .getChildren(parentId)
-                .filter(
-                  (child) =>
-                    lockTree.stateOf(child.lifecycle) === 'visible' &&
-                    ctx.includeChild?.(child) !== false,
-                )
-                .map(nodeToLayoutItem),
+        if (!members) {
+          const candidates: LayoutItem[] = [];
+          let includedForce = false;
+          for (const proposed of children ?? tree.getChildren(parentId)) {
+            const forced = proposed.id === force?.id;
+            const child = forced
+              ? force
+              : lockTree === tree
+                ? proposed
+                : (lockTree.getNode(proposed.id) ?? proposed);
+            if (
+              !forced &&
+              (child.id === departing ||
+                lockTree.stateOf(child.lifecycle) !== 'visible' ||
+                ctx.includeChild?.(child) === false)
             )
-            .map((item) => item.id),
-        );
+              continue;
+            candidates.push(nodeToLayoutItem(child));
+            includedForce ||= forced;
+          }
+          if (force && !includedForce) candidates.push(nodeToLayoutItem(force));
+          members = new Set(selection.items(candidates).map((item) => item.id));
+        }
         return members.has(id);
       },
     }),
@@ -503,6 +517,7 @@ function stripSelection(
   strategy: object | undefined,
   host?: AttachedHost | null,
   options?: Record<string, unknown>,
+  stateNote?: LayoutContext['stateNote'],
 ) {
   if (!strategy || !node.container || node.hints?.render === 'flow') return undefined;
   const selection = arrangementOf(
@@ -512,6 +527,7 @@ function stripSelection(
     strategy,
     host,
     !host,
+    stateNote,
   );
   return selection?.arranges === 'row' ? selection : undefined;
 }
@@ -788,7 +804,12 @@ export function runStrategyWithOptions<TState>(
   ctx: LayoutContext,
   preview?: LayoutPreview,
 ): LayoutResult<NodeId, unknown> {
-  const row = layoutRow(tree, parentId, { ...ctx, strategy, options });
+  const row = layoutRow(tree, parentId, {
+    ...ctx,
+    strategy,
+    options,
+    stateNote: { state, storedState: tree.getContainerState(parentId) },
+  });
   const landed = preview && landedPreview(tree, parentId, row.items, preview);
   return strategy.layout(
     layoutInput(row, ctx, { container: viewport, state, options, preview: landed }),

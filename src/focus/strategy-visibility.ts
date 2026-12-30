@@ -681,7 +681,7 @@ export function focusOrderAfterRemoval(
 /** Use caller-held layout state for as long as the stored state still agrees. */
 export function drawnContainerState(
   stored: unknown,
-  noted: ReturnType<typeof focusLayoutInputs>['noted'],
+  noted: { state: unknown; storedState: unknown } | undefined,
 ): unknown {
   return noted && Object.is(stored, noted.storedState) ? noted.state : stored;
 }

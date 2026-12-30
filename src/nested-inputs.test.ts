@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { CollapseDrag, CollapsePolicy } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { floatingStrategy } from './layout/floating.js';
+import { pageStrategy } from './layout/page.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { childToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
@@ -278,5 +281,56 @@ describe('a resize lock while locks are suspended', () => {
     expect(width()).toBe(340);
     drag(40);
     expect(width()).toBe(340);
+  });
+});
+
+describe('consistent projections for nested strip locks and collapse', () => {
+  it('uses the requested assigned page with a mounted host on another page', () => {
+    const paged = pageStrategy(stripStrategy);
+    const group: Row = { id: GROUP, in: ROOT, as: 'strip' };
+    const store = tree([
+      { ...root, as: 'paged', config: { mode: 'assigned' } },
+      group,
+      side,
+      { id: A, in: GROUP, locked: true },
+      { id: B, in: ROOT },
+    ]);
+    store.patchPlacement(GROUP, { page: 1 });
+    store.patchPlacement(SIDE, { page: 1 });
+    const strategies = new Map(registry('strip'));
+    strategies.set('paged', paged as AnyStrategy);
+    const host = mount(store, ROOT, strategies);
+    expect(host.layout().placements.has(B)).toBe(true);
+    const second = runStrategyForContainer(store, ROOT, BOX, paged, { page: 1, inner: undefined });
+    expect(second.placements.has(GROUP)).toBe(true);
+    const bounds = second.affordances.find(({ affects }) => affects?.includes(GROUP))?.bounds;
+    expect(bounds).toBeDefined();
+    expect(bounds?.valueMin).toBe(bounds?.valueMax);
+    host.destroy();
+  });
+
+  it('inherits the same resize lock for a projected arrival and a moved strip', () => {
+    const strategies = new Map(registry('strip'));
+    strategies.set('float', floatingStrategy(stripStrategy) as AnyStrategy);
+    const store = tree([
+      root,
+      { id: GROUP, in: ROOT, as: 'strip' },
+      { id: A, in: GROUP, locked: true },
+      { id: INNER, as: 'float' },
+    ]);
+    const host = mount(store, INNER, strategies);
+    const projected = () =>
+      childToLayoutItem(
+        store.truth,
+        store.truth.getNode(GROUP)!,
+        undefined,
+        undefined,
+        undefined,
+        INNER,
+      );
+    expect(projected().lock?.resize).toBe(true);
+    store.moveNode(GROUP, INNER);
+    expect(projected().lock?.resize).toBe(true);
+    host.destroy();
   });
 });
