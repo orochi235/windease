@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the active tab in external stack strips when a strategy uses explicit null state.
+
 - Refresh pending publication deadlines when container layout inputs change.
 
 - Place torn tabs using the destination coordinates rechecked at release.
