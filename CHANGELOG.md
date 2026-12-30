@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Release the initiating view when a source measurement lookup fails.
+
 - Avoid replaying a drag shadow attachment twice to observers added during notification.
 
 - Keep modal drop targets reachable outside their linked scroller.

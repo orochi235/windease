@@ -806,48 +806,48 @@ export class DragController {
     this.pointerType = options?.pointerType;
     const sourceElement = options?.[pointerDragSource];
     this.sourceElement = sourceElement;
-    if (sourceElement) {
-      const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
-      if (parent !== undefined) {
-        const layers = this.elements.get(parent);
-        let releaseTarget: (() => void) | undefined;
-        for (let index = (layers?.length ?? 0) - 1; index >= 0; index--) {
-          const layer = layers![index]!;
-          try {
-            const element = layer.element();
-            if (!element || !containsElement(element, sourceElement)) continue;
-            releaseTarget = this.engine.preferSourceTarget(parent, () => layer.target);
+    try {
+      if (sourceElement) {
+        const parent = this.store.truth.getNode(sourceId)?.membership?.parentId;
+        if (parent !== undefined) {
+          const layers = this.elements.get(parent);
+          let releaseTarget: (() => void) | undefined;
+          for (let index = (layers?.length ?? 0) - 1; index >= 0; index--) {
+            const layer = layers![index]!;
+            try {
+              const element = layer.element();
+              if (!element || !containsElement(element, sourceElement)) continue;
+              releaseTarget = this.engine.preferSourceTarget(parent, () => layer.target);
+              break;
+            } catch (error) {
+              trace('dnd', `source drop target element for ${parent} failed: ${error}`);
+            }
+          }
+          let releaseMeasurements: (() => void) | undefined;
+          this.clearSourceMeasurements = () => {
+            releaseTarget?.();
+            releaseMeasurements?.();
+          };
+          const readers = this.naturalReaders.get(parent);
+          for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
+            const reader = readers?.[index];
+            if (!reader?.contains?.(sourceElement)) continue;
+            releaseMeasurements = this.engine.preferSourceMeasurements({
+              source: sourceId,
+              parentId: parent,
+              read: (id) => (reader.active ? reader.read(id) : undefined),
+            });
             break;
-          } catch (error) {
-            trace('dnd', `source drop target element for ${parent} failed: ${error}`);
           }
         }
-        let releaseMeasurements: (() => void) | undefined;
-        const readers = this.naturalReaders.get(parent);
-        for (let index = (readers?.length ?? 0) - 1; index >= 0; index--) {
-          const reader = readers?.[index];
-          if (!reader?.contains?.(sourceElement)) continue;
-          releaseMeasurements = this.engine.preferSourceMeasurements({
-            source: sourceId,
-            parentId: parent,
-            read: (id) => (reader.active ? reader.read(id) : undefined),
-          });
-          break;
-        }
-        this.clearSourceMeasurements = () => {
-          releaseTarget?.();
-          releaseMeasurements?.();
-        };
       }
-    }
-    this.starting = options?.[observePointerDragStart];
-    this.targetWindow =
-      options?.targetWindow === undefined
-        ? typeof window === 'undefined'
-          ? undefined
-          : window
-        : options.targetWindow;
-    try {
+      this.starting = options?.[observePointerDragStart];
+      this.targetWindow =
+        options?.targetWindow === undefined
+          ? typeof window === 'undefined'
+            ? undefined
+            : window
+          : options.targetWindow;
       return this.engine.tryBegin(sourceId, options?.cursor);
     } finally {
       this.starting = undefined;
