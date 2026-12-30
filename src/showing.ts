@@ -88,6 +88,8 @@ export interface ShowingProjection extends VisibilityProjection {
 }
 
 type LayoutInputs = ReturnType<typeof focusLayoutInputs>;
+type PointerLayout = Pick<LayoutInputs, 'pointer'>;
+type OptionalPointer = { pointer?: NonNullable<LayoutInputs['pointer']> };
 
 const drawingStrategy = ({ strategy }: ShowingProjection, layout: LayoutInputs) =>
   layout.host ? layout.strategy : (strategy ?? layout.strategy);
@@ -129,7 +131,7 @@ const NO_POINTER = { pointer: undefined };
 /** A strategy that never inspects the pointer does not depend on pointer movement. */
 function withLayoutPointer<T extends object>(
   input: T,
-  layout: LayoutInputs,
+  layout: PointerLayout,
   tracking: boolean,
   onPointer?: (point: LayoutInputs['pointer']) => void,
 ): T & { pointer?: NonNullable<LayoutInputs['pointer']> } {
@@ -185,6 +187,7 @@ interface StrategyAnswers {
   readonly strategy: DrawingStrategy;
   readonly placements: StrategyAnswer<PlacementResult>[];
   readonly shown: StrategyAnswer<ShownResult>[];
+  readonly headless: StrategyAnswer<ReadonlyMap<NodeId, Showing>>[];
 }
 
 const strategyAnswers = new WeakMap<Node | AttachedHost, StrategyAnswers>();
@@ -196,7 +199,7 @@ function readStrategyAnswer<Input extends object, Result>(
   input: Input,
   layout: LayoutInputs,
   tracking: boolean,
-  run: (input: Input) => Result,
+  run: (input: Input & OptionalPointer) => Result,
 ): Result {
   if (!answers) return run(withLayoutPointer(input, layout, tracking));
   const previous = answers[index];
@@ -397,12 +400,9 @@ function askHost(
       const key = host ?? parent;
       cached = strategyAnswers.get(key);
       if (cached?.strategy !== strategy) {
-        cached = { strategy, placements: [], shown: [] };
+        cached = { strategy, placements: [], shown: [], headless: [] };
         strategyAnswers.set(key, cached);
       }
-      // At most the base row, one enlarged row and one probe per collapsed pane.
-      if (cached.shown.length > items.length + 2) cached.shown.length = items.length + 2;
-      if (!viewport) cached.placements.length = 0;
     }
     const answers = new Map<NodeId, Showing>();
     const asked = new Map(items.map((item) => [item.id as NodeId, item]));
@@ -415,7 +415,7 @@ function askHost(
       answers.set(id, openedByDrag.has(id) ? 'open' : showing);
 
     if (viewport) {
-      if (cached && cached.shown.length > 1) cached.shown.length = 1;
+      if (cached) cached.headless.length = 0;
       const placements = readStrategyAnswer(
         cached?.placements,
         0,
@@ -445,64 +445,84 @@ function askHost(
       return answers;
     }
 
-    // With no viewport, a strip infers from its panes' extents whether the row has
-    // been sized. A collapsed pane's extent is the policy's, so it is no evidence.
-    const judge = (asking: typeof items) =>
-      strategy.arranges === 'row'
-        ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
-        : asking;
-    let queryIndex = 0;
-    const ask = (asking: typeof items) => {
-      const query = { items: judge(asking), state, options, ...beside };
-      if (strategy.shownChildren)
-        return readStrategyAnswer(cached?.shown, queryIndex++, query, layout, tracking, (input) =>
-          strategy.shownChildren!(input),
+    const headless = (pointerLayout: PointerLayout, trackPointer: boolean) => {
+      // With no viewport, a strip infers from its panes' extents whether the row has
+      // been sized. A collapsed pane's extent is the policy's, so it is no evidence.
+      const judge = (asking: typeof items) =>
+        strategy.arranges === 'row'
+          ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
+          : asking;
+      const ask = (asking: typeof items) => {
+        const query = { items: judge(asking), state, options, ...beside };
+        if (strategy.shownChildren)
+          return strategy.shownChildren(withLayoutPointer(query, pointerLayout, trackPointer));
+        if (!stack) return undefined;
+        const tabs = stack.items(query.items);
+        const front = stackStrategy.shownChildren?.({
+          items: tabs,
+          state: undefined,
+          options: stack.options,
+        });
+        const tabIds = new Set(tabs.map(({ id }) => id));
+        return (
+          front && asking.map(({ id }) => id).filter((id) => !tabIds.has(id) || front.includes(id))
         );
-      if (!stack) return undefined;
-      const tabs = stack.items(query.items);
-      const front = stackStrategy.shownChildren?.({
-        items: tabs,
-        state: undefined,
-        options: stack.options,
-      });
-      const tabIds = new Set(tabs.map(({ id }) => id));
-      return (
-        front && asking.map(({ id }) => id).filter((id) => !tabIds.has(id) || front.includes(id))
+      };
+      const entered = ask(items);
+      const eligible = entered && new Set<string>(entered);
+      if (!eligible) {
+        for (const id of asked.keys()) answers.set(id, 'unknown');
+        return answers;
+      }
+      // `shownChildren` says what can be entered, so a row's pane it leaves out may only be too
+      // small. One it takes once stated large enough has a place.
+      const inRow = new Set(
+        arrangement?.arranges === 'row' ? arrangement.items(items).map(({ id }) => id) : [],
       );
-    };
-    const entered = ask(items);
-    const eligible = entered && new Set<string>(entered);
-    if (!eligible) {
-      for (const id of asked.keys()) answers.set(id, 'unknown');
-      return answers;
-    }
-    // `shownChildren` says what can be entered, so a row's pane it leaves out may only be too
-    // small. One it takes once stated large enough has a place.
-    const inRow = new Set(
-      arrangement?.arranges === 'row' ? arrangement.items(items).map(({ id }) => id) : [],
-    );
-    const enlarged = (item: LayoutItem): LayoutItem => (inRow.has(item.id) ? roomy(item) : item);
-    const small = items.some((i) => inRow.has(i.id) && !i.collapse && !eligible.has(i.id))
-      ? new Set<string>(
-          ask(
-            items.map((item) => (item.collapse || eligible.has(item.id) ? item : enlarged(item))),
-          ),
+      const enlarged = (item: LayoutItem): LayoutItem => (inRow.has(item.id) ? roomy(item) : item);
+      const small = items.some((i) => inRow.has(i.id) && !i.collapse && !eligible.has(i.id))
+        ? new Set<string>(
+            ask(
+              items.map((item) => (item.collapse || eligible.has(item.id) ? item : enlarged(item))),
+            ),
+          )
+        : undefined;
+      const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
+      for (const [id, item] of asked) {
+        const { collapse: held, ...open } = item;
+        if (eligible.has(id)) put(id, 'open');
+        else if (!held) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
+        // A collapsed tab has no edge to be held at. Another tab is simply in front.
+        else if (
+          !tabbed.has(id) &&
+          ask(items.map((each) => (each === item ? enlarged(open) : each)))?.includes(id)
         )
-      : undefined;
-    const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
-    for (const [id, item] of asked) {
-      const { collapse: held, ...open } = item;
-      if (eligible.has(id)) put(id, 'open');
-      else if (!held) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
-      // A collapsed tab has no edge to be held at. Another tab is simply in front.
-      else if (
-        !tabbed.has(id) &&
-        ask(items.map((each) => (each === item ? enlarged(open) : each)))?.includes(id)
-      )
-        put(id, 'collapsed');
-      else answers.set(id, 'unplaced');
-    }
-    return answers;
+          put(id, 'collapsed');
+        else answers.set(id, 'unplaced');
+      }
+      return answers;
+    };
+    if (!cached) return headless(layout, tracking);
+    cached.placements.length = 0;
+    cached.shown.length = 0;
+    // Cache the complete classification. Keeping a row and answer for each
+    // collapsed pane's counterfactual would retain quadratic state.
+    return readStrategyAnswer(
+      cached.headless,
+      0,
+      { items, hidden, state, options, openedByDrag, initial: [...answers] },
+      layout,
+      tracking,
+      (input) =>
+        headless(
+          {
+            get pointer() {
+              return input.pointer;
+            },
+          },
+          true,
+        ),
+    );
   } catch (error) {
     trace('workspace', `${strategy.name} showing threw: ${error}`);
     return unarranged();
