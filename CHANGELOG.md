@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep frozen grid gutters active at fractional zoom.
+
 - Keep frozen corner drops in the corner’s own track when it overlaps another heading.
 
 - Keep portal hit testing, clipping and auto-scroll in the same coordinate space.
