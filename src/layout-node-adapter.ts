@@ -326,6 +326,7 @@ interface StripAbove {
   tree: StoreView;
   options: StripConfig;
   axis: 'x' | 'y';
+  warpCouplesAxes: boolean;
   truthCollapse?: CollapseOf;
   member?: (id: NodeId, read: ItemReaders) => LayoutItem | undefined;
 }
@@ -370,11 +371,13 @@ function stripOver(
     sameTree ? ctx.stateNote : undefined,
   );
   if (!selection) return undefined;
+  const axis = axisOf(selection.options);
   let members: Map<string, LayoutItem> | undefined;
   return {
     tree: lockTree,
     options: selection.options,
-    axis: axisOf(selection.options),
+    axis,
+    warpCouplesAxes: selection.crossSizeAxis === axis || selection.crossSizeAxis === 'both',
     ...(selection.filtersItems && {
       member: (id: NodeId, read: ItemReaders) => {
         if (!members) {
@@ -608,7 +611,7 @@ function hasLockedStripDescendant(
     {
       node: root,
       around,
-      coupled: couplesAxes(
+      coupled: strip.warpCouplesAxes || couplesAxes(
         rootItem,
         strip.options,
         strip.axis,
@@ -677,6 +680,8 @@ function hasLockedStripDescendant(
       const panes = stripPanes(items, row, axis, axis === 'x' ? size?.w : size?.h);
       const zoomed = 'id' in panes;
       const layingAxis = axisOf(selection.options);
+      const warpCouplesAxes =
+        selection.crossSizeAxis === strip.axis || selection.crossSizeAxis === 'both';
       for (const item of zoomed ? [panes] : panes.placed) {
         if (item.lock?.resize) return true;
         const child = tree.getNode(item.id as NodeId);
@@ -686,6 +691,7 @@ function hasLockedStripDescendant(
           around: inside,
           coupled:
             next.coupled ||
+            warpCouplesAxes ||
             couplesAxes(item, selection.options, layingAxis, zoomed, layingAxis === strip.axis),
         });
       }

@@ -26,10 +26,21 @@ export function forwardedFlatOptions(spec: ConfigSpec | undefined) {
 /** Kept on the strategy itself, so a copy made by spreading one still says what it wraps. */
 const INNER_STRATEGY = Symbol('innerStrategy');
 
+export type CrossSizeAxis = 'x' | 'y' | 'both';
+
+export function combineCrossSizeAxes(
+  first: CrossSizeAxis | undefined,
+  second: CrossSizeAxis | undefined,
+): CrossSizeAxis | undefined {
+  if (first && second && first !== second) return 'both';
+  return first ?? second;
+}
+
 interface InnerStrategy {
   inner: object;
   options: WrapperOptions;
   items: ForwardedItems | undefined;
+  crossSizeAxis?: (config: Record<string, unknown>) => CrossSizeAxis | undefined;
 }
 
 /** Record how a built-in wrapper passes its options to the strategy inside it. */
@@ -38,10 +49,11 @@ export function withInnerStrategy<T extends object>(
   inner: object | undefined,
   options: WrapperOptions,
   items?: ForwardedItems,
+  crossSizeAxis?: NonNullable<InnerStrategy['crossSizeAxis']>,
 ): T {
   return inner
     ? Object.assign(wrapper, {
-        [INNER_STRATEGY]: { inner, options, items } satisfies InnerStrategy,
+        [INNER_STRATEGY]: { inner, options, items, ...(crossSizeAxis ? { crossSizeAxis } : {}) } satisfies InnerStrategy,
       })
     : wrapper;
 }

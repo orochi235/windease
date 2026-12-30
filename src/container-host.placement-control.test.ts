@@ -9,7 +9,7 @@ import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
-import { bow, tilt, warp } from './layout/warp.js';
+import { bow, type Pass, swell, tilt, warp } from './layout/warp.js';
 import { layoutItem, layoutRow, UNHOSTED } from './layout-node-adapter.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
@@ -1156,6 +1156,34 @@ describe('nested strip resize permissions', () => {
     expect(seamRect()?.bounds?.valueMax).toBeGreaterThan(200);
     inner.destroy();
     host.destroy();
+  });
+
+  it.each([
+    { axis: 'x', pass: tilt({ tilt: 1 }), held: false },
+    { axis: 'y', pass: tilt({ tilt: 1 }), held: true },
+    { axis: 'x', pass: tilt({ tilt: 0 }), held: false },
+    { axis: 'x', pass: swell({ gain: 2 }), held: true },
+    { axis: 'y', pass: swell({ gain: 2 }), held: false },
+    { axis: 'y', pass: swell({ gain: 2 }), options: { swellAxis: 'y' }, held: true },
+    { axis: 'x', pass: swell({ gain: 1, lift: 10 }), held: false },
+    { axis: 'x', pass: { name: 'custom', moves: true, apply: (r) => r, invert: (p) => p } satisfies Pass, held: true },
+  ] as const)('holds the $axis seam for $pass.name when it can change cross size ($held)', ({ axis, pass, held, ...config }) => {
+    const innerAxis = axis === 'x' ? 'y' : 'x';
+    const store = nested(new Store(), { axis: innerAxis, overflowMode: 'unplaced' });
+    store.updateContainerConfig(root, { axis, ...('options' in config ? config.options : {}) });
+    store.setChildOrder(group, [clear, locked]);
+    for (const pane of [clear, locked])
+      store.setHints(pane, { preferredSize: innerAxis === 'y' ? { w: 0, h: 60 } : { w: 60, h: 0 } });
+    store.setLock(locked, { resize: true });
+    const inner = new ContainerHost(store, group, registry);
+    inner.setViewport({ w: 100, h: 100 });
+    expect(inner.layout().placements.has(locked)).toBe(false);
+    const strategy = warp(stripStrategy, [pass]);
+    const item = layoutItem(store.published, store.published.getNode(group)!, {
+      ...UNHOSTED, registry, strategy,
+    });
+    expect(!!item.lock?.resize).toBe(held);
+    inner.destroy();
   });
 
   it.each([false, true])('tracks only a nested drag the collapse policy can read (%s)', (withPolicy) => {

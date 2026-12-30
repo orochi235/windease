@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hold nested resize locks when tilt, swell, or a custom warp can change a pane’s cross-axis size.
+
 - Reuse drop trials when a nested host’s drag cannot affect its child projection.
 
 - Resolve nested resize locks against live row options and wrapper-projected pane shapes.

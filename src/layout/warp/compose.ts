@@ -43,7 +43,7 @@ import {
   STRIP_PROPOSALS,
 } from '../geometry-hooks.js';
 import { parseTrackSeam } from '../grid/seams.js';
-import { withInnerStrategy } from '../inner-config.js';
+import { combineCrossSizeAxes, type CrossSizeAxis, withInnerStrategy } from '../inner-config.js';
 import { itemSize } from '../item-place.js';
 import { withPlacement } from '../placement-of.js';
 import { stuckRect } from '../sticky.js';
@@ -844,5 +844,19 @@ export function warp<TState, TMeta = unknown>(
   }
 
   warpComposition.set(composed, { base: strategy, passes });
-  return withInnerStrategy(composed as LayoutStrategy<TState, string, TMeta>, strategy, 'shared');
+  return withInnerStrategy(
+    composed as LayoutStrategy<TState, string, TMeta>,
+    strategy,
+    'shared',
+    undefined,
+    (options) => {
+      let axis: CrossSizeAxis | undefined;
+      for (const pass of passes) {
+        if (!pass.moves) continue;
+        axis = combineCrossSizeAxes(axis, pass.crossSizeAxis ? pass.crossSizeAxis(options) : 'both');
+        if (axis === 'both') break;
+      }
+      return axis;
+    },
+  );
 }
