@@ -214,6 +214,41 @@ describe('a preview set by hand', () => {
     host.destroy();
   });
 
+  it('keeps a floating pane in a split wrapper drawn by a custom stack ID', () => {
+    const store = scene();
+    const nested = asNodeId('nested');
+    store.registerNode(
+      createNode({
+        id: nested,
+        parentId: Z,
+        container: {
+          strategyId: 'strip',
+          config: { drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } } },
+        },
+      }),
+    );
+    store.showNode(nested);
+    store.moveNode(B, nested);
+    const desktop = desktopStrategy();
+    const desk = asNodeId('desk');
+    store.registerNode(createNode({ id: desk, container: { strategyId: 'desktop', config: {} } }));
+    floatNode(store, desktop as never, P, desk, { at: { x: 10, y: 20 }, size: { w: 200, h: 140 } });
+    const registry = new Map(REGISTRY);
+    registry.set('desktop', desktop as never);
+    registry.set('stack', { layout: stripStrategy.layout } as never);
+    const preview: HostPreview = {
+      insertId: P,
+      cursor,
+      split: { ontoId: B, edge: 'start', axis: 'x' },
+    };
+    const before = store.getPlacement(P);
+    expect(before.x).toBeDefined();
+    const outcome = tryHandPreview(store, Z, preview, registry, new DropTrials(store));
+    expect(outcome?.reader.getNode(P)?.membership?.placement.x).toBe(before.x);
+    commitDrop(store, Z, preview, registry);
+    expect(store.getPlacement(P).x).toBe(before.x);
+  });
+
   it('reserves the explicit split wrapper before naming its source wrapper', () => {
     const store = scene('strip', { drop: { wrap: { strategyId: 'stack', config: {} } } });
     const outcome = tryHandPreview(
@@ -321,21 +356,56 @@ describe('a preview set by hand', () => {
     host.destroy();
   });
 
-  it('retries a refused destination after its ancestor viewport grows', () => {
-    const shelf = asNodeId('shelf');
-    const store = scene('strip', { axis: 'x' }, shelf);
-    store.setHints(Z, { preferredSize: { w: 200, h: 80 }, minSize: { w: 200, h: 0 } });
-    const ancestor = hostOn(store, shelf);
-    ancestor.setViewport({ w: 100, h: 100 });
-    const host = hostOn(store);
+  it.each([100, 300])(
+    'rechecks destination visibility after its ancestor resizes from %s',
+    (width) => {
+      const shelf = asNodeId('shelf');
+      const store = scene('strip', { axis: 'x' }, shelf);
+      store.setHints(Z, { preferredSize: { w: 200, h: 80 }, minSize: { w: 200, h: 0 } });
+      const ancestor = hostOn(store, shelf);
+      ancestor.setViewport({ w: width, h: 100 });
+      const host = hostOn(store);
+      host.setPreview({ insertId: P, insertIndex: 1, cursor });
+      const refused = host.layout();
+      expect(refused.isPreview).toBe(width === 300);
+      expect(host.layout()).toBe(refused);
+      ancestor.setViewport({ w: width === 100 ? 300 : 100, h: 100 });
+      expect(host.layout().isPreview).toBe(width === 100);
+      host.destroy();
+      ancestor.destroy();
+    },
+  );
+
+  it.each(['hidden', 'locked'])('refuses an insert redirected to a %s container', (mode) => {
+    const store = scene();
+    const parking = asNodeId('parking');
+    store.registerNode(
+      createNode({ id: parking, parentId: OUT, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(parking);
+    if (mode === 'hidden') store.hideNode(parking);
+    const strategy = {
+      ...stripStrategy,
+      land: ({ store: writer, state }: Parameters<NonNullable<typeof stripStrategy.land>>[0]) => {
+        writer.reorderInParent(B, 0);
+        writer.moveNode(P, parking);
+        if (mode === 'locked') writer.setLock(parking, { accept: true });
+        return state;
+      },
+    };
+    const host = new ContainerHost(store, Z, new Map([['strip', strategy as never]]));
+    host.setViewport(VIEWPORT);
+    const original = host.layout().placements;
     host.setPreview({ insertId: P, insertIndex: 1, cursor });
-    const refused = host.layout();
-    expect(refused.isPreview).toBe(false);
-    expect(host.layout()).toBe(refused);
-    ancestor.setViewport({ w: 300, h: 100 });
-    expect(host.layout().isPreview).toBe(true);
+    expect(host.layout().placements).toEqual(original);
+    const engine = new DragEngine(store);
+    engine.addDropTarget(Z, { bounds: () => ({ x: 0, y: 0, z: 0, ...VIEWPORT }) });
+    engine.tryBegin(P);
+    engine.updateHoverByPoint(cursor.x, cursor.y);
+    engine.drop();
+    expect(store.truth.getParent(P)?.id).toBe(OUT);
+    expect(store.truth.getNode(Z)?.container?.childOrder).toEqual([A, B, C]);
     host.destroy();
-    ancestor.destroy();
   });
 
   it('falls back alike on the host and through runStrategyForContainer', () => {

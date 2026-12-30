@@ -53,7 +53,7 @@ export function compute(s: HostState): ContainerLayout {
   const strategy =
     container && viewport && !isFlow ? s.registry.get(container.strategyId) : undefined;
   s.handTrial = undefined;
-  s.handStillRefused = undefined;
+  s.handPreflightCurrent = undefined;
   s.attemptedOutcome = undefined;
   const run = strategy && viewport && runHostPreview(s, viewport);
   s.shownOutcome = run?.outcome;
@@ -95,7 +95,7 @@ export function currentLayout(s: HostState): ContainerLayout {
     !s.dirty &&
     s.cacheUnderSuspension === suspended &&
     (!s.preview ||
-      ((s.handStillRefused?.() ?? true) &&
+      ((s.handPreflightCurrent?.() ?? true) &&
         (!s.handTrial || s.handTrials?.inputsCurrent(s.handTrial))))
   )
     return s.cache;
@@ -140,8 +140,8 @@ function runHostPreview(s: HostState, viewport: Size): PreviewRun | undefined {
     (outcome) => {
       s.attemptedOutcome = outcome;
     },
-    (stillRefused) => {
-      s.handStillRefused = stillRefused;
+    (stillCurrent) => {
+      s.handPreflightCurrent = stillCurrent;
     },
   );
 }

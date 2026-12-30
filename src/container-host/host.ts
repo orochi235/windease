@@ -352,7 +352,7 @@ export class ContainerHost {
     s.handTrial = undefined;
     s.shownOutcome = undefined;
     s.attemptedOutcome = undefined;
-    s.handStillRefused = undefined;
+    s.handPreflightCurrent = undefined;
     s.drag = null;
     s.pointer = null;
     destroyDom(this.#dom);

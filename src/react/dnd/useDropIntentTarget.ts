@@ -240,6 +240,7 @@ function cellProbePoint(
   order: readonly NodeId[],
   scroller: Element,
   source: NodeId,
+  gap: number,
 ): LayoutPoint {
   if (!layout.sticky?.size) return point;
   const { placements, sticky } = layout;
@@ -248,7 +249,7 @@ function cellProbePoint(
     const rect = shownRect(live, id);
     return rect ? [{ id, rect }] : [];
   });
-  const layer = paneLayerAt(panes, layout.sticky, point, source);
+  const layer = paneLayerAt(panes, layout.sticky, point, gap, source);
   // The strategy counts a gutter as part of the cell before it, so the point moves with that pane.
   const held = layer && ('pane' in layer ? layer.pane : layer.before);
   return held === undefined ? point : restingPoint(live, held, point);
@@ -288,7 +289,7 @@ function flowAxis(
   const block = vertical ? 'x' : 'y';
   if (!isGrid(css)) {
     const inline = otherAxis(block);
-    if (rects.length > 1) return axisFromRects(rects, inline);
+    if (rects.length > 1) return axisFromRects(rects, inline, true);
     return loneInline ? inline : block;
   }
   const columns = css.gridAutoFlow.includes('column');
@@ -749,11 +750,15 @@ export function useDropIntentTarget(
         // panes are still sliding back, and a sample taken from where they are
         // drawn would bring it straight up again.
         const freshBase = isFlow ? undefined : readBaseLayout?.();
+        const hasSticky = !isFlow && (sticky?.size || freshBase?.sticky?.size);
+        const stickyArrangement = hasSticky ? arrangement() : undefined;
+        const gap = stickyArrangement?.options.gap;
+        const stickyGap = typeof gap === 'number' ? Math.max(0, gap) : 0;
         let cell: LayoutDropCell | null | undefined = null;
         if (cellAt && sourceId) {
           const local = frame.toLayout(point);
           const probe = freshBase
-            ? cellProbePoint(local, freshBase, members, scroller, sourceId)
+            ? cellProbePoint(local, freshBase, members, scroller, sourceId, stickyGap)
             : local;
           cell = cellAt(probe, sourceId);
         }
@@ -850,7 +855,7 @@ export function useDropIntentTarget(
             )
           : measured;
         const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
-        const arranged = isFlow ? undefined : arrangement();
+        const arranged = isFlow ? undefined : hasSticky ? stickyArrangement : arrangement();
         const isRow = arranged?.arranges === 'row';
         const isPlacedGrid = arranged?.arranges === 'grid';
         const { matrix } = frame;
@@ -921,7 +926,17 @@ export function useDropIntentTarget(
           drawnBy,
         );
         const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
-        const gutter = !front && heldPanes && stickyGutterAt(rects, heldPanes, point, quarter);
+        const gutter =
+          !front &&
+          heldPanes &&
+          stickyGutterAt(
+            rects,
+            heldPanes,
+            point,
+            quarter,
+            stickyGap * Math.abs(sign('x')),
+            stickyGap * Math.abs(sign('y')),
+          );
         const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
         const atSeam = ({ id, rect }: DropChild) =>
           (!tiled || tiled.has(id)) &&

@@ -1,16 +1,22 @@
-import { type HeadlessInputs, noteHeadlessStrategy } from '../focus/strategy-visibility.js';
+import { departureNodes } from '../drop-departure.js';
+import {
+  focusHost,
+  type HeadlessInputs,
+  noteHeadlessStrategy,
+} from '../focus/strategy-visibility.js';
 import type { HostPreview, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import type { Store } from '../store/index.js';
-import { runTrial } from '../store/trial.js';
+import { recordTrialInput, runTrial } from '../store/trial.js';
 import { strategyGetter } from '../strategy-getter.js';
 import { trace } from '../trace.js';
+import { redirectedTo } from './DragEngine/accept/check.js';
 import { checkIntent } from './DragEngine/accept/intent.js';
 import { type DropTrial, DropTrials } from './DragEngine/accept/outcomes.js';
 import { sourceFree, structuralTarget, targetOpen } from './DragEngine/accept/site.js';
 import { applyDrop, type DropApplyWorld } from './DragEngine/commit/apply.js';
-import { createIdMaker, planDrop } from './DragEngine/commit/plan.js';
+import { createIdMaker, type DropPlan, planDrop } from './DragEngine/commit/plan.js';
 import type { DropCandidate, DropWorld } from './DragEngine/types.js';
 
 export interface HeadlessPreviewRoot {
@@ -35,6 +41,7 @@ export function createDropWorld(
     rejectTraces: new Set(),
     store,
     getStrategy: strategyGetter(registry),
+    suppliedStrategyDraws: registry !== undefined,
     dropTargets: new Map(),
     orderControls: new Map(),
     newStackConfig: undefined,
@@ -74,7 +81,7 @@ export function tryHandPreview(
   registry: StrategyRegistry,
   trials: DropTrials,
   onTrial?: (trial: DropTrial) => void,
-  onPreflightRefusal?: (stillRefused: () => boolean) => void,
+  onPreflight?: (stillCurrent: () => boolean) => void,
   root?: HeadlessPreviewRoot,
 ): PreviewOutcome | undefined {
   const draggingId = preview.insertId as NodeId;
@@ -98,10 +105,9 @@ export function tryHandPreview(
     );
   };
   const planHandDrop = () => {
-    if (!preflight()) {
-      onPreflightRefusal?.(() => !preflight());
-      return;
-    }
+    const open = preflight();
+    onPreflight?.(() => preflight() === open);
+    if (!open) return;
     const wrapperId = preview.split?.wrapperId as NodeId | undefined;
     const plan = planDrop(
       world,
@@ -113,6 +119,34 @@ export function tryHandPreview(
     return plan;
   };
 
+  const apply = (plan: DropPlan) => {
+    const targetId = plan.kind === 'split' || plan.kind === 'stack' ? plan.parentId : plan.targetId;
+    const outerId = store.truth.getParent(targetId)?.id;
+    const { replacement } = departureNodes(store.truth, draggingId, targetId);
+    const site = {
+      targetId,
+      outerId,
+      ...(replacement
+        ? { promoted: { id: replacement.survivor.id, parent: replacement.group.id } }
+        : {}),
+    };
+    return applyDrop(world, plan, {
+      admits: () => {
+        const redirected = redirectedTo(store, draggingId, site, plan);
+        if (redirected === undefined) return true;
+        // The trial can change visibility itself. Keep the external host inputs
+        // used for that answer, so the check also works after rollback.
+        for (const node of store.truth.getAncestors(redirected)) {
+          const id = node.id;
+          const host = focusHost(store, id);
+          const inputs = host?.inputs();
+          recordTrialInput(store, () => focusHost(store, id)?.inputs() === inputs);
+        }
+        return targetOpen(world, redirected);
+      },
+    });
+  };
+
   let plan: ReturnType<typeof planDrop>;
   let outcome: DropTrial['outcome'];
   if (root) {
@@ -121,14 +155,14 @@ export function tryHandPreview(
       if (parent?.container?.strategyId === root.strategyId)
         noteHeadlessStrategy(store, parent, root.strategy, root.inputs);
       plan = planHandDrop();
-      return plan !== undefined && applyDrop(world, plan, { admits: () => true });
+      return plan !== undefined && apply(plan);
     });
   } else {
     plan = planHandDrop();
     if (!plan) return;
     const drop = plan;
     const trial = trials.reuseOrRun(drop, `hand|${parentId}`, () =>
-      runTrial(store, () => applyDrop(world, drop, { admits: () => true })),
+      runTrial(store, () => apply(drop)),
     );
     onTrial?.(trial);
     outcome = trial.outcome;

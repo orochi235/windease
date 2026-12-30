@@ -19,7 +19,10 @@ import type { DropWorld } from '../types.js';
 import type { DropPlan } from './plan.js';
 
 /** What applying a plan reads besides the plan. */
-export type DropApplyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'newStackConfig'> & {
+export type DropApplyWorld = Pick<
+  DropWorld,
+  'store' | 'getStrategy' | 'suppliedStrategyDraws' | 'newStackConfig'
+> & {
   /** False if the registry is known to have no current store-backed owner. */
   readonly hasStoreOrderControl?: boolean;
   /** The host that owns a parent's child order, if one does. */

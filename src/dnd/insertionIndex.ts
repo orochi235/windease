@@ -62,7 +62,7 @@ export function childElementsForContainer(container: Element): { id: string; ele
     )
       continue;
     const id = element.getAttribute('data-node');
-    if (!id) continue;
+    if (id === null) continue;
     out.push({ id, element });
   }
   return out;
@@ -93,6 +93,7 @@ type AxisRect = Pick<DOMRect, 'x' | 'y'> &
 export function axisFromRects(
   rects: readonly { rect: AxisRect }[],
   inline: 'x' | 'y' = 'x',
+  blockFlow = false,
 ): 'x' | 'y' {
   const across = inline === 'x' ? 'y' : 'x';
   const extent = inline === 'x' ? 'w' : 'h';
@@ -126,6 +127,7 @@ export function axisFromRects(
   const bw = b.w ?? b.width ?? 0;
   const bh = b.h ?? b.height ?? 0;
   if (aw > 0 && ah > 0 && bw > 0 && bh > 0) {
+    if (blockFlow) return across;
     const overlapX = Math.max(a.x, b.x) < Math.min(a.x + aw, b.x + bw);
     const overlapY = Math.max(a.y, b.y) < Math.min(a.y + ah, b.y + bh);
     if (overlapX !== overlapY) return overlapY ? 'x' : 'y';

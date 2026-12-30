@@ -58,6 +58,21 @@ section below.
 - Keep foreign mouse and pen chord releases from ending a pointer session.
 
 - Keep buffer resize limits, built-in properties, property visibility, accessors, and retained lookup identities in history comparisons.
+- Discard hand-set drop previews when the destination is no longer placed or a redirect settles in a hidden or locked container.
+
+- Preserve floating placement when a hand-set split draws its wrapper with a custom non-stack strategy.
+
+- Treat empty tracks between sticky grid headers as scrolling content.
+
+- Resolve flow drop seams along the block axis when offset children do not share an inline line.
+
+- Include panes with an empty string ID in flow drop geometry.
+
+- Use the replacement drop target’s coordinates and scale for torn panes.
+
+- Include unpublished children in the full order reported for pinned drop previews.
+
+- Keep mutations to a controlled order proposal from leaking from a drop trial into release.
 
 - Refresh pending publication deadlines when container layout inputs change.
 

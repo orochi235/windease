@@ -135,7 +135,7 @@ export function setPreview(s: HostState, p: HostPreview | null): void {
   if (!p) {
     s.handTrials = undefined;
     s.handTrial = undefined;
-    s.handStillRefused = undefined;
+    s.handPreflightCurrent = undefined;
     s.attemptedOutcome = undefined;
     s.shownOutcome = undefined;
   }

@@ -728,6 +728,27 @@ describe('DragEngine — drop intent', () => {
     expect(order(s, 'z')).toEqual([asNodeId('a'), asNodeId('p'), asNodeId('b')]);
   });
 
+  it('reports the full order after pin routing while a child awaits publication', () => {
+    const s = buildStore(new Store({ throttle: { notifyMs: 1000 } }));
+    const zone = asNodeId('z');
+    const source = asNodeId('p');
+    const pending = asNodeId('pending');
+    s.setPinned(asNodeId('b'), 1);
+    s.flushNow();
+    s.registerNode(createNode({ id: pending, parentId: zone }));
+    s.showNode(pending);
+    const e = engineWith(s);
+    e.addDropTarget(zone, target({ kind: 'insert', index: 0 }));
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover).toMatchObject({
+      insertIndex: 0,
+      insertOrder: ['p', 'b', 'a', pending],
+    });
+    e.drop();
+    expect(s.truth.getNode(zone)?.container?.childOrder).toEqual(['p', 'b', 'a', pending]);
+  });
+
   it('uses the drawn seam anchor when the destination order has not published', () => {
     const s = buildStore(new Store({ throttle: { notifyMs: 1000 } }));
     const z = asNodeId('z');
@@ -1353,7 +1374,25 @@ it('inherits geometry and resolver fields only from the layers present for the p
   expect(merged?.getDropIntent?.(point)).toBe(localIntent);
   portal = true;
   expect(merged?.getDropIntent?.(point)).toBe(laterIntent);
+  expect(merged?.contentPoint).toBeUndefined();
+  portal = false;
   expect(merged?.contentPoint?.(point)).toEqual({ x: 5, y: 6 });
+});
+
+it('takes coordinate conversion from the registration that owns the bounds', () => {
+  const merged = mergedTarget([
+    {
+      bounds: () => SQUARE,
+      contentPoint: () => ({ x: 420, y: 50 }),
+      layoutExtent: () => ({ w: 25, h: 25 }),
+      scale: () => ({ x: 4, y: 4 }),
+    },
+    { bounds: () => ({ ...SQUARE, x: 400 }) },
+  ]);
+  expect(merged?.bounds()?.x).toBe(400);
+  expect(merged?.contentPoint).toBeUndefined();
+  expect(merged?.layoutExtent).toBeUndefined();
+  expect(merged?.scale).toBeUndefined();
 });
 
 describe('DragEngine — an inner target ceding to an enclosing split', () => {

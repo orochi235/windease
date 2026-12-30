@@ -160,8 +160,8 @@ describe('controlled child order', () => {
     const from = vi.fn();
     const to = vi.fn((order: NodeId[]) => {
       s.moveNode(moved, Z2);
-      s.setChildOrder(Z2, [...order].reverse());
-      order.forEach((id, col) => {
+      s.setChildOrder(Z2, order.reverse());
+      [...order].reverse().forEach((id, col) => {
         s.patchPlacement(id, { cell: { col, row: 0 } });
       });
     });
@@ -187,7 +187,7 @@ describe('controlled child order', () => {
       expect.objectContaining({ toOrder: ['y', 'x', 'b'], cell: { col: 0, row: 0 } }),
     );
     expect(to).toHaveBeenLastCalledWith(
-      ['b', 'x', 'y'],
+      ['y', 'x', 'b'],
       expect.objectContaining({ toOrder: ['b', 'x', 'y'], insertIndex: 0 }),
     );
     expect(shown).toEqual(cells(s.truth));

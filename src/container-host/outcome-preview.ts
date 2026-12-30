@@ -167,7 +167,7 @@ export function runPreview(
   liveInputsKey?: object,
   onHandTrial?: (trial: DropTrial) => void,
   onAttempt?: (outcome: PreviewOutcome) => void,
-  onPreflightRefusal?: (stillRefused: () => boolean) => void,
+  onPreflight?: (stillCurrent: () => boolean) => void,
 ): PreviewRun | undefined {
   const { registry } = inputs;
   const supplied = preview.outcome;
@@ -182,7 +182,7 @@ export function runPreview(
         registry,
         trials(),
         onHandTrial,
-        onPreflightRefusal,
+        onPreflight,
         inputs.root,
       );
   const outcome = trial && usableOutcomeFor(store, parentId, registry, trial, inputs.root);

@@ -100,6 +100,9 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
     if (layer.bounds !== undefined) {
       delete merged.frame;
       delete merged.clips;
+      delete merged.contentPoint;
+      delete merged.layoutExtent;
+      delete merged.scale;
     }
     // Where a drop lands is one question with two forms of answer; a layer
     // that gives either replaces both.
