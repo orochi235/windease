@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Bound gesture offer feedback through subscribers and arm callbacks.
+
 - Allow gestures to commit their unchanged arm when a comparator only matches identified targets.
 
 - Refuse in-flight gesture offers when a callback commits an arm and starts settlement.

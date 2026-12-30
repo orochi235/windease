@@ -1,4 +1,5 @@
-import { changeStands, runSynchronous } from './errors.js';
+import { changeStands, InvariantViolationError, runSynchronous } from './errors.js';
+import { RESPONSE_LIMIT } from './response-limit.js';
 import type { SynchronousCallback } from './store/core.js';
 import { isTraceEnabled, trace } from './trace.js';
 
@@ -91,6 +92,9 @@ export class Gesture<T> {
   /** The release whose commit waits on an enclosing transaction. */
   private settling: number | null = null;
   private ending = false;
+  private publishing = false;
+  private published: GestureState<T> = IDLE;
+  private abandonedArm: GestureState<T> | null = null;
   private reportedArm: T | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
 
@@ -147,8 +151,8 @@ export class Gesture<T> {
       changed || !Object.is(next, was) || messageChanged
         ? { active: true, armed: next, message }
         : initial;
-    if (offered !== initial) this.set(offered);
-    if (this.current === offered) this.reportArm(offered);
+    if (offered !== initial) this.current = Object.freeze(offered);
+    this.publishArm();
 
     const settled = this.current;
     if (next === null || settled.armed === null || !this.isCurrent(generation)) return false;
@@ -156,7 +160,33 @@ export class Gesture<T> {
     return accepted && this.current === settled && this.isCurrent(generation);
   }
 
+  private publishArm(forRelease = false): void {
+    if (this.publishing) {
+      // A subscriber can release the offer it is hearing. Report that arm
+      // ahead of the commit, while the outer publication still owns refreshes.
+      if (forRelease) this.reportArm(this.current);
+      return;
+    }
+    this.publishing = true;
+    try {
+      for (let responses = 0; responses <= RESPONSE_LIMIT; responses++) {
+        const state = this.current;
+        if (!state.active || this.settling === this.generation) return;
+        if (state !== this.published) this.notify(state);
+        if (this.current === state && this.settling !== this.generation) this.reportArm(state);
+        if (this.current === state) return;
+      }
+      const message = `${this.options.name}: gesture callbacks kept offering past ${RESPONSE_LIMIT} responses`;
+      trace('dnd', message);
+      this.published = this.abandonedArm = this.current;
+      throw new InvariantViolationError('event-loop', message, { name: this.options.name });
+    } finally {
+      this.publishing = false;
+    }
+  }
+
   private reportArm(offered: GestureState<T>): void {
+    if (this.abandonedArm === offered) return;
     const next = offered.armed;
     const reported = this.reportedArm;
     const same = this.options.same ?? Object.is;
@@ -216,7 +246,7 @@ export class Gesture<T> {
             this.current !== current
           )
             return;
-          this.reportArm(current);
+          this.publishArm(true);
           if (this.current !== current) continue;
           const label = undo?.label(armed);
           if (this.current !== current) continue;
@@ -339,6 +369,7 @@ export class Gesture<T> {
   private end(how: GestureEnd, reason?: string): void {
     const wasArmed = this.reportedArm !== null;
     this.reportedArm = null;
+    this.abandonedArm = null;
     this.current = IDLE;
     this.ending = true;
     const generation = this.generation;
@@ -375,6 +406,7 @@ export class Gesture<T> {
   }
 
   private notify(next: GestureState<T>): void {
+    this.published = next;
     const generation = this.generation;
     for (const fn of [...this.listeners]) {
       if (this.current !== next || this.generation !== generation) break;
