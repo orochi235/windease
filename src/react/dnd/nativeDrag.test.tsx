@@ -808,3 +808,111 @@ describe('pressed element editability', () => {
     expect(isEditable([label], grip)).toBe(false);
   });
 });
+
+it('boxes a visible grip label beside an icon that takes no layout space', async () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  grip.append('Drag');
+  const icon = grip.appendChild(document.createElement('i'));
+  icon.hidden = true;
+  const release = bindGripDisplay(grip);
+  try {
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+    icon.hidden = false;
+    await Promise.resolve();
+    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
+  } finally {
+    release();
+    grip.remove();
+  }
+});
+
+it('follows a shadow stylesheet while a child of a contents grip still has a box', async () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  const host = grip.appendChild(document.createElement('shadow-grip-probe'));
+  const root = host.attachShadow({ mode: 'open' });
+  const sheet = root.appendChild(document.createElement('style'));
+  const button = root.appendChild(document.createElement('button'));
+  const read = window.getComputedStyle.bind(window);
+  const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const css = read(element, pseudo);
+    if (element === host)
+      Object.defineProperty(css, 'display', {
+        value: sheet.textContent ? 'contents' : 'block',
+      });
+    return css;
+  });
+  const release = bindGripDisplay(grip);
+  try {
+    expect(host.hasAttribute('data-windease-grip-content')).toBe(true);
+    sheet.textContent = ':host { display: contents }';
+    await Promise.resolve();
+    expect(button.hasAttribute('data-windease-grip-content')).toBe(true);
+    expect(host.hasAttribute('data-windease-grip-content')).toBe(false);
+  } finally {
+    release();
+    style.mockRestore();
+    grip.remove();
+  }
+});
+
+it.each(
+  ['mouse', 'pen', 'touch'].flatMap((pointerType) =>
+    [false, true].map((reorder) => ({ pointerType, reorder })),
+  ),
+)(
+  'applies updated hold timing to a pending $pointerType press (reorder $reorder)',
+  ({ pointerType, reorder }) => {
+    const store = new Store();
+    const node = asNodeId('pane');
+    store.registerNode(
+      createNode({
+        id: Z,
+        container: { strategyId: 'strip', config: { reorder, touchScroll: 'hold' } },
+      }),
+    );
+    store.showNode(Z);
+    store.registerNode(createNode({ id: node, kind: 'panel', parentId: Z }));
+    store.showNode(node);
+    let controller!: ReturnType<typeof useDragController>;
+    function Grip() {
+      controller = useDragController();
+      if (reorder)
+        return (
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <Container
+              parentId={Z}
+              chrome={{ panel: () => <span data-testid="label">Grip</span> }}
+              viewport={{ w: 100, h: 100 }}
+            />
+          </StrategyRegistryProvider>
+        );
+      return (
+        <DragHandle nodeId={node} touchScroll="hold">
+          <span data-testid="label">Grip</span>
+        </DragHandle>
+      );
+    }
+    const tree = (delay: number) => (
+      <Provider store={store}>
+        <DragProvider touchHold={{ delay }} dragOverlay={null}>
+          <Grip />
+        </DragProvider>
+      </Provider>
+    );
+    vi.useFakeTimers();
+    try {
+      const { getByTestId, rerender } = render(tree(100));
+      const press = { pointerType, pointerId: 1, button: 0, buttons: 1 };
+      fireEvent.pointerDown(getByTestId('label'), press);
+      rerender(tree(200));
+      act(() => vi.advanceTimersByTime(300));
+      fireEvent.pointerMove(window, { ...press, clientX: 12, button: -1 });
+      expect(controller.state()?.draggingId).toBe(pointerType === 'touch' ? undefined : node);
+      fireEvent.pointerUp(window, press);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

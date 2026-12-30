@@ -51,6 +51,42 @@ test.describe('a custom strategy reading its own placement key', () => {
     await expect(overlay).toHaveCount(0);
   });
 
+  test('the fallback ghost follows the pointer in a modal beneath a rotated wrapper', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await page.locator('.cs-root').evaluate((board) => {
+      const wrapper = document.createElement('div');
+      const modal = document.createElement('dialog');
+      board.before(wrapper);
+      wrapper.append(modal);
+      modal.append(board);
+      wrapper.style.transform = 'rotate(10deg)';
+      wrapper.style.perspective = '400px';
+      modal.style.transform = 'translateX(10px)';
+      document.addEventListener(
+        'beforetoggle',
+        (event) => {
+          if (event.target instanceof HTMLElement && event.target.hasAttribute('popover'))
+            event.preventDefault();
+        },
+        true,
+      );
+      modal.showModal();
+    });
+    const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
+    const to = dropAt(centerOf(await settledBox(page.getByTestId('board'))));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+
+    const overlay = page.locator('dialog').getByTestId('windease-drag-overlay');
+    await expect(overlay).toBeVisible();
+    await expect.poll(async () => centerOf(await settledBox(overlay)).x).toBeCloseTo(to.x, 0);
+    await expect.poll(async () => centerOf(await settledBox(overlay)).y).toBeCloseTo(to.y, 0);
+    await page.mouse.up();
+  });
+
   test('the drag ghost stays inside the visible page at its edges', async ({ page }) => {
     await openStory(page, STORY);
     const from = centerOf(await settledBox(page.getByTestId('card-invoice')));

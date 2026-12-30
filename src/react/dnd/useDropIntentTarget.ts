@@ -289,7 +289,7 @@ function measuredChild(
 function flowAxis(
   rects: readonly { rect: ScreenRect }[],
   css: CSSStyleDeclaration | undefined,
-  loneItem: Element | undefined,
+  loneInline: boolean,
 ): 'x' | 'y' {
   const vertical = isVerticalWriting(css);
   if (isFlex(css)) {
@@ -300,8 +300,7 @@ function flowAxis(
   if (!isGrid(css)) {
     const inline = otherAxis(block);
     if (rects.length > 1) return axisFromRects(rects, inline);
-    const display = loneItem?.ownerDocument.defaultView?.getComputedStyle(loneItem).display;
-    return display?.startsWith('inline') ? inline : block;
+    return loneInline ? inline : block;
   }
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
@@ -363,6 +362,7 @@ type DropChild = {
   margin?: { x: number; y: number; low: { x: number; y: number } };
   alignSelf?: string | undefined;
   flexItems?: DropChild[];
+  layoutRect?: ScreenRect;
   undrawn?: true;
   gridStyle?: CSSStyleDeclaration;
   /** Its CSS `order`, and its place among its siblings in the document. */
@@ -420,7 +420,6 @@ function flexItemsOf(
 ): DropChild[] {
   const items: DropChild[] = [];
   const collect = (item: Element, style: CSSStyleDeclaration) => {
-    if (!inFlexFlow(style)) return;
     if (style.display === 'contents') {
       for (const child of renderedChildren(item)) {
         if (child.nodeType === 1) {
@@ -438,6 +437,7 @@ function flexItemsOf(
       }
       return;
     }
+    if (!inFlexFlow(style)) return;
     const visible = painted?.some(
       (node) =>
         node === item ||
@@ -525,11 +525,18 @@ function nearOwnEdge(el: Element, point: ScreenPoint): boolean {
  * one renders. None when CSS hides it, or a box windease drew around it. The host conceals the
  * dragged one itself.
  */
-function drawnNodes(pane: Element, container: Element, dragged = false): readonly Node[] {
+function paintStyle(pane: Element, dragged = false): CSSStyleDeclaration | undefined {
+  if (!dragged && pane.getAttribute('aria-hidden') === 'true') return undefined;
+  return pane.ownerDocument.defaultView?.getComputedStyle(pane);
+}
+
+function drawnNodes(
+  pane: Element,
+  container: Element,
+  css: CSSStyleDeclaration | undefined,
+): readonly Node[] {
   const view = pane.ownerDocument.defaultView;
-  if (!view || (!dragged && pane.getAttribute('aria-hidden') === 'true')) return [];
-  const css = view.getComputedStyle(pane);
-  if (css.display === 'none') return [];
+  if (!css || !view || css.display === 'none') return [];
   for (let box = pane.parentElement; box && box !== container; box = box.parentElement) {
     if (view.getComputedStyle(box).display === 'none') return [];
   }
@@ -1291,8 +1298,12 @@ function flowDropResolver(
         const { child } = entry;
         if (child.undrawn) continue;
         const pane = panes.get(child.id);
-        if (pane) pane.child.rect = unionBoxes(pane.child.rect, child.rect);
-        else panes.set(child.id, { ...entry, child: { ...child } });
+        if (pane)
+          panes.set(child.id, {
+            ...pane,
+            child: { ...pane.child, rect: unionBoxes(pane.child.rect, child.rect) },
+          });
+        else panes.set(child.id, entry);
       }
       track.entries = [...panes.values()];
     }
@@ -1392,6 +1403,7 @@ export function useDropIntentTarget(
           scale: AxisScale;
           children: DropChild[];
           separateFlexItems: boolean;
+          hasLayoutRects: boolean;
         }
       | undefined;
     const scrollElement = () => bindingElement(latest.current.scrollRef);
@@ -1447,7 +1459,7 @@ export function useDropIntentTarget(
         const source = controller?.state()?.draggingId;
         const drawn = childElementsForContainer(el).filter(({ id }) => id !== source);
         const elements = drawn.flatMap(({ id, element }) => {
-          const nodes = drawnNodes(element, el);
+          const nodes = drawnNodes(element, el, paintStyle(element));
           return nodes.length ? [{ id, element, nodes }] : [];
         });
         const concealed = new Set(drawn.map(({ id }) => id));
@@ -1469,7 +1481,7 @@ export function useDropIntentTarget(
           point,
           previewDisplaces(el) ? undefined : elements,
           point,
-          base?.sticky,
+          undefined,
           !!base,
         );
         if (front === undefined || !members.has(front.id)) return false;
@@ -1537,9 +1549,26 @@ export function useDropIntentTarget(
         const elements = childElementsForContainer(el).filter(({ id }) => liveIds.has(id));
         const painted = new Map<string, Element>();
         const drawnBy = new Map<string, readonly Node[]>();
+        const ordinaryFlow = isFlow && !isGrid(css) && !isFlex(css);
+        let loneInline = false;
+        let hiddenShells: Map<string, CSSStyleDeclaration> | undefined;
         for (const { id, element } of elements) {
-          const nodes = drawnNodes(element, el, id === sourceId);
+          const paint = paintStyle(element, id === sourceId);
+          const nodes = drawnNodes(element, el, paint);
+          if (ordinaryFlow && nodes.length && !painted.size)
+            loneInline = paint?.display.startsWith('inline') ?? false;
           if (nodes.length === 0) continue;
+          if (
+            isFlow &&
+            nodes[0] !== element &&
+            paint &&
+            paint.display !== 'contents' &&
+            !isVisible(paint) &&
+            !isFlex(css)
+          ) {
+            hiddenShells ??= new Map();
+            hiddenShells.set(id, paint);
+          }
           painted.set(id, element);
           drawnBy.set(id, nodes);
         }
@@ -1548,6 +1577,7 @@ export function useDropIntentTarget(
         if (!displaced || !original || freshBase) {
           const flexView = isFlex(css) ? el.ownerDocument.defaultView : null;
           let separateFlexItems = false;
+          let hasLayoutRects = false;
           const children = freshBase
             ? unshiftedChildren(
                 frame,
@@ -1560,8 +1590,13 @@ export function useDropIntentTarget(
                 const nodes = drawnBy.get(id);
                 const pieces =
                   nodes && (nodes.length > 1 || nodes[0]?.nodeType === 3) ? [] : undefined;
-                const gridStyle =
-                  isGrid(css) && nodes?.length === 1 ? layoutItemStyle(element, nodes) : undefined;
+                const hiddenShell = hiddenShells?.get(id);
+                const gridStyle = isGrid(css)
+                  ? (hiddenShell ??
+                    (nodes?.length === 1 ? layoutItemStyle(element, nodes) : undefined))
+                  : undefined;
+                const layoutRect = hiddenShell && screenBox(arrangedElement(element));
+                hasLayoutRects ||= layoutRect !== undefined;
                 const arranged = flexView && arrangedElement(element);
                 const flexStyle = arranged ? flexView?.getComputedStyle(arranged) : undefined;
                 const rect =
@@ -1598,11 +1633,12 @@ export function useDropIntentTarget(
                     rect,
                     ...(pieces ? { pieces } : {}),
                     ...(gridStyle ? { gridStyle } : {}),
+                    ...(layoutRect ? { layoutRect } : {}),
                     ...(flexStyle ? flexItemStyle(flexStyle, at) : {}),
                   },
                 ];
               });
-          original = { anchor, scale, children, separateFlexItems };
+          original = { anchor, scale, children, separateFlexItems, hasLayoutRects };
         }
         const scaleX = scale.x / original.scale.x;
         const scaleY = scale.y / original.scale.y;
@@ -1623,30 +1659,29 @@ export function useDropIntentTarget(
         const baselineChildren = original.children.filter(
           ({ id, undrawn }) => !undrawn && liveIds.has(id) && !hidden.has(id),
         );
-        const atCurrentScreen = (child: DropChild) => {
-          const { id, rect } = child;
-          const live = liveSticky?.get(id);
-          const inset = sticky?.get(id as NodeId);
-          const x = (rect.x - baseline.x) * scaleX;
-          const y = (rect.y - baseline.y) * scaleY;
-          return {
-            ...child,
-            rect: {
-              ...rect,
-              x:
-                live && inset?.x !== undefined
-                  ? live.x
-                  : anchor.x + x + Math.min(0, rect.w * scaleX),
-              y:
-                live && inset?.y !== undefined
-                  ? live.y
-                  : anchor.y + y + Math.min(0, rect.h * scaleY),
-              w: rect.w * Math.abs(scaleX),
-              h: rect.h * Math.abs(scaleY),
-            },
-          };
-        };
-        const measured = transformed ? baselineChildren.map(atCurrentScreen) : baselineChildren;
+        const atCurrentScreen = transformed
+          ? (child: DropChild) => {
+              const { rect, layoutRect } = child;
+              const live = liveSticky?.get(child.id);
+              const inset = sticky?.get(child.id as NodeId);
+              const project = (box: ScreenRect) => ({
+                ...box,
+                x: anchor.x + (box.x - baseline.x) * scaleX + Math.min(0, box.w * scaleX),
+                y: anchor.y + (box.y - baseline.y) * scaleY + Math.min(0, box.h * scaleY),
+                w: box.w * Math.abs(scaleX),
+                h: box.h * Math.abs(scaleY),
+              });
+              const placed = project(rect);
+              if (live && inset?.x !== undefined) placed.x = live.x;
+              if (live && inset?.y !== undefined) placed.y = live.y;
+              return {
+                ...child,
+                rect: placed,
+                ...(layoutRect ? { layoutRect: project(layoutRect) } : {}),
+              };
+            }
+          : undefined;
+        const measured = atCurrentScreen ? baselineChildren.map(atCurrentScreen) : baselineChildren;
         const placedOrder = !isFlow ? new Map(members.map((id, index) => [id, index])) : undefined;
         const order = flowOrder ?? placedOrder;
         const rects = order
@@ -1674,7 +1709,7 @@ export function useDropIntentTarget(
         const layoutAxis: 'x' | 'y' =
           declaredAxis ??
           (isFlow
-            ? flowAxis(localRects, css, rects.length === 1 ? painted.get(rects[0]!.id) : undefined)
+            ? flowAxis(localRects, css, loneInline && painted.size === 1)
             : isRow
               ? arranged.options.axis === 'y'
                 ? 'y'
@@ -1746,9 +1781,13 @@ export function useDropIntentTarget(
           ? original.children.flatMap((child) => {
               if (!liveIds.has(child.id)) return [];
               const items = child.flexItems ?? [child];
-              return transformed ? items.map(atCurrentScreen) : items;
+              return atCurrentScreen ? items.map(atCurrentScreen) : items;
             })
-          : trackRects;
+          : original.hasLayoutRects
+            ? trackRects.map((child) =>
+                child.layoutRect ? { ...child, rect: child.layoutRect } : child,
+              )
+            : trackRects;
         const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid

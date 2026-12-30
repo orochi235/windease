@@ -3224,3 +3224,126 @@ it.each(
     }
   },
 );
+
+it('keeps the inline insertion axis with a single drawn pane', async () => {
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 100);
+  const pane = getByTestId('header');
+  pane.style.display = 'inline-block';
+  bounds(pane, 0, 100, 50);
+  getByTestId('body').style.display = 'none';
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 25, 25);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  await sample(controller, 75, 25);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
+
+it('puts the seam of a physically left-aligned RTL span on its occupied columns', async () => {
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, {
+    display: 'grid',
+    direction: 'rtl',
+    gridAutoFlow: 'column',
+    gridTemplateRows: '100px 100px',
+    gridTemplateColumns: '100px 100px 100px',
+  });
+  for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 200);
+  const pane = getByTestId('header');
+  Object.assign(pane.style, { gridColumnEnd: 'span 2', justifySelf: 'left' });
+  pane.getBoundingClientRect = () => new DOMRect(100, 0, 30, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(200, 100, 100, 100);
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 250, 25);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+});
+
+it('uses placed paint order only while overlapping panes match their base rects', async () => {
+  let controller!: DragController;
+  const readBaseLayout = (): ContainerLayout => ({
+    placements: new Map([
+      [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+      [BODY, { x: 0, y: 0, w: 100, h: 100, z: 1 }],
+    ]),
+    affordances: [],
+    unplaced: [],
+    isPreview: false,
+    mode: 'placed',
+    viewport: { w: 100, h: 100 },
+    visible: { x: 0, y: 0, w: 100, h: 100 },
+    view: IDENTITY_VIEW,
+  });
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          readBaseLayout={readBaseLayout}
+          strategyId="strip"
+          useBuiltin
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+          stackOnDrop
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target', 'header', 'body']) bounds(getByTestId(id), 0, 100, 100);
+  const target = getByTestId('target');
+  const header = getByTestId('header');
+  const body = getByTestId('body');
+  const old = Object.getOwnPropertyDescriptor(document, 'elementsFromPoint');
+  Object.defineProperty(document, 'elementsFromPoint', {
+    configurable: true,
+    value: () => [header, body, target],
+  });
+  try {
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 50, 50);
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: HEADER });
+    target.setAttribute('data-preview', 'true');
+    await sample(controller, 51, 50);
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
+    target.removeAttribute('data-preview');
+    body.getBoundingClientRect = () => new DOMRect(20, 0, 100, 100);
+    await sample(controller, 52, 50);
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
+  } finally {
+    if (old) Object.defineProperty(document, 'elementsFromPoint', old);
+    else Reflect.deleteProperty(document, 'elementsFromPoint');
+  }
+});

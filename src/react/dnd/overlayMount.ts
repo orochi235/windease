@@ -216,14 +216,14 @@ export function useOverlayMount(
         return true;
       }
     };
-    const raise = () => {
+    const raise = (opening?: Element) => {
       if (!popover) return;
       try {
         host.hidePopover();
       } catch {
         // The document or popover can be removed while a modal is opening.
       }
-      if (!openPopover()) startFallback();
+      if (!openPopover()) startFallback(opening);
     };
     const recordFullscreen = () => {
       const fullscreen = fullscreenIn(target, seen);
@@ -234,14 +234,15 @@ export function useOverlayMount(
         enter(fullscreen);
       }
     };
-    const respond = (opened: boolean, joined?: ShadowRoot) => {
+    const respond = (opened: boolean, joined?: ShadowRoot, opening?: Element) => {
       if (!popover) {
+        if (opening) enter(opening);
         resolveMount(joined);
         return;
       }
       const detached = !host.isConnected || host.ownerDocument !== target;
       if (detached) target.body?.append(host);
-      if (opened || detached) raise();
+      if (opened || detached) raise(opening);
     };
     const onFullscreen = () => {
       if (!popover) recordFullscreen();
@@ -259,8 +260,7 @@ export function useOverlayMount(
       )
         return;
       const opened = (event as ToggleEvent).newState === 'open';
-      if (opened) enter(element);
-      respond(opened);
+      respond(opened, undefined, opened ? element : undefined);
     };
     const options = {
       subtree: true,
@@ -284,6 +284,7 @@ export function useOverlayMount(
         for (const root of seen) observer.observe(root, options);
       }
       let opened = false;
+      let opening: Element | undefined;
       if (!popover) recordFullscreen();
       for (const { type, target: node, oldValue } of changes) {
         if (type !== 'attributes') continue;
@@ -297,9 +298,12 @@ export function useOverlayMount(
         )
           continue;
         opened = true;
-        if (isNativeModal(dialog)) enter(dialog);
+        if (isNativeModal(dialog)) {
+          if (popover) opening = dialog;
+          else enter(dialog);
+        }
       }
-      respond(opened);
+      respond(opened, undefined, opening);
     };
     const observer =
       view && typeof view.MutationObserver === 'function'
@@ -328,8 +332,9 @@ export function useOverlayMount(
       alignFallback(host, view);
       frame = view.requestAnimationFrame(follow);
     };
-    const startFallback = () => {
+    const startFallback = (opening?: Element) => {
       popover = false;
+      if (opening) enter(opening);
       host.removeAttribute('popover');
       resolveMount('start');
       if (view) frame = view.requestAnimationFrame(follow);

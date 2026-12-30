@@ -15,7 +15,13 @@ import { closeTo, type PointerRelease, startPointerSession } from '../../gesture
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
-import { composedContains, composedParent, isNativeModal, nativeModalAt } from '../../view-dom.js';
+import {
+  composedContains,
+  composedParent,
+  isNativeModal,
+  nativeModalAt,
+  renderedChildren,
+} from '../../view-dom.js';
 import { isVisibleFocusTarget } from '../focus/domFocusAdapter.js';
 import { isEditable } from './nativeDrag.js';
 
@@ -78,7 +84,8 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
   while (element !== grip) {
     current.push(element);
     const parent = element.parentElement;
-    const captured = path[path.indexOf(element) + 1];
+    const at = path.indexOf(element);
+    const captured = at < 0 ? undefined : path[at + 1];
     const slot =
       element.assignedSlot ??
       (captured?.localName === 'slot' &&
@@ -91,16 +98,12 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
     // A closed host does not expose its slot. An unslotted light child has no rendered box.
     if (
       !slot &&
-      parent?.localName.includes('-') &&
-      !parent.shadowRoot &&
-      typeof element.ownerDocument.elementFromPoint === 'function'
+      parent &&
+      typeof element.ownerDocument.elementFromPoint === 'function' &&
+      !element.getClientRects().length
     ) {
       const display = element.ownerDocument.defaultView?.getComputedStyle(element).display;
-      if (
-        !display ||
-        (display !== 'none' && display !== 'contents' && !element.getClientRects().length)
-      )
-        return null;
+      if (display !== 'none' && display !== 'contents') return null;
     }
     const next = slot ?? composedParent(element);
     if (!next) return null;
@@ -115,7 +118,7 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
   if (
-    isVisibleFocusTarget(grip) ||
+    isVisibleFocusTarget(grip as Element | null) ||
     path.some((element) => element.isConnected && isVisibleFocusTarget(element))
   )
     return true;
@@ -144,7 +147,8 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
     let box = grip.getBoundingClientRect();
     if (!box.width && !box.height && pressed?.isConnected) box = pressed.getBoundingClientRect();
     if (!box.width || !box.height) return false;
-    const { innerWidth: w, innerHeight: h } = doc.defaultView;
+    const w = doc.documentElement.clientWidth || doc.defaultView.innerWidth;
+    const h = doc.documentElement.clientHeight || doc.defaultView.innerHeight;
     const hit = root.elementFromPoint(
       Math.max(0, Math.min(w - 1, box.x + box.width / 2)),
       Math.max(0, Math.min(h - 1, box.y + box.height / 2)),
