@@ -118,7 +118,7 @@ export function releaseDragHandoffs(store: Store, log: DragLog): void {
   const waiting = awaiting.get(store);
   if (!waiting) return;
   for (const [id, handoff] of waiting.panes) {
-    let owner = handoff.owner;
+    let owner: DragLog | undefined = handoff.owner;
     while (owner && owner !== log) owner = owner[dragHandoffParent];
     if (owner === log) waiting.settle(id);
   }
