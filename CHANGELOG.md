@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Check the actual writes of store-backed order owners installed during release.
+
 - Use the active view’s containment test for layered drop targets.
 
 - Keep centered pointers from scrolling narrow drop viewports.

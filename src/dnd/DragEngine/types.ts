@@ -239,7 +239,7 @@ export interface DropWorld {
   readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];
   readonly dropTargets: ReadonlyMap<NodeId, DropTarget>;
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
-  hasStoreOrderControl?: boolean;
+  hasStoreOrderControl?: () => boolean;
   readonly splitPreviewOf?: (id: NodeId) => SplitPreviewMode | undefined;
   readonly newStackConfig: Record<string, unknown> | undefined;
   /** Config a split drop gives the group it creates. */

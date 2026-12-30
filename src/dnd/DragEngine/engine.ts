@@ -117,7 +117,7 @@ export class DragEngine {
         measuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
-      hasStoreOrderControl: false,
+      hasStoreOrderControl: () => this.storeOrderControlCount > 0,
       splitPreviewOf: (id) => this.previewModes.get(id)?.at(-1)?.mode,
       get newStackConfig() {
         return readStackConfig();
@@ -351,7 +351,6 @@ export class DragEngine {
       this.orderControls.set(id, next);
       if (isStoreOrderCommit(next)) this.storeOrderControlCount++;
     } else this.orderControls.delete(id);
-    this.world.hasStoreOrderControl = this.storeOrderControlCount > 0;
   }
 
   tryBegin(sourceId: NodeId, cursor?: ScreenPointInput): boolean {
