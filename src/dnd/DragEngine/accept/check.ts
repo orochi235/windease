@@ -254,7 +254,9 @@ export function movePlan(
     select:
       !withinParent &&
       focusedId !== null &&
-      (focusedId === source || isWithin({ store }, focusedId, source)),
+      (focusedId === source || isWithin({ store }, focusedId, source))
+        ? true
+        : undefined,
   });
 }
 

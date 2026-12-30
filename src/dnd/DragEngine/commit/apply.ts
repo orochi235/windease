@@ -285,7 +285,7 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
       }
       const options: WrapperMoveOptions = {
         ...(plan.clearCell ? { clearCell: true } : {}),
-        ...(plan.select ? { [STACK_ARRIVAL]: true } : {}),
+        ...(plan.select === undefined ? {} : { [STACK_ARRIVAL]: plan.select }),
       };
       store.moveNode(draggingId, targetId, index, options);
       trace('dnd', `drop: ${draggingId} → ${targetId}@${index ?? 'append'}`);

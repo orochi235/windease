@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the active stack tab during a host-controlled insert preview.
+
 - Refresh redirected drop admission when the resolved layout strategy changes.
 
 - Trace unusable acceptPolicy answers before deferring to the layout strategy.
