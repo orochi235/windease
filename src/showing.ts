@@ -226,7 +226,7 @@ function askHost(
   parent: Node,
   projection: ShowingProjection,
   layout: LayoutInputs,
-): Map<NodeId, Showing> {
+): ReadonlyMap<NodeId, Showing> {
   const { store } = view;
   const container = parent.container;
   if (!container) return new Map();

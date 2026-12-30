@@ -130,6 +130,22 @@ describe('DragEngine with a collapse policy', () => {
     }
   });
 
+  it('keeps detached probe answers only for the duration of the probe', () => {
+    const { engine, store } = scene(collapse(), {}, MAIN_RECT);
+    engine.tryBegin(DOC);
+    const saved = engine.collapseDrag();
+    engine.cancel();
+    for (let i = 0; i < 5; i++) {
+      const id = asNodeId(`temporary-${i}`);
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+      store.showNode(id);
+      expect(saved?.accepts(id)).toBe(true);
+      expect(runTrial(store, () => saved?.accepts(id))).toMatchObject({ ok: true, result: false });
+      store.unregisterNode(id);
+    }
+    expect(saved?.accepts(SIDE)).toBe(true);
+  });
+
   it('says whether a container would take the drag', () => {
     const { engine } = scene(collapse());
     engine.tryBegin(DOC);
