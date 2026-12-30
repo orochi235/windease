@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Give inline reorder grips a touch box even when an authored stylesheet marks inline display important.
+
 - Start a reorder from a grip inside its pane’s open modal while continuing to block presses behind it.
 
 - Reject presses from a stale reorder wrapper or drag handle while a replacement pane waits to publish.

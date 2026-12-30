@@ -105,7 +105,9 @@ function retainGripStyles(grip: Element): GripStyles {
       [${CONTENTS_GRIP}] > *,
       [${CONTENTS_GRIP}] > [data-windease-measure-contents] > *,
       [${CONTENT_GRIP}] { touch-action: none; }
-      [${INLINE_GRIP}], [${INLINE_CONTENT_GRIP}] { display: inline-block !important; }
+      @layer windease-grip-box {
+        [${INLINE_GRIP}], [${INLINE_CONTENT_GRIP}] { display: inline-block !important; }
+      }
       [${GRIP_POLICY}="hold"][data-windease-handle],
       [data-windease-reorder="true"][data-windease-touch-scroll="hold"],
       [data-windease-drag-handle][data-windease-touch-scroll="hold"] {

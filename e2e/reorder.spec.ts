@@ -132,6 +132,16 @@ test.describe("reorder: 'handle' — presets", () => {
     expect(await touchAction('row-inbox')).toBe('auto');
   });
 
+  test('an authored important inline grip still gets a touch box', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: 'body [data-testid="grip-inbox"] { display: inline !important; }',
+    });
+    const grip = page.getByTestId('grip-inbox');
+    await expect(grip).toHaveCSS('display', 'inline-block');
+    await expect(grip).toHaveCSS('touch-action', 'none');
+  });
+
   test('a text-only contents grip has a box that claims touch drags', async ({ page }) => {
     await openStory(page, STORY);
     const grip = page.getByTestId('grip-inbox');
