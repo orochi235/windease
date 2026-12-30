@@ -1,11 +1,11 @@
 # react.dnd_1: saturation
 
-Repeated blind reviews of the area `react.dnd_1` (10 files, 856 lines) at the frozen commit
+Repeated blind reviews of the area `react.dnd_1` (11 files, 856 lines) at the frozen commit
 `4810f4ab7d`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.39. `skulkr ledger report react.dnd_1` rewrites this file from the ledger.
+Stopped: D200 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr ledger report react.dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -76,6 +76,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  59 | codex  |        4 |   2 |      144 |  87 |  23 |      305.8 |  161.8 |    32.8% | $0.39 |    $0.17 |     1.8 |
 |  60 | codex  |        4 |   0 |      144 |  85 |  25 |      286.1 |  142.1 |    31.5% | $0.47 |    $0.18 |     2.6 |
 |  61 | codex  |        3 |   0 |      144 |  84 |  25 |      282.8 |  138.8 |    30.8% | $0.42 |    $0.18 |     2.6 |
+|  62 | codex  |        4 |   4 |      148 |  88 |  25 |      300.4 |  152.4 |    31.8% | $0.53 |    $0.18 |     3.0 |
+|  63 | codex  |        4 |   3 |      151 |  90 |  26 |      304.3 |  153.3 |    32.1% | $0.54 |    $0.18 |     3.1 |
+|  64 | codex  |        6 |   3 |      154 |  91 |  27 |      305.0 |  151.0 |    31.7% | $0.46 |    $0.18 |     2.3 |
+|  65 | codex  |        4 |   1 |      155 |  90 |  29 |      292.5 |  137.5 |    30.9% | $0.50 |    $0.18 |     2.6 |
+|  66 | codex  |        4 |   3 |      158 |  93 |  29 |      304.9 |  146.9 |    31.5% | $0.57 |    $0.18 |     3.1 |
 
 ## Estimates
 
@@ -84,8 +89,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       10 |       12.2 |    2.2 |    14.0% |       – |
-| all sources | Chao2     |        81 |      193 |       61.0 |  182.2 |    31.3% |       – |
+| codex       | Chao2     |         5 |       14 |       22.1 |    8.1 |    33.5% |       – |
+| all sources | Chao2     |        86 |      207 |       66.0 |  190.4 |    31.9% |       – |
 
 ## Defects
 
@@ -292,3 +297,17 @@ Each source's column counts the occasions that found the defect.
 | D197 | Large CSS grids truncate the explicit track count used for drops                                                                                                      | src/react/dnd/gridDropLines.ts:53 (gridTrackList)                                                             |    58 |     2 | low      |
 | D198 | A refused drag start whose threshold crossing is first seen at release, not in a move event, does not suppress the release click                                      | src/react/dnd/pointerDrag.ts:601 (trackPress)                                                                 |    59 |     1 | low      |
 | D199 | A text-only boxless grip cannot start a drag when its text is wrapped in another boxless element                                                                      | src/react/dnd/pointerDrag.ts:126 (gripShows)                                                                  |    59 |     1 | low      |
+| D200 | Percentage gaps between wrapped rows can select the wrong insertion seam                                                                                              | src/react/dnd/flowSeams.ts:151 (flowDirection)                                                                |    62 |     5 | medium   |
+| D201 | A partly clipped handle can be mistaken for a handle blocked by a modal                                                                                               | src/react/dnd/pointerDrag.ts:169 (watchModals)                                                                |    62 |     2 | medium   |
+| D202 | Resizing a turned container during a preview misprojects its nested drop targets                                                                                      | src/react/dnd/paneGeometry.ts:91 (childPointsIn)                                                              |    62 |     2 | medium   |
+| D203 | A popover-mounted ghost retains every top-layer element opened during its drag                                                                                        | src/react/dnd/overlayMount.ts:105 (useOverlayMount)                                                           |    62 |     2 | low      |
+| D204 | A grip slotted into a closed-shadow modal can be mistaken for a grip behind that modal                                                                                | src/react/dnd/pointerDrag.ts:218 (watchModals)                                                                |    63 |     2 | low      |
+| D205 | A spanning grid pane hides the row gutter in adjacent columns                                                                                                         | src/react/dnd/flowSeams.ts:96 (seamInLines)                                                                   |    63 |     1 | medium   |
+| D206 | The fallback drag ghost drifts under CSS zoom without a transformed ancestor                                                                                          | src/react/dnd/overlayMount.ts:57 (alignFallback)                                                              |    63 |     1 | low      |
+| D207 | Hovering beside a long unwrapped flex row scans it quadratically                                                                                                      | src/react/dnd/flowSeams.ts:113 (seamInLines)                                                                  |    64 |     1 | low      |
+| D208 | Side padding in a one-column grid collapses every drop to an endpoint                                                                                                 | src/react/dnd/flowSeams.ts:146 (flowDirection)                                                                |    64 |     1 | medium   |
+| D209 | A pending grip press cancels native drags started by another input                                                                                                    | src/react/dnd/pointerDrag.ts:449 (suppressNativeDrag)                                                         |    64 |     1 | low      |
+| D210 | A zero-height grid row can turn a gutter drop into an insertion at the start                                                                                          | src/react/dnd/flowSeams.ts:104 (seamInLines)                                                                  |    65 |     1 | low      |
+| D211 | An out-of-flow child can turn a vertical list's drop seams horizontal                                                                                                 | src/react/dnd/flowSeams.ts:24 (flowAxis)                                                                      |    66 |     1 | medium   |
+| D212 | A drop in a grid gutter can skip the first pane of the next row                                                                                                       | src/react/dnd/flowSeams.ts:104 (seamInLines)                                                                  |    66 |     1 | medium   |
+| D213 | A full-viewport closed shadow host can block a drag with no modal open                                                                                                | src/react/dnd/pointerDrag.ts:151 (watchModals)                                                                |    66 |     1 | low      |
