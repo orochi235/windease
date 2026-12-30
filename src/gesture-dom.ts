@@ -286,6 +286,7 @@ export function startPointerSession(
     targetWindow?.removeEventListener('pointerdown', onPress, true);
     targetWindow?.removeEventListener('blur', onBlur);
     targetWindow?.removeEventListener('pagehide', onPageHide);
+    targetWindow?.document.removeEventListener('visibilitychange', onVisibility);
   };
   const settle = (call: () => void) => {
     detach();
@@ -368,6 +369,9 @@ export function startPointerSession(
   };
   const onBlur = (e: Event) => cancel('window blur', e);
   const onPageHide = (e: Event) => cancel('page hidden', e);
+  const onVisibility = (e: Event) => {
+    if (targetWindow?.document.visibilityState === 'hidden') onPageHide(e);
+  };
 
   const stopEscape = cancelOnEscape((e) => cancel('escape', e), targetWindow ?? null);
   const stopRelease = watchRelease(
@@ -384,6 +388,7 @@ export function startPointerSession(
   targetWindow?.addEventListener('pointerdown', onPress, true);
   targetWindow?.addEventListener('blur', onBlur);
   targetWindow?.addEventListener('pagehide', onPageHide);
+  targetWindow?.document.addEventListener('visibilitychange', onVisibility);
 
   return {
     get active() {

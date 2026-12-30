@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Cancel pointer sessions when the document becomes hidden.
+
 - Cancel stale type-only pointer sessions on a new primary press of that type.
 
 - Keep foreign mouse and pen chord releases from ending a pointer session.

@@ -127,6 +127,18 @@ describe('startPointerSession', () => {
     expect(on.cancel).toHaveBeenCalledWith('new pointer press', expect.any(Event));
   });
 
+  it('cancels when the document becomes hidden', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    onTestFinished(() => visibility.mockRestore());
+    const on = session();
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(on.held.active).toBe(true);
+    visibility.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(on.cancel).toHaveBeenCalledWith('page hidden', expect.any(Event));
+  });
+
   it('checks for button loss on a type-only press and ignores unbound hover', () => {
     const typed = session({}, { pointerType: 'mouse' });
     const unbound = session({}, {});
