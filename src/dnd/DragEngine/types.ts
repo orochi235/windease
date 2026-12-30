@@ -231,6 +231,8 @@ export interface DropWorld {
   readonly traceCede?: (message?: string) => void;
   readonly store: Store;
   readonly getStrategy: StrategyLookup | undefined;
+  /** The supplied lookup describes drawing as well as admission. */
+  readonly suppliedStrategyDraws?: boolean;
   readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];
   readonly dropTargets: ReadonlyMap<NodeId, DropTarget>;
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;

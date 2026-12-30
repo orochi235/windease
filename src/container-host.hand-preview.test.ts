@@ -214,6 +214,41 @@ describe('a preview set by hand', () => {
     host.destroy();
   });
 
+  it('keeps a floating pane in a split wrapper drawn by a custom stack ID', () => {
+    const store = scene();
+    const nested = asNodeId('nested');
+    store.registerNode(
+      createNode({
+        id: nested,
+        parentId: Z,
+        container: {
+          strategyId: 'strip',
+          config: { drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } } },
+        },
+      }),
+    );
+    store.showNode(nested);
+    store.moveNode(B, nested);
+    const desktop = desktopStrategy();
+    const desk = asNodeId('desk');
+    store.registerNode(createNode({ id: desk, container: { strategyId: 'desktop', config: {} } }));
+    floatNode(store, desktop as never, P, desk, { at: { x: 10, y: 20 }, size: { w: 200, h: 140 } });
+    const registry = new Map(REGISTRY);
+    registry.set('desktop', desktop as never);
+    registry.set('stack', { layout: stripStrategy.layout } as never);
+    const preview: HostPreview = {
+      insertId: P,
+      cursor,
+      split: { ontoId: B, edge: 'start', axis: 'x' },
+    };
+    const before = store.getPlacement(P);
+    expect(before.x).toBeDefined();
+    const outcome = tryHandPreview(store, Z, preview, registry, new DropTrials(store));
+    expect(outcome?.reader.getNode(P)?.membership?.placement.x).toBe(before.x);
+    commitDrop(store, Z, preview, registry);
+    expect(store.getPlacement(P).x).toBe(before.x);
+  });
+
   it('reserves the explicit split wrapper before naming its source wrapper', () => {
     const store = scene('strip', { drop: { wrap: { strategyId: 'stack', config: {} } } });
     const outcome = tryHandPreview(

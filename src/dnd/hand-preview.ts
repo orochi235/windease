@@ -35,6 +35,7 @@ export function createDropWorld(
     rejectTraces: new Set(),
     store,
     getStrategy: strategyGetter(registry),
+    suppliedStrategyDraws: registry !== undefined,
     dropTargets: new Map(),
     orderControls: new Map(),
     newStackConfig: undefined,

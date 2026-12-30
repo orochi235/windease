@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve floating placement when a hand-set split draws its wrapper with a custom non-stack strategy.
+
 - Treat empty tracks between sticky grid headers as scrolling content.
 
 - Resolve flow drop seams along the block axis when offset children do not share an inline line.
