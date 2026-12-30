@@ -289,12 +289,20 @@ function entering(
     };
   }
   const inputs = focusLayoutInputs(store, node, around.registry, host, undefined, !host);
-  const { strategy, includeChild, natural, registry } = inputs;
-  const drag = inputs.host || inputs.drawn ? inputs.drag : around.drag;
+  const { strategy, includeChild, registry } = inputs;
   return {
     strategy,
     includeChild,
-    inside: { natural, drag, registry },
+    // Read only for the children's items, so asking for the strategy leaves a trial free of both.
+    inside: {
+      get natural() {
+        return inputs.natural;
+      },
+      get drag() {
+        return inputs.host || inputs.drawn ? inputs.drag : around.drag;
+      },
+      registry,
+    },
     // Read only by a strip that withholds what has no room, so no other makes a trial depend on it.
     get viewport() {
       return inputs.viewport;
