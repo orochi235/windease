@@ -359,7 +359,9 @@ export function useOverflowOrigin(
       };
       known.current.set(el, { left: el.scrollLeft, top: el.scrollTop });
       compensate(el);
-      el.addEventListener('scroll', note, { passive: true });
+      const doc = el.ownerDocument;
+      const scrollTarget = doc.scrollingElement === el ? doc : el;
+      scrollTarget.addEventListener('scroll', note, { passive: true });
       // A resource can grow overflow without changing the scroller's own size.
       el.addEventListener('load', note, true);
       const view = el.ownerDocument.defaultView;
@@ -386,7 +388,7 @@ export function useOverflowOrigin(
       return () => {
         observer?.disconnect();
         changes?.disconnect();
-        el.removeEventListener('scroll', note);
+        scrollTarget.removeEventListener('scroll', note);
         el.removeEventListener('load', note, true);
         release(el);
       };

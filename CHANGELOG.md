@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep overflow compensation in sync with manual page scrolling.
+
 - Keep a click affordance armed when an unrelated pointer is canceled.
 
 - Keep content measurements bound to the displayed pane until its replacement publishes.
