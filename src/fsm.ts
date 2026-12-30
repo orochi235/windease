@@ -176,10 +176,12 @@ export class Machine<S extends string, E extends string = string> {
       return true;
     }
     const transition = this.accept(next, event);
+    const observers = [...this.observers];
     const announce = () =>
       this.deliver(transition, () => {
         const { prev } = transition;
-        for (const observer of [...this.observers]) {
+        for (const observer of observers) {
+          if (!this.observers.has(observer)) continue;
           const report = (error: unknown) =>
             trace('store', `machine observer threw after ${prev} → ${next}`, error);
           try {

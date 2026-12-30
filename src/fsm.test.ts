@@ -467,6 +467,36 @@ describe('machine deliveries', () => {
     },
   );
 
+  it('does not replay detached sends through a later registration', () => {
+    const store = new Store();
+    const pane = createNode({ id: asNodeId('pane'), focus: true });
+    const other = createNode({ id: asNodeId('other'), focus: true });
+    store.registerNode(pane);
+    store.registerNode(other);
+    store.showNode(pane.id);
+    store.showNode(other.id);
+    store.focusNode(pane.id);
+    const focus = pane.focus!;
+    const replacement = { ...createNode({ id: asNodeId('replacement') }), focus };
+    const heard: string[] = [];
+    const replay: string[] = [];
+    focus.subscribe((next) => heard.push(next));
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (machine !== 'focus') return;
+      if (id === replacement.id) replay.push(to);
+      if (id !== pane.id || to !== 'blurred') return;
+      store.focusNode(other.id);
+      focus.send('focus');
+      focus.send('blur');
+      store.registerNode(replacement);
+      store.showNode(replacement.id);
+    });
+    store.unregisterNode(pane.id);
+    expect(store.truth.focusedId).toBe(other.id);
+    expect(replay).toEqual([]);
+    expect(heard).toEqual(['blurred', 'focused', 'blurred']);
+  });
+
   it('clears a rolled-back delivery reservation before sending to a detached machine', () => {
     const store = new Store();
     const pane = createNode({ id: asNodeId('pane'), focus: true });

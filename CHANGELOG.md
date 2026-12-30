@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep detached machine transitions from replaying through a later node registration.
+
 - Report an event-loop error when gesture subscribers repeatedly restart and cancel a gesture.
 
 - Record undo when an Error field becomes enumerable or stops being enumerable.
