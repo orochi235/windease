@@ -192,6 +192,44 @@ describe('controlled child order', () => {
     },
   );
 
+  it('refuses a cross-parent transfer when its store-writing owner leaves it in place', () => {
+    const s = buildStore();
+    const engine = new DragEngine(s);
+    const moved = asNodeId('b');
+    engine.registerOrderControl(
+      Z2,
+      storeOrderCommit(() => {}),
+    );
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    expect(engine.tryBegin(moved)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.drop({ x: 50, y: 50 });
+    expect(s.truth.getParent(moved)?.id).toBe(Z1);
+  });
+
+  it('rolls back a mixed transfer cancelled by its store owner on the final write', () => {
+    const s = buildStore();
+    const engine = new DragEngine(s);
+    const from = vi.fn();
+    const moved = asNodeId('b');
+    engine.registerOrderControl(Z1, from);
+    engine.registerOrderControl(
+      Z2,
+      storeOrderCommit(() => {
+        s.moveNode(moved, Z2);
+        if (!coreOf(s).trial) engine.cancel();
+      }),
+    );
+    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+    expect(engine.tryBegin(moved)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(s.truth.getParent(moved)?.id).toBe(Z1);
+    expect(from).not.toHaveBeenCalled();
+  });
+
   it('previews what a store-writing destination commits beside a source its host orders', () => {
     const s = buildStore();
     for (const id of ['x', 'y']) s.registerNode(createNode({ id: asNodeId(id), parentId: Z2 }));
@@ -322,6 +360,32 @@ describe('controlled child order', () => {
       expect(hostOwner).not.toHaveBeenCalled();
     },
   );
+
+  it('refuses a store-owned keyboard move that withholds the focused tab', () => {
+    const s = buildStore();
+    const moved = asNodeId('b');
+    const active = asNodeId('active');
+    s.registerNode(createNode({ id: active, parentId: Z2 }));
+    for (const id of [Z1, Z2, moved, active]) s.showNode(id);
+    s.updateContainerConfig(Z1, { activeId: moved });
+    s.updateContainerConfig(Z2, { show: 'dropped', activeId: active });
+    s.focusNode(moved);
+    expect(s.truth.focusedId).toBe(moved);
+    const owner = storeOrderCommit(() => {
+      s.moveNode(moved, Z2);
+      s.updateContainerConfig(Z2, { activeId: active });
+    });
+    applyMove(
+      s,
+      { kind: 'reparent', id: moved, fromParentId: Z1, parentId: Z2, at: 1 },
+      {
+        strategies: new Map([['stack', stackStrategy as never]]),
+        orderControlFor: (id) => (id === Z2 ? owner : undefined),
+      },
+    );
+    expect(s.truth.getParent(moved)?.id).toBe(Z1);
+    expect(s.truth.focusedId).toBe(moved);
+  });
 
   it('lets the host own the active tab during a controlled insert', () => {
     const s = buildStore();

@@ -62,6 +62,42 @@ it('hits a nested target where it belongs, not where a preview has pushed it', (
   engine.cancel();
 });
 
+it('uses the live portal geometry and resumes slot mapping when the portal leaves', () => {
+  const { engine, hoverAt, store } = scene();
+  const carrierPane = asNodeId('carrier');
+  store.registerNode(createNode({ id: carrierPane, parentId: OUTER }));
+  store.showNode(carrierPane);
+  engine.addDropTarget(OUTER, { bounds: () => null, ...pushing(100) });
+  engine.addDropTarget(MIDDLE, { bounds: () => box(0, 100, 100, 50) });
+  let carrier: NodeId | null = null;
+  let present = false;
+  let top = 500;
+  engine.addDropTarget(MIDDLE, {
+    present: () => present,
+    bounds: () => box(0, top, 100, 50),
+    mayContain: ({ y }) => top <= y && y <= top + 50,
+    geometryCarrier: () => carrier,
+  });
+  engine.addDropTarget(INNER, {
+    bounds: () => box(0, 520, 100, 20),
+    geometryCarrier: () => INNER,
+    depth: () => 1,
+  });
+  expect(engine.tryBegin(MOVING)).toBe(true);
+  expect(hoverAt(50, 25)).toBe(MIDDLE);
+  present = true;
+  expect(hoverAt(50, 510)).toBe(MIDDLE);
+  expect(hoverAt(50, 530)).toBe(INNER);
+  top = 600;
+  expect(hoverAt(50, 610)).toBe(MIDDLE);
+  carrier = carrierPane;
+  expect(hoverAt(50, 510)).toBe(MIDDLE);
+  expect(hoverAt(50, 610)).toBeUndefined();
+  present = false;
+  expect(hoverAt(50, 25)).toBe(MIDDLE);
+  engine.cancel();
+});
+
 it('maps a reparented target through the parent still drawing it', () => {
   const store = new Store({
     throttle: { notifyMs: 32, dwell: { transit: 100 } },

@@ -740,6 +740,23 @@ describe('DragController', () => {
     expect(seen).not.toHaveBeenCalled();
   });
 
+  it('replays a shadow attachment once to an observer added during its announcement', () => {
+    const controller = new DragController(buildStore());
+    const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    const seen = vi.fn();
+    controller.watchDragShadows((_root, present) => {
+      if (present) controller.watchDragShadows(seen);
+    });
+    expect(controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source })).toBe(true);
+    expect(seen).toHaveBeenCalledExactlyOnceWith(root, true);
+    controller.cancel();
+    expect(seen.mock.calls).toEqual([
+      [root, true],
+      [root, false],
+    ]);
+  });
+
   it('reports a shadow root only while a registered target or scroller uses the root', () => {
     const controller = new DragController(buildStore());
     const host = Object.assign(makeFakeElement(0, 0, 100, 100), { isConnected: true });

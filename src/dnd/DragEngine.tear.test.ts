@@ -581,6 +581,23 @@ describe('DragEngine — tear: float', () => {
     expect(e.state()).toBeNull();
   });
 
+  it('refuses a tear whose geometry reader hides the destination during the final plan', () => {
+    const { e, s } = setup({ root: 'desktop' });
+    s.showNode(ROOT);
+    let reads = 0;
+    e.addDropTarget(ROOT, {
+      bounds: () => ROOT_BOX,
+      contentPoint: () => {
+        if (++reads === 3) s.hideNode(ROOT);
+        return { x: 400, y: 120 };
+      },
+    });
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.drop({ x: 500, y: 200 });
+    expect(reads).toBe(3);
+    expect(s.truth.getParent(id('a'))?.id).toBe(STACK);
+  });
+
   it('commits the tear coordinate the last acceptance policy inspected', () => {
     const { e, s } = setup({ root: 'desktop' });
     let offset = 0;
@@ -761,9 +778,9 @@ describe('DragEngine — tear: float', () => {
     }
   });
 
-  it.each([false, true])(
-    'sizes a shared-stack tear from the pressed view (removed: %s)',
-    (removed) => {
+  it.each(['contained', 'removed', 'external strip', 'policy layer'] as const)(
+    'sizes a shared-stack tear from the pressed view (%s)',
+    (view) => {
       const { s } = setup();
       const controller = new DragController(s, (name) => STRATEGIES[name] as never);
       const element = (box: ScreenRectInput, parentElement: Element | null = null) =>
@@ -783,9 +800,10 @@ describe('DragEngine — tear: float', () => {
           removeAttribute() {},
         }) as unknown as Element;
       const root = element(ROOT_BOX);
-      const pressed = element(STACK_BOX, root);
-      const other = element(STACK_BOX, root);
-      const grip = element(STACK_BOX, pressed);
+      const firstView = element(STACK_BOX, root);
+      const pressed = element(STACK_BOX, firstView);
+      const other = element(STACK_BOX, element(STACK_BOX, root));
+      const grip = element(STACK_BOX, view === 'external strip' ? firstView : pressed);
       const placements = (w: number) =>
         new Map([
           [id('collapsed'), { x: 0, y: 0, z: 0, w, h: 0 }],
@@ -796,15 +814,58 @@ describe('DragEngine — tear: float', () => {
         drawnPlacements: () => placements(600),
       });
       controller.registerDropTarget(STACK, other, { drawnPlacements: () => placements(300) });
+      if (view === 'policy layer') {
+        controller.registerDropTarget(STACK, pressed, { acceptPolicy: () => true });
+      }
       expect(controller.tryBegin(id('a'), { [pointerDragSource]: grip })).toBe(true);
-      if (removed) off();
+      if (view === 'removed') off();
       controller.drop({ x: 500, y: 200 });
       expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({
-        w: removed ? 300 : 600,
+        w: view === 'removed' ? 300 : 600,
         h: 200,
       });
     },
   );
+
+  it('clears the pressed view if a measurement reader throws during begin', () => {
+    const { s } = setup();
+    const controller = new DragController(s, (name) => STRATEGIES[name] as never);
+    const fakeElement = ({ x, y, w, h }: ScreenRectInput) =>
+      ({
+        getBoundingClientRect: () => ({
+          x,
+          y,
+          width: w,
+          height: h,
+          left: x,
+          top: y,
+          right: x + w,
+          bottom: y + h,
+        }),
+        setAttribute() {},
+        removeAttribute() {},
+      }) as unknown as Element;
+    const root = fakeElement(ROOT_BOX);
+    const first = fakeElement(STACK_BOX);
+    const second = fakeElement(STACK_BOX);
+    const placements = (w: number) => new Map([[id('a'), { x: 0, y: 0, z: 0, w, h: 200 }]]);
+    controller.registerDropTarget(ROOT, root);
+    controller.registerDropTarget(STACK, first, { drawnPlacements: () => placements(600) });
+    controller.registerDropTarget(STACK, second, { drawnPlacements: () => placements(300) });
+    controller.registerNaturalSizeReader(
+      STACK,
+      () => undefined,
+      () => {
+        throw new Error('measurement surface detached');
+      },
+    );
+    expect(() => controller.tryBegin(id('a'), { [pointerDragSource]: first })).toThrow(
+      'measurement surface detached',
+    );
+    expect(controller.tryBegin(id('a'))).toBe(true);
+    controller.drop({ x: 500, y: 200 });
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 300, h: 200 });
+  });
 
   it('refreshes the measured tear size when the stack resizes before release', () => {
     let width = STACK_BOX.w;
