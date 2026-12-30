@@ -1002,3 +1002,30 @@ it('returns a new grip route when the pressed element survives a rebuild', () =>
     grip.remove();
   }
 });
+
+it('blocks a pending press when a closed host takes hits across the viewport', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  host.attachShadow({ mode: 'closed' }).innerHTML = '<slot></slot><dialog></dialog>';
+  const grip = host.appendChild(document.createElement('button'));
+  const hit = vi.fn((): Element => grip);
+  const previous = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: hit });
+  vi.spyOn(grip, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 40, 20));
+  try {
+    const drag = controller();
+    trackPress(drag, A, { ...start, currentTarget: grip }, 4);
+    hit.mockReturnValue(host);
+    move(1);
+    expect(drag.state()).toBeNull();
+    fireEvent.pointerUp(window, start);
+    hit.mockReturnValue(grip);
+    trackPress(drag, A, { ...start, currentTarget: grip }, 4);
+    move(1);
+    expect(drag.state()?.draggingId).toBe(A);
+    drag.cancel();
+  } finally {
+    if (previous) Object.defineProperty(document, 'elementFromPoint', previous);
+    else Reflect.deleteProperty(document, 'elementFromPoint');
+    host.remove();
+  }
+});

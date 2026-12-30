@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Block pending drag presses covered by a native modal in the grip’s closed slot tree.
+
 - Keep external tab strips in sync with drag-dependent collapse policies.
 
 - Keep the drag ghost above popovers and attached to its drag document as bodies and shadow targets change.
