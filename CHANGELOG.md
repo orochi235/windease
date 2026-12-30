@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow a fixed-width pane to hide when its strategy explicitly permits overshoot.
+
 - Clear the armed indicator when the active seam loses its overshoot action.
 
 - Reject workspace roots attached to a workspace from a different store.

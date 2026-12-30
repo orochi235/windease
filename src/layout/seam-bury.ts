@@ -57,6 +57,26 @@ export interface BuryState {
   overshoot: number;
 }
 
+function permitsFixedPush(
+  { atMin, atMax }: { atMin?: boolean; atMax?: boolean },
+  bury: AffordanceBury,
+): boolean {
+  return !atMin || !atMax || bury.pushAtFixedExtent === true;
+}
+
+export function isBuryEndpoint(
+  bounds: Affordance['bounds'],
+  bury: AffordanceBury | undefined,
+  victim: NodeId,
+): boolean {
+  return (
+    !!bounds &&
+    !!bury &&
+    permitsFixedPush(bounds, bury) &&
+    ((bounds.atMin && victim === bury.atMin) || (bounds.atMax && victim === bury.atMax))
+  );
+}
+
 /**
  * Whether a seam gesture has been pushed far enough past its clamp to destroy
  * something on release, and what.
@@ -70,8 +90,7 @@ export interface BuryState {
 export function trackBury(input: TrackBuryInput): BuryState {
   const { overshoot, delta } = input;
   // Coincident bounds need the layout's confirmation that a push is available.
-  if (input.atMin && input.atMax && !input.bury.pushAtFixedExtent)
-    return { armed: false, overshoot: 0 };
+  if (!permitsFixedPush(input, input.bury)) return { armed: false, overshoot: 0 };
   const pinned = delta > 0 ? input.atMax : delta < 0 ? input.atMin : false;
   const remaining = pinned ? 0 : (input.travelToEnd ?? Infinity);
   const excess = Math.sign(delta) * Math.max(0, Math.abs(delta) - remaining);

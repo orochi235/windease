@@ -27,6 +27,7 @@ import {
   captureSeam,
   commitBury,
   destroyBlockedBy,
+  isBuryEndpoint,
   type LayoutEvent,
   type NodeId,
   type Rect,
@@ -442,14 +443,7 @@ export function AffordanceHandle({
       if (!permitsBury(victim)) return false;
       if (canCommitBury) {
         if (!canCommitBury(affordance, victim)) return false;
-      } else if (!canBury) {
-        const { atMin, atMax } = affordance.bounds ?? {};
-        if (
-          (atMin && atMax && !bury?.pushAtFixedExtent) ||
-          !((atMin && victim === bury.atMin) || (atMax && victim === bury.atMax))
-        )
-          return false;
-      }
+      } else if (!canBury && !isBuryEndpoint(affordance.bounds, bury, victim)) return false;
       const write: Parameters<typeof commitBury>[4] = writePlacement
         ? coordinatedSeamWriter((id, patch, opts) => writePlacement(id, patch, affordance.id, opts))
         : undefined;
@@ -679,12 +673,7 @@ export function AffordanceHandle({
       return;
     }
     if (!revalidateKeyboardPress() || armedId === null) return;
-    const { atMin, atMax } = affordance.bounds ?? {};
-    if (
-      !isCurrentKeyboardArm(armedId) ||
-      (atMin && atMax && !bury?.pushAtFixedExtent) ||
-      !((atMin && armedId === bury?.atMin) || (atMax && armedId === bury?.atMax))
-    ) {
+    if (!isCurrentKeyboardArm(armedId) || !isBuryEndpoint(affordance.bounds, bury, armedId)) {
       gesture.cancel('resize endpoint changed');
     }
   }, [armedId, affordance.bounds, bury, gesture, isCurrentKeyboardArm, revalidateKeyboardPress]);
