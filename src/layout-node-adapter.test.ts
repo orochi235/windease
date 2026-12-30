@@ -6,9 +6,9 @@ import { stripStrategy } from './layout/strip/index.js';
 import {
   childToLayoutItem,
   getLayoutNodes,
-  limitHints,
   layoutContextOf,
   layoutRow,
+  limitHints,
   nodeToLayoutItem,
   nodeToLayoutNode,
 } from './layout-node-adapter.js';
@@ -309,14 +309,27 @@ describe('runStrategyForContainer', () => {
     const group = asNodeId('group');
     const child = asNodeId('child');
     store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
-    store.registerNode(createNode({ id: group, parentId: parent, container: { strategyId: 'alias', config: {} } }));
-    store.registerNode(createNode({ id: child, parentId: group, hints: { minSize: { w: 80 } } }));
+    store.registerNode(
+      createNode({ id: group, parentId: parent, container: { strategyId: 'alias', config: {} } }),
+    );
+    store.registerNode(
+      createNode({ id: child, parentId: group, hints: { minSize: { w: 80, h: 0 } } }),
+    );
     store.showNode(group);
     store.showNode(child);
     const registry = new Map([['alias', stripStrategy]]);
     runStrategyForContainer(
-      store, parent, { w: 300, h: 100 }, stripStrategy, undefined,
-      undefined, undefined, undefined, undefined, undefined, registry,
+      store,
+      parent,
+      { w: 300, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      registry,
     );
     const node = store.published.getNode(group)!;
     expect(childToLayoutItem(store.published, node).hints?.minSize?.w).toBe(80);
