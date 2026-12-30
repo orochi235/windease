@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Respect SVG viewport clipping when drawing and targeting workspace seam handles.
+
 - Allow strategy factories to invalidate held presses when their captured behavior changes.
 
 - Count keyboard overshoot against live seam bounds during throttled store updates.
