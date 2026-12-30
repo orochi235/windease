@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve flow drop seams along the block axis when offset children do not share an inline line.
+
 - Include panes with an empty string ID in flow drop geometry.
 
 - Use the replacement drop target’s coordinates and scale for torn panes.

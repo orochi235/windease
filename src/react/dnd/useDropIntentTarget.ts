@@ -288,7 +288,7 @@ function flowAxis(
   const block = vertical ? 'x' : 'y';
   if (!isGrid(css)) {
     const inline = otherAxis(block);
-    if (rects.length > 1) return axisFromRects(rects, inline);
+    if (rects.length > 1) return axisFromRects(rects, inline, true);
     return loneInline ? inline : block;
   }
   const columns = css.gridAutoFlow.includes('column');

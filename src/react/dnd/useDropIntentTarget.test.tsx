@@ -1156,6 +1156,40 @@ it.each([
     viewportHeight: 400,
   },
   {
+    name: 'offset block children',
+    css: { display: 'block' },
+    boxes: [
+      [0, 0, 100, 40],
+      [200, 40, 100, 40],
+      [0, 80, 100, 40],
+    ],
+    point: [275, 50],
+    index: 1,
+  },
+  {
+    name: 'offset block children in vertical writing',
+    css: { display: 'block', writingMode: 'vertical-lr' },
+    boxes: [
+      [0, 0, 40, 100],
+      [40, 200, 40, 100],
+      [80, 0, 40, 100],
+    ],
+    point: [50, 275],
+    viewportHeight: 300,
+    index: 1,
+  },
+  {
+    name: 'inline children that wrap onto another line',
+    css: { display: 'block' },
+    boxes: [
+      [0, 0, 100, 40],
+      [100, 0, 100, 40],
+      [0, 40, 100, 40],
+    ],
+    point: [175, 10],
+    index: 2,
+  },
+  {
     name: 'a wrapped flex line whose margins use the available room',
     css: { display: 'flex', flexWrap: 'wrap' },
     boxes: [
