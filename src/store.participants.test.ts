@@ -163,7 +163,7 @@ describe('Store departure hooks that change membership', () => {
       const store = build();
       const arrival = asNodeId('arrival');
       if (operation !== 'register') store.registerNode(createNode({ id: arrival, parentId: TO }));
-      const depart = (id: NodeId, state: unknown) => {
+      const depart = (id: string, state: unknown) => {
         if (id === PANE) {
           if (operation === 'register')
             store.registerNode(createNode({ id: arrival, parentId: FROM }));

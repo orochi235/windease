@@ -19,6 +19,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from '../index.js';
+import type { AnyLayoutStrategy } from '../layout-types.js';
 import { coreOf } from '../store/core.js';
 import { DragController, pointerDragSource } from './DragController.js';
 import { DragEngine } from './DragEngine/index.js';
@@ -48,7 +49,7 @@ interface Setup {
   newStackConfig?: Record<string, unknown>;
   stackAdmissionOnly?: boolean;
   stackLayout?: typeof stackStrategy.layout;
-  floatStrategy?: LayoutStrategy<unknown, string, unknown>;
+  floatStrategy?: AnyLayoutStrategy;
   stackBounds?: (() => ScreenRectInput) | false;
   naturalSizeOf?: (parentId: NodeId, childId: NodeId) => Size | undefined;
 }
@@ -442,7 +443,7 @@ describe('DragEngine — tear: float', () => {
         id === resident ? { extent: drag?.ids.includes(source) ? 150 : 20 } : null,
     });
     const base = desktopStrategy();
-    const strategy: LayoutStrategy<unknown, string, unknown> = {
+    const strategy: AnyLayoutStrategy = {
       ...base,
       canAccept: (items) => items.find((item) => item.id === source)?.placement?.x === 150,
       float: {
@@ -1035,7 +1036,7 @@ describe('DragEngine — tear: float', () => {
   });
 
   it('projects the same unclipped float position, viewport and siblings as release', () => {
-    const floatStrategy: LayoutStrategy<unknown, string, unknown> = {
+    const floatStrategy: AnyLayoutStrategy = {
       name: 'on-right',
       layout: () => ({ placements: new Map(), affordances: [] }),
       float: {
@@ -1072,7 +1073,7 @@ describe('DragEngine — tear: float', () => {
     const seen: string[][] = [];
     const base = desktopStrategy();
     let admissions = 0;
-    const floatStrategy: LayoutStrategy<unknown, string, unknown> = {
+    const floatStrategy: AnyLayoutStrategy = {
       ...base,
       canAccept: () => {
         admissions += 1;
@@ -1101,7 +1102,7 @@ describe('DragEngine — tear: float', () => {
   });
 
   it('refuses a locked floating size before changing source sizing hints', () => {
-    const floatStrategy: LayoutStrategy<unknown, string, unknown> = {
+    const floatStrategy: AnyLayoutStrategy = {
       name: 'float-size',
       layout: () => ({ placements: new Map(), affordances: [] }),
       float: {

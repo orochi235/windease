@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { desktopResizeAnchor, desktopResizeEdge } from '../index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
-import type { Affordance, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import type { Affordance, AnyLayoutStrategy, LayoutItem, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dockNode, floatNode } from '../tear.js';
@@ -61,7 +61,7 @@ function desktop(config: Record<string, unknown>, wins: Win[], s = new Store()):
   return s;
 }
 
-type Inner = LayoutStrategy<unknown, string, unknown>;
+type Inner = AnyLayoutStrategy;
 
 function harness(inner?: Inner) {
   const strategy = desktopStrategy(inner);

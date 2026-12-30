@@ -13,8 +13,8 @@ import {
 } from '../layout/page.js';
 import { layoutInput, layoutRow, nodeToLayoutItem, UNHOSTED } from '../layout-node-adapter.js';
 import type {
+  AnyLayoutStrategy,
   LayoutItem,
-  LayoutStrategy,
   LayoutStrategyHooks,
   Size,
   StrategyRegistry,
@@ -432,7 +432,7 @@ function buildArrangement(
             page = assignedPage(nodeToLayoutItem(child));
             nextItems = candidates.filter((item) => assignedPage(item) === page);
           } else if (size && candidates.some((item) => item.id === child.id)) {
-            const inner = layer.strategy as LayoutStrategy;
+            const inner = layer.strategy as AnyLayoutStrategy;
             const { pages } = paginate(
               inner,
               candidates,

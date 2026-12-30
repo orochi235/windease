@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem } from '../layout-types.js';
+import type { AnyLayoutStrategy, LayoutItem } from '../layout-types.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { desktopStrategy } from './desktop/index.js';
 import { gridStrategy } from './grid/index.js';
@@ -10,7 +10,7 @@ const container = { w: 400, h: 300 };
 function run(
   items: LayoutItem[],
   options: Record<string, unknown> = {},
-  inner?: Parameters<typeof desktopStrategy>[0],
+  inner?: AnyLayoutStrategy,
 ) {
   const s = desktopStrategy(inner);
   const state = s.initialState(items, options);

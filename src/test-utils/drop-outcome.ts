@@ -4,12 +4,12 @@ import { applyDrop, type DropChecks } from '../dnd/DragEngine/commit/apply.js';
 import { type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
 import type { DropCandidate, DropWorld } from '../dnd/DragEngine/types.js';
 import { createDropWorld, createPreviewWrapperMakers, hoverFor } from '../dnd/hand-preview.js';
-import type { HostPreview, LayoutStrategy } from '../layout-types.js';
+import type { AnyLayoutStrategy, HostPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { runTrial } from '../store/trial.js';
 
-type Registry = ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
+type Registry = ReadonlyMap<string, AnyLayoutStrategy>;
 
 /**
  * The plan a drag controller makes for the drop `preview` describes over

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Require custom strategy hooks to handle the full range of inputs their types declare, including optional context and uninitialized state.
+
 - Use the last headless parent registry when resolving child limits through the public adapters.
 
 - Report an event-loop error for branching listener feedback before its delivery queue can grow without bound.

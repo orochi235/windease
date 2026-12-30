@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { stripStrategy } from './layout/strip/index.js';
 import type {
+  AnyLayoutStrategy,
   LayoutItem,
   LayoutStrategy,
   LayoutStrategyHooks,
@@ -35,7 +36,7 @@ describe('LayoutStrategy state', () => {
     const nullable: LayoutStrategy<Ratios | null> = { name: 'nullable', layout };
     const stateless: LayoutStrategy = { name: 'stateless', layout };
     const optional: LayoutStrategy<Ratios | undefined> = { name: 'optional', layout };
-    const unknown: LayoutStrategy<unknown> = ratioStrategy;
+    const unknown: AnyLayoutStrategy = ratioStrategy;
     expect([unseeded, nullable, stateless, optional, unknown]).toHaveLength(5);
   });
 
@@ -126,6 +127,33 @@ describe('LayoutStrategy state', () => {
     // @ts-expect-error cellAt can receive undefined state
     const cellEntry: StrategyRegistryEntry = cellAt;
     expect([dispatchEntry, acceptEntry, navigateEntry, cellEntry]).toHaveLength(4);
+  });
+
+  it('requires strategy hooks to accept each input their callers can supply', () => {
+    const layout = () => ({ placements: new Map(), affordances: [] });
+    const optional: LayoutStrategy<Ratios | undefined> = {
+      name: 'optional',
+      layout,
+      // @ts-expect-error command must accept uninitialized state
+      command: (state: Ratios) => state,
+    };
+    // @ts-expect-error concrete state cannot be exposed as unknown input
+    const erased: LayoutStrategy<unknown> = ratioStrategy;
+    const seeded: LayoutStrategy<Ratios> = {
+      ...ratioStrategy,
+      // @ts-expect-error depart must accept arbitrary child IDs
+      depart: (_id: 'first' | 'second', state) => state,
+      // @ts-expect-error callers can omit the acceptance context
+      canAccept: (_items, _options, { sourceId }: { sourceId?: string }) => !!sourceId,
+    };
+    const requiredContext = {
+      ...ratioStrategy,
+      canAccept: (_items: LayoutItem[], _options: object, { sourceId }: { sourceId?: string }) =>
+        !!sourceId,
+    };
+    // @ts-expect-error a seed does not make the acceptance context mandatory
+    const entry: StrategyRegistryEntry = requiredContext;
+    expect([optional, erased, seeded, entry]).toHaveLength(4);
   });
 
   it('allows a seeded rename hook to reset concrete state', () => {

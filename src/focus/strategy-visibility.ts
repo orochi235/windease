@@ -7,7 +7,7 @@ import { gridUsesViewportForColumns } from '../layout/grid/dims.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
-import type { LayoutStrategy, Size, StrategyRegistry, VisibleRect } from '../layout-types.js';
+import type { AnyLayoutStrategy, Size, StrategyRegistry, VisibleRect } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { sameConfig, strategyOptions } from '../same-config.js';
@@ -306,7 +306,7 @@ function passesFilters(store: Store, parent: Node, child: Node): boolean {
   return false;
 }
 
-type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+type AnyStrategy = AnyLayoutStrategy;
 export interface HeadlessInputs {
   viewport: Size;
   state: unknown;
