@@ -8,6 +8,38 @@ section below.
 
 ## Unreleased
 
+- Use the original peer hints and placements when announcing reordered panes and return moves.
+
+- Keep announcement geometry current across transient hides and refresh it when an enclosing branch becomes visible.
+
+- Compare move and reorder positions against the renderers of the outgoing strategy installation.
+
+- Select tabs using the filters, pager and configuration path of the view that draws them.
+
+- Announce a settled move once when an announcement callback moves another waiting pane.
+
+- Keep announcements silent when a transaction hides and then restores the focused pane.
+
+- Keep forward and reverse focus cycling stable across roots, manual raises and flow reorders while geometry updates.
+
+- Select the right page in flowed pagers whose layout depends on the pointer below a top bar.
+
+- Reclaim retired headless measurement entries for panes that move between containers.
+
+- Preserve headless content measurements when host measurement changes roll back.
+
+- Keep stack subscriptions on the host selected by the current render mode.
+
+- Keep directional navigation on a measured view when another host with the same registry has yet to draw.
+
+- Give strategy navigation the options, state and resize locks of the host that drew the source pane.
+
+- Announce moves into replacement containers that reuse an ID.
+
+- Keep move announcements silent when focus leaves the host scope.
+
+- Respect explicit placement exclusions when starting arrow navigation.
+
 - Keep portaled drop targets under the pointer when a preview moves their logical slots.
 
 - Document how to refresh a resting drag after a store-backed order callback’s external inputs change.

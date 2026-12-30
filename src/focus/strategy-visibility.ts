@@ -96,11 +96,15 @@ export function navigationHost(
 ): AttachedHost | undefined {
   if (!sourceHost && !registry) return focusHost(store, parentId);
   let matchingRegistry: AttachedHost | undefined;
+  let measuredMatch: AttachedHost | undefined;
   for (const host of attached.get(store)?.get(parentId)?.hosts ?? []) {
     if (host.identity === sourceHost) return host;
-    if (host.registry === registry) matchingRegistry = host;
+    if (host.registry === registry) {
+      matchingRegistry = host;
+      if (host.viewport()) measuredMatch = host;
+    }
   }
-  return matchingRegistry ?? focusHost(store, parentId);
+  return measuredMatch ?? matchingRegistry ?? focusHost(store, parentId);
 }
 
 /** Hear when the host `find` names for this container changes, or its `inputs` do. */
@@ -128,7 +132,11 @@ export function watchHost(
   const watchers = containers.get(parentId) ?? new Set();
   containers.set(parentId, watchers);
   watchers.add(watcher);
+  const offHints = store.events.on('node.hintsChanged', ({ id }) => {
+    if (id === parentId) watcher();
+  });
   return () => {
+    offHints();
     release?.();
     watchers.delete(watcher);
     if (watchers.size === 0 && containers.get(parentId) === watchers) containers.delete(parentId);
@@ -206,6 +214,10 @@ function defaultHost(store: Store, parentId: NodeId): AttachedHost | undefined {
   return store.truth.getNode(parentId)?.hints?.render === 'flow' ? latest : measured;
 }
 
+export function hasMultipleFocusHosts(store: Store, parentId: NodeId): boolean {
+  return (attached.get(store)?.get(parentId)?.hosts.size ?? 0) > 1;
+}
+
 /** Every host drawing this container, oldest first. Two views can show one container. */
 export function focusHosts(store: Store, parentId: NodeId): readonly AttachedHost[] {
   const hosts = [...(attached.get(store)?.get(parentId)?.hosts ?? [])];
@@ -268,11 +280,19 @@ export function layoutAdmissions(
         current.length === drawing.length && current.every((host, index) => host === drawing[index])
       );
     });
-  return drawing.map(({ includeChild }) => (child) => {
+  return drawing.map(({ includeChild }) => layoutAdmission(store, includeChild, recording));
+}
+
+export function layoutAdmission(
+  store: Store,
+  includeChild: AttachedHost['includeChild'],
+  recording = capturingTrialInputs(store),
+): (child: Node) => boolean {
+  return (child) => {
     const includes = includeChild?.(child) !== false;
     if (recording) recordTrialInput(store, () => (includeChild?.(child) !== false) === includes);
     return includes;
-  });
+  };
 }
 
 function passesFilters(store: Store, parent: Node, child: Node): boolean {
@@ -308,10 +328,14 @@ export function forgetHeadlessMeasurements(store: Store, node: Node): void {
   const sources = measuredByChild.get(machineIdentity(node.lifecycle));
   if (!sources) return;
   const { journal } = coreOf(store);
-  for (const source of sources.values()) {
+  for (const [parentId, source] of sources) {
     const natural = source.deref();
-    const size = natural?.get(node.id);
-    if (!natural || !size) continue;
+    if (!natural) {
+      sources.delete(parentId);
+      continue;
+    }
+    const size = natural.get(node.id);
+    if (!size) continue;
     journal.note(natural, node.id, () => natural.set(node.id, size));
     natural.delete(node.id);
   }
@@ -403,6 +427,11 @@ export function noteHeadlessStrategy(
       const ref = new WeakRef(measured);
       const releases = sources.map((byParent) => {
         const prior = byParent.get(parent.id);
+        if (!prior) {
+          for (const [id, source] of byParent) {
+            if (!source.deref()) byParent.delete(id);
+          }
+        }
         const restore = () => {
           if (prior) byParent.set(parent.id, prior);
           else byParent.delete(parent.id);
@@ -623,6 +652,51 @@ export function retiredLayout(store: Store, node: Node): HeadlessLayout | undefi
     : undefined;
 }
 
+/** Capture the renderers of an outgoing installation before commit listeners can draw again. */
+export function captureOutgoingLayouts(store: Store, node: Node): HeadlessLayout[] {
+  const container = node.container;
+  if (!container || node.hints?.render === 'flow') return [];
+  const strategyId = container.strategyId;
+  const installation = installedStrategy(container);
+  const layouts: HeadlessLayout[] = [];
+  for (const host of focusHosts(store, node.id)) {
+    const viewport = host.viewport();
+    const strategy = host.registry.get(strategyId);
+    if (!viewport || !strategy) continue;
+    const state = container.state;
+    layouts.push({
+      strategyId,
+      installation,
+      strategy,
+      isCurrent: () => false,
+      inputs: rememberInputs(
+        {
+          viewport,
+          state,
+          storedState: state,
+          natural: undefined,
+          includeChild: host.includeChild,
+          pointer: host.pointer(),
+          drag: host.drag(),
+          registry: host.registry,
+        },
+        new Map(host.natural()),
+      ),
+    });
+  }
+  if (layouts.length > 0) return layouts;
+  const noted = retiredLayout(store, node);
+  if (!noted) return [];
+  const inputs = noted.inputs;
+  if (!inputs) return [noted];
+  return [
+    {
+      ...noted,
+      inputs: rememberInputs(inputs, inputs.natural && new Map(inputs.natural)),
+    },
+  ];
+}
+
 /** The last viewport measured for this strategy, even during host attachment. */
 export function notedViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
   const noted = notedLayout(store, parent);
@@ -648,7 +722,12 @@ export function notedNaturalSizes(
 export function dropNotedNaturalSizes(store: Store, parentId: NodeId): void {
   const parent = store.truth.getNode(parentId);
   const inputs = parent && notedLayout(store, parent)?.inputs;
-  if (inputs) inputs.natural = undefined;
+  const natural = inputs?.natural;
+  if (!inputs || !natural) return;
+  coreOf(store).journal.note(inputs, 'natural', () => {
+    inputs.natural = natural;
+  });
+  inputs.natural = undefined;
 }
 
 /** The outermost slot removed when this subtree and its empty ancestors leave. */
@@ -751,19 +830,23 @@ export function focusLayoutInputs(
   parent: Node,
   supplied?: StrategyRegistry,
   host?: AttachedHost,
-  retired?: HeadlessLayout,
+  retired?: HeadlessLayout | null,
   trackSource = true,
   drawnBy?: StrategyRegistry,
 ) {
-  host ??= trackSource && !retired ? focusHost(store, parent.id) : defaultHost(store, parent.id);
-  const noted = host ? undefined : (retired ?? notedLayout(store, parent));
-  // A retired layout is settled, so a trial has nothing live to depend on.
-  const past = noted !== undefined && noted === retired;
+  const past = retired !== undefined;
+  if (past) host = undefined;
+  else host ??= trackSource ? focusHost(store, parent.id) : defaultHost(store, parent.id);
+  const noted = past ? (retired ?? undefined) : host ? undefined : notedLayout(store, parent);
   if (!past && trackSource) recordLayoutSource(store, parent, host, noted);
-  const strategy =
-    past && parent.hints?.render !== 'flow'
-      ? noted.strategy
-      : containerStrategy(store, parent, { drawnBy: host?.registry ?? drawnBy, supplied });
+  const strategy = past
+    ? parent.hints?.render === 'flow' || !parent.container
+      ? undefined
+      : (noted?.strategy ??
+        registeredStrategy(store, parent.container.strategyId, undefined, {
+          supplied: drawnBy ?? supplied,
+        }))
+    : containerStrategy(store, parent, { drawnBy: host?.registry ?? drawnBy, supplied });
   const drawn = noted?.inputs !== undefined;
   const includeChild = host ? host.includeChild : noted?.inputs?.includeChild;
   if ((host || drawn) && !past && trackSource && capturingTrialInputs(store)) {
@@ -839,8 +922,9 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   order?: readonly NodeId[];
   replacement?: DepartureReplacement;
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
-  /** The headless layout that drew the container before its strategy changed. */
-  retired?: HeadlessLayout | undefined;
+  records?: ReadonlyMap<NodeId, Node | undefined> | undefined;
+  /** Renderers of the outgoing installation, including an empty list when none drew it. */
+  retired?: readonly HeadlessLayout[] | undefined;
 }
 
 export function projectedFocusPromotion(

@@ -279,10 +279,13 @@ export function setActiveChild(
   }
   const stack = effectiveStack(c.store.truth, node, node.container.config, undefined, host);
   const child = c.nodes.get(childId);
-  if (stack && (!child || !stack.includesTab(child))) return;
+  const selected = child && stack?.selectTab(child);
+  if (stack && !selected) return;
+  const arrangement = selected?.arrangement;
+  host = selected?.host ?? host;
   const selection = { activeId: childId };
-  const patch = stack?.patch(selection) ?? selection;
-  const state = child && stack ? stack.pageStateFor(child) : node.container.state;
+  const patch = arrangement?.patch(selection) ?? selection;
+  const state = child && arrangement ? arrangement.pageStateFor(child) : node.container.state;
   // Read ahead of the page turn, which hides the tab on the page it leaves.
   const showed = keepsRecentTabs(stack)
     ? { tab: shownTab(c, node, node.container.config, host) }

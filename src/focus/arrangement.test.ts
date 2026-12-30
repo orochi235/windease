@@ -386,7 +386,7 @@ it('opens a flowed tab in the view that admits it', () => {
   const filtered = new ContainerHost(
     store,
     ROOT,
-    new Map([['mine', pager as LayoutStrategy<unknown>]]),
+    new Map([['mine', pageStrategy(stackStrategy) as LayoutStrategy<unknown>]]),
     {
       includeChild: (child) => child.id === id('first'),
     },
@@ -395,5 +395,40 @@ it('opens a flowed tab in the view that admits it', () => {
   store.setActiveChild(ROOT, id('second'));
   expect(host.layout().placements.has(id('second'))).toBe(true);
   filtered.destroy();
+  host.destroy();
+});
+
+it('selects a plain tab that the default view draws as a floater', () => {
+  const { store, host } = hosted(stackStrategy, {}, { first: {}, second: { floating: true } });
+  const floating = new ContainerHost(
+    store,
+    ROOT,
+    new Map([['mine', floatingStrategy(stackStrategy) as LayoutStrategy<unknown>]]),
+  );
+  floating.setViewport({ w: 600, h: 400 });
+  store.setActiveChild(ROOT, id('second'));
+  expect(host.layout().placements.has(id('second'))).toBe(true);
+  floating.destroy();
+  host.destroy();
+});
+
+it('selects a flowed tab using the pointer below the pager bar', () => {
+  const pointerStack = {
+    ...stackStrategy,
+    layout(input: Parameters<typeof stackStrategy.layout>[0]) {
+      const { unplaced: _unplaced, ...layout } = stackStrategy.layout(input);
+      return input.pointer && input.pointer.y < 16 && input.items.length > 1
+        ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
+        : layout;
+    },
+  };
+  const { store, host } = hosted(
+    pageStrategy(pointerStack),
+    { mode: 'flowed', bar: 32, barSide: 'top' },
+    { first: {}, second: {} },
+  );
+  host.setPointer({ x: 10, y: 40 });
+  store.setActiveChild(ROOT, id('second'));
+  expect(host.layout().placements.has(id('second'))).toBe(true);
   host.destroy();
 });

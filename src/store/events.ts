@@ -1,5 +1,4 @@
 import { type EventEmission, TypedEmitter } from '../events.js';
-import { machineIdentity } from '../fsm.js';
 import type { LockSet } from '../lock.js';
 import type { Node, NodeId, NodeKind } from '../node.js';
 import type {
@@ -159,24 +158,23 @@ type Reordered = StoreEvents['node.reordered'];
 
 // What internal listeners need to know of how things were before, kept off the
 // public payload. Keyed by the event, so it lasts as long as the event does.
-export function peerIdentities(
+export function peerRecords(
   nodes: ReadonlyMap<NodeId, Node>,
   order: readonly NodeId[],
-): ReadonlyMap<NodeId, object> {
-  const identities = new Map<NodeId, object>();
+): ReadonlyMap<NodeId, Node> {
+  const records = new Map<NodeId, Node>();
   for (const id of order) {
     const node = nodes.get(id);
-    if (node) identities.set(id, machineIdentity(node.lifecycle));
+    if (node) records.set(id, node);
   }
-  return identities;
+  return records;
 }
 
 interface ReorderContext {
-  peers?: ReadonlyMap<NodeId, object> | undefined;
+  peers?: ReadonlyMap<NodeId, Node> | undefined;
   previousOrder: readonly NodeId[];
   focusedBefore: Node | null;
   raised?: boolean;
-  previousPlacements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
 }
 
 const reorderContext = new WeakMap<Reordered, ReorderContext>();
@@ -197,14 +195,8 @@ export function previousOrderOfReorder(event: Reordered): readonly NodeId[] | un
   return reorderContext.get(event)?.previousOrder;
 }
 
-export function previousPeersOfReorder(event: Reordered): ReadonlyMap<NodeId, object> | undefined {
+export function previousPeersOfReorder(event: Reordered): ReadonlyMap<NodeId, Node> | undefined {
   return reorderContext.get(event)?.peers;
-}
-
-export function previousPlacementsOfReorder(
-  event: Reordered,
-): ReadonlyMap<NodeId, Readonly<Record<string, unknown>>> | undefined {
-  return reorderContext.get(event)?.previousPlacements;
 }
 
 export function focusBeforeReorder(event: Reordered): Node | null {
@@ -270,11 +262,11 @@ export function placementBefore(
 type Moved = StoreEvents['node.moved'];
 
 interface MoveOrigin {
-  peers?: ReadonlyMap<NodeId, object> | undefined;
+  node: Node;
+  peers?: ReadonlyMap<NodeId, Node> | undefined;
   parent: Node;
   order: readonly NodeId[];
   containedFocus: boolean;
-  placements: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
 }
 
 const moveOrigins = new WeakMap<Moved, MoveOrigin>();
@@ -294,20 +286,24 @@ export function moveOriginOf(event: Moved): MoveOrigin | undefined {
 }
 
 type Succession = StoreEvents['focus.successor'];
-const departedNames = new WeakMap<Succession, string>();
+const departures = new WeakMap<Succession, { name: string; lifecycle: Node['lifecycle'] }>();
 
 /** Report a succession with the name the departing pane had before it lost focus. */
 export function emitSuccessor(
   events: TypedEmitter<StoreEvents>,
   event: Succession,
-  departedName: string,
+  departure: NonNullable<ReturnType<typeof departureOf>>,
 ): void {
-  departedNames.set(event, departedName);
+  departures.set(event, departure);
   events.emit('focus.successor', event);
 }
 
 export function departedNameOf(event: Succession): string | undefined {
-  return departedNames.get(event);
+  return departureOf(event)?.name;
+}
+
+export function departureOf(event: Succession) {
+  return departures.get(event);
 }
 
 /** @internal Let a copy of an event answer for its context as the event itself does. */
@@ -321,7 +317,7 @@ export function carryEventContext(
     removalParents,
     placementsBefore,
     moveOrigins,
-    departedNames,
+    departures,
   ];
   for (const context of contexts) {
     if (context.has(from)) context.set(to, copy(context.get(from)));

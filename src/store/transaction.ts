@@ -10,6 +10,7 @@ import { RESPONSE_LIMIT } from '../response-limit.js';
 import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
+import { beginHistoryEvent } from './changes.js';
 import { coreOf, type StoreCore, type SynchronousCallback } from './core.js';
 import type { StoreEvents } from './events.js';
 import { withLocksEnforced } from './locks.js';
@@ -139,7 +140,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
     throw error;
   }
   const wrote = !c.trial && c.version !== version;
-  if (wrote) c.changes.committed(c.journal, c.nodes);
+  if (wrote) c.changes.committed(c.journal, c.nodes, c.delivery?.pair ?? tx.pair);
   c.journal.clear();
   c.transaction = null;
   try {
@@ -276,7 +277,7 @@ function commit(c: StoreCore, tx: Transaction): void {
         name: 'transaction.begin',
         run: () => {
           session.began = true;
-          c.emitter.deliver('transaction.begin', { ...pair });
+          c.emitter.deliver('transaction.begin', beginHistoryEvent(pair));
         },
         responses,
       });

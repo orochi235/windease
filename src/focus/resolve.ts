@@ -1,12 +1,13 @@
 import { layoutInput, layoutRow } from '../layout-node-adapter.js';
-import type { StrategyRegistry } from '../layout-types.js';
+import type { Rect, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { askPolicy } from '../store/transaction.js';
+import type { StoreView } from '../store/view.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
-import { raiseModeFor } from './arrangement.js';
+import { desktopArrangement, raiseModeFor } from './arrangement.js';
 import {
   canNavigateFromStrategy,
   canNavigateTo,
@@ -102,22 +103,42 @@ function siblingsOf(store: Store, from: NodeId): readonly NodeId[] {
     : store.published.getChildren(parentId).map((c) => c.id);
 }
 
-/** Independent of stacking order: a raise changes z and childOrder, not x/y. */
+type StrategyInputs = ReturnType<typeof focusLayoutInputs> & {
+  strategy: NonNullable<ReturnType<typeof focusLayoutInputs>['strategy']>;
+};
+
+function navigationRowContext(
+  parent: Node,
+  inputs: StrategyInputs,
+  view: StoreView,
+  check: NavigationCheck,
+) {
+  const storedState = view.getContainerState(parent.id);
+  return {
+    ...inputs,
+    options: strategyOptions(parent.container?.config),
+    drag: check.drag === undefined ? inputs.drag : (check.drag ?? undefined),
+    stateNote: { state: drawnContainerState(storedState, inputs.noted), storedState },
+  };
+}
+
 /** Project positions without publishing a frame or writing back strategy state. */
-function cyclePlacements(store: Store, parent: Node, check: NavigationCheck) {
+function cyclePlacements(
+  store: Store,
+  parent: Node,
+  check: NavigationCheck,
+  geometry: GeometrySource,
+) {
   const inputs = focusLayoutInputs(store, parent, check.strategies);
-  const { strategy, viewport } = inputs;
+  const { strategy } = inputs;
+  const viewport = inputs.viewport ?? geometry.rectOf(parent.id);
   if (!strategy || !viewport || parent.hints?.render === 'flow') return undefined;
   const view = check.view ?? store.published;
-  const options = strategyOptions(parent.container?.config);
-  const drawn = drawnContainerState(view.getContainerState(parent.id), inputs.noted);
-  const context = {
-    ...inputs,
-    strategy,
+  const context = navigationRowContext(parent, { ...inputs, strategy }, view, check);
+  const {
     options,
-    drag: check.drag === undefined ? inputs.drag : (check.drag ?? undefined),
-    stateNote: { state: drawn, storedState: view.getContainerState(parent.id) },
-  };
+    stateNote: { state: drawn },
+  } = context;
   try {
     const row = layoutRow(view, parent.id, context);
     const state = strategyStateFor({ state: drawn }, strategy, row.items, options);
@@ -153,9 +174,19 @@ export function cycleOrder(
         })
         .map(({ id }) => id)
     : navigableLeaves(store, geometry, check, undefined, (parent, children) => {
-        const placements = cyclePlacements(store, parent, check);
         const byCreation = (a: NodeId, b: NodeId) => (created.get(a) ?? 0) - (created.get(b) ?? 0);
-        if (placements && children.some((id) => placements.has(id))) {
+        const boxes = new Map<NodeId, Pick<Rect, 'x' | 'y'>>();
+        for (const id of children) {
+          if (geometry.isCurrent?.(id, view) === false) break;
+          const rect = geometry.rectOf(id);
+          if (!rect) break;
+          boxes.set(id, rect);
+        }
+        const placements =
+          boxes.size === children.length
+            ? boxes
+            : parent && cyclePlacements(store, parent, check, geometry);
+        if (placements && children.some((id) => placements.get(id))) {
           children.sort((a, b) => {
             const first = placements.get(a);
             const second = placements.get(b);
@@ -165,8 +196,20 @@ export function cycleOrder(
             if (second) return 1;
             return 0;
           });
-        } else if (raiseModeFor(view, parent, check.strategies)) {
-          children.sort(byCreation);
+        } else if (
+          parent &&
+          parent.hints?.render !== 'flow' &&
+          raiseModeFor(view, parent, check.strategies)
+        ) {
+          const desktop = desktopArrangement(view, parent, check.strategies)?.[0];
+          if (
+            !desktop ||
+            children.some((id) => {
+              const child = view.getNode(id);
+              return child && !desktop.holds(child);
+            })
+          )
+            children.sort(byCreation);
         }
       });
 }
@@ -189,7 +232,7 @@ function builtinResolve(
     case 'right':
     case 'up':
     case 'down': {
-      if (!isNavigationFocusable(store, from, check)) return null;
+      if (!isNavigationFocusable(store, from, { check, geometry })) return null;
       const parentId = store.published.getNode(from)?.membership?.parentId;
       const parent = parentId === undefined ? undefined : store.published.getNode(parentId);
       const inputs =
@@ -204,15 +247,15 @@ function builtinResolve(
       const strategy = inputs?.strategy;
       if (strategy?.navigate && inputs && parent && parentId !== undefined) {
         try {
-          const { items } = layoutRow(store.published, parentId, {
-            natural: inputs.natural,
-            drag: check.drag === undefined ? inputs.drag : (check.drag ?? undefined),
-            includeChild: inputs.includeChild,
-            pointer: inputs.pointer,
-            registry: inputs.registry,
-          });
+          const context = navigationRowContext(
+            parent,
+            { ...inputs, strategy },
+            store.published,
+            check,
+          );
+          const { items } = layoutRow(store.published, parentId, context);
           // A strategy has no say over a move from a pane it does not arrange.
-          const options = strategyOptions(parent?.container?.config);
+          const { options } = context;
           const chosen = items.some((item) => item.id === from)
             ? strategy.navigate({
                 items,
@@ -221,17 +264,7 @@ function builtinResolve(
                 options,
                 ...(inputs.viewport ? { container: inputs.viewport } : {}),
                 ...(inputs.pointer ? { pointer: inputs.pointer } : {}),
-                state: strategyStateFor(
-                  {
-                    state: drawnContainerState(
-                      store.published.getContainerState(parentId),
-                      inputs.noted,
-                    ),
-                  },
-                  strategy,
-                  items,
-                  options,
-                ),
+                state: strategyStateFor(context.stateNote, strategy, items, options),
               })
             : undefined;
           if (chosen === null) return null;
