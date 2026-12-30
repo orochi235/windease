@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve live inner strategy options and apply new wrapper options when declarations change shape.
+
 - Preserve class instances when updating or reconciling strategy configuration.
 
 - Refresh pending publication deadlines when container layout inputs change.

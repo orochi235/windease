@@ -297,26 +297,19 @@ const cleared = (bag: OptionBag): OptionBag =>
   Object.fromEntries(Object.keys(bag).map((key) => [key, undefined]));
 
 /** The options of `declared` that reached `live`, a bag it was not declared in. */
-function reachedOptions(
-  declared: OptionBag,
-  live: OptionBag,
-  dormant: OptionBag,
-  byValue: boolean,
-  shared?: ReadonlySet<string>,
-): OptionBag {
+function reachedOptions(declared: OptionBag, live: OptionBag): OptionBag {
   return Object.fromEntries(
     Object.entries(declared).flatMap(([key, value]) => {
       if (!Object.hasOwn(live, key)) return [];
       const at = live[key];
-      const flat = dormant[key];
-      const needsMatch = byValue && (shared?.has(key) === true || Object.hasOwn(dormant, key));
-      if (isOptionGroup(key) && isRecord(value) && isRecord(at)) {
-        // A shared bag can be live in both scopes. Match its values even
-        // when the outer bag has no corresponding subkey.
-        const shadow = shared?.has(key) ? value : isRecord(flat) ? flat : {};
-        return [[key, reachedOptions(value, at, shadow, needsMatch)]];
-      }
-      return !needsMatch || sameConfig(value, at) ? [[key, value]] : [];
+      return [
+        [
+          key,
+          isOptionGroup(key) && isPlainRecord(value) && isPlainRecord(at)
+            ? reachedOptions(value, at)
+            : value,
+        ],
+      ];
     }),
   );
 }
@@ -366,13 +359,12 @@ function scopedConfigPatch(
   }
 
   const isShared = (key: string) => scope.shared?.has(key) === true;
-  // The last declaration is a baseline only for the bag it was written in.
-  // When a flat declaration moves into a nested bag, flat keys still present
-  // in the live outer bag may be dormant. Shared keys can live in both bags.
+  // A flat declaration also owns the options it forwards to the inner strategy.
+  // In a live nested bag, use that baseline for the options that reached it.
   let baseline =
     prev.nested === live.nested || (prev.nested && next.nested)
       ? prev.inner
-      : reachedOptions(prev.inner, live.inner, live.forwarded, next.nested, scope.shared);
+      : reachedOptions(prev.inner, live.inner);
   // A setting both scopes read stays declared for the inner one while the outer keeps it.
   if (next.nested && !prev.nested)
     baseline = omitOptions(
@@ -390,7 +382,10 @@ function scopedConfigPatch(
   const outerPatch = configPatch(next.outer, prev.outer, current, compare);
   // Shared values that belong to the outer scope take precedence when flattening.
   const outerOwns = (key: string) =>
-    isShared(key) && (Object.hasOwn(live.outer, key) || Object.hasOwn(prev.outer, key));
+    isShared(key) &&
+    (Object.hasOwn(next.outer, key) ||
+      Object.hasOwn(live.outer, key) ||
+      Object.hasOwn(prev.outer, key));
   // Keep separate bags if one flat key cannot represent both live values, or
   // if flattening would move a deeper inner bag to the wrong wrapper.
   const keepsNested =
