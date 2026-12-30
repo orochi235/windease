@@ -43,6 +43,7 @@ interface BindingScope {
   >;
   pendingRecovery: Set<Register>;
   rehomedParents: Map<NodeId, NodeId>;
+  routingRehomes: boolean;
   /** Teardowns waiting out the other deletions of their commit, by the node leaving. */
   pendingTeardown: Map<NodeId, Register>;
 }
@@ -60,6 +61,7 @@ function scopeFor(store: Store): BindingScope {
       mounted: new Map(),
       pendingRecovery: new Set(),
       rehomedParents: new Map(),
+      routingRehomes: false,
       pendingTeardown: new Map(),
     };
     bindingsByStore.set(store, scope);
@@ -123,8 +125,15 @@ function finishTeardowns(scope: BindingScope): void {
     scope.pendingTeardown.delete(id);
     teardown();
   }
-  for (const id of scope.rehomedParents.keys()) {
-    if (!scope.owners.has(id)) ready(scope.parents, id);
+  if (scope.routingRehomes || scope.rehomedParents.size === 0) return;
+  scope.routingRehomes = true;
+  try {
+    for (const id of scope.rehomedParents.keys()) {
+      if (!scope.owners.has(id)) ready(scope.parents, id);
+    }
+  } finally {
+    scope.routingRehomes = false;
+    scope.rehomedParents.clear();
   }
 }
 
@@ -358,7 +367,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         let parent = declaredParent;
         if (
           parent !== null &&
-          recovery &&
+          scope.routingRehomes &&
           !store.truth.getNode(parent) &&
           !scope.owners.has(parent)
         ) {
@@ -562,7 +571,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             if (surviving.size > 0) removal[REHOME_NESTED_BINDINGS] = surviving;
           }
           if (to !== undefined) {
-            if (scope.rehomedParents.size === 0) queueMicrotask(() => scope.rehomedParents.clear());
+            if (scope.rehomedParents.size === 0) queueMicrotask(() => finishTeardowns(scope));
             scope.rehomedParents.set(id, to);
           }
           store.unregisterNode(id, removal);
