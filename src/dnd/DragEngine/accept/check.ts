@@ -31,7 +31,7 @@ import { type DropSite, promotedMeasurement, targetOpen } from './site.js';
 
 type PolicyWorld = Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf' | 'readCollapseDrag'> &
   Partial<Pick<DropWorld, 'rejectTraces'>> & {
-    readonly before?: (id: NodeId) => number;
+    readonly before?: ReturnType<typeof rowsBefore>;
   };
 
 /** The check a drop planned at `site` commits behind, made before the drop writes. */
@@ -68,19 +68,22 @@ export function measuredBefore(
 }
 
 /** The children a container's drop policies count: those its layout draws, and always the dragged one. */
-function countsChild(store: Store, parent: Node, draggingId: NodeId, site?: DropSite) {
+function countsChild(
+  store: Store,
+  parent: Node,
+  draggingId: NodeId,
+  before?: PolicyWorld['before'],
+) {
   const { includeChild } = layoutContextOf(store, parent);
   if (!includeChild) return undefined;
-  if (!site) return (child: Node) => child.id === draggingId || includeChild(child) !== false;
-  const incumbent = site.incumbent?.membership?.parentId === parent.id ? site.incumbent : undefined;
-  const wrapper = incumbent && store.truth.getParent(incumbent.id);
+  if (!before) return (child: Node) => child.id === draggingId || includeChild(child) !== false;
   const { filterRecord } = childSlotProjection(
     store.published,
     store.truth,
     parent.id,
     draggingId,
-    (id) => wrapper?.id === id && wrapper.id !== parent.id,
-    () => (incumbent ? [incumbent] : []),
+    (id) => !before.tree().getNode(id),
+    () => before.tree().getChildren(parent.id),
   );
   return (child: Node) => {
     if (child.id === draggingId) return true;
@@ -95,9 +98,9 @@ function countRow(
   parent: Node,
   draggingId: NodeId,
   visible: (child: Node) => boolean,
-  site?: DropSite,
+  before?: PolicyWorld['before'],
 ): number {
-  const counted = countsChild(store, parent, draggingId, site);
+  const counted = countsChild(store, parent, draggingId, before);
   let count = 0;
   for (const child of view.getChildren(parent.id))
     if (counted?.(child) !== false && visible(child)) count++;
@@ -118,7 +121,12 @@ function siteNode(store: Store, id: NodeId, site: DropSite): Node | undefined {
   return !lifecycle || node?.lifecycle === lifecycle ? node : undefined;
 }
 
-function countItems(store: Store, parentId: NodeId, draggingId: NodeId, site: DropSite): number {
+function countItems(
+  { store, before }: PolicyWorld,
+  parentId: NodeId,
+  draggingId: NodeId,
+  site: DropSite,
+): number {
   const parent = siteNode(store, parentId, site);
   return parent
     ? countRow(
@@ -127,22 +135,26 @@ function countItems(store: Store, parentId: NodeId, draggingId: NodeId, site: Dr
         parent,
         draggingId,
         (child) => store.truth.stateOf(child.lifecycle) === 'visible',
-        site,
+        before,
       )
     : Number(promotedChild(store, parentId, site) !== undefined);
 }
 
-/** Count the same row before the drop, only when its final size exceeds the cap. */
-function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
+/** The tree before the write, built only for a filter or a count that needs it. */
+function rowsBefore(store: Store, draggingId: NodeId, start: number) {
   const { journal, nodes } = coreOf(store);
   let view: ProjectedView | undefined;
-  return (id: NodeId): number => {
+  const tree = (): ProjectedView => {
     if (!view) {
       const replaced = new Map(journal.replaced(nodes, start));
       view = new ProjectedView(store.truth, (key) =>
         replaced.has(key) ? replaced.get(key) : nodes.get(key),
       );
     }
+    return view;
+  };
+  const count = (id: NodeId): number => {
+    const view = tree();
     const parent = view.getNode(id);
     if (!parent?.container) return 0;
     return countRow(
@@ -153,6 +165,7 @@ function rowCountsBefore(store: Store, draggingId: NodeId, start: number) {
       (child) => journal.stateBefore(child.lifecycle, start) === 'visible',
     );
   };
+  return { tree, count };
 }
 
 /** The container the drop left the source in, or its new wrapper, when that is not where `plan` put it. */
@@ -242,7 +255,7 @@ export function admitsOutcome(
 ): boolean {
   const { store } = world;
   if (!sourceSettled(world, draggingId, site)) return false;
-  const measured = { ...world, before: rowCountsBefore(store, draggingId, start) };
+  const measured = { ...world, before: rowsBefore(store, draggingId, start) };
   const { targetId, hoveredId } = site;
   const container = siteNode(store, targetId, site)?.container;
   const tear = drop.tear === true;
@@ -254,7 +267,8 @@ export function admitsOutcome(
           if (!hovered) return false;
           const options = strategyOptions(hovered.container.config);
           let items: AcceptItem[] | undefined;
-          const prospective = () => (items ??= itemsIn(world, hoveredId, draggingId, site, tear));
+          const prospective = () =>
+            (items ??= itemsIn(measured, hoveredId, draggingId, site, tear));
           if (
             !acceptsConfigAdmits({
               traced: world.rejectTraces,
@@ -262,8 +276,8 @@ export function admitsOutcome(
               draggingId,
               sourceKind: site.sourceKind,
               accepts: options.accepts,
-              countBefore: () => measured.before(hoveredId),
-              prospectiveCount: () => countItems(store, hoveredId, draggingId, site),
+              countBefore: () => measured.before.count(hoveredId),
+              prospectiveCount: () => countItems(measured, hoveredId, draggingId, site),
               tear,
             })
           )
@@ -478,7 +492,7 @@ export function reparentChecks(
       return true;
     },
     admits: (plan, start, hostHandoff) => {
-      const checked = { ...measured, before: rowCountsBefore(store, source, start) };
+      const checked = { ...measured, before: rowsBefore(store, source, start) };
       const settledTarget = store.truth.getNode(parent);
       const container =
         settledTarget?.lifecycle === target?.lifecycle ? settledTarget?.container : undefined;
@@ -609,7 +623,7 @@ function itemsIn(
     {
       natural: measure,
       drag: world.readCollapseDrag ? (world.readCollapseDrag() ?? undefined) : host.drag,
-      includeChild: countsChild(store, parent, draggingId, site),
+      includeChild: countsChild(store, parent, draggingId, world.before),
       pointer: undefined,
       registry: host.registry,
     },
@@ -651,8 +665,8 @@ function admitsTarget(
       draggingId,
       sourceKind: site.sourceKind,
       accepts: strategyOptions(site.originalTarget.config).accepts,
-      countBefore: () => world.before?.(targetId) ?? 0,
-      prospectiveCount: () => countItems(store, targetId, draggingId, site),
+      countBefore: () => world.before?.count(targetId) ?? 0,
+      prospectiveCount: () => countItems(world, targetId, draggingId, site),
       tear,
     })
   ) {
