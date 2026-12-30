@@ -28,8 +28,7 @@ import {
   type DropChild,
   flowAxis,
   flowDirection,
-  isInFlow,
-  isInline,
+  flowInline,
   otherAxis,
   seamInLines,
 } from './flowSeams.js';
@@ -148,15 +147,18 @@ function isDrawn(pane: Element, container: Element, dragged: boolean): boolean {
 }
 
 /** A pane's box on screen. A `display: contents` one has the box around what it renders, if any. */
-function paneBox(pane: Element): ScreenRect | undefined {
+function paneBox(
+  pane: Element,
+  css = pane.ownerDocument.defaultView?.getComputedStyle(pane),
+): ScreenRect | undefined {
   const view = pane.ownerDocument.defaultView;
-  if (view?.getComputedStyle(pane).display === 'contents') return contentBox(pane);
+  if (css?.display === 'contents') return contentBox(pane);
   // The frame around a fitted or zoomed pane holds its depth.
   const frame = pane.parentElement?.closest('[data-view-frame]');
   const framed = frame && frame.getAttribute('data-view-frame') === pane.getAttribute('data-node');
   return {
     ...screenBox(pane),
-    z: Number(view?.getComputedStyle(framed ? frame : pane).zIndex) || 0,
+    z: Number(framed ? view?.getComputedStyle(frame).zIndex : css?.zIndex) || 0,
   };
 }
 
@@ -278,8 +280,12 @@ export function useDropIntentTarget(
       } else {
         children = [...mounted.keys()].flatMap((id) => {
           const element = elements.get(id);
-          const rect = element && paneBox(element);
-          return rect ? [{ id, rect }] : [];
+          if (!element) return [];
+          const css = element.ownerDocument.defaultView?.getComputedStyle(element);
+          const rect = paneBox(element, css);
+          if (!rect) return [];
+          const inline = isFlow ? flowInline(element, css) : undefined;
+          return [inline === undefined ? { id, rect } : { id, rect, flowInline: inline }];
         });
       }
       if (order) children.sort((a, b) => rank(a.id) - rank(b.id));
@@ -378,14 +384,17 @@ export function useDropIntentTarget(
           Math.abs(matrix.d) < 1e-7 &&
           Math.abs(matrix.b) >= 1e-7 &&
           Math.abs(matrix.c) >= 1e-7;
+        const flowChildren =
+          isFlow && !declaredAxis
+            ? children.filter((pane) => pane.flowInline !== undefined)
+            : children;
         const localRects =
           quarter && isFlow
-            ? children.map(({ rect }) => ({
+            ? flowChildren.map(({ rect }) => ({
                 rect: { ...rect, x: rect.y, y: rect.x, w: rect.h, h: rect.w },
               }))
-            : children;
-        const lone = elements.size === 1 ? [...elements.values()][0] : undefined;
-        const loneInline = isFlow && lone ? isInline(lone) : false;
+            : flowChildren;
+        const loneInline = flowChildren.length === 1 && flowChildren[0]?.flowInline === true;
         const layoutAxis: 'x' | 'y' =
           declaredAxis ??
           (isFlow
@@ -439,18 +448,14 @@ export function useDropIntentTarget(
             stickyGap * Math.abs(sign('x')),
             stickyGap * Math.abs(sign('y')),
           );
-        const tiled =
-          isRow || isPlacedGrid
-            ? arranged.members(visible)
-            : isFlow
-              ? new Set<string>(drawn.filter((id) => isInFlow(elements.get(id))))
-              : undefined;
-        const atSeam = ({ id, rect }: DropChild) =>
+        const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
+        const atSeam = ({ id, rect, flowInline }: DropChild) =>
+          (!isFlow || flowInline !== undefined) &&
           (!tiled || tiled.has(id)) &&
           (onSticky
             ? id === front?.id
             : !front || !heldPanes?.has(id as NodeId) || !containsPoint(rect, point));
-        const scoped = tiled || (heldPanes && front);
+        const scoped = isFlow || tiled || (heldPanes && front);
         const targetRects = scoped ? mapped.filter(atSeam) : mapped;
         const heldAcross = otherAxis(layoutAxis);
         const flow =

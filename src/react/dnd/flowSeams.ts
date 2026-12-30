@@ -1,9 +1,9 @@
 import { axisFromRects } from '../../dnd/insertionIndex.js';
 import type { ScreenPoint, ScreenRect } from '../../space.js';
-import { contentBoxSize } from '../../view-dom.js';
+import { contentBoxSize, renderedChildren } from '../../view-dom.js';
 
 /** A pane a drop can land beside, and its box on screen. */
-export type DropChild = { id: string; rect: ScreenRect };
+export type DropChild = { id: string; rect: ScreenRect; flowInline?: boolean };
 
 export function otherAxis(axis: 'x' | 'y'): 'x' | 'y' {
   return axis === 'x' ? 'y' : 'x';
@@ -52,14 +52,22 @@ function isFlex(
   return !!css && ['flex', 'inline-flex', 'inline flex', 'block flex'].includes(css.display);
 }
 
-/** Whether CSS lines `el` up with its siblings, rather than placing it on its own. */
-export function isInFlow(el: Element | undefined): boolean {
-  const position = el?.ownerDocument.defaultView?.getComputedStyle(el).position;
-  return position !== 'absolute' && position !== 'fixed';
-}
-
-export function isInline(el: Element): boolean {
-  return !!el.ownerDocument.defaultView?.getComputedStyle(el).display.startsWith('inline');
+/** The inline or block role of the pane's in-flow box, if it has one. */
+export function flowInline(el: Element, css: CSSStyleDeclaration | undefined): boolean | undefined {
+  if (css?.position === 'absolute' || css?.position === 'fixed' || css?.display === 'none')
+    return undefined;
+  if (css?.display !== 'contents') return css?.display.startsWith('inline') ?? false;
+  let inline: boolean | undefined;
+  const view = el.ownerDocument.defaultView;
+  for (const child of renderedChildren(el)) {
+    if (child.nodeType === 3 && child.textContent?.trim()) inline = true;
+    if (child.nodeType !== 1) continue;
+    const element = child as Element;
+    const role = flowInline(element, view?.getComputedStyle(element));
+    if (role === false) return false;
+    if (role === true) inline = true;
+  }
+  return inline;
 }
 
 function isVerticalWriting(css: CSSStyleDeclaration | undefined): boolean {

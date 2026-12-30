@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Infer flow drop axes from the in-flow pane boxes, including inline content inside boxless wrappers.
+
 - Show only the current inner page’s tabs in stacks wrapped by nested pagers.
 
 - Refresh external stack tabs when a headless layout redraw changes its inputs.

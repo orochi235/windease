@@ -1139,6 +1139,18 @@ it.each([
     viewportHeight: 400,
   },
   {
+    name: 'a block column beside an absolutely positioned pane',
+    css: { display: 'block' },
+    boxes: [
+      [0, 0, 100, 100],
+      [100, 0, 100, 100],
+      [0, 100, 100, 100],
+    ],
+    positions: ['', 'absolute', ''],
+    point: [75, 25],
+    index: 0,
+  },
+  {
     name: 'offset block children',
     css: { display: 'block' },
     boxes: [
@@ -1197,7 +1209,7 @@ it.each([
   },
 ])(
   'preserves the flow seam around $name',
-  async ({ css, strategyId, boxes, point, index, margins, viewportHeight, gap }) => {
+  async ({ css, strategyId, boxes, point, index, margins, viewportHeight, gap, positions }) => {
     const store = storeWithNodes();
     if (gap) {
       store.setStrategy(Z, 'grid');
@@ -1232,6 +1244,7 @@ it.each([
       const element = getByTestId(id);
       element.getBoundingClientRect = () => new DOMRect(...boxes[i]!);
       if (margins) element.style.marginLeft = `${margins[i]}px`;
+      if (positions) element.style.position = positions[i]!;
     }
     act(() => {
       expect(controller.tryBegin(SOURCE)).toBe(true);
@@ -2568,6 +2581,45 @@ it.each([
     expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
   },
 );
+
+it('reads the inline box of a lone display-contents pane for its seams', async () => {
+  const store = storeWithNodes();
+  store.unregisterNode(BODY);
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow="inferred"
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('target'), 0, 300, 200);
+  bounds(getByTestId('inner'), 0, 300, 200);
+  const header = getByTestId('header');
+  header.style.display = 'contents';
+  const chip = header.appendChild(document.createElement('span'));
+  chip.style.display = 'inline-block';
+  const range = document.createRange();
+  range.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+  const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+  try {
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 25, 25);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+    await sample(controller, 75, 25);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  } finally {
+    createRange.mockRestore();
+  }
+});
 
 it.each([
   { name: 'around what a boxless pane renders', boxed: false },
