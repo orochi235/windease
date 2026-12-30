@@ -1157,6 +1157,52 @@ describe('nested strip resize permissions', () => {
     host.destroy();
   });
 
+  it('uses live row options for lock coupling before publication', () => {
+    const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }), {
+      overflowMode: 'unplaced',
+    });
+    store.setChildOrder(group, [clear, locked]);
+    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 60 } });
+    store.setHints(group, { aspect: 1 });
+    store.setLock(locked, { resize: true });
+    store.updateContainerConfig(root, { crossAlign: 'stretch' });
+    store.flushNow();
+    const inner = new ContainerHost(store, group, registry);
+    inner.setViewport({ w: 100, h: 100 });
+    const host = outerHost(store);
+    const bounds = () => host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(inner.layout().placements.has(locked)).toBe(false);
+    expect(bounds()!.valueMax).toBeGreaterThan(bounds()!.valueMin);
+    store.updateContainerConfig(root, { crossAlign: 'start' });
+    expect(store.published.getNode(root)?.container?.config).toMatchObject({ crossAlign: 'stretch' });
+    expect(bounds()!.valueMax).toBe(bounds()!.valueMin);
+    expect(host.dispatchAffordance(seam)).toBe(false);
+    inner.destroy();
+    host.destroy();
+  });
+
+  it('uses an icon’s projected shape for nested lock coupling', () => {
+    const store = nested(new Store(), { overflowMode: 'unplaced' });
+    store.setChildOrder(group, [clear, locked]);
+    for (const pane of [clear, locked]) store.setHints(pane, { preferredSize: { w: 0, h: 60 } });
+    store.setHints(group, { turn: 35 });
+    store.setLock(locked, { resize: true });
+    store.patchPlacement(group, { minimized: true });
+    store.patchPlacement(other, { icon: true, size: { w: 120, h: 100 } });
+    store.updateContainerConfig(root, { minimize: 'icon', iconWidth: 100, iconHeight: 100, inner: { resizable: true, resizeMode: 'neighbor' } });
+    const wrapped = new Map([...registry, ['outer-strip', desktopStrategy(stripStrategy)]]);
+    const inner = new ContainerHost(store, group, registry);
+    inner.setViewport({ w: 100, h: 100 });
+    expect(inner.layout().placements.has(locked)).toBe(false);
+    const item = layoutItem(store.published, store.published.getNode(group)!, {
+      ...UNHOSTED,
+      registry: wrapped,
+      strategy: wrapped.get('outer-strip'),
+    });
+    expect(item.lock?.resize).toBeFalsy();
+    inner.destroy();
+  });
+
   it.each([false, true])('draws desktop resize edges with live locks (%s)', (resize) => {
     const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
     store.updateContainerConfig(root, { resizable: true });

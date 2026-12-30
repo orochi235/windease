@@ -327,7 +327,7 @@ interface StripAbove {
   options: StripConfig;
   axis: 'x' | 'y';
   truthCollapse?: CollapseOf;
-  tiles?: (id: NodeId) => boolean;
+  member?: (id: NodeId, read: ItemReaders) => LayoutItem | undefined;
 }
 
 const axisOf = (options: Record<string, unknown>) => (options as StripConfig).axis ?? 'x';
@@ -355,33 +355,37 @@ function stripOver(
   // so decide which descendants can veto a resize in the same tree dispatch reads.
   const parent = lockTree.getNode(parentId);
   if (!parent) return undefined;
-  const strategy = ctx.strategy ?? entering(tree.store, parent, inside).strategy;
+  const sameTree = lockTree === tree;
+  const sameStrategy =
+    sameTree ||
+    tree.getNode(parentId)?.container?.strategyId === parent.container?.strategyId;
+  const strategy = (sameStrategy ? ctx.strategy : undefined) ??
+    entering(tree.store, parent, inside).strategy;
   const selection = stripSelection(
     lockTree,
     parent,
     strategy,
     ctx.headlessRegistry ? null : undefined,
-    ctx.options,
-    ctx.stateNote,
+    sameTree ? ctx.options : undefined,
+    sameTree ? ctx.stateNote : undefined,
   );
   if (!selection) return undefined;
-  let members: Set<string> | undefined;
+  let members: Map<string, LayoutItem> | undefined;
   return {
     tree: lockTree,
     options: selection.options,
     axis: axisOf(selection.options),
     ...(selection.filtersItems && {
-      tiles: (id: NodeId) => {
+      member: (id: NodeId, read: ItemReaders) => {
         if (!members) {
           const candidates: LayoutItem[] = [];
           let includedForce = false;
-          for (const proposed of children ?? tree.getChildren(parentId)) {
+          const row = (sameTree ? children : undefined) ?? lockTree.getChildren(parentId);
+          const project = (child: Node) =>
+            projectItemGeometry(lockTree, child, parentId, inside, read, nodeToLayoutItem(child));
+          for (const proposed of row) {
             const forced = proposed.id === force?.id;
-            const child = forced
-              ? force
-              : lockTree === tree
-                ? proposed
-                : (lockTree.getNode(proposed.id) ?? proposed);
+            const child = sameTree && forced ? force : proposed;
             if (
               !forced &&
               (child.id === departing ||
@@ -389,13 +393,13 @@ function stripOver(
                 ctx.includeChild?.(child) === false)
             )
               continue;
-            candidates.push(nodeToLayoutItem(child));
+            candidates.push(project(child));
             includedForce ||= forced;
           }
-          if (force && !includedForce) candidates.push(nodeToLayoutItem(force));
-          members = new Set(selection.items(candidates).map((item) => item.id));
+          if (force && !includedForce && sameTree) candidates.push(project(force));
+          members = new Map(selection.items(candidates).map((item) => [item.id, item]));
         }
-        return members.has(id);
+        return members.get(id);
       },
     }),
     ...(lockTree === tree
@@ -432,14 +436,16 @@ function itemIn(
   }
   if (strip) {
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
-    const inherited = root?.container && !root.lock?.resize && strip.tiles?.(root.id) !== false;
-    const rootItem =
-      inherited && strip.tree !== tree
-        ? projectItemGeometry(strip.tree, root, parentId, inside, read, nodeToLayoutItem(root))
-        : item;
+    const rootItem = root?.container && !item.lock?.resize
+      ? strip.member
+        ? strip.member(root.id, read)
+        : strip.tree === tree
+          ? item
+          : projectItemGeometry(strip.tree, root, parentId, inside, read, nodeToLayoutItem(root))
+      : undefined;
     const resize = !!(
       item.lock?.resize ||
-      (inherited && hasLockedStripDescendant(strip.tree, root, rootItem, inside, strip, read))
+      (root && rootItem && hasLockedStripDescendant(strip.tree, root, rootItem, inside, strip, read))
     );
     if (resize !== !!item.lock?.resize) item.lock = { ...item.lock, resize };
   }
