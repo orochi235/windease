@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Update strip seam bounds as soon as a pane is resize-locked or unlocked.
+
 - Record history changes to member errors and custom Error properties.
 
 - Keep Arrow and Shift+Arrow navigation inside the active modal when a strategy selects an outside pane.

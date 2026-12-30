@@ -1003,6 +1003,21 @@ describe('nested strip resize permissions', () => {
     host.destroy();
   });
 
+  it.each([true, false])('draws direct pane resize locks before publication: %s', (lock) => {
+    const store = nested(new Store({ clock: new FakeClock(), throttle: { notifyMs: 120 } }));
+    store.setLock(other, { resize: !lock });
+    store.flushNow();
+    const host = outerHost(store);
+    host.layout();
+    store.setLock(other, { resize: lock });
+    expect(store.published.getNode(other)?.lock?.resize).toBe(!lock);
+    const range = host.layout().affordances.find(({ id }) => id === seam.affordanceId)?.bounds;
+    expect(range).toBeDefined();
+    expect(range?.valueMin === range?.valueMax).toBe(lock);
+    expect(host.dispatchAffordance(seam)).toBe(!lock);
+    host.destroy();
+  });
+
   it('uses the new truth lock before the descendant publishes', () => {
     const clock = new FakeClock();
     const store = nested(new Store({ clock, throttle: { notifyMs: 120 } }));

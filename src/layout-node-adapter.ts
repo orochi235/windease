@@ -349,8 +349,11 @@ function itemIn(
     recordNestedAdmission,
   };
   const item = projectedItem(tree, child, parentId, inside, read);
-  if (strip && !item.lock?.resize) {
+  if (strip) {
     const root = strip.tree === tree ? child : strip.tree.getNode(child.id);
+    if (strip.tree !== tree && !!item.lock?.resize !== !!root?.lock?.resize)
+      item.lock = { ...item.lock, resize: root?.lock?.resize === true };
+    if (item.lock?.resize) return item;
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
     // Admissions are checked against the drawn tree, so a walk of another one must not record its own.
     if (strip.tree !== tree) read.recordNestedAdmission = undefined;
