@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_1` (15 files, 1171 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D381 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr ledger report dnd_1` rewrites this file from the ledger.
+Stopped: D404 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.39. `skulkr ledger report dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -99,12 +99,17 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  82 | codex  |        7 |   4 |      346 | 221 |  53 |      801.1 |  455.1 |    37.1% | $0.88 |    $0.17 |     3.9 |
 |  83 | codex  |        4 |   1 |      347 | 222 |  52 |      815.2 |  468.2 |    37.0% | $0.82 |    $0.17 |     4.1 |
 |  84 | codex  |        5 |   2 |      349 | 223 |  52 |      821.5 |  472.5 |    36.9% | $0.73 |    $0.17 |     3.1 |
-|  85 | codex  |        6 |   6 |      355 | 229 |  52 |      853.3 |  498.3 |    37.5% | $1.02 |    $0.17 |     5.1 |
-|  86 | codex  |        6 |   5 |      360 | 233 |  53 |      866.2 |  506.2 |    37.8% | $1.05 |    $0.17 |     5.5 |
-|  87 | codex  |        7 |   4 |      364 | 235 |  54 |      869.5 |  505.5 |    37.7% | $1.01 |    $0.17 |     4.9 |
-|  88 | codex  |        5 |   2 |      366 | 236 |  53 |      885.5 |  519.5 |    37.6% | $0.81 |    $0.17 |     3.5 |
-|  89 | codex  |        6 |   3 |      369 | 239 |  53 |      901.8 |  532.8 |    37.7% | $1.08 |    $0.17 |     4.6 |
-|  90 | codex  |        6 |   5 |      374 | 244 |  53 |      929.4 |  555.4 |    38.1% | $1.00 |    $0.17 |     4.8 |
+|  85 | codex  |        6 |   6 |      354 | 228 |  52 |      848.0 |  494.0 |    37.4% | $1.02 |    $0.17 |     5.1 |
+|  86 | codex  |        6 |   5 |      359 | 232 |  53 |      860.9 |  501.9 |    37.7% | $1.05 |    $0.17 |     5.5 |
+|  87 | codex  |        7 |   4 |      363 | 235 |  53 |      878.0 |  515.0 |    37.8% | $1.01 |    $0.17 |     4.9 |
+|  88 | codex  |        5 |   2 |      365 | 236 |  53 |      884.5 |  519.5 |    37.7% | $0.81 |    $0.17 |     3.5 |
+|  89 | codex  |        6 |   3 |      368 | 239 |  53 |      900.8 |  532.8 |    37.9% | $1.08 |    $0.17 |     4.6 |
+|  90 | codex  |        6 |   5 |      373 | 244 |  53 |      928.4 |  555.4 |    38.4% | $1.00 |    $0.18 |     4.8 |
+|  91 | codex  |        4 |   3 |      376 | 247 |  53 |      945.2 |  569.2 |    38.7% | $0.85 |    $0.18 |     3.4 |
+|  92 | codex  |        4 |   3 |      379 | 249 |  54 |      946.8 |  567.8 |    38.7% | $0.92 |    $0.18 |     4.1 |
+|  93 | codex  |        4 |   2 |      381 | 250 |  54 |      953.5 |  572.5 |    38.6% | $0.85 |    $0.18 |     3.7 |
+|  94 | codex  |        7 |   3 |      384 | 251 |  55 |      950.6 |  566.6 |    38.4% | $0.88 |    $0.18 |     3.7 |
+|  95 | codex  |        4 |   2 |      386 | 253 |  55 |      961.8 |  575.8 |    38.4% | $1.00 |    $0.18 |     4.7 |
 
 ## Estimates
 
@@ -113,8 +118,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       25 |      112.5 |   87.5 |    57.2% |       – |
-| all sources | Chao2     |        93 |      397 |       90.0 |  467.7 |    35.2% |       – |
+| codex       | Chao2     |         5 |       13 |       29.2 |   16.2 |    36.8% |       – |
+| all sources | Chao2     |        98 |      409 |       95.0 |  487.6 |    35.6% |       – |
 
 ## Defects
 
@@ -504,7 +509,7 @@ Each source's column counts the occasions that found the defect.
 | D380 | An explicitly linked scroller's clip is applied to a modal target that has escaped it                                                                          | src/dnd/DragController.ts:207 (eachClip)                                    |    85 |     4 | medium   |
 | D381 | A stationary hover can keep the old preview after an input to the landing changes                                                                              | src/dnd/DragEngine/engine.ts:520 (takeSample)                               |    85 |     5 | medium   |
 | D382 | A torn tab can take the size of an unrelated floating window                                                                                                   | src/dnd/DragEngine/commit/tear.ts:65 (bodySize)                             |    85 |     1 | low      |
-| D383 | A one-axis overflow clip on a tilted ancestor leaves invisible space eligible for drops                                                                        | src/dnd/DragController.ts:242 (eachClip)                                    |    85 |     4 | medium   |
+| D383 | A one-axis overflow clip on a tilted ancestor leaves invisible space eligible for drops                                                                        | src/dnd/DragController.ts:242 (eachClip)                                    |    85 |     5 | medium   |
 | D384 | A cross-container trial can lose the source's natural measurement while its old parent survives                                                                | src/dnd/DragEngine/accept/check.ts:59 (measuredBefore)                      |    85 |     1 | medium   |
 | D385 | A stack ID callback can leave the drop using the wrong docking rules                                                                                           | src/dnd/DragEngine/accept/planned.ts:30 (plannedDrop)                       |    86 |     1 | low      |
 | D386 | The source visibility check builds its ancestry quadratically                                                                                                  | src/dnd/DragEngine/branch.ts:14 (dropBranchVisible)                         |    86 |     1 | low      |
@@ -525,3 +530,16 @@ Each source's column counts the occasions that found the defect.
 | D401 | Redirected tears are checked as ordinary drops                                                                                                                 | src/dnd/DragEngine/accept/check.ts:191 (admitsRedirect)                     |    90 |     1 | medium   |
 | D402 | Subscribing from a shadow-root notification delivers the same attachment twice                                                                                 | src/dnd/DragController.ts:489 (announceDragShadow)                          |    90 |     1 | low      |
 | D403 | A tear started from a separate tab strip can take its size from another view                                                                                   | src/dnd/DragController.ts:817 (tryBegin)                                    |    90 |     1 | medium   |
+| D404 | A tear can commit with a float strategy the destination has already replaced                                                                                   | src/dnd/DragEngine/accept/planned.ts:39 (plannedDrop)                       |    91 |     5 | medium   |
+| D405 | A nearby mirror can supply the tear size for a grip inside the original view                                                                                   | src/dnd/DragController.ts:875 (preferSourceView)                            |    91 |     1 | low      |
+| D406 | A saved collapse probe answers for a replacement pane that reused the dragged ID                                                                               | src/dnd/DragEngine/engine.ts:441 (acceptsDuringDrag)                        |    91 |     1 | low      |
+| D407 | A drop target inside a modal can auto-scroll the background behind the modal                                                                                   | src/dnd/DragController.ts:650 (scrollingLayer)                              |    92 |     1 | low      |
+| D408 | A live target ref can switch the view used to size a torn tab                                                                                                  | src/dnd/DragController.ts:911 (preferSourceView)                            |    92 |     4 | medium   |
+| D409 | Admission reruns a sorted ancestor layout on every pointer sample when a collapse policy is installed                                                          | src/dnd/DragEngine/branch.ts:22 (dropBranchVisible)                         |    92 |     2 | medium   |
+| D410 | A wrapper ID callback that replaces the target pane can retarget a split to the replacement pane                                                               | src/dnd/DragEngine/accept/planned.ts:40 (plannedDrop)                       |    93 |     2 | medium   |
+| D411 | A store-backed order owner registered during release can have its writes committed without admission checking them                                             | src/dnd/DragEngine/commit/apply.ts:162 (commitOrder)                        |    93 |     1 | medium   |
+| D412 | A preview can be refreshed after its drop target has unregistered                                                                                              | src/dnd/DragEngine/engine.ts:195 (previewOutcome)                           |    94 |     1 | medium   |
+| D413 | Direct collapse admission probes never trim their kept answers, so cached verdicts accumulate                                                                  | src/dnd/DragEngine/accept/verdicts.ts:76 (AcceptVerdicts.answer)            |    94 |     1 | low      |
+| D414 | Release can commit after the drop-target layer under the pointer gives way to a layer elsewhere                                                                | src/dnd/DragEngine/engine.ts:819 (checkPointer)                             |    94 |     1 | medium   |
+| D415 | Admission filters a new wrapper by its generated ID and loses the incumbent's visible slot                                                                     | src/dnd/DragEngine/accept/check.ts:591 (itemsIn)                            |    95 |     1 | medium   |
+| D416 | Updating a target from an attribute callback can leave a drop highlight behind                                                                                 | src/dnd/DragController.ts:998 (reflectHover)                                |    95 |     1 | low      |
