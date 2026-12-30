@@ -25,7 +25,11 @@ import { containerControl } from '../container-controls.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
-import { type DropIntentContext, useDropIntentTarget } from './useDropIntentTarget.js';
+import {
+  type DropIntentContext,
+  type DropIntentTargetOptions,
+  useDropIntentTarget,
+} from './useDropIntentTarget.js';
 import { previewInLayout, useDropPreview } from './useDropPreview.js';
 import { useDropTarget } from './useDropTarget.js';
 
@@ -513,9 +517,7 @@ it.each(['row', 'column', 'turned row'] as const)(
       visible: { x: 0, y: 0, w: 220, h: 220 },
       view: IDENTITY_VIEW,
     };
-    const cellAt = vi.fn<NonNullable<Parameters<typeof useDropIntentTarget>[2]['cellAt']>>(
-      () => null,
-    );
+    const cellAt = vi.fn<NonNullable<DropIntentTargetOptions['cellAt']>>(() => null);
     let controller!: DragController;
     const { getByTestId } = render(
       <Provider store={store}>
