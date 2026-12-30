@@ -215,6 +215,7 @@ function FrontPane() {
 export const ReorderFlowZone: Story = () => {
   const [store] = useState(() => new Store());
   const [raise, setRaise] = useState(false);
+  const [overlap, setOverlap] = useState(false);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
@@ -228,6 +229,14 @@ export const ReorderFlowZone: Story = () => {
               />
               Raise focused panes
             </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={overlap}
+                onChange={(event) => setOverlap(event.target.checked)}
+              />
+              Overlap inline panes
+            </label>
             <DragProvider dragOverlay={defaultDragOverlay}>
               <Zone
                 id={FLOW_REORDER_ZONE}
@@ -235,14 +244,22 @@ export const ReorderFlowZone: Story = () => {
                 acceptsDrops
                 config={{ axis: 'x', reorder: true, ...(raise ? { raise: 'focus' } : {}) }}
                 style={{
-                  display: 'grid',
+                  display: overlap ? 'block' : 'grid',
                   gridTemplateColumns: 'repeat(3, 120px)',
                   gap: 8,
                   width: 'max-content',
                 }}
               >
                 {['first', 'second', 'third'].map((id) => (
-                  <Panel key={id} id={asNodeId(id)} title={id} className="cap-pane" />
+                  <Panel
+                    key={id}
+                    id={asNodeId(id)}
+                    title={id}
+                    className="cap-pane"
+                    {...(overlap
+                      ? { style: { display: 'inline-block', width: 120, marginInlineEnd: -20 } }
+                      : {})}
+                  />
                 ))}
               </Zone>
               {raise ? <FrontPane /> : null}

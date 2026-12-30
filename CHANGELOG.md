@@ -90,6 +90,48 @@ section below.
 
 - Keep the insertion seam before a zero-height grid row when hovering in its preceding gutter.
 
+- Reuse unchanged strategy results when drag visibility checks consult a collapse policy.
+
+- Apply child filters to the mounted slot a drop wrapper or promoted pane occupies.
+
+- Read horizontal and vertical inline drop seams correctly when adjacent panes overlap.
+
+- Keep frozen grid gutters active at fractional zoom.
+
+- Keep frozen corner drops in the corner’s own track when it overlaps another heading.
+
+- Keep portal hit testing, clipping and auto-scroll in the same coordinate space.
+
+- Keep portal drop geometry from inheriting displacement from another rendering.
+
+- Release floating placement and state when structural drops dock panes from headless containers.
+
+- Refuse hand-set previews whose landing hooks remove or replace the dragged pane.
+
+- Clear drop highlights correctly when element attribute callbacks update a registration.
+
+- Keep tear sizing in the initiating view when layered target refs move.
+
+- Prefer the stack view containing the pressed grip over nearby mirrors when sizing a tear.
+
+- Keep drops inside a browser top layer from auto-scrolling the background.
+
+- Discard tear and wrapper plans when a host callback changes their destination or incumbent.
+
+- Refuse drops when the view hit at release closes during resolution or admission.
+
+- Stop refreshing a drop preview when its offering registration is removed or replaced.
+
+- Release cached collapse answers between probes of an ended drag.
+
+- Refuse saved collapse probes after the source pane is replaced.
+
+- Check the actual writes of store-backed order owners installed during release.
+
+- Use the active view’s containment test for layered drop targets.
+
+- Keep centered pointers from scrolling narrow drop viewports.
+
 - Keep portaled drop targets under the pointer when a preview moves their logical slots.
 
 - Document how to refresh a resting drag after a store-backed order callback’s external inputs change.

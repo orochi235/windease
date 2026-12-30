@@ -21,6 +21,7 @@ import {
   hasDropBox,
   interactiveDropElement,
   isNativeModal,
+  isTopLayer,
   nativeModalAt,
   svgLayoutExtent,
   transformedBounds,
@@ -256,6 +257,14 @@ function containsElement(parent: Element, el: Element): boolean {
   return false;
 }
 
+/** Whether a scroller sits above the top layer that carries the target. */
+function behindTopLayer(box: Element, target: Element): boolean {
+  for (let el: Element | null = target; el && el !== box; el = composedParent(el)) {
+    if (isTopLayer(el)) return !containsElement(el, box);
+  }
+  return false;
+}
+
 /** A sub-pixel step can round to zero while the scroller still has travel. */
 function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: number) {
   if (delta === 0) return { pending: 0, continues: false };
@@ -326,8 +335,11 @@ function ancestorDepth(el: Element): number {
   return n;
 }
 
+const unchangedChildPoint: ReturnType<NonNullable<DropTarget['childPoints']>> = (_, point) => point;
+
 interface DropElementRegistration {
   target?: DropTarget;
+  readonly childPoints: DropTarget['childPoints'];
   readElement(): Element | null;
   element(): Element | null;
   scrollElement(): Element | null;
@@ -372,8 +384,8 @@ export class DragController {
   private retired = false;
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
-  private targetRevision = 0;
   private dropModal: Element | undefined;
+  private reflection = 0;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
   /** The roots followed now, each with a token for the notification that added it. */
@@ -624,6 +636,9 @@ export class DragController {
         const scroll = options?.scrollEl;
         return (typeof scroll === 'function' ? scroll() : scroll) ?? null;
       },
+      get childPoints() {
+        return options?.childPoints;
+      },
       get edgeScroll() {
         return options?.edgeScroll;
       },
@@ -635,7 +650,6 @@ export class DragController {
       },
     };
     layers.push(registration);
-    this.targetRevision++;
     this.elements.set(id, layers);
     const scrollingLayer = (el = registration.element()) => {
       if (!el) return null;
@@ -648,7 +662,8 @@ export class DragController {
           owner &&
           box &&
           (!document || box.ownerDocument === document) &&
-          (owner === el || containsElement(box, el))
+          (owner === el || containsElement(box, el)) &&
+          !behindTopLayer(box, el)
         ) {
           return { layer, box };
         }
@@ -702,7 +717,19 @@ export class DragController {
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.drawnPlacements ? { drawnPlacements: options.drawnPlacements } : {}),
-      ...(options?.childPoints ? { childPoints: options.childPoints } : {}),
+      childPoints: () => {
+        if (registration.childPoints) return registration.childPoints();
+        const el = registration.element();
+        if (!el) return unchangedChildPoint;
+        for (let i = layers.length - 1; i >= 0; i--) {
+          const layer = layers[i]!;
+          if (!layer.childPoints) continue;
+          const owner = layer.element();
+          if (owner && (containsElement(owner, el) || containsElement(el, owner)))
+            return layer.childPoints();
+        }
+        return unchangedChildPoint;
+      },
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
       scroll: {
@@ -745,7 +772,6 @@ export class DragController {
       if (at < 0) return;
       layers.splice(at, 1);
       delete registration.target;
-      this.targetRevision++;
       registration.clearScroll();
       for (const remaining of layers) remaining.clearScroll(registration);
       if (layers.length === 0) this.elements.delete(id);
@@ -758,7 +784,6 @@ export class DragController {
         if (!layers.includes(registration)) return;
         options = next;
         registration.target = target();
-        this.targetRevision++;
         off.update(registration.target);
         this.syncDragShadows();
         this.reflectHover(this.engine.state());
@@ -865,7 +890,7 @@ export class DragController {
     const distance = (surface: Element): number => {
       for (let el: Element | null = surface; el; el = composedParent(el)) {
         const rank = ancestors.get(el);
-        if (rank !== undefined) return rank;
+        if (rank !== undefined) return el === surface ? rank : ancestors.size + rank;
       }
       return Infinity;
     };
@@ -895,17 +920,23 @@ export class DragController {
       releaseMeasurements?.();
     };
     if (view) {
-      let revision = -1;
-      let target: DropTarget | null = null;
+      let targets: DropTarget[] = [];
+      let merged: DropTarget | null = null;
       releaseTarget = this.engine.preferSourceTarget(parent, () => {
-        if (revision !== this.targetRevision) {
-          revision = this.targetRevision;
-          const targets = (this.elements.get(parent) ?? []).flatMap((layer) =>
+        const layers = this.elements.get(parent) ?? [];
+        let selected = 0;
+        let changed = false;
+        for (const layer of layers) {
+          if (layer.target && elementOf(layer) === view)
+            changed = targets[selected++] !== layer.target || changed;
+        }
+        if (changed || selected !== targets.length) {
+          targets = layers.flatMap((layer) =>
             layer.target && elementOf(layer) === view ? [layer.target] : [],
           );
-          target = mergedTarget(targets);
+          merged = mergedTarget(targets);
         }
-        return target ?? undefined;
+        return merged ?? undefined;
       });
     }
 
@@ -979,21 +1010,23 @@ export class DragController {
   /** Stamp `data-drop-target` / `data-drop-rejected` onto the hovered element
    *  so CSS can paint affordances. Clears them on hover-leave / drop / cancel. */
   private reflectHover(state: DragState | null, onlyIfElementChanged = false): void {
+    const before = this.reflection;
     const next = state?.hover ?? null;
     const el = next ? this.elementOf(next.targetId) : null;
-    if (this.engine.state() !== state) return;
+    if (this.reflection !== before || this.engine.state() !== state) return;
     if (onlyIfElementChanged && this.stamped === el) return;
+    const reflection = ++this.reflection;
     const previous = this.stamped;
     if (previous !== null && previous !== el) {
       previous.removeAttribute('data-drop-target');
-      if (this.engine.state() !== state) return;
+      if (this.reflection !== reflection || this.engine.state() !== state) return;
       previous.removeAttribute('data-drop-rejected');
     }
-    if (this.engine.state() !== state) return;
+    if (this.reflection !== reflection || this.engine.state() !== state) return;
     this.stamped = el;
     if (!next || !el) return;
     el.setAttribute(next.accepted ? 'data-drop-target' : 'data-drop-rejected', 'true');
-    if (this.engine.state() !== state) return;
+    if (this.reflection !== reflection || this.engine.state() !== state) return;
     el.removeAttribute(next.accepted ? 'data-drop-rejected' : 'data-drop-target');
   }
 

@@ -39,9 +39,9 @@ export function edgeScrollDelta(
   const axis = (p: number, lo: number, hi: number): number => {
     const fromLo = p - lo;
     const fromHi = hi - p;
-    // Nearer edge wins, so a box narrower than two margins still picks a side
-    // instead of always scrolling the same way.
-    const towardLo = fromLo <= fromHi;
+    // Overlapping margins have no direction at the center.
+    if (fromLo === fromHi) return 0;
+    const towardLo = fromLo < fromHi;
     const distance = towardLo ? fromLo : fromHi;
     if (distance >= margin) return 0;
     return (towardLo ? -1 : 1) * rate(distance, margin, maxRate);

@@ -41,6 +41,11 @@ describe('edgeScrollDelta', () => {
     expect(edgeScrollDelta(narrow, { x: 15, y: 150 }, opts).x).toBeLessThan(0);
   });
 
+  it('stays still at the center of overlapping margins', () => {
+    const narrow = { x: 0, y: 0, z: 0, w: 60, h: 60 };
+    expect(edgeScrollDelta(narrow, { x: 30, y: 30 })).toEqual({ x: 0, y: 0 });
+  });
+
   it('is disabled by a zero margin or rate', () => {
     expect(edgeScrollDelta(BOX, { x: 0, y: 0 }, { margin: 0 })).toEqual({ x: 0, y: 0 });
     expect(edgeScrollDelta(BOX, { x: 0, y: 0 }, { maxRate: 0 })).toEqual({ x: 0, y: 0 });

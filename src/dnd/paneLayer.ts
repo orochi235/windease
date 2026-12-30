@@ -3,6 +3,8 @@ import type { StickyInset } from '../layout-types.js';
 /** A box on screen or in layout pixels, as long as the point is in the same. */
 type Box = { x: number; y: number; z: number; w: number; h: number };
 
+const EPSILON = 1e-6;
+
 type StickyGutter = { held: 'x' | 'y'; before: string };
 
 /** What a point in a container with sticky panes is over. */
@@ -37,8 +39,16 @@ export function paneLayerAt(
     if (!front || rect.z > front.z || (rect.z === front.z && (stuck || !front.stuck)))
       front = { id, z: rect.z, stuck };
   }
-  if (front && front.id !== source) return { pane: front.id };
+  if (front) {
+    if (front.id !== source) return { pane: front.id };
+    return stickySlot(sticky, front.id);
+  }
   return stickyGutterAt(panes, sticky, point, quarter, gap);
+}
+
+/** The track held by the pane itself, with the frozen row taking precedence. */
+export function stickySlot(sticky: ReadonlyMap<string, StickyInset>, id: string): StickyGutter {
+  return { held: sticky.get(id)?.y === undefined ? 'x' : 'y', before: id };
 }
 
 /** The frozen track holding the point when no pane but the one in flight is under it. */
@@ -71,7 +81,7 @@ export function stickyGutterAt(
       }
       if (at > cursor && at < start) start = at;
     }
-    if (before !== undefined && start <= end + gap) return { held, before };
+    if (before !== undefined && start <= end + gap + EPSILON) return { held, before };
   }
   return undefined;
 }

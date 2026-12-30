@@ -1238,34 +1238,48 @@ describe('DragController', () => {
     },
   );
 
-  it('hits a modal target outside its explicitly linked scroller', () => {
-    const store = buildStore();
-    const controller = new DragController(store);
-    const scroller = Object.assign(makeFakeElement(0, 0, 100, 100), {
-      clientWidth: 100,
-      clientHeight: 100,
-    });
-    const dialog = Object.assign(makeFakeElement(125, 0, 100, 100), {
-      localName: 'dialog',
-      isConnected: true,
-      matches: (selector: string) => selector === 'dialog:modal',
-      parentElement: scroller,
-    });
-    const target = Object.assign(makeFakeElement(125, 0, 100, 100), {
-      parentElement: dialog,
-      ownerDocument: {
-        defaultView: {
-          getComputedStyle: (el: Element) => ({
-            overflow: el === scroller ? 'hidden' : 'visible',
-          }),
+  it.each(['outside', 'overlapping'] as const)(
+    'keeps a modal target %s its linked scroller interactive',
+    (position) => {
+      const frames: (() => void)[] = [];
+      vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+      vi.stubGlobal('cancelAnimationFrame', () => {});
+      const left = position === 'outside' ? 125 : 0;
+      const store = buildStore();
+      const controller = new DragController(store);
+      const scroller = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        clientWidth: 100,
+        clientHeight: 100,
+        scrollHeight: 500,
+        scrollTop: 0,
+      });
+      const dialog = Object.assign(makeFakeElement(left, 0, 100, 100), {
+        localName: 'dialog',
+        isConnected: true,
+        matches: (selector: string) => selector === 'dialog:modal',
+        parentElement: scroller,
+      });
+      const target = Object.assign(makeFakeElement(left, 0, 100, 100), {
+        parentElement: dialog,
+        ownerDocument: {
+          defaultView: {
+            getComputedStyle: (el: Element) => ({
+              overflow: el === scroller ? 'hidden' : 'visible',
+            }),
+          },
         },
-      },
-    });
-    controller.registerDropTarget(asNodeId('z2'), target, { scrollEl: scroller });
-    expect(controller.tryBegin(asNodeId('p'))).toBe(true);
-    controller.drop({ x: 150, y: 50 });
-    expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
-  });
+      });
+      controller.registerDropTarget(asNodeId('z2'), target, { scrollEl: scroller });
+      expect(controller.tryBegin(asNodeId('p'))).toBe(true);
+      const point = { x: left + 25, y: 95 };
+      controller.updateHoverByPoint(point.x, point.y);
+      runFrame(frames);
+      expect(controller.state()?.hover?.targetId).toBe(asNodeId('z2'));
+      expect(scroller.scrollTop).toBe(0);
+      controller.drop(point);
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
+    },
+  );
 
   it.each(['ltr', 'rtl'])(
     'keeps fractional edge scrolling active in a row-reverse scroller (%s)',
@@ -2040,6 +2054,47 @@ describe('DragController — window safety net', () => {
 });
 
 describe('DragController — a hovered target that unregisters', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('clears the highlight installed from a reentrant attribute callback', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const controller = new DragController(buildStore());
+    const target = (removed?: (key: string) => void) => {
+      const attrs = new Map<string, string>();
+      const el = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        setAttribute: (key: string, value: string) => attrs.set(key, value),
+        removeAttribute: (key: string) => {
+          attrs.delete(key);
+          removed?.(key);
+        },
+      });
+      return { el, attrs };
+    };
+    const b = target();
+    const c = target();
+    let replace = () => {};
+    const a = target((key) => {
+      if (key === 'data-drop-target') replace();
+    });
+    let active = a.el;
+    const registration = controller.registerDropTarget(asNodeId('z2'), () => active);
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(50, 50);
+    runFrame(frames);
+    expect(a.attrs.get('data-drop-target')).toBe('true');
+    replace = () => {
+      replace = () => {};
+      active = c.el;
+      registration.update({});
+    };
+    active = b.el;
+    registration.update({});
+    expect(c.attrs.get('data-drop-target')).toBe('true');
+    controller.cancel();
+    expect([...a.attrs, ...b.attrs, ...c.attrs]).toEqual([]);
+  });
+
   it('clears data-drop-target from its element', async () => {
     const s = buildStore();
     const c = new DragController(s);

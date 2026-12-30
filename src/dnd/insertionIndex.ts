@@ -108,15 +108,11 @@ export function axisFromRects(
     const bm = b[extent] ?? b[length] ?? 0;
     const ac = a[crossExtent] ?? a[crossLength] ?? 0;
     const bc = b[crossExtent] ?? b[crossLength] ?? 0;
-    if (
-      am > 0 &&
-      bm > 0 &&
-      ac > 0 &&
-      bc > 0 &&
-      a[across] < b[across] + bc &&
-      b[across] < a[across] + ac &&
-      (a[inline] + am <= b[inline] || b[inline] + bm <= a[inline])
-    )
+    if (am <= 0 || bm <= 0 || ac <= 0 || bc <= 0) continue;
+    const crossOverlap = Math.min(a[across] + ac, b[across] + bc) - Math.max(a[across], b[across]);
+    if (crossOverlap <= 0) continue;
+    const inlineOverlap = Math.min(a[inline] + am, b[inline] + bm) - Math.max(a[inline], b[inline]);
+    if (inlineOverlap <= 0 || inlineOverlap / Math.min(am, bm) < crossOverlap / Math.min(ac, bc))
       return inline;
   }
   const a = rects[0]?.rect;

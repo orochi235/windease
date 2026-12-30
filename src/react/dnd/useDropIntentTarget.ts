@@ -12,7 +12,7 @@ import {
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
-import { stickyGutterAt } from '../../dnd/paneLayer.js';
+import { stickyGutterAt, stickySlot } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { contentBox, type ElementFrame, elementFrame, screenBox } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
@@ -170,6 +170,7 @@ function previewDisplaces(el: Element): boolean {
 /**
  * The pane on top at `point`. The browser knows, for panes drawn where `children` has them. For
  * others it is the deepest `z`, where a sticky pane is over those that scroll beneath it.
+ * A sticky `source` is returned where it is on top, for the caller to read as its own track.
  */
 function frontPane(
   children: readonly DropChild[],
@@ -196,7 +197,7 @@ function frontPane(
         : front,
     undefined,
   );
-  if (front?.id === source) return undefined;
+  if (front?.id === source) return front;
   if (!previewed && hits.length > 1 && hits.every(atRest)) {
     const ids = hits.map(({ id }) => id as NodeId);
     const top = topmostAt(ids, point.x, point.y, (id) => elements.get(id) ?? null);
@@ -462,19 +463,22 @@ export function useDropIntentTarget(
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
-        const front = frontPane(children, elements, point, previewed, heldPanes, sourceId);
+        const hit = frontPane(children, elements, point, previewed, heldPanes, sourceId);
+        const front = hit?.id === sourceId ? undefined : hit;
         const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const gutter =
           !front &&
           heldPanes &&
-          stickyGutterAt(
-            children,
-            heldPanes,
-            point,
-            quarter,
-            stickyGap * Math.abs(sign('x')),
-            stickyGap * Math.abs(sign('y')),
-          );
+          (hit
+            ? stickySlot(heldPanes, hit.id)
+            : stickyGutterAt(
+                children,
+                heldPanes,
+                point,
+                quarter,
+                stickyGap * Math.abs(sign('x')),
+                stickyGap * Math.abs(sign('y')),
+              ));
         const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
         const atSeam = ({ id, rect, flowInline }: DropChild) =>
           (!isFlow || flowInline !== undefined) &&

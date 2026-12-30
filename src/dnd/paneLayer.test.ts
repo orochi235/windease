@@ -76,3 +76,39 @@ it('distinguishes a frozen gutter from an empty track in either orientation', ()
     ),
   ).toBeUndefined();
 });
+
+it('holds the front frozen corner over an earlier heading', () => {
+  const panes = [pane('colB', 110, 0, 2), pane('corner', 80, 0, 4)];
+  const layer = { held: 'y', before: 'corner' };
+  expect(paneLayerAt(panes, STICKY, { x: 130, y: 10 }, 10, 'corner')).toEqual(layer);
+  const turned = panes.map(({ id, rect: { x, y, z, w, h } }) => ({
+    id,
+    rect: { x: y, y: x, z, w: h, h: w },
+  }));
+  expect(paneLayerAt(turned, STICKY, { x: 10, y: 130 }, 10, 'corner', true)).toEqual(layer);
+});
+
+it('holds a complete gutter at fractional zoom on either axis', () => {
+  const start = 60 * 1.1;
+  const next = 170 * 1.1;
+  const width = 100 * 1.1;
+  const gap = 10 * 1.1;
+  expect(
+    paneLayerAt(
+      [pane('colB', start, 0, 0, width), pane('colC', next, 0, 0, width)],
+      STICKY,
+      { x: 181, y: 10 },
+      gap,
+    ),
+  ).toEqual({ held: 'y', before: 'colB' });
+  expect(
+    paneLayerAt(
+      [pane('colB', 0, start, 0, 40, width), pane('colC', 0, next, 0, 40, width)],
+      STICKY,
+      { x: 10, y: 181 },
+      gap,
+      undefined,
+      true,
+    ),
+  ).toEqual({ held: 'y', before: 'colB' });
+});
