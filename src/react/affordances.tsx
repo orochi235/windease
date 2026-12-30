@@ -41,6 +41,7 @@ import {
   clickAction,
   containerBinding,
   isBound,
+  matchesParticipants,
   type PressBinding,
   sameBinding,
 } from './press-binding.js';
@@ -542,6 +543,14 @@ export function AffordanceLayer({
               },
               log,
             );
+          }
+          if (renderMode === 'custom' && event.kind === 'drag' && event.affordanceId === aff.id) {
+            const permits = rest[2];
+            rest[2] = (live) =>
+              live !== undefined &&
+              live.kind === binding.kind &&
+              matchesParticipants(store.truth, live, binding.panes) &&
+              (permits?.(live) ?? true);
           }
           if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {
             return dispatch(event, ...rest);

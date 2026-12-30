@@ -122,12 +122,37 @@ function boundPane(view: StoreView, id: string): BoundPane {
   };
 }
 
+function participantIds(affordance: Affordance): readonly string[] | undefined {
+  return affordance.resizeParticipants ?? affordance.affects;
+}
+
+function paneIsLive(pane: BoundPane, view: StoreView): boolean {
+  const node = view.getNode(pane.id as NodeId);
+  return (
+    (node && machineIdentity(node.lifecycle)) === pane.registration &&
+    node?.lifecycle.state === pane.state &&
+    node?.membership?.parentId === pane.parentId
+  );
+}
+
+/** Compare the live seam in order, without building a new participant list for a sample. */
+export function matchesParticipants(
+  view: StoreView,
+  affordance: Affordance,
+  panes: readonly BoundPane[],
+): boolean {
+  const ids = participantIds(affordance);
+  const child = affordance.childId;
+  return (
+    panes.length === (ids?.length ?? (child === undefined ? 0 : 1)) &&
+    panes.every((pane, index) => pane.id === (ids ? ids[index] : child) && paneIsLive(pane, view))
+  );
+}
+
 /** The panes a resize moves, or the one child a control belongs to. */
 export function affectedPanes(view: StoreView, affordance: Affordance): BoundPane[] {
   const ids =
-    affordance.resizeParticipants ??
-    affordance.affects ??
-    (affordance.childId !== undefined ? [affordance.childId] : []);
+    participantIds(affordance) ?? (affordance.childId !== undefined ? [affordance.childId] : []);
   return ids.map((id) => boundPane(view, id));
 }
 
@@ -192,15 +217,7 @@ export function isBound(
   view: StoreView,
 ): boolean {
   return (
-    sameList(binding.container, container) &&
-    binding.panes.every(({ id, registration, state, parentId }) => {
-      const node = view.getNode(id as NodeId);
-      return (
-        (node && machineIdentity(node.lifecycle)) === registration &&
-        node?.lifecycle.state === state &&
-        node?.membership?.parentId === parentId
-      );
-    })
+    sameList(binding.container, container) && binding.panes.every((pane) => paneIsLive(pane, view))
   );
 }
 

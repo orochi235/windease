@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep a custom resize drag bound to the seam participants it started with.
+
 - Give segmented dividers a tab stop on an exposed segment when possible.
 
 - Hide a fitted container’s frame when a stylesheet hides its box.

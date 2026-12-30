@@ -686,6 +686,51 @@ it('refuses a held custom dispatch after a resize participant is replaced before
   expect(dispatch).toHaveBeenCalledTimes(1);
 });
 
+it('refuses a held custom drag when its live seam changes participants', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+  const c = asNodeId('c');
+  for (const id of [A, B, c]) {
+    store.registerNode(createNode({ id, parentId: Z }));
+    store.showNode(id);
+  }
+  const affordance = {
+    id: 'resize',
+    kind: 'resize-x',
+    rect: { x: 0, y: 0, z: 0, w: 3, h: 10 },
+    resizeParticipants: [A, B],
+  };
+  let custom!: AffordanceRenderArgs;
+  let live = affordance;
+  const resize = vi.fn();
+  const dispatch: AffordanceRenderArgs['dispatch'] = (_event, _written, _held, permits) => {
+    if (permits?.(live) ?? true) resize();
+  };
+  render(
+    <AffordanceLayer
+      store={store}
+      parentId={Z}
+      hitPad={0}
+      keyStep={1}
+      tabStop
+      onActiveChange={() => {}}
+      affordances={[affordance]}
+      render={(args) => {
+        custom = args;
+        return null;
+      }}
+      dispatch={dispatch}
+    />,
+  );
+  const held = custom.dispatch;
+  const drag = { affordanceId: affordance.id, kind: 'drag', payload: { dx: 8 } } as const;
+  held(drag);
+  expect(resize).toHaveBeenCalledOnce();
+  live = { ...affordance, resizeParticipants: [A, c] };
+  held(drag);
+  expect(resize).toHaveBeenCalledOnce();
+});
+
 it('refuses a held childless click after its strategy is replaced', async () => {
   const store = new Store();
   store.registerNode(createNode({ id: Z, container: { strategyId: 'page-1', config: {} } }));

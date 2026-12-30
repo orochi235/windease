@@ -45,7 +45,7 @@ import { RESIZE_PLACEMENT_KEYS } from '../store/patches.js';
 import { trace } from '../trace.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { holdNativeDrag, preventNativeDrag } from './dnd/nativeDrag.js';
-import { affectedPanes, resolvedStrategy, samePane } from './press-binding.js';
+import { affectedPanes, matchesParticipants, resolvedStrategy } from './press-binding.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { useGesture } from './useGesture.js';
@@ -224,11 +224,7 @@ function samePress(
     (held.buryAction !== undefined && action !== undefined && held.buryAction !== action)
   )
     return false;
-  const live = affectedPanes(store.truth, affordance);
-  return (
-    live.length === held.affected.length &&
-    live.every((pane, index) => samePane(held.affected[index]!, pane))
-  );
+  return matchesParticipants(store.truth, affordance, held.affected);
 }
 
 export interface AffordanceHandleProps {
