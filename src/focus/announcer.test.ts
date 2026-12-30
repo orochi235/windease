@@ -11,6 +11,7 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { bindAnnouncer } from './announcer.js';
+import { createUndrawnChanges, undrawnGeometry } from './revealed.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -1757,9 +1758,14 @@ it.each(['reorder', 'hide', 'move and hide'] as const)(
   },
 );
 
-it.each(['departure', 'strategy'] as const)(
-  'announces a move into a branch revealed by a same-burst %s',
-  async (change) => {
+it.each([
+  ['departure', 'unplaced'],
+  ['strategy', 'unplaced'],
+  ['strategy', 'collapsed'],
+  ['strategy', 'small'],
+] as const)(
+  'announces a move into a branch revealed by a same-burst %s with old %s geometry',
+  async (change, refusal) => {
     const store = row('source', ['editor']);
     row('target', ['a', 'b'], store);
     row('other', [], store);
@@ -1782,8 +1788,9 @@ it.each(['departure', 'strategy'] as const)(
     } else store.setStrategy(target, 'custom-dock');
     const adapter = spyAdapter();
     bindAnnouncer(store, adapter, {
-      rectOf: () => null,
-      isPlaced: (node) => (node === b ? false : undefined),
+      rectOf: (node) => (node === b && refusal === 'small' ? { ...BOX, w: 0 } : null),
+      isPlaced: (node) => (node === b && refusal === 'unplaced' ? false : undefined),
+      isCollapsed: (node) => (node === b && refusal === 'collapsed' ? true : undefined),
     });
     store.focusNode(id('editor'));
     store.transact(() => {
@@ -1937,3 +1944,23 @@ it('keeps a move silent when geometry withholds an unresolved destination', asyn
   await Promise.resolve();
   expect(adapter.spoken).toEqual([]);
 });
+
+it.each(['unplaced', 'collapsed', 'small'] as const)(
+  'checks whether %s geometry is still current on a newly shown opaque ancestor',
+  (refusal) => {
+    const store = row('target', ['dock']);
+    store.setStrategy(id('target'), 'custom-dock');
+    const changes = createUndrawnChanges();
+    changes.shown.set(id('dock'), true);
+    const geometry = undrawnGeometry(
+      store,
+      {
+        rectOf: () => (refusal === 'small' ? { ...BOX, w: 0 } : BOX),
+        isPlaced: () => refusal !== 'unplaced',
+        isCollapsed: () => refusal === 'collapsed',
+      },
+      changes,
+    );
+    expect(geometry.isCurrent?.(id('dock'), store.truth)).toBe(refusal !== 'small');
+  },
+);

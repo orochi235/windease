@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use current layout visibility for move announcements and honor explicit collapse when only geometry can answer.
+
 - Refresh pending publication deadlines when container layout inputs change.
 
 - Place torn tabs using the destination coordinates rechecked at release.
