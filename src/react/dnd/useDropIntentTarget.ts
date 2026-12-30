@@ -425,15 +425,16 @@ function contentsNodes(boxless: Element, view: Window, style: CSSStyleDeclaratio
   return nodes;
 }
 
-/** The box around what draws a pane, or undefined where nothing has one. */
-function drawnBox(
+/** Sample the bounds and the individual fragments of the boxes that draw this pane. */
+function drawnChild(
+  id: string,
   pane: Element,
   nodes: readonly Node[],
   readDepth: boolean,
-  pieces?: ScreenRect[],
-  itemStyle?: CSSStyleDeclaration,
-): ScreenRect | undefined {
+): DropChild | undefined {
   let bounds: ScreenRect | undefined;
+  let pieces: ScreenRect[] | undefined =
+    readDepth && (nodes.length > 1 || nodes[0]?.nodeType === 3) ? [] : undefined;
   for (const node of nodes) {
     if (node.nodeType === 3) {
       for (const box of textBoxes(node)) {
@@ -443,13 +444,20 @@ function drawnBox(
       }
       continue;
     }
-    const box =
-      node === pane ? measuredChild(pane, readDepth, itemStyle) : screenBox(node as Element);
-    if (!box.w && !box.h && (node !== pane || pane.getClientRects().length === 0)) continue;
-    pieces?.push(box);
+    const element = node as Element;
+    const box = node === pane ? measuredChild(pane, readDepth) : screenBox(element);
+    const fragments =
+      readDepth || (!box.w && !box.h && node === pane) ? element.getClientRects() : undefined;
+    if (!box.w && !box.h && (node !== pane || !fragments?.length)) continue;
+    if (fragments && fragments.length > 1) {
+      pieces ??= [];
+      for (const { x, y, width: w, height: h } of fragments) {
+        if (w || h) pieces.push(onScreen({ x, y, w, h, z: box.z }));
+      }
+    } else pieces?.push(box);
     bounds = bounds ? unionBoxes(bounds, box) : box;
   }
-  return bounds;
+  return bounds ? { id, rect: bounds, ...(pieces ? { pieces } : {}) } : undefined;
 }
 
 function unionBoxes(a: ScreenRect, b: ScreenRect): ScreenRect {
@@ -500,7 +508,7 @@ function frontmostChild(
         const nodes =
           drawnBy?.get(id) ??
           (Array.isArray(elements) ? elements.find((entry) => entry.id === id)?.nodes : undefined);
-        const live = nodes ? drawnBox(element, nodes, false) : undefined;
+        const live = nodes ? drawnChild(id, element, nodes, false)?.rect : undefined;
         return (
           !!live &&
           Math.abs(live.x - rect.x) < 0.5 &&
@@ -694,9 +702,8 @@ export function useDropIntentTarget(
               scrollElement() ?? el,
             )
           : elements.flatMap(({ id, element, nodes }) => {
-              const pieces = nodes.length > 1 || nodes[0]?.nodeType === 3 ? [] : undefined;
-              const rect = drawnBox(element, nodes, true, pieces);
-              return rect ? [{ id, rect, ...(pieces ? { pieces } : {}) }] : [];
+              const child = drawnChild(id, element, nodes, true);
+              return child ? [child] : [];
             });
         const front = frontmostChild(
           children,
@@ -796,9 +803,8 @@ export function useDropIntentTarget(
             : elements.flatMap<DropChild>(({ id, element }) => {
                 const nodes = drawnBy.get(id);
                 if (!nodes) return [];
-                const pieces = nodes.length > 1 || nodes[0]?.nodeType === 3 ? [] : undefined;
-                const rect = drawnBox(element, nodes, true, pieces);
-                return rect ? [{ id, rect, ...(pieces ? { pieces } : {}) }] : [];
+                const child = drawnChild(id, element, nodes, true);
+                return child ? [child] : [];
               });
           original = { anchor, scale, children };
         }
@@ -1036,5 +1042,13 @@ export function useDropIntentTarget(
       },
     };
   }, [controller, store, parentId, splitOnDrop, splits, hasPolicy, hasScroll, latest, liveRef]);
-  useDropRegistration(store, controller, parentId, enabled !== false, ref, target, opts.acceptPolicy);
+  useDropRegistration(
+    store,
+    controller,
+    parentId,
+    enabled !== false,
+    ref,
+    target,
+    opts.acceptPolicy,
+  );
 }

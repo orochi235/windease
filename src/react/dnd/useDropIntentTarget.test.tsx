@@ -3081,6 +3081,40 @@ it.each([
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: fragments ? 2 : 3 });
 });
 
+it('does not stack in the hole between the fragments of a wrapping inline pane', async () => {
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={storeWithNodes()}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow
+          stackOnDrop
+          observe={() => {}}
+          preview={false}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target']) bounds(getByTestId(id), 0, 300, 100);
+  const pane = getByTestId('header');
+  pane.style.display = 'inline';
+  bounds(pane, 0, 150, 40);
+  vi.spyOn(pane, 'getClientRects').mockReturnValue([
+    new DOMRect(0, 0, 150, 20),
+    new DOMRect(0, 20, 30, 20),
+  ] as unknown as DOMRectList);
+  getByTestId('body').style.display = 'none';
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, 75, 10);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'stack', ontoId: HEADER });
+  await sample(controller, 75, 30);
+  expect(controller.state()?.hover?.intent?.kind).toBe('insert');
+});
+
 it('keeps the inline insertion axis with a single drawn pane', async () => {
   let controller!: DragController;
   const { getByTestId } = render(
