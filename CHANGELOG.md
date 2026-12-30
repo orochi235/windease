@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep reorder grips aligned with hovered and upgraded content, and preserve touch styling shared by nested grips.
+
 - Preserve structural selectors in shadow-root reorder grips where constructable stylesheets are supported.
 
 - Keep holes between wrapped inline fragments out of pane stack and split hit testing.

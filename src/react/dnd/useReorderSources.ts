@@ -163,7 +163,11 @@ type GripWatchNode = Node;
  * Whether a `display: contents` grip renders text and nothing else. A box around that text keeps
  * its place in the parent's layout, while one around text and elements would join them into one item.
  */
-function hasOnlyGripText(element: Element, watch: Set<GripWatchNode>): boolean {
+function hasOnlyGripText(
+  element: Element,
+  watch: Set<GripWatchNode>,
+  seeUpgrade: (child: Element) => void,
+): boolean {
   const view = element.ownerDocument.defaultView;
   let text = false;
   let boxes = false;
@@ -176,8 +180,9 @@ function hasOnlyGripText(element: Element, watch: Set<GripWatchNode>): boolean {
         const child = node as Element;
         if (child.localName === 'style' || child.localName === 'script') continue;
         watch.add(child);
+        seeUpgrade(child);
         if (child.shadowRoot) watch.add(child.shadowRoot);
-        const display = view?.getComputedStyle(child).display;
+        const display = authoredGripDisplay(child, view)?.display;
         if (display === 'contents') visit(child);
         else if (display !== 'none') boxes = true;
       }
@@ -299,7 +304,7 @@ function gripDisplayWatch(doc: Document) {
       for (const grip of grips) if (grip.includes(record.target)) return true;
       return false;
     },
-    ['change', 'focusin', 'focusout'],
+    ['change', 'focusin', 'focusout', 'pointerover', 'pointerout'],
   );
   const follow = () => {
     const trees = new Set<ShadowRoot>();
@@ -309,20 +314,46 @@ function gripDisplayWatch(doc: Document) {
   return { grips, follow, stop: inputs.stop };
 }
 
+function authoredGripDisplay(element: Element, view: Window | null) {
+  if (!view) return undefined;
+  const own = element.hasAttribute(INLINE_GRIP);
+  const child = element.hasAttribute(INLINE_CONTENT_GRIP);
+  if (own) element.removeAttribute(INLINE_GRIP);
+  if (child) element.removeAttribute(INLINE_CONTENT_GRIP);
+  const style = view.getComputedStyle(element);
+  const display = style.display;
+  const inline = isOrdinaryInline(element, style);
+  if (own) element.setAttribute(INLINE_GRIP, '');
+  if (child) element.setAttribute(INLINE_CONTENT_GRIP, '');
+  return { display, inline };
+}
+
+const contentGripClaims = new WeakMap<Element, { touch: number; inline: number }>();
+
+/** A box shared by nested grips keeps each mark until its last claimant releases it. */
+function changeContentGrip(element: Element, touch: number, inline: number): void {
+  const claims = contentGripClaims.get(element) ?? { touch: 0, inline: 0 };
+  claims.touch += touch;
+  claims.inline += inline;
+  element.toggleAttribute(CONTENT_GRIP, claims.touch > 0);
+  element.toggleAttribute(INLINE_CONTENT_GRIP, claims.inline > 0);
+  if (claims.touch) contentGripClaims.set(element, claims);
+  else contentGripClaims.delete(element);
+}
+
 export function bindGripDisplay(element: Element): () => void {
   const view = element.ownerDocument.defaultView;
   let styles = retainGripStyles(element);
   const queries = new Set<Element>();
-  const contents = new Map<Element, GripStyles>();
+  const contents = new Map<Element, { styles: GripStyles; inline: boolean }>();
   const doc = element.ownerDocument;
   const display = displayWatches.get(doc) ?? gripDisplayWatch(doc);
   displayWatches.set(doc, display);
   let watched = new Set<GripWatchNode>();
-  const unmark = (child: Element, held: GripStyles) => {
-    child.removeAttribute(CONTENT_GRIP);
-    child.removeAttribute(INLINE_CONTENT_GRIP);
+  const unmark = (child: Element, held: { styles: GripStyles; inline: boolean }) => {
+    changeContentGrip(child, -1, held.inline ? -1 : 0);
     contents.delete(child);
-    held.release();
+    held.styles.release();
   };
   const addContent = (parent: Element, roots: Set<GripWatchNode>, marked: Set<Element>) => {
     if (!view) return;
@@ -333,10 +364,9 @@ export function bindGripDisplay(element: Element): () => void {
       const child = node as Element;
       if (child.localName === 'style' || child.localName === 'script') continue;
       upgrades.see(child);
-      if (contents.has(child)) child.removeAttribute(INLINE_CONTENT_GRIP);
-      const style = view.getComputedStyle(child);
-      const contentsBox = style.display === 'contents';
-      const needsBox = contentsBox && hasOnlyGripText(child, roots);
+      const style = authoredGripDisplay(child, view);
+      const contentsBox = style?.display === 'contents';
+      const needsBox = contentsBox && hasOnlyGripText(child, roots, upgrades.see);
       if (contentsBox && !needsBox) {
         addContent(child, roots, marked);
         continue;
@@ -344,23 +374,23 @@ export function bindGripDisplay(element: Element): () => void {
       roots.add(child);
       if (child.shadowRoot) roots.add(child.shadowRoot);
       marked.add(child);
-      child.setAttribute(CONTENT_GRIP, '');
-      if (needsBox || isOrdinaryInline(child, style)) child.setAttribute(INLINE_CONTENT_GRIP, '');
-      contents.set(child, followGripStyles(child, contents.get(child)));
+      const held = contents.get(child);
+      const inline = needsBox || style?.inline === true;
+      const inlineDelta = Number(inline) - Number(held?.inline === true);
+      if (!held || inlineDelta) changeContentGrip(child, held ? 0 : 1, inlineDelta);
+      contents.set(child, { styles: followGripStyles(child, held?.styles), inline });
     }
   };
   const update = () => {
     upgrades.see(element);
     styles = followGripStyles(element, styles);
-    element.removeAttribute(INLINE_GRIP);
-    const style = view?.getComputedStyle(element);
+    const style = authoredGripDisplay(element, view);
     const roots = new Set<GripWatchNode>([element]);
     if (element.shadowRoot) roots.add(element.shadowRoot);
     const marked = new Set<Element>();
     const usesContents = style?.display === 'contents';
-    const needsBox = usesContents && hasOnlyGripText(element, roots);
-    if (style && (isOrdinaryInline(element, style) || needsBox))
-      element.setAttribute(INLINE_GRIP, '');
+    const needsBox = usesContents && hasOnlyGripText(element, roots, upgrades.see);
+    element.toggleAttribute(INLINE_GRIP, style?.inline === true || needsBox);
     element.toggleAttribute(CONTENTS_GRIP, usesContents && !needsBox);
     if (usesContents && !needsBox) addContent(element, roots, marked);
     for (const [child, held] of contents) {
