@@ -120,7 +120,9 @@ function projectPeers(
     if (current || now.get(id) === 'unknown') return measured(now, id);
     if (current === false && now.get(id) === 'open') return true;
     const rect = geometry.rectOf(id);
-    return (!isCollapsed(id) && (rect === null || usableRect(rect))) || heldBefore(id);
+    // An old slot already known to be undersized explains an undated small box.
+    const fits = before?.get(id) === 'small' || rect === null || usableRect(rect);
+    return (!isCollapsed(id) && fits) || heldBefore(id);
   };
   // A layout that knows its viewport has already left out what has no room.
   const sized = Boolean(
@@ -153,7 +155,10 @@ export function reorderedPeers(
   store: Store,
   parent: Node,
   previous:
-    | (VisibilityProjection & { order: readonly NodeId[]; peers?: ReadonlyMap<NodeId, object> })
+    | (VisibilityProjection & {
+        order: readonly NodeId[];
+        peers?: ReadonlyMap<NodeId, object> | undefined;
+      })
     | undefined,
   geometry: GeometrySource | undefined,
   previousParent = parent,

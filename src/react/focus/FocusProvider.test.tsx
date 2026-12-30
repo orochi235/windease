@@ -2312,7 +2312,9 @@ it.each([false, true])(
             <Publish />
             <FocusProvider>
               <dialog open>
-                <div data-node="a" tabIndex={0} />
+                <button type="button" data-node="a">
+                  A
+                </button>
                 <div data-node="c" tabIndex={-1} />
               </dialog>
               <div data-node="b" tabIndex={-1} />
