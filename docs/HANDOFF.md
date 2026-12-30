@@ -10,12 +10,11 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 - **`main` was pushed on 2026-12-30 with Mike's okay**, and its CI passed. Later ledger commits need asking again.
 - **The nightly's four Firefox focus failures were the tests, not the library.** Firefox makes Ladle's scrolling `<main>` a tab stop,
   which took the Tab in `focus-settle.spec.ts`; and Firefox 162's own F6 takes focus off the page, which `focus-policies.spec.ts` now
-  holds off in both modal tests. Fixed on branch `firefox-focus-e2e`; both specs pass in all three engines on Linux. The next
-  `gh run list --workflow e2e-engines.yml` after it lands is the full check.
+  holds off in both modal tests. Fixed on `main` (09c9072a) and pushed; both specs pass in all three engines on Linux. The next
+  `gh run list --workflow e2e-engines.yml` is the full check.
 - **This checkout's `node_modules` is behind the lockfile**: Playwright 1.64.1 (Firefox 157) against 1.66.1 (Firefox 162). Firefox 157
   hides the F6 failure, and under Playwright it moves focus before a microtask runs, so the Tab tests fail there for another reason.
   Run `npm ci` when no skulkr drain is using it, before trusting a local Firefox run.
-- Leftover worktrees and branches, listed under the dependency upgrade below. He has not said to delete them.
 
 ## Shrinking `useDropIntentTarget.ts` (done 2026-12-30)
 
@@ -57,8 +56,6 @@ outstanding skulkr fixes?" All of it is done once `git merge-base --is-ancestor 
   `strip-seam-reach:99`, `strip-sticky:33`.
 - **Fix runs 407, 470 and 480 landed.** 407 left `react.focus_1` D20, D25, D27, D28 and D31 open. 470 judges a shaded window by the
   desktop's own page rather than its icons' page; no test covers a pager inside the icon layer.
-- **Leftovers, not deleted:** the worktrees `~/src/windease-land-{407,470,480}`, three `batch-2026-12-2*` worktrees of the failed
-  landings, and the branches of runs 467, 485 and 487, which skulkr records as landed.
 - `skulkr fix land` with several areas starts one process each. For areas that share a branch, one lands them all and the others
   exit 1 with "another skulkr scour is working on"; read the winner's log.
 
