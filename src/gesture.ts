@@ -118,7 +118,7 @@ export class Gesture<T> {
     const { name, refuse } = this.options;
     if (this.notificationDepth >= NOTIFICATION_LIMIT || this.notificationError) {
       if (!this.notificationError) {
-        this.notificationError = new InvariantViolationError('event-loop', `${name}: gesture subscriber loop`);
+        this.notificationError = new InvariantViolationError('event-loop', `${name}: gesture subscriber loop`, {});
         trace('dnd', this.notificationError.message);
       }
       return false;
