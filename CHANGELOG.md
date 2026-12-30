@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reject workspace roots attached to a workspace from a different store.
+
 - Reconcile pane order when a custom element attaches its shadow slots after mount.
 
 - Reconcile pane order when a portal moves into a host’s open shadow root.
