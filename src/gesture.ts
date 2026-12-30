@@ -135,17 +135,17 @@ export class Gesture<T> {
   offer(target: T | null): boolean {
     const initial = this.current;
     const generation = this.generation;
-    if (!initial.active || this.settling === generation) return false;
+    if (!initial.active || this.sealed(generation)) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
-    if (this.current !== initial || this.settling === generation) return false;
+    if (this.current !== initial || this.sealed(generation)) return false;
     const was = initial.armed;
     const changed = next === null || was === null ? next !== was : !matches(was, next, same);
-    if (this.current !== initial || this.settling === generation) return false;
+    if (this.current !== initial || this.sealed(generation)) return false;
     const message = this.describe(next);
-    if (this.current !== initial || this.settling === generation) return false;
+    if (this.current !== initial || this.sealed(generation)) return false;
     if (changed) this.trace(next, was);
-    if (this.current !== initial || this.settling === generation) return false;
+    if (this.current !== initial || this.sealed(generation)) return false;
     const messageChanged = message !== initial.message;
     const offered =
       changed || !Object.is(next, was) || messageChanged
@@ -171,9 +171,9 @@ export class Gesture<T> {
     try {
       for (let responses = 0; responses <= RESPONSE_LIMIT; responses++) {
         const state = this.current;
-        if (!state.active || this.settling === this.generation) return;
+        if (!state.active || this.sealed(this.generation)) return;
         if (state !== this.published) this.notify(state);
-        if (this.current === state && this.settling !== this.generation) this.reportArm(state);
+        if (this.current === state && !this.sealed(this.generation)) this.reportArm(state);
         if (this.current === state) return;
       }
       const message = `${this.options.name}: gesture callbacks kept offering past ${RESPONSE_LIMIT} responses`;
@@ -354,15 +354,17 @@ export class Gesture<T> {
     if (this.isCurrent(generation)) this.end(how, reason);
   }
 
+  private sealed(generation: number): boolean {
+    return (
+      this.committed === generation ||
+      this.settling === generation ||
+      (this.committing === generation &&
+        (!this.options.interruptibleCommit || this.admitted === generation))
+    );
+  }
+
   cancel(reason: string): void {
-    if (
-      !this.current.active ||
-      this.committed === this.generation ||
-      this.settling === this.generation ||
-      (this.committing === this.generation &&
-        (!this.options.interruptibleCommit || this.admitted === this.generation))
-    )
-      return;
+    if (!this.current.active || this.sealed(this.generation)) return;
     this.end('cancel', reason);
   }
 

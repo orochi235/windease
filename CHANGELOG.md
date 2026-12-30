@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the release target fixed once a gesture commit can no longer be interrupted.
+
 - Prevent native drag and text selection in the press’s shadow roots throughout a pointer session, including across refused capture transfers.
 
 - Recognize mouse chord releases for drags started without pointer metadata.

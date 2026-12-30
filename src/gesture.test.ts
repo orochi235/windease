@@ -12,6 +12,26 @@ function make<T = string>(over: Partial<GestureOptions<T>> = {}) {
   return { g, commit };
 }
 
+it.each([false, true])('refuses offers once a commit is admitted (interruptible %s)', (interruptibleCommit) => {
+  const onArm = vi.fn();
+  const offers: boolean[] = [];
+  const gesture = new Gesture<string>({
+    name: 'sealed offer',
+    interruptibleCommit,
+    onArm,
+    commit: (_, admit) => {
+      if (interruptibleCommit && !admit()) return false;
+      offers.push(gesture.offer('B'), gesture.offer(null));
+      return true;
+    },
+  });
+  gesture.begin();
+  gesture.offer('A');
+  expect(gesture.release()).toBe(true);
+  expect(offers).toEqual([false, false]);
+  expect(onArm.mock.calls).toEqual([['A'], [null]]);
+});
+
 describe('Gesture — begin', () => {
   it('starts inactive and becomes active on begin', () => {
     const { g } = make();
