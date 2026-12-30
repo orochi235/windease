@@ -46,17 +46,24 @@ export function scrollExtentStyle(
   return out;
 }
 
-/** The direction and writing mode CSS resolves for the box, once read, while `enabled`. */
-function useWritingAxes(ref: RefObject<Element | null>, enabled: boolean): WritingAxes | null {
-  const [axes, setAxes] = useState<WritingAxes | null>(null);
+interface BoxStyle extends WritingAxes {
+  hidden: boolean;
+}
+
+/** The CSS values the frame needs from its box. */
+function useBoxStyle(ref: RefObject<Element | null>, enabled: boolean): BoxStyle | null {
+  const [axes, setAxes] = useState<BoxStyle | null>(null);
   const readAxes = useCallback((el: Element) => {
     const css = el.ownerDocument.defaultView?.getComputedStyle(el);
     const direction = css?.direction || 'ltr';
     const writingMode = css?.writingMode || 'horizontal-tb';
+    const hidden = css?.display === 'none';
     setAxes((previous) =>
-      previous?.direction === direction && previous.writingMode === writingMode
+      previous?.direction === direction &&
+      previous.writingMode === writingMode &&
+      previous.hidden === hidden
         ? previous
-        : { direction, writingMode },
+        : { direction, writingMode, hidden },
     );
   }, []);
   const observeAxes = useCallback(
@@ -79,9 +86,9 @@ export function useFittedStyle(
   ref: RefObject<Element | null>,
   fitted: boolean,
   style: CSSProperties | undefined,
-): ReturnType<typeof splitFrameStyles> | undefined {
-  const axes = useWritingAxes(ref, fitted && hasLogicalEdges(style));
-  return fitted ? splitFrameStyles(style, axes) : undefined;
+): (ReturnType<typeof splitFrameStyles> & { hidden: boolean }) | undefined {
+  const box = useBoxStyle(ref, fitted);
+  return fitted ? { ...splitFrameStyles(style, box), hidden: box?.hidden ?? false } : undefined;
 }
 
 /**
@@ -95,7 +102,7 @@ export function useOverflowExtent(
   style?: CSSProperties,
 ): CSSProperties | undefined {
   const hasLogicalMargins = !fit && hasLogicalEdges(style);
-  const axes = useWritingAxes(ref, hasLogicalMargins);
+  const axes = useBoxStyle(ref, hasLogicalMargins);
   const extent = scrollExtentStyle(
     layout,
     fit,

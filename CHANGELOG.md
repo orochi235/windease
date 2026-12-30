@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hide a fitted container’s frame when a stylesheet hides its box.
+
 - Acknowledge workspace resize dispatches after the enclosing transaction commits.
 
 - Compose container views with mixed-case CSS transform keywords.

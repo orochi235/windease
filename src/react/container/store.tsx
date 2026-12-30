@@ -308,7 +308,7 @@ export function StoreContainer({
       ref={frameRef}
       className={effectiveFit ? 'windease-view-frame' : undefined}
       style={
-        hidden
+        hidden || fitted?.hidden
           ? { display: 'none' }
           : effectiveFit
             ? {
