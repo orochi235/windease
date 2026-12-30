@@ -319,12 +319,7 @@ export function blurAll(c: StoreCore): void {
 }
 
 /** Reconcile a raw focus transition or a newly registered, already-focused machine. */
-export function adoptFocus(
-  c: StoreCore,
-  id: NodeId,
-  focus: NonNullable<Node['focus']>,
-  isCurrent: () => boolean,
-): void {
+export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>): void {
   if (c.focusedId === id) return;
   if (refusesFocus(c, id)) {
     focus.send('blur');
@@ -338,7 +333,12 @@ export function adoptFocus(
 }
 
 /** Keep the store's focus index synchronized with both its facade and raw machine sends. */
-export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>) {
+export function observeFocus(
+  c: StoreCore,
+  id: NodeId,
+  focus: NonNullable<Node['focus']>,
+  isCurrent: () => boolean,
+) {
   return observeTransitions(focus, (to, from, _event, announce) => {
     if (!isCurrent()) return;
     const live = c.nodes.get(id);
