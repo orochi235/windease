@@ -18,6 +18,7 @@ import {
   carryEvent,
   carryPoint,
   carryRect,
+  carryViewport,
   type FrameSpec,
   inward,
   outward,
@@ -445,6 +446,14 @@ export function forwardInner<TState, TInner>(
       const hidden =
         context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
       const pointer = hover(context.pointer, ctx);
+      const area = context.layoutViewport;
+      const into = area && frame(ctx);
+      const layoutViewport =
+        area &&
+        (into
+          ? carryViewport(area, into)
+          : (view.viewport?.(area, ctx) ??
+            (view.point ? mapLayoutViewport(area, (p) => point(p, ctx)) : area)));
       return rewrap(
         state,
         depart.call(inner, id, unwrap(state), {
@@ -452,6 +461,7 @@ export function forwardInner<TState, TInner>(
           options: options(context.options),
           container: container(context.container, context.options),
           ...(pointer ? { pointer } : {}),
+          ...(layoutViewport ? { layoutViewport } : {}),
           ...(hidden?.length ? { hidden } : {}),
         }),
       );

@@ -269,8 +269,10 @@ function askHost(
         const beforeDeparture = layoutRow(view, parent.id, ctx, {
           children: order.flatMap((child) => read(child) ?? []),
         });
+        const layoutViewport = host?.layoutViewport?.();
         return {
           items: beforeDeparture.items,
+          ...(layoutViewport ? { layoutViewport } : {}),
           container: viewport,
           options: strategyOptions(container.config),
           ...(pointer ? { pointer } : {}),

@@ -855,61 +855,70 @@ it.each([false, true])('floats from a scoped landing hook with nested wrappers %
   expect(store.truth.getParent(pane)?.id).toBe(desktop);
 });
 
-it.each(['move', 'unregister'])(
-  'keeps an anchored float at its reflowed position on tile %s',
-  (action) => {
-    const store = new Store();
-    const target = asNodeId('target');
-    const tile = asNodeId('tile');
-    const floater = asNodeId('floater');
-    const inner: LayoutStrategy<void, string> = {
-      name: 'reflow',
-      layout: ({ items, container }) => ({
-        placements: new Map(
-          items.map(({ id }) => [id, { x: container.w / 2, y: 0, w: 100, h: 100, z: 0 }]),
-        ),
-        affordances: [],
-      }),
-    };
-    const strategy = floatingStrategy(inner);
-    store.registerNode(
-      createNode({ id: target, kind: 'zone', container: { strategyId: 'other', config: {} } }),
-    );
-    store.registerNode(
-      createNode({
-        id: Z,
-        kind: 'zone',
-        container: { strategyId: 'wrapped', config: { snapToPanes: true, inset: 0 } },
-      }),
-    );
-    store.registerNode(createNode({ id: tile, parentId: Z }));
-    store.registerNode(
-      createNode({
-        id: floater,
-        parentId: Z,
-        placement: { floating: true },
-        hints: { preferredSize: { w: 50, h: 50 } },
-      }),
-    );
-    store.showNode(tile);
-    store.showNode(floater);
-    store.setContainerState(Z, {
-      at: {
-        floater: { x: 300, y: 0, anchor: 'top-left', anchorTo: tile, anchoredAt: { x: 300, y: 0 } },
-      },
-      inner: undefined,
-    });
-    const host = new ContainerHost(store, Z, new Map([['wrapped', strategy as never]]));
-    host.setViewport({ w: 600, h: 200 });
-    expect(host.layout().placements.get(floater)?.x).toBe(300);
-    host.setViewport({ w: 900, h: 200 });
-    expect(host.layout().placements.get(floater)?.x).toBe(450);
-    if (action === 'move') store.moveNode(tile, target);
-    else store.unregisterNode(tile);
-    expect(host.layout().placements.get(floater)?.x).toBe(450);
-    host.destroy();
-  },
-);
+it.each([
+  ['move', false],
+  ['unregister', true],
+] as const)('keeps an anchored float at its reflowed position on tile %s', (action, trailing) => {
+  const store = new Store();
+  const target = asNodeId('target');
+  const tile = asNodeId('tile');
+  const floater = asNodeId('floater');
+  const inner: LayoutStrategy<void, string> = {
+    name: 'reflow',
+    layout: ({ items, container }) => ({
+      placements: new Map(
+        items.map(({ id }) => [
+          id,
+          { x: container.w / 2, y: trailing ? 800 : 0, w: 100, h: 100, z: 0 },
+        ]),
+      ),
+      sticky: new Map([[tile, { y: 0, trailingY: trailing }]]),
+      overflow: { w: 0, h: 800 },
+      affordances: [],
+    }),
+  };
+  const strategy = floatingStrategy(inner);
+  store.registerNode(
+    createNode({ id: target, kind: 'zone', container: { strategyId: 'other', config: {} } }),
+  );
+  store.registerNode(
+    createNode({
+      id: Z,
+      kind: 'zone',
+      container: { strategyId: 'wrapped', config: { snapToPanes: true, inset: 0 } },
+    }),
+  );
+  store.registerNode(createNode({ id: tile, parentId: Z }));
+  store.registerNode(
+    createNode({
+      id: floater,
+      parentId: Z,
+      placement: { floating: true },
+      hints: { preferredSize: { w: 50, h: 50 } },
+    }),
+  );
+  store.showNode(tile);
+  store.showNode(floater);
+  store.setContainerState(Z, {
+    at: {
+      floater: { x: 300, y: 0, anchor: 'top-left', anchorTo: tile, anchoredAt: { x: 300, y: 0 } },
+    },
+    inner: undefined,
+  });
+  const host = new ContainerHost(store, Z, new Map([['wrapped', strategy as never]]));
+  host.setViewport({ w: 600, h: 200 });
+  expect(host.layout().placements.get(floater)?.x).toBe(300);
+  host.setViewport({ w: 900, h: 200 });
+  expect(host.layout().placements.get(floater)?.x).toBe(450);
+  host.setScroll({ x: 0, y: 200 });
+  if (action === 'move') store.moveNode(tile, target);
+  else store.unregisterNode(tile);
+  expect(host.layout().placements.get(floater)).toMatchObject({
+    x: 450,
+    y: trailing ? 300 : 200,
+  });
+  host.destroy();
+});
 
 it('forwards the tiled strip minimum through floating', () => {
   const strategy = floatingStrategy(stripStrategy);

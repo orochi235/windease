@@ -679,6 +679,8 @@ export interface LayoutLimits {
 
 /** The row as laid out before a child leaves its slot. */
 export interface DepartureLayout {
+  /** The visible part of the layout before the child leaves, when measured. */
+  layoutViewport?: VisibleRect;
   items: LayoutItem[];
   container: Size;
   options: Record<string, unknown>;

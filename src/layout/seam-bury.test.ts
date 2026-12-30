@@ -5,10 +5,10 @@ import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import {
   captureSeam,
-  restoreSeam,
   commitBury,
   commitReveal,
   DEFAULT_BURY_THRESHOLD,
+  restoreSeam,
   trackBury,
   trackReveal,
 } from './seam-bury.js';

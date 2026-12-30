@@ -7,7 +7,7 @@ import { gridUsesViewportForColumns } from '../layout/grid/dims.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
-import type { LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
+import type { LayoutStrategy, Size, StrategyRegistry, VisibleRect } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { sameConfig, strategyOptions } from '../same-config.js';
@@ -23,6 +23,7 @@ export interface AttachedHost {
   identity: object;
   registry: StrategyRegistry;
   viewport: () => Size | null;
+  layoutViewport?: () => VisibleRect;
   natural: () => ReadonlyMap<string, Size>;
   drag: () => CollapseDrag | undefined;
   pointer: () => { x: number; y: number } | undefined;

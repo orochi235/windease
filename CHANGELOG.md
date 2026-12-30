@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep anchored and resize-locked floating panes at their displayed geometry when a tile leaves.
+
 - Keep warped resize trials on the same page and hidden slots as the actual drag.
 
 - Preserve size and share changes made by earlier placement owners during a seam hide.

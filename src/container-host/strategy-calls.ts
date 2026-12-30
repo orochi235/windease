@@ -629,6 +629,7 @@ export function departureLayout(s: HostState): DepartureLayout | undefined {
   const { items, hidden } = layoutRow(s.store.truth, s.parentId, context, projection);
   return {
     container: viewport,
+    layoutViewport: visibleRect(s.scroll, s.view, viewport, s.clip),
     options: hostOptions(s, strategy, container.config),
     items,
     ...(context.pointer ? { pointer: context.pointer } : {}),

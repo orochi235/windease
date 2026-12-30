@@ -12,6 +12,7 @@ import type {
   Rect,
   Size,
   StickyInset,
+  VisibleRect,
 } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
 import type { LayoutPoint } from '../space.js';
@@ -276,6 +277,24 @@ function relativeSticky(rect: Rect, owner: Rect, inset: StickyInset): StickyInse
   };
 }
 
+/** The tile-dependent part of the float's displayed geometry. */
+function displayedTileRect(
+  item: LayoutItem,
+  place: FloatingPlacement,
+  container: Size,
+  inset: number,
+  layout: LayoutResult<string> | undefined,
+  viewport: VisibleRect | undefined,
+  fill: boolean,
+): Rect | undefined {
+  const id = fill ? place.fill : place.anchorTo;
+  const owner = id === undefined ? undefined : layout?.placements.get(id);
+  const sticky = id === undefined || !viewport ? undefined : layout?.sticky?.get(id);
+  if (!owner || (!fill && !sticky)) return;
+  const rect = rectOf(item, place, container, inset, layout?.placements, fill, layout?.overflow);
+  return sticky && viewport ? stuckRect(rect, relativeSticky(rect, owner, sticky), viewport) : rect;
+}
+
 function paneAt(
   point: LayoutPoint,
   panes: ReadonlyMap<string, Rect>,
@@ -512,39 +531,57 @@ export function floatingStrategy<TInner>(
       if (place.fill !== id && place.anchorTo !== id) continue;
       if (at === next.at) at = { ...at };
       const released = { ...place };
-      if (place.fill === id) {
+      const filled = place.fill === id;
+      const anchored = place.anchorTo === id;
+      const item = context?.items.find((item) => item.id === child);
+      let shown: Rect | undefined;
+      const inset = (context?.options as FloatingConfig | undefined)?.inset ?? DEFAULT_INSET;
+      if (context && inner && item && (anchored || item.lock?.resize)) {
+        if (!layout) {
+          const tiled = tiledItems(context.items);
+          const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
+          layout = inner.layout({
+            container: context.container,
+            ...(context.pointer ? { pointer: context.pointer } : {}),
+            items: tiled,
+            options: innerOptions(context.options),
+            state: state.inner as TInner,
+            ...(hidden?.length ? { hidden } : {}),
+          });
+        }
+        shown = displayedTileRect(
+          item,
+          place,
+          context.container,
+          inset,
+          layout,
+          context.layoutViewport,
+          filled,
+        );
+      }
+      if (filled) {
         delete released.fill;
         delete released.fillNudge;
-      }
-      if (place.anchorTo === id) {
-        const item = context?.items.find((item) => item.id === child);
-        let origin = place.anchoredAt ?? place;
-        if (context && inner && item) {
-          if (!layout) {
-            const tiled = tiledItems(context.items);
-            const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
-            layout = inner.layout({
-              container: context.container,
-              ...(context.pointer ? { pointer: context.pointer } : {}),
-              items: tiled,
-              options: innerOptions(context.options),
-              state: state.inner as TInner,
-              ...(hidden?.length ? { hidden } : {}),
-            });
-          }
-          if (layout.placements.has(id)) {
-            const size = (item.lock?.resize && place.detachedSize) || sizeOf(item);
-            const inset = (context.options as FloatingConfig).inset ?? DEFAULT_INSET;
-            origin = resolveOrigin(
-              place,
-              size,
-              context.container,
-              inset,
-              layout.placements,
-              layout.overflow,
-            );
-          }
+        if (shown && item?.lock?.resize) {
+          released.x = shown.x;
+          released.y = shown.y;
+          released.anchor = null;
+          released.detachedSize = { w: shown.w, h: shown.h };
         }
+      }
+      if (anchored) {
+        const origin =
+          shown ??
+          (item && context && layout?.placements.has(id)
+            ? resolveOrigin(
+                place,
+                (item.lock?.resize && place.detachedSize) || sizeOf(item),
+                context.container,
+                inset,
+                layout.placements,
+                layout.overflow,
+              )
+            : (place.anchoredAt ?? place));
         released.x = origin.x;
         released.y = origin.y;
         released.anchor = null;
@@ -881,18 +918,16 @@ export function floatingStrategy<TInner>(
       // only while the layout still draws the pane there. Seeded anchors and
       // anchors repositioned by layout start at their displayed coordinates.
       const { container } = context;
-      const displayed = (position: FloatingPlacement): LayoutPoint => {
-        const id = position.anchorTo;
-        const original = innerLayout?.placements;
-        const owner = id === undefined ? undefined : original?.get(id);
-        const sticky = id === undefined ? undefined : innerLayout?.sticky?.get(id);
-        const viewport = event.layoutViewport;
-        if (!owner || !sticky || !viewport) {
-          return resolveOrigin(position, size, container, inset, original, overflow);
-        }
-        const rect = rectOf(item, position, container, inset, original, false, overflow);
-        return stuckRect(rect, relativeSticky(rect, owner, sticky), viewport);
-      };
+      const displayed = (position: FloatingPlacement): LayoutPoint =>
+        displayedTileRect(
+          item,
+          position,
+          container,
+          inset,
+          innerLayout,
+          event.layoutViewport,
+          false,
+        ) ?? resolveOrigin(position, size, container, inset, innerLayout?.placements, overflow);
       const { point, rawPoint, grabRatio } = event.payload;
       const pointer = rawPoint ?? point;
       let requested: LayoutPoint;
