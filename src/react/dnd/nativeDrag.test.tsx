@@ -6,6 +6,7 @@ import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragHandle } from './DragHandle.js';
 import { DragProvider, useDragController } from './DragProvider.js';
+import { isEditable } from './nativeDrag.js';
 import { bindGripDisplay } from './useReorderSources.js';
 
 afterEach(cleanup);
@@ -781,4 +782,26 @@ it('stops refreshing a grip for custom elements it no longer renders', async () 
     computed.mockRestore();
     grip.remove();
   }
+});
+
+describe('pressed element editability', () => {
+  it('ignores an editable shadow wrapper around a slotted label', () => {
+    const host = document.createElement('div');
+    const label = document.createElement('span');
+    host.append(label);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<div contenteditable="true"><slot></slot></div>';
+    const wrapper = root.firstElementChild as HTMLElement;
+    expect(isEditable([label, wrapper.firstElementChild as Element, wrapper], host)).toBe(false);
+  });
+
+  it('inherits document design mode unless an ancestor disables editing', () => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.designMode = 'on';
+    const grip = doc.body.appendChild(doc.createElement('div'));
+    const label = grip.appendChild(doc.createElement('span'));
+    expect(isEditable([label], grip)).toBe(true);
+    grip.setAttribute('contenteditable', 'false');
+    expect(isEditable([label], grip)).toBe(false);
+  });
 });
