@@ -1,5 +1,5 @@
-import { changeStands, InvariantViolationError, runSynchronous } from './errors.js';
-import { RESPONSE_LIMIT } from './response-limit.js';
+import { changeStands, InvariantViolationError, noteCommittedWrite, runSynchronous } from './errors.js';
+import { NOTIFICATION_LIMIT, RESPONSE_LIMIT } from './response-limit.js';
 import type { SynchronousCallback } from './store/core.js';
 import { isTraceEnabled, trace } from './trace.js';
 
@@ -92,6 +92,8 @@ export class Gesture<T> {
   /** The release whose commit waits on an enclosing transaction. */
   private settling: number | null = null;
   private ending = false;
+  private notificationDepth = 0;
+  private notificationError: InvariantViolationError | undefined;
   private publishing = false;
   private published: GestureState<T> = IDLE;
   private abandonedArm: GestureState<T> | null = null;
@@ -114,6 +116,13 @@ export class Gesture<T> {
 
   begin(): boolean {
     const { name, refuse } = this.options;
+    if (this.notificationDepth >= NOTIFICATION_LIMIT || this.notificationError) {
+      if (!this.notificationError) {
+        this.notificationError = new InvariantViolationError('event-loop', `${name}: gesture subscriber loop`);
+        trace('dnd', this.notificationError.message);
+      }
+      return false;
+    }
     if (this.current.active || this.ending) {
       trace('dnd', `${name}: begin refused (active or ending)`);
       return false;
@@ -379,7 +388,14 @@ export class Gesture<T> {
     if (wasArmed) this.announceArm(null);
     this.tell('onEnd', () => this.options.onEnd?.(how));
     this.ending = false;
-    if (this.generation === generation) this.notify(IDLE);
+    if (this.generation === generation) {
+      try {
+        this.notify(IDLE);
+      } catch (error) {
+        if (how === 'commit') noteCommittedWrite(error);
+        throw error;
+      }
+    }
   }
 
   private trace(next: T | null, was: T | null): void {
@@ -410,10 +426,20 @@ export class Gesture<T> {
   private notify(next: GestureState<T>): void {
     this.published = next;
     const generation = this.generation;
-    for (const fn of [...this.listeners]) {
-      if (this.current !== next || this.generation !== generation) break;
-      if (!this.listeners.has(fn)) continue;
-      this.tell('gesture subscriber', () => fn(next));
+    this.notificationDepth++;
+    try {
+      for (const fn of [...this.listeners]) {
+        if (this.current !== next || this.generation !== generation) break;
+        if (!this.listeners.has(fn)) continue;
+        this.tell('gesture subscriber', () => fn(next));
+      }
+    } finally {
+      this.notificationDepth--;
+    }
+    if (this.notificationDepth === 0 && this.notificationError) {
+      const error = this.notificationError;
+      this.notificationError = undefined;
+      throw error;
     }
   }
 }

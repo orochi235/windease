@@ -32,6 +32,30 @@ it.each([false, true])('refuses offers once a commit is admitted (interruptible 
   expect(onArm.mock.calls).toEqual([['A'], [null]]);
 });
 
+it.each(['begin', 'cancel', 'release'] as const)('bounds subscriber restart loops from %s', (start) => {
+  const onEnd = vi.fn();
+  const { g } = make({ onEnd });
+  if (start !== 'begin') {
+    g.begin();
+    g.offer('A');
+  }
+  const count = vi.fn();
+  const stop = g.subscribe((state) => {
+    count();
+    if (state.active) g.cancel('source gone');
+    else g.begin();
+  });
+  const run = start === 'begin' ? () => g.begin()
+    : start === 'cancel' ? () => g.cancel('start loop') : () => g.release();
+  expect(run).toThrow(expect.objectContaining({ code: 'event-loop' }));
+  expect(count.mock.calls.length).toBeLessThanOrEqual(32);
+  expect(g.state().active).toBe(false);
+  if (start === 'release')
+    expect(onEnd.mock.calls.filter(([how]) => how === 'commit')).toEqual([['commit']]);
+  stop();
+  expect(g.begin()).toBe(true);
+});
+
 describe('Gesture — begin', () => {
   it('starts inactive and becomes active on begin', () => {
     const { g } = make();

@@ -6,7 +6,7 @@ import {
 } from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
-import { RESPONSE_LIMIT } from '../response-limit.js';
+import { NOTIFICATION_LIMIT, RESPONSE_LIMIT } from '../response-limit.js';
 import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
@@ -83,7 +83,6 @@ export interface DeliverySession {
 
 const NAMED_IN_LOOP_ERROR = 6;
 // Subscriber flushes are synchronous and each nested notification uses stack space.
-const NOTIFICATION_LIMIT = 32;
 const notifications = new WeakMap<
   StoreCore,
   {

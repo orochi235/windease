@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report an event-loop error when gesture subscribers repeatedly restart and cancel a gesture.
+
 - Record undo when an Error field becomes enumerable or stops being enumerable.
 
 - Record undo when a retained object changes its role as a history snapshot lookup key.
