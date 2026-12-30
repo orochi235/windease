@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep fallback drag ghosts above preexisting popovers under the cursor and order newly opened layers correctly.
+
 - Refresh reorder grips when moves are locked or unlocked, including before throttled store publication.
 
 - Start drags from visible text nested inside boxless grip wrappers.

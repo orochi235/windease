@@ -548,8 +548,12 @@ describe('DragProvider overlay', () => {
         });
       undo.push(() => act(() => controller.cancel()));
       const register = (target: Element) => controller.registerDropTarget(parent, target);
-      const mount = () => view.getByTestId('windease-drag-overlay').parentElement?.parentElement;
-      return { begin, register, mount };
+      const mount = (root?: ShadowRoot | HTMLElement) =>
+        (root
+          ? root.querySelector('[data-testid="windease-drag-overlay"]')
+          : view.getByTestId('windease-drag-overlay')
+        )?.parentElement?.parentElement;
+      return { begin, register, mount, move: (x: number) => controller.updateHoverByPoint(x, 0) };
     }
 
     function popovers() {
@@ -623,6 +627,69 @@ describe('DragProvider overlay', () => {
       Object.defineProperty(toggle, 'newState', { value: 'open' });
       element.dispatchEvent(toggle);
     }
+
+    it('follows the cursor into popovers opened before the fallback drag', async () => {
+      const layers = [0, 1].map(() => {
+        const layer = attach(document.body, document.createElement('div'));
+        layer.setAttribute('popover', 'manual');
+        const matches = layer.matches.bind(layer);
+        vi.spyOn(layer, 'matches').mockImplementation(
+          (selector) => selector === ':popover-open' || matches(selector),
+        );
+        return layer;
+      });
+      let hit: Element = document.body;
+      define(document, 'elementFromPoint', { value: () => hit });
+      const { begin, mount, move } = dragging();
+      begin();
+      expect(mount()).toBe(document.body);
+      for (const [index, layer] of layers.entries()) {
+        hit = layer;
+        act(() => move(20 * (index + 1)));
+        await waitFor(() => expect(mount()).toBe(layer));
+      }
+    });
+
+    it.each([false, true])(
+      'keeps layer entry order with delayed toggles, closed root: %s',
+      async (closed) => {
+        const parent = closed
+          ? attach(document.body, document.createElement('div')).attachShadow({ mode: 'closed' })
+          : document.body;
+        const { begin, mount, register } = dragging();
+        if (closed) undo.push(register(attach(parent, document.createElement('div'))));
+        begin();
+        const popover = attach(parent, document.createElement('div'));
+        popover.setAttribute('popover', 'manual');
+        const matches = popover.matches.bind(popover);
+        let open = false;
+        vi.spyOn(popover, 'matches').mockImplementation((selector) =>
+          selector === ':popover-open' ? open : matches(selector),
+        );
+        const dialog = modalDialog(parent);
+        const beforeToggle = () => {
+          const event = new Event('beforetoggle');
+          Object.defineProperty(event, 'newState', { value: 'open' });
+          popover.dispatchEvent(event);
+          open = true;
+        };
+        await act(async () => {
+          beforeToggle();
+          dialog.open = true;
+        });
+        openedPopover(popover);
+        expect(mount(parent)).toBe(dialog);
+        // A second opening is newer, even if both changes are delivered together.
+        await act(async () => {
+          open = false;
+          dialog.open = false;
+          dialog.open = true;
+          beforeToggle();
+        });
+        openedPopover(popover);
+        expect(mount(parent)).toBe(popover);
+      },
+    );
 
     it('moves a fallback ghost into a newly opened popover', () => {
       const { begin, mount } = dragging();
@@ -762,7 +829,7 @@ describe('DragProvider overlay', () => {
       'resolves a provisional fallback mount when the cursor returns after %s',
       async (change) => {
         define(HTMLElement.prototype, 'showPopover', { value: undefined });
-        const { begin, register, mount } = dragging();
+        const { begin, register, mount, move } = dragging();
         const a = modalDialog(document.body);
         const shadow = attach(document.body, document.createElement('div')).attachShadow({
           mode: 'open',
@@ -788,6 +855,7 @@ describe('DragProvider overlay', () => {
           await waitFor(() => expect(mount()).toBe(a));
         }
         hit = shadow.host;
+        act(() => move(20));
         await waitFor(() =>
           expect(shadow.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull(),
         );
