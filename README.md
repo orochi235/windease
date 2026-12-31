@@ -1698,8 +1698,8 @@ if (floating) {
 A strategy of your own floats children by carrying a `float` hook: the placement
 keys it writes, a pure `place` that returns them and any next state for a
 child set down at a point, and an optional pure `release` that returns the
-state once a child docks out. If it keeps positions in its state, add
-`renameChild` too, so a split or a stack hands the position to the new group.
+state once a child docks out. If it keeps positions in its state or stores placement keyed by child ID, add
+`renameChild` so a split or stack can hand the position to the new group without a measured viewport.
 
 See the **Tear out** story.
 
@@ -3268,14 +3268,14 @@ keyed by a subset of the container's children.
 Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used
 to carry over the ids it knew a strategy kept, and missed some: a floating pane anchored to, or
 filling, the pane you split fell back to the container's corner. Now it asks the strategy, through
-`renameChild({ from, to, items, hidden, state, options })`, which returns the next state, a config patch, or
-neither. Returning `state: undefined` resets the state; leave the key out to keep it.
+`renameChild({ from, to, items, hidden, state, options })`, which can return the next state, a config patch, and a `placement` patch for the incoming child. Returning `state: undefined` resets the state; leave the key out to keep it.
 
-The built-in strategies implement it, and the wrappers pass it on. Two kinds of custom strategy need
-a change:
+The built-in strategies implement it, and the wrappers pass it on. Custom strategies should follow these rules:
 
-- One that keeps child ids in its state or config should add `renameChild`. Without it those ids go
-  stale, as they did before.
+- One that keeps child IDs in state, config, or placement should add `renameChild`. The outgoing
+  placement is on the `from` item. A placement patch carries the position even without a viewport
+  and takes precedence over repositioning with `float.place`. With only `float.place` and no
+  measured viewport, the store carries the original placement as-is.
 - One whose `float` hook had `replace` moves it, since `FloatHook.replace` is gone:
 
 ```diff

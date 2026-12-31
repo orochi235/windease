@@ -6,6 +6,7 @@ import {
   resolveCollapse,
   zoomIsOpenIn,
 } from './collapse.js';
+import { applySlotPlacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
@@ -165,6 +166,25 @@ function askHost(
     const drag = navigation && (navigation.drag === undefined ? layout.drag : navigation.drag);
     const omitted =
       departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
+    const renamed =
+      replacement && strategy.renameChild
+        ? projectedRename(
+            view,
+            read,
+            parent,
+            departing === undefined ? undefined : new Set([departing]),
+            replacement,
+            strategy,
+          )
+        : undefined;
+    if (replacement && renamed?.placement) {
+      const child = projectedNodes.get(replacement.survivor.id);
+      if (child?.membership && !projection.placements?.has(child.id)) {
+        const placement = { ...child.membership.placement };
+        applySlotPlacement(strategy.float?.keys ?? [], placement, renamed.placement);
+        projectedNodes.set(child.id, { ...child, membership: { ...child.membership, placement } });
+      }
+    }
     const sourceNatural = replacement && focusLayoutInputs(store, replacement.group).natural;
     // The projection takes out what departs and settles the rest, so it needs the row whole.
     const before =
@@ -205,9 +225,7 @@ function askHost(
     const arranged = (config: unknown) => arrangementOf(view, parent, config, strategy, host);
     let arrangement = arranged(options);
     let stored = container.state;
-    if (replacement && strategy.renameChild) {
-      const departed = departing === undefined ? undefined : new Set([departing]);
-      const renamed = projectedRename(view, read, parent, departed, replacement, strategy);
+    if (renamed) {
       if ('state' in renamed) stored = renamed.state;
       if (renamed.options) {
         options = mergeConfigRecord(options, renamed.options);

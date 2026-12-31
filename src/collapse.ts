@@ -248,7 +248,8 @@ function projectCollapseNodes(
 /**
  * What `parent`'s strategy renames once the survivor has the group's slot, asked as the unsplit
  * asks it. `parent` is as the unsplit finds it, its config settled after the departure.
- * `supplied` is the strategy a caller laid it out with, for a parent nothing else names one for.
+ * The placement patch goes to the projected survivor. `supplied` names a strategy where the
+ * parent has none registered.
  */
 export function projectedRename(
   view: StoreView,
@@ -277,7 +278,8 @@ export function projectedRename(
     consulting.delete(store);
   }
   try {
-    return { ...placed, ...captureRow(before, parent, group.id, survivor.id, lookup)?.rename() };
+    const renamed = captureRow(before, parent, group.id, survivor.id, lookup)?.rename();
+    return renamed?.placement ? renamed : { ...placed, ...renamed };
   } finally {
     if (apart) {
       beforeReplacement.delete(store);

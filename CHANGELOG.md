@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Strategies can return a placement patch from `renameChild` so ID-bound float placements survive stacking, splitting, and unsplitting before the first layout.
+
 - A successful hosted departure handles float state cleanup once, with float release still available for in-place docks and unhandled departures.
 
 - Float transfers position panes using the placement that survives departure, including the pane’s original fixed size.

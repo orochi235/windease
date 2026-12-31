@@ -2,7 +2,7 @@ import { claimStrategySize, rebaseFloatSizeRecord } from './layout/float-size-re
 import type { Node, NodeId } from './node.js';
 import { captureRow } from './store/replace-slot.js';
 import { ProjectedView, type StoreView } from './store/view.js';
-import { floatContext, floatSlotIn } from './tear.js';
+import { floatSlotIn } from './tear.js';
 
 export interface DepartureReplacement {
   group: Node;
@@ -123,18 +123,13 @@ function projectPromotion(
     view,
     beforePromotion((id) => view.getNode(id), removed, { group, survivor }),
   );
-  const floats = floatContext(before, group.id, false) !== undefined;
-  const row = floats ? captureRow(before, grandparent, group.id, survivor.id) : undefined;
-  const slot = floatSlotIn(row, group, survivor.id);
+  const row = captureRow(before, grandparent, group.id, survivor.id);
+  const renamed = row?.rename();
+  const slot = floatSlotIn(row, group, survivor.id, renamed);
   rebaseFloatSizeRecord(placement, survivor, slot?.size);
   const placed = slot?.placed?.implicitAt ? undefined : slot?.placed;
-  if (row?.float && placed) {
-    const patch = claimStrategySize(row.float.hook.keys, placement, placed.placement);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === undefined) delete placement[key];
-      else placement[key] = value;
-    }
-  }
+  const patch = renamed?.placement ?? placed?.placement;
+  if (patch) applySlotPlacement(row?.float?.hook.keys ?? [], placement, patch);
   const size = slot?.record?.record.wrote && slot.size;
   return {
     group,
@@ -149,4 +144,22 @@ function projectPromotion(
     },
     ...(placed?.state !== undefined ? { parentState: placed.state } : {}),
   };
+}
+
+/** Apply a slot patch to a private projection of the incoming child's placement. */
+export function applySlotPlacement(
+  keys: readonly string[],
+  placement: Record<string, unknown>,
+  patch: Record<string, unknown>,
+): void {
+  for (const [key, value] of Object.entries(claimStrategySize(keys, placement, patch))) {
+    if (value === undefined) delete placement[key];
+    else
+      Object.defineProperty(placement, key, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+  }
 }

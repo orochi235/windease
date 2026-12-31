@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dropStack } from './dnd/structuralDrop.js';
 import { projectDeparture } from './drop-departure.js';
 import {
@@ -23,8 +23,8 @@ import {
   tilt,
   warp,
 } from './index.js';
-
 import { pageStrategy } from './layout/page.js';
+import { childrenShowing } from './showing.js';
 import { stackKeepsDestination, wrapKeepsTarget } from './store/wrap.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
@@ -575,8 +575,8 @@ describe('a pane others snap to', () => {
 });
 
 describe('a slot replaced in place', () => {
-  it('takes the placement a hook without state writes for the wrapper’s own id', () => {
-    const strategy: AnyStrategy = {
+  function tokenStrategy(): AnyStrategy {
+    return {
       name: 'tokens',
       layout: ({ items }) => ({
         placements: new Map(
@@ -593,6 +593,10 @@ describe('a slot replaced in place', () => {
         place: ({ id: child, at }) => ({ placement: { token: `${child}:${at.x}:${at.y}` } }),
       },
     };
+  }
+
+  it('takes the placement a hook without state writes for the wrapper’s own id', () => {
+    const strategy = tokenStrategy();
     const s = makeStore('custom', {}, new Store({ strategies: new Map([['custom', strategy]]) }));
     floatNode(s, strategy, A, ROOT, { at: { x: 20, y: 30 }, container: VIEWPORT });
 
@@ -600,6 +604,69 @@ describe('a slot replaced in place', () => {
 
     expect(s.getPlacement(WRAPPER)).toEqual({ token: 'wrapper:20:30' });
     expect(draw(s, strategy).get(WRAPPER)).toMatchObject({ x: 20, y: 30 });
+  });
+
+  describe.each<[string, (inner: AnyStrategy) => AnyStrategy]>([
+    ['bare', (inner) => inner],
+    ['page', (inner) => pageStrategy(inner) as AnyStrategy],
+    ['warp', (inner) => warp(inner, [tilt({ tilt: 0.4 })]) as AnyStrategy],
+  ])('%s token placement', (_name, wrap) => {
+    it.each(
+      (['stack', 'splitInto', 'split'] as const).flatMap((operation) =>
+        [false, true].map((measured) => ({ operation, measured })),
+      ),
+    )('renames through $operation and unsplit (measured: $measured)', ({ operation, measured }) => {
+      const inner = tokenStrategy();
+      const place = vi.spyOn(inner.float!, 'place');
+      const strategy = wrap({
+        ...inner,
+        renameChild: ({ from, to, items }) => {
+          const token = items.find(({ id }) => id === from)?.placement?.token;
+          return typeof token === 'string'
+            ? { placement: { token: to + token.slice(from.length) } }
+            : {};
+        },
+      });
+      const s = makeStore('custom', {}, new Store({ strategies: new Map([['custom', strategy]]) }));
+      floatNode(s, strategy, A, ROOT, {
+        at: { x: 20, y: 30 },
+        ...(measured ? { container: VIEWPORT } : {}),
+      });
+      s.patchPlacement(A, { wrapperData: 'kept' });
+      const suffix = String(s.getPlacement(A)?.token).slice(A.length);
+      const sibling = operation === 'split' ? id('new') : B;
+
+      const host = measured
+        ? new ContainerHost(s, ROOT, new Map([['custom', strategy]]))
+        : undefined;
+      host?.setViewport(VIEWPORT);
+
+      if (operation === 'stack') s.stackNodes(B, A, { id: WRAPPER });
+      if (operation === 'splitInto') s.splitInto(B, A, { id: WRAPPER, axis: 'x', edge: 'end' });
+      if (operation === 'split')
+        s.split(A, { direction: 'x', groupId: WRAPPER, newIds: [sibling] });
+
+      expect(s.getPlacement(WRAPPER)).toMatchObject({
+        token: WRAPPER + suffix,
+        wrapperData: 'kept',
+      });
+      s.setAutoUnsplit(WRAPPER, true);
+      const { replacement } = projectDeparture(s.truth, sibling);
+      expect(replacement?.survivor.membership?.placement.token).toBe(A + suffix);
+      if (host) {
+        expect(
+          childrenShowing(s.truth, s.truth.getNode(ROOT)!, {
+            departing: sibling,
+            replacement: replacement!,
+          }).get(A),
+        ).toBe('open');
+      }
+      s.unregisterNode(sibling);
+      expect(s.getPlacement(A)?.token).toBe(A + suffix);
+      expect(draw(s, strategy).has(A)).toBe(true);
+      expect(place).toHaveBeenCalledTimes(1);
+      host?.destroy();
+    });
   });
 
   it.each<[string, AnyStrategy]>([

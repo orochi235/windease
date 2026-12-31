@@ -75,3 +75,10 @@ Store-backed owners run before host-backed owners at release. The drop checks
 and can roll back the store-backed writes before passing the prepared orders
 to the host. Once host callbacks start, their own writes are actions of the
 host, whose state is outside the drop transaction's rollback.
+
+### 2026-12-30 — Placement when a child takes over a slot
+
+A strategy can return a placement patch from its pure `renameChild` hook.
+The patch carries the slot through a split, stack, or unsplit without a
+viewport and takes precedence over repositioning with `float.place`.
+Unsplit projections apply the same patch to the survivor.

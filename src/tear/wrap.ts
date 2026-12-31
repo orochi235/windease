@@ -95,6 +95,7 @@ function placeFloatSlot(
   incumbent: LayoutItem,
   seeded: unknown,
   explicit: boolean,
+  rename: ReturnType<CapturedRow['rename']>,
 ) {
   const { strategy, float, items } = row;
   if (!float?.viewport) return undefined;
@@ -102,9 +103,9 @@ function placeFloatSlot(
   const options = row.options();
   const release = (state: unknown) =>
     hook.release ? hook.release({ id: incumbent.id, state }) : state;
-  const released = release(seeded);
+  const released = rename.placement ? seeded : release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
-  const renamed = 'state' in row.rename();
+  const renamed = 'state' in rename || rename.placement !== undefined;
   if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
   const inheritsPlacement = !renamed && !implicit && !hook.release;
   const locate = (input: ReturnType<CapturedRow['inputAt']>) =>
@@ -117,6 +118,7 @@ function placeFloatSlot(
     position,
     renamed,
     place(id: NodeId, state: unknown, keepPosition = false) {
+      if (rename.placement) return undefined;
       const input =
         keepPosition || state === seeded ? original : row.inputAt(viewport, state, incumbent);
       const at = input === original ? position : locate(input);
@@ -150,7 +152,12 @@ function placeFloatSlot(
 
 /** What a floating parent hands from `pane` to `incoming`, read from one tree: the size of the
  *  slot, and where the parent's hook places it again. Undefined for a parent that does not float. */
-export function floatSlotIn(row: CapturedRow | undefined, pane: Node, incoming: NodeId) {
+export function floatSlotIn(
+  row: CapturedRow | undefined,
+  pane: Node,
+  incoming: NodeId,
+  rename?: ReturnType<CapturedRow['rename']>,
+) {
   if (!row?.float) return undefined;
   const { hook } = row.float;
   const placement = pane.membership?.placement ?? {};
@@ -158,7 +165,10 @@ export function floatSlotIn(row: CapturedRow | undefined, pane: Node, incoming: 
   const seeded = row.state();
   const explicit = carriesFloat(hook.keys, placement);
   const floats = holdsFloat(row.strategy, placement, () => incumbent, row.options());
-  const slot = floats ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
+  const slot =
+    floats && row.float.viewport
+      ? placeFloatSlot(row, incumbent, seeded, explicit, rename ?? row.rename())
+      : undefined;
   return {
     floats,
     incumbent,
@@ -188,6 +198,7 @@ export function prepareFloatSlot(
     : undefined;
   return {
     size,
+    withoutGeometry: floats && !row.float?.viewport,
     /** Whether the slot's size is one a float gave the pane in it. */
     recorded: record?.record.wrote !== undefined,
     position: slot?.position,
