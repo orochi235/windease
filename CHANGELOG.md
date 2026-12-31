@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the target pane’s drawn view to choose split mode and check strict geometry.
+
 - Scroll a pane into view when F6 successfully leaves an editor after probing focus.
 
 - Refresh pane coordinates after order changes even when raising is configured.

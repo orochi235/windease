@@ -174,3 +174,7 @@ as refusing. Newly discovered and invalidated targets share one worklist.
 The round publishes its answers together. A verdict that would change twice
 in one settle holds at refused until an external input invalidates it.
 Hover, preview, direct acceptance questions, and release settle by this rule.
+
+A split uses the default host when more than one view places its target. If the
+default host does not place it, the newest view that does supplies the split
+mode and strict geometry.

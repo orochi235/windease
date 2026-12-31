@@ -1,11 +1,4 @@
-import { arrangementOf } from '../focus/arrangement.js';
-import {
-  type AttachedHost,
-  focusHost,
-  focusHosts,
-  focusLayoutInputs,
-  layoutAdmission,
-} from '../focus/strategy-visibility.js';
+import { focusLayoutInputs } from '../focus/strategy-visibility.js';
 import { readCount } from '../layout/capacity.js';
 import { hasHeldTrack } from '../layout/grid/axis.js';
 import type { GridConfig } from '../layout/grid/config.js';
@@ -56,6 +49,7 @@ import {
   rowFlattenShortfall,
   withheldShortfall,
 } from './row.js';
+import { holderLayout, judgingView, splitArrangement } from './view.js';
 
 function assertStripCapacity(
   id: NodeId,
@@ -142,28 +136,6 @@ function resolveSplitLayout(
         slotPanes,
       ),
   };
-}
-
-function judgingView(store: Store, id: NodeId): StrictView | undefined {
-  const parent = store.truth.getParent(id);
-  const target = store.truth.getNode(id);
-  if (!parent?.container || !target) return undefined;
-  const parentId = parent.id;
-  const strategy = parent.container.strategyId;
-  const admits = (host: AttachedHost) =>
-    (parent.hints?.render === 'flow' || host.registry.has(strategy)) &&
-    layoutAdmission(store, host.includeChild)(target);
-  const preferred = focusHost(store, parentId);
-  if (preferred && admits(preferred)) return { parentId, host: preferred };
-  let latest: AttachedHost | undefined;
-  let measured: AttachedHost | undefined;
-  for (const host of focusHosts(store, parentId)) {
-    if (host === preferred || !admits(host)) continue;
-    latest = host;
-    if (focusLayoutInputs(store, parent, undefined, host).viewport) measured = host;
-  }
-  const host = measured ?? latest ?? preferred;
-  return host && { parentId, host };
 }
 
 const undrawn = (axis: 'x' | 'y', needed: number): SplitShortfall => ({
@@ -326,31 +298,8 @@ function gridPlacementShortfall(
   );
 }
 
-/** Read the target's holder at the renderer's viewport, when it has one. */
-function holderLayout(
-  store: Store,
-  id: NodeId,
-  strict: SplitStrict,
-  view?: StrictView,
-): LaidRow | undefined {
-  const holder = store.truth.getParent(id);
-  if (!holder) return undefined;
-  const inputs = focusLayoutInputs(store, holder, undefined, viewHost(view, holder.id));
-  if (!inputs.viewport || !inputs.strategy) return undefined;
-  return layOutRow(
-    store,
-    holder,
-    inputs.viewport,
-    strict,
-    new Map(),
-    { ...inputs, strategy: inputs.strategy },
-    true,
-    view,
-  );
-}
-
 export function strictTarget(store: Store, id: NodeId, strict: SplitStrict) {
-  const view = judgingView(store, id);
+  const view = judgingView(store, id, strict);
   return { view, drawn: holderLayout(store, id, strict, view)?.layout.placements.has(id) };
 }
 
@@ -415,9 +364,9 @@ export function strictBefore(
   input: SplitInput,
   mode: SplitMode,
   strict: SplitStrict,
+  view: StrictView | undefined = judgingView(store, id, strict),
 ): StrictBefore {
   const limits = strictLimits(store, id, input, mode);
-  const view = mode === 'reconfigure' ? undefined : judgingView(store, id);
   const parent = mode === 'flatten' ? store.truth.getParent(id) : undefined;
   const resolved = parent && resolveSplitLayout(store, parent, stripStrategy, view);
   const rowSize = strict.rowSize;
@@ -426,7 +375,7 @@ export function strictBefore(
     resolved && resolved.kind !== 'none' && size
       ? resolved.layout(size, strict, new Map(), rowSize === undefined)
       : undefined;
-  const arrangement = row && parent && arrangementOf(store.truth, parent);
+  const arrangement = row && parent && splitArrangement(store, parent, view);
   return {
     limits,
     targetDrawn:
@@ -534,7 +483,7 @@ function flattenShortfall(
   { limits, row: before, tiledBefore, view }: StrictBefore,
 ): SplitShortfall | null {
   const parent = store.truth.getParent(id)!;
-  const row = arrangementOf(store.truth, parent);
+  const row = splitArrangement(store, parent, view);
   const parentConfig = row?.options ?? {};
   const shown = shownChildren(store, parent.id, view);
   const parentItems = (row ? shown.filter(row.tiles) : shown).map((child) =>
