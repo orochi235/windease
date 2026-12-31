@@ -19,14 +19,20 @@ export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
 /** The row that tiles `node` in its parent, the one arrangement that turns a child. */
 function rowOf(store: Store, node: Node | undefined, strategy?: AnyLayoutStrategy) {
   const parent = node?.membership && store.truth.getNode(node.membership.parentId);
-  const selection = parent && arrangementOf(store.truth, parent, parent.container?.config, strategy);
+  const selection =
+    parent && arrangementOf(store.truth, parent, parent.container?.config, strategy);
   return selection && selection.arranges === 'row' && node && selection.takesTab(node)
     ? selection
     : undefined;
 }
 
 /** What `node`, measured at `natural`, measures from outside its slot: in a row, its turned footprint. */
-function outerNaturalSize(store: Store, node: Node, natural: Size, strategy?: AnyLayoutStrategy): Size {
+function outerNaturalSize(
+  store: Store,
+  node: Node,
+  natural: Size,
+  strategy?: AnyLayoutStrategy,
+): Size {
   const turn = node.hints?.turn;
   if (!turns(turn) || !rowOf(store, node, strategy)) return natural;
   const box = drawnBox({ id: node.id, hints: node.hints!, natural }) ?? natural;
@@ -41,7 +47,9 @@ export function wrapperSlotNaturalSize(
   natural: Size | undefined,
   strategy?: AnyLayoutStrategy,
 ): Size | undefined {
-  return wrapper.hints?.sizing && natural ? outerNaturalSize(store, incumbent, natural, strategy) : undefined;
+  return wrapper.hints?.sizing && natural
+    ? outerNaturalSize(store, incumbent, natural, strategy)
+    : undefined;
 }
 
 /** The sizing hints that describe a replacement's outer slot. Its limits are not among them: a
@@ -51,7 +59,11 @@ export function replacementSizingHints(
   store: Store,
   node: Node | undefined,
   strict?: SplitStrict,
-  slot?: { strategy?: AnyLayoutStrategy | undefined; natural: Size | undefined; size: (strip: NonNullable<ReturnType<typeof rowOf>>) => Size | undefined },
+  slot?: {
+    strategy?: AnyLayoutStrategy | undefined;
+    natural: Size | undefined;
+    size: (strip: NonNullable<ReturnType<typeof rowOf>>) => Size | undefined;
+  },
 ): NodeHints | undefined {
   const { preferredSize, minSize, aspect, sizing } = node?.hints ?? {};
   const strip = rowOf(store, node, slot?.strategy);

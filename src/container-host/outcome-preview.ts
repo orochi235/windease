@@ -1,4 +1,3 @@
-import type { LayoutPoint } from '../space.js';
 import { childSlotProjection } from '../child-slot-projection.js';
 import type { CollapseDrag } from '../collapse.js';
 import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
@@ -28,6 +27,7 @@ import type {
 import type { Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
+import type { LayoutPoint } from '../space.js';
 import { wrapperSlotNaturalSize } from '../split-fit.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
@@ -288,7 +288,8 @@ export function previewLayout(
   const seed = (wrapper: Node, child: Node, measurement: Size) => {
     const incumbent = store.truth.getNode(child.id) ?? child;
     const parent = incumbent.membership && store.truth.getNode(incumbent.membership.parentId);
-    const strategy = parent?.container && previewStrategyFor(parent.id, parent.container.strategyId, inputs);
+    const strategy =
+      parent?.container && previewStrategyFor(parent.id, parent.container.strategyId, inputs);
     const size = wrapperSlotNaturalSize(store, wrapper, incumbent, measurement, strategy);
     if (!size) return undefined;
     trace('layout', `preview: new wrapper ${wrapper.id} measured as ${child.id}`);

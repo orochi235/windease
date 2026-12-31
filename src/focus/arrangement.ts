@@ -1,4 +1,3 @@
-import type { LayoutPoint } from '../space.js';
 import { readRaiseConfig } from '../container-config.js';
 import { isIcon } from '../layout/desktop/place.js';
 import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
@@ -28,6 +27,7 @@ import type {
 } from '../layout-types.js';
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
+import type { LayoutPoint } from '../space.js';
 import type { StoreView } from '../store/view.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';

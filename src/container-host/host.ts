@@ -1,4 +1,3 @@
-import type { LayoutPoint } from '../space.js';
 import type { CollapseDrag } from '../collapse.js';
 import type { DragLog } from '../drag-log.js';
 import { releasePlacementHandoff } from '../drag-log.js';
@@ -12,6 +11,7 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import type { LayoutPoint } from '../space.js';
 import { coreOf, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';

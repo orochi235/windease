@@ -549,3 +549,77 @@ it('selects the drawn tab using only visible pages', () => {
   expect(chosenChild(store.truth, store.truth.getNode(ROOT)!)).toBe(id('front'));
   host.destroy();
 });
+
+it('does not activate a held zoom target to test headless strip capacity', () => {
+  const shownChildren = vi.fn(stripStrategy.shownChildren!);
+  const strategy = { ...stripStrategy, shownChildren };
+  const registry = new Map<string, LayoutStrategy<unknown>>([['strip', strategy as never]]);
+  const store = container(
+    'strip',
+    { maxItems: 1, zoom: id('held') },
+    ['a', 'held', 'other'],
+    new Store({
+      collapsePolicy: ({ id: pane }) => (pane === id('a') ? null : { extent: 0 }),
+      strategies: registry,
+    }),
+  );
+  for (const pane of ['held', 'other']) store.ensureContainer(id(pane), 'strip', {});
+  expect(answers(store)).toEqual({ a: 'open', held: 'unplaced', other: 'unplaced' });
+  expect(shownChildren).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a drag-open slot collapsed when its cross extent is zero', () => {
+  const store = container(
+    'strip',
+    { padding: 16, fill: true },
+    ['a', 'dock'],
+    new Store({
+      collapsePolicy: ({ id: pane, drag }) =>
+        pane === id('dock') ? { extent: drag ? 32 : 0 } : null,
+    }),
+  );
+  store.ensureContainer(id('dock'), 'strip', {});
+  const host = new ContainerHost(store, ROOT, strategies);
+  host.setViewport({ w: 400, h: 32 });
+  const drag = { ids: [id('a')], accepts: () => true };
+  const showing = childrenShowing(store.truth, store.truth.getNode(ROOT)!, {
+    navigation: { drag },
+  });
+  expect(showing.get(id('dock'))).toBe('collapsed');
+  host.destroy();
+});
+
+it('infers the fallback tab of a headless opaque stack from projected options', () => {
+  const { shownChildren: _shown, ...opaque } = stackStrategy;
+  const store = container('opaque', { activeId: id('b'), fallback: 'next' }, ['a', 'b', 'c']);
+  const answers = childrenShowing(store.truth, store.truth.getNode(ROOT)!, {
+    strategies: new Map([['opaque', opaque as never]]),
+    departing: id('b'),
+    removeSlot: true,
+  });
+  expect(answers.get(id('a'))).toBe('unplaced');
+  expect(answers.get(id('c'))).toBe('open');
+});
+
+it('refreshes the visibility memo when a nested registry limit changes', () => {
+  const root: LayoutStrategy<unknown> = {
+    name: 'limited',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    shownChildren: ({ items }) =>
+      items.filter(({ hints }) => (hints?.minSize?.w ?? 0) < 100).map(({ id }) => id),
+  };
+  const store = container('limited', {}, ['nested']);
+  store.ensureContainer(id('nested'), 'custom', {});
+  const leaf = id('child');
+  store.registerNode(createNode({ id: leaf, parentId: id('nested') }));
+  store.showNode(leaf);
+  const shown = (width: number) =>
+    childrenShowing(store.truth, store.truth.getNode(ROOT)!, {
+      strategies: new Map([
+        ['limited', root],
+        ['custom', { ...stripStrategy, limits: () => ({ min: { w: width } }) } as never],
+      ]),
+    }).get(id('nested'));
+  expect(shown(50)).toBe('open');
+  expect(shown(150)).toBe('unplaced');
+});

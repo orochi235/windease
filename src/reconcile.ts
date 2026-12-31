@@ -1,10 +1,8 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
 import { CONTAINER_CONFIG_KEYS } from './container-config.js';
-import { machineIdentity } from './fsm.js';
-import { mutate } from './store/transaction.js';
-import { writeIdentity } from './store/write.js';
 import { effectiveStack } from './focus/arrangement.js';
 import { containerStrategy } from './focus/strategy-visibility.js';
+import { machineIdentity } from './fsm.js';
 import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
 import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
@@ -20,6 +18,8 @@ import {
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { type ConfigWriteOptions, DECLARES_SELECTION, REPLACE_CONFIG } from './store/options.js';
+import { mutate } from './store/transaction.js';
+import { writeIdentity } from './store/write.js';
 import { trace } from './trace.js';
 
 /** A child as a binding observed it: its id, plus an optional sort key. */
@@ -149,6 +149,8 @@ export function reconciliationOptionsFor(
   return reconciliationOptionsFor(wrapped.inner) ?? { mode: 'shared' };
 }
 
+const declarationLocations = new WeakMap<object, { declaration: unknown; reached: OptionBag }>();
+
 /**
  * Reconcile a declared container config against the one the last render
  * declared. Skips under the container's arrange lock.
@@ -162,8 +164,6 @@ export function reconciliationOptionsFor(
  * Returns the declaration the next call should diff against: `prev` when the
  * lock skipped the write, so the skipped change still applies after unlock.
  */
-const declarationLocations = new WeakMap<object, { declaration: unknown; reached: OptionBag }>();
-
 export function reconcileContainerConfig(
   store: Store,
   id: NodeId,
@@ -188,14 +188,7 @@ export function reconcileContainerConfig(
     ? next
     : isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
-      : reconcileOptions(
-          next,
-          prev,
-          current,
-          scope,
-          compare,
-          reached,
-        );
+      : reconcileOptions(next, prev, current, scope, compare, reached);
   const opts: ConfigWriteOptions = {
     [REPLACE_CONFIG]: opaque,
     [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
@@ -338,18 +331,34 @@ function reachedOptions(
     const at = readScope(live, scope);
     return {
       ...reachedOptions(from.outer, at.outer, undefined, nextPath, remembered),
-      inner: reachedOptions(from.inner, at.inner, scope.inner, nextPath, strategyOptions(remembered?.inner)),
+      inner: reachedOptions(
+        from.inner,
+        at.inner,
+        scope.inner,
+        nextPath,
+        strategyOptions(remembered?.inner),
+      ),
     };
   }
   return Object.fromEntries(
     Object.entries(declared).flatMap(([key, value]) => {
-      if (value === undefined || (!Object.hasOwn(live, key) && (!remembered || !Object.hasOwn(remembered, key)))) return [];
+      if (
+        value === undefined ||
+        (!Object.hasOwn(live, key) && (!remembered || !Object.hasOwn(remembered, key)))
+      )
+        return [];
       const at = live[key];
       return [
         [
           key,
           isOptionGroup(key) && isPlainRecord(value) && isPlainRecord(at)
-            ? reachedOptions(value, at, key === 'inner' ? scope?.inner : undefined, nextPath, strategyOptions(remembered?.[key]))
+            ? reachedOptions(
+                value,
+                at,
+                key === 'inner' ? scope?.inner : undefined,
+                nextPath,
+                strategyOptions(remembered?.[key]),
+              )
             : value,
         ],
       ];
@@ -402,7 +411,14 @@ function scopedConfigPatch(
     return configPatch(declared, before, current, compare);
   if (scope.mode !== 'flat') {
     if (replaced) return configPatch(declared, before, current, compare);
-    const inner = reconcileInnerBag(next.inner, prev.inner, live.inner, scope.inner, compare, reachedInner);
+    const inner = reconcileInnerBag(
+      next.inner,
+      prev.inner,
+      live.inner,
+      scope.inner,
+      compare,
+      reachedInner,
+    );
     return {
       ...configPatch(next.outer, prev.outer, current, compare),
       inner: next.nested || Object.keys(inner).length > 0 ? inner : undefined,
@@ -420,9 +436,20 @@ function scopedConfigPatch(
   if (next.nested && !prev.nested)
     baseline = omitOptions(
       baseline,
-      (key) => isShared(key) && !Object.hasOwn(next.inner, key) && Object.hasOwn(next.outer, key) && next.outer[key] !== undefined,
+      (key) =>
+        isShared(key) &&
+        !Object.hasOwn(next.inner, key) &&
+        Object.hasOwn(next.outer, key) &&
+        next.outer[key] !== undefined,
     );
-  const inner = reconcileInnerBag(next.inner, baseline, live.inner, scope.inner, compare, reachedInner);
+  const inner = reconcileInnerBag(
+    next.inner,
+    baseline,
+    live.inner,
+    scope.inner,
+    compare,
+    reachedInner,
+  );
 
   if (next.nested) {
     const { inner: _next, ...nextFlat } = declared;

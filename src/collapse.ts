@@ -1,9 +1,6 @@
 import { beforePromotion, type DepartureReplacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
-import {
-  containerStrategy,
-  reachesLayout,
-} from './focus/strategy-visibility.js';
+import { containerStrategy, reachesLayout } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { Node, NodeId } from './node.js';

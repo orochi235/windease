@@ -1053,3 +1053,59 @@ it('keeps an imperatively cleared pager limit when another declaration changes',
   reconcileContainerConfig(store, Z, { ...icon, pages: 3 }, icon, scope);
   expect(store.truth.getNode(Z)?.container?.config).toHaveProperty('inner.pages', 3);
 });
+
+it.each([
+  reconciliationOptionsFor(desktopStrategy(gridStrategy)),
+  reconciliationOptionsFor(pageStrategy(gridStrategy)),
+  undefined,
+])('preserves inner option bags referenced by collection keys', (scope) => {
+  const store = build();
+  const first = { cols: 2 };
+  const second = { cols: 3 };
+  const before = { inner: first, lookup: new Map([[first, 'grid']]) };
+  const next = { inner: second, lookup: new Map([[second, 'grid']]) };
+  reconcileContainerConfig(store, Z, before, {}, scope);
+  reconcileContainerConfig(store, Z, next, before, scope);
+  const config = store.truth.getNode(Z)?.container?.config as typeof next;
+  expect(config.lookup.get(config.inner)).toBe('grid');
+});
+
+it.each([desktopStrategy(gridStrategy), floatingStrategy(gridStrategy)])(
+  'keeps an inner-only live drop rule when flattening %s',
+  (strategy) => {
+    const store = build();
+    const scope = reconciliationOptionsFor(strategy);
+    const before = { inner: { cols: 3 } };
+    const drop = { cell: true, fit: 'refuse' };
+    reconcileContainerConfig(store, Z, before, {}, scope);
+    store.updateContainerConfig(Z, { inner: { cols: 3, drop } });
+    reconcileContainerConfig(store, Z, { cols: 3 }, before, scope);
+    const config = store.truth.getNode(Z)?.container?.config;
+    expect(config).toHaveProperty('inner.drop', drop);
+    expect(config).not.toHaveProperty('drop');
+  },
+);
+
+it('keeps the live raise mode of an inner desktop when flattening', () => {
+  const store = build();
+  const scope = reconciliationOptionsFor(desktopStrategy(desktopStrategy()));
+  const before = { inner: {} };
+  reconcileContainerConfig(store, Z, before, {}, scope);
+  store.updateContainerConfig(Z, { inner: { raise: 'click' } });
+  reconcileContainerConfig(store, Z, {}, before, scope);
+  const config = store.truth.getNode(Z)?.container?.config;
+  const inner = (config as { inner?: unknown }).inner;
+  expect(inner ?? config).toHaveProperty('raise', 'click');
+});
+
+it.each([{ resizable: undefined, inner: { cols: 2 } }, { inner: { cols: 2 } }])(
+  'clears an old flat shared value when nesting with %o',
+  (next) => {
+    const store = build();
+    const scope = reconciliationOptionsFor(desktopStrategy(gridStrategy));
+    const before = { resizable: true, cols: 2 };
+    reconcileContainerConfig(store, Z, before, {}, scope);
+    reconcileContainerConfig(store, Z, next, before, scope);
+    expect(store.truth.getNode(Z)?.container?.config).toEqual({ inner: { cols: 2 } });
+  },
+);

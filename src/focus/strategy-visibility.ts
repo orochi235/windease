@@ -1,4 +1,3 @@
-import type { LayoutPoint } from '../space.js';
 import type { CollapseDrag } from '../collapse.js';
 import { type DepartureReplacement, departureNodes, projectDeparture } from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
@@ -12,6 +11,7 @@ import type { AnyLayoutStrategy, Size, StrategyRegistry, VisibleRect } from '../
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { sameConfig, strategyOptions } from '../same-config.js';
+import type { LayoutPoint } from '../space.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { captureContainerStrategy, installedStrategy } from '../store/installation.js';

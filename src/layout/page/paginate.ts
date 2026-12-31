@@ -1,4 +1,3 @@
-import type { LayoutPoint } from '../../space.js';
 import type {
   HiddenItem,
   LayoutItem,
@@ -7,6 +6,7 @@ import type {
   LayoutStrategy,
   Size,
 } from '../../layout-types.js';
+import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { readCount } from '../capacity.js';
 import { isPlainObject } from '../config-check.js';
