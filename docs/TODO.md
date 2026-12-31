@@ -94,6 +94,12 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   it is load or Ladle's dev server.
   Closes when it recurs and is diagnosed, or on 2027-02-22 if the nightly engines run hasn't seen it again.
 
+- **(P3) [agent] `resting-pointer.spec.ts:108` was flaky in WebKit** in run 52435353663 (2026-12-29). Cause unread.
+  Closes when the trace is read and the cause fixed or filed.
+- **(P3) [agent] No test covers a pager inside a desktop's icon layer.** Fix run 470 judges a shaded window by the
+  desktop's own page rather than its icons' page (2026-12-29).
+  Closes when a test shades a window over icons on another page.
+
 ## Performance
 
 - **(P3) [maintainer] Grid resize reach repacks the grid once per candidate span.** 100 panels
@@ -134,3 +140,8 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 - **(P3) [waiting] `overrides` forces Ladle's `koa` to 3.x**, since 2.x has no fix for GHSA-hmmp-q352-cg4j
   and Ladle 5.1.1 still asks for 2.x (2026-12-28). Closes when a Ladle release asks for 3.3.1 or later
   and the override is deleted.
+- **(P3) [waiting] Five apps clear the main pane's stored width in a store listener**, which `placement.fill` makes
+  needless: x-helm (its commit 41ec23f; it has no remote), kouhai, lexitron, collego, and astv. Those repos need the
+  maintainer's go-ahead. Closes when a windease release carries `placement.fill` and each app has dropped it.
+- **(P3) [agent] Five scour area names have drifted.** `react.gesture-binding` no longer fits what it holds, and
+  `skulkr area migrate --dry` lists four others (2026-12-24). Closes when that command lists none and the name fits.
