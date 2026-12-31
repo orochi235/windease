@@ -173,7 +173,7 @@ export function warp<TState, TMeta = unknown>(
   const needsPointerFrame = passes.some((pass) => pass.invert !== undefined);
   const basePointer = (
     pointer: LayoutPoint | undefined,
-    input: Pick<PassArgs, 'items' | 'options'> & { state?: unknown; container?: Size },
+    input: Pick<PassArgs, 'items' | 'options'> & { state?: unknown; container?: Size | undefined },
     frames?: (LayoutPoint | undefined)[],
   ) => {
     if (!pointer) return undefined;
@@ -863,5 +863,6 @@ export function warp<TState, TMeta = unknown>(
       }
       return axis;
     },
+    basePointer,
   );
 }

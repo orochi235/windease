@@ -437,3 +437,32 @@ it('selects a flowed tab using the pointer below the pager bar', () => {
   expect(host.layout().placements.has(id('second'))).toBe(true);
   host.destroy();
 });
+
+it.each(['bottom-left', 'top-right', 'bottom-right'] as const)(
+  'selects a flowed tab in the desktop icon frame at %s',
+  (iconFrom) => {
+    const pointerStack = {
+      ...stackStrategy,
+      layout(input: Parameters<typeof stackStrategy.layout>[0]) {
+        const { unplaced: _unplaced, ...layout } = stackStrategy.layout(input);
+        const { x, y } = input.pointer ?? { x: 100, y: 100 };
+        const fits = (iconFrom === 'bottom-left' || x < 16) && (iconFrom === 'top-right' || y < 16);
+        return fits && input.items.length > 1
+          ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
+          : layout;
+      },
+    };
+    const { store, host } = hosted(
+      desktopStrategy(pageStrategy(pointerStack)),
+      { iconFrom, inner: { mode: 'flowed' } },
+      { first: { icon: true }, second: { icon: true } },
+    );
+    host.setPointer({
+      x: iconFrom === 'bottom-left' ? 10 : 590,
+      y: iconFrom === 'top-right' ? 10 : 390,
+    });
+    store.setActiveChild(ROOT, id('second'));
+    expect(host.layout().placements.has(id('second'))).toBe(true);
+    host.destroy();
+  },
+);

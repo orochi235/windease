@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Select flowed tabs using the pointer coordinates their layout wrapper draws.
+
 - Preserve spatial focus cycling around stale branches and project stale positions in the host that initiated navigation.
 
 - Exclude explicitly unplaced panes from focus reorder announcements when only their size changed.

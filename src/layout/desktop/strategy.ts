@@ -10,6 +10,7 @@ import {
   withControlConflicts,
 } from '../desktop-controls.js';
 import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../floating.js';
+import { carryPoint, inward } from '../frame-fields.js';
 import { forwardInner, innerHidden } from '../forward.js';
 import {
   compositeSpec,
@@ -273,5 +274,13 @@ export function desktopStrategy<TInner>(
       return navigate(input);
     };
   }
-  return withInnerStrategy(strategy, inner, 'flat', iconsOf);
+  return withInnerStrategy(
+    strategy,
+    inner,
+    'flat',
+    iconsOf,
+    undefined,
+    (pointer, { options, container }) =>
+      pointer && container ? carryPoint(pointer, inward(mirrorFrame(options, container))) : pointer,
+  );
 }
