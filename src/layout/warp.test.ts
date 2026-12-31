@@ -1371,6 +1371,29 @@ describe('warp preserves strategy geometry', () => {
     }
   });
 
+  it('keeps equal header rectangles attached to their declared panes', () => {
+    const base = fixedStrategy({ a: rect(0, 0, 100, 100), b: rect(0, 100, 100, 100) });
+    const layout = base.layout;
+    const header = { headerX: 0, headerY: 0, headerW: 100, headerH: 24 };
+    const enclosing = { pane: true, owners: new Map([['tab-a', 'a'], ['tab-b', 'b']]) } as const;
+    base.layout = (input) => ({
+      ...layout(input),
+      channels: new Map(['a', 'b', 'tab-a', 'tab-b'].map((id) => [id, header])),
+      channelRects: [{ x: 'headerX', y: 'headerY', w: 'headerW', h: 'headerH', enclosing }],
+    });
+    const { channels } = warp(base, [tilt({ tilt: 1 }), tilt({ tilt: 0.5 })]).layout({
+      items: ['a', 'b', 'tab-a', 'tab-b'].map(item),
+      container: { w: 400, h: 400 },
+      options: {},
+      state: undefined,
+    });
+    expect(channels!.get('a')!.headerY).not.toBeCloseTo(channels!.get('b')!.headerY!);
+    for (const id of ['a', 'b']) {
+      const { headerX, headerY, headerW, headerH } = channels!.get(id)!;
+      expect(channels!.get(`tab-${id}`)).toMatchObject({ headerX, headerY, headerW, headerH });
+    }
+  });
+
   it('keeps the tilted band seated on its tab body', () => {
     const value = warp(stackStrategy, [tilt({ tilt: 1 })]).layout({
       container: { w: 400, h: 400 },

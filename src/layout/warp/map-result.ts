@@ -8,7 +8,7 @@ import type {
   StickyInset,
 } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
-import { isTraceEnabled } from '../../trace.js';
+import { isTraceEnabled, trace } from '../../trace.js';
 import { mapChannelRects, readChannelRect } from '../channel-rects.js';
 import {
   AFFORDANCE_FIELDS,
@@ -290,15 +290,17 @@ export function mapResult(
     return seam;
   });
   const ownerKey = (key: string, { x, y, w, h }: Rect) => `${key},${x},${y},${w},${h}`;
-  const channelOwners = new Map<string, string>();
+  const channelOwners = new Map<string, string | null>();
   if (attachChannelsToPanes && result.channelRects) {
     for (const id of result.placements.keys()) {
       const values = result.channels?.get(id);
       if (!values) continue;
       for (const keys of result.channelRects) {
-        if (typeof keys.enclosing !== 'object') continue;
+        if (typeof keys.enclosing !== 'object' || keys.enclosing.owners) continue;
         const frame = readChannelRect(values, keys);
-        if (frame) channelOwners.set(ownerKey(keys.x, frame), id);
+        if (!frame) continue;
+        const key = ownerKey(keys.x, frame);
+        channelOwners.set(key, channelOwners.has(key) ? null : id);
       }
     }
   }
@@ -309,10 +311,13 @@ export function mapResult(
         ? undefined
         : result.placements.has(id)
           ? id
-          : channelOwners.get(ownerKey(keys.x, rect));
+          : keys.enclosing.owners
+            ? keys.enclosing.owners.get(id)
+            : channelOwners.get(ownerKey(keys.x, rect));
+    if (paneId === null) trace('layout', `channelRects: ambiguous pane for ${id}.${keys.x}`);
     const pane =
-      attachChannelsToPanes && paneId !== undefined ? result.placements.get(paneId) : undefined;
-    if (pane && paneId !== undefined) return rectInFrame(rect, pane, placements.get(paneId)!);
+      attachChannelsToPanes && paneId !== undefined && paneId !== null ? result.placements.get(paneId) : undefined;
+    if (pane && paneId !== undefined && paneId !== null) return rectInFrame(rect, pane, placements.get(paneId)!);
     const mapped = map(rect, id);
     if ((rect.w === 0 || rect.h === 0) && mapped.collapsedScale !== undefined)
       collapsedScales.set(mapped.rect, mapped.collapsedScale);

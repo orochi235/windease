@@ -221,7 +221,13 @@ export const stackStrategy: LayoutStrategy<void, string> = {
       result.withheld = new Set(unplaced);
     }
     if (band.w > 0 && band.h > 0) {
-      result.channelRects = bars ? [BAND_CHANNEL, TAB_CHANNEL] : [BAND_CHANNEL];
+      const bandChannel = unplaced.length
+        ? {
+            ...BAND_CHANNEL,
+            enclosing: { ...BAND_CHANNEL.enclosing, owners: new Map(unplaced.map((id) => [id, active.id])) },
+          }
+        : BAND_CHANNEL;
+      result.channelRects = bars ? [bandChannel, TAB_CHANNEL] : [bandChannel];
       const shared = { bandX: band.x, bandY: band.y, bandW: band.w, bandH: band.h };
       result.channels = new Map(
         items.map((item, i) => {

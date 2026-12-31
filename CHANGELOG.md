@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Let rectangle channels name the owning pane for withheld children, including overlapping tab bands.
+
 - Keep desktop drags under the pointer when swell infers the grab from a fixed layout pointer.
 
 - Scale warped tab bands with their body even when the header fills the container.

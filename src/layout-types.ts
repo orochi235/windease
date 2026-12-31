@@ -516,7 +516,11 @@ export interface RectChannelKeys {
   w: string;
   h: string;
   /** An enclosing rectangle’s x channel key, or `{ pane: true }` for the associated placement. */
-  enclosing?: string | { readonly pane: true };
+  enclosing?: string | {
+    readonly pane: true;
+    /** Placement ids for children whose own placement is withheld. */
+    readonly owners?: ReadonlyMap<string, string>;
+  };
 }
 
 export interface LayoutResult<TId extends string = string, TMeta = unknown> {

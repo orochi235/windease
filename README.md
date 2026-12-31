@@ -1295,7 +1295,8 @@ from those emitted by the composed passes, such as `scale`, `keystone`,
 `focus`, `lift`, and `angle`. For a rectangle that
 should move with an enclosing rectangle, set `enclosing` to the enclosing
 entry's `x` channel key. Use `enclosing: { pane: true }` to attach to the
-associated placement. Stack attaches its tabs to their band and the band
+associated placement. Include an `owners` map from child id to placement id
+for children with withheld placements. Stack attaches its tabs to their band and the band
 to the active pane.
 
 ```tsx
