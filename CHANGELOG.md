@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Require layout-space pointers in headless layout and container hosts.
+
 - Preserve nested strategy limits from an attached host’s registry in headless previews.
 
 - Use the participating host’s measured layout and active drag when projecting focus succession.

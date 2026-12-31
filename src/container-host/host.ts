@@ -1,3 +1,4 @@
+import type { LayoutPoint } from '../space.js';
 import type { CollapseDrag } from '../collapse.js';
 import type { DragLog } from '../drag-log.js';
 import { releasePlacementHandoff } from '../drag-log.js';
@@ -225,7 +226,7 @@ export class ContainerHost {
    * re-runs the layout, which is the point and also the cost. `observePointer`
    * is the DOM convenience over it.
    */
-  setPointer(p: { x: number; y: number } | null): void {
+  setPointer(p: LayoutPoint | null): void {
     setPointer(this.#s, p);
   }
 

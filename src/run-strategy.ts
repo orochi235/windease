@@ -1,3 +1,4 @@
+import type { LayoutPoint } from './space.js';
 import type { CollapseDrag } from './collapse.js';
 import { runPreview } from './container-host/outcome-preview.js';
 import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
@@ -45,7 +46,7 @@ export function runStrategyForContainer<TState>(
   state: TState,
   preview?: HostPreview,
   natural?: ReadonlyMap<string, Size>,
-  pointer?: { x: number; y: number },
+  pointer?: LayoutPoint,
   drag?: CollapseDrag,
   includeChild?: (node: Node) => boolean,
   supplied?: StrategyRegistry,

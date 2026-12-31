@@ -1,3 +1,4 @@
+import type { LayoutPoint } from '../space.js';
 import type { CollapseDrag } from '../collapse.js';
 import { type DepartureReplacement, departureNodes, projectDeparture } from '../drop-departure.js';
 import { machineIdentity } from '../fsm.js';
@@ -26,7 +27,7 @@ export interface AttachedHost {
   layoutViewport?: () => VisibleRect;
   natural: () => ReadonlyMap<string, Size>;
   drag: () => CollapseDrag | undefined;
-  pointer: () => { x: number; y: number } | undefined;
+  pointer: () => LayoutPoint | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
   /** A host of `id`, somewhere below, came, left others drawing it, or lays its children out with
    *  other inputs. What this one projects from there, a limit, a lock, or a collapse, may have moved. */
@@ -324,7 +325,7 @@ export interface HeadlessInputs {
   storedState: unknown;
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  pointer: { x: number; y: number } | undefined;
+  pointer: LayoutPoint | undefined;
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
 }

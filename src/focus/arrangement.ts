@@ -1,3 +1,4 @@
+import type { LayoutPoint } from '../space.js';
 import { readRaiseConfig } from '../container-config.js';
 import { isIcon } from '../layout/desktop/place.js';
 import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
@@ -425,7 +426,7 @@ function buildArrangement(
         state: unknown,
         candidates: LayoutItem[],
         viewport: Size | undefined,
-        pointer: { x: number; y: number } | undefined,
+        pointer: LayoutPoint | undefined,
       ): unknown => {
         if (!strategy) return state;
         const layer = layerInside(strategy, options);

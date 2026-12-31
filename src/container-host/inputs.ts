@@ -13,7 +13,7 @@ import {
 import type { HostPreview, LayoutItem } from '../layout-types.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
-import type { ScrollOffset } from '../space.js';
+import type { LayoutPoint, ScrollOffset } from '../space.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
@@ -161,7 +161,7 @@ function sameHandDrop(a: HostPreview, p: HostPreview): boolean {
   );
 }
 
-export function setPointer(s: HostState, p: { x: number; y: number } | null): boolean {
+export function setPointer(s: HostState, p: LayoutPoint | null): boolean {
   const a = s.pointer;
   if (a === p) return false;
   if (a !== null && p !== null && a.x === p.x && a.y === p.y) return false;

@@ -3157,6 +3157,12 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+### Layout pointers
+
+Pass a layout-space point to `runStrategyForContainer` or
+`ContainerHost.setPointer`. Convert a branded screen point to the layout's
+coordinates first. Plain layout-coordinate literals still work.
+
 ### Headless tree strategies
 
 Strategies passed to `layoutTree` follow `StrategyRegistryEntry`. Provide

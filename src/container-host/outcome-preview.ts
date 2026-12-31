@@ -1,3 +1,4 @@
+import type { LayoutPoint } from '../space.js';
 import { childSlotProjection } from '../child-slot-projection.js';
 import type { CollapseDrag } from '../collapse.js';
 import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
@@ -46,7 +47,7 @@ export interface OutcomeLayoutInputs {
   readonly includeChild?: (node: Node) => boolean;
   /** The drag in flight, for the collapse policy. */
   readonly drag?: CollapseDrag;
-  readonly pointer?: { x: number; y: number };
+  readonly pointer?: LayoutPoint;
   /** The sample's cursor, handed on only while the dragged child is laid out here. */
   readonly preview?: Pick<HostPreview, 'insertId' | 'cursor'>;
 }
