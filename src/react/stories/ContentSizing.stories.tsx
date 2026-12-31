@@ -303,6 +303,7 @@ export const WidthOnlyFill: Story = () => {
     s.registerNode(
       createNode({ id: FILL_ROW, container: { strategyId: 'strip', config: { axis: 'x' } } }),
     );
+    s.showNode(FILL_ROW);
     addFillPane(s, FILL_ROW);
     return s;
   }, []);
