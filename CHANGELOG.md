@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report a space error when a strict two-axis split leaves a column without a slot.
+
 - Use the supplied measurements when allocating columns in a strict two-axis split.
 
 - Keep focus geometry scoped to its renderer and reuse alternate measurements when another view withdraws.

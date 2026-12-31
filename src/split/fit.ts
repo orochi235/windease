@@ -172,6 +172,10 @@ function columnsPlacementShortfall(
     : (rowShortfall(size, outerAxis, [], spacingOf(outer)) ??
       placementShortfall(outerItems, layout, size, outerAxis, stripFloor(outerAxis)));
   if (outerShort) return outerShort;
+  const placedColumns = columnIds.filter((columnId) => layout.placements.has(columnId)).length;
+  if (placedColumns < columnIds.length) {
+    return { axis: outerAxis, needed: columnIds.length, available: placedColumns, unit: 'panes' };
+  }
   for (const [i, group] of groups.entries()) {
     const panes = columns[i]!;
     if (panes.length === 0) continue;
