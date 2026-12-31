@@ -244,6 +244,7 @@ export function StoreContainer({
     trackControls.current = !!affordances && !chrome && !layout.isPreview && !draggingAffordanceId;
   }, [affordances, chrome, layout.isPreview, draggingAffordanceId]);
   const baseMarkers = useRef(NO_MARKERS);
+  const targetMarkers = useRef(NO_MARKERS);
   const markerPreview = useRef(layout.isPreview);
   useLayoutEffect(() => {
     markerPreview.current = layout.isPreview;
@@ -254,7 +255,14 @@ export function StoreContainer({
     (box: Element) => {
       const read = () => {
         markers.current = overlayMarkers(box);
-        if (!markerPreview.current) baseMarkers.current = markers.current;
+        if (markerPreview.current && baseMarkers.current.size > 0) {
+          const present = new Set(baseMarkers.current);
+          for (const id of markers.current) present.add(id);
+          targetMarkers.current = present;
+        } else {
+          if (!markerPreview.current) baseMarkers.current = markers.current;
+          targetMarkers.current = markers.current;
+        }
         syncControlMarkers();
       };
       const Observer = box.ownerDocument.defaultView?.MutationObserver;
@@ -279,6 +287,7 @@ export function StoreContainer({
         syncMarkers.current = undefined;
         markers.current = NO_MARKERS;
         baseMarkers.current = NO_MARKERS;
+        targetMarkers.current = NO_MARKERS;
       };
     },
     [parentId, syncControlMarkers],
@@ -286,7 +295,10 @@ export function StoreContainer({
   useElementBinding(ref, !chrome && overlay ? bindMarkers : null);
   useLayoutEffect(() => {
     syncMarkers.current?.();
-    if (!layout.isPreview) baseMarkers.current = markers.current;
+    if (!layout.isPreview) {
+      baseMarkers.current = markers.current;
+      targetMarkers.current = markers.current;
+    }
     syncControlMarkers();
   });
   const readOverlayMarkers = useCallback(() => markers.current, []);
@@ -308,27 +320,14 @@ export function StoreContainer({
       (raises ? presetPlacedPaint(base.placements, children, base.affordances) : undefined) ??
       placedPaint(base.placements, base.affordances);
     const placements = new Map<NodeId, PlacedRect>();
-    const marked = chrome ? undefined : readOverlayMarkers();
+    const marked = chrome ? undefined : targetMarkers.current;
     for (const child of drawnChildren) {
-      if (
-        marked &&
-        !marked.has(child.id) &&
-        !(layout.isPreview && baseMarkers.current.has(child.id))
-      )
-        continue;
+      if (marked && !marked.has(child.id)) continue;
       const rect = base.placements.get(child.id);
       if (rect) placements.set(child.id, { ...rect, z: paint?.depths.get(child.id) ?? rect.z });
     }
     return { ...base, placements };
-  }, [
-    chrome,
-    drawnChildren,
-    children,
-    raises,
-    readBaseLayout,
-    readOverlayMarkers,
-    layout.isPreview,
-  ]);
+  }, [chrome, drawnChildren, children, raises, readBaseLayout]);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
