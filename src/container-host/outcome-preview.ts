@@ -5,9 +5,10 @@ import { type HeadlessPreviewRoot, tryHandPreview } from '../dnd/hand-preview.js
 import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { PACK_EPSILON } from '../layout/pack.js';
-import { copyStickyTracks } from '../layout/sticky-track.js';
 import { stuckRect } from '../layout/sticky.js';
+import { copyStickyTracks } from '../layout/sticky-track.js';
 import {
+  type LayoutContext,
   layoutInput,
   layoutRow,
   measuredPreviewSize,
@@ -43,6 +44,7 @@ export interface OutcomeLayoutInputs {
   readonly viewport: Size;
   readonly registry: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
   readonly root?: HeadlessPreviewRoot;
+  readonly rendererContext?: LayoutContext;
   readonly natural?: ReadonlyMap<string, Size>;
   /** The host's filter over its own children. */
   readonly includeChild?: (node: Node) => boolean;
@@ -85,7 +87,16 @@ export function layoutOutcome(
     return { placements: new Map(), affordances: [] };
   }
   const options = strategyOptions(container.config);
-  const ctx = { natural, drag, includeChild, pointer, registry, strategy, options };
+  const ctx = {
+    ...inputs.rendererContext,
+    natural,
+    includeChild,
+    drag,
+    pointer,
+    registry,
+    strategy,
+    options,
+  };
   const { items } = layoutRow(tree, parentId, ctx);
   const localPreview = preview && items.some(({ id }) => id === preview.insertId);
   const result = runStrategyWithOptions(
@@ -652,11 +663,24 @@ function readLiveHandles(store: Store, inputs: PreviewPlacementInputs) {
     )
       return byId;
     const options = strategyOptions(container.config);
-    const ctx = { natural, includeChild, drag, pointer, registry, strategy, options };
+    const ctx = {
+      ...inputs.rendererContext,
+      natural,
+      includeChild,
+      drag,
+      pointer,
+      registry,
+      strategy,
+      options,
+    };
     const row = layoutRow(tree, parentId, ctx, {
       readNatural: (read) => readTrialSize(store, read),
     });
-    const state = containerStateFor(tree, parentId, strategy, { items: row.items, options });
+    const root = inputs.root;
+    const state =
+      root?.id === parentId && root.strategyId === container.strategyId
+        ? root.inputs.state
+        : containerStateFor(tree, parentId, strategy, { items: row.items, options });
     for (const handle of strategy.layout(
       layoutInput(row, ctx, { container: viewport, options, state }),
     ).affordances) {
@@ -681,6 +705,10 @@ function livePreviewHandles(store: Store, inputs: PreviewPlacementInputs): Map<s
     cached.locksSuspended === locksSuspended &&
     cached.options.registry === registry &&
     cached.options.root === inputs.root &&
+    cached.options.rendererContext?.placementControls?.children ===
+      inputs.rendererContext?.placementControls?.children &&
+    cached.options.rendererContext?.placementControls?.parent ===
+      inputs.rendererContext?.placementControls?.parent &&
     cached.options.viewport.w === viewport.w &&
     cached.options.viewport.h === viewport.h &&
     cached.options.drag === drag &&
@@ -699,6 +727,7 @@ function livePreviewHandles(store: Store, inputs: PreviewPlacementInputs): Map<s
       options: {
         registry,
         ...(inputs.root ? { root: inputs.root } : {}),
+        ...(inputs.rendererContext ? { rendererContext: inputs.rendererContext } : {}),
         viewport: { ...viewport },
         ...(drag ? { drag } : {}),
         ...(pointer ? { pointer: { ...pointer } } : {}),

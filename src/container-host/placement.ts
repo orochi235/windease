@@ -23,7 +23,7 @@ import type { MutateOptions, Store } from '../store/index.js';
 import { isResizePatch } from '../store/patches.js';
 import { mutate } from '../store/transaction.js';
 import { trace } from '../trace.js';
-import { type HostState, invalidate } from './state.js';
+import { type HostState, inputsChanged } from './state.js';
 import type { PlacementCommit } from './types.js';
 
 /** `affects` carries only real child ids, so a miss resolves to false rather than throwing. */
@@ -75,13 +75,13 @@ export function registerPlacementControl(
   const previous = s.placementControls.get(id);
   if (previous) releasePlacementHandoff(s.store, id, previous);
   s.placementControls.set(id, registration);
-  if (!previous && s.store.truth.isLocked(id, 'resize')) invalidate(s);
+  if (!previous && s.store.truth.isLocked(id, 'resize')) inputsChanged(s);
   trace('layout', `registerPlacementControl: ${id} (total: ${s.placementControls.size})`);
   return () => {
     if (s.placementControls.get(id) === registration) {
       s.placementControls.delete(id);
       releasePlacementHandoff(s.store, id, registration);
-      if (s.store.truth.isLocked(id, 'resize')) invalidate(s);
+      if (s.store.truth.isLocked(id, 'resize')) inputsChanged(s);
     }
   };
 }

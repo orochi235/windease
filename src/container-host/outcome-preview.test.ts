@@ -9,6 +9,7 @@ import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
 import type { AnyLayoutStrategy, HostPreview, LayoutStrategy, Overflow } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { runTrial } from '../store/trial.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { ContainerHost } from './host.js';
@@ -130,6 +131,60 @@ describe('previewLayout', () => {
     expect(after).toBeDefined();
     expect(preview.get(b)).toEqual(after);
   }
+
+  it('compares handles with the explicit state of the first headless draw', () => {
+    const { store, z, a, b, p } = sideBySide();
+    const strategy: LayoutStrategy<NodeId | undefined> = {
+      ...(stripStrategy as unknown as LayoutStrategy<NodeId | undefined>),
+      initialState: () => b,
+      layout(input) {
+        const result = stripStrategy.layout(
+          input as unknown as Parameters<typeof stripStrategy.layout>[0],
+        );
+        return {
+          ...result,
+          affordances: [
+            {
+              id: 'stateful',
+              kind: 'resize-x',
+              childId: input.preview ? a : (input.state ?? b),
+              rect: { x: 0, y: 0, w: 10, h: 10, z: 0 },
+            },
+          ],
+        };
+      },
+    };
+    const layout = runStrategyForContainer(store, z, viewport, strategy, a, {
+      insertId: p,
+      cursor: { x: 1, y: 1 },
+    });
+    expect(layout.isPreview).toBe(true);
+    expect(layout.affordances.map(({ childId }) => childId)).toEqual([a]);
+  });
+
+  it('refreshes preview seam bounds when a locked placement control changes', () => {
+    const { store, z, a, b, p } = sideBySide();
+    const third = asNodeId('third');
+    pane(store, third, z);
+    store.updateContainerConfig(z, { axis: 'y', resizeMode: 'neighbor', fill: false });
+    store.setLock(third, { resize: true });
+    for (const id of [a, b, third, p])
+      store.patchPlacement(id, { size: { h: 240 } }, { force: true });
+    const host = new ContainerHost(store, z, registry);
+    host.setViewport({ w: 200, h: 600 });
+    host.setPreview({ insertId: p, insertIndex: 3, cursor: { x: 1, y: 590 } });
+    const travel = () => {
+      const layout = host.layout();
+      expect(layout.isPreview).toBe(true);
+      return layout.affordances.find(({ id }) => id === 'resize-y-b')?.bounds?.atMax;
+    };
+    expect(travel()).toBe(false);
+    const release = host.registerPlacementControl(third, vi.fn());
+    expect(travel()).toBe(true);
+    release();
+    expect(travel()).toBe(false);
+    host.destroy();
+  });
 
   it('hides a reveal handle whose direction changes in the trial', () => {
     const { store, z, a, p } = sideBySide();

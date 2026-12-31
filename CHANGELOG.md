@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use live placement controls and explicit headless state when checking preview handles.
+
 - Keep sticky panes inside previewed splits positioned relative to their new split.
 
 - Refresh ancestor size limits when measuring a nested view changes which view supplies those limits.
