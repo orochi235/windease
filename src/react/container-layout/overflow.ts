@@ -276,7 +276,11 @@ function setLeadingMargin(el: HTMLElement, side: 'left' | 'top', value: number |
   }
 }
 
-/** Ask which declaration wins by changing just the generated value. */
+/**
+ * Ask which declaration wins by changing just the generated value. The probe only
+ * widens the margin: WebKit lays out to answer, and a narrower one would shrink the
+ * scroll range and clamp the scroll that holds the origin still.
+ */
 function generatedMarginWins(
   el: HTMLElement,
   computed: () => CSSStyleDeclaration | undefined,
@@ -288,7 +292,8 @@ function generatedMarginWins(
   const margin = side === 'left' ? 'marginLeft' : 'marginTop';
   // DOM adapters without CSS substitution expose the winning declaration itself.
   if (current === `var(--windease-overflow-${side})`) return true;
-  const probe = current === '0px' ? 1 : 0;
+  const wider = Math.ceil(generated) + 1;
+  const probe = current === `${wider}px` ? wider + 1 : wider;
   setLeadingMargin(el, side, probe);
   const follows = Number.parseFloat(computed()?.[margin] ?? '') === probe;
   setLeadingMargin(el, side, generated);
