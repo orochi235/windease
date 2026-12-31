@@ -1,8 +1,8 @@
 import { CapabilityMissingError, InvariantViolationError, NodeNotFoundError } from '../errors.js';
-import type { NodeId } from '../node.js';
+import type { Node, NodeId } from '../node.js';
 import { placeRunRespectingPins } from '../pinning.js';
 import type { SplitInput } from '../split-types.js';
-import { isSameRecord, requireNode, type StoreCore } from '../store/core.js';
+import { isSameRecord, isStillIn, requireNode, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { registerVisibleWrapper } from '../store/lifecycle.js';
 import { type GroupReplacementMoveOptions, REPLACE_GROUP_SLOT } from '../store/options.js';
@@ -83,6 +83,8 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
     );
   }
 
+  const parent = requireNode(c, parentId);
+  const target = requireNode(c, id);
   const slot = captureSlot(c, id, groupId, { strict: input.strict });
   const dock = prepareWrapDock(store, [id], groupId, true);
 
@@ -107,8 +109,9 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   slot.transfer();
   const hints = strictHints(input.strict);
 
+  let firstColumn: Node | undefined;
   if (input.direction === 'both') {
-    buildColumns(
+    firstColumn = buildColumns(
       store,
       id,
       groupId,
@@ -129,6 +132,17 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   dock.release();
   slot.restore();
   activate();
+  if (
+    !isStillIn(c, wrapper, parent) ||
+    !isStillIn(c, target, firstColumn ?? wrapper) ||
+    (firstColumn && !isStillIn(c, firstColumn, wrapper))
+  ) {
+    throw new InvariantViolationError(
+      'wrap-target-moved',
+      `a wrap hook moved or replaced ${id} while filling ${groupId}`,
+      { id, wrapperId: groupId },
+    );
+  }
 
   trace(
     'store',

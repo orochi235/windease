@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Roll back a split when a hook moves or replaces its original pane or wrapper.
+
 - Use registered row and grid layouts for strict admission, and check split pane floors in the settled built-in row.
 
 - Judge strict splits in the view that draws the target and require its registry to support newly wrapped containers.
