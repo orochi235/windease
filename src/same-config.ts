@@ -36,29 +36,25 @@ function isObject(value: unknown): value is object {
 function collectionIdentities(root: unknown): Set<object> | undefined {
   let identities: Set<object> | undefined;
   const visited = new Set<object>();
-  const mark = (value: unknown) => {
+  const visit = (value: unknown, exposed = false) => {
     if (!isObject(value)) return;
-    identities ??= new Set();
-    identities.add(value);
-  };
-  const visit = (value: unknown) => {
-    if (!isObject(value) || visited.has(value)) return;
+    if (exposed) {
+      identities ??= new Set();
+      if (identities.has(value)) return;
+      identities.add(value);
+    } else if (visited.has(value)) return;
     visited.add(value);
     if (value instanceof Map) {
       for (const [key, item] of value) {
-        mark(key);
-        visit(key);
-        visit(item);
+        visit(key, true);
+        visit(item, exposed);
       }
     } else if (value instanceof Set) {
-      for (const item of value) {
-        mark(item);
-        visit(item);
-      }
+      for (const item of value) visit(item, true);
     } else if (Array.isArray(value)) {
-      value.forEach(visit);
+      for (const item of value) visit(item, exposed);
     } else if (isPlainRecord(value)) {
-      for (const key of Object.keys(value)) visit(value[key]);
+      for (const key of Object.keys(value)) visit(value[key], exposed);
     }
   };
   visit(root);
