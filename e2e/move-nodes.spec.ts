@@ -11,7 +11,7 @@ import { openStory } from './fixtures.js';
 const STORY = 'store--moving-several-nodes--one-batch-versus-a-loop';
 
 const board = (page: Page, which: 'loop' | 'batch') =>
-  page.locator(`.pol-row > div:nth-child(${which === 'loop' ? 1 : 2})`);
+  page.locator(`.pol-row > .pol-column:nth-child(${which === 'loop' ? 1 : 2})`);
 
 const order = (page: Page, which: 'loop' | 'batch', parent: 'src' | 'dock') =>
   board(page, which).getByTestId(`order-${parent}`);
