@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep focus position announcements within the host scope and recover from a failed scope query.
+
 - Announce a pane as closed when it is hidden and removed in the same transaction.
 
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.

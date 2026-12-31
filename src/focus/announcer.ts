@@ -222,6 +222,11 @@ export function bindAnnouncer(
     say(emptied ? `${what}. Nothing left to focus` : what);
   });
 
+  const speaksForFocus = () => {
+    const focused = store.truth.focusedId;
+    return focused !== null && geometry?.isInFocusScope?.(focused) !== false;
+  };
+
   let queued = false;
   const offMoved = store.events.on('node.moved', (event) => {
     if (!bound) return;
@@ -244,55 +249,62 @@ export function bindAnnouncer(
         moved = new Map();
         draining = { moves: ready, changes };
         undrawn = createUndrawnChanges();
-        for (const [child, origin] of ready) {
-          if (!bound) break;
-          ready.delete(child);
-          if (
-            store.truth.getNode(child)?.lifecycle !== origin.lifecycle ||
-            !isFocusInside(store, child) ||
-            (store.truth.focusedId !== null &&
-              geometry?.isInFocusScope?.(store.truth.focusedId) === false)
-          )
-            continue;
-          guarded(() => {
-            const parent = store.truth.getParent(child);
-            if (!parent?.container || !shownBranch(store, parent.id, geometry, changes)) return;
-            // Arrival handlers have now committed placement and active tab.
-            const sameParent =
-              parent.id === origin.parent &&
-              machineIdentity(parent.lifecycle) === machineIdentity(origin.before.parent.lifecycle);
-            const order = reachableArrivals(
-              store,
-              parent,
-              geometry && undrawnGeometry(store, geometry, changes),
-            );
-            if (sameParent) {
-              const baseline = previousArrangement(
-                origin.fromTransaction ? parent : origin.before.parent,
-                origin.changes,
-              );
-              const source = origin.fromTransaction ? baseline.parent : origin.before.parent;
-              const { oldOrder, comparisonOrder } = reorderedPeers(
+        try {
+          for (const [child, origin] of ready) {
+            if (!bound) break;
+            ready.delete(child);
+            if (
+              store.truth.getNode(child)?.lifecycle !== origin.lifecycle ||
+              !isFocusInside(store, child)
+            )
+              continue;
+            guarded(() => {
+              if (!speaksForFocus()) return;
+              const parent = store.truth.getParent(child);
+              if (!parent?.container || !shownBranch(store, parent.id, geometry, changes)) return;
+              // Arrival handlers have now committed placement and active tab.
+              const sameParent =
+                parent.id === origin.parent &&
+                machineIdentity(parent.lifecycle) ===
+                  machineIdentity(origin.before.parent.lifecycle);
+              const order = reachableArrivals(
                 store,
                 parent,
-                { order: origin.before.order, peers: origin.before.peers, ...baseline.projection },
-                geometry && undrawnGeometry(store, geometry, changes, true),
-                source,
+                geometry && undrawnGeometry(store, geometry, changes),
               );
-              if (
-                oldOrder &&
-                comparisonOrder &&
-                oldOrder.length === comparisonOrder.length &&
-                oldOrder.indexOf(child) === comparisonOrder.indexOf(child)
-              )
-                return;
-            }
-            const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
-            const where = `${accessibleName(store.truth, parent.id)}${position}`;
-            say(`${accessibleName(store.truth, child)} moved to ${where}`);
-          });
+              if (sameParent) {
+                const baseline = previousArrangement(
+                  origin.fromTransaction ? parent : origin.before.parent,
+                  origin.changes,
+                );
+                const source = origin.fromTransaction ? baseline.parent : origin.before.parent;
+                const { oldOrder, comparisonOrder } = reorderedPeers(
+                  store,
+                  parent,
+                  {
+                    order: origin.before.order,
+                    peers: origin.before.peers,
+                    ...baseline.projection,
+                  },
+                  geometry && undrawnGeometry(store, geometry, changes, true),
+                  source,
+                );
+                if (
+                  oldOrder &&
+                  comparisonOrder &&
+                  oldOrder.length === comparisonOrder.length &&
+                  oldOrder.indexOf(child) === comparisonOrder.indexOf(child)
+                )
+                  return;
+              }
+              const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
+              const where = `${accessibleName(store.truth, parent.id)}${position}`;
+              say(`${accessibleName(store.truth, child)} moved to ${where}`);
+            });
+          }
+        } finally {
+          draining = undefined;
         }
-        draining = undefined;
       });
     }
     if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
@@ -333,7 +345,7 @@ export function bindAnnouncer(
   };
   const announceReorder = (event: Reordered, changes?: ArrangementChanges) => {
     const { parentId } = event;
-    if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
+    if (!bound || !speaksForFocus() || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
     const finalOrder = parent?.container?.childOrder;
     const id = finalOrder?.find((child) => isFocusInside(store, child));

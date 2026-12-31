@@ -2290,3 +2290,45 @@ it.each(['hide', 'hide then close', 'hide then refocus and close'] as const)(
     expect(adapter.spoken).toEqual([operation === 'hide' ? 'Editor hidden' : 'Editor closed']);
   },
 );
+
+it('does not announce an in-scope group reorder for an out-of-scope focused leaf', () => {
+  const store = row('root', ['notes', 'group']);
+  row('source', ['editor'], store);
+  store.ensureContainer(id('group'), 'strip');
+  store.moveNode(id('editor'), id('group'));
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isInFocusScope: (node) => node !== id('editor'),
+  });
+  store.reorderInParent(id('group'), 0);
+  expect(adapter.spoken).toEqual([]);
+});
+
+it('continues announcing deferred moves after a scope query throws', async () => {
+  const store = row('source', ['editor']);
+  row('middle', [], store);
+  row('target', [], store);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.setMeta(id('target'), { title: 'Target' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  let first = true;
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isInFocusScope: () => {
+      if (first) {
+        first = false;
+        throw new Error('Host detached');
+      }
+      return true;
+    },
+  });
+  store.moveNode(id('editor'), id('middle'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual([]);
+  store.moveNode(id('editor'), id('target'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Target, position 1 of 1']);
+});
