@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Avoid retaining IDs from abandoned React renders in mounted child registries.
+
 - Keep settle transitions enabled in independent React stores during an outer resize.
 
 - Keep ongoing subtypes off one-shot spells in the duel board.

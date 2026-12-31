@@ -274,7 +274,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
 
     return {
       observe(id) {
-        observed.add(id);
+        if (!parent) observed.add(id);
       },
       begin() {
         if (!reporting) return;
@@ -307,6 +307,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       },
       bind(host) {
         parent = host;
+        observed.clear();
         const sync = () => {
           const next = sortHosted(committed, host);
           if (next.every((id, index) => id === committed[index])) return;
