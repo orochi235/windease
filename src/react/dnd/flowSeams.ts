@@ -121,7 +121,6 @@ export function seamInLines(
   };
   let near = front && away(front, axis) === 0 && away(front, across) === 0 ? front : undefined;
   if (!near) {
-    let under = oneLine ? panes : panes.filter((pane) => away(pane, across) === 0);
     const isAhead = (pane: DropChild) => rectOf(pane)[across] > point[across] !== backwards;
     const firstOnLine = (next: DropChild): number => {
       let first = next;
@@ -139,15 +138,41 @@ export function seamInLines(
       }
       return panes.indexOf(first);
     };
-    if (!under.length) {
-      const byDistance = [...panes].sort((a, b) => away(a, across) - away(b, across));
-      const next = byDistance.find(isAhead);
-      const last = byDistance.find((pane) => !isAhead(pane));
-      if (!next) return panes.length;
-      if (!last || away(next, across) + away(last, across) <= gutter + 0.5)
-        return firstOnLine(next);
-      under = [byDistance[0]!];
-    } else if (!oneLine && spanningGutter > 0) {
+    let nearestLine: DropChild | undefined;
+    let latestStart = -Infinity;
+    let earliestEnd = Infinity;
+    if (!oneLine) {
+      let next: DropChild | undefined;
+      let last: DropChild | undefined;
+      let nextDistance = Infinity;
+      let lastDistance = Infinity;
+      for (const pane of panes) {
+        const rect = rectOf(pane);
+        const distance = away(pane, across);
+        if (distance === 0) {
+          latestStart = Math.max(latestStart, rect[across]);
+          earliestEnd = Math.min(earliestEnd, end(rect, across));
+        } else if (isAhead(pane)) {
+          if (distance < nextDistance) {
+            next = pane;
+            nextDistance = distance;
+          }
+        } else if (distance < lastDistance) {
+          last = pane;
+          lastDistance = distance;
+        }
+      }
+      if (latestStart === -Infinity) {
+        if (!next) return panes.length;
+        if (!last || nextDistance + lastDistance <= gutter + 0.5) return firstOnLine(next);
+        nearestLine =
+          nextDistance < lastDistance ||
+          (nextDistance === lastDistance && panes.indexOf(next) < panes.indexOf(last))
+            ? next
+            : last;
+      }
+    }
+    if (!oneLine && !nearestLine && spanningGutter > 0) {
       let next: DropChild | undefined;
       let before = Infinity;
       let after = Infinity;
@@ -165,8 +190,16 @@ export function seamInLines(
     }
     for (const pane of panes) {
       // A pane spanning two lines shares each with the panes beside it, but does not join them.
-      if (!oneLine && !under.includes(pane) && !under.every((other) => overlaps(pane, other)))
-        continue;
+      if (!oneLine) {
+        const rect = rectOf(pane);
+        const start = rect[across];
+        const edge = end(rect, across);
+        const sameLine = nearestLine
+          ? pane === nearestLine || overlaps(pane, nearestLine)
+          : away(pane, across) === 0 ||
+            (start < earliestEnd && (edge > latestStart || start === latestStart));
+        if (!sameLine) continue;
+      }
       const closer = near
         ? away(near, axis) - away(pane, axis) || away(near, across) - away(pane, across)
         : 0;

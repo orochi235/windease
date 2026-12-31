@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep wrapped flow seam lookup linear even when many panes overlap the hovered line.
+
 - Resolve flow and placed-grid insertion seams in layout coordinates under oblique rotations.
 
 - Keep stepped strip resize recipients from moving opposite to the requested trade.
