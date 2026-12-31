@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { elementFrame, holdingAncestors, scrollClip } from './element-frame.js';
+import { dropRect, elementFrame, holdingAncestors, scrollClip } from './element-frame.js';
 import { onScreen } from './space.js';
 
 it('counts page scrolling once when converting through the document scroller', () => {
@@ -105,4 +105,24 @@ it('converts coordinates for hosts that only measure rectangle edges', () => {
   expect(frame.toScreen({ x: 0, y: 0, z: 0, w: 10, h: 10 })).toMatchObject({ x: 20, y: 30 });
   expect(frame.toLayout(onScreen({ x: 30, y: 50 }))).toEqual({ x: 10, y: 20 });
   expect(frame.rectOf(child)).toEqual({ x: 10, y: 20, z: 0, w: 20, h: 30 });
+});
+
+it('measures the assigned element and text of a boxless shadow slot', () => {
+  const host = document.createElement('div');
+  const slot = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('slot'));
+  slot.style.display = 'contents';
+  const pane = host.appendChild(document.createElement('div'));
+  const text = host.appendChild(document.createTextNode('label'));
+  const range = document.createRange();
+  Object.defineProperty(range, 'getBoundingClientRect', {
+    value: () => {
+      if (range.startContainer !== host) return new DOMRect();
+      if (host.childNodes[range.startOffset] === pane) return new DOMRect(10, 20, 100, 40);
+      if (host.childNodes[range.startOffset] === text) return new DOMRect(5, 65, 30, 10);
+      return new DOMRect();
+    },
+  });
+  const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+  onTestFinished(() => createRange.mockRestore());
+  expect(dropRect(slot)).toMatchObject({ x: 5, y: 20, width: 105, height: 55 });
 });

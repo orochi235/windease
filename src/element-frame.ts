@@ -97,10 +97,31 @@ export function dropRect(el: Element, css?: CSSStyleDeclaration): DOMRect | unde
       return rect;
   }
   const range = el.ownerDocument.createRange();
-  range.selectNodeContents(el);
   // jsdom has ranges but does not measure them.
-  const rect = range.getBoundingClientRect?.();
-  return rect && (rect.width || rect.height) ? rect : undefined;
+  if (!range.getBoundingClientRect) return;
+  if (el.localName === 'slot' && 'assignedNodes' in el) {
+    const assigned = (el as HTMLSlotElement).assignedNodes({ flatten: true });
+    const Rect = el.ownerDocument.defaultView?.DOMRect;
+    if (Rect && assigned.length) {
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (const node of assigned) {
+        range.selectNode(node);
+        const rect = range.getBoundingClientRect();
+        if (!rect.width && !rect.height) continue;
+        left = Math.min(left, rect.left);
+        top = Math.min(top, rect.top);
+        right = Math.max(right, rect.right);
+        bottom = Math.max(bottom, rect.bottom);
+      }
+      return left === Infinity ? undefined : new Rect(left, top, right - left, bottom - top);
+    }
+  }
+  range.selectNodeContents(el);
+  const rect = range.getBoundingClientRect();
+  return rect.width || rect.height ? rect : undefined;
 }
 
 export function screenRectOf({
