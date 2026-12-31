@@ -1288,8 +1288,9 @@ The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 host. These channels are optional decoration. A strategy can also declare geometry
 as groups of four rectangle keys in
 `LayoutResult.channelRects`. Each entry needs four distinct keys that no
-other entry reuses. Desktop mirroring and warp transform those
-coordinates into the same space as the placements. Use keys that also differ
+other entry reuses. Desktop mirroring and the built-in `tilt` and `swell` passes transform those
+coordinates into the same space as the placements. A custom moving pass must
+map the declared rectangles too, following any enclosing rectangle or pane. Use keys that also differ
 from those emitted by the composed passes, such as `scale`, `keystone`,
 `focus`, `lift`, and `angle`. For a rectangle that
 should move with an enclosing rectangle, set `enclosing` to the enclosing

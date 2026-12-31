@@ -49,6 +49,10 @@ export interface Pass {
     affordance?: Affordance,
   ): LayoutPoint;
   /**
+   * A moving pass maps placements, affordance rectangles, sticky insets, and
+   * rectangles declared in channelRects, respecting their enclosing frames.
+   * Warp carries the geometry returned by the pass.
+   *
    * Carry the input overflow by retaining its reference, for example by spreading the result.
    * Return a fresh overflow object to state an extent, or omit the previous object to clear it.
    */

@@ -545,8 +545,9 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
   overflow?: Overflow;
   /**
    * Numeric values carried to the host, such as opacity, rotation and
-   * level of detail. Rectangles declared in `channelRects` are transformed
-   * by layout wrappers that change the coordinate space.
+   * level of detail. Rectangles declared in `channelRects` follow desktop
+   * mirroring and the built-in tilt and swell passes. Custom moving passes
+   * must map these rectangles, following any declared enclosing frame.
    */
   channels?: Map<TId, Record<string, number>>;
   /**
