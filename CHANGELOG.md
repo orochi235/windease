@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor a stack’s show-dropped policy when the arriving pane’s source group also unsplits.
+
 - Preserve a surviving tab explicitly selected by a departure hook.
 
 - Preserve groups whose departure hooks return all the panes being moved out.

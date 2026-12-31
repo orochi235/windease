@@ -16,6 +16,7 @@ import type { SplitStrict } from '../split-types.js';
 import { floatLayoutContext, floatViewport } from '../tear/hosts.js';
 import { containerStateFor, floatContext, prepareFloatSlot } from '../tear.js';
 import { trace } from '../trace.js';
+import { renameStackSlot } from './container.js';
 import { isSameRecord, isStillIn, replaceContainer, requireNode, type StoreCore } from './core.js';
 import { captureContainerStrategy } from './installation.js';
 import { arrange } from './move/order.js';
@@ -131,7 +132,7 @@ export function captureSlot(
       if (writesState && next !== store.truth.getContainerState(parentId)) {
         store.setContainerState(parentId, next, { force: true });
       }
-      if (options) store.updateContainerConfig(parentId, options, { force: true });
+      if (options) renameStackSlot(c, parentId, options);
       trace('store', `replace slot: ${outgoing} → ${incoming} in ${parentId}@${at}`, {
         state: writesState,
         config: options ? Object.keys(options) : [],

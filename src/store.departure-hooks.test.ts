@@ -133,6 +133,19 @@ describe('moves whose hooks change the tree', () => {
 
     expect(activeOf(store, 'src')).toBe('c');
   });
+  it.each(moves)('shows the arrival when %s also promotes a stack slot', (_name, move) => {
+    const store = new Store();
+    box(store, 'stack', undefined, { strategyId: 'stack', config: { show: 'dropped' } });
+    box(store, 'group', 'stack', { autoUnsplit: true });
+    pane(store, 'a', 'group');
+    pane(store, 'b', 'group');
+    new ContainerHost(store, id('stack'), new Map([['stack', stackStrategy as AnyStrategy]]));
+    store.setActiveChild(id('stack'), id('group'));
+
+    move(store, 'a', 'stack');
+
+    expect(activeOf(store, 'stack')).toBe('a');
+  });
 });
 
 describe('a removal whose departure hook changes the tree', () => {
