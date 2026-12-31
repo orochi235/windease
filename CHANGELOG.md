@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep desktop drags under the pointer when swell infers the grab from a fixed layout pointer.
+
 - Scale warped tab bands with their body even when the header fills the container.
 
 - Keep warped reveal handles attached to the sticky pane that carries them.

@@ -3198,6 +3198,52 @@ describe('warp inverts the motion of an affordance', () => {
     },
   );
 
+  it.each([
+    { axis: 'x', origin: 100, step: 1, follows: false, tilted: false },
+    { axis: 'x', origin: 0, step: 10, follows: false, tilted: false },
+    { axis: 'y', origin: 100, step: 1, follows: false, tilted: true },
+    { axis: 'x', origin: 100, step: 1, follows: true, tilted: true },
+    { axis: 'y', origin: 100, step: 1, follows: true, tilted: false },
+  ] as const)('infers a desktop grab in the old $axis swell field ($origin, follows=$follows, tilted=$tilted)', ({ axis, origin, step, follows, tilted }) => {
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const id = asNodeId('window');
+    const desktop = desktopStrategy();
+    const pass = swell({ axis, gain: 2, reach: 100 });
+    const strategy = warp(desktop, tilted ? [pass, tilt({ tilt: 0.5 })] : [pass]);
+    const options = { drag: true, handleSize: 100 };
+    const container = { w: 400, h: 400 };
+    store.registerNode(createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }));
+    store.registerNode(createNode({ id, parentId, placement: { x: origin, y: origin, size: { w: 100, h: 100 } } }));
+    store.showNode(id);
+    const input = (pointer: LayoutPoint) => {
+      const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
+      return { items, options, container, pointer, state: desktop.initialState(items, options) };
+    };
+    const center = ({ x, y, w, h }: Rect) => ({ x: x + w / 2, y: y + h / 2 });
+    const fixed = { x: 0, y: 0 };
+    let previous = fixed;
+    if (follows) {
+      // A following field can draw the pane's center under the old pointer.
+      for (let i = 0; i < 20; i++)
+        previous = center(strategy.layout(input(previous)).placements.get(id)!);
+    }
+    previous = center(strategy.layout(input(previous)).placements.get(id)!);
+    const point = { ...previous, [axis]: previous[axis] + step };
+    const pointer = follows ? point : fixed;
+    const affordance = strategy.layout(input(pointer)).affordances.find(({ id }) => id.startsWith('desktop:drag:'))!;
+    dispatchStrategyAffordance(strategy, {
+      ...input(pointer), store, parentId, affordance,
+      event: {
+        kind: 'drag', affordanceId: affordance.id, layoutPointer: pointer,
+        payload: { point, rawPoint: point, dx: point.x - previous.x, dy: point.y - previous.y },
+      },
+    });
+    const moved = center(strategy.layout(input(pointer)).placements.get(id)!);
+    expect(moved.x).toBeCloseTo(point.x, 2);
+    expect(moved.y).toBeCloseTo(point.y, 2);
+  });
+
   it('moves an unstepped strip divider under the cursor in a moving swell field', () => {
     const store = new Store();
     const parentId = asNodeId('strip');

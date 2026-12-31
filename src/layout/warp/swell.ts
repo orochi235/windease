@@ -239,7 +239,7 @@ export function swell(options: SwellOptions = {}): Pass {
       const crossExtent = mainAxis === 'x' ? pane.h : pane.w;
       if (mainExtent <= 0 || crossExtent <= 0) return point;
 
-      const oldField = fieldOf(options, { ...args, pointer: grab.screen }) ?? field;
+      const oldField = fieldOf(options, { ...args, pointer: grab.previousPointer }) ?? field;
       const oldStart = swellMain(pane[mainAxis], oldField);
       const oldLength = swellMain(pane[mainAxis] + mainExtent, oldField) - oldStart;
       const mainRatio = grab.ratio?.[mainAxis] ?? (grab.screen[mainAxis] - oldStart) / oldLength;

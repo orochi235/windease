@@ -55,9 +55,15 @@ export function invertPoint(
     panes: readonly (Rect | undefined)[];
     ratio?: LayoutPoint | undefined;
     resize?: boolean;
+    previousArgs: PassArgs;
   },
 ): LayoutPoint {
   const pointers = pointersFor(passes, args.pointer, args);
+  const previousPointers = translation
+    ? translation.previousArgs === args
+      ? pointers
+      : pointersFor(passes, translation.previousArgs.pointer, translation.previousArgs)
+    : undefined;
   let at = point;
   let previous = translation?.previous;
   for (let i = passes.length - 1; i >= 0; i--) {
@@ -79,6 +85,7 @@ export function invertPoint(
       pane && previous && previousScreen
         ? move?.(at, previous, pane, passArgs, {
             screen: previousScreen,
+            previousPointer: previousPointers?.[i],
             ratio: translation?.ratio,
             affordance,
           })
@@ -222,6 +229,13 @@ export function invertEvent(
     const { point: _point, ...rest } = event.payload;
     return { ...forwarded, payload: { ...rest, dx: 0, dy: 0 } };
   }
+  const previousAt =
+    previous && followsGesture && (edge === undefined || !grip)
+      ? {
+          ...at,
+          pointer: rawPoint ? { x: rawPoint.x - (dx ?? 0), y: rawPoint.y - (dy ?? 0) } : previous,
+        }
+      : at;
   const to = invertPoint(
     passes,
     point,
@@ -229,7 +243,7 @@ export function invertEvent(
     frames,
     affordance,
     previous && panes
-      ? { previous, panes, ratio: grabRatio, resize: edge !== undefined }
+      ? { previous, panes, ratio: grabRatio, resize: edge !== undefined, previousArgs: previousAt }
       : undefined,
   );
   payload.point = to;
@@ -252,14 +266,7 @@ export function invertEvent(
   }
   if (previous) {
     const isResize = affordance?.kind.startsWith('resize-');
-    const previousAt =
-      !grip && isResize && followsGesture
-        ? {
-            ...at,
-            pointer: rawPoint ? { x: rawPoint.x - (dx ?? 0), y: rawPoint.y - (dy ?? 0) } : previous,
-          }
-        : at;
-    const from = invertPoint(passes, previous, previousAt, frames, affordance);
+    const from = invertPoint(passes, previous, !grip && isResize ? previousAt : at, frames, affordance);
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
     if (grip && mapped) {

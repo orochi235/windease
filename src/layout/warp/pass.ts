@@ -73,6 +73,7 @@ export interface TranslatingPass extends Pass {
     args: PassArgs,
     grab: {
       screen: LayoutPoint;
+      previousPointer?: LayoutPoint | undefined;
       ratio?: LayoutPoint | undefined;
       affordance?: Affordance | undefined;
     },
