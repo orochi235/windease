@@ -15,6 +15,7 @@ import { containerStateFor } from '../tear.js';
 import {
   type StrictLimits,
   type StrictPane,
+  type StrictView,
   strictContext,
   strictNatural,
   stripFloor,
@@ -38,9 +39,10 @@ export function layOutRow(
     strategy: NonNullable<ReturnType<typeof focusLayoutInputs>['strategy']>;
   },
   atViewport = false,
+  view?: StrictView,
 ): LaidRow {
   const { strategy, includeChild, pointer } = inputs;
-  const inherited = strictContext(store, parent.id);
+  const inherited = strictContext(store, parent.id, view);
   const context = {
     ...inherited,
     includeChild,
