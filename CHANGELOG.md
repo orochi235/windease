@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve fitted self-alignment using the container’s writing direction, including RTL and vertical writing modes.
+
 - Restore generated overflow spacing in layout-hosting Panels when a logical margin’s CSS variable is unset.
 
 - Keep reversed scrollers anchored when their range stays fixed and restore the scroll displacement a container introduced when it unmounts.

@@ -1073,6 +1073,29 @@ describe('authored style on a fitted container', () => {
     return { box, frame: box.parentElement! };
   }
 
+  it('resolves fitted self-alignment from the box and parent writing directions', async () => {
+    const rules = document.createElement('style');
+    rules.textContent = '.rtl-fit { direction: rtl; } .vertical-fit { writing-mode: vertical-rl; }';
+    document.head.append(rules);
+    try {
+      const { box, frame } = mountFitted(
+        { placeSelf: 'safe self-start unsafe self-end', marginInlineStart: 20 },
+        false,
+        'rtl-fit',
+      );
+      expect(frame.style.placeSelf).toBe('safe start unsafe start');
+      expect(frame.style.marginRight).toBe('20px');
+      await act(async () => box.classList.replace('rtl-fit', 'vertical-fit'));
+      expect(frame.style.placeSelf).toBe('safe start unsafe start');
+      expect(frame.style.marginTop).toBe('20px');
+      await act(async () => box.classList.remove('vertical-fit'));
+      expect(frame.style.placeSelf).toBe('safe start unsafe end');
+      expect(frame.style.marginLeft).toBe('20px');
+    } finally {
+      rules.remove();
+    }
+  });
+
   it.each([false, true])(
     'keeps moved inline properties ahead of box class rules (Zone %s)',
     (preset) => {

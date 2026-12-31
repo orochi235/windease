@@ -13,7 +13,12 @@ import { canTransition } from '../css-transitions.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import type { ContainerLayout } from './layout.js';
-import { hasLogicalEdges, physicalEdges, type WritingAxes } from './logical.js';
+import {
+  hasLogicalEdges,
+  physicalEdges,
+  resolvesSelfAlignment,
+  type WritingAxes,
+} from './logical.js';
 import { splitFrameStyles } from './styles.js';
 
 /**
@@ -50,24 +55,43 @@ export function scrollExtentStyle(
 
 interface BoxStyle extends WritingAxes {
   hidden: boolean;
+  parent: WritingAxes | null;
 }
 
 /** The CSS values the frame needs from its box. */
-function useBoxStyle(ref: RefObject<Element | null>, enabled: boolean): BoxStyle | null {
+function useBoxStyle(
+  ref: RefObject<Element | null>,
+  enabled: boolean,
+  readParent = false,
+): BoxStyle | null {
   const [axes, setAxes] = useState<BoxStyle | null>(null);
-  const readAxes = useCallback((el: Element) => {
-    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
-    const direction = css?.direction || 'ltr';
-    const writingMode = css?.writingMode || 'horizontal-tb';
-    const hidden = css?.display === 'none';
-    setAxes((previous) =>
-      previous?.direction === direction &&
-      previous.writingMode === writingMode &&
-      previous.hidden === hidden
-        ? previous
-        : { direction, writingMode, hidden },
-    );
-  }, []);
+  const readAxes = useCallback(
+    (el: Element) => {
+      const win = el.ownerDocument.defaultView;
+      const css = win?.getComputedStyle(el);
+      const direction = css?.direction || 'ltr';
+      const writingMode = css?.writingMode || 'horizontal-tb';
+      const hidden = css?.display === 'none';
+      const parentElement = readParent && el.parentElement?.parentElement;
+      const parentCss = parentElement ? win?.getComputedStyle(parentElement) : undefined;
+      const parent = parentElement
+        ? {
+            direction: parentCss?.direction || 'ltr',
+            writingMode: parentCss?.writingMode || 'horizontal-tb',
+          }
+        : null;
+      setAxes((previous) =>
+        previous?.direction === direction &&
+        previous.writingMode === writingMode &&
+        previous.hidden === hidden &&
+        previous.parent?.direction === parent?.direction &&
+        previous.parent?.writingMode === parent?.writingMode
+          ? previous
+          : { direction, writingMode, hidden, parent },
+      );
+    },
+    [readParent],
+  );
   const observeAxes = useCallback(
     (el: Element) => {
       readAxes(el);
@@ -89,8 +113,10 @@ export function useFittedStyle(
   fitted: boolean,
   style: CSSProperties | undefined,
 ): (ReturnType<typeof splitFrameStyles> & { hidden: boolean }) | undefined {
-  const box = useBoxStyle(ref, fitted);
-  return fitted ? { ...splitFrameStyles(style, box), hidden: box?.hidden ?? false } : undefined;
+  const box = useBoxStyle(ref, fitted, fitted && resolvesSelfAlignment(style));
+  return fitted
+    ? { ...splitFrameStyles(style, box, box?.parent), hidden: box?.hidden ?? false }
+    : undefined;
 }
 
 /**

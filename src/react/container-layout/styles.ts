@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { type FitMode, type PlacedRect, type View, viewTransform } from '../../index.js';
 import { components } from '../css-length.js';
-import { physicalEdges, type WritingAxes } from './logical.js';
+import { physicalEdges, physicalSelfAlignment, type WritingAxes } from './logical.js';
 
 /** The transform that shows a laid-out box at `view`, or nothing for the
  *  identity so an unviewed container carries no transform at all. */
@@ -250,6 +250,7 @@ const UNPOSITIONED = /^(static|initial|unset|revert|revert-layer)$/i;
 export function splitFrameStyles(
   style: CSSProperties | undefined,
   axes: WritingAxes | null,
+  parentAxes: WritingAxes | null = null,
 ): {
   frameItems: CSSProperties;
   boxStyle: CSSProperties;
@@ -260,7 +261,7 @@ export function splitFrameStyles(
     // Hiding the box alone would leave its frame's slot in the parent layout.
     const framed = frameItemStyle(key, value);
     // Either element can hold a property that a transition animates.
-    if (movesToFrame(key, value)) frame[key] = value;
+    if (movesToFrame(key, value)) frame[key] = physicalSelfAlignment(key, value, axes, parentAxes);
     if (!framed) box[key] = value;
     else if (key.startsWith('margin')) box[key] = 0;
     else if (
