@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve the explicit Zone view when fit has no designed viewport.
+
 - Report delayed controlled sizes and keyboard hide restorations when their owners apply them, even after the handle detaches.
 
 - Settle collapse acceptance in rounds so sibling drop targets do not recursively probe one another.
