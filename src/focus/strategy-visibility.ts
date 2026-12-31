@@ -11,6 +11,7 @@ import type { AnyLayoutStrategy, Size, StrategyRegistry, VisibleRect } from '../
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { sameConfig, strategyOptions } from '../same-config.js';
+import type { LayoutPoint } from '../space.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { captureContainerStrategy, installedStrategy } from '../store/installation.js';
@@ -26,7 +27,7 @@ export interface AttachedHost {
   layoutViewport?: () => VisibleRect;
   natural: () => ReadonlyMap<string, Size>;
   drag: () => CollapseDrag | undefined;
-  pointer: () => { x: number; y: number } | undefined;
+  pointer: () => LayoutPoint | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
   /** A host of `id`, somewhere below, came, left others drawing it, or lays its children out with
    *  other inputs. What this one projects from there, a limit, a lock, or a collapse, may have moved. */
@@ -324,7 +325,7 @@ export interface HeadlessInputs {
   storedState: unknown;
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  pointer: { x: number; y: number } | undefined;
+  pointer: LayoutPoint | undefined;
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
 }

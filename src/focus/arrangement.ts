@@ -27,6 +27,7 @@ import type {
 } from '../layout-types.js';
 import type { Node } from '../node.js';
 import { isRecord, strategyOptions } from '../same-config.js';
+import type { LayoutPoint } from '../space.js';
 import type { StoreView } from '../store/view.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
@@ -272,6 +273,7 @@ function buildArrangement(
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const areas: ((size: Size) => { size: Size; dy: number })[] = [];
   let paged = false;
+  let deformed = false;
   let flowed = false;
   let pageScoped = false;
   let crossSizeAxis: CrossSizeAxis | undefined;
@@ -304,7 +306,8 @@ function buildArrangement(
       tabFilters.push(select);
       filters.push(select);
     }
-    if (wrapper.options !== 'shared') {
+    if (wrapper.options === 'shared') deformed = true;
+    else {
       const authoredInner = innerConfig(authoredOptions, true);
       if (authoredInner !== authoredOptions)
         outerOptions.push({ options: authoredOptions, flat: true });
@@ -384,6 +387,8 @@ function buildArrangement(
     tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0;
   return {
     arranges,
+    undeformedStrategy: deformed ? (strategy as AnyLayoutStrategy) : undefined,
+    undeformedState: deformed ? state : undefined,
     host: layout?.host,
     options,
     outer,
@@ -426,7 +431,7 @@ function buildArrangement(
         state: unknown,
         candidates: LayoutItem[],
         viewport: Size | undefined,
-        pointer: { x: number; y: number } | undefined,
+        pointer: LayoutPoint | undefined,
       ): unknown => {
         if (!strategy) return state;
         const layer = layerInside(strategy, options);

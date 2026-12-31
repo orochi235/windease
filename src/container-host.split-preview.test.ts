@@ -6,6 +6,7 @@ import { floatingStrategy } from './layout/floating.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { HostPreview, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import { strategyOptions } from './same-config.js';
 import { Store } from './store/index.js';
 import { withDropOutcome } from './test-utils/drop-outcome.js';
@@ -391,4 +392,48 @@ describe('ContainerHost collapse beside a split preview', () => {
     expect(h.layout()).toBe(fallback);
     h.destroy();
   });
+});
+
+it('borrows the turned slot footprint on the first headless preview', () => {
+  const store = build('custom');
+  store.updateContainerConfig(Z, { fill: false });
+  store.setHints(B, { turn: 90, sizing: { w: 'content', h: 'content' } });
+  const viewport = { w: 500, h: 300 };
+  const natural = new Map([[B, { w: 120, h: 40 }]]);
+  const draw = (preview?: HostPreview) =>
+    runStrategyForContainer(
+      store,
+      Z,
+      viewport,
+      stripStrategy,
+      undefined,
+      preview,
+      natural,
+      undefined,
+      undefined,
+      undefined,
+      STRIP,
+    );
+  const first = draw(splitOntoB);
+  expect(first.isPreview).toBe(true);
+  expect(first.placements.get(A)?.w).toBe(40);
+  draw();
+  expect(draw(splitOntoB).placements).toEqual(first.placements);
+});
+
+it('uses an attached registry for unhosted child limits in headless previews', () => {
+  const store = build();
+  store.ensureContainer(B, 'nested', {});
+  const child = asNodeId('child');
+  store.registerNode(createNode({ id: child, parentId: B }));
+  store.showNode(child);
+  const nested = { ...stripStrategy, limits: () => ({ min: { w: 140 } }) };
+  const h = host(store, new Map([...STRIP, ['nested', nested as never]]));
+  const draw = (preview?: HostPreview) =>
+    runStrategyForContainer(store, Z, { w: 200, h: 150 }, stripStrategy, undefined, preview);
+  expect(draw().placements.get(B)?.w).toBe(140);
+  const preview = draw({ insertId: 'a', cursor: { x: 190, y: 5 }, insertIndex: 1 });
+  expect(preview.isPreview).toBe(true);
+  expect(preview.placements.get(B)?.w).toBe(140);
+  h.destroy();
 });

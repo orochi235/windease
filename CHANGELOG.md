@@ -24,6 +24,54 @@ section below.
 
 - Use the supplied measurements when allocating columns in a strict two-axis split.
 
+- Keep an imperatively cleared nested setting when an unrelated layout declaration changes.
+
+- Keep lookups keyed by declared inner option bags working after reconciliation.
+
+- Detect changes to shared option references when applying strategy configuration.
+
+- Clear shared options consistently when moving a declaration between flat and nested forms.
+
+- Preserve live raise and drop settings when flattening nested layout options.
+
+- Preserve turned pane slot widths and heights beside fixed or proportional siblings.
+
+- Keep split slot proportions under Warp passes that resize the drawn slot.
+
+- Solve independent workspace size constraints separately when rows share a fixed-size pane.
+
+- Reject strict splits when their renderer reports overflow beyond the leading edge of a slot.
+
+- Keep the proportions of an undrawn split slot when a nested pane supplies its minimum size.
+
+- Preserve turned pane footprints when splitting off-page or previewing a first headless layout.
+
+- Require layout-space pointers in headless layout and container hosts.
+
+- Preserve nested strategy limits from an attached host’s registry in headless previews.
+
+- Use the participating host’s measured layout and active drag when projecting focus succession.
+
+- Keep capacity-excluded collapsed panes outside the drop area and query held panes together during headless hit-testing.
+
+- Allow navigation through flow and opaque layout branches when their old placement measurements are stale.
+
+- Use the projected fallback tab when choosing focus in an unmeasured custom stack.
+
+- Keep drag-open panes out of focus navigation when their slots have no usable area.
+
+- Refresh headless visibility when the supplied registry changes nested size limits.
+
+- Use each drawing host’s strategy when projecting inherited resize locks for visibility.
+
+- Preserve option references shared with descendants of Map keys and Set members in previews.
+
+- Preserve null-prototype option dictionaries in split previews.
+
+- Document how desktop window ranks control stacking and raising.
+
+- Recheck the destination focus scope when applying a pending keyboard move.
+
 - Keep focus geometry scoped to its renderer and reuse alternate measurements when another view withdraws.
 
 - Refresh coordinates and focus eligibility after positioning and query containers resize or panes move between slots.

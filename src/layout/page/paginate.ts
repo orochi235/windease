@@ -6,6 +6,7 @@ import type {
   LayoutStrategy,
   Size,
 } from '../../layout-types.js';
+import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { readCount } from '../capacity.js';
 import { isPlainObject } from '../config-check.js';
@@ -209,7 +210,7 @@ export function paginate<TInner>(
   state: PageState<TInner>,
   options: Record<string, unknown>,
   preview?: LayoutPreview,
-  pointer?: { x: number; y: number },
+  pointer?: LayoutPoint,
   hidden?: HiddenItem[],
 ): Paged<TInner> {
   const cfg = options as PageConfig;

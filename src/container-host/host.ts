@@ -11,6 +11,7 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import type { LayoutPoint } from '../space.js';
 import { coreOf, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
@@ -225,7 +226,7 @@ export class ContainerHost {
    * re-runs the layout, which is the point and also the cost. `observePointer`
    * is the DOM convenience over it.
    */
-  setPointer(p: { x: number; y: number } | null): void {
+  setPointer(p: LayoutPoint | null): void {
     setPointer(this.#s, p);
   }
 

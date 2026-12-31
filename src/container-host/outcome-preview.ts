@@ -27,6 +27,7 @@ import type {
 import type { Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
+import type { LayoutPoint } from '../space.js';
 import { wrapperSlotNaturalSize } from '../split-fit.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
@@ -46,7 +47,7 @@ export interface OutcomeLayoutInputs {
   readonly includeChild?: (node: Node) => boolean;
   /** The drag in flight, for the collapse policy. */
   readonly drag?: CollapseDrag;
-  readonly pointer?: { x: number; y: number };
+  readonly pointer?: LayoutPoint;
   /** The sample's cursor, handed on only while the dragged child is laid out here. */
   readonly preview?: Pick<HostPreview, 'insertId' | 'cursor'>;
 }
@@ -285,12 +286,11 @@ export function previewLayout(
     return size;
   };
   const seed = (wrapper: Node, child: Node, measurement: Size) => {
-    const size = wrapperSlotNaturalSize(
-      store,
-      wrapper,
-      store.truth.getNode(child.id) ?? child,
-      measurement,
-    );
+    const incumbent = store.truth.getNode(child.id) ?? child;
+    const parent = incumbent.membership && store.truth.getNode(incumbent.membership.parentId);
+    const strategy =
+      parent?.container && previewStrategyFor(parent.id, parent.container.strategyId, inputs);
+    const size = wrapperSlotNaturalSize(store, wrapper, incumbent, measurement, strategy);
     if (!size) return undefined;
     trace('layout', `preview: new wrapper ${wrapper.id} measured as ${child.id}`);
     seeded ??= new Map(natural);

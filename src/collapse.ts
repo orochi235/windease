@@ -1,19 +1,14 @@
 import { beforePromotion, type DepartureReplacement } from './drop-departure.js';
-import {
-  containerStrategy,
-  focusLayoutInputs,
-  reachesLayout,
-} from './focus/strategy-visibility.js';
+import { containerStrategy, reachesLayout } from './focus/strategy-visibility.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
-import { layoutRow } from './layout-node-adapter.js';
-import type { DepartureLayout, LayoutStrategy } from './layout-types.js';
+import type { LayoutStrategy } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
 import { recentAfter } from './store/fallback.js';
 import type { Store } from './store/index.js';
 import { captureStandings, departureSelection } from './store/move/settle.js';
-import { departStrategies } from './store/participants.js';
+import { projectedDepartures } from './store/participants.js';
 import { frontRecentTab } from './store/recent-tabs.js';
 import { type CapturedRow, captureRow } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
@@ -332,31 +327,9 @@ export function projectedDepartureState(
   parent: Node,
   state: unknown,
   id: NodeId,
-  departureLayout?: () => DepartureLayout | undefined,
 ): unknown {
   if (state === undefined) return state;
-  const strategies = departStrategies(view.store, parent.id);
-  if (strategies.length === 0) return state;
-  const context = departureLayout
-    ? departureLayout()
-    : (() => {
-        const inputs = focusLayoutInputs(view.store, parent);
-        const { viewport, pointer } = inputs;
-        if (!viewport) return undefined;
-        const row = layoutRow(view, parent.id, inputs, {
-          children: (parent.container?.childOrder ?? []).flatMap(
-            (child) => view.getNode(child) ?? [],
-          ),
-        });
-        return {
-          items: row.items,
-          container: viewport,
-          options: strategyOptions(parent.container?.config),
-          ...(pointer ? { pointer } : {}),
-          ...(row.hidden.length ? { hidden: row.hidden } : {}),
-        };
-      })();
-  for (const strategy of strategies) {
+  for (const { strategy, context } of projectedDepartures(view.store, parent.id)) {
     try {
       return strategy.depart?.(id, state, context);
     } catch (error) {

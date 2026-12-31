@@ -122,7 +122,11 @@ function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
 type MoveView = Pick<MoveWorld, 'store' | 'strategies' | 'geometry' | 'readCollapseDrag'>;
 
 function moveTargetIsShown(store: Store, id: NodeId, view: MoveView): boolean {
-  return isFocusable(store.truth, id) && keyboardMoveShown(view, id);
+  return (
+    view.geometry?.isInFocusScope?.(id) !== false &&
+    isFocusable(store.truth, id) &&
+    keyboardMoveShown(view, id)
+  );
 }
 
 /** The one world a move is resolved and committed in. */

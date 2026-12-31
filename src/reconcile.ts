@@ -2,11 +2,13 @@ import { type ChildSort, defaultChildSort } from './child-sort.js';
 import { CONTAINER_CONFIG_KEYS } from './container-config.js';
 import { effectiveStack } from './focus/arrangement.js';
 import { containerStrategy } from './focus/strategy-visibility.js';
+import { machineIdentity } from './fsm.js';
 import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
 import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
 import {
+  type ConfigComparator,
   configComparator,
   isPlainRecord,
   isRecord,
@@ -16,6 +18,8 @@ import {
 import { coreOf } from './store/core.js';
 import type { Store } from './store/index.js';
 import { type ConfigWriteOptions, DECLARES_SELECTION, REPLACE_CONFIG } from './store/options.js';
+import { mutate } from './store/transaction.js';
+import { writeIdentity } from './store/write.js';
 import { trace } from './trace.js';
 
 /** A child as a binding observed it: its id, plus an optional sort key. */
@@ -145,6 +149,8 @@ export function reconciliationOptionsFor(
   return reconciliationOptionsFor(wrapped.inner) ?? { mode: 'shared' };
 }
 
+const declarationLocations = new WeakMap<object, { declaration: unknown; reached: OptionBag }>();
+
 /**
  * Reconcile a declared container config against the one the last render
  * declared. Skips under the container's arrange lock.
@@ -173,23 +179,33 @@ export function reconcileContainerConfig(
   }
   const node = store.truth.getNode(id);
   const current = node?.container?.config;
+  const scope = innerOptions ?? (node && reconciliationOptionsFor(containerStrategy(store, node)));
+  const life = scope && node && machineIdentity(node.lifecycle);
+  const prior = life && declarationLocations.get(life);
+  const reached = prior && sameConfig(prior.declaration, prev) ? prior.reached : undefined;
   const opaque = [next, prev, current].some((value) => isRecord(value) && !isPlainRecord(value));
   const update = opaque
     ? next
     : isRecord(next) && !isRecord(current)
       ? Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined))
-      : reconcileOptions(
-          next,
-          prev,
-          current,
-          innerOptions ?? (node && reconciliationOptionsFor(containerStrategy(store, node))),
-          compare,
-        );
+      : reconcileOptions(next, prev, current, scope, compare, reached);
   const opts: ConfigWriteOptions = {
     [REPLACE_CONFIG]: opaque,
     [DECLARES_SELECTION]: declaresSelection(store, id, next, prev),
   };
-  store.updateContainerConfig(id, update, opts);
+  if (life && scope) {
+    const c = coreOf(store);
+    mutate(c, () => {
+      store.updateContainerConfig(id, update, opts);
+      const settled = store.truth.getNode(id)?.container?.config;
+      if (isPlainRecord(next) && isPlainRecord(settled) && isPlainRecord(settled.inner)) {
+        writeIdentity(c, declarationLocations, life, {
+          declaration: next,
+          reached: reachedOptions(next, settled, scope, [], reached),
+        });
+      } else if (prior) writeIdentity(c, declarationLocations, life, undefined);
+    });
+  } else store.updateContainerConfig(id, update, opts);
   return next;
 }
 
@@ -246,13 +262,14 @@ function reconcileOptions(
   current: unknown,
   innerOptions: ReconcileInnerOptions | undefined,
   compare: CompareOptions,
+  reached?: OptionBag,
 ): unknown {
   if ((next !== undefined && !isRecord(next)) || (prev !== undefined && !isRecord(prev)))
     return next;
   const declared = isRecord(next) ? next : {};
   const before = isRecord(prev) ? prev : {};
   if (!isRecord(current)) return configPatch(declared, before, current, compare);
-  return scopedConfigPatch(declared, before, current, innerOptions, compare);
+  return scopedConfigPatch(declared, before, current, innerOptions, compare, reached);
 }
 
 function forwardedOptions(
@@ -264,17 +281,16 @@ function forwardedOptions(
     Object.entries(bag).filter(
       ([key]) =>
         key !== 'inner' &&
-        !CONTAINER_CONFIG_KEYS.has(key) &&
-        (scope?.mode !== 'flat' ||
-          scope.keys.has(key) ||
-          (includeShared && scope.shared?.has(key)) ||
-          (scope.own !== undefined && !scope.own.has(key))),
+        ((scope?.mode === 'flat' &&
+          (scope.keys.has(key) || (includeShared && scope.shared?.has(key)))) ||
+          (!CONTAINER_CONFIG_KEYS.has(key) &&
+            (scope?.mode !== 'flat' || (scope.own !== undefined && !scope.own.has(key))))),
     ),
   );
 }
 
 type OptionBag = Record<string, unknown>;
-type CompareOptions = (a: unknown, b: unknown) => boolean;
+type CompareOptions = ConfigComparator;
 
 /** What one wrapper reads in a config: its own options, and the bag it hands its inner strategy. */
 function readScope(bag: OptionBag, scope: ReconcileInnerOptions) {
@@ -304,6 +320,7 @@ function reachedOptions(
   live: OptionBag,
   scope: ReconcileInnerOptions | undefined,
   path: readonly OptionBag[] = [],
+  remembered?: OptionBag,
 ): OptionBag {
   if (path.includes(declared)) return declared;
   const nextPath = [...path, declared];
@@ -313,19 +330,35 @@ function reachedOptions(
     const from = readScope(declared, scope);
     const at = readScope(live, scope);
     return {
-      ...reachedOptions(from.outer, at.outer, undefined, nextPath),
-      inner: reachedOptions(from.inner, at.inner, scope.inner, nextPath),
+      ...reachedOptions(from.outer, at.outer, undefined, nextPath, remembered),
+      inner: reachedOptions(
+        from.inner,
+        at.inner,
+        scope.inner,
+        nextPath,
+        strategyOptions(remembered?.inner),
+      ),
     };
   }
   return Object.fromEntries(
     Object.entries(declared).flatMap(([key, value]) => {
-      if (!Object.hasOwn(live, key)) return [];
+      if (
+        value === undefined ||
+        (!Object.hasOwn(live, key) && (!remembered || !Object.hasOwn(remembered, key)))
+      )
+        return [];
       const at = live[key];
       return [
         [
           key,
           isOptionGroup(key) && isPlainRecord(value) && isPlainRecord(at)
-            ? reachedOptions(value, at, key === 'inner' ? scope?.inner : undefined, nextPath)
+            ? reachedOptions(
+                value,
+                at,
+                key === 'inner' ? scope?.inner : undefined,
+                nextPath,
+                strategyOptions(remembered?.[key]),
+              )
             : value,
         ],
       ];
@@ -345,11 +378,14 @@ function reconcileInnerBag(
   live: OptionBag,
   scope: ReconcileInnerOptions | undefined,
   compare: CompareOptions,
+  reached?: OptionBag,
 ): OptionBag {
   if (!isPlainRecord(next) || !isPlainRecord(prev) || !isPlainRecord(live)) {
     return compare(next, prev) ? live : next;
   }
-  const patch = scopedConfigPatch(next, prev, live, scope, compare);
+  // A live edit inside an identity-bearing bag gives way when its declaration changes.
+  if (compare.keepsIdentity(next)) return compare(next, prev) ? live : next;
+  const patch = scopedConfigPatch(next, prev, live, scope, compare, reached);
   return Object.keys(patch).length === 0 ? live : mergeConfigRecord(live, patch);
 }
 
@@ -359,18 +395,30 @@ function scopedConfigPatch(
   current: OptionBag,
   scope: ReconcileInnerOptions | undefined,
   compare: CompareOptions,
+  reached?: OptionBag,
 ): OptionBag {
   if (!scope) return unscopedConfigPatch(declared, before, current, compare);
   const next = readScope(declared, scope);
   const prev = readScope(before, scope);
   const live = readScope(current, scope);
+  const reachedInner = isRecord(reached?.inner) ? reached.inner : undefined;
   // `inner` may be an option of the strategy's own, such as a preset's name.
   const replaced = !next.nested && declared.inner !== undefined;
+  if (next.nested && compare.keepsIdentity(declared.inner)) {
+    return configPatch(declared, before, current, compare);
+  }
   if (!next.nested && !prev.nested && (replaced || scope.mode !== 'flat' || !live.nested))
     return configPatch(declared, before, current, compare);
   if (scope.mode !== 'flat') {
     if (replaced) return configPatch(declared, before, current, compare);
-    const inner = reconcileInnerBag(next.inner, prev.inner, live.inner, scope.inner, compare);
+    const inner = reconcileInnerBag(
+      next.inner,
+      prev.inner,
+      live.inner,
+      scope.inner,
+      compare,
+      reachedInner,
+    );
     return {
       ...configPatch(next.outer, prev.outer, current, compare),
       inner: next.nested || Object.keys(inner).length > 0 ? inner : undefined,
@@ -383,14 +431,25 @@ function scopedConfigPatch(
   let baseline =
     prev.nested === live.nested || (prev.nested && next.nested)
       ? prev.inner
-      : reachedOptions(prev.inner, live.inner, scope.inner);
+      : (reachedInner ?? reachedOptions(prev.inner, live.inner, scope.inner));
   // A setting both scopes read stays declared for the inner one while the outer keeps it.
   if (next.nested && !prev.nested)
     baseline = omitOptions(
       baseline,
-      (key) => isShared(key) && !Object.hasOwn(next.inner, key) && Object.hasOwn(next.outer, key),
+      (key) =>
+        isShared(key) &&
+        !Object.hasOwn(next.inner, key) &&
+        Object.hasOwn(next.outer, key) &&
+        next.outer[key] !== undefined,
     );
-  const inner = reconcileInnerBag(next.inner, baseline, live.inner, scope.inner, compare);
+  const inner = reconcileInnerBag(
+    next.inner,
+    baseline,
+    live.inner,
+    scope.inner,
+    compare,
+    reachedInner,
+  );
 
   if (next.nested) {
     const { inner: _next, ...nextFlat } = declared;
@@ -402,9 +461,9 @@ function scopedConfigPatch(
   // Shared values that belong to the outer scope take precedence when flattening.
   const outerOwns = (key: string) =>
     isShared(key) &&
-    (Object.hasOwn(next.outer, key) ||
-      Object.hasOwn(live.outer, key) ||
-      Object.hasOwn(prev.outer, key));
+    (Object.hasOwn(next.outer, key)
+      ? next.outer[key] !== undefined
+      : Object.hasOwn(live.outer, key) || Object.hasOwn(prev.outer, key));
   // Keep separate bags if one flat key cannot represent both live values, or
   // if flattening would move a deeper inner bag to the wrong wrapper.
   const keepsNested =
@@ -414,7 +473,8 @@ function scopedConfigPatch(
       Object.hasOwn(inner, 'inner') ||
       Object.keys(inner).some(
         (key) =>
-          outerOwns(key) &&
+          (outerOwns(key) ||
+            (CONTAINER_CONFIG_KEYS.has(key) && !scope.keys.has(key) && !isShared(key))) &&
           !sameConfig(
             inner[key],
             Object.hasOwn(outerPatch, key) ? outerPatch[key] : live.outer[key],
@@ -474,6 +534,7 @@ function configPatch(
     const live = isRecord(current) ? current[key] : undefined;
     if (
       isOptionGroup(key) &&
+      !compare.keepsIdentity(value) &&
       (value === undefined || isPlainRecord(value)) &&
       (live === undefined || isPlainRecord(live)) &&
       (before[key] === undefined || isPlainRecord(before[key])) &&

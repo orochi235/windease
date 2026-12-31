@@ -279,7 +279,14 @@ function askHost(
       omitted,
       replacement,
     );
-    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer: undefined, registry };
+    const ctx = {
+      natural,
+      drag: drag ?? undefined,
+      includeChild,
+      pointer: undefined,
+      registry,
+      strategy,
+    };
     const tracking = capturingTrialInputs(store);
     const row = layoutRow(
       view,
@@ -359,32 +366,17 @@ function askHost(
           active,
           container.recentIds,
         );
-        if (selection)
+        if (selection) {
           options = mergeConfigRecord(options, stack.patch({ activeId: selection.activeId }));
+          arrangement = arranged(options);
+        }
       }
     }
 
     const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
     let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {
-      state = projectedDepartureState(view, parent, state, id, () => {
-        if (!viewport) return undefined;
-        const beforeDeparture = layoutRow(view, parent.id, ctx, {
-          children: order.flatMap((child) => read(child) ?? []),
-        });
-        const layoutViewport = host?.layoutViewport?.();
-        return withLayoutPointer(
-          {
-            items: beforeDeparture.items,
-            ...(layoutViewport ? { layoutViewport } : {}),
-            container: viewport,
-            options: strategyOptions(container.config),
-            ...(beforeDeparture.hidden.length ? { hidden: beforeDeparture.hidden } : {}),
-          },
-          layout,
-          tracking,
-        );
-      });
+      state = projectedDepartureState(view, parent, state, id);
     };
     if (
       projection.removeSlot &&
@@ -441,7 +433,8 @@ function askHost(
       for (const id of asked.keys()) {
         const r = placements.get(id);
         if (!r) answers.set(id, 'unplaced');
-        else if (r.collapsed) put(id, 'collapsed');
+        else if (r.collapsed)
+          answers.set(id, openedByDrag.has(id) && usableRect(r) ? 'open' : 'collapsed');
         else if (!usableRect(r)) answers.set(id, 'small');
         else put(id, !enterable || enterable.has(id) ? 'open' : 'small');
       }
@@ -455,16 +448,16 @@ function askHost(
         strategy.arranges === 'row'
           ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
           : asking;
-      const ask = (asking: typeof items) => {
-        const query = { items: judge(asking), state, options, ...beside };
+      const ask = (asking: typeof items, config = options) => {
+        const query = { items: judge(asking), state, options: config, ...beside };
         if (strategy.shownChildren)
           return strategy.shownChildren(withLayoutPointer(query, pointerLayout, trackPointer));
-        if (!stack) return undefined;
-        const tabs = stack.items(query.items);
+        if (arrangement?.arranges !== 'stack') return undefined;
+        const tabs = arrangement.items(query.items);
         const front = stackStrategy.shownChildren?.({
           items: tabs,
           state: undefined,
-          options: stack.options,
+          options: arrangement.options,
         });
         const tabIds = new Set(tabs.map(({ id }) => id));
         return (
@@ -491,16 +484,26 @@ function askHost(
           )
         : undefined;
       const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
+      const zoom = arrangement?.options.zoom;
+      const collapsed = items.some((item) => item.collapse && !tabbed.has(item.id))
+        ? new Set(
+            ask(
+              items.map((item) => {
+                if (!item.collapse || tabbed.has(item.id)) return item;
+                const { collapse: _held, ...open } = item;
+                return enlarged(open);
+              }),
+              arrangement && items.some((item) => item.id === zoom && item.collapse)
+                ? mergeConfigRecord(options, arrangement.patch({ zoom: undefined }))
+                : options,
+            ),
+          )
+        : undefined;
       for (const [id, item] of asked) {
-        const { collapse: held, ...open } = item;
         if (eligible.has(id)) put(id, 'open');
-        else if (!held) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
+        else if (!item.collapse) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
         // A collapsed tab has no edge to be held at. Another tab is simply in front.
-        else if (
-          !tabbed.has(id) &&
-          ask(items.map((each) => (each === item ? enlarged(open) : each)))?.includes(id)
-        )
-          put(id, 'collapsed');
+        else if (!tabbed.has(id) && collapsed?.has(id)) put(id, 'collapsed');
         else answers.set(id, 'unplaced');
       }
       return answers;
@@ -619,6 +622,7 @@ function layoutAnswerInputs(
       layout.includeChild,
       layout.pointer,
       layout.noted,
+      layout.registry,
       navigation && (navigation.drag === undefined ? layout.drag : navigation.drag),
     ]),
   ];
@@ -749,6 +753,7 @@ export function firstRefused(
   projectionFor?: ShowingProjection | ((parent: Node) => ShowingProjection),
   geometry?: ShowingQuery & {
     settleUndrawn?: boolean;
+    requireCurrentForUnknown?: boolean;
     appliesTo?: (id: NodeId) => boolean;
   },
 ): { showing: Showing; at: NodeId } | null {
@@ -770,7 +775,15 @@ export function firstRefused(
         ? treeShowing(measured, parent)(child.id)
         : (childrenShowing(view, parent, asked).get(child.id) ?? 'hidden');
     }
-    if (measured) showing = withGeometry(measured, child.id, showing);
+    if (measured) {
+      if (
+        showing === 'unknown' &&
+        measured.requireCurrentForUnknown &&
+        measured.geometry.isCurrent?.(child.id, view) === false
+      )
+        return { showing, at: child.id };
+      showing = withGeometry(measured, child.id, showing);
+    }
     if (!accepts[showing]) return { showing, at: child.id };
     child = parent;
   }
@@ -846,14 +859,15 @@ export function withGeometry(
 ): Showing {
   if (mountedWrapper) {
     // A preview may omit its own mounted box. A current explicit collapse still applies.
-    if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
+    if (geometry.isCurrent?.(id, view) === false) return 'open';
     return measuredCollapsed(geometry, id) === true ? 'collapsed' : 'open';
   }
   if (tree !== 'open' && tree !== 'unknown') return tree;
-  if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
-  if (measuredUnplaced(geometry, id)) return 'unplaced';
-  const rect = geometry.rectOf(id);
-  const collapsed = measuredCollapsed(geometry, id);
+  const stale = geometry.isCurrent?.(id, view) === false;
+  if (stale && tree === 'open') return tree;
+  if (!stale && measuredUnplaced(geometry, id)) return 'unplaced';
+  const rect = stale ? null : geometry.rectOf(id);
+  const collapsed = stale ? undefined : measuredCollapsed(geometry, id);
   const parent = view.getParent(id);
   const sized = (): Showing => (!rect ? tree : usableRect(rect) ? 'open' : 'small');
   if (collapsed === false || parent?.hints?.render === 'flow')
@@ -862,10 +876,10 @@ export function withGeometry(
     (active) => resolveCollapse(view, { id, ...(active ? { drag: active } : {}) }),
     layoutDrag(view.store, parent, drag),
   );
-  if (opened) return 'open';
+  if (opened) return stale ? tree : 'open';
   if (collapsed) return 'collapsed';
   if (held === null) return sized();
-  if (!rect) return 'collapsed';
+  if (!rect && !stale) return 'collapsed';
   if (tree === 'open' || !parent) return sized();
   // A row draws a collapsed pane at its held extent, which is too small to enter.
   const node = view.getNode(id);

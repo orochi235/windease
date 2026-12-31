@@ -51,6 +51,7 @@ function shownBranch(
     view: store.truth,
     geometry: undrawnGeometry(store, geometry, undrawn),
     drag: navigation.drag,
+    requireCurrentForUnknown: true,
   };
   return firstRefused(store.truth, id, ENTERABLE, { navigation }, query) === null;
 }

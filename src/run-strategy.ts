@@ -1,7 +1,7 @@
 import type { CollapseDrag } from './collapse.js';
 import { runPreview } from './container-host/outcome-preview.js';
 import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
-import { headlessIncludes, noteHeadlessStrategy } from './focus/strategy-visibility.js';
+import { focusHost, headlessIncludes, noteHeadlessStrategy } from './focus/strategy-visibility.js';
 import { machineIdentity } from './fsm.js';
 import { guardChildFilter, runStrategyWithOptions } from './layout-node-adapter.js';
 import type {
@@ -13,6 +13,7 @@ import type {
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
+import type { LayoutPoint } from './space.js';
 import type { Store } from './store/index.js';
 import { installedStrategy } from './store/installation.js';
 
@@ -45,23 +46,32 @@ export function runStrategyForContainer<TState>(
   state: TState,
   preview?: HostPreview,
   natural?: ReadonlyMap<string, Size>,
-  pointer?: { x: number; y: number },
+  pointer?: LayoutPoint,
   drag?: CollapseDrag,
   includeChild?: (node: Node) => boolean,
-  registry?: StrategyRegistry,
+  supplied?: StrategyRegistry,
 ): LayoutResult<NodeId, unknown> {
   const tree = store.published;
   const parent = tree.getNode(parentId);
   if (parent?.container && parent.hints?.render === 'flow')
     return { placements: new Map(), affordances: [] };
 
+  const hosted = focusHost(store, parentId)?.registry;
+  const stored = store.strategies;
+  const registry =
+    supplied && hosted && supplied !== hosted
+      ? new Map([...hosted, ...supplied])
+      : (supplied ?? hosted ?? stored);
   const live = store.truth.getNode(parentId);
   const erased = strategy as LayoutStrategy<unknown, string, unknown>;
   const filter = guardChildFilter(store, includeChild, (node) =>
     headlessIncludes(store, parentId, node),
   );
   if (preview && parent?.container) {
-    const strategies = new Map([...(store.strategies ?? []), ...(registry ?? [])]);
+    const strategies =
+      stored && stored !== registry
+        ? new Map([...stored, ...(registry ?? [])])
+        : (registry ?? new Map());
     const run = runPreview(
       store,
       parentId,

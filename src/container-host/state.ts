@@ -20,7 +20,7 @@ import type {
 import type { ContainerCap, LifecycleCap, Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
-import type { ScrollOffset } from '../space.js';
+import type { LayoutPoint, ScrollOffset } from '../space.js';
 import type { Store } from '../store/index.js';
 import type { StateWriteOptions } from '../store/options.js';
 import type { StoreView } from '../store/view.js';
@@ -95,7 +95,7 @@ export interface HostState {
   attemptedOutcome: PreviewOutcome | undefined;
   /** The trial the last layout showed its preview from, if it showed one. */
   shownOutcome: PreviewOutcome | undefined;
-  pointer: { x: number; y: number } | null;
+  pointer: LayoutPoint | null;
   drag: CollapseDrag | null;
   laidOut: string | (() => string) | undefined;
   cache: ContainerLayout | null;

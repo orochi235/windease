@@ -96,12 +96,13 @@ export function solveSizes(
 ): ReadonlyMap<NodeId, number> {
   if (groups.length <= 1) return solveConnectedSizes(groups, roots);
 
-  // Only a saved root can change size and carry a constraint between rows.
+  // Only a movable saved root carries a constraint between rows.
   const byRoot = new Map<NodeId, SharedGroup[]>();
   for (const group of groups) {
     for (const column of group.columns) {
       for (const { id } of column) {
-        if (!roots.has(id)) continue;
+        const root = roots.get(id);
+        if (!root || root.max - root.min <= TINY) continue;
         const peers = byRoot.get(id);
         if (peers) peers.push(group);
         else byRoot.set(id, [group]);
@@ -122,7 +123,9 @@ export function solveSizes(
           const root = roots.get(id);
           if (!root || members.has(id)) continue;
           members.set(id, root);
-          for (const peer of byRoot.get(id)!) {
+          const peers = byRoot.get(id);
+          if (!peers) continue;
+          for (const peer of peers) {
             if (seen.has(peer)) continue;
             seen.add(peer);
             rows.push(peer);

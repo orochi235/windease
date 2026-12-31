@@ -229,3 +229,27 @@ describe('shared workspace ceilings', () => {
     }
   });
 });
+
+it('keeps proportional sizing independent across a fixed shared sidebar', () => {
+  const rows = [
+    group('stacked', 250, 400, ['sidebar'], ['top', 'bottom']),
+    group('plain', 250, 400, ['sidebar'], ['left'], ['right']),
+  ];
+  const roots = saved({
+    sidebar: [100, 100, 100],
+    top: [100, 100],
+    bottom: [100, 100],
+    left: [50, 200],
+    right: [50, 200],
+  });
+  for (const ordered of [rows, [...rows].reverse()]) {
+    const together = solveSizes(ordered, roots);
+    for (const row of rows) {
+      const alone = solveSizes([row], roots);
+      for (const { id } of row.columns.flat()) expect(together.get(id)).toBe(alone.get(id));
+    }
+  }
+  const sidebar = roots.get(asNodeId('sidebar'))!;
+  sidebar.max = 200;
+  expect(solveSizes(rows, roots).get(asNodeId('sidebar'))).toBeGreaterThan(100);
+});
