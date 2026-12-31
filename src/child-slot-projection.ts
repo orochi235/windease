@@ -23,12 +23,16 @@ export function childSlotProjection(
       drawn = parent.id;
     return drawn;
   };
-  const filterRecord = (child: Node): Node | undefined => {
+  const slotRecord = (child: Node): Node => {
     const drawn = drawnAs(child.id);
-    if (drawn !== undefined) return (drawn !== child.id && mounted.getNode(drawn)) || child;
-    return beforeChildren().find(
+    return (drawn !== undefined && drawn !== child.id && mounted.getNode(drawn)) || child;
+  };
+  const filterRecord = (child: Node): Node | undefined => {
+    if (!created(child.id)) return slotRecord(child);
+    const incumbent = beforeChildren().find(
       ({ id }) => id !== sourceId && tree.getAncestors(id).some(({ id }) => id === child.id),
     );
+    return incumbent && slotRecord(incumbent);
   };
   return { drawnAs, filterRecord };
 }

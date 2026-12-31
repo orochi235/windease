@@ -74,7 +74,7 @@ function countsChild(
   if (!includeChild) return undefined;
   if (!before) return (child: Node) => child.id === draggingId || includeChild(child) !== false;
   const { filterRecord } = childSlotProjection(
-    store.published,
+    store.published.nodes === store.truth.nodes ? before.tree() : store.published,
     store.truth,
     parent.id,
     draggingId,

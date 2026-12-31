@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the mounted slot for drop admission and wrapper previews when an automatic unsplit promotes a pane.
+
 - Restore pending controlled placement answers when an affordance step rolls back.
 
 - Cancel strategy track drags without losing concurrent edits in cyclic configuration.
