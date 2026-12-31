@@ -1,4 +1,4 @@
-import { cssLength } from '../../css-length.js';
+import { cssLength, cssParts } from '../../css-length.js';
 import { axisFromRects } from '../../dnd/insertionIndex.js';
 import type { Rect } from '../../layout-types.js';
 import type { ScreenPoint, ScreenRect } from '../../space.js';
@@ -149,6 +149,81 @@ export function flexLines(
   return lines;
 }
 
+/** A test for whether a pane starts in the same cross-axis track as the reference pane. */
+export type GridLine = (reference: DropChild) => ((pane: DropChild) => boolean) | undefined;
+
+export function cssGridLine(
+  el: Element,
+  css: CSSStyleDeclaration,
+  layoutAxis: 'x' | 'y',
+  rectOf: PaneRect,
+): GridLine {
+  const across = otherAxis(layoutAxis);
+  const inline = across === (isVerticalWriting(css) ? 'y' : 'x');
+  const reverse = descendingFlow(css, across, false);
+  const leading = (pane: DropChild) => {
+    const rect = rectOf(pane);
+    return reverse ? rect[across] + (across === 'x' ? rect.w : rect.h) : rect[across];
+  };
+  return (reference) => {
+    const template = inline ? css.gridTemplateColumns : css.gridTemplateRows;
+    const tracks = cssParts(template.replace(/\[[^\]]*\]/g, '')).map((track) =>
+      cssLength(track, 0),
+    );
+    if (tracks.length < 2 || tracks.some((track) => track === undefined)) return undefined;
+    const content = contentBoxSize(el);
+    const span = across === 'x' ? content.w : content.h;
+    const gap = cssLength(inline ? css.columnGap : css.rowGap, span) ?? 0;
+    const sizes = tracks as number[];
+    if (reverse) sizes.reverse();
+    const unoccupied =
+      span - sizes.reduce((total, size) => total + size, 0) - gap * (sizes.length - 1);
+    const align = inline ? css.justifyContent : css.alignContent;
+    const shared = Math.max(0, unoccupied);
+    const extra =
+      align === 'space-between'
+        ? shared / (sizes.length - 1)
+        : align === 'space-around'
+          ? shared / sizes.length
+          : align === 'space-evenly'
+            ? shared / (sizes.length + 1)
+            : 0;
+    const alignment = align.replace(/^(safe|unsafe) /, '');
+    const offset =
+      alignment === 'center'
+        ? unoccupied / 2
+        : align === 'space-around'
+          ? extra / 2
+          : align === 'space-evenly'
+            ? extra
+            : alignment === 'right' ||
+                ((alignment === 'end' || alignment === 'flex-end') && !reverse) ||
+                ((alignment === 'start' ||
+                  alignment === 'flex-start' ||
+                  alignment === 'normal' ||
+                  !alignment) &&
+                  reverse)
+              ? unoccupied
+              : 0;
+    const padding = Number.parseFloat(across === 'x' ? css.paddingLeft : css.paddingTop) || 0;
+    // Layout coordinates start inside the border. The track starts at the content box.
+    let start = padding + (align.startsWith('safe ') ? Math.max(0, offset) : offset);
+    const at = leading(reference) + (reverse ? -0.25 : 0.25);
+    for (const size of sizes) {
+      const end = start + size;
+      if (at >= start && at <= end) {
+        const min = start;
+        return (pane) => {
+          const edge = leading(pane) + (reverse ? -0.25 : 0.25);
+          return edge >= min && edge <= end;
+        };
+      }
+      start = end + gap + extra;
+    }
+    return undefined;
+  };
+}
+
 /**
  * The seam a point asks for among panes that CSS or a grid laid out in lines: the near side of the
  * pane under it, or else of the nearest pane on its line. In the gutter between two lines it is the
@@ -163,6 +238,7 @@ export function seamInLines(
   { oneLine, gutter, spanningGutter, descending, backwards }: FlowDirection,
   rectOf: PaneRect = screenPaneRect,
   lines?: ReadonlyMap<DropChild, CrossLine>,
+  gridLine?: GridLine,
 ): number {
   const across = otherAxis(axis);
   const end = (rect: Rect | ScreenRect, on: 'x' | 'y') => rect[on] + (on === 'x' ? rect.w : rect.h);
@@ -187,8 +263,9 @@ export function seamInLines(
     const firstOnLine = (next: DropChild): number => {
       let first = next;
       let start = rectOf(next)[axis];
+      const startsOnLine = gridLine?.(next);
       for (const pane of panes) {
-        if (!isAhead(pane) || !overlaps(pane, next)) continue;
+        if (!isAhead(pane) || !(startsOnLine ? startsOnLine(pane) : overlaps(pane, next))) continue;
         const at = rectOf(pane)[axis];
         if (
           (descending ? at > start : at < start) ||

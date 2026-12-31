@@ -13,7 +13,7 @@ import { stickCells } from './sticky.js';
 /** Resolved flow of a placed grid, kept with the placements it describes. */
 export const placedGridFlow = new WeakMap<
   ReadonlyMap<string, PlacedRect>,
-  { preferred: 'x' | 'y'; tracks: number; gap: number }
+  { preferred: 'x' | 'y'; tracks: number; gap: number; cells: GridGeometry['cells'] }
 >();
 
 /** Says why an explicit cell was ignored or went unplaced. Off the hot path:
@@ -153,6 +153,7 @@ export function layoutGrid(
     preferred: columns ? 'y' : 'x',
     tracks: columns ? y.count : x.count,
     gap: cfg.gap ?? 0,
+    cells,
   });
   const result: LayoutResult<string> = { placements, affordances };
   const sticky = stickCells(items, geom, placements, affordances);

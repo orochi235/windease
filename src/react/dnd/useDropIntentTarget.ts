@@ -31,11 +31,13 @@ import {
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import {
+  cssGridLine,
   type DropChild,
   flexLines,
   flowAxis,
   flowDirection,
   flowInline,
+  type GridLine,
   gridFlow,
   layoutPaneRect,
   otherAxis,
@@ -565,6 +567,30 @@ export function useDropIntentTarget(
                 localFlow ? layoutPaneRect : undefined,
               )
             : undefined;
+        let gridLine: GridLine | undefined;
+        if (placedFlow) {
+          const track = layoutAxis === 'x' ? 'row' : 'col';
+          gridLine = (reference) => {
+            const start = placedFlow.cells.get(reference.id)?.[track];
+            return start === undefined
+              ? undefined
+              : (pane) => placedFlow.cells.get(pane.id)?.[track] === start;
+          };
+        } else if (grid && css) {
+          gridLine = cssGridLine(el, css, layoutAxis, (pane) => {
+            if (pane.layoutRect) return pane.layoutRect;
+            const { rect } = pane;
+            const first = frame.toLayout(rect);
+            const last = frame.toLayout({ ...rect, x: rect.x + rect.w, y: rect.y + rect.h });
+            return {
+              x: Math.min(first.x, last.x),
+              y: Math.min(first.y, last.y),
+              w: Math.abs(last.x - first.x),
+              h: Math.abs(last.y - first.y),
+              z: rect.z,
+            };
+          });
+        }
         const resolve = (bands?: DropBands): DropIntent => {
           const tuning = { ...options, ...bands };
           const band =
@@ -594,8 +620,9 @@ export function useDropIntentTarget(
                           localFlow,
                           layoutPaneRect,
                           lines,
+                          gridLine,
                         )
-                      : seamInLines(layer, under, point, axis, flow, undefined, lines),
+                      : seamInLines(layer, under, point, axis, flow, undefined, lines, gridLine),
                   )
                 : seamAmongMapped(targetRects, targetRects.length);
           } else if (rowPoint) {

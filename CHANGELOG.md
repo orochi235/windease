@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep a spanning grid pane from pulling an earlier drop gutter into a later row.
+
 - Keep differently aligned cards on the same wrapping flex insertion line.
 
 - Use resolved grid tracks and configured gutters for placed-grid insertion.
