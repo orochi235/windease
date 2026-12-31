@@ -430,7 +430,13 @@ describe('useStack', () => {
     const stack = id('s1');
     const nested = pageStrategy(pagedStack);
     store.setStrategy(stack, 'nested-stack');
-    const drawn = runStrategyForContainer(store, stack, { w: 300, h: 160 }, nested, undefined);
+    const drawn = runStrategyForContainer(
+      store,
+      stack,
+      { w: 300, h: 160 },
+      nested as never,
+      undefined,
+    );
     expect(drawn.placements.has(id('a'))).toBe(true);
     expect(drawn.placements.has(id('b'))).toBe(false);
     expect(mount(store).current?.tabs.map(({ id }) => id)).toEqual(['a']);
