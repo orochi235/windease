@@ -106,8 +106,10 @@ export function applyPlacementPatch(
 }
 
 export function setKind(c: StoreCore, id: NodeId, kind: NodeKind): void {
-  const from = requireNode(c, id).kind;
+  const node = requireNode(c, id);
+  const from = node.kind;
   if (from === kind) return;
+  c.captureParentRecentTab(node.membership?.parentId);
   replaceNode(c, id, (node) => ({ ...node, kind }));
   c.store.events.emit('node.kindChanged', { id, from, to: kind });
 }
@@ -126,6 +128,8 @@ export function setHints(c: StoreCore, id: NodeId, patch: NodeHintsPatch): void 
   }
   const changedHints = Object.keys(changes).length > 0;
   if (!changedFrame && !changedHints) return;
+  c.captureRecentTab(node);
+  c.captureParentRecentTab(node.membership?.parentId);
   writeNode(c, id, { ...node, hints: next as NodeHints });
   markDirty(c, id);
   if (changedHints) c.store.events.emit('node.hintsChanged', { id, changes });

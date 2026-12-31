@@ -137,11 +137,12 @@ export function desktopStacking(
   child: Node,
   registry?: StrategyRegistry,
   departing?: Node['id'],
+  host?: AttachedHost,
 ) {
-  const desktops = desktopArrangement(view, parent, registry);
+  const desktops = desktopArrangement(view, parent, host?.registry ?? registry);
   const outer = desktops?.[0];
   if (!desktops || !outer?.holds(child)) return undefined;
-  const inputs = focusLayoutInputs(view.store, parent, registry);
+  const inputs = focusLayoutInputs(view.store, parent, registry, host);
   const { viewport, strategy } = inputs;
   const projected = (node: Node) =>
     node.membership?.placement.icon !== true &&
@@ -576,12 +577,19 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
     }
     return undefined;
   };
+  const selectIncluded = (child: Node) => {
+    if (host !== undefined || preview || !hasMultipleFocusHosts(view.store, node.id)) {
+      return base.includes(child) ? preferred : undefined;
+    }
+    return drawingViews().find(({ arrangement }) => arrangement.includes(child));
+  };
   if (host) {
     // One view was asked for, so its wrappers decide what is a tab. Which view's
     // `includeChild` admits it does not matter: they share the selection.
     const select = (child: Node) => (base.takesTab(child) ? selectTab(child) : undefined);
     return {
       ...base,
+      selectIncluded,
       selectTab: select,
       includesTab: (child: Node) => select(child) !== undefined,
     };
@@ -589,16 +597,17 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
   if (host === null || preview || !hasMultipleFocusHosts(view.store, node.id)) {
     return {
       ...base,
+      selectIncluded,
       selectTab: (child: Node) => (base.includesTab(child) ? preferred : undefined),
     };
   }
   return {
     ...base,
+    selectIncluded,
     selectTab,
     includesTab: (child: Node) => selectTab(child) !== undefined,
     includes(child: Node) {
-      for (const { arrangement } of drawingViews()) if (arrangement.includes(child)) return true;
-      return false;
+      return selectIncluded(child) !== undefined;
     },
     tiles(child: Node) {
       for (const { arrangement } of drawingViews()) if (arrangement.tiles(child)) return true;

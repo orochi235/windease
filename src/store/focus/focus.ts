@@ -1,13 +1,19 @@
 import { readRaiseConfig } from '../../container-config.js';
 import { CapabilityMissingError } from '../../errors.js';
 import { desktopStacking } from '../../focus/arrangement.js';
-import type { FocusDeparture, VisibilityProjection } from '../../focus/strategy-visibility.js';
+import {
+  type FocusDeparture,
+  focusHost,
+  focusHosts,
+  layoutAdmissions,
+  type VisibilityProjection,
+} from '../../focus/strategy-visibility.js';
 import { observeTransitions } from '../../fsm.js';
 import { itemSize } from '../../layout/item-place.js';
 import { assignedPage } from '../../layout/page.js';
 import { layoutItem } from '../../layout-node-adapter.js';
 import type { Node, NodeId } from '../../node.js';
-import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
+import { paintRankOf } from '../../paint-rank.js';
 import { arrangeOrder } from '../../pinning.js';
 import { shownChildren } from '../../showing.js';
 import { trace } from '../../trace.js';
@@ -100,48 +106,94 @@ function wouldRaise(
   departure?: FocusDeparture,
 ): boolean {
   return ranking
-    ? raisedRank(c, order, id, ranking.desktop, departure?.departing) !== null
+    ? raisedRank(c, order, id, ranking, departure?.departing) !== null
     : raisedOrder(c, order, id, departure?.removeSlot ? departure.departing : undefined) !== null;
 }
 
-/** The desktop or flow layer that stacks the pane by rank. */
-function rankingFor(c: StoreCore, parent: Node, id: NodeId, departing?: NodeId) {
-  if (parent.hints?.render === 'flow') return { desktop: undefined };
+type DesktopRanking = NonNullable<ReturnType<typeof desktopStacking>>;
+type Ranking =
+  | { flow: Array<(child: Node) => boolean> }
+  | { desktops: DesktopRanking[]; mode: DesktopRanking['mode'] };
+
+/** The views that stack the pane by rank. */
+function rankingFor(
+  c: StoreCore,
+  parent: Node,
+  id: NodeId,
+  departing?: NodeId,
+): Ranking | undefined {
+  const store = c.store;
+  if (parent.hints?.render === 'flow') return { flow: layoutAdmissions(store, parent) };
   const child = c.nodes.get(id);
-  const desktop = child && desktopStacking(c.store.truth, parent, child, undefined, departing);
-  return desktop && { desktop };
+  if (!child) return undefined;
+  const hosts = focusHosts(store, parent.id);
+  const preferred = focusHost(store, parent.id);
+  const desktops: DesktopRanking[] = [];
+  let mode: DesktopRanking['mode'];
+  let hasDesktop = false;
+  for (const host of hosts.length ? hosts : [undefined]) {
+    const desktop = desktopStacking(store.truth, parent, child, undefined, departing, host);
+    if (!desktop) continue;
+    hasDesktop = true;
+    if (desktop.inputs.includeChild?.(child) === false) continue;
+    desktops.push(desktop);
+    if (host === preferred) mode = desktop.mode;
+  }
+  return hasDesktop ? { desktops, mode: mode ?? desktops.at(-1)?.mode } : undefined;
 }
 
 function raiseMode(parent: Node, ranking: ReturnType<typeof rankingFor>) {
-  return ranking?.desktop?.mode ?? readRaiseConfig(parent.container?.config);
+  return (
+    (ranking && 'mode' in ranking ? ranking.mode : undefined) ??
+    readRaiseConfig(parent.container?.config)
+  );
 }
 
-/** The rank that paints `id` above the other panes in its layer. */
+/** The rank that puts the pane above its peers across all its views. */
 function raisedRank(
   c: StoreCore,
   order: readonly NodeId[],
   id: NodeId,
-  desktop: ReturnType<typeof desktopStacking>,
+  ranking: Ranking,
   departing?: NodeId,
 ): number | null {
   const source = c.nodes.get(id);
   if (source?.lifecycle.state !== 'visible') return null;
+  let highest = -Infinity;
+  let needsRaise = false;
+  const consider = (layer: ReturnType<typeof rankLayer>) => {
+    if (!layer) return;
+    highest = Math.max(highest, layer.highest);
+    needsRaise ||= layer.top !== undefined && layer.top !== id;
+  };
+  if ('flow' in ranking) {
+    for (const admits of ranking.flow) {
+      if (admits(source)) consider(rankLayer(c, order, source, departing, undefined, admits));
+    }
+  } else {
+    for (const desktop of ranking.desktops)
+      consider(rankLayer(c, order, source, departing, desktop));
+  }
+  return needsRaise ? highest + 1 : null;
+}
+
+function rankLayer(
+  c: StoreCore,
+  order: readonly NodeId[],
+  source: Node,
+  departing?: NodeId,
+  desktop?: DesktopRanking,
+  admits?: (child: Node) => boolean,
+) {
   const stack = desktop?.stack;
-  if (
-    desktop &&
-    (!stack || isPinned(c.nodes, id) || desktop.inputs.includeChild?.(source) === false)
-  )
-    return null;
-  const rankOf = (child: NodeId) => paintRankOf(c.nodes.get(child));
+  if (desktop && (!stack || isPinned(c.nodes, source.id))) return null;
   const layer = source.membership?.placement.layer === 'top';
   const asItem = (node: Node) => layoutItem(c.store.truth, node, desktop!.inputs);
   const sourceItem = desktop && asItem(source);
   const sourcePage = stack?.assigned && sourceItem ? assignedPage(sourceItem) : undefined;
   const shaded = desktop && stack && desktop.shaded(stack, source);
   if (sourceItem && !desktop?.projected(source) && !itemSize(sourceItem)) return null;
-  const peers = order.filter((child) => {
-    const node = c.nodes.get(child);
-    if (child === departing || !node || node.lifecycle.state === 'destroyed') return false;
+  const isPeer = (node: Node) => {
     if (!desktop || !stack) return true;
     if (
       desktop.inputs.includeChild?.(node) === false ||
@@ -163,13 +215,25 @@ function raisedRank(
       (sourcePage === undefined || assignedPage(item) === sourcePage) &&
       (projected || itemSize(item) !== null)
     );
-  });
-  const visible = peers.filter((child) => c.nodes.get(child)?.lifecycle.state === 'visible');
-  const top = paintOrderFor(visible, rankOf).at(-1);
-  if (top === undefined || top === id) return null;
-  // A hidden sibling can return at its existing rank.
-  const highest = peers.reduce((rank, child) => Math.max(rank, rankOf(child)), rankOf(top));
-  return highest + 1;
+  };
+  let highest = -Infinity;
+  let topRank = -Infinity;
+  let top: NodeId | undefined;
+  for (const child of order) {
+    const node = c.nodes.get(child);
+    if (child === departing || !node || node.lifecycle.state === 'destroyed' || !isPeer(node))
+      continue;
+    const rank = paintRankOf(node);
+    const visible = node.lifecycle.state === 'visible';
+    const admitted = admits?.(node) !== false;
+    // Hidden siblings can return at their held ranks.
+    if (admitted || !visible) highest = Math.max(highest, rank);
+    if (visible && admitted && rank >= topRank) {
+      top = child;
+      topRank = rank;
+    }
+  }
+  return { top, highest };
 }
 
 const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.length - 1 });
@@ -212,7 +276,7 @@ export function raiseOnClick(store: Store, parentId: NodeId, id: NodeId): void {
   if (!parent) return;
   const ranking = rankingFor(coreOf(store), parent, id);
   if (raiseMode(parent, ranking) !== 'click') return;
-  const options: RaiseOptions | undefined = ranking?.desktop && { [CLICK_RANKING]: ranking };
+  const options: RaiseOptions | undefined = ranking && { [CLICK_RANKING]: ranking };
   store.raise(id, options);
 }
 
@@ -229,7 +293,7 @@ function raiseIn(
   if (!parent || !order?.includes(id)) return;
   const ranking = resolved ?? rankingFor(c, parent, id, focusProjection?.departing);
   if (ranking) {
-    const rank = raisedRank(c, order, id, ranking.desktop, focusProjection?.departing);
+    const rank = raisedRank(c, order, id, ranking, focusProjection?.departing);
     if (rank === null) return;
     applyPlacementPatch(c, id, { rank });
     trace('store', `raise: ${id} in ${parentId} rank → ${rank} (keeps childOrder)`);

@@ -22,6 +22,7 @@ import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import type { ScrollOffset } from '../space.js';
 import type { Store } from '../store/index.js';
+import type { StateWriteOptions } from '../store/options.js';
 import type { StoreView } from '../store/view.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
@@ -63,6 +64,7 @@ export interface HostState {
   readonly store: Store;
   readonly parentId: NodeId;
   readonly registry: StrategyRegistry;
+  stateWrites?: { normal: StateWriteOptions; forced: StateWriteOptions };
   admittedChildren?: NodeId[];
   nestedAdmissions?:
     | Map<StoreView, Map<NodeId, Map<(node: Node) => boolean, readonly NodeId[]>>>

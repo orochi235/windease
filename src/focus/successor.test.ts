@@ -1680,9 +1680,13 @@ it('follows a stored selection through the rename that lifts a split’s last pa
   host.destroy();
 });
 
-it.each(['recent', 'prev'] as const)(
+it.each([
+  // The page turn left `a`, the last tab shown before `c`.
+  ['recent', 'a'],
+  ['prev', 'b'],
+] as const)(
   'focuses the tab drawn after the last tab on a page closes, under fallback %s',
-  (fallback) => {
+  (fallback, successor) => {
     const s = row(['a', 'b', 'c']);
     const root = id('z');
     const strategy = pageStrategy(stackStrategy);
@@ -1698,8 +1702,8 @@ it.each(['recent', 'prev'] as const)(
 
     s.unregisterNode(id('c'));
 
-    expect(s.truth.focusedId).toBe(id('b'));
-    expect([...host.layout().placements.keys()]).toEqual([id('b')]);
+    expect(s.truth.focusedId).toBe(id(successor));
+    expect([...host.layout().placements.keys()]).toEqual([id(successor)]);
     host.destroy();
   },
 );

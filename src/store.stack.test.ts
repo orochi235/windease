@@ -4,9 +4,11 @@ import { ContainerHost } from './container-host/index.js';
 import {
   asNodeId,
   CapabilityMissingError,
+  desktopStrategy,
   InvariantViolationError,
   LockedError,
   type NodeId,
+  pageStrategy,
   Store,
 } from './index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -14,14 +16,21 @@ import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
 import { serialize } from './snapshot/index.js';
+import { floatNode } from './tear.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const id = (s: string) => asNodeId(s);
 
 /** zone `z` › panels `a`, `b`, `c`. */
-function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
-  const s = new Store();
+function seeded(strategies?: ConstructorParameters<typeof Store>[0]): {
+  s: Store;
+  z: NodeId;
+  a: NodeId;
+  b: NodeId;
+  c: NodeId;
+} {
+  const s = new Store(strategies);
   s.registerNode(
     createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id('z') }),
   );
@@ -601,6 +610,48 @@ describe('Store.stackNodes', () => {
     expect(cap.matching(/stack: a onto b in new s1@1/)).toHaveLength(1);
     cap.stop();
   });
+
+  it.each([false, true])(
+    'keeps a window floating in a new desktop stack (locked: %s)',
+    (locked) => {
+      const desktop = desktopStrategy();
+      const { s, a, b } = seeded({
+        strategies: { stack: desktopStrategy(stackStrategy) as never },
+      });
+      const desk = id('desk');
+      s.registerNode(createNode({ id: desk, container: { strategyId: 'desktop', config: {} } }));
+      s.setHints(a, { preferredSize: { w: 80, h: 60 } });
+      floatNode(s, desktop as never, a, desk, { at: { x: 40, y: 50 }, size: { w: 120, h: 100 } });
+      if (locked) s.setLock(a, { resize: true });
+      const before = s.getPlacement(a);
+      s.stackNodes(a, b, { id: id('wrapper') });
+      expect(s.getPlacement(a)).toEqual(before);
+      expect(s.getNode(a)?.hints?.preferredSize).toEqual({ w: 120, h: 100 });
+    },
+  );
+
+  it.each([
+    [stackStrategy, { activeId: id('b') }, { activeId: id('b') }],
+    [floatingStrategy(stackStrategy), { activeId: id('b') }, { activeId: id('b') }],
+    [
+      pageStrategy(stackStrategy),
+      { inner: { activeId: id('b') } },
+      { inner: { activeId: id('b') } },
+    ],
+    [
+      pageStrategy(stackStrategy),
+      { inner: { activeId: id('c') } },
+      { inner: { activeId: id('a') } },
+    ],
+  ])(
+    'uses the new stack strategy to resolve explicit selection %#',
+    (strategy, config, expected) => {
+      const { s, a, b } = seeded({ strategies: { stack: strategy as never } });
+      const wrapper = id('wrapper');
+      s.stackNodes(a, b, { id: wrapper, config });
+      expect(s.getNode(wrapper)?.container?.config).toMatchObject(expected);
+    },
+  );
 
   it('passes its config through to the new container', () => {
     const { s, a, b } = seeded();

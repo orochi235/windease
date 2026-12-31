@@ -1,7 +1,10 @@
 import { departureNodes } from '../../../drop-departure.js';
 import type { NodeId } from '../../../node.js';
+import { STACK_STRATEGY_ID } from '../../../store/options.js';
 import {
-  splitClearsLockedExtent,
+  assertSplitPaneWrites,
+  docksInNewStack,
+  splitPaneWrites,
   stackKeepsDestination,
   wrapKeepsTarget,
 } from '../../../store/wrap.js';
@@ -10,7 +13,7 @@ import type { DropIntent } from '../../dropIntent.js';
 import { traceReject } from '../../reject-trace.js';
 import { splitDropWrap } from '../../structuralDrop.js';
 import { dropBranchVisible } from '../branch.js';
-import { isWithin, wraps } from '../tree.js';
+import { dockingFromFor, isWithin, prospectiveStack, wraps } from '../tree.js';
 import type { DropWorld } from '../types.js';
 
 /**
@@ -53,22 +56,30 @@ export function checkIntent(
   ) {
     return false;
   }
-  const wrapsSource =
-    intent.kind === 'split' &&
-    splitDropWrap(
-      store.truth.getNode(targetId)?.container?.config,
-      store.truth.getNode(draggingId)?.container?.strategyId,
-    ) !== undefined;
-  if (
-    intent.kind === 'split' &&
-    ((!wrapsSource && splitClearsLockedExtent(store, draggingId)) ||
-      splitClearsLockedExtent(store, ontoId))
-  )
-    return false;
   if (wrap) {
     try {
-      if (!wrapsSource) assertFloatWrapPlacement(store, draggingId, intent.kind === 'split');
-      assertFloatWrapPlacement(store, ontoId, intent.kind === 'split');
+      if (intent.kind === 'split') {
+        const wrapsSource =
+          splitDropWrap(
+            store.truth.getNode(onto.parentId)?.container?.config,
+            store.truth.getNode(draggingId)?.container?.strategyId,
+          ) !== undefined;
+        assertSplitPaneWrites(store, splitPaneWrites(draggingId, ontoId, wrapsSource));
+      } else {
+        assertFloatWrapPlacement(store, ontoId, false);
+        try {
+          assertFloatWrapPlacement(store, draggingId, false);
+        } catch (error) {
+          const parent = store.truth.getNode(onto.parentId);
+          const stack =
+            parent && prospectiveStack(world, parent, STACK_STRATEGY_ID, world.newStackConfig);
+          if (
+            docksInNewStack(store, draggingId, stack) ||
+            dockingFromFor(world, draggingId, onto.parentId, 'newStack')
+          )
+            throw error;
+        }
+      }
     } catch (error) {
       traceReject(world.rejectTraces, targetId, String(error));
       return false;

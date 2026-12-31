@@ -463,7 +463,11 @@ export function dispatchAffordance(
           const before = live === undefined ? current : live;
           const final = live === start ? next : reduceWith(before);
           if (final !== before && isCurrent()) {
-            s.store.setContainerState(s.parentId, final, { force: true });
+            s.store.setContainerState(
+              s.parentId,
+              final,
+              s.stateWrites?.forced ?? FORCE_STATE_WRITE,
+            );
             stateChanged = true;
             if (step) {
               logDragContainer(step, s.store, node);
@@ -507,6 +511,8 @@ export function dispatchAffordance(
   return changed;
 }
 
+const FORCE_STATE_WRITE = { force: true };
+
 export function command(s: HostState, cmd: StrategyCommand): void {
   const parent = s.store.truth.getNode(s.parentId);
   const container = parent?.container;
@@ -537,7 +543,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     trace('layout', `command ${cmd.type} on ${s.parentId}: strategy replaced`);
     return;
   }
-  s.store.setContainerState(s.parentId, next);
+  s.store.setContainerState(s.parentId, next, s.stateWrites?.normal);
 }
 
 function trialDrag(s: HostState): CollapseDrag | undefined {
@@ -617,7 +623,7 @@ export function land(s: HostState, ids: NodeId[], promotedId: NodeId | undefined
     trace('layout', `landing in ${s.parentId}: state ignored (lock.arrange)`);
     return;
   }
-  s.store.setContainerState(s.parentId, next);
+  s.store.setContainerState(s.parentId, next, s.stateWrites?.normal);
 }
 
 export function departureLayout(s: HostState): DepartureLayout | undefined {
@@ -654,5 +660,5 @@ export function depart(s: HostState, id: NodeId, context?: DepartureLayout): voi
     trace('layout', `departure from ${s.parentId}: strategy replaced`);
     return;
   }
-  s.store.setContainerState(s.parentId, next, { force: true });
+  s.store.setContainerState(s.parentId, next, s.stateWrites?.forced ?? FORCE_STATE_WRITE);
 }

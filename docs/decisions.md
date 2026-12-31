@@ -131,3 +131,7 @@ trial inputs agree. The store cannot observe external state captured by an
 order callback. Re-register the owner when an external input changes so a
 resting hover updates. Release runs fresh admission and commits the current
 order. This keeps recurring hover samples from redoing identical trials.
+
+## Raising a pane in multiple views
+
+Only views admitting the pane participate in its raise. The default admitting view supplies the raise mode when configured. A pane already on top in every admitting view keeps its rank. Otherwise the shared rank clears the peers in all participating layers, including held ranks of hidden siblings.

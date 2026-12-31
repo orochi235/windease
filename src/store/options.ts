@@ -1,3 +1,4 @@
+import type { AttachedHost } from '../focus/strategy-visibility.js';
 import type { NodeId } from '../node.js';
 import type { DepartureStanding } from './lifecycle.js';
 
@@ -47,6 +48,11 @@ export const REPLACE_CONFIG = Symbol('replaceConfig');
 export type ConfigWriteOptions = MutateOptions & {
   [DECLARES_SELECTION]?: boolean;
   [REPLACE_CONFIG]?: boolean;
+};
+
+export const STATE_DRAWING_HOST = Symbol('stateDrawingHost');
+export type StateWriteOptions = MutateOptions & {
+  [STATE_DRAWING_HOST]?: AttachedHost | undefined;
 };
 
 /** Apply a prevalidated dock's metadata before the move announces arrival. */

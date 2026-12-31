@@ -29,6 +29,7 @@ import type { MoveOptions, MutateOptions, TurnOptions, UnregisterOptions } from 
 import * as patches from './patches.js';
 import * as pins from './pins.js';
 import type { ContainerView } from './reads.js';
+import { captureParentRecentTab, captureRecentTab, recordRecentTabChanges } from './recent-tabs.js';
 import {
   afterCommit,
   deferStoppedNotification,
@@ -131,9 +132,16 @@ export class Store {
       changes: new ChangeChannel(),
       // Assigned below: a getter here would slow every read of the core.
       emitter: undefined as never,
+      recentTabChanges: undefined,
+      captureRecentTab: (parent, host) => captureRecentTab(c, parent, host),
+      captureParentRecentTab: (parentId) => captureParentRecentTab(c, parentId),
+      recordRecentTabChanges: (fn) => recordRecentTabChanges(c, fn),
       machineOwner: {
         around: (machine, advance, next, id) =>
           mutate(c, () => {
+            const node = c.nodes.get(id);
+            if (node?.lifecycle === (machine as object))
+              c.captureParentRecentTab(node.membership?.parentId);
             noteMachine(c, machine);
             if (next === 'destroyed') lifecycle.withLifecycleDeparture(c, id, machine, advance);
             else advance();

@@ -110,9 +110,14 @@ const nothing = () => {};
  * throw takes back everything `fn` wrote and every event it queued. Events
  * reach listeners once the outermost call commits, before it returns.
  */
-export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T {
+export function mutate<T>(
+  c: StoreCore,
+  fn: () => T,
+  pair?: TransactionPair,
+  recordsVisits = true,
+): T {
   assertMayChange(c);
-  if (c.transaction) return savepoint(c, c.transaction, fn, pair);
+  if (c.transaction) return savepoint(c, c.transaction, fn, pair, recordsVisits);
   const tx: Transaction = {
     queue: [],
     dirty: null,
@@ -130,7 +135,7 @@ export function mutate<T>(c: StoreCore, fn: () => T, pair?: TransactionPair): T 
   c.journal.mark();
   let result: T;
   try {
-    result = fn();
+    result = recordsVisits ? c.recordRecentTabChanges(fn) : fn();
   } catch (error) {
     if (c.version !== version) noteRolledBack(error);
     c.journal.undoTo(0);
@@ -194,7 +199,13 @@ export function whenTransactionSettles(store: Store, done: (stood: boolean) => v
   return true;
 }
 
-function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: TransactionPair): T {
+function savepoint<T>(
+  c: StoreCore,
+  tx: Transaction,
+  fn: () => T,
+  pair?: TransactionPair,
+  recordsVisits = true,
+): T {
   const mark = c.journal.savepoint();
   const version = c.version;
   const { pair: outerPair, touched, globals, flush, reset } = tx;
@@ -204,7 +215,7 @@ function savepoint<T>(c: StoreCore, tx: Transaction, fn: () => T, pair?: Transac
   tx.pair ??= pair ?? null;
   let result: T;
   try {
-    result = fn();
+    result = recordsVisits ? c.recordRecentTabChanges(fn) : fn();
   } catch (error) {
     if (c.version !== version) noteRolledBack(error);
     c.journal.undoTo(mark.at);
@@ -263,7 +274,8 @@ export function askPolicy<T>(store: Store, ask: () => T, builtIn: () => T): T {
 
 /** See `Store.transact`. */
 export function transact<T>(c: StoreCore, fn: SynchronousCallback<T>, label?: string): void {
-  mutate(c, () => runSynchronous('transact', fn), label === undefined ? {} : { label });
+  // Each operation inside an explicit transaction records its own settled visit.
+  mutate(c, () => runSynchronous('transact', fn), label === undefined ? {} : { label }, false);
   trace('store', `transact: ${label ?? '(unlabeled)'}`);
 }
 

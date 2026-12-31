@@ -799,7 +799,7 @@ function registeredStrategy(
     suppliedGet(supplied, id) ??
     hint ??
     store.strategies?.get(id) ??
-    (includeBuiltIn ? fallbackStrategies.get(id) : undefined)
+    (includeBuiltIn ? fallbackStrategy(id) : undefined)
   );
 }
 
@@ -951,12 +951,18 @@ export function hasCurrentFocusLayout(
   );
 }
 
-const fallbackStrategies: StrategyRegistry = new Map([
-  [STACK_STRATEGY_ID, stackStrategy as never],
-  [SPLIT_STRATEGY_ID, stripStrategy as never],
-  ['grid', gridStrategy as never],
-  ['desktop', desktopStrategy() as never],
-]);
+let fallbackStrategies: StrategyRegistry | undefined;
+
+/** Built on first use: an import cycle can load this module before the strategies it names. */
+function fallbackStrategy(id: string) {
+  fallbackStrategies ??= new Map([
+    [STACK_STRATEGY_ID, stackStrategy as never],
+    [SPLIT_STRATEGY_ID, stripStrategy as never],
+    ['grid', gridStrategy as never],
+    ['desktop', desktopStrategy() as never],
+  ]);
+  return fallbackStrategies.get(id);
+}
 
 export interface FocusDeparture {
   departing: NodeId;

@@ -666,7 +666,7 @@ export function childrenShowing(
   if (
     store.collapsePolicy ||
     capturingTrialInputs(store) ||
-    view.view !== 'truth' ||
+    view !== store.truth ||
     Object.values(rest).some((v) => v !== undefined)
   )
     return askHosts(view, parent, projection, layouts);

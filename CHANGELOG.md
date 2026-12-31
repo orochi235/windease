@@ -100,6 +100,22 @@ section below.
 
 - Clarify how custom warp passes project rectangle channels.
 
+- Track the tabs a stack actually displays across page turns, arrivals, zoom, and visibility changes. Start a fresh history when recent fallback is re-enabled.
+
+- Preserve pane extents inside configured split wrappers and let locked windows stay floating in new stacks.
+
+- Roll back a wrap if a departure hook destroys a participant or relocates the wrapper.
+
+- Raise panes against the siblings drawn in each view that admits them.
+
+- Honor the configured active tab when creating a stack through a layout wrapper.
+
+- Select arriving tabs through the stack view that displays them.
+
+- Cancel deferred tab selection when a pane leaves the stack it entered.
+
+- Preserve the outgoing container record when recording strategy-change events.
+
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
 
 - Keep the drawn corner of an aligned flex or grid item in place when zooming out.

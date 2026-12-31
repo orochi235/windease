@@ -15,6 +15,7 @@ import {
 } from './index.js';
 import { stackStrategy } from './layout/stack.js';
 import { serialize } from './snapshot/index.js';
+import { SPLIT_SOURCE_WRAPPER } from './store/wrap.js';
 
 const id = (s: string) => asNodeId(s);
 
@@ -789,6 +790,21 @@ describe('Store.splitInto', () => {
       LockedError,
     );
     expect(JSON.stringify(serialize(s))).toBe(before);
+  });
+
+  it.each([false, true])('keeps a configured source wrapper pane extent (locked: %s)', (locked) => {
+    const { s, a, b } = seeded();
+    s.patchPlacement(a, { size: 200 });
+    s.patchPlacement(b, { size: 100 });
+    if (locked) s.setLock(a, { resize: true });
+    s.splitInto(a, b, {
+      id: id('split'),
+      axis: 'x',
+      edge: 'start',
+      [SPLIT_SOURCE_WRAPPER]: { id: id('source-group'), strategyId: 'strip', hints: {} },
+    });
+    expect(s.getPlacement(a).size).toBe(200);
+    expect(s.getPlacement(b).size).toBeUndefined();
   });
 
   it('refuses a resize-locked node whose size it would clear, before mutating anything', () => {

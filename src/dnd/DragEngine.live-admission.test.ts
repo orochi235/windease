@@ -1521,6 +1521,69 @@ it('discards a controlled insert once the offered target goes absent', () => {
   expect(store.truth.getParent(pane)?.id).toBe(other);
 });
 
+it.each([false, true])(
+  'keeps the extent of a split drop inside its source wrapper (locked: %s)',
+  (locked) => {
+    const store = setup();
+    store.patchPlacement(pane, { size: 100 });
+    if (locked) store.setLock(pane, { resize: true });
+    store.updateContainerConfig(zone, { drop: { wrap: { strategyId: 'stack' } } });
+    const wrapper = asNodeId('source-wrapper');
+    const engine = new DragEngine(store, { makeStackId: () => wrapper });
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'x', edge: 'start' }),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.truth.getParent(pane)?.id).toBe(wrapper);
+    expect(store.getPlacement(pane).size).toBe(100);
+  },
+);
+
+it.each([
+  [false, true],
+  [true, true],
+  [true, false],
+])(
+  'checks actual docking on stack drops (locked: %s, stays floating: %s)',
+  (locked, staysFloating) => {
+    const store = setup();
+    const desktop = desktopStrategy();
+    store.setStrategy(other, 'desktop');
+    store.setHints(pane, { preferredSize: { w: 80, h: 60 } });
+    floatNode(store, desktop as never, pane, other, {
+      at: { x: 50, y: 30 },
+      size: { w: 130, h: 110 },
+    });
+    if (locked) store.setLock(pane, { resize: true });
+    const strategy = staysFloating ? desktopStrategy(stackStrategy) : stackStrategy;
+    const host = new ContainerHost(
+      store,
+      zone,
+      new Map([
+        ['strip', stripStrategy as never],
+        ['stack', strategy as never],
+      ]),
+    );
+    const wrapper = asNodeId('new-stack');
+    const engine = new DragEngine(store, { makeStackId: () => wrapper });
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(staysFloating);
+    engine.drop();
+    expect(store.truth.getParent(pane)?.id).toBe(staysFloating ? wrapper : other);
+    expect(store.getNode(pane)?.hints?.preferredSize).toEqual({ w: 130, h: 110 });
+    host.destroy();
+  },
+);
+
 it('keeps a resize-locked float in the configured split source wrapper', () => {
   const store = setup();
   const desktop = desktopStrategy();

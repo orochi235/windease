@@ -16,6 +16,7 @@ import {
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { shownChildren } from './showing.js';
 import { pendingArrivals } from './store/container.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
@@ -412,6 +413,57 @@ describe("config show: 'dropped'", () => {
 
       const expected = { 'select between': 'b', 'leave between': 'a', move: 'n', batch: 'n' };
       expect(activeOf(store, stack)).toBe(expected[how]);
+      host.destroy();
+    },
+  );
+
+  it.each([true, false])(
+    'selects an arrival through the view that admits it (plain first: %s)',
+    async (plainFirst) => {
+      const store = stackSeeded({ show: 'dropped', inner: { show: 'dropped' } });
+      const stack = id('st');
+      const strategies = [stackStrategy, floatingStrategy(stackStrategy)];
+      if (!plainFirst) strategies.reverse();
+      const hosts = strategies.map(
+        (strategy) => new ContainerHost(store, stack, new Map([['stack', strategy as never]])),
+      );
+      await Promise.resolve();
+      const pane = id('n');
+      store.registerNode(createNode({ id: pane, parentId: stack, placement: { floating: true } }));
+      store.showNode(pane);
+      expect(activeOf(store, stack)).toBe(pane);
+      for (const host of hosts) host.destroy();
+    },
+  );
+
+  it.each(['move', 'batch', 'rollback'] as const)(
+    'ties deferred selection to the current membership visit: %s',
+    (how) => {
+      const store = stackSeeded({ show: 'dropped' });
+      const stack = id('st');
+      const origin = id('r');
+      const pane = id('n');
+      store.registerNode(createNode({ id: pane, parentId: origin }));
+      const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (child) => child.lifecycle.state === 'visible',
+      });
+      store.moveNode(pane, stack);
+      if (how === 'rollback') {
+        expect(() =>
+          store.transact(() => {
+            store.moveNode(pane, origin);
+            throw new Error('undo');
+          }),
+        ).toThrow('undo');
+      } else {
+        if (how === 'batch') store.moveNodes([pane], origin);
+        else store.moveNode(pane, origin);
+        store.updateContainerConfig(stack, { show: undefined });
+        store.moveNode(pane, stack);
+        store.updateContainerConfig(stack, { show: 'dropped' });
+      }
+      store.showNode(pane);
+      expect(activeOf(store, stack)).toBe(how === 'rollback' ? pane : id('a'));
       host.destroy();
     },
   );
@@ -821,6 +873,190 @@ describe('config fallback', () => {
         }),
       ).toThrow('undo');
       expect(recent()).toEqual(['c', 'b']);
+      host.destroy();
+    });
+
+    it('keeps a hidden tab’s previous visit while it is named but never drawn', () => {
+      const store = seeded({ fallback: 'recent' }, ['a', 'b', 'c', 'd'], 'stack');
+      const st = id('z');
+      for (const tab of ['d', 'b', 'a']) store.setActiveChild(st, id(tab));
+      store.hideNode(id('b'));
+      store.setActiveChild(st, id('b'));
+      store.setActiveChild(st, id('c'));
+      store.showNode(id('b'));
+      store.hideNode(id('a'));
+      store.hideNode(id('c'));
+      expect(activeOf(store, st)).toBe('b');
+    });
+
+    it('counts the implicit tab that a newly shown selection replaces', () => {
+      const store = visited('b');
+      const st = id('st');
+      store.hideNode(id('c'));
+      store.setActiveChild(st, id('c'));
+      store.showNode(id('c'));
+      store.hideNode(id('c'));
+      expect(activeOf(store, st)).toBe('a');
+    });
+
+    it('starts a new history when recent fallback is re-enabled', () => {
+      const store = visited('b', 'c');
+      const st = id('st');
+      store.updateContainerConfig(st, { fallback: 'next' });
+      store.updateContainerConfig(st, { fallback: 'recent' });
+      store.unregisterNode(id('c'));
+      expect(store.truth.getNode(st)?.container?.recentIds).toBeUndefined();
+      expect(shownChildren(store.truth, store.truth.getNode(st)!)).toEqual(new Set([id('a')]));
+    });
+
+    it('counts the implicit tab replaced by a drop at the front', () => {
+      const store = stackSeeded({ fallback: 'recent', show: 'dropped', activeId: undefined });
+      const st = id('st');
+      store.updateContainerConfig(st, { activeId: undefined });
+      store.moveNode(id('x'), st, 0);
+      store.reorderInParent(id('b'), 1);
+      store.unregisterNode(id('x'));
+      expect(activeOf(store, st)).toBe('a');
+    });
+
+    it.each(['assigned', 'flowed'] as const)('counts visits made through the %s pager', (mode) => {
+      const keys = mode === 'flowed' ? ['a', 'b', 'c'] : ['a', 'b', 'c', 'd'];
+      const store = seeded({ mode, inner: { fallback: 'recent' } }, keys, 'paged-stack');
+      const st = id('z');
+      if (mode === 'assigned')
+        for (const tab of keys.slice(1)) store.patchPlacement(id(tab), { page: 1 });
+      store.showNode(st);
+      const host = new ContainerHost(
+        store,
+        st,
+        new Map([['paged-stack', pageStrategy(stackStrategy) as never]]),
+      );
+      host.setViewport({ w: 500, h: 400 });
+      const displayed = () => [...host.layout().placements.keys()];
+      const recent = () => store.truth.getNode(st)?.container?.recentIds;
+      if (mode === 'flowed') {
+        store.setActiveChild(st, id('b'));
+        expect(displayed()).toEqual([id('b')]);
+        host.command({ type: 'next' });
+        expect(displayed()).toEqual([id('c')]);
+        store.setActiveChild(st, id('a'));
+        expect(recent()?.[0]).toBe('c');
+      } else {
+        store.setActiveChild(st, id('d'));
+        store.setActiveChild(st, id('a'));
+        host.command({ type: 'next' });
+        expect(displayed()).toEqual([id('b')]);
+        host.command({ type: 'prev' });
+        store.setActiveChild(st, id('c'));
+        store.hideNode(id('c'));
+        expect(displayed()).toEqual([id('b')]);
+      }
+      host.destroy();
+    });
+
+    it('counts a zoom that opens an empty tab through its parent’s written config', () => {
+      const st = id('st');
+      const tray = id('tray');
+      const store = new Store({
+        collapsePolicy: ({ id: child, getNode }) =>
+          child === tray &&
+          (getNode(st)?.container?.config as { zoom?: NodeId } | undefined)?.zoom !== tray
+            ? { extent: 20 }
+            : null,
+      });
+      store.registerNode(
+        createNode({ id: st, container: { strategyId: 'stack', config: { fallback: 'recent' } } }),
+      );
+      for (const name of ['a', 'b', 'tray']) {
+        const node = createNode({
+          id: id(name),
+          parentId: st,
+          ...(name === 'tray' ? { container: { strategyId: 'strip', config: {} } } : {}),
+        });
+        store.registerNode(node);
+        store.showNode(node.id);
+      }
+      store.showNode(st);
+      const host = new ContainerHost(store, st, new Map([['stack', stackStrategy as never]]));
+      host.setViewport({ w: 500, h: 400 });
+      store.updateContainerConfig(st, { zoom: tray });
+      expect([...host.layout().placements.keys()]).toEqual([tray]);
+      store.updateContainerConfig(st, { activeId: id('b') });
+      store.hideNode(tray);
+      expect(activeOf(store, st)).toBe('a');
+      host.destroy();
+    });
+
+    it('records the view used for selection with two filtered stack hosts', () => {
+      const store = stackSeeded({ fallback: 'recent' });
+      const st = id('st');
+      const registry = new Map([['stack', stackStrategy as never]]);
+      const first = new ContainerHost(store, st, registry, {
+        includeChild: (child) => child.id !== id('c'),
+      });
+      const second = new ContainerHost(store, st, registry, {
+        includeChild: (child) => child.id === id('c'),
+      });
+      first.setViewport({ w: 500, h: 400 });
+      second.setViewport({ w: 400, h: 300 });
+
+      store.setActiveChild(st, id('b'));
+
+      expect([...first.layout().placements.keys()]).toEqual([id('b')]);
+      expect([...second.layout().placements.keys()]).toEqual([id('c')]);
+      expect(store.truth.getNode(st)?.container?.recentIds).toEqual([id('a')]);
+      first.destroy();
+      second.destroy();
+    });
+
+    it('records the host whose pager command changed the displayed tab', () => {
+      const st = id('z');
+      const store = seeded({ inner: { fallback: 'recent' } }, ['a', 'b', 'c', 'd'], 'paged-stack');
+      store.showNode(st);
+      for (const tab of ['b', 'd']) store.patchPlacement(id(tab), { page: 1 });
+      const registry = new Map([['paged-stack', pageStrategy(stackStrategy) as never]]);
+      const first = new ContainerHost(store, st, registry, {
+        includeChild: (child) => ['a', 'b'].includes(child.id),
+      });
+      const second = new ContainerHost(store, st, registry, {
+        includeChild: (child) => ['c', 'd'].includes(child.id),
+      });
+      first.setViewport({ w: 500, h: 400 });
+      second.setViewport({ w: 400, h: 300 });
+
+      first.command({ type: 'next' });
+
+      expect([...first.layout().placements.keys()]).toEqual([id('b')]);
+      expect(store.truth.getNode(st)?.container?.recentIds).toEqual([id('a')]);
+      first.destroy();
+      second.destroy();
+    });
+
+    it('records a selected mounted arrival when it first appears', () => {
+      const store = stackSeeded({ fallback: 'recent', show: 'dropped' });
+      const st = id('st');
+      const tab = id('mounted');
+      store.registerNode(createNode({ id: tab, parentId: id('r') }));
+      store.moveNode(tab, st);
+      expect(activeOf(store, st)).toBe(tab);
+      expect(store.truth.getNode(st)?.container?.recentIds).toBeUndefined();
+      store.showNode(tab);
+      expect(store.truth.getNode(st)?.container?.recentIds).toEqual([id('a')]);
+    });
+
+    it('counts visits caused by changing a tab’s assigned page', () => {
+      const st = id('z');
+      const store = seeded({ inner: { fallback: 'recent' } }, ['a', 'b'], 'paged-stack');
+      store.showNode(st);
+      const host = new ContainerHost(
+        store,
+        st,
+        new Map([['paged-stack', pageStrategy(stackStrategy) as never]]),
+      );
+      host.setViewport({ w: 500, h: 400 });
+      store.patchPlacement(id('a'), { page: 1 });
+      expect([...host.layout().placements.keys()]).toEqual([id('b')]);
+      expect(store.truth.getNode(st)?.container?.recentIds).toEqual([id('a')]);
       host.destroy();
     });
 
