@@ -11,6 +11,7 @@ import {
   releaseDragHandoffs,
   undoDrag,
   watchDragAnswers,
+  watchResizeAnswers,
 } from './drag-log.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
@@ -236,5 +237,40 @@ it.each([false, true])(
       expect(report).toHaveBeenCalledWith(a, true, true);
       expect(placement(a).size).toEqual({ w: 120, h: 80 });
     }
+  },
+);
+
+it('restores an earlier offered width while keeping a separate height edit', () => {
+  const { store, parent, a, log, placement, step } = resizeHistory();
+  step(a, { w: 120, h: 80 }, true);
+  step(a, { w: 140, h: 80 }, true);
+  store.patchPlacement(a, { size: { w: 120, h: 80 } });
+  store.patchPlacement(a, { size: { w: 120, h: 90 } });
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(placement(a).size).toEqual({ w: 100, h: 90 });
+});
+
+it.each([false, true])(
+  'keeps watching the latest width (earlier answer after release: %s)',
+  async (late) => {
+    const { store, a, log, step } = resizeHistory();
+    step(a, { w: 120, h: 80 }, true);
+    step(a, { w: 140, h: 80 }, true);
+    const report = vi.fn();
+    const finish = () => {
+      watchResizeAnswers(store, log, () => report);
+      releaseDragHandoffs(store, log);
+    };
+    if (late) finish();
+    store.patchPlacement(a, { size: { w: 100, h: 90 } });
+    await Promise.resolve();
+    expect(report).not.toHaveBeenCalled();
+    store.patchPlacement(a, { size: { w: 120, h: 90 } });
+    await Promise.resolve();
+    expect(report).toHaveBeenCalledTimes(late ? 1 : 0);
+    if (!late) finish();
+    store.patchPlacement(a, { size: { w: 140, h: 90 } });
+    await Promise.resolve();
+    expect(report).toHaveBeenCalledTimes(late ? 2 : 1);
   },
 );

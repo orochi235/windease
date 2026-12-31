@@ -200,17 +200,19 @@ function lateResize({ store, parentId, affordanceId, log, wrote }: ResizeReport,
       return undefined;
     return node.membership?.placement ?? { size: node.hints?.size };
   };
-  const before = read();
+  let before = read();
   if (!before) return undefined;
   const changed = resizePartsChanged(log, id);
   return () => {
     const after = read();
     if (
+      !before ||
       !after ||
       !RESIZE_PLACEMENT_KEYS.some((key) => !samePlacementValue(before[key], after[key]))
     )
       return;
     if (!changed(before, after)) return;
+    before = after;
     emitResizeEvent(store, parentId, affordanceId, resized ? [id] : [], resized ? [] : [id]);
   };
 }

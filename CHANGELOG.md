@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep newer controlled resize offers pending after earlier answers, and undo only the placement fields the gesture changed.
+
 - Select projected stack fallback tabs on the page left by the departure hook.
 
 - Use the mounted slot for drop admission and wrapper previews when an automatic unsplit promotes a pane.
