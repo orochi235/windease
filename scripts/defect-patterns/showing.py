@@ -13,7 +13,7 @@ LIB = re.compile(r'^src/(?!react/stories|nuts)')
 SITES = re.compile(r'^src/(showing|focus/|react/focus/|drag-engine/(branch|targets))')
 
 rows = []
-for path in glob.glob('.skulkr/defects/*.jsonl'):
+for path in glob.glob('.scour/defects/*.jsonl') or glob.glob('.skulkr/defects/*.jsonl'):
     for line in open(path):
         d = json.loads(line)
         if d.get('status') == 'dismissed':
