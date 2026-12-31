@@ -753,6 +753,7 @@ export function firstRefused(
   projectionFor?: ShowingProjection | ((parent: Node) => ShowingProjection),
   geometry?: ShowingQuery & {
     settleUndrawn?: boolean;
+    requireCurrentForUnknown?: boolean;
     appliesTo?: (id: NodeId) => boolean;
   },
 ): { showing: Showing; at: NodeId } | null {
@@ -774,7 +775,15 @@ export function firstRefused(
         ? treeShowing(measured, parent)(child.id)
         : (childrenShowing(view, parent, asked).get(child.id) ?? 'hidden');
     }
-    if (measured) showing = withGeometry(measured, child.id, showing);
+    if (measured) {
+      if (
+        showing === 'unknown' &&
+        measured.requireCurrentForUnknown &&
+        measured.geometry.isCurrent?.(child.id, view) === false
+      )
+        return { showing, at: child.id };
+      showing = withGeometry(measured, child.id, showing);
+    }
     if (!accepts[showing]) return { showing, at: child.id };
     child = parent;
   }
@@ -850,7 +859,7 @@ export function withGeometry(
 ): Showing {
   if (mountedWrapper) {
     // A preview may omit its own mounted box. A current explicit collapse still applies.
-    if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
+    if (geometry.isCurrent?.(id, view) === false) return 'open';
     return measuredCollapsed(geometry, id) === true ? 'collapsed' : 'open';
   }
   if (tree !== 'open' && tree !== 'unknown') return tree;
@@ -867,10 +876,10 @@ export function withGeometry(
     (active) => resolveCollapse(view, { id, ...(active ? { drag: active } : {}) }),
     layoutDrag(view.store, parent, drag),
   );
-  if (opened) return 'open';
+  if (opened) return stale ? tree : 'open';
   if (collapsed) return 'collapsed';
   if (held === null) return sized();
-  if (!rect) return 'collapsed';
+  if (!rect && !stale) return 'collapsed';
   if (tree === 'open' || !parent) return sized();
   // A row draws a collapsed pane at its held extent, which is too small to enter.
   const node = view.getNode(id);

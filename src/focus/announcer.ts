@@ -1,6 +1,6 @@
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
-import { ENTERABLE, firstRefused, treeShowing } from '../showing.js';
+import { ENTERABLE, firstRefused } from '../showing.js';
 import { historyOperationOf, watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
   beforeStrategyChange,
@@ -51,19 +51,8 @@ function shownBranch(
     view: store.truth,
     geometry: undrawnGeometry(store, geometry, undrawn),
     drag: navigation.drag,
+    requireCurrentForUnknown: true,
   };
-  if (query) {
-    for (let pane = store.truth.getNode(id); pane?.membership; ) {
-      const parent = store.truth.getParent(pane.id);
-      if (!parent) break;
-      if (
-        query.geometry.isCurrent?.(pane.id, store.truth) === false &&
-        treeShowing(query, parent)(pane.id) === 'unknown'
-      )
-        return false;
-      pane = parent;
-    }
-  }
   return firstRefused(store.truth, id, ENTERABLE, { navigation }, query) === null;
 }
 
