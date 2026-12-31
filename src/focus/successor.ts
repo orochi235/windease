@@ -55,12 +55,12 @@ export function isShownInAncestors(
   return firstRefused(view, id, ENTERABLE, projection) === null;
 }
 
-export function isShownSuccessor(view: TruthView, id: NodeId, departure: FocusDeparture): boolean {
+export function isShownSuccessor(view: TruthView, id: NodeId, departure?: FocusDeparture): boolean {
   const node = view.getNode(id);
   return (
     Boolean(node?.focus) &&
     node?.lifecycle.state === 'visible' &&
-    !isWithin(view, id, departure.departing) &&
+    (!departure || !isWithin(view, id, departure.departing)) &&
     isShownInAncestors(view, id, departure)
   );
 }
@@ -68,11 +68,11 @@ export function isShownSuccessor(view: TruthView, id: NodeId, departure: FocusDe
 function firstLeafDepthFirst(
   view: TruthView,
   roots: readonly NodeId[],
-  departure: FocusDeparture,
+  departure: FocusDeparture | undefined,
   usable: (id: NodeId) => boolean,
 ): NodeId | null {
-  const skip = departure.departing;
-  const promotion = projectedFocusPromotion(view, departure);
+  const skip = departure?.departing;
+  const promotion = departure && projectedFocusPromotion(view, departure);
   for (const rid of roots) {
     if (rid === skip || rid === promotion?.group.id) continue;
     const node = view.getNode(rid);
@@ -180,6 +180,65 @@ export function chooseSuccessorForDeparture(
   }
 
   return firstLeafDepthFirst(view, view.rootIds, departure, usable);
+}
+
+interface FormerSlot {
+  readonly parent: Node | undefined;
+  readonly child: Node;
+  readonly index: number;
+}
+
+/** Capture the slots along the departing branch while those positions still exist. */
+export function captureSuccessorPlace(view: TruthView, node: Node) {
+  const slots: FormerSlot[] = [];
+  let child = node;
+  for (;;) {
+    const parent = view.getParent(child.id);
+    const order = parent?.container?.childOrder ?? view.rootIds;
+    slots.push({ parent, child, index: order.indexOf(child.id) });
+    if (!parent) break;
+    child = parent;
+  }
+  const scope = focusDepartureScope(view, node.id);
+  const promoted = projectedFocusPromotion(view, { departing: scope, removeSlot: true })?.survivor;
+  return { slots, promoted };
+}
+
+export function chooseSettledSuccessor(
+  view: TruthView,
+  { slots, promoted }: ReturnType<typeof captureSuccessorPlace>,
+  usable: (id: NodeId) => boolean,
+): NodeId | null {
+  const same = (node: Node) => view.getNode(node.id)?.lifecycle === node.lifecycle;
+  if (
+    promoted &&
+    same(promoted) &&
+    view.getParent(promoted.id)?.id !== promoted.membership?.parentId
+  ) {
+    if (usable(promoted.id)) return promoted.id;
+    const leaf = firstLeafDepthFirst(view, [promoted.id], undefined, usable);
+    if (leaf !== null) return leaf;
+  }
+  for (const { parent, child, index } of slots) {
+    if (parent && !same(parent)) continue;
+    const live = parent && view.getNode(parent.id);
+    const order = live?.container?.childOrder ?? view.rootIds;
+    const stillInSlot = same(child) && view.getParent(child.id)?.id === parent?.id;
+    const at = stillInSlot ? order.indexOf(child.id) : Math.min(index, order.length);
+    const neighbors = [...order.slice(at + (stillInSlot ? 1 : 0)), ...order.slice(0, at).reverse()];
+    const sibling =
+      neighbors.find(usable) ?? firstLeafDepthFirst(view, neighbors, undefined, usable);
+    if (sibling != null) return sibling;
+    if (live) {
+      const remembered = live.container?.lastFocusedId;
+      if (remembered !== undefined && isWithin(view, remembered, live.id) && usable(remembered))
+        return remembered;
+      if (usable(live.id)) return live.id;
+    }
+    // The pre-removal position has already been checked in the closest surviving row.
+    break;
+  }
+  return firstLeafDepthFirst(view, view.rootIds, undefined, usable);
 }
 
 /**

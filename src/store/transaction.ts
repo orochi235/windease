@@ -471,13 +471,27 @@ export function notifyAfterDelivery(
     c.delivery.notify = notify;
     return;
   }
+  enterResponseDelivery();
+  try {
+    deliverNotification(c, notify, responses, deliveryError);
+  } finally {
+    leaveResponseDelivery();
+  }
+}
+
+function deliverNotification(
+  c: StoreCore,
+  notify: () => void,
+  responses: number,
+  deliveryError: InvariantViolationError | undefined,
+): void {
   const parent = notifications.get(c);
   const chain = parent ?? { depth: 0, responses: 0 };
   const previousResponses = chain.responses;
   chain.responses =
     Math.max(responses, parent ? previousResponses : c.scheduledPublicationResponses) + 1;
   if (deliveryError) chain.error ??= deliveryError;
-  if (chain.depth >= NOTIFICATION_LIMIT || chain.responses > RESPONSE_LIMIT) {
+  if (chain.depth >= NOTIFICATION_LIMIT || responseDeliveryExceeded(chain.responses)) {
     chain.error ??= new InvariantViolationError(
       'event-loop',
       'listeners kept answering each other through publication',
@@ -492,7 +506,21 @@ export function notifyAfterDelivery(
   if (!parent) notifications.set(c, chain);
   chain.depth++;
   try {
-    if (!chain.error) withLocksEnforced(notify, undefined, undefined);
+    if (!chain.error) {
+      const source = setResponseSource({});
+      try {
+        withLocksEnforced(notify, undefined, undefined);
+      } finally {
+        setResponseSource(source);
+      }
+      if (responseDeliveryExceeded(chain.responses)) {
+        chain.error ??= new InvariantViolationError(
+          'event-loop',
+          'listeners kept answering each other through publication',
+          {},
+        );
+      }
+    }
     if (!parent && chain.owed) {
       chain.stopped = true;
       chain.responses = 0;

@@ -132,10 +132,11 @@ export class Store {
       // Assigned below: a getter here would slow every read of the core.
       emitter: undefined as never,
       machineOwner: {
-        around: (machine, advance) =>
+        around: (machine, advance, next, id) =>
           mutate(c, () => {
             noteMachine(c, machine);
-            advance();
+            if (next === 'destroyed') lifecycle.withLifecycleDeparture(c, id, machine, advance);
+            else advance();
           }),
         defer: (deliver, dropped) =>
           afterCommit(c, MACHINE, () => deliver(c.delivery?.current?.responses ?? 0), dropped),

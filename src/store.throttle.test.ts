@@ -2998,3 +2998,24 @@ describe('registering a published record', () => {
     expect([live().lifecycle.state, live().focus?.state]).toEqual(['visible', 'focused']);
   });
 });
+
+it('stops branching event responses even when their depth stays below the loop limit', () => {
+  const store = new Store();
+  const id = nid('z');
+  store.registerNode(zone('z'));
+  let deliveries = 0;
+  let a = 0;
+  let b = 0;
+  // Bound the reproduction even when the volume guard is missing.
+  store.events.on('node.metaChanged', () => {
+    if (++deliveries <= 100_001) store.setMeta(id, { a: ++a });
+  });
+  store.events.on('node.metaChanged', () => {
+    if (deliveries <= 100_001) store.setMeta(id, { b: ++b });
+  });
+
+  expect(() => store.setMeta(id, { a: 0 })).toThrow(
+    expect.objectContaining({ code: 'event-loop' }),
+  );
+  expect(deliveries).toBe(100_001);
+}, 30_000);

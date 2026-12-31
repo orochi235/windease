@@ -28,6 +28,7 @@ export function captureContainerInstallation(
   { id, lifecycle, container }: Node,
 ): () => boolean {
   const installation = containerInstallations.get(lifecycle);
+  const strategy = strategyInstallations.get(lifecycle);
   return () => {
     const live = store.truth.getNode(id);
     return (
@@ -35,7 +36,8 @@ export function captureContainerInstallation(
       live?.lifecycle === lifecycle &&
       lifecycle.state !== 'destroyed' &&
       live.container !== undefined &&
-      containerInstallations.get(lifecycle) === installation
+      containerInstallations.get(lifecycle) === installation &&
+      strategyInstallations.get(lifecycle) === strategy
     );
   };
 }
@@ -50,7 +52,8 @@ export function strategyInstallation(
 /** Check whether a planned strategy operation still belongs to its installation. */
 export function captureContainerStrategy(store: Store, id: NodeId): () => boolean {
   const node = store.truth.getNode(id);
-  if (!node?.container || node.lifecycle.state === 'destroyed') return () => false;
+  if (!node?.container || node.lifecycle.state === 'destroyed' || node.hints?.render === 'flow')
+    return () => false;
   const { lifecycle, container } = node;
   const installation = containerInstallations.get(lifecycle);
   const strategy = strategyInstallations.get(lifecycle);
@@ -59,6 +62,7 @@ export function captureContainerStrategy(store: Store, id: NodeId): () => boolea
     return (
       current?.lifecycle === lifecycle &&
       lifecycle.state !== 'destroyed' &&
+      current.hints?.render !== 'flow' &&
       current.container?.strategyId === container.strategyId &&
       containerInstallations.get(lifecycle) === installation &&
       strategyInstallations.get(lifecycle) === strategy

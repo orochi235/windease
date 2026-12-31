@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
-import { LockedError } from './errors.js';
+import { CycleError, LockedError } from './errors.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
@@ -77,6 +79,76 @@ const moves = [
   ['moveNode', (s: Store, child: string, to: string) => s.moveNode(id(child), id(to))],
   ['moveNodes', (s: Store, child: string, to: string) => s.moveNodes([id(child)], id(to))],
 ] as const;
+
+describe('moves whose hooks change the tree', () => {
+  it.each(moves)('lands only the current visit after a round trip through %s', (_name, move) => {
+    const store = new Store();
+    for (const name of ['src', 'dst', 'other']) box(store, name);
+    pane(store, 'a', 'src');
+    const land = vi.fn(({ state }: { state: unknown }) => state);
+    new ContainerHost(
+      store,
+      id('dst'),
+      new Map([['strip', { ...stripStrategy, land } as AnyStrategy]]),
+    );
+    onDepart(store, 'src', 'a', () => {
+      store.moveNode(id('a'), id('other'));
+      store.moveNode(id('a'), id('dst'));
+    });
+
+    move(store, 'a', 'dst');
+
+    expect(parentOf(store, 'a')).toBe('dst');
+    expect(land).toHaveBeenCalledTimes(1);
+  });
+  it.each(moves)('keeps a group when %s returns its only child', (_name, move) => {
+    const store = new Store();
+    box(store, 'root');
+    box(store, 'src', 'root', { autoUnsplit: true });
+    box(store, 'dst');
+    pane(store, 'a', 'src');
+    onDepart(store, 'src', 'a', () => store.moveNode(id('a'), id('src')));
+
+    move(store, 'a', 'dst');
+
+    expect(parentOf(store, 'a')).toBe('src');
+  });
+  it.each(moves)('keeps a tab selected by a departure hook during %s', (_name, move) => {
+    const store = new Store();
+    box(store, 'src', undefined, { strategyId: 'stack', config: { fallback: 'next' } });
+    box(store, 'dst');
+    pane(store, 'a', 'src');
+    pane(store, 'b', 'src');
+    store.setActiveChild(id('src'), id('a'));
+    onDepart(
+      store,
+      'src',
+      'a',
+      () => {
+        pane(store, 'c', 'src');
+        store.setActiveChild(id('src'), id('c'));
+      },
+      stackStrategy,
+    );
+
+    move(store, 'a', 'dst');
+
+    expect(activeOf(store, 'src')).toBe('c');
+  });
+  it.each(moves)('shows the arrival when %s also promotes a stack slot', (_name, move) => {
+    const store = new Store();
+    box(store, 'stack', undefined, { strategyId: 'stack', config: { show: 'dropped' } });
+    box(store, 'group', 'stack', { autoUnsplit: true });
+    pane(store, 'a', 'group');
+    pane(store, 'b', 'group');
+    new ContainerHost(store, id('stack'), new Map([['stack', stackStrategy as AnyStrategy]]));
+    store.setActiveChild(id('stack'), id('group'));
+
+    move(store, 'a', 'stack');
+
+    expect(activeOf(store, 'stack')).toBe('a');
+  });
+});
 
 describe('a removal whose departure hook changes the tree', () => {
   it.each(['move', 'remove', 'replace'] as const)(
@@ -426,7 +498,7 @@ describe('a batch whose departure hook puts a later pane back', () => {
     });
     expect(logged).toHaveBeenCalledOnce();
     logged.mockRestore();
-    expect(departed).toEqual(['a', 'b', 'b']);
+    expect(departed).toEqual(['a', 'b']);
     expect(held).toEqual(['a']);
     expect(childrenOf(store, 'to')).toEqual(['a', 'b']);
   });
@@ -506,24 +578,383 @@ describe('a slot whose heir a landing hook replaces under its id', () => {
   });
 });
 
-it('does not place a floated pane its departure hook sent on elsewhere', () => {
+it.each(['redirected', 'destroyed'] as const)(
+  'does not place a floated pane %s by its hook',
+  (outcome) => {
+    const store = new Store();
+    box(store, 'main');
+    box(store, 'desk', undefined, { strategyId: 'floating' });
+    store.setContainerState(id('desk'), { kept: true });
+    box(store, 'group', 'desk');
+    for (const name of ['a', 'b']) pane(store, name, 'group');
+    onDepart(store, 'group', 'a', () => {
+      if (outcome === 'redirected') store.moveNode(id('a'), id('main'));
+      else store.truth.getNode(id('a'))!.lifecycle.send('destroy');
+    });
+    const floating = floatingStrategy(stripStrategy) as unknown as AnyStrategy;
+    new ContainerHost(store, id('desk'), new Map([['floating', floating]])).setViewport({
+      w: 400,
+      h: 300,
+    });
+    const before = store.truth.getContainerState(id('desk'));
+
+    floatNode(store, floating, id('a'), id('desk'), { at: { x: 20, y: 30 } });
+
+    if (outcome === 'redirected') expect(parentOf(store, 'a')).toBe('main');
+    else expect(store.truth.getNode(id('a'))!.lifecycle.state).toBe('destroyed');
+    expect(store.truth.getPlacement(id('a'))).toEqual({});
+    expect(store.truth.getContainerState(id('desk'))).toBe(before);
+  },
+);
+
+it('rolls back rehome when a landing hook puts its destination in the departing branch', () => {
   const store = new Store();
-  box(store, 'main');
-  box(store, 'desk', undefined, { strategyId: 'floating' });
-  store.setContainerState(id('desk'), { kept: true });
-  box(store, 'group', 'desk');
-  for (const name of ['a', 'b']) pane(store, name, 'group');
-  onDepart(store, 'group', 'a', () => store.moveNode(id('a'), id('main')));
+  box(store, 'root');
+  box(store, 'src', 'root');
+  box(store, 'dst', 'root');
+  pane(store, 'a', 'src');
+  const land: NonNullable<AnyStrategy['land']> = ({ state }) => {
+    store.moveNode(id('dst'), id('src'));
+    return state;
+  };
+  new ContainerHost(
+    store,
+    id('dst'),
+    new Map([['strip', { ...stripStrategy, land } as AnyStrategy]]),
+  );
+
+  expect(() => store.unregisterNode(id('src'), { rehome: id('dst') })).toThrow(CycleError);
+  expect(parentOf(store, 'dst')).toBe('root');
+  expect(parentOf(store, 'a')).toBe('src');
+});
+
+it('rolls back a float when a departure hook disables the destination strategy', () => {
+  const store = new Store();
+  box(store, 'src');
+  box(store, 'dst', undefined, { strategyId: 'floating' });
+  pane(store, 'a', 'src');
+  onDepart(store, 'src', 'a', () => store.setHints(id('dst'), { render: 'flow' }));
   const floating = floatingStrategy(stripStrategy) as unknown as AnyStrategy;
-  new ContainerHost(store, id('desk'), new Map([['floating', floating]])).setViewport({
+  new ContainerHost(store, id('dst'), new Map([['floating', floating]])).setViewport({
     w: 400,
     h: 300,
   });
-  const before = store.truth.getContainerState(id('desk'));
 
-  floatNode(store, floating, id('a'), id('desk'), { at: { x: 20, y: 30 } });
-
-  expect(parentOf(store, 'a')).toBe('main');
-  expect(store.truth.getPlacement(id('a'))).toEqual({});
-  expect(store.truth.getContainerState(id('desk'))).toBe(before);
+  expect(() => floatNode(store, floating, id('a'), id('dst'), { at: { x: 20, y: 30 } })).toThrow(
+    /left floating/,
+  );
+  expect(parentOf(store, 'a')).toBe('src');
+  expect(store.truth.getNode(id('dst'))?.hints?.render).toBeUndefined();
 });
+
+it('does not pass departure geometry from a replaced strategy to its successor', () => {
+  const store = new Store();
+  box(store, 'src');
+  box(store, 'dst');
+  pane(store, 'a', 'src');
+  pane(store, 'b', 'src');
+  store.setContainerState(id('src'), {});
+  const depart = vi.fn((_id, state: unknown) => state);
+  const first: AnyStrategy = {
+    ...(stripStrategy as AnyStrategy),
+    depart(_id, state) {
+      store.setStrategy(id('src'), 'next');
+      store.setContainerState(id('src'), {});
+      return state;
+    },
+  };
+  new ContainerHost(
+    store,
+    id('src'),
+    new Map([
+      ['strip', first],
+      ['next', { ...(stripStrategy as AnyStrategy), depart }],
+    ]),
+  ).setViewport({ w: 400, h: 300 });
+
+  store.moveNodes([id('a'), id('b')], id('dst'));
+
+  expect(depart).toHaveBeenCalledWith('b', {}, undefined);
+});
+
+it.each(moves)(
+  'lands a pane returned by its own %s departure after writing strategy state',
+  (_name, move) => {
+    const store = new Store();
+    box(store, 'src');
+    box(store, 'dst');
+    pane(store, 'a', 'src');
+    store.setContainerState(id('src'), ['a']);
+    const strategy: AnyStrategy = {
+      ...(stripStrategy as AnyStrategy),
+      land: ({ ids, state }) => [...(state as string[]), ...ids],
+      depart: (departing, state) => {
+        store.moveNode(id('a'), id('src'));
+        return (state as string[]).filter((item) => item !== departing);
+      },
+    };
+    new ContainerHost(store, id('src'), new Map([['strip', strategy as AnyStrategy]]));
+
+    move(store, 'a', 'dst');
+
+    expect(store.truth.getContainerState(id('src'))).toEqual(['a']);
+  },
+);
+
+it('allows a replacement pane to take focus during its predecessor’s removal', () => {
+  const store = new Store();
+  box(store, 'root');
+  pane(store, 'a', 'root');
+  onDepart(store, 'root', 'a', () => {
+    store.unregisterNode(id('a'));
+    pane(store, 'a', 'root');
+    store.focusNode(id('a'));
+  });
+
+  store.unregisterNode(id('a'));
+
+  expect(store.focusedId).toBe('a');
+});
+
+it('leaves surviving panes in a replacement source during binding rehome', () => {
+  const store = new Store();
+  for (const name of ['root', 'home', 'other']) box(store, name);
+  box(store, 'group', 'root');
+  pane(store, 'owned', 'group');
+  pane(store, 'kept', 'group');
+  onDepart(store, 'group', 'owned', () => {
+    store.moveNode(id('kept'), id('other'));
+    store.unregisterNode(id('group'));
+    box(store, 'group', 'root');
+    store.moveNode(id('kept'), id('group'));
+  });
+
+  store.unregisterNode(id('group'), {
+    rehome: id('home'),
+    [DESTROY_BEFORE_REHOME]: [id('owned')],
+  } as BindingRehomeOptions);
+
+  expect(childrenOf(store, 'group')).toEqual(['kept']);
+  expect(childrenOf(store, 'home')).toEqual([]);
+});
+
+it('falls back after a child hook reselects the departing group', () => {
+  const store = new Store();
+  box(store, 'stack', undefined, { strategyId: 'stack', config: { fallback: 'prev' } });
+  for (const name of ['x', 'y']) pane(store, name, 'stack');
+  box(store, 'group', 'stack');
+  pane(store, 'a', 'group');
+  pane(store, 'z', 'stack');
+  store.setActiveChild(id('stack'), id('group'));
+  store.focusNode(id('a'));
+  onDepart(store, 'group', 'a', () => store.setActiveChild(id('stack'), id('group')));
+
+  store.unregisterNode(id('group'));
+
+  expect(activeOf(store, 'stack')).toBe('y');
+  expect(store.focusedId).toBe('y');
+});
+
+it('chooses focus after a departure hook refills the active group', () => {
+  const store = new Store();
+  box(store, 'stack', undefined, { strategyId: 'stack', config: { fallback: 'next' } });
+  box(store, 'group', 'stack', { autoPrune: true });
+  pane(store, 'a', 'group');
+  pane(store, 'b', 'stack');
+  store.setActiveChild(id('stack'), id('group'));
+  store.focusNode(id('a'));
+  onDepart(store, 'group', 'a', () => pane(store, 'replacement', 'group'));
+
+  store.unregisterNode(id('a'));
+
+  expect(store.focusedId).toBe('replacement');
+  expect(activeOf(store, 'stack')).toBe('group');
+});
+
+it('honors the policy when a departure hook saves the auto-prune parent', () => {
+  const store = new Store({ successorPolicy: () => id('group') });
+  box(store, 'root');
+  store.registerNode(
+    createNode({
+      id: id('group'),
+      parentId: id('root'),
+      focus: true,
+      container: { strategyId: 'strip', config: {}, autoPrune: true },
+    }),
+  );
+  store.showNode(id('group'));
+  pane(store, 'a', 'group');
+  store.focusNode(id('a'));
+  onDepart(store, 'group', 'a', () => store.setLock(id('group'), { destroy: true }));
+
+  store.unregisterNode(id('a'));
+
+  expect(store.focusedId).toBe('group');
+});
+
+it.each(['autoPrune', 'autoUnsplit'] as const)(
+  'settles escaped %s groups after the cascade',
+  (flag) => {
+    const store = new Store();
+    box(store, 'root');
+    box(store, 'away');
+    box(store, 'group', 'root', { [flag]: true });
+    pane(store, 'a', 'group');
+    if (flag === 'autoUnsplit') pane(store, 'b', 'group');
+    onDepart(store, 'group', 'a', () => store.moveNode(id('group'), id('away')));
+
+    store.unregisterNode(id('root'));
+
+    expect(childrenOf(store, 'away')).toEqual(flag === 'autoUnsplit' ? ['b'] : []);
+  },
+);
+
+it('clears remembered focus from an ancestor when a hook removes the intermediate group', () => {
+  const store = new Store();
+  box(store, 'root');
+  box(store, 'group', 'root');
+  pane(store, 'a', 'group');
+  store.focusNode(id('a'));
+  store.blurAll();
+  onDepart(store, 'group', 'a', () => store.unregisterNode(id('group')));
+
+  store.unregisterNode(id('a'));
+
+  expect(store.truth.getNode(id('root'))?.container?.lastFocusedId).toBeUndefined();
+});
+
+it('captures departure geometry before a raw destroy changes the layout', () => {
+  const store = new Store();
+  box(store, 'root');
+  pane(store, 'a', 'root');
+  store.setContainerState(id('root'), {});
+  const depart = vi.fn((_id, state: unknown) => state);
+  new ContainerHost(
+    store,
+    id('root'),
+    new Map([['strip', { ...stripStrategy, depart } as AnyStrategy]]),
+  ).setViewport({ w: 400, h: 300 });
+
+  store.truth.getNode(id('a'))!.lifecycle.send('destroy');
+
+  expect(depart).toHaveBeenCalledWith(
+    'a',
+    {},
+    expect.objectContaining({
+      items: expect.arrayContaining([expect.objectContaining({ id: 'a' })]),
+    }),
+  );
+});
+
+it('hands focus to the only visible grid pane after overlapping removals', () => {
+  const store = new Store();
+  box(store, 'grid', undefined, { strategyId: 'grid', config: { maxItems: 1 } });
+  box(store, 'group', 'grid');
+  pane(store, 'a', 'group');
+  pane(store, 'b', 'grid');
+  pane(store, 'c', 'grid');
+  new ContainerHost(
+    store,
+    id('grid'),
+    new Map([['grid', gridStrategy as AnyStrategy]]),
+  ).setViewport({ w: 100, h: 100 });
+  store.focusNode(id('a'));
+  onDepart(store, 'group', 'a', () => store.unregisterNode(id('b')));
+
+  store.unregisterNode(id('group'));
+
+  expect(store.focusedId).toBe('c');
+});
+
+it.each(['own hook', 'later hook'] as const)('falls back in a stack rescued by its %s', (how) => {
+  const store = new Store();
+  box(store, 'root');
+  box(store, 'away');
+  box(store, 'stack', 'root', { strategyId: 'stack', config: { fallback: 'recent' } });
+  pane(store, 'b', 'stack');
+  box(store, 'later', 'stack');
+  pane(store, 'a', 'later');
+  for (const name of ['c', 'd']) pane(store, name, 'stack');
+  store.setActiveChild(id('stack'), id('d'));
+  store.setActiveChild(id('stack'), id('b'));
+  const rescue = () => store.moveNode(id('stack'), id('away'));
+  if (how === 'own hook') onDepart(store, 'stack', 'b', rescue, stackStrategy);
+  else onDepart(store, 'later', 'a', rescue);
+
+  store.unregisterNode(id('root'));
+
+  expect(activeOf(store, 'stack')).toBe('d');
+});
+
+it.each(['lock', 'move out', 'move into a stack'] as const)(
+  'runs a successor’s placement control after teardown when it would %s the departing pane',
+  (action) => {
+    const store = new Store({ successorPolicy: () => id('next') });
+    box(store, 'root');
+    box(store, 'group', 'root');
+    pane(store, 'a', 'group');
+    box(store, 'stack', undefined, {
+      strategyId: 'stack',
+      config: { show: 'dropped', fallback: 'prev' },
+    });
+    for (const name of ['x', 'y', 'z']) pane(store, name, 'stack');
+    box(store, 'desk', undefined, { strategyId: 'desktop', config: { raise: 'focus' } });
+    for (const name of ['next', 'front']) {
+      pane(store, name, 'desk');
+      store.setHints(id(name), { preferredSize: { w: 80, h: 60 } });
+    }
+    const strategy = Object.fromEntries(Object.entries(desktopStrategy())) as AnyStrategy;
+    const host = new ContainerHost(store, id('desk'), new Map([['desktop', strategy]]));
+    host.setViewport({ w: 500, h: 400 });
+    host.layout();
+    let sawDeparting = false;
+    const writes = vi.fn((placement: Record<string, unknown>) => {
+      if (store.truth.getNode(id('a'))) {
+        sawDeparting = true;
+        if (action === 'lock') store.setLock(id('a'), { destroy: true });
+        else store.moveNode(id('a'), id(action === 'move out' ? 'root' : 'stack'));
+      }
+      store.patchPlacement(id('next'), placement);
+    });
+    host.registerPlacementControl(id('next'), writes);
+    store.focusNode(id('a'));
+
+    store.unregisterNode(id(action === 'move into a stack' ? 'a' : 'group'));
+
+    expect(writes).toHaveBeenCalled();
+    expect(sawDeparting).toBe(false);
+    expect(store.truth.getNode(id('a'))).toBeUndefined();
+    expect(activeOf(store, 'stack')).not.toBe('a');
+    expect(store.focusedId).toBe('next');
+  },
+);
+
+it.each(['depart', 'land'] as const)(
+  'applies another arrival after a reentrant %s hook returns state',
+  (hook) => {
+    const store = new Store();
+    for (const name of ['src', 'dst']) box(store, name);
+    pane(store, 'a', hook === 'depart' ? 'dst' : 'src');
+    pane(store, 'b', 'src');
+    store.setContainerState(id('dst'), hook === 'depart' ? ['a'] : []);
+    const strategy: AnyStrategy = {
+      ...(stripStrategy as AnyStrategy),
+      depart: (departing, state) => {
+        if (hook === 'depart') store.moveNode(id('b'), id('dst'));
+        return (state as string[]).filter((item) => item !== departing);
+      },
+      land: ({ ids, state }) => {
+        if (hook === 'land' && ids.includes(id('a'))) store.moveNode(id('b'), id('dst'));
+        return [...(state as string[]), ...ids];
+      },
+    };
+    new ContainerHost(store, id('dst'), new Map([['strip', strategy]]));
+
+    if (hook === 'depart') store.unregisterNode(id('a'));
+    else store.moveNode(id('a'), id('dst'));
+
+    expect(store.truth.getContainerState(id('dst'))).toEqual(
+      hook === 'depart' ? ['b'] : ['a', 'b'],
+    );
+  },
+);

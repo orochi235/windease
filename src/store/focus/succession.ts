@@ -1,10 +1,18 @@
 import { accessibleName } from '../../focus/name.js';
-import { chooseSuccessorForDeparture, isShownSuccessor, isWithin } from '../../focus/successor.js';
+import type { FocusDeparture } from '../../focus/strategy-visibility.js';
+import {
+  captureSuccessorPlace,
+  chooseSettledSuccessor,
+  chooseSuccessorForDeparture,
+  isShownSuccessor,
+  isWithin,
+} from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { isDescendantOf, replaceContainer, type StoreCore } from '../core.js';
+import { isDescendantOf, replaceContainer, type StoreCore, withinDeparture } from '../core.js';
 import { emitSuccessor } from '../events.js';
 import { askPolicy } from '../transaction.js';
+import { writeIdentity } from '../write.js';
 import { focusNode } from './focus.js';
 
 /** Whether the node cannot hold focus: it or an ancestor is hidden, destroyed or
@@ -16,7 +24,100 @@ export function refusesFocus(c: StoreCore, id: NodeId): boolean {
 }
 
 function isDeparting(c: StoreCore, id: NodeId): boolean {
-  return c.focusDepartures.some(({ departing }) => isWithin(c.store.truth, id, departing));
+  return c.focusDepartures.some((departure) => withinDeparture(c, id, departure));
+}
+
+interface OwedFocus {
+  readonly from: Node;
+  readonly name: string;
+  readonly reason: 'destroyed' | 'hidden';
+  readonly choice: NodeId | null | undefined;
+  readonly place: ReturnType<typeof captureSuccessorPlace>;
+  readonly projection: FocusDeparture | undefined;
+  readonly projectedChoice: NodeId | null | undefined;
+}
+
+const removalFocus = new WeakMap<StoreCore, object>();
+const owedFocus = new WeakMap<object, OwedFocus>();
+
+function policyChoice(c: StoreCore, from: NodeId, reason: OwedFocus['reason']) {
+  const store = c.store;
+  try {
+    return askPolicy(
+      store,
+      () => c.successorPolicy?.({ store, departing: from, reason }),
+      () => undefined,
+    );
+  } catch (err) {
+    trace('store', `successor policy threw, using built-in: ${err}`);
+    return undefined;
+  }
+}
+
+export function captureRemovalFocus(
+  c: StoreCore,
+  from: Node,
+  reason: OwedFocus['reason'],
+  projection?: FocusDeparture,
+): boolean {
+  const frame = removalFocus.get(c);
+  if (!frame) return false;
+  if (!owedFocus.has(frame)) {
+    writeIdentity(c, owedFocus, frame, {
+      from,
+      name: accessibleName(c.store.truth, from.id),
+      reason,
+      choice: policyChoice(c, from.id, reason),
+      place: captureSuccessorPlace(c.store.truth, from),
+      projection,
+      projectedChoice:
+        projection &&
+        chooseSuccessorForDeparture(c.store.truth, projection, (id) => !isDeparting(c, id)),
+    });
+  }
+  return true;
+}
+
+/** Share one handoff across the removal, its hooks, and the coalescence they trigger. */
+export function withRemovalFocus(c: StoreCore, remove: () => void): void {
+  if (removalFocus.has(c)) {
+    remove();
+    return;
+  }
+  const frame = {};
+  removalFocus.set(c, frame);
+  try {
+    remove();
+  } finally {
+    removalFocus.delete(c);
+  }
+  const owed = owedFocus.get(frame);
+  if (!owed) return;
+  const { store } = c;
+  const usable = (id: NodeId) =>
+    !isDeparting(c, id) && isShownSuccessor(store.truth, id, owed.projection);
+  if (c.focusedId !== null && !usable(c.focusedId)) store.blurAll();
+  if (c.focusedId === null && owed.choice !== null) {
+    const successor =
+      owed.choice !== undefined && usable(owed.choice)
+        ? owed.choice
+        : owed.projectedChoice && usable(owed.projectedChoice)
+          ? owed.projectedChoice
+          : chooseSettledSuccessor(store.truth, owed.place, usable);
+    if (successor !== null) focusNode(c, successor, owed.projection);
+  }
+  const to = c.focusedId;
+  emitSuccessor(
+    store.events,
+    {
+      from: owed.from.id,
+      to,
+      reason: owed.reason,
+      ...(owed.choice === null && to === null ? { refused: true } : {}),
+    },
+    { name: owed.name, lifecycle: owed.from.lifecycle },
+  );
+  trace('store', `focus successor: ${owed.from.id} → ${to ?? 'none'} (${owed.reason})`);
 }
 
 /** Move focus out of `root`'s subtree when it holds it, choosing from outside. */
@@ -27,10 +128,13 @@ export function succeedFocusLeaving(
   removeSlot = false,
 ): void {
   const focused = c.focusedId;
-  if (focused === null || !isWithin(c.store.truth, focused, root)) return;
+  const node = c.nodes.get(root);
+  if (!node || focused === null || !isWithin(c.store.truth, focused, root)) return;
+  const from = c.nodes.get(focused);
+  if (from && captureRemovalFocus(c, from, reason)) return;
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
-  c.focusDepartures.push({ departing: root, removeSlot });
+  c.focusDepartures.push({ departing: root, removeSlot, lifecycle: node.lifecycle });
   try {
     succeedFocus(c, focused, reason, root, removeSlot);
   } finally {
@@ -50,24 +154,15 @@ function succeedFocus(
   const store = c.store;
   let departure = { departing: scope, removeSlot };
   for (const pending of c.focusDepartures) {
+    if (!withinDeparture(c, departure.departing, pending)) continue;
     if (pending.departing === departure.departing) {
       if (pending.removeSlot) departure = pending;
-    } else if (isWithin(store.truth, departure.departing, pending.departing)) {
+    } else {
       departure = pending;
     }
   }
   const accepts = (id: NodeId) => !isDeparting(c, id);
-  let chosen: NodeId | null | undefined;
-  try {
-    chosen = askPolicy(
-      store,
-      () => c.successorPolicy?.({ store, departing: from, reason }),
-      () => undefined,
-    );
-  } catch (err) {
-    trace('store', `successor policy threw, using built-in: ${err}`);
-    chosen = undefined;
-  }
+  let chosen = policyChoice(c, from, reason);
   const usable = (id: NodeId) => accepts(id) && isShownSuccessor(store.truth, id, departure);
   if (chosen != null && !usable(chosen)) {
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);

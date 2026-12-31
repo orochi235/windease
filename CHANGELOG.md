@@ -36,6 +36,32 @@ section below.
 
 - Keep multi-line pane wrappers reachable when a later fragment has a visible box.
 
+- Settle tabs, rescued groups and focus after cascade departure hooks finish. The focus successor event follows the departing pane’s unregister event.
+
+- Preserve captured departure geometry on direct lifecycle destruction and clear focus memory before hooks can disconnect its ancestors.
+
+- Keep rehome and focus checks scoped to the registrations that started the removal.
+
+- Apply landings triggered by a strategy hook after the hook writes its state.
+
+- Scope departure geometry to the strategy installation that captured it.
+
+- Keep replacement strategy state intact when an earlier seam drag is canceled.
+
+- Roll back pending floats when their destination changes to flow rendering.
+
+- Roll back rehome when a landing hook moves the destination into the branch being removed.
+
+- Honor a stack’s show-dropped policy when the arriving pane’s source group also unsplits.
+
+- Preserve a surviving tab explicitly selected by a departure hook.
+
+- Preserve groups whose departure hooks return all the panes being moved out.
+
+- Run landing hooks once for the current visit and skip float placement for destroyed arrivals.
+
+- Treat empty batch moves as a no-op even if the destination has closed.
+
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
 
 - Keep the drawn corner of an aligned flex or grid item in place when zooming out.
@@ -106,7 +132,7 @@ section below.
 
 - Use the last headless parent registry when resolving child limits through the public adapters.
 
-- Report an event-loop error for branching listener feedback before its delivery queue can grow without bound.
+- Report an event-loop error for branching listener feedback after 100,000 responding deliveries in one operation, before its delivery queue can grow without bound.
 
 - Compare cross-realm snapshot data and handle detached buffers and out-of-bounds views in history.
 

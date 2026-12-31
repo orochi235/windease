@@ -4,7 +4,9 @@ import {
   createDragLog,
   dragPanes,
   handOff,
+  logDragContainer,
   logPlacement,
+  logState,
   releaseDragHandoffs,
   undoDrag,
   watchDragAnswers,
@@ -136,4 +138,18 @@ it('reports a late stored size without taking it as the owner’s answer', () =>
   expect(reports).toEqual([[a, true, true]]);
   expect(offer?.answer).toBeUndefined();
   expect(watchDragAnswers(store, log, () => {})).toBe(false);
+});
+
+it('keeps the state owned by a replacement strategy when canceling a drag', () => {
+  const { store, parent, log } = resizeHistory();
+  store.setContainerState(parent, 1);
+  logDragContainer(log, store, store.truth.getNode(parent)!);
+  logState(log, 1, 2);
+  store.setContainerState(parent, 2);
+  store.setStrategy(parent, 'stack');
+  store.setContainerState(parent, 2);
+
+  undoDrag(store, parent, log);
+
+  expect(store.truth.getContainerState(parent)).toBe(2);
 });

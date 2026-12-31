@@ -21,6 +21,7 @@ import {
   type NodeRanks,
   type Subscription,
   type TruthNodes,
+  writeIdentity,
   writeNode,
 } from './write.js';
 
@@ -56,7 +57,7 @@ export interface StoreCore {
   /** Makes a raw `send` to a registered node's machine a mutation like any other. */
   readonly machineOwner: MachineOwner;
   /** Subtrees currently being removed, which cannot regain focus. */
-  readonly focusDepartures: FocusDeparture[];
+  readonly focusDepartures: (FocusDeparture & { lifecycle: LifecycleCap })[];
   /** Groups being pruned or unsplit now, each with the parent whose slot it gives up. */
   readonly coalescing: Map<NodeId, 'dissolving' | 'slot'>;
   readonly subscribers: Set<() => void>;
@@ -119,13 +120,47 @@ export function isSameRecord(
 /** A record as it stood before hooks ran. The node itself is one. */
 export type RecordRef = Pick<Node, 'id' | 'lifecycle'>;
 
-/** Whether `record` is still a child of `parentId`, which it was, or had just become, before hooks ran. */
+/** Whether both records still stand and the child belongs to that parent. */
 export function isStillIn(
   c: StoreCore,
   { id, lifecycle }: RecordRef,
-  parentId: NodeId | undefined,
+  parent: RecordRef | undefined,
 ): boolean {
-  return isSameRecord(c, id, lifecycle) && c.nodes.get(id)?.membership?.parentId === parentId;
+  return (
+    isSameRecord(c, id, lifecycle) &&
+    c.nodes.get(id)?.membership?.parentId === parent?.id &&
+    (!parent || isSameRecord(c, parent.id, parent.lifecycle))
+  );
+}
+
+const arrivals = new WeakMap<LifecycleCap, object>();
+
+export function arrivalVisit(lifecycle: LifecycleCap): object | undefined {
+  return arrivals.get(lifecycle);
+}
+
+/** A visit starts on registration or a change of parent. */
+export function recordArrival(c: StoreCore, lifecycle: LifecycleCap): object {
+  const visit = {};
+  writeIdentity(c, arrivals, lifecycle, visit);
+  return visit;
+}
+
+export function isLiveResident(c: StoreCore, record: RecordRef, parent: RecordRef): boolean {
+  return (
+    record.lifecycle.state !== 'destroyed' &&
+    parent.lifecycle.state !== 'destroyed' &&
+    isStillIn(c, record, parent)
+  );
+}
+
+export function arrived(
+  c: StoreCore,
+  record: RecordRef,
+  parent: RecordRef,
+  visit: object,
+): boolean {
+  return arrivals.get(record.lifecycle) === visit && isLiveResident(c, record, parent);
 }
 
 /** Replace the node entry with a fresh object so referential subscribers
@@ -183,11 +218,21 @@ export function isDescendantOf(c: StoreCore, maybeDescendant: NodeId, ancestor: 
   return false;
 }
 
-/** Whether a removal under way has already committed to deleting `id` and every descendant in its branch. */
+/** A pending departure refers to the captured registration, including when walking its children. */
+export function withinDeparture(
+  c: StoreCore,
+  id: NodeId,
+  { departing, lifecycle }: StoreCore['focusDepartures'][number],
+): boolean {
+  return (
+    isSameRecord(c, departing, lifecycle) && (id === departing || isDescendantOf(c, id, departing))
+  );
+}
+
+/** Whether a removal under way will delete this record or one of its ancestors. */
 export function isBeingRemoved(c: StoreCore, id: NodeId): boolean {
   return c.focusDepartures.some(
-    ({ departing, removeSlot }) =>
-      removeSlot && (departing === id || isDescendantOf(c, id, departing)),
+    (departure) => departure.removeSlot && withinDeparture(c, id, departure),
   );
 }
 

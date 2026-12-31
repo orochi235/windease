@@ -299,7 +299,8 @@ A `moveNode` loop is not the same thing, and the differences only surface on
 trees that already carry pins, locks or `autoUnsplit`:
 
 - **One insertion point.** `at` is resolved once and the set lands as a run in
-  source order. A loop passing the same `at` inserts each node ahead of the
+  source order for a single source and caller order for mixed sources. A loop
+  passing the same `at` inserts each node ahead of the
   last and reverses the run; incrementing `at` by hand breaks as soon as the
   destination holds a pin.
 - **Nothing moves until everything validates.** Every `move`, `accept` and

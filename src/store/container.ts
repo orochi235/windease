@@ -33,6 +33,10 @@ import { writeIdentity, writeNode, writePopulating } from './write.js';
 
 const activeSelectionWrites = new WeakMap<LifecycleCap, object>();
 
+export function selectionWrite(lifecycle: LifecycleCap): object | undefined {
+  return activeSelectionWrites.get(lifecycle);
+}
+
 export function updateContainerConfig(
   c: StoreCore,
   id: NodeId,
@@ -50,6 +54,11 @@ export function selectStackFallback(
   departing: NodeId,
 ): void {
   writeContainerConfig(c, id, patch, { force: true }, { departing });
+}
+
+/** Keep the current choice when a pane inherits the selected slot. */
+export function renameStackSlot(c: StoreCore, id: NodeId, patch: unknown): void {
+  writeContainerConfig(c, id, patch, { force: true }, { automatic: true });
 }
 
 /** The tab `node`'s stack shows under `config`: its open zoom, else its active tab, else its first.
@@ -101,11 +110,13 @@ function writeContainerConfig(
   opts?: ConfigWriteOptions,
   {
     departing,
+    automatic = departing !== undefined,
     showed = departing === undefined ? undefined : { tab: departing },
     host,
   }: {
     /** The tab an automatic fallback replaces, which is no selection of the user's. */
     departing?: NodeId;
+    automatic?: boolean;
     /** The tab shown until now, if any was, where the page has turned since. */
     showed?: { tab: NodeId | undefined } | undefined;
     host?: AttachedHost | undefined;
@@ -146,7 +157,7 @@ function writeContainerConfig(
   const activeChanged = configKey(activeFrom, 'activeId') !== configKey(activeNext, 'activeId');
   if (activeChanged || writesActiveId) {
     writePopulating(c, id, false);
-    if (departing === undefined) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
+    if (!automatic) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
   }
   const recentIds = keepsRecentTabs(nextStack)
     ? recentTabs(c, node, next, showed, host)
@@ -177,7 +188,7 @@ export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => b
   const parent = c.nodes.get(parentId);
   if (!parent?.container) return () => false;
   const { lifecycle } = parent;
-  const selection = activeSelectionWrites.get(lifecycle);
+  const selection = selectionWrite(lifecycle);
   const installation = containerInstallations.get(lifecycle);
   const strategy = strategyInstallations.get(lifecycle);
   return () => {
@@ -188,7 +199,7 @@ export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => b
       current.container !== undefined &&
       containerInstallations.get(lifecycle) === installation &&
       strategyInstallations.get(lifecycle) === strategy &&
-      activeSelectionWrites.get(lifecycle) === selection
+      selectionWrite(lifecycle) === selection
     );
   };
 }

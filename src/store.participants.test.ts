@@ -536,13 +536,13 @@ it('leaves a newly attached host’s replacement placement control and natural s
 });
 
 it.each(['policy', 'built-in'] as const)(
-  'skips a concurrent departure when the %s selects a focus successor',
+  'chooses a surviving pane after overlapping removals with %s selection',
   (selection) => {
     const first = asNodeId('first');
     const last = asNodeId('last');
     const store = new Store({
       successorPolicy: ({ departing }) =>
-        selection === 'policy' && departing === last ? PEER : undefined,
+        selection === 'policy' && departing === PANE ? PEER : undefined,
     });
     const row = asNodeId('row');
     store.registerNode(
@@ -580,7 +580,7 @@ it.each(['policy', 'built-in'] as const)(
           affordances: [],
         }),
         depart: (id, state) => {
-          if (id === PANE && store.truth.focusedId === last) store.unregisterNode(last);
+          if (id === PANE) store.unregisterNode(last);
           return state;
         },
       }),
