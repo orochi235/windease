@@ -2546,3 +2546,41 @@ describe('v4 → v5 split migration — hostile input', () => {
     expect(store.getContainerView(top[1] as never)?.childOrder).toEqual(['b', 'c']);
   });
 });
+
+it.each([10, 100])('writes root order once when replacing %d roots', (count) => {
+  const store = new Store();
+  for (let i = 0; i < count; i++) store.registerNode(createNode({ id: asNodeId(`root-${i}`) }));
+  const core = coreOf(store);
+  const note = vi.spyOn(core.journal, 'note');
+  try {
+    deserialize(store, { version: 6, rootIds: [], focusedId: null, nodes: [] });
+    expect(
+      note.mock.calls.filter(([group, key]) => group === core && key === 'rootIds'),
+    ).toHaveLength(1);
+    expect(store.truth.rootIds).toEqual([]);
+  } finally {
+    note.mockRestore();
+  }
+});
+
+it('restores the original root order when an in-place teardown fails after a read', () => {
+  const store = new Store();
+  const roots = ['one', 'two', 'three'].map(asNodeId);
+  for (const id of roots) store.registerNode(createNode({ id }));
+  const unregister = store.unregisterNode.bind(store);
+  const override = vi.spyOn(store, 'unregisterNode').mockImplementation((id, options) => {
+    unregister(id, options);
+    if (id !== roots[1]) return;
+    expect(store.truth.rootIds).toEqual([roots[2]]);
+    throw new Error('teardown failed');
+  });
+  try {
+    expect(() =>
+      deserialize(store, { version: 6, rootIds: [], focusedId: null, nodes: [] }),
+    ).toThrow('teardown failed');
+    expect(store.truth.rootIds).toEqual(roots);
+    expect([...store.truth.nodes.keys()].sort()).toEqual([...roots].sort());
+  } finally {
+    override.mockRestore();
+  }
+});

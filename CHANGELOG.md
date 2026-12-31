@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Batch root-order removals when replacing the contents of an existing store from a snapshot.
+
 - Resolve SVG view-box clips against the enclosing viewport and map nested SVG graphic bounds into the hit frame.
 
 - Measure ordinary inline text through observeNatural and refresh it when its text or wrapping changes.
