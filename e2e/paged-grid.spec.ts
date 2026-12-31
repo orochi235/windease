@@ -34,6 +34,21 @@ async function cellCenter(page: Page, col: number, row: number) {
 }
 
 test.describe('paged grid — drops', () => {
+  test('flowed cards on page two draw in their new order after an insertion drop', async ({
+    page,
+  }) => {
+    await openStory(page, 'paged-grid--flowed-drop');
+    await page.getByRole('button', { name: 'Page 2 of 2' }).click();
+    const first = await settledBox(card(page, 'room-1'));
+    const from = centerOf(await settledBox(card(page, 'room-2').locator('.pages-window__bar')));
+    await dragMouse(page, from, dropAt({ x: first.x + 4, y: first.y + first.h / 2 }));
+    await expect.poll(() => shown(page, 'board')).toEqual(['room-2', 'room-1']);
+    const moved = await settledBox(card(page, 'room-2'));
+    const next = await settledBox(card(page, 'room-1'));
+    expect(moved.y).toBe(next.y);
+    expect(moved.x).toBeLessThan(next.x);
+  });
+
   test('an occupied cell, gutter, and page switcher refuse an incoming card', async ({ page }) => {
     await openStory(page, STORY);
     const switcher = page.getByRole('button', { name: 'Page 2 of 2' });
