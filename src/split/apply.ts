@@ -249,7 +249,8 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
             },
           };
     // The group stays available to departure hooks until the operation removes it.
-    const tabs = captureRemovalTabs(c, requireNode(c, parentId), group);
+    // A sole survivor inherits the selection with the slot.
+    const tabs = slot ? undefined : captureRemovalTabs(c, requireNode(c, parentId), group);
     const move: GroupReplacementMoveOptions = {
       ...arrival,
       [KEEP_REPLACED_SLOT_PARENT]: new Set([groupId]),
