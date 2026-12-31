@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore prototype-named placement metadata when canceling an affordance.
+
 - Allow cancellation of position-only drags when the pane becomes resize locked.
 
 - Keep empty rectangular clip paths empty when their elements are rotated or skewed.

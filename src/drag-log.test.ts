@@ -164,3 +164,13 @@ it('cancels a position-only drag after the pane becomes resize locked', () => {
   expect(placement(a)).not.toHaveProperty('x');
   expect(placement(a)).not.toHaveProperty('y');
 });
+
+it('undoes a drag that writes an own prototype-named placement field', () => {
+  const { store, parent, a, log, placement } = resizeHistory();
+  const patch = { ['__proto__']: { metadata: true } };
+  logPlacement(log, a, store.truth.getNode(a)!.lifecycle, placement(a), patch, { hold: false });
+  store.patchPlacement(a, patch);
+  expect(Object.hasOwn(placement(a), '__proto__')).toBe(true);
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(Object.hasOwn(placement(a), '__proto__')).toBe(false);
+});

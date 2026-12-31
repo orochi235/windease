@@ -302,6 +302,10 @@ function answerFor(handoff: Handoff, key: string): { value: unknown } | undefine
   );
 }
 
+function own(record: Readonly<Record<string, unknown>> | undefined, key: string): unknown {
+  return record && Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 /**
  * `ours` with whatever changed between `base` and `theirs` carried over, key by key through plain
  * records. An array, or anything else, is one value.
@@ -314,8 +318,6 @@ function rebase(base: unknown, ours: unknown, theirs: unknown): unknown {
     !(ours === undefined || isPlainRecord(ours))
   )
     return theirs;
-  const own = (record: Record<string, unknown> | undefined, key: string) =>
-    record && Object.hasOwn(record, key) ? record[key] : undefined;
   const keys = new Set([...Object.keys(theirs), ...Object.keys(ours ?? {})]);
   const merged = [...keys].flatMap((key) => {
     const value = rebase(own(base, key), own(ours, key), own(theirs, key));
@@ -473,7 +475,7 @@ export function logPlacement(
   const latest = how.handoff && { handoff: how.handoff, first: 0, last: 0 };
   const handoffs = latest && [latest];
   for (const [key, to] of Object.entries(patch))
-    note(pane.placement, key, { from: before[key], to, handoffs, latest });
+    note(pane.placement, key, { from: own(before, key), to, handoffs, latest });
 }
 
 export function logHint(
@@ -667,10 +669,18 @@ function restorePane(node: Node, pane: PaneLog, placement = node.membership?.pla
   const patch: Record<string, unknown> = {};
   if (placement) {
     for (const [key, written] of pane.placement) {
-      const back = putBack(written, key, placement[key]);
+      const current = own(placement, key);
+      const back = putBack(written, key, current);
       // An owner that has yet to answer can still commit what it was handed.
       const pending = written.handoffs && samePlacementValue(back, written.from);
-      if (pending || !samePlacementValue(back, placement[key])) patch[key] = back;
+      if (pending || !samePlacementValue(back, current)) {
+        Object.defineProperty(patch, key, {
+          value: back,
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
     }
   }
   return { size, restoreSize: !samePlacementValue(size, now), patch };
