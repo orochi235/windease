@@ -116,7 +116,7 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
 
 /**
  * A grip can supply its own box after replacing the pressed icon. A boxless grip instead
- * needs a visible box on the original press path.
+ * can also use visible content currently rendered under it.
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
   if (
@@ -124,14 +124,17 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
     path.some((element) => element.isConnected && isVisibleFocusTarget(element))
   )
     return true;
-  return renderedGripText(grip);
+  return renderedGripContent(grip);
 }
 
-function renderedGripText(holder: Element): boolean {
+function renderedGripContent(holder: Element): boolean {
   const view = holder.ownerDocument.defaultView;
   if (view?.getComputedStyle(holder).display !== 'contents') return false;
   for (const node of renderedChildren(holder)) {
-    if (node.nodeType === 1 && renderedGripText(node as Element)) return true;
+    if (node.nodeType === 1) {
+      const child = node as Element;
+      if (isVisibleFocusTarget(child) || renderedGripContent(child)) return true;
+    }
     if (node.nodeType !== 3 || !node.textContent?.trim() || !isVisibleFocusTarget(holder, true))
       continue;
     const range = holder.ownerDocument.createRange();
@@ -146,7 +149,12 @@ function renderedGripText(holder: Element): boolean {
  * no attribute says so. The grip was interactive when pressed, so any such modal that does not
  * hold the grip is over it.
  */
-function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefined) {
+function watchModals(
+  grip: Element,
+  at: ClientPoint,
+  pressed: Element | undefined,
+  fallback: Element,
+) {
   const doc = grip.ownerDocument;
   const view = doc.defaultView;
   const viewport = () => ({
@@ -175,7 +183,8 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
     }
     return roots;
   };
-  const pressBox = grip.getBoundingClientRect();
+  let pressBox = grip.getBoundingClientRect();
+  const fallbackBox = fallback === grip ? pressBox : fallback.getBoundingClientRect();
   const pressedBox = pressed?.getBoundingClientRect();
   const baseline = new Map<Document | ShadowRoot, { host?: Element; proven: boolean }>();
   const initial = viewport();
@@ -187,22 +196,24 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
       proven: hitsGrip(root.elementFromPoint(at.clientX, at.clientY)),
     });
   }
+  const hitAtPress = (root: Document | ShadowRoot) => {
+    const { w, h } = viewport();
+    const usePressed = pressed?.isConnected && pressedBox;
+    const now = (usePressed ? pressed : grip)!.getBoundingClientRect();
+    const then = usePressed || pressBox;
+    const x = at.clientX + now.x - then.x;
+    const y = at.clientY + now.y - then.y;
+    return x >= 0 && x < w && y >= 0 && y < h ? root.elementFromPoint?.(x, y) : undefined;
+  };
   const closedModalAt = (root: Document | ShadowRoot) => {
     const { w, h } = viewport();
     const host = cornerHost(root, w, h);
     if (!host) return false;
     const prior = baseline.get(root);
     if (prior?.proven) {
-      const usePressed = pressed?.isConnected && pressedBox;
-      const now = (usePressed ? pressed : grip)!.getBoundingClientRect();
-      const then = usePressed || pressBox;
-      const x = at.clientX + now.x - then.x;
-      const y = at.clientY + now.y - then.y;
-      if (x >= 0 && x < w && y >= 0 && y < h) {
-        const hit = root.elementFromPoint(x, y);
-        if (hitsGrip(hit)) return false;
-        if (hit === host) return true;
-      }
+      const hit = hitAtPress(root);
+      if (hitsGrip(hit)) return false;
+      if (hit === host) return true;
     }
     return host !== prior?.host;
   };
@@ -226,6 +237,10 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
     observer?.observe(modal, { attributeFilter: ['open'], attributeOldValue: true });
   return {
     blocks() {
+      if (!grip.isConnected) {
+        grip = fallback;
+        pressBox = fallbackBox;
+      }
       if (observer) forgetReopened(observer.takeRecords());
       const roots = rootsAroundGrip();
       const shadows = new Map<Element, ShadowRoot>();
@@ -234,8 +249,11 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
         shadows.get(host),
       );
       if (front && !composedContains(front, grip)) return true;
+      const ownRoot = grip.getRootNode();
+      const directHit =
+        'elementFromPoint' in ownRoot && hitsGrip(hitAtPress(ownRoot as Document | ShadowRoot));
       for (const root of roots) {
-        if (closedModalAt(root)) return true;
+        if (!directHit && closedModalAt(root)) return true;
         // Some roots provide their own hit test without a document-level hit.
         const local =
           !front && root !== grip.ownerDocument
@@ -412,6 +430,45 @@ export function replaceTrackedPress(
   owner.current = stopped ? null : next;
 }
 
+const activePointers = new WeakMap<
+  Window,
+  { owners: number; paths: Map<number, EventTarget[]>; dispose: () => void }
+>();
+
+/** Record presses even before a grip starts tracking its own pointer. */
+export function retainPointerPresses(view: Window): () => void {
+  let tracking = activePointers.get(view);
+  if (!tracking) {
+    const paths = new Map<number, EventTarget[]>();
+    const remember = (event: PointerEvent) => paths.set(event.pointerId, event.composedPath());
+    const forget = (event: PointerEvent) => paths.delete(event.pointerId);
+    const clear = () => paths.clear();
+    view.addEventListener('pointerdown', remember, true);
+    view.addEventListener('pointerup', forget, true);
+    view.addEventListener('pointercancel', forget, true);
+    view.addEventListener('blur', clear);
+    tracking = {
+      paths,
+      owners: 0,
+      dispose: () => {
+        view.removeEventListener('pointerdown', remember, true);
+        view.removeEventListener('pointerup', forget, true);
+        view.removeEventListener('pointercancel', forget, true);
+        view.removeEventListener('blur', clear);
+        paths.clear();
+      },
+    };
+    activePointers.set(view, tracking);
+  }
+  tracking.owners++;
+  return () => {
+    if (--tracking.owners === 0) {
+      tracking.dispose();
+      activePointers.delete(view);
+    }
+  };
+}
+
 /**
  * Follow one press on `window` and turn it into a drag of `nodeId` once it has
  * traveled `threshold` pixels; a release before that leaves the click alone.
@@ -436,7 +493,7 @@ export function trackPress(
   // What the press began on, or the grip once that has been replaced.
   const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
   const modalGrip = options?.modalGrip ?? grip;
-  const underModal = modalGrip && watchModals(modalGrip, start, start.path?.[0]);
+  const underModal = modalGrip && watchModals(modalGrip, start, start.path?.[0], grip ?? modalGrip);
   const eligible = () => options?.canBegin?.() !== false && !underModal?.blocks();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
@@ -463,38 +520,46 @@ export function trackPress(
   };
   pending.add(tracked);
   const editable = grip && isEditable(start.path ?? [], grip);
-  const suppressSelection = (event: Event) => {
-    if (begun || (!editable && eligible())) event.preventDefault();
-  };
-  const trackOtherPointers =
-    !!grip && (start.pointerType === 'mouse' || start.pointerType === 'pen');
-  const otherPresses = new Map<number, EventTarget[]>();
-  const rememberOtherPress = (event: PointerEvent) => {
-    if (!begun && event.pointerId !== start.pointerId && event.button === 0)
-      otherPresses.set(event.pointerId, event.composedPath());
-  };
-  const forgetOtherPress = (event: PointerEvent) => {
-    otherPresses.delete(event.pointerId);
-  };
+  let releasePresses = grip ? retainPointerPresses(targetWindow) : undefined;
   const stopTrackingOtherPointers = () => {
-    if (!trackOtherPointers) return;
-    otherPresses.clear();
-    targetWindow.removeEventListener('pointerdown', rememberOtherPress, true);
-    targetWindow.removeEventListener('pointerup', forgetOtherPress, true);
-    targetWindow.removeEventListener('pointercancel', forgetOtherPress, true);
+    releasePresses?.();
+    releasePresses = undefined;
+  };
+  const eventElement = (event: Event) => {
+    const source = event.composedPath()[0] ?? event.target;
+    return source && 'nodeType' in source && source.nodeType === 3
+      ? (source as Text).parentElement
+      : source;
+  };
+  const anotherPointer = (target: EventTarget | null) => {
+    if (
+      !grip ||
+      !isElement(target) ||
+      target === grip ||
+      start.path?.includes(target) ||
+      composedContains(grip, target)
+    )
+      return false;
+    const paths = activePointers.get(targetWindow)?.paths;
+    if (paths) {
+      for (const [id, path] of paths) {
+        if (id !== start.pointerId && path.includes(target)) return true;
+      }
+    }
+    return false;
+  };
+  const suppressSelection = (event: Event) => {
+    if (begun || (!editable && !anotherPointer(eventElement(event)) && eligible()))
+      event.preventDefault();
   };
   const suppressNativeDrag = (event: Event) => {
-    if (!begun && !eligible()) return;
-    const source = event.composedPath()[0] ?? event.target;
-    const target =
-      source && 'nodeType' in source && source.nodeType === 3
-        ? (source as Text).parentElement
-        : source;
-    if (!grip || !isElement(target)) return;
-    if (trackOtherPointers) {
-      if (!begun && target !== grip && !start.path?.includes(target) && !insideGrip(target, grip)) {
-        for (const path of otherPresses.values()) if (path.includes(target)) return;
-      }
+    if (begun) {
+      event.preventDefault();
+      return;
+    }
+    const target = eventElement(event);
+    if (!grip || !isElement(target) || anotherPointer(target) || !eligible()) return;
+    if (start.pointerType === 'mouse' || start.pointerType === 'pen') {
       event.preventDefault();
       return;
     }
@@ -689,11 +754,6 @@ export function trackPress(
     stop(reason, consumeRelease);
     if (dragging) controller.cancel(reason === 'escape' ? 'escape' : 'outside');
   };
-  if (trackOtherPointers) {
-    targetWindow.addEventListener('pointerdown', rememberOtherPress, true);
-    targetWindow.addEventListener('pointerup', forgetOtherPress, true);
-    targetWindow.addEventListener('pointercancel', forgetOtherPress, true);
-  }
   targetWindow.addEventListener('pointerout', onOut, true);
   targetWindow.addEventListener('selectstart', suppressSelection, true);
   shadow?.addEventListener('selectstart', suppressSelection, true);

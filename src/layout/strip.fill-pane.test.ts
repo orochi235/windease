@@ -259,3 +259,46 @@ it.each(MODES)('uses the slack before a capped locked fill when resizing by %s',
     }
   }
 });
+
+it('preserves the unsqueezed budget when both sized panes move', () => {
+  const options = { resizeMode: 'neighbor' };
+  const row = [sized('a', 300), sized('b', 300), main()];
+  const result = drag(row, 'a', -30, 400, options);
+  expect(widths(result.items, 400, options)).toEqual({ a: 120, b: 180, main: 100 });
+  expect(widths(result.items, 700, options)).toEqual({ a: 240, b: 360, main: 100 });
+});
+
+it.each([200, 180])('preserves a held request of %ipx when it renders at its floor', (request) => {
+  const options = { resizeMode: 'neighbor' };
+  const row = [sized('a', 200), sized('b', 200), sized('c', request, 100), main({ hints: {} })];
+  const result = drag(row, 'a', 20, 300, options);
+  expect(result.wrote).toEqual(['a', 'b']);
+  expect(widths(result.items, 300, options)).toEqual({ a: 120, b: 80, c: 100, main: 0 });
+});
+
+it('keeps stepped recipients from gaining width while giving space back', () => {
+  const options = { step: 10 };
+  const row = [sized('a', 100, 0), sized('b', 754, 0), sized('c', 10, 0)];
+  const result = drag(row, 'a', 10, 864, options);
+  expect(result.items[2]?.placement?.size).toEqual({ w: 10 });
+  expect(widths(result.items, 864, options)).toEqual({ a: 110, b: 744, c: 10 });
+});
+
+it.each(['scroll', 'overlap'])(
+  'holds an oversized pixel/fill trade in neighbor %s',
+  (overflowMode) => {
+    const row = [sized('a', 300, 0), main({ hints: {} })];
+    const options = { resizeMode: 'neighbor', overflowMode };
+    expect(drag(row, 'a', -20, 200, options).wrote).toEqual([]);
+    const bounds = stripStrategy.layout(input(row, 200, options)).affordances[0]?.bounds;
+    expect(bounds?.valueMin).toBe(bounds?.valueMax);
+  },
+);
+
+it('grows a leading fill once its following pane gives up the overlap', () => {
+  const row = [main({ hints: { minSize: { w: 200, h: 0 } } }), sized('b', 100, 0)];
+  const options = { overflowMode: 'overlap' };
+  const result = drag(row, 'main', 20, 250, options);
+  expect(result.wrote).toEqual(['b']);
+  expect(widths(result.items, 250, options)).toEqual({ main: 220, b: 30 });
+});

@@ -8,6 +8,42 @@ section below.
 
 ## Unreleased
 
+- Keep a spanning grid pane from pulling an earlier drop gutter into a later row.
+
+- Keep differently aligned cards on the same wrapping flex insertion line.
+
+- Use resolved grid tracks and configured gutters for placed-grid insertion.
+
+- Allow stepped strip seams to reach a valid width when several followers share the rounding remainder.
+
+- Use the row width budget for seams beside fill panes in scroll and overlap layouts.
+
+- Make strip seam travel follow the drawn layout through overlaps, fill reflow, and end-aligned limits.
+
+- Allow native selection and dragging from another pointer while a handle press is pending.
+
+- Honor calculated CSS gutters when choosing a drop insertion seam.
+
+- Keep wrapped flow seam lookup linear even when many panes overlap the hovered line.
+
+- Resolve flow and placed-grid insertion seams in layout coordinates under oblique rotations.
+
+- Keep stepped strip resize recipients from moving opposite to the requested trade.
+
+- Restore the active drag overlay if an app dismisses its popover.
+
+- Keep shadow-root drag handles interactive when an unrelated corner overlay disappears.
+
+- Keep whole-pane reordering available inside a modal when its pressed icon is replaced.
+
+- Preserve unsqueezed pixel sizes when resizing two sized panes beside a fill pane.
+
+- Keep a pending drag eligible when a boxless handle replaces its pressed icon.
+
+- Include in-flow children of boxless panes with a positioning declaration in drop seams.
+
+- Preserve the explicit Zone view when fit has no designed viewport.
+
 - Dockview and Golden Layout put incoming tabs into their own groups on main-axis edges. Other containers can opt in with drop.wrapInsert.
 
 - Batch root-order removals when replacing the contents of an existing store from a snapshot.

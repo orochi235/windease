@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, DragController, Store } from '../../index.js';
-import { currentGripPath, gripShows, trackPress } from './pointerDrag.js';
+import { currentGripPath, gripShows, retainPointerPresses, trackPress } from './pointerDrag.js';
 
 const A = asNodeId('a');
 const B = asNodeId('b');
@@ -48,6 +48,27 @@ it('refuses a pending press once the contents of its boxless grip disappear', ()
     button.style.display = 'none';
     move(1);
     expect(drag.state()).toBeNull();
+  } finally {
+    grip.remove();
+  }
+});
+
+it('starts a pending press after a boxless grip replaces its icon', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  const icon = grip.appendChild(document.createElement('span'));
+  const drag = controller();
+  const path = [icon];
+  try {
+    trackPress(drag, A, { ...start, currentTarget: grip, target: icon, path }, 4, {
+      canBegin: () => {
+        const current = currentGripPath(path, grip);
+        return current !== null && gripShows(current, grip);
+      },
+    });
+    icon.replaceWith(document.createElement('span'));
+    move(1);
+    expect(drag.state()?.draggingId).toBe(A);
   } finally {
     grip.remove();
   }
@@ -165,6 +186,38 @@ it('allows a native drag begun by another pointer while a pen holds a grip', () 
     fireEvent.pointerUp(window, pen);
     grip.remove();
     image.remove();
+  }
+});
+
+it.each(
+  ['dragstart', 'selectstart'].flatMap((type) =>
+    [false, true].map((earlier) => ({ type, earlier })),
+  ),
+)('allows $type from a second pointer (earlier=$earlier)', ({ type, earlier }) => {
+  const grip = document.body.appendChild(document.createElement('button'));
+  const host = document.body.appendChild(document.createElement('div'));
+  const shadow = host.attachShadow({ mode: 'open' });
+  const content = shadow.appendChild(document.createElement('span'));
+  const text = content.appendChild(document.createTextNode('Selectable text'));
+  const pen = { ...start, pointerType: 'pen' };
+  const mouse = { ...start, pointerId: 2 };
+  const release = retainPointerPresses(window);
+  try {
+    if (earlier) fireEvent.pointerDown(content, mouse);
+    trackPress(controller(), A, { ...pen, currentTarget: grip, target: grip }, 4);
+    if (!earlier) fireEvent.pointerDown(content, mouse);
+    const native = () =>
+      (type === 'selectstart' ? text : content).dispatchEvent(
+        new Event(type, { bubbles: true, composed: true, cancelable: true }),
+      );
+    expect(native()).toBe(true);
+    fireEvent.pointerCancel(content, mouse);
+    expect(native()).toBe(false);
+  } finally {
+    fireEvent.pointerUp(window, pen);
+    release();
+    grip.remove();
+    host.remove();
   }
 });
 
@@ -803,6 +856,37 @@ describe('a modal opened over a pending press', () => {
     vi.advanceTimersByTime(100);
     expect(drag.state()).toBeNull();
   });
+
+  it.each([false, true])(
+    'checks the shadow grip when a corner overlay expires (modal=%s)',
+    (opens) => {
+      vi.useFakeTimers();
+      const drag = controller();
+      const host = document.body.appendChild(document.createElement('div'));
+      dialogs.push(host);
+      const shadow = host.attachShadow({ mode: 'closed' });
+      const pressed = shadow.appendChild(document.createElement('button'));
+      const dialog = modal(shadow);
+      const notification = document.createElement('aside');
+      let expires = false;
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: (x: number, y: number) => (!expires && x === 0 && y === 0 ? notification : host),
+      });
+      Object.defineProperty(shadow, 'elementFromPoint', {
+        value: () => (dialog.open ? dialog : pressed),
+      });
+      const press = { ...start, clientX: 20, clientY: 20, pointerType: 'touch' };
+      trackPress(drag, A, { ...press, currentTarget: pressed, target: pressed }, 4, {
+        touchHold: { delay: 100 },
+      });
+      expires = true;
+      dialog.open = opens;
+      vi.advanceTimersByTime(100);
+      expect(drag.state()?.draggingId).toBe(opens ? undefined : A);
+      fireEvent.pointerUp(window, press);
+    },
+  );
 
   it.each(['hit', 'no hit'])('refuses a reopened closed-root modal with %s', (hit) => {
     vi.useFakeTimers();

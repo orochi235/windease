@@ -6,7 +6,9 @@ export interface StripConfig {
    * When true, items without a preferredSize along the main axis share any
    * leftover space. When false (default), defaultItemSize can give hintless
    * panes a fixed extent. A stored size, measurement, or share switches the
-   * entire row away from ordinary preferred sizes, except in unplaced mode.
+   * row away from ordinary preferred sizes, except in unplaced mode. An
+   * unmeasured content pane still uses its preferred size, and turned panes
+   * still use their preferred footprint.
    */
   fill?: boolean;
   /**
@@ -40,8 +42,9 @@ export interface StripConfig {
    * What pushing a seam past a pane's floor does: it arms a bury, and releasing
    * there buries the pane. `'destroy'` unregisters it, with no confirmation
    * step. `'hide'` hides it instead, as VS Code does with a sidebar dragged
-   * shut, and the pane's size is kept for `showNode`; a pane with `lock.hide`
-   * never arms, and its seam clamps. Unset, seams only resize.
+   * shut, and the pane's size is kept for `showNode`. The seam clamps without
+   * arming if the pane has the lock for the configured action (`lock.destroy`
+   * or `lock.hide`). Unset, seams only resize.
    *
    * What becomes of a destroyed pane's extent is ordinary re-layout, so panes
    * carrying an explicit `placement.size` under `fill: false` leave it empty
