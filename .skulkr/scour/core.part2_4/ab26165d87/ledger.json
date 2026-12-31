@@ -270,6 +270,18 @@
    "at": "2026-12-30T04:34:48.689Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.4203603,
+   "minutes": 3.0606999999999998,
+   "at": "2026-12-30T16:45:28.221Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -302,6 +314,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D1"
    }
   },
   {
@@ -338,6 +354,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D2"
    }
   },
   {
@@ -364,6 +384,10 @@
       1
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D3"
    }
   },
   {
@@ -395,6 +419,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D4"
    }
   },
   {
@@ -421,6 +449,10 @@
       1
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D5"
    }
   },
   {
@@ -448,6 +480,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D6"
    }
   },
   {
@@ -475,6 +511,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D7"
    }
   },
   {
@@ -504,6 +544,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D8"
    }
   },
   {
@@ -530,6 +574,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D9"
    }
   },
   {
@@ -561,6 +609,10 @@
       6
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D10"
    }
   },
   {
@@ -587,6 +639,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D11"
    }
   },
   {
@@ -659,6 +715,10 @@
       6
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D12"
    }
   },
   {
@@ -688,6 +748,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D13"
    }
   },
   {
@@ -759,6 +823,10 @@
       47
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D14"
    }
   },
   {
@@ -785,6 +853,10 @@
       6
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D15"
    }
   },
   {
@@ -811,6 +883,10 @@
       6
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D16"
    }
   },
   {
@@ -843,6 +919,10 @@
       9
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D17"
    }
   },
   {
@@ -869,6 +949,10 @@
       7
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D18"
    }
   },
   {
@@ -895,6 +979,10 @@
       7
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D19"
    }
   },
   {
@@ -927,6 +1015,10 @@
       7
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D20"
    }
   },
   {
@@ -953,6 +1045,10 @@
       7
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D21"
    }
   },
   {
@@ -1015,6 +1111,10 @@
       9
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D22"
    }
   },
   {
@@ -1048,6 +1148,10 @@
       11
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D23"
    }
   },
   {
@@ -1074,6 +1178,10 @@
       11
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D24"
    }
   },
   {
@@ -1106,6 +1214,10 @@
       11
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D25"
    }
   },
   {
@@ -1136,6 +1248,10 @@
       15
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D26"
    }
   },
   {
@@ -1167,6 +1283,10 @@
       12
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D27"
    }
   },
   {
@@ -1197,6 +1317,10 @@
       15
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D28"
    }
   },
   {
@@ -1233,6 +1357,10 @@
       47
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D29"
    }
   },
   {
@@ -1259,6 +1387,10 @@
       19
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D30"
    }
   },
   {
@@ -1288,6 +1420,10 @@
       21
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D31"
    }
   },
   {
@@ -1318,6 +1454,10 @@
       21
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D32"
    }
   },
   {
@@ -1351,6 +1491,10 @@
       26
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D33"
    }
   },
   {
@@ -1410,6 +1554,10 @@
       24
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D34"
    }
   },
   {
@@ -1436,6 +1584,10 @@
       24
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D35"
    }
   },
   {
@@ -1465,6 +1617,10 @@
       25
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D36"
    }
   },
   {
@@ -1498,6 +1654,10 @@
       31
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D37"
    }
   },
   {
@@ -1529,6 +1689,10 @@
       29
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D38"
    }
   },
   {
@@ -1558,6 +1722,10 @@
       30
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D39"
    }
   },
   {
@@ -1584,6 +1752,10 @@
       30
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D40"
    }
   },
   {
@@ -1617,6 +1789,10 @@
       40
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D41"
    }
   },
   {
@@ -1647,6 +1823,10 @@
       32
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D42"
    }
   },
   {
@@ -1678,6 +1858,10 @@
       37
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D43"
    }
   },
   {
@@ -1710,6 +1894,10 @@
       39
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D44"
    }
   },
   {
@@ -1743,6 +1931,10 @@
       40
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D45"
    }
   },
   {
@@ -1772,6 +1964,10 @@
       36
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D46"
    }
   },
   {
@@ -1801,6 +1997,10 @@
       41
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D47"
    }
   },
   {
@@ -1832,6 +2032,10 @@
       45
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D48"
    }
   },
   {
@@ -1864,6 +2068,10 @@
       44
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D49"
    }
   },
   {
@@ -1894,6 +2102,10 @@
       44
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D50"
    }
   },
   {
@@ -1922,6 +2134,10 @@
       47
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D51"
    }
   },
   {
@@ -1949,6 +2165,10 @@
       47
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D52"
    }
   },
   {
@@ -1982,6 +2202,10 @@
       52
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D53"
    }
   },
   {
@@ -2008,6 +2232,10 @@
       48
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D54"
    }
   },
   {
@@ -2039,6 +2267,10 @@
       52
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D55"
    }
   },
   {
@@ -2066,6 +2298,10 @@
       51
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D56"
    }
   },
   {
@@ -2098,6 +2334,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D57"
    }
   },
   {
@@ -2125,6 +2365,10 @@
      2,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D58"
    }
   },
   {
@@ -2147,6 +2391,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D59"
    }
   },
   {
@@ -2169,6 +2417,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D60"
    }
   },
   {
@@ -2194,6 +2446,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D61"
    }
   },
   {
@@ -2215,6 +2471,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D62"
    }
   },
   {
@@ -2237,6 +2497,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D63"
    }
   },
   {
@@ -2256,6 +2520,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D64"
    }
   },
   {
@@ -2278,6 +2546,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D65"
    }
   },
   {
@@ -2302,6 +2574,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D66"
    }
   },
   {
@@ -2326,6 +2602,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D67"
    }
   },
   {
@@ -2352,6 +2632,10 @@
      6,
      10
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D68"
    }
   },
   {
@@ -2382,6 +2666,10 @@
      10,
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D69"
    }
   },
   {
@@ -2404,6 +2692,10 @@
     "codex": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D70"
    }
   },
   {
@@ -2423,6 +2715,10 @@
     "codex": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D71"
    }
   },
   {
@@ -2446,6 +2742,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D72"
    }
   },
   {
@@ -2465,6 +2765,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D73"
    }
   },
   {
@@ -2487,6 +2791,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D74"
    }
   },
   {
@@ -2507,6 +2815,10 @@
     "codex": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D75"
    }
   },
   {
@@ -2526,6 +2838,10 @@
     "codex": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D76"
    }
   },
   {
@@ -2546,6 +2862,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D77"
    }
   },
   {
@@ -2568,6 +2888,10 @@
     "codex": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D78"
    }
   },
   {
@@ -2595,6 +2919,10 @@
      13,
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D79"
    }
   },
   {
@@ -2625,6 +2953,10 @@
      15,
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D80"
    }
   },
   {
@@ -2651,7 +2983,11 @@
    },
    "fix": [
     "src/workspace-sizes.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D81"
+   }
   },
   {
    "id": "D85",
@@ -2677,7 +3013,11 @@
    },
    "fix": [
     "src/workspace.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D82"
+   }
   },
   {
    "id": "D86",
@@ -2695,7 +3035,8 @@
     18,
     19,
     21,
-    22
+    22,
+    23
    ],
    "sources": {
     "codex": [
@@ -2703,11 +3044,13 @@
      18,
      19,
      21,
-     22
+     22,
+     23
     ]
    },
    "fix": [
-    "src/workspace-ceilings.ts"
+    "src/workspace-ceilings.ts",
+    "src/workspace-sizes.test.ts"
    ]
   },
   {
@@ -2739,18 +3082,23 @@
    "where": "src/workspace-ceilings.ts:49 (fitCeilings)",
    "severity": "medium",
    "scenario": "A left sidebar saved at 0px and a right sidebar saved at 100px flank a flexible pane that needs both sidebars to total 200px. Cap the right sidebar at 150px and let it also border another flexible pane with ample room so the connected-row fallback runs. The first tier grows the right sidebar to 150px. The next tier releases the left sidebar and solves again from the original 0/100 split. With a left sidebar ID sorting first, the equal-cost solution is 100/100. The documented priority calls for 50/150, as the single-row sizing path gives the positive sidebar its remaining 50px before growing the zero-saved one.",
-   "size": "function",
+   "size": "design",
    "cause": "later tiers discard earlier progress and price all growth equally",
    "confidence": "sure",
    "firstOccasion": 17,
    "sightings": [
-    17
+    17,
+    23
    ],
    "sources": {
     "codex": [
-     17
+     17,
+     23
     ]
-   }
+   },
+   "fix": [
+    "src/workspace-sizes.test.ts"
+   ]
   },
   {
    "id": "D89",
@@ -2795,6 +3143,10 @@
     "codex": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D83"
    }
   },
   {
@@ -2816,6 +3168,10 @@
      18,
      22
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D84"
    }
   },
   {
@@ -2835,6 +3191,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D85"
    }
   },
   {
@@ -2859,7 +3219,11 @@
    },
    "fix": [
     "src/workspace.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D86"
+   }
   },
   {
    "id": "D94",
@@ -2883,7 +3247,11 @@
    },
    "fix": [
     "src/workspace.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D87"
+   }
   },
   {
    "id": "D95",
@@ -2923,6 +3291,1881 @@
    "sources": {
     "codex": [
      20
+    ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D88"
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "A fixed-width shared sidebar couples ceiling searches that should be independent",
+   "where": "src/workspace-sizes.ts:100 (solveSizes)",
+   "severity": "medium",
+   "scenario": "A dashboard has several center sections alongside one full-height 100px sidebar with a saved width and both limits set to 100px. Opposite it, each section has two stacked 100px panes with their own separate outer neighbors. Those neighbors' floors cap each pane at 100px, while each center's ceiling asks the stacked track for 150px. The fixed sidebar links every section in the solver even though its width cannot change. The relaxed solve can claim 150px per stack, but either real supplier tops out at 100px. The search retries both suppliers in one section for each supplier choice in the others. A dozen independent sections can therefore trigger thousands of tableau solves during an arrange or resize.",
+   "fix": [
+    "src/workspace-ceilings.ts",
+    "src/workspace-sizes.test.ts"
+   ],
+   "size": "design",
+   "cause": "component discovery treats an immovable saved extent as a shared variable",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   },
+   "movedTo": {
+    "area": "core.part2_5",
+    "id": "D89"
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Narrow fractional-width handles measure a false scale",
+   "where": "src/view-dom.ts:19 (elementScale)",
+   "severity": "medium",
+   "scenario": "Render an ordinary untransformed custom seam handle 4.5 CSS px wide. Its bounding rect is 4.5 px and offsetWidth rounds to 5 px, so elementScale reports 0.9. A 90 px pointer delta becomes 100 layout px. The built-in handles take their scale from the same helper, so fractional handle dimensions can also make a built-in seam drift away from the pointer.",
+   "size": "function",
+   "cause": "transformed fractional geometry is divided by rounded layout dimensions",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D7",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D16",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "elementScale silently ignores scaling for SVG elements",
+   "where": "src/view-dom.ts:14 (elementScale)",
+   "severity": "medium",
+   "scenario": "A custom affordance renderer uses an SVG rectangle inside a container with view.scale=2 and follows the README by supplying its handle element to elementScale. SVG elements have no offsetWidth or offsetHeight, so the helper reports identity and a 40 screen px drag resizes by 40 layout px instead of 20.",
+   "size": "design",
+   "cause": "the Element API assumes HTMLElement layout metrics",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D8",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D17",
+     "sightings": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "observeFit switches box models after the initial report",
+   "where": "src/view-dom.ts:53 (observeFit)",
+   "severity": "medium",
+   "scenario": "Observe a frame with a 300×200 px content box and 20 px padding on all sides, fitting a 300×200 viewport. The synchronous callback fits to 340×240 through clientWidth and clientHeight. The first observer callback then fits to 300×200 through contentRect without a resize. The fitted transform jumps on initial delivery, and environments without ResizeObserver keep the first result.",
+   "size": "design",
+   "cause": "the initial measurement includes padding and the observer measurement excludes it",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "late": [
+    12,
+    15
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D9",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D20",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "A rotated ancestor distorts the measured scale, skewing pointer deltas and point coordinates",
+   "where": "src/view-dom.ts:53 (elementScale), src/view-dom.ts:68 (layoutPointIn)",
+   "severity": "medium",
+   "scenario": "Put a 200×100 container under a CSS rotate(90deg) and use the built-in drag handles or grid drop targeting → the enclosing screen rectangle is 100×200, so the helper reports scales of 0.5 and 2 and leaves input on the original axes. Dragging along the pane's visual axis moves it incorrectly, and screen points map to the wrong layout cells. The documented consumer-transform path needs to map through the actual transform.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/react/RevealHandle.tsx",
+    "src/dnd/DragController.ts",
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/container-host/dom.ts",
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "treating the axis-aligned bounding box as a diagonal transform",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D12",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D26",
+     "sightings": [
+      4,
+      5,
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A border on a container offsets grid drop coordinates",
+   "where": "src/view-dom.ts:67 (layoutPointIn)",
+   "severity": "medium",
+   "scenario": "Render a grid in a `<Container>` with a 4px border and no padding. Its absolutely positioned panes start at the inner edge of the border, but the drop-cell hit test converts the cursor from the outer edge. At unit scale, a pointer 2px before a column boundary is reported 2px past it and can select the next cell.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "border-box origin used for positioned content",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D19",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D34",
+     "sightings": [
+      5,
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "layoutPointIn drops the layout element's own scroll offset, so pointer coordinates are wrong when that element scrolls",
+   "where": "src/view-dom.ts:67 (layoutPointIn)",
+   "severity": "medium",
+   "scenario": "Bind the documented ContainerHost.observePointer(el) to a scrolling layout element. After scrolling down 120 layout pixels, a pointer 20 pixels below the inner top edge reaches a strategy at y=20 instead of y=140. Grid cell targeting and preview cursors use the same conversion when their measured box is the scroller.",
+   "size": "function",
+   "cause": "conversion stops at the padding edge of the scrollport",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D23",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D39",
+     "sightings": [
+      7,
+      8,
+      9
+     ]
+    }
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "elementScale ignores reflection (a negative scale), so pointer movement in a mirrored container maps in the wrong direction",
+   "where": "src/view-dom.ts:51 (elementScale)",
+   "severity": "medium",
+   "scenario": "Apply an axis-aligned CSS scaleX(-1) to a container. A pointer moving right moves toward smaller local x coordinates, but the bounding-width ratio is positive. Affordance dragging receives a positive x delta and layoutPointIn also reports x from the wrong edge.",
+   "size": "function",
+   "cause": "unsigned bounds ratio loses reflection",
+   "confidence": "sure",
+   "late": [
+    10
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D29",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D45",
+     "sightings": [
+      8
+     ]
+    }
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Focus geometry for a rotated element drops the host's CSS zoom, so focus bounds come out at the wrong scale",
+   "where": "src/view-dom.ts:107 (elementTransform)",
+   "severity": "medium",
+   "scenario": "A host puts a container with `transform: rotate(90deg)` under a wrapper with `zoom: 2` → the rotated branch projects children with the rotation matrix alone. A 40 by 20 child publishes focus bounds of 20 by 40 through usePublishGeometry when it is drawn at 40 by 80, with offsets also calculated at the wrong scale.",
+   "size": "function",
+   "cause": "CSS zoom is measured only on the positive axis-aligned path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D32",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D48",
+     "sightings": [
+      10
+     ]
+    }
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Focus bounds for a reflected box are computed from a rounded layout origin, so they are offset by a fraction of a pixel",
+   "where": "src/view-dom.ts:119 (elementTransform)",
+   "severity": "low",
+   "scenario": "A 100.5px-wide container sits under `transform: scaleX(-2)` → its screen bounding box is 201px wide. elementTransform reconstructs the origin using the rounded offsetWidth of 101px, so every child's published focus box is shifted 1px on x. The underlying box width is available at fractional precision through computed style, as measuredScale already uses.",
+   "size": "function",
+   "cause": "reflected and rotated projection reconstructs the origin from integer offset metrics",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D33",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D49",
+     "sightings": [
+      10
+     ]
+    }
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "The transform walk stops at a shadow root, so transforms on ancestors above it are missed when mapping focus geometry and reflected pointers",
+   "where": "src/view-dom.ts:89 (linearTransform)",
+   "severity": "medium",
+   "scenario": "A host mounts a windease React tree in a shadow root and applies `transform: scaleX(-1)` to the shadow host → the ancestor walk ends at the shadow boundary because the shadow root's top element has no parentElement. elementScale uses the unsigned bounding width and drag deltas run backward. The same walk omits a rotation on the host when projecting child focus rectangles.",
+   "size": "function",
+   "cause": "the transform walk does not traverse from a shadow root to its host",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D34",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D50",
+     "sightings": [
+      10
+     ]
+    }
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Reflections set with the individual CSS scale property are not read, so the workspace drag mapping is reversed",
+   "where": "src/view-dom.ts:103 (linearTransform)",
+   "severity": "medium",
+   "scenario": "A Workspace sits under an ancestor styled with the CSS longhand scale: -1 1. Computed transform remains none, and the bounding box gives only an unsigned width. Dragging its seam right therefore increases the layout x coordinate when it should decrease it. The same missing sign mirrors the measured positions of the roots used to place the handle.",
+   "size": "function",
+   "cause": "transform composition omits the individual CSS transform properties",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D35",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D52",
+     "sightings": [
+      11
+     ]
+    }
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "An ancestor with no box (it renders no transform) still adds its reflection to the transform walk",
+   "where": "src/view-dom.ts:103 (linearTransform)",
+   "severity": "medium",
+   "scenario": "A workspace is wrapped in a shared wrapper styled with display: contents and transform: scaleX(-1). The wrapper creates no box and applies no visual reflection, but the composed matrix gives the workspace a negative x scale. Its seams are placed and dragged in the wrong direction even though the rendered workspace is unreflected.",
+   "size": "function",
+   "cause": "composition uses transforms on ancestors without transformable boxes",
+   "confidence": "sure",
+   "late": [
+    16,
+    17,
+    18
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D36",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D53",
+     "sightings": [
+      11
+     ]
+    }
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "The individual CSS rotate property is ignored by the transform walk, so mapped pane geometry is rotated the wrong way",
+   "where": "src/view-dom.ts:127 (linearTransform)",
+   "severity": "medium",
+   "scenario": "Put a container's layout element inside a wrapper styled with `rotate: 90deg`. The measured bounding box swaps width and height, but the matrix stays diagonal because the CSS rotate longhand is skipped. A pane on the left projects as if it remained on the left instead of moving to the top in focus navigation and drop-intent geometry.",
+   "size": "function",
+   "cause": "individual CSS rotation omitted from transform composition",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D40",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D58",
+     "sightings": [
+      12,
+      13,
+      14,
+      15
+     ]
+    }
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Inline elements report a non-unit scale even though no transform applies",
+   "where": "src/view-dom.ts:22 (borderBoxSize)",
+   "severity": "low",
+   "scenario": "Call the public elementScale helper on an ordinary inline span whose shared CSS sets width to 100px and whose text occupies about 40px → CSS ignores the width for layout, while getComputedStyle still returns 100px. The function reports about 0.4 on x at identity scale, so a caller dividing a drag delta by that scale gets more than twice the motion.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "computed width treated as a used size for inline boxes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D43",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D61",
+     "sightings": [
+      13
+     ]
+    }
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "When both offset dimensions of a subpixel box round to zero, the measured scale falls back and drops the ancestor scale",
+   "where": "src/view-dom.ts:63 (measuredScale)",
+   "severity": "low",
+   "scenario": "Put a 0.4px square HTML grip inside a 5x zoomed view → its integer offsetWidth and offsetHeight are both zero while its measured screen box is 2px square. elementScale returns 1 on both axes before reading the precise CSS dimensions, so deltas map to five times their actual layout travel.",
+   "size": "line",
+   "cause": "rounded dimensions gate access to fractional dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D45",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D65",
+     "sightings": [
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "An axis collapsed by CSS (zero scale) is projected at full size in the element transform",
+   "where": "src/view-dom.ts:204 (elementTransform)",
+   "severity": "low",
+   "scenario": "Collapse a layout box with scaleX(0), as at the end of a CSS transition → the computed matrix and screen box both have zero X extent, but measuredScale substitutes 1 for the zero screen width. The focus and drop-preview consumers project full-width panes from a box with no on-screen width.",
+   "size": "function",
+   "cause": "singular axis treated as missing measurement in a forward projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D46",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D66",
+     "sightings": [
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Nested 3D rotations drop the depth component before ancestor transforms can project it, so the mapped geometry is wrong",
+   "where": "src/view-dom.ts:184 (linearTransform)",
+   "severity": "medium",
+   "scenario": "Put a layout box rotated about Y under a wrapper rotated about X with transform-style preserve-3d, as in a tilted card UI → a horizontal layout edge acquires a vertical screen component through its intermediate Z offset. The adapter composes only the 2D submatrices and treats the result as axis aligned, so published focus rectangles and projected drop-preview panes do not follow the drawn panes.",
+   "size": "design",
+   "cause": "projection to two dimensions before composing ancestor transforms",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts",
+    "src/react/view-dom.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D48",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D68",
+     "sightings": [
+      16,
+      17,
+      19,
+      25,
+      26,
+      27,
+      31,
+      32,
+      33,
+      34,
+      38,
+      39,
+      41,
+      42,
+      45,
+      46,
+      47
+     ]
+    }
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Rotated content maps rectangles and points through different coordinate maps, so rect and point geometry disagree",
+   "where": "src/view-dom.ts:319 (contentRectMapper)",
+   "severity": "medium",
+   "scenario": "Put a workspace under `rotate(90deg)` and use a 200 × 100 wrapper. Its screen bounds are 100 × 200. The mapper divides by the guessed scales 0.5 and 2 without exchanging the axes, so horizontally adjacent roots measure as vertically stacked and the horizontal seam can disappear. Point conversion already uses the inverse composed matrix. Rectangle conversion needs a corresponding transform-aware path.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/Container.tsx",
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "axis-aligned rectangle conversion in rotated coordinate space",
+   "confidence": "sure",
+   "late": [
+    21
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D49",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D69",
+     "sightings": [
+      17,
+      18,
+      19,
+      20
+     ]
+    }
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "layoutPointIn uses rounded border insets, so a fractional border width still offsets drop coordinates by a subpixel amount",
+   "where": "src/view-dom.ts:274 (layoutPointIn)",
+   "severity": "low",
+   "scenario": "At device pixel ratio 2, give a grid drop target a 1.5 CSS pixel border. Its measured screen origin and inverse transform retain the fractional border box, but clientLeft and clientTop are integer DOM metrics. A pointer whose actual content coordinate lies within half a CSS pixel of a grid seam can be reported on the wrong side to the cellAt callback in src/react/dnd/useDropIntentTarget.ts.",
+   "size": "function",
+   "cause": "integer border metrics mixed with subpixel coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D50",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D70",
+     "sightings": [
+      18,
+      19
+     ]
+    }
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "A reflected SVG drop target converts pointer coordinates using the enclosing HTML element's box instead of its own",
+   "where": "src/view-dom.ts:223 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG group as a floating drop target through DragController.registerDropTarget, which accepts Element, and reflect the group with transform: scaleX(-1). Its width and height are auto and it has no offsetWidth or offsetHeight. The reflected path computes bounds from undefined dimensions, yielding a non-finite origin. layoutPointIn falls back to the enclosing HTMLElement's scale and reflection, so a drop on the group's visual left is placed on its local left instead of its local right.",
+   "size": "design",
+   "cause": "HTML border-box metrics used for SVG transform origins",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D51",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D71",
+     "sightings": [
+      19
+     ]
+    }
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "The transform walk applies transforms set on non-replaced inline elements, although CSS ignores them there, so the mapped geometry is wrong",
+   "where": "src/view-dom.ts:178 (linearTransform)",
+   "severity": "low",
+   "scenario": "Call elementScale on an ordinary inline span styled with transform: scaleX(-1), such as a custom text grip with a flip style shared with block grips → the browser leaves the inline span unreflected, but measuredScale reads the sign from its computed matrix and reports a negative x scale. Pointer deltas converted with that scale run backward. The matrix walk should exclude transforms on boxes to which CSS transforms do not apply.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "computed transform used without checking box transformability",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D53",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D73",
+     "sightings": [
+      20
+     ]
+    }
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Inverting the bounding box of a rotated rect inflates the mapped rect, so flow split previews are drawn too large",
+   "where": "src/view-dom.ts:364 (contentRectMapper)",
+   "severity": "medium",
+   "scenario": "Drag a split preview onto a 100 by 100 flow pane inside a container rotated 45 degrees. Container's FlowSplitPreview supplies the pane's screen bounding box, about 141 by 141. Taking the bounds again after inverse rotation yields a 200 by 200 layout box, and drawing it in the rotated container shades outside the pane. The mapper needs the pane geometry before it was flattened into an axis-aligned screen rectangle.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/view-dom.ts",
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "inversion after discarding the transformed corners",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D56",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D78",
+     "sightings": [
+      22,
+      23,
+      24,
+      25,
+      26
+     ]
+    }
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "SVG drop targets map scaled screen points with the HTML wrapper's scale instead of their own",
+   "where": "src/view-dom.ts:230 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG group as a drop target through DragController.registerDropTarget. Its 200px-wide SVG has a 100-unit-wide viewBox and sits in an unscaled HTML wrapper. A pointer 40 screen pixels from the group's origin maps to 40 instead of 20 in the group's coordinates. The positive axis-aligned path uses the HTML wrapper's scale and misses the SVG viewBox mapping.",
+   "size": "function",
+   "cause": "SVG viewport transform omitted from the element frame",
+   "confidence": "sure",
+   "recurs": "D71",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D57",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D79",
+     "sightings": [
+      22,
+      23,
+      24
+     ]
+    }
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "observeFit's first fit report rounds fractional frame dimensions, so the initial fit is computed from integer-rounded sizes",
+   "where": "src/view-dom.ts:343 (observeFit)",
+   "severity": "low",
+   "scenario": "Fit a 300px designed viewport into a 300.5px-wide flex or grid frame in width mode. The synchronous callback divides an integer clientWidth by 300, while the initial ResizeObserver report uses 300.5. A stationary frame can get two different views, and the rounded view persists if observation is unavailable. The initial measurement should use the same fractional content-box dimensions as subsequent reports.",
+   "size": "function",
+   "cause": "synchronous measurement uses rounded client dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D63",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D85",
+     "sightings": [
+      26
+     ]
+    }
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Mapping a child's box through a transformed frame drops the child's own scale, so the mapped rect is the wrong size",
+   "where": "src/view-dom.ts:434 (contentRectMapper.mapElement)",
+   "severity": "medium",
+   "scenario": "Put a 100×40 child with `transform: scale(2)` inside a frame rotated 90 degrees. The inverse frame gets the child's center right, but the returned rectangle is 100×40 instead of 200×80 in frame coordinates. The flow split preview and workspace measurements use this path, so their geometry misses the drawn edges. The axis-aligned frame path preserves the child's scale.",
+   "size": "function",
+   "cause": "the rotated-frame branch uses the child’s untransformed dimensions",
+   "confidence": "sure",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D64",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D86",
+     "sightings": [
+      27,
+      28,
+      29,
+      30,
+      31
+     ]
+    }
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "observeFit reports a zoom for a frame that is still display:none, though the frame has no real measured size",
+   "where": "src/view-dom.ts:333 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Attach width-fit to an inactive tab's `display: none` frame with a fractional declared width of 300.25px and a 300px design viewport. The zero client width is treated as a 300px scrollbar, leaving 0.25px of supposed content. The first callback reports a scale of 1/1200 in place of the unmeasured identity view.",
+   "size": "function",
+   "cause": "a nonexistent layout box is inferred from declared CSS dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D65",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D87",
+     "sightings": [
+      27,
+      28,
+      30,
+      31
+     ]
+    }
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Axis-aligned transforms lose their scale when a layout box has zero extent on one axis",
+   "where": "src/view-dom.ts:68 (measuredScale)",
+   "severity": "low",
+   "scenario": "A 200px-wide flex panel collapses to width 0 while keeping its height under an ancestor with transform: scale(2). Its composed matrix still provides an x gain of 2, but elementTransform takes the positive axis-aligned path and measuredScale substitutes 1 for x. Mapping a point 20 screen pixels from the origin yields 20 layout pixels instead of 10.",
+   "size": "function",
+   "cause": "the measured fallback discards the available matrix gain",
+   "confidence": "sure",
+   "recurs": "D65",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D68",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D90",
+     "sightings": [
+      28
+     ]
+    }
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Fixed-position descendants can be measured as escaping a preserve-3d containing block",
+   "where": "src/view-dom.ts:44 (establishesPositionedBlock)",
+   "severity": "low",
+   "scenario": "A workspace root uses position: fixed inside a transformable frame with transform-style: preserve-3d and overflow: hidden. The frame establishes its containing block, but the predicate returns false when the listed properties are unset. Workspace measurement skips the frame's overflow clip and can leave a resize handle accessible where the pane is clipped.",
+   "size": "line",
+   "cause": "preserve-3d omitted from containing-block detection",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D74",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D97",
+     "sightings": [
+      32
+     ]
+    }
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "A transform on an ordinary non-replaced inline element is treated as the containing block for fixed-position descendants",
+   "where": "src/view-dom.ts:44 (establishesPositionedBlock)",
+   "severity": "medium",
+   "scenario": "Wrap a fixed workspace root in a span styled with transform: scale(2), inside an overflow-hidden frame. The ordinary inline span ignores the transform for layout, so the viewport-fixed root can escape that overflow frame. Workspace's fixed-block search stops at the span and wrongly clips the root's seam to the frame.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/dnd/DragController.ts",
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "containing-block detection checks the declaration without checking whether it applies to the box",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D75",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D98",
+     "sightings": [
+      33,
+      37,
+      39
+     ]
+    }
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "A collapsed (zero-extent) layout box loses its ancestor transform scale",
+   "where": "src/view-dom.ts:121 (measuredScale)",
+   "severity": "medium",
+   "scenario": "Measure a zero-width, zero-height box under transform: scale(2). elementScale returns { x: 1, y: 1 } before reading the transform, although its contract uses the available transform gain on unmeasured axes. A binding converting pointer travel from that box sees 20 layout pixels for a 20-screen-pixel move instead of 10.",
+   "size": "function",
+   "cause": "early identity fallback skips transform composition",
+   "confidence": "sure",
+   "recurs": "D90",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D76",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D99",
+     "sightings": [
+      33,
+      35,
+      40
+     ]
+    }
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Fitting to an SVG frame starts without its available dimensions",
+   "where": "src/view-dom.ts:382 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Call the exported observeFit on an SVG group whose graphics span a 300-by-200 box, with a 150-by-100 viewport. The group has a graphics bounding box but zero client dimensions and auto CSS width/height. The synchronous callback reports identity instead of a 2x fit until ResizeObserver delivers the SVG bounding box.",
+   "size": "function",
+   "cause": "initial fit relies on HTML client box or pixel CSS dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D77",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D100",
+     "sightings": [
+      33
+     ]
+    }
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Under a rotated frame, an SVG viewport's viewBox scale is applied twice when its rect is mapped",
+   "where": "src/view-dom.ts:484 (contentRectMapper)",
+   "severity": "low",
+   "scenario": "Map an inline SVG with a 100 by 100 CSS viewport and viewBox=\"0 0 50 50\" inside a rotated frame → mapElement combines the CSS border-box extent of 100 with getScreenCTM's gain of 2, which maps user units. It reports a 200 by 200 element in the frame even though the viewport covers 100 by 100. The size and transform must use the same coordinate space.",
+   "size": "function",
+   "cause": "SVG user-space transform applied to CSS box dimensions",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D80",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D103",
+     "sightings": [
+      34,
+      38
+     ]
+    }
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "An offset SVG drop box maps its visible origin to a nonzero layout point",
+   "where": "src/view-dom.ts:277 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG `<rect x=\"40\" y=\"30\" width=\"100\" height=\"60\">` as a target for tearing a tab into a floating container. With a 1:1 viewBox, a cursor ten pixels inside the visible box maps to (50, 40) through the native CTM. The target extent is 100×60 and the drop should use (10, 10) relative to that box, so the new pane lands offset from the cursor.",
+   "fix": [
+    "src/react/view-dom.test.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "SVG user-space origin substituted for the measured box origin",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D81",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D105",
+     "sightings": [
+      35,
+      36
+     ]
+    }
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Transforms on ancestors reached through a slot in a closed shadow root are skipped by the transform walk, so drop coordinates are converted wrongly",
+   "where": "src/view-dom.ts:18 (composedParent), src/view-dom.ts:242 (linearTransform)",
+   "severity": "low",
+   "scenario": "A web component projects a light-DOM drop target into a slot inside a 90-degree rotated wrapper in a closed shadow root. The target's bounding rectangle includes the rotation, but its assignedSlot getter returns null for a closed root. The transform walk jumps to the host, misses the rotation, and interprets screen x/y as layout x/y instead of undoing the quarter turn.",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "design",
+   "cause": "transform composition depends on traversing publicly visible slot ancestry",
+   "confidence": "sure",
+   "recurs": "D50",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D83",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D107",
+     "sightings": [
+      36,
+      45
+     ]
+    }
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "Projective (perspective) transforms are treated as linear, so local pointer coordinates come out wrong",
+   "where": "src/view-dom.ts:234 (linearTransform)",
+   "severity": "medium",
+   "scenario": "Put a DOM drop target on a card tilted with `transform: perspective(600px) rotateY(35deg)`. The DOM matrix has a perspective term, so CSS pixels at opposite card edges have different screen gains. The adapter discards that term and fits a single affine gain to the bounding box. A drop preview or intent using layoutContentPointIn receives the wrong local coordinates inside the card.",
+   "fix": [
+    "src/view-dom.ts",
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "design",
+   "cause": "projective matrix reduced to its affine terms",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D84",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D108",
+     "sightings": [
+      37,
+      43,
+      44
+     ]
+    }
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "SVG pointer coordinates subtract the root's border twice, offsetting drop coordinates",
+   "where": "src/view-dom.ts:368 (layoutPointIn)",
+   "severity": "low",
+   "scenario": "Register a root SVG with a 5px CSS border as a DOM drop target. Its screen CTM already places SVG coordinate (0, 0) inside the border. Transforming that screen point back yields (0, 0), then clientInsets subtracts another 5px and sends a negative coordinate to the drop logic. With a viewBox scale, the subtraction also mixes CSS and SVG units.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "CSS border correction reused for SVG viewport coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D85",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D109",
+     "sightings": [
+      37
+     ]
+    }
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Fitting to a non-replaced inline element (a span) measures CSS width/height that the browser ignores for inline boxes, so the fit is computed from the wrong size",
+   "where": "src/view-dom.ts:382 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "Call observeFit with a text span whose stylesheet sets width and height while leaving it display: inline → the span has client rects, so the initial report fits to those CSS dimensions even though the span has no observable content box of that size. ResizeObserver does not report non-replaced inline elements, leaving the initial false scale in place.",
+   "size": "line",
+   "cause": "initial content measurement ignores inline box rules",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D86",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D110",
+     "sightings": [
+      40
+     ]
+    }
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "When one layout axis has zero extent, measuredScale loses the CSS zoom inherited from ancestors",
+   "where": "src/view-dom.ts:146 (measuredScale)",
+   "severity": "low",
+   "scenario": "A live 0px-wide, 30px-tall workspace root is inside an ancestor with zoom: 2. Its rendered height recovers the 2x gain, but its width is zero and the fallback matrix only includes transforms, returning x: 1. layoutPointIn maps a screen offset 20px from its origin to 20 layout pixels on x, when the inherited zoom makes that 10.",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "function",
+   "cause": "collapsed-axis fallback omits CSS zoom",
+   "confidence": "sure",
+   "recurs": "D99",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D90",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D115",
+     "sightings": [
+      43
+     ]
+    }
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Pointer hit testing counts the gaps between an element's box fragments as part of the element",
+   "where": "src/view-dom.ts:409 (pointInElementBox)",
+   "severity": "low",
+   "scenario": "A DOM host calls observePointer on a span that wraps across two lines, with a short second line. Move the pointer to the blank space to the right of that line, within the width of the first line. The union bounding rectangle contains the pointer and the axis-aligned fast path reports a hit. The host receives a local pointer instead of clearing it outside the element's visible fragments.",
+   "fix": [
+    "src/react/view-dom.test.ts"
+   ],
+   "size": "function",
+   "cause": "union bounding rectangle substituted for the fragment boxes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D91",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D116",
+     "sightings": [
+      43,
+      47
+     ]
+    }
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Fit stops updating when the measured frame is in another window that has its own observer",
+   "where": "src/view-dom.ts:489 (observeFit)",
+   "severity": "low",
+   "scenario": "A host loads a ResizeObserver polyfill in a same-origin iframe and passes an element from that iframe to observeFit running in a parent without ResizeObserver. The adapter emits the initial fit and returns a no-op teardown, so later frame resizes are ignored despite the frame's window providing an observer.",
+   "size": "line",
+   "cause": "observer resolved from the module realm",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D93",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D119",
+     "sightings": [
+      45
+     ]
+    }
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "Rotated multiline inline flow children are mapped as one rectangle instead of per box fragment, so their mapped geometry is wrong",
+   "where": "src/view-dom.ts:530 (contentRectMapper.mapElement)",
+   "severity": "low",
+   "scenario": "Use CSS to give a flow container's data-node wrapper display: inline, let its text wrap, and rotate the container by 30deg. For lines of different lengths, the union of the rotated fragment bounds has a different center from the projection of the unrotated union. mapElement treats the rotated union center as the center of one box and applies offsetWidth and offsetHeight to it, so Container draws the split-drop preview over a shifted rectangle.",
+   "size": "function",
+   "cause": "treating a fragmented inline box as one affine rectangle",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D95",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D121",
+     "sightings": [
+      46
+     ]
+    }
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "Pointer hit testing on a rotated inline fragment accepts points outside the fragment's drawn rectangle",
+   "where": "src/view-dom.ts:394 (pointInElementBox)",
+   "severity": "medium",
+   "scenario": "Observe a wrapping inline HTML element inside a 45-degree rotated ancestor and move the pointer into an empty corner of one fragment's screen bounding box. The absolute transform coefficients make the fragment size equations singular, so the hit test accepts the entire bounding box and the container host maps the pointer into the observed element even though it misses the fragment. The hit test should accept only the drawn fragment.",
+   "size": "design",
+   "cause": "singular size recovery falls back to the bounding box",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D97",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D123",
+     "sightings": [
+      48,
+      49,
+      50,
+      51,
+      52
+     ]
+    }
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "A hidden SVG fit frame can report available space before it is rendered",
+   "where": "src/view-dom.ts:443 (contentBoxSize)",
+   "severity": "low",
+   "scenario": "A host uses the documented `observeFit` adapter with an SVG group as its frame, while the surrounding SVG is hidden by a display:none ancestor. In browsers that return a geometry box from `getBBox()` for hidden SVG graphics, the initial report fits to that box even though the frame has no displayed area. It should report an unmeasured identity view until the frame participates in layout.",
+   "size": "function",
+   "cause": "SVG measurement precedes the check for a rendered box",
+   "confidence": "likely",
+   "recurs": "D87",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D102",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D128",
+     "sightings": [
+      51
+     ]
+    }
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "Inline progress elements are treated as ordinary non-replaced inlines, so their measured size and transform are lost",
+   "where": "src/view-dom.ts:66 (isOrdinaryInline)",
+   "severity": "low",
+   "scenario": "Use an ordinary inline HTML progress element with a declared width and scale transform as the DOM element passed to observeFit or the coordinate adapters. It is a replaced element with a real box, but the selector classifies it as an ordinary inline. The initial fit is calculated from zero and the transform walk skips its scale, even though the browser applies it.",
+   "size": "function",
+   "cause": "incomplete enumeration of replaced inline elements",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D103",
+    "sightings": [],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D129",
+     "sightings": [
+      52
+     ]
+    }
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "Pointer tracking drops overflowing panes drawn in the observed element's shadow root",
+   "where": "src/view-dom.ts:405 (pointOnDescendant)",
+   "severity": "medium",
+   "scenario": "A custom element observed with `observePointer(el, { over: 'panes' })` draws an absolutely positioned pane beyond its border inside its open shadow root. The document hit over that pane names the observed element. The descent only includes roots containing the observed element, so it rejects that hit as a self hit and clears the layout pointer. Pointer tracking should continue over the pane.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "shadow hit-test descent stops before the pane's shadow root",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D104",
+    "sightings": [
+     1,
+     2,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "Rotated multicolumn fragments accept pointer hits in their empty corners, outside the drawn fragment",
+   "where": "src/view-dom.ts:477 (fragmentBoxSizes), src/view-dom.ts:437 (pointInElementBox)",
+   "severity": "low",
+   "scenario": "A block with a registered hit box fragments across CSS columns inside a wrapper rotated 45 degrees. Its fragment bounds give equal absolute-axis equations and lineExtent declines blocks, so fragmentBoxSizes returns undefined for each fragment. A pointer inside a fragment's screen bounding rectangle but outside its rotated box is then accepted, including when it is over a neighboring pane.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "singular fragment size recovery falls back to bounding-box hits",
+   "confidence": "sure",
+   "recurs": "D97",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D105",
+    "sightings": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "A captured pointer is still counted as inside a container when it is over the container's clipped-away part",
+   "where": "src/view-dom.ts:422 (pointInElementBox)",
+   "severity": "low",
+   "scenario": "A pane takes pointer capture during a press in a container partly visible inside an overflow-hidden frame. Move the captured pointer beyond the frame while staying within the container's uncut client rect. The move still bubbles through the container and passes the box test, feeding the layout a point where the container is clipped away. Pointer tracking should clear it when it leaves the visible box.",
+   "size": "function",
+   "cause": "box hit testing omits ancestor clipping",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D113",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "CSS motion-path (offset-path/offset-rotate) rotation is ignored by the transform walk, so pointer coordinates are mapped wrongly",
+   "where": "src/view-dom.ts:292 (linearTransform)",
+   "severity": "low",
+   "scenario": "A container rides a diagonal CSS offset-path with the default offset-rotate of auto. Its visible axes are rotated with the path, but the computed transform, scale, and rotate properties can all be none. Mapping a pointer along the container's drawn horizontal edge through cssBoxTransform gives a changing local y because the code treats the rotated bounding box as axis-aligned.",
+   "size": "function",
+   "cause": "motion-path rotation omitted from matrix",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D114",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "A nonuniform SVG viewBox distorts pointer mapping inside rotated HTML",
+   "where": "src/view-dom.ts:278 (linearTransform)",
+   "severity": "low",
+   "scenario": "Inside an SVG whose viewBox is stretched twice as far horizontally as vertically with `preserveAspectRatio=\"none\"`, observe a square HTML element rotated 45 degrees inside a foreignObject. The CSS transform walk misses the SVG viewport scale, and fitting the resulting rotated bounds scales its matrix rows only after composing all ancestors. With another rotation outside the SVG, the omitted stretch lies between the two rotations and the row scaling cannot recover the actual edges or local pointer coordinates.",
+   "size": "design",
+   "cause": "SVG viewport mappings are absent from the ancestor transform walk",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D115",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A zoomed viewport reports the unzoomed trailing edge as its visible rect",
+   "where": "src/view.ts:87 (visibleRect)",
+   "severity": "medium",
+   "scenario": "Zoom a 400px layout to scale 2 inside a 400px-wide clipping scroller. At zero scroll only layout x=0 through x=200 is visible, but the reported visible rectangle extends through x=400. A trailing sticky pane positioned with `shownRect` is sent to the trailing edge of that reported rectangle, outside the visible frame.",
+   "fix": [
+    "src/container-host/state.ts",
+    "src/container-host/dom.ts",
+    "src/container-host/compute.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "the visible rectangle converts its origin but has no independent clip extent to convert",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D116",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "View helpers return frozen objects whose types say they are writable, so writes compile but fail at runtime",
+   "where": "src/view.ts:20 (IDENTITY_VIEW), src/view.ts:43 (fitView), src/view-dom.ts:3 (UNSCALED)",
+   "severity": "low",
+   "scenario": "A host obtains an initial view from `fitView` while its frame is still zero-sized, then updates `view.x` to pan. The assignment typechecks, but throws in a module because the empty-frame result is the frozen identity object. The same assignment works after measurement. Likewise, assigning to the result of `elementScale(el)` throws at unit scale and works at ordinary non-unit scales.",
+   "fix": [
+    "src/view-dom.ts",
+    "src/view.ts"
+   ],
+   "size": "design",
+   "cause": "frozen objects asserted as mutable types",
+   "confidence": "sure",
+   "late": [
+    9,
+    10,
+    14,
+    15,
+    16,
+    20
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D344",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_4",
+     "commit": "ab26165d878c31ce15897955a43dffe961758ea0",
+     "id": "D12",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_3",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D16",
+      "sightings": [],
+      "from": {
+       "area": "core.view-workspace",
+       "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+       "id": "D31",
+       "sightings": [
+        5
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "Width fitting falls back to the identity view for a frame whose width was measured",
+   "where": "src/view.ts:33 (fitScale), src/view.ts:42 (fitView)",
+   "severity": "medium",
+   "scenario": "Call observeFit with width mode on a 400px-wide empty auto-height host and an 800×600 viewport, or pass those dimensions to fitView directly → the frame's zero height forces scale 1 and an 800px box. Width mode should use the available width and return scale 0.5 at the top edge.",
+   "fix": [
+    "src/view.ts"
+   ],
+   "size": "function",
+   "cause": "width mode shares contain mode's height guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D345",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_4",
+     "commit": "ab26165d878c31ce15897955a43dffe961758ea0",
+     "id": "D23",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_3",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D30",
+      "sightings": [],
+      "from": {
+       "area": "core.view-workspace",
+       "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+       "id": "D46",
+       "sightings": [
+        9
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "The exported IDENTITY_VIEW is frozen while its type says it is writable, so writes compile but throw at runtime",
+   "where": "src/view.ts:20 (IDENTITY_VIEW)",
+   "severity": "low",
+   "scenario": "Initialize a view from the exported identity constant and set its x offset before passing it to setView. An assignment such as `const view = IDENTITY_VIEW; view.x = 20` typechecks against the exported View type, then throws in an ES module because the object is frozen.",
+   "size": "design",
+   "cause": "a frozen export is asserted to have a mutable type",
+   "confidence": "sure",
+   "recurs": "D31",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D346",
+    "sightings": [],
+    "from": {
+     "area": "core.part2_4",
+     "commit": "ab26165d878c31ce15897955a43dffe961758ea0",
+     "id": "D36",
+     "sightings": [],
+     "from": {
+      "area": "core.part2_3",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D59",
+      "sightings": [],
+      "from": {
+       "area": "core.view-workspace",
+       "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+       "id": "D81",
+       "sightings": [
+        23
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "Predicted pane geometry drops calculated (calc) CSS translations",
+   "where": "src/view-dom.ts:494 (along), src/view-dom.ts:506 (placementTransform)",
+   "severity": "medium",
+   "scenario": "Style a pane's placement box with `translate: calc(50% + 8px) 0`. The computed value retains mixed units. Splitting it at whitespace and applying parseFloat gives zero for the first component and reads the next token as the second component. For a 100 px destination pane the projected focus bounds should be translated 58 px horizontally.",
+   "size": "function",
+   "cause": "whitespace tokenization and parseFloat on a CSS length-percentage expression",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D566",
+    "sightings": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D152",
+   "claim": "A pane's motion path is missing from its predicted destination bounds",
+   "where": "src/view-dom.ts:506 (placementTransform)",
+   "severity": "medium",
+   "scenario": "Apply `offset-path: path(\"M 0 0 L 0 100\")`, `offset-distance: 50%` and `offset-rotate: auto` to a pane's placement box. Measurement through linearTransform sees the path's quarter-turn. When focus geometry projects a strategy placement via placementScroll, placementTransform returns undefined, losing both the path offset and the turn.",
+   "size": "function",
+   "cause": "destination transform omits CSS motion paths",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts",
+    "src/react/focus/placement-scroll.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D567",
+    "sightings": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "Auto-rotation treats basic-shape motion paths as unturned",
+   "where": "src/view-dom.ts:391 (motionRotation)",
+   "severity": "medium",
+   "scenario": "Put a drop surface on an `offset-path: circle(50%)` with `offset-rotate: auto 30deg`. The browser rotates it by the circle's tangent plus 30°, while pathDirection cannot read a circle and motionRotation returns identity. Pointer mapping uses the wrong axes for the drawn surface.",
+   "size": "function",
+   "cause": "tangent resolution only handles ray() and path()",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D568",
+    "sightings": [
+     6,
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "Destination bounds reuse the current width for percentage translations in transform",
+   "where": "src/view-dom.ts:525 (placementTransform)",
+   "severity": "medium",
+   "scenario": "A 100 px pane uses `transform: translateX(50%)`, and the strategy's destination placement widens it to 200 px. Computed CSS supplies a matrix with a 50 px translation from the currently drawn box. The predicted destination is shifted by 50 px, though the same CSS shifts the resized pane by 100 px.",
+   "size": "function",
+   "cause": "computed transform matrix already resolved percentages against the source box",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D569",
+    "sightings": [
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D155",
+   "claim": "A resized pane can rotate around its old center in predicted focus bounds",
+   "where": "src/view-dom.ts:553 (placementTransform)",
+   "severity": "medium",
+   "scenario": "On a browser without computedStyleMap, predict a 200-by-100 px placement for a currently 100-by-100 px pane with `transform: rotate(90deg)` and the default centered origin. The CSSOM fallback supplies the current 50-by-50 px origin. The destination rotates about that point instead of 100-by-50 px, shifting its predicted bounds from the drawn bounds.",
+   "size": "function",
+   "cause": "CSSOM fallback resolves transform-origin against the source box",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D570",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "A motion-path distance combining pixels and percentages is measured at the path start",
+   "where": "src/view-dom.ts:379 (pathDirection)",
+   "severity": "medium",
+   "scenario": "Use `offset-distance: calc(50% + 10px)` with a curved `path()` and automatic rotation. The computed expression needs the path length to resolve. parseFloat reads no number at the start of the expression and falls back to zero, so the pointer frame uses the tangent at the start rather than the tangent where the element is drawn.",
+   "size": "function",
+   "cause": "unresolved CSS length-percentage parsed as a simple number",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D571",
+    "sightings": [
+     6,
+     7,
+     8,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "Path-following rotation averages the path direction across nearby corners instead of using the tangent at the exact distance, so the rotation is wrong near a corner",
+   "where": "src/view-dom.ts:366 (pathDirection)",
+   "severity": "medium",
+   "scenario": "Put a drop target on `path(\"M 0 0 L 100 0 L 100 100\")` with `offset-distance: 99.75px` and `offset-rotate: auto`. The browser places it on the horizontal segment, but the samples at 99.25 and 100.25 straddle the corner and reconstruct a diagonal rotation. Mapping pointer coordinates through that rotation gives the wrong local point.",
+   "size": "function",
+   "cause": "fixed-width tangent sampling crosses segment boundaries",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D572",
+    "sightings": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "Motion-path geometry discards an explicit rotation when it cannot read the path",
+   "where": "src/view-dom.ts:399 (motionRotation)",
+   "severity": "low",
+   "scenario": "A drop target uses `offset-path: circle(80px)` and `offset-rotate: auto 30deg`. Circle paths have no reader here, so the fallback drops even the known 30-degree component. Changing only the declaration to `offset-rotate: 30deg` applies the angle, although both declarations request that same explicit rotation in addition to their respective automatic behavior.",
+   "size": "line",
+   "cause": "unread path direction replaces the entire rotation",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D573",
+    "sightings": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "A nested SVG viewport can be measured using an attribute its CSS overrides",
+   "where": "src/view-dom.ts:654 (ownBox)",
+   "severity": "medium",
+   "scenario": "A nested SVG has `width=\"100\"` and `style=\"width: 50%\"` inside a rotated 400-user-unit viewport. When computed style retains the percentage, the helper uses the 100-unit base attribute even though CSS draws the nested viewport 200 units wide. It then reconstructs the wrong origin and size from the screen center, so hit-testing can exclude the outer quarters of the drawn viewport.",
+   "size": "function",
+   "cause": "unresolved CSS length falls back to an overridden SVG attribute",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D574",
+    "sightings": [
+     8,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "Projected pane transforms resolve percentages against the border box when they should use the content box",
+   "where": "src/view-dom.ts:567 (placementTransform)",
+   "severity": "low",
+   "scenario": "A pane's placement slot has a 200px border box, 20px padding on each side, transform-box: content-box, and translate: 50% 0px. The browser offsets it by 80px, half of the 160px content width. The focus geometry publishes a 100px offset because it always resolves percentages against the placement width.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "transform reference box ignored",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D576",
+    "sightings": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D161",
+   "claim": "A wrapped inline's screen bounds distort its pointer coordinate frame under rotation",
+   "where": "src/view-dom.ts:710 (cssBoxTransform)",
+   "severity": "medium",
+   "scenario": "A drop target is a span whose first line is 100px wide and whose next line is only 20px wide. An ancestor rotates it 45 degrees. The union of the rotated fragments is shorter on the screen y axis than the rotated 100px-wide rectangle spanning both lines. The converter divides those extents and treats the difference as a y scale, so its local drop coordinates disagree with the applied rotation.",
+   "fix": [
+    "src/element-frame.ts"
+   ],
+   "size": "function",
+   "cause": "rectangular bounds are used to calibrate a fragmented box",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part2_3",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D577",
+    "sightings": [
+     11
     ]
    }
   }
@@ -3580,7 +5823,7 @@
   ]
  },
  "lines": 1373,
- "reviewAt": "9a8826ba0d8f0a6860da1e3ecaf482613f378b5a",
+ "reviewAt": "4013d95dfd44a66600793bc27860b79a06120c07",
  "fixMoves": [
   {
    "run": 505,
@@ -3629,6 +5872,15 @@
    "from": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
    "to": "3d603c9ab3be7786c1f83fba3bef57f125396dfa",
    "changed": false
+  },
+  {
+   "id": "D86",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "2d90274d646229d58ca1d4c4fbe666c2a89802f2",
+   "to": "4013d95dfd44a66600793bc27860b79a06120c07",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3650,6 +5902,15 @@
    "to": "440760aa52af8dacfccf3ee46507ce96d8d12d85",
    "kept": 1,
    "gained": 1
+  },
+  {
+   "after": 22,
+   "from": "9a8826ba0d8f0a6860da1e3ecaf482613f378b5a",
+   "to": "2d90274d646229d58ca1d4c4fbe666c2a89802f2",
+   "kept": 1
   }
+ ],
+ "spotTried": [
+  "D86"
  ]
 }

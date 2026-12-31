@@ -145,7 +145,8 @@
      },
      "repairs": 1,
      "costUsd": 1.05043542,
-     "minutes": 7.26468
+     "minutes": 7.26468,
+     "byHand": true
     }
    ]
   },
@@ -202,7 +203,8 @@
      },
      "repairs": 1,
      "costUsd": 0.2334300933333333,
-     "minutes": 1.6143733333333334
+     "minutes": 1.6143733333333334,
+     "byHand": true
     }
    ]
   },
@@ -245,7 +247,8 @@
      },
      "repairs": 1,
      "costUsd": 0.11671504666666666,
-     "minutes": 0.8071866666666667
+     "minutes": 0.8071866666666667,
+     "byHand": true
     }
    ]
   },
@@ -418,7 +421,8 @@
      },
      "repairs": 1,
      "costUsd": 1.2838655133333332,
-     "minutes": 8.879053333333333
+     "minutes": 8.879053333333333,
+     "byHand": true
     }
    ]
   },
@@ -539,7 +543,8 @@
      },
      "repairs": 1,
      "costUsd": 0.8170053266666666,
-     "minutes": 5.650306666666666
+     "minutes": 5.650306666666666,
+     "byHand": true
     }
    ]
   }
@@ -547,5 +552,17 @@
  "commit": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
  "on": "main",
  "pooled": true,
- "started": "2026-12-30T20:07:12.920Z"
+ "started": "2026-12-30T20:07:12.920Z",
+ "landing": "main merged b1c2f5ed11 by hand",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-30T20:45:33.230Z"
+  }
+ ],
+ "finished": "2026-12-30T20:45:34.437Z",
+ "landedAt": "2026-12-30T20:37:57.000Z"
 }

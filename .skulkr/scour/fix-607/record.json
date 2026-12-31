@@ -171,7 +171,8 @@
      },
      "repairs": 1,
      "costUsd": 1.52052274,
-     "minutes": 12.216917777777779
+     "minutes": 12.216917777777779,
+     "byHand": true
     }
    ]
   },
@@ -253,7 +254,8 @@
      },
      "repairs": 1,
      "costUsd": 0.55291736,
-     "minutes": 4.4425155555555556
+     "minutes": 4.4425155555555556,
+     "byHand": true
     }
    ]
   }
@@ -261,5 +263,17 @@
  "commit": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
  "on": "main",
  "pooled": true,
- "started": "2026-12-30T15:37:20.121Z"
+ "started": "2026-12-30T15:37:20.121Z",
+ "landing": "main merged 16d22d3966 by hand",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-30T16:09:38.590Z"
+  }
+ ],
+ "finished": "2026-12-30T16:09:38.730Z",
+ "landedAt": "2026-12-30T16:05:11.000Z"
 }
