@@ -1,0 +1,265 @@
+{
+ "run": 607,
+ "areas": [
+  {
+   "area": "core.part2_3",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+     "defects": [
+      {
+       "id": "D572",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D571",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D568",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D573",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D566",
+       "recurrent": true,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D567",
+       "recurrent": true,
+       "files": [
+        "src/view-dom.ts",
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D569",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D570",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D576",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D574",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D575",
+       "recurrent": false,
+       "files": [
+        "src/trace.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D572",
+       "verdict": "fixed",
+       "line": "[D572] Exact motion-path tangent (scour) | fixed `79faf25fc`",
+       "sha": null
+      },
+      {
+       "id": "D571",
+       "verdict": "fixed",
+       "line": "[D571] Mixed-unit motion-path distance (scour) | fixed `79faf25fc`",
+       "sha": null
+      },
+      {
+       "id": "D568",
+       "verdict": "fixed",
+       "line": "[D568] Basic-shape auto-rotation (scour) | fixed `79faf25fc`. Is a native layout measurement acceptable when the governing path geometry changes? Stable measurements are cached.",
+       "sha": null
+      },
+      {
+       "id": "D573",
+       "verdict": "fixed",
+       "line": "[D573] Explicit rotation on unread paths (scour) | fixed `79faf25fc`",
+       "sha": null
+      },
+      {
+       "id": "D566",
+       "verdict": "fixed",
+       "line": "[D566] Calculated destination translations (scour) | fixed `dee2eb0c2`",
+       "sha": null
+      },
+      {
+       "id": "D567",
+       "verdict": "fixed",
+       "line": "[D567] Motion paths in predicted bounds (scour) | fixed `dee2eb0c2`. Is a native layout measurement acceptable for each motion-path destination projection? The probe elements are reused.",
+       "sha": null
+      },
+      {
+       "id": "D569",
+       "verdict": "fixed",
+       "line": "[D569] Destination-sized percentage transforms (scour) | fixed `dee2eb0c2`",
+       "sha": null
+      },
+      {
+       "id": "D570",
+       "verdict": "fixed",
+       "line": "[D570] Destination-sized transform origin (scour) | fixed `dee2eb0c2`. Is measuring a hidden destination-sized copy acceptable when Typed OM is unavailable and the pane changes size?",
+       "sha": null
+      },
+      {
+       "id": "D576",
+       "verdict": "fixed",
+       "line": "[D576] Content-box transform reference (scour) | fixed `dee2eb0c2`",
+       "sha": null
+      },
+      {
+       "id": "D574",
+       "verdict": "fixed",
+       "line": "[D574] Nested SVG viewport dimensions (scour) | fixed `fff7bf796`",
+       "sha": null
+      },
+      {
+       "id": "D575",
+       "verdict": "fixed",
+       "line": "[D575] First decision after trace collector replacement (scour) | fixed `602e7e9bb`",
+       "sha": null
+      }
+     ],
+     "commits": 7,
+     "branch": "scour607-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "testFiles": {
+       "failed": 0,
+       "passed": 310,
+       "total": 310
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.52052274,
+     "minutes": 12.216917777777779
+    }
+   ]
+  },
+  {
+   "area": "core.part2_4",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+     "defects": [
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/workspace-sizes.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] Excess movement of locked sidebars (scour) | fixed `02fa6fd19`",
+       "sha": null
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] Premature growth of zero-saved sidebars (scour) | fixed `02fa6fd19`",
+       "sha": null
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] Proportional split across connected rows (scour) | fixed `02fa6fd19`",
+       "sha": null
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] Stacked supplier selection (scour) | fixed `02fa6fd19`",
+       "sha": null
+      }
+     ],
+     "commits": 7,
+     "branch": "scour607-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "testFiles": {
+       "failed": 0,
+       "passed": 310,
+       "total": 310
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.55291736,
+     "minutes": 4.4425155555555556
+    }
+   ]
+  }
+ ],
+ "commit": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T15:37:20.121Z"
+}

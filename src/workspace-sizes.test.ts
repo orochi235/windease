@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asNodeId, type NodeId } from './node.js';
+import { fitCeilings } from './workspace-ceilings.js';
 import { columnExtent, type SharedGroup, type SizedRoot, solveSizes } from './workspace-sizes.js';
 
 const member = (id: string, measured = 0) => ({
@@ -60,6 +61,94 @@ describe('shared workspace ceilings', () => {
         roots,
       ).get(root),
     ).toBe(size);
+  });
+
+  const withLock = (roots: Map<NodeId, SizedRoot>, ...ids: string[]) => {
+    for (const id of ids) roots.get(asNodeId(id))!.locked = true;
+    return roots;
+  };
+
+  const priorityCases = [
+    {
+      name: 'uses positive saved width before zero-saved width',
+      rows: [group('top', 200, 300, ['a'], ['b']), group('lower', 0, 300, ['b'])],
+      roots: saved({ a: [0, 200], b: [100, 150] }),
+      expected: { a: 50, b: 150 },
+    },
+    {
+      name: 'shares positive growth proportionally when another row needs a zero-saved root',
+      rows: [
+        group('top', 150, 400, ['a'], ['b']),
+        group('middle', 0, 400, ['b'], ['z']),
+        group('lower', 50, 400, ['z']),
+      ],
+      roots: saved({ a: [50, 200], b: [50, 200], z: [0, 200] }),
+      expected: { a: 75, b: 75, z: 50 },
+    },
+    {
+      name: 'holds locked roots to the movement needed for coverage',
+      rows: [
+        group('top', 150, 400, ['l']),
+        group('middle', 400, 400, ['l'], ['a'], ['m']),
+        group('lower', 300, 400, ['l'], ['b']),
+      ],
+      roots: withLock(
+        saved({ l: [100, 200], m: [100, 200], a: [100, 200], b: [100, 200] }),
+        'l',
+        'm',
+      ),
+      expected: { l: 150, m: 100, a: 150, b: 150 },
+    },
+    {
+      name: 'picks the stacked supplier that needs less relative resizing',
+      rows: [group('top', 100, 400, ['a', 'b']), group('lower', 0, 150, ['b'], ['c'])],
+      roots: saved({ a: [50, 200], b: [90, 200], c: [60, 200] }),
+      expected: { a: 50, b: 100, c: 50 },
+    },
+  ];
+
+  it.each(priorityCases)('$name', ({ rows, roots, expected }) => {
+    for (const permuted of [false, true]) {
+      const rename = (id: NodeId) =>
+        asNodeId(permuted ? `${id === 'a' ? 'zz' : id === 'b' ? 'aa' : id}-renamed` : id);
+      const ordered = permuted ? [...rows].reverse() : rows;
+      const result = solveSizes(
+        ordered.map((row) => ({
+          ...row,
+          flexible: rename(row.flexible),
+          columns: row.columns.map((column) =>
+            (permuted ? [...column].reverse() : column).map((item, start) => ({
+              ...item,
+              id: rename(item.id),
+              start: permuted ? column.length - 1 - start : start,
+            })),
+          ),
+        })),
+        new Map([...roots].map(([id, root]) => [rename(id), root])),
+      );
+      for (const [id, width] of Object.entries(expected))
+        expect(result.get(rename(asNodeId(id))), id).toBeCloseTo(width);
+    }
+  });
+
+  it('agrees with proportional raising for one row of single-pane columns', () => {
+    for (const a of [0, 20, 50])
+      for (const b of [0, 30, 60])
+        for (const lock of [[], ['a'], ['a', 'b']]) {
+          const roots = withLock(saved({ a: [a, 60], b: [b, 80], c: [10, 20] }), ...lock);
+          const floored = new Map([...roots].map(([id, root]) => [id, root.size]));
+          const held = a + b + 10;
+          for (const target of [held + 10, held + 50, 160]) {
+            const row = group('one', target, 200, ['a'], ['b'], ['c']);
+            const linear = fitCeilings(
+              [{ columns: row.columns, target, budget: 200, held }],
+              roots,
+              floored,
+            );
+            const proportional = solveSizes([row], roots);
+            for (const [id, width] of proportional) expect(linear.get(id)).toBeCloseTo(width);
+          }
+        }
   });
 
   it('trades room between positive saved roots before growing a zero-saved root at its floor', () => {

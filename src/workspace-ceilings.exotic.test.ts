@@ -47,3 +47,49 @@ it('bounds the ceiling search for stacks with unreachable extra width', () => {
     restoreTrace();
   }
 });
+
+it('limits stacked supplier improvement to single-column swaps', () => {
+  const restoreTrace = saveTraceSink();
+  const roots = new Map<NodeId, SizedRoot>();
+  const floored = new Map<NodeId, number>();
+  const columns = Array.from({ length: 12 }, (_, column) =>
+    Array.from({ length: 2 }, (_, row) => {
+      const id = asNodeId(`sidebar-${column}-${row}`);
+      const size = row ? 100 : 50;
+      roots.set(id, { size, min: 0, max: 200, savedAtZero: false, locked: false });
+      floored.set(id, size);
+      return {
+        id,
+        measured: size,
+        outside: 0,
+        after: false,
+        along: column * 200,
+        start: row,
+        end: row + 1,
+      };
+    }),
+  );
+  const held = 100 * columns.length;
+  let solves = 0;
+  setTraceSink(
+    (_, message, count) => {
+      if (message === 'ceiling fit solves') solves = count as number;
+    },
+    ['workspace'],
+  );
+  try {
+    const result = fitCeilings(
+      [{ columns, held, target: held + 120, budget: held + 120 }],
+      roots,
+      floored,
+    );
+    for (const [narrow, wide] of columns) {
+      expect(result.get(narrow!.id)).toBeCloseTo(50);
+      expect(result.get(wide!.id)).toBeCloseTo(110);
+    }
+    expect(solves).toBeGreaterThan(0);
+    expect(solves).toBeLessThan(500);
+  } finally {
+    restoreTrace();
+  }
+});

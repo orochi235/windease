@@ -28,15 +28,17 @@ let enabled: Set<TraceCategory> = new Set();
 type TraceSink = (tag: string, message: string, data?: unknown) => void;
 let traceSink: { write: TraceSink; filter: ReadonlySet<TraceCategory> | undefined } | undefined;
 
-/** How often each category has been turned off, for a tracer that forgets what it said before. */
+/** How often each category has lapsed or changed destination, for a tracer that forgets what it said before. */
 const lapses: { [category in TraceCategory]?: number } = {};
 
-/** Run `change`, counting each category it turns off. */
+/** Forget what every previously enabled category said if its audience changes. */
 function reconfigure(change: () => void): void {
   const before = traceSink?.filter ?? enabled;
+  const destination = traceSink?.write;
   change();
   for (const category of before) {
-    if (!isTraceEnabled(category)) lapses[category] = (lapses[category] ?? 0) + 1;
+    if (destination !== traceSink?.write || !isTraceEnabled(category))
+      lapses[category] = (lapses[category] ?? 0) + 1;
   }
 }
 
@@ -118,7 +120,7 @@ export function trace(category: TraceCategory, message: string, data?: unknown):
  * @internal A tracer for one question asked over and over, such as on every
  * frame of a drag: it writes a line only when it differs from the last. Call it
  * with nothing when there is nothing to say, so the next line is written. Turning
- * the category off forgets the last line, whether or not it was asked meanwhile.
+ * the category off or changing its destination forgets the last line.
  */
 export function traceChanges(category: TraceCategory): (message?: string) => void {
   let last: string | undefined;

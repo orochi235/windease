@@ -35,46 +35,75 @@ export function fitCeilings(
   roots: ReadonlyMap<NodeId, SizedRoot>,
   floored: Map<NodeId, number>,
 ): Map<NodeId, number> {
-  // Stable variable order also makes tied solutions independent of seam order.
-  const orderedRoots = [...roots].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const total = groups.reduce((sum, { target }) => sum + target, 0);
+  const geometry = new Map<NodeId, GroupMember>();
+  const byPosition = (a: GroupMember, b: GroupMember) =>
+    a.start - b.start || a.along - b.along || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  for (const { columns } of groups)
+    for (const column of columns)
+      for (const member of column) {
+        const previous = geometry.get(member.id);
+        if (!previous || byPosition(member, previous) < 0) geometry.set(member.id, member);
+      }
+  const orderedRoots = [...geometry.values()].sort(byPosition).flatMap(({ id }) => {
+    const root = roots.get(id);
+    return root ? [{ id, root }] : [];
+  });
   let solves = 0;
   let best = floored;
   let score = groups.reduce((sum, { target, held }) => sum + Math.min(target, held), 0);
-
-  // Keep zero-saved roots until the positive ones run out, and keep locked
-  // roots until the unlocked ones run out. A later tier must improve the fit.
-  for (let tier = 0; tier < 4 && score < total - EPSILON; tier++) {
-    const program = new Program();
-    const extents = new Map<NodeId, Extent>();
-    for (const [id, root] of orderedRoots) {
-      const size = floored.get(id)!;
-      const priority = Number(root.locked) * 2 + Number(root.savedAtZero);
-      const base = priority <= tier ? root.min : size;
-      const extent: Extent = { base, reach: base };
-      if (priority <= tier && root.max - base > EPSILON) {
-        const variable = program.variable(0, -1);
-        extent.variable = variable;
-        extent.reach = root.max;
-        if (Number.isFinite(root.max)) program.limit(root.max - base, [variable, 1]);
-        if (size > base) {
-          // The secondary objective minimizes distance from the floored
-          // sizes: -x + 2 * min(x, the saved distance above the minimum).
-          const kept = program.variable(0, 2);
-          program.limit(size - base, [kept, 1]);
-          program.limit(0, [kept, 1], [variable, -1]);
-        }
+  const program = new Program();
+  const extents = new Map<NodeId, Extent>();
+  const changes: {
+    id: NodeId;
+    terms: Term[];
+    initial: number;
+    weight: number;
+    priority: number;
+  }[] = [];
+  for (const { id, root } of orderedRoots) {
+    const size = floored.get(id)!;
+    const base = root.min;
+    const extent: Extent = { base, reach: base };
+    if (root.max - base > EPSILON) {
+      const priority = root.locked ? (root.savedAtZero ? 1 : 2) : root.savedAtZero ? 3 : 4;
+      const variable = program.variable(0, priority, -1);
+      extent.variable = variable;
+      extent.reach = root.max;
+      if (Number.isFinite(root.max)) program.limit(root.max - base, [variable, 1]);
+      const terms: Term[] = [[variable, 1]];
+      const initial = size - base;
+      if (initial > 0) {
+        const kept = program.variable(0, priority, priority === 3 ? 1 : 2);
+        program.limit(initial, [kept, 1]);
+        program.limit(0, [kept, 1], [variable, -1]);
+        terms.push([kept, -2]);
       }
-      extents.set(id, extent);
+      changes.push({ id, terms, initial, weight: size > EPSILON ? size : 1, priority });
     }
+    extents.set(id, extent);
+  }
 
-    let upper = 0;
-    const rows: Row[] = groups.map((group) => {
-      let possibleWidth = 0;
-      const columns = group.columns.map((column): Column => {
-        let base = 0;
-        let reach = 0;
-        const members = column.map(({ id, measured, outside }) => {
+  let upper = 0;
+  const rows: Row[] = groups.map((group) => {
+    let possibleWidth = 0;
+    const columns = group.columns.map((column): Column => {
+      let base = 0;
+      let reach = 0;
+      const members = [...column]
+        .sort((a, b) => {
+          const room = (member: GroupMember) =>
+            (roots.get(member.id)?.max ?? member.measured) -
+            (floored.get(member.id) ?? member.measured);
+          return (
+            Number(room(b) > EPSILON) - Number(room(a) > EPSILON) ||
+            (floored.get(b.id) ?? b.measured) +
+              b.outside -
+              (floored.get(a.id) ?? a.measured) -
+              a.outside ||
+            byPosition(a, b)
+          );
+        })
+        .map(({ id, measured, outside }) => {
           const extent = extents.get(id);
           const member =
             extent && outside === 0
@@ -88,84 +117,204 @@ export function fitCeilings(
           reach = Math.max(reach, member.reach);
           return member;
         });
-        possibleWidth += reach;
-        const possible = members.filter((member) => member.variable !== undefined);
-        if (possible.length === 0) {
-          const fixed = { base, reach: base };
-          return { cap: fixed, members: [fixed] };
-        }
-        if (
-          base === 0 ||
-          members.some((member) => member.variable === undefined && member.base === base)
-        )
-          possible.push({ base, reach: base });
-        if (possible.length === 1) return { cap: possible[0]!, members: possible };
-        const variable = program.variable();
-        for (const member of possible)
-          program.limit(base - member.base, [member.variable, 1], [variable, -1]);
-        if (Number.isFinite(reach)) program.limit(reach - base, [variable, 1]);
-        return { cap: { base, reach, variable }, members: possible };
-      });
-      const target = Math.min(group.target, possibleWidth);
-      upper += target;
-      return { columns, budget: group.budget, target };
+      possibleWidth += reach;
+      const possible = members.filter((member) => member.variable !== undefined);
+      if (possible.length === 0) {
+        const fixed = { base, reach: base };
+        return { cap: fixed, members: [fixed] };
+      }
+      if (
+        base === 0 ||
+        members.some((member) => member.variable === undefined && member.base === base)
+      )
+        possible.push({ base, reach: base });
+      if (possible.length === 1) return { cap: possible[0]!, members: possible };
+      const variable = program.variable();
+      for (const member of possible)
+        program.limit(base - member.base, [member.variable, 1], [variable, -1]);
+      if (Number.isFinite(reach)) program.limit(reach - base, [variable, 1]);
+      return { cap: { base, reach, variable }, members: possible };
     });
-    if (upper <= score + EPSILON) continue;
+    const target = Math.min(group.target, possibleWidth);
+    upper += target;
+    return { columns, budget: group.budget, target };
+  });
+  if (upper <= score + EPSILON) {
+    trace('workspace', 'ceiling fit solves', solves);
+    return best;
+  }
 
-    const targets = rows.flatMap(({ budget, target, columns }) => {
-      const caps = columns.map(({ cap }) => cap);
-      program.limit(budget - baseSum(caps), ...caps.map(({ variable }) => [variable, 1] as const));
-      if (target <= EPSILON) return [];
-      const achievement = program.variable(1);
-      program.limit(target, [achievement, 1]);
-      return [{ columns, target, achievement, suppliers: caps }];
-    });
+  const targets = rows.flatMap(({ budget, target, columns }) => {
+    const caps = columns.map(({ cap }) => cap);
+    program.limit(budget - baseSum(caps), ...caps.map(({ variable }) => [variable, 1] as const));
+    if (target <= EPSILON) return [];
+    const achievement = program.variable(1);
+    program.limit(target, [achievement, 1]);
+    return [{ columns, target, achievement, suppliers: caps }];
+  });
 
-    const search = () => {
-      const first = program.constraints.length;
-      for (const { achievement, suppliers } of targets) {
-        program.limit(
-          baseSum(suppliers),
-          [achievement, 1],
-          ...suppliers.map(({ variable }) => [variable, -1] as const),
-        );
+  const withSuppliers = () => {
+    for (const { achievement, suppliers } of targets) {
+      program.limit(
+        baseSum(suppliers),
+        [achievement, 1],
+        ...suppliers.map(({ variable }) => [variable, -1] as const),
+      );
+    }
+  };
+  const solve = () => {
+    solves++;
+    return program.solve();
+  };
+  const read = (values: number[], { base, variable }: Extent) =>
+    base + (variable === undefined ? 0 : values[variable]!);
+  const sizesOf = (values: number[]) => {
+    const sizes = new Map(floored);
+    for (const [id, extent] of extents) sizes.set(id, read(values, extent));
+    return sizes;
+  };
+  let chosen: Extent[][] | undefined;
+  const search = () => {
+    const first = program.constraints.length;
+    withSuppliers();
+    const values = solve();
+    program.constraints.length = first;
+    const upper = targets.reduce((sum, { achievement }) => sum + values[achievement]!, 0);
+    if (upper <= score + EPSILON) return;
+
+    let actual = 0;
+    let branch: { column: Column; suppliers: Extent[]; index: number } | undefined;
+    const actualSuppliers: Extent[][] = [];
+    for (const { columns, target, achievement, suppliers } of targets) {
+      const row: Extent[] = [];
+      actualSuppliers.push(row);
+      let held = 0;
+      let missing: { column: Column; suppliers: Extent[]; index: number } | undefined;
+      for (const [index, column] of columns.entries()) {
+        let supplier = column.members[0]!;
+        for (const member of column.members)
+          if (read(values, member) > read(values, supplier) + EPSILON) supplier = member;
+        row.push(supplier);
+        const widest = read(values, supplier);
+        held += widest;
+        if (suppliers[index] === column.cap && read(values, column.cap) > widest + EPSILON)
+          missing = { column, suppliers, index };
       }
-      solves++;
-      const values = program.solve();
-      program.constraints.length = first;
-      const upper = targets.reduce((sum, { achievement }) => sum + values[achievement]!, 0);
-      if (upper <= score + EPSILON) return;
-
-      const read = ({ base, variable }: Extent) =>
-        base + (variable === undefined ? 0 : values[variable]!);
-      let actual = 0;
-      let branch: { column: Column; suppliers: Extent[]; index: number } | undefined;
-      for (const { columns, target, achievement, suppliers } of targets) {
-        let held = 0;
-        let missing: { column: Column; suppliers: Extent[]; index: number } | undefined;
-        for (const [index, column] of columns.entries()) {
-          const widest = Math.max(...column.members.map(read));
-          held += widest;
-          if (suppliers[index] === column.cap && read(column.cap) > widest + EPSILON)
-            missing = { column, suppliers, index };
+      actual += Math.min(held, target);
+      if (held + EPSILON < values[achievement]!) branch ??= missing;
+    }
+    if (actual > score + EPSILON) {
+      score = actual;
+      best = sizesOf(values);
+      chosen = actualSuppliers;
+    }
+    if (!branch || upper <= score + EPSILON) return;
+    const { column, suppliers, index } = branch;
+    for (const member of column.members) {
+      suppliers[index] = member;
+      search();
+      if (upper <= score + EPSILON) break;
+    }
+    suppliers[index] = column.cap;
+  };
+  search();
+  if (chosen) {
+    const stacked = targets.flatMap(({ columns, suppliers }, row) =>
+      columns.flatMap(({ members }, index) => {
+        suppliers[index] = chosen![row]![index]!;
+        return members.length > 1 ? [{ members, suppliers, index }] : [];
+      }),
+    );
+    const compare = (a: number[], b: number[]) =>
+      a.findIndex((value, index) => Math.abs(value - b[index]!) > EPSILON);
+    const optimize = (incumbent?: number[]) => {
+      const checkpoint = program.checkpoint();
+      withSuppliers();
+      const relative = changes.filter(({ priority }) => priority === 4);
+      // The movement objectives keep the first three tiers optimal. Replace
+      // the last tier's total movement with successive worst relative changes.
+      program.objectives.length = 4;
+      let values = solve();
+      const distanceAt = (root: (typeof changes)[number]) => {
+        const change = values[root.terms[0]![0]!]! - root.initial;
+        return root.priority === 3 ? Math.max(0, change) : Math.abs(change);
+      };
+      const rank = [
+        -targets.reduce((sum, { achievement }) => sum + values[achievement]!, 0),
+        ...[1, 2, 3].map((tier) =>
+          changes.reduce((sum, root) => sum + (root.priority === tier ? distanceAt(root) : 0), 0),
+        ),
+      ];
+      const prefix = incumbent ? compare(rank, incumbent) : -1;
+      if (incumbent && prefix >= 0 && rank[prefix]! > incumbent[prefix]!) {
+        program.restore(checkpoint);
+        return undefined;
+      }
+      for (const tier of [4, 3, 2, 1]) {
+        let pending = changes.filter(({ priority }) => priority === tier);
+        while (pending.length) {
+          const level = program.objectives.length;
+          const initialBound = Math.max(...pending.map(({ initial, weight }) => initial / weight));
+          const less = program.variable(0, level, 1);
+          const more = program.variable(0, level, -1);
+          for (const { initial, terms, weight } of pending)
+            program.limit(
+              weight * initialBound - initial,
+              ...terms,
+              [less, weight],
+              [more, -weight],
+            );
+          values = solve();
+          const bound = initialBound - values[less]! + values[more]!;
+          if (incumbent && prefix < 0 && level === 4 && bound > incumbent[4]! + EPSILON) {
+            program.restore(checkpoint);
+            return undefined;
+          }
+          if (bound <= EPSILON) break;
+          const relativeAt = (
+            { initial, terms, weight }: (typeof changes)[number],
+            answer: number[],
+          ) => Math.abs(answer[terms[0]![0]!]! - initial) / weight;
+          const free = pending.filter((root) => relativeAt(root, values) < bound - EPSILON);
+          // A root can leave this level only if some optimal split moves it
+          // less. Test ties while holding every earlier objective optimal.
+          const probe = program.objectives.length;
+          for (const root of pending) {
+            if (free.includes(root)) continue;
+            for (const [id, factor] of root.terms) program.prefer(id!, probe, -factor);
+            const answer = solve();
+            program.objectives.length = probe;
+            if (relativeAt(root, answer) < bound - EPSILON) free.push(root);
+          }
+          pending = free;
         }
-        actual += Math.min(held, target);
-        if (held + EPSILON < values[achievement]!) branch ??= missing;
       }
-      if (actual > score + EPSILON) {
-        score = actual;
-        best = new Map([...extents].map(([id, extent]) => [id, read(extent)]));
-      }
-      if (!branch || upper <= score + EPSILON) return;
-      const { column, suppliers, index } = branch;
-      for (const member of column.members) {
-        suppliers[index] = member;
-        search();
-        if (upper <= score + EPSILON) break;
-      }
-      suppliers[index] = column.cap;
+      const sizes = sizesOf(values);
+      rank.push(...relative.map((root) => distanceAt(root) / root.weight).sort((a, b) => b - a));
+      program.restore(checkpoint);
+      return { sizes, rank };
     };
-    search();
+    let fit = optimize()!;
+    for (let pass = 0; pass < stacked.length; pass++) {
+      let improved = false;
+      for (const { members, suppliers, index } of stacked) {
+        let selected = suppliers[index]!;
+        for (const member of members) {
+          if (member === selected) continue;
+          suppliers[index] = member;
+          const trial = optimize(fit.rank);
+          if (!trial) continue;
+          const difference = compare(trial.rank, fit.rank);
+          if (difference < 0 || trial.rank[difference]! > fit.rank[difference]!) continue;
+          fit = trial;
+          selected = member;
+          improved = true;
+        }
+        suppliers[index] = selected;
+      }
+      if (!improved) break;
+    }
+    best = fit.sizes;
   }
   trace('workspace', 'ceiling fit solves', solves);
   return best;
@@ -175,17 +324,36 @@ const baseSum = (extents: readonly Extent[]) => extents.reduce((sum, { base }) =
 
 type Term = readonly [variable: number | undefined, coefficient: number];
 
-/** Linear constraints with a feasible origin. Slack variables start basic.
- *  The two objective rows are optimized lexicographically, so a closer split
- *  can only win when it preserves the amount of room found. */
+/** Linear constraints with a feasible origin and lexicographic objectives. */
 class Program {
   readonly constraints: { bound: number; terms: Term[] }[] = [];
-  private readonly scores: number[] = [];
-  private readonly preferences: number[] = [];
+  objectives: number[][] = [[], [], [], []];
+  private variables = 0;
 
-  variable(score = 0, preference = 0): number {
-    this.preferences.push(preference);
-    return this.scores.push(score) - 1;
+  variable(score = 0, priority = 0, preference = 0): number {
+    const id = this.variables++;
+    if (score) this.prefer(id, 0, score);
+    if (preference) this.prefer(id, priority, preference);
+    return id;
+  }
+
+  prefer(id: number, priority: number, coefficient: number): void {
+    while (this.objectives.length <= priority) this.objectives.push([]);
+    this.objectives[priority]![id] = coefficient;
+  }
+
+  checkpoint() {
+    return {
+      constraints: this.constraints.length,
+      variables: this.variables,
+      objectives: this.objectives.map((row) => row.slice()),
+    };
+  }
+
+  restore(checkpoint: ReturnType<Program['checkpoint']>): void {
+    this.constraints.length = checkpoint.constraints;
+    this.variables = checkpoint.variables;
+    this.objectives = checkpoint.objectives;
   }
 
   limit(bound: number, ...terms: Term[]): void {
@@ -193,7 +361,7 @@ class Program {
   }
 
   solve(): number[] {
-    const variables = this.scores.length;
+    const variables = this.variables;
     const end = variables + this.constraints.length;
     const basic = this.constraints.map((_, i) => variables + i);
     const rows = this.constraints.map(({ bound, terms }, i) => {
@@ -203,18 +371,25 @@ class Program {
       row[end] = Math.max(0, bound);
       return row;
     });
-    const primary = new Float64Array(end + 1);
-    const secondary = new Float64Array(end + 1);
-    primary.set(this.scores);
-    secondary.set(this.preferences);
-    const tableau = [...rows, primary, secondary];
+    const objectives = this.objectives.map((terms) => {
+      const row = new Float64Array(end + 1);
+      terms.forEach((coefficient, index) => {
+        row[index] = coefficient;
+      });
+      return row;
+    });
+    const tableau = [...rows, ...objectives];
 
     // Bland's rule for entering and leaving prevents cycles at tied bounds.
     for (;;) {
-      const enter = primary.findIndex(
-        (value, i) =>
-          i < end && (value > EPSILON || (Math.abs(value) <= EPSILON && secondary[i]! > EPSILON)),
-      );
+      let enter = -1;
+      for (let i = 0; i < end; i++) {
+        const first = objectives.find((row) => Math.abs(row[i]!) > EPSILON);
+        if (first && first[i]! > EPSILON) {
+          enter = i;
+          break;
+        }
+      }
       if (enter < 0) break;
       let leave = -1;
       let ratio = Infinity;

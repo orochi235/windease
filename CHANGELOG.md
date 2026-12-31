@@ -306,6 +306,15 @@ section below.
 - Count newly shown panes in reorder positions before the next draw.
 
 - Exclude panes outside the host’s focus scope from move and reorder positions.
+- Resolve nested SVG viewport dimensions from CSS in the enclosing viewport’s user units.
+
+- Project focus bounds using destination-sized CSS transforms and motion paths.
+
+- Use the browser’s motion-path direction for pointer mapping and preserve explicit rotation on unread paths.
+
+- Keep shared workspace ceiling sizes proportional and respect saved-zero and resize-lock priorities.
+
+- Repeat the current drag decision when the trace collector changes.
 
 - Skip impossible stacked-column branches when fitting workspace ceiling sizes.
 
