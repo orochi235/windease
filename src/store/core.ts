@@ -1,5 +1,5 @@
 import { InvariantViolationError, LockedError, NodeNotFoundError } from '../errors.js';
-import type { FocusDeparture } from '../focus/strategy-visibility.js';
+import type { AttachedHost, FocusDeparture } from '../focus/strategy-visibility.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
 import type { MachineOwner } from '../fsm.js';
 import type { LockAxis } from '../lock.js';
@@ -9,6 +9,7 @@ import type { ChangeChannel } from './changes.js';
 import { dropPendingArrival } from './container.js';
 import type { StoreEmitter } from './events.js';
 import type { MutateOptions } from './options.js';
+import type { RecentTabChanges } from './recent-tabs.js';
 import type { Store } from './store.js';
 import {
   type DeliverySession,
@@ -54,6 +55,11 @@ export interface StoreCore {
   nextVersion: number;
   readonly changes: ChangeChannel;
   emitter: StoreEmitter;
+  /** Live visit captures for the current operation, allocated only when needed. */
+  recentTabChanges: RecentTabChanges;
+  captureRecentTab(parent: Node | undefined, host?: AttachedHost): void;
+  captureParentRecentTab(parentId: NodeId | undefined): void;
+  recordRecentTabChanges<T>(fn: () => T): T;
   /** Makes a raw `send` to a registered node's machine a mutation like any other. */
   readonly machineOwner: MachineOwner;
   /** Subtrees currently being removed, which cannot regain focus. */
@@ -150,7 +156,12 @@ export function replaceContainer(
   const prev = c.nodes.get(id);
   if (!prev?.container) return;
   const { childOrder } = prev.container;
-  writeNode(c, id, { ...prev, container: { ...fn(prev.container), childOrder } });
+  const next = fn(prev.container);
+  if (prev.container.config !== next.config || prev.container.state !== next.state) {
+    c.captureRecentTab(prev);
+    c.captureParentRecentTab(prev.membership?.parentId);
+  }
+  writeNode(c, id, { ...prev, container: { ...next, childOrder } });
   markDirty(c, id, opts);
 }
 
@@ -163,6 +174,8 @@ export function replaceMembership(
   const prev = c.nodes.get(id);
   if (!prev?.membership) return;
   const membership = fn(prev.membership);
+  if (membership.placement !== prev.membership.placement)
+    c.captureParentRecentTab(prev.membership.parentId);
   if (membership.parentId !== prev.membership.parentId) dropPendingArrival(c, prev.lifecycle);
   writeNode(c, id, { ...prev, membership });
   markDirty(c, id, opts);

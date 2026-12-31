@@ -1,10 +1,11 @@
 import { releasePlacementHandoff } from '../drag-log.js';
-import { registerFocusStrategies } from '../focus/strategy-visibility.js';
+import { type AttachedHost, registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { nestedLayoutDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
 import { type StoreChange, watchStoreChanges } from '../store/changes.js';
 import { coreOf } from '../store/core.js';
 import { parentBeforeRemoval } from '../store/events.js';
+import { STATE_DRAWING_HOST } from '../store/options.js';
 import { type Participant, registerParticipant, watchParticipants } from '../store/participants.js';
 import { registerFloatHost } from '../tear.js';
 import { visibleRect } from '../view.js';
@@ -57,42 +58,42 @@ export function wire(s: HostState, identity: object): boolean {
     if (coreOf(store).transaction) queueMicrotask(() => payNotice(s));
     else payNotice(s);
   };
-  if (
-    !own(
-      registerFocusStrategies(store, s.parentId, {
-        identity,
-        registry: s.registry,
-        viewport: () => s.viewport,
-        layoutViewport: () => visibleRect(s.scroll, s.view, s.viewport, s.clip),
-        natural: () => s.natural,
-        drag: () => s.drag ?? undefined,
-        pointer: () => s.pointer ?? undefined,
-        includeChild: s.includeChild,
-        nestedChanged: (id, removedBranch) => {
-          const layout = s.cache;
-          if (!layout || s.dirty || !nestedLayoutDependency(store.truth, s.parentId, id)) return;
-          // A host unmounted by this layout can otherwise reopen its own slot.
-          if (
-            removedBranch !== undefined &&
-            layout.viewport &&
-            layout.mode === 'placed' &&
-            !layout.isPreview
-          ) {
-            const placed = layout.placements.get(removedBranch);
-            if (!placed || placed.collapsed) return;
-          }
-          markStale(() => recheck(s));
-        },
-        undone: () => markStale(() => invalidate(s)),
-        inputs: () => s.inputs,
-        watchInputs: (listener) => {
-          s.inputListeners.add(listener);
-          return () => s.inputListeners.delete(listener);
-        },
-      }),
-    )
-  )
-    return false;
+  const drawingHost: AttachedHost = {
+    identity,
+    registry: s.registry,
+    viewport: () => s.viewport,
+    layoutViewport: () => visibleRect(s.scroll, s.view, s.viewport, s.clip),
+    natural: () => s.natural,
+    drag: () => s.drag ?? undefined,
+    pointer: () => s.pointer ?? undefined,
+    includeChild: s.includeChild,
+    nestedChanged: (id, removedBranch) => {
+      const layout = s.cache;
+      if (!layout || s.dirty || !nestedLayoutDependency(store.truth, s.parentId, id)) return;
+      // A host unmounted by this layout can otherwise reopen its own slot.
+      if (
+        removedBranch !== undefined &&
+        layout.viewport &&
+        layout.mode === 'placed' &&
+        !layout.isPreview
+      ) {
+        const placed = layout.placements.get(removedBranch);
+        if (!placed || placed.collapsed) return;
+      }
+      markStale(() => recheck(s));
+    },
+    undone: () => markStale(() => invalidate(s)),
+    inputs: () => s.inputs,
+    watchInputs: (listener) => {
+      s.inputListeners.add(listener);
+      return () => s.inputListeners.delete(listener);
+    },
+  };
+  s.stateWrites = {
+    normal: { [STATE_DRAWING_HOST]: drawingHost },
+    forced: { force: true, [STATE_DRAWING_HOST]: drawingHost },
+  };
+  if (!own(registerFocusStrategies(store, s.parentId, drawingHost))) return false;
   /**
    * Whether this host's preview draws `id`, which may be measured by another
    * host: the dragged pane, a node the drop moves, or a child it lands here.

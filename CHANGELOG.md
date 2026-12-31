@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Track the tabs a stack actually displays across page turns, arrivals, zoom, and visibility changes. Start a fresh history when recent fallback is re-enabled.
+
 - Preserve pane extents inside configured split wrappers and let locked windows stay floating in new stacks.
 
 - Roll back a wrap if a departure hook destroys a participant or relocates the wrapper.

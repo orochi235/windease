@@ -28,6 +28,8 @@ export function arrange(c: StoreCore, parentId: NodeId, change: Arrangement): Ar
   if (after.length === before.length && after.every((id, index) => id === before[index])) {
     return { before, after: before };
   }
+  c.captureRecentTab(node);
+  c.captureParentRecentTab(node.membership?.parentId);
   const container = { ...node.container, childOrder: after };
   if ('remove' in change && container.recentIds)
     container.recentIds = container.recentIds.filter((id) => !change.remove.has(id));

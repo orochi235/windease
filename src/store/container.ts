@@ -1,9 +1,8 @@
-import { zoomIsOpenIn } from '../collapse.js';
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack } from '../focus/arrangement.js';
 import type { AttachedHost } from '../focus/strategy-visibility.js';
 import { resolveLock } from '../lock.js';
-import type { LifecycleCap, Node, NodeId } from '../node.js';
+import type { LifecycleCap, NodeId } from '../node.js';
 import { isPlainRecord, isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
 import {
@@ -14,7 +13,6 @@ import {
   type StoreCore,
 } from './core.js';
 import { emitStrategyChanged } from './events.js';
-import { effectiveStackActive, recentAfter } from './fallback.js';
 import {
   containerInstallations,
   strategyInstallations,
@@ -26,6 +24,8 @@ import {
   DECLARES_SELECTION,
   type MutateOptions,
   REPLACE_CONFIG,
+  STATE_DRAWING_HOST,
+  type StateWriteOptions,
 } from './options.js';
 import { clearChildPins } from './pins.js';
 import { linkChanges, markDirty } from './transaction.js';
@@ -52,48 +52,6 @@ export function selectStackFallback(
   writeContainerConfig(c, id, patch, { force: true }, { departing });
 }
 
-/** The tab `node`'s stack shows under `config`: its open zoom, else its active tab, else its first.
- *  `selecting` is for a config being written, whose tab may be named before it is shown. */
-function shownTab(
-  c: StoreCore,
-  node: Node,
-  config: unknown,
-  host: AttachedHost | undefined,
-  selecting = false,
-): NodeId | undefined {
-  const view = c.store.truth;
-  const stack = effectiveStack(view, node, config, undefined, host);
-  if (!stack) return undefined;
-  const named = selecting ? configKey(stack.options, 'activeId') : undefined;
-  const isShown = (id: NodeId) => {
-    const child = c.nodes.get(id);
-    return id === named || (child?.lifecycle.state === 'visible' && stack.includes(child));
-  };
-  const order = node.container?.childOrder ?? [];
-  return effectiveStackActive(stack.options, order, isShown, zoomIsOpenIn(view, node.id));
-}
-
-/** The tabs `node` showed before the one `next` shows, under `fallback: 'recent'`. `showed` is
- *  what it showed until now, where the caller read that before turning the page. */
-function recentTabs(
-  c: StoreCore,
-  node: Node,
-  next: unknown,
-  showed: { tab: NodeId | undefined } | undefined,
-  host: AttachedHost | undefined,
-): readonly NodeId[] | undefined {
-  const { recentIds, childOrder = [], config } = node.container ?? {};
-  const from = showed ? showed.tab : shownTab(c, node, config, host);
-  const to = shownTab(c, node, next, host, true);
-  if (from === to) return recentIds;
-  // One that has left is not a tab to go back to.
-  return recentAfter(recentIds, from && childOrder.includes(from) ? from : undefined, to);
-}
-
-function keepsRecentTabs(stack: ReturnType<typeof effectiveStack>): boolean {
-  return configKey(stack?.options, 'fallback') === 'recent';
-}
-
 function writeContainerConfig(
   c: StoreCore,
   id: NodeId,
@@ -101,13 +59,10 @@ function writeContainerConfig(
   opts?: ConfigWriteOptions,
   {
     departing,
-    showed = departing === undefined ? undefined : { tab: departing },
     host,
   }: {
     /** The tab an automatic fallback replaces, which is no selection of the user's. */
     departing?: NodeId;
-    /** The tab shown until now, if any was, where the page has turned since. */
-    showed?: { tab: NodeId | undefined } | undefined;
     host?: AttachedHost | undefined;
   } = {},
 ): void {
@@ -148,16 +103,10 @@ function writeContainerConfig(
     writePopulating(c, id, false);
     if (departing === undefined) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
   }
-  const recentIds = keepsRecentTabs(nextStack)
-    ? recentTabs(c, node, next, showed, host)
-    : node.container.recentIds;
-  const recorded = recentIds && recentIds !== node.container.recentIds ? { recentIds } : undefined;
   // Hosts may recompute config without changing its value.
-  if (sameConfig(next, from)) {
-    if (recorded) replaceContainer(c, id, (cap) => ({ ...cap, ...recorded }));
-    return;
-  }
-  replaceContainer(c, id, (cap) => ({ ...cap, config: next, ...recorded }));
+  if (sameConfig(next, from)) return;
+  if (host) c.captureRecentTab(node, host);
+  replaceContainer(c, id, (cap) => ({ ...cap, config: next }));
   c.store.events.emit('container.configChanged', { id, from, to: next });
 }
 
@@ -296,21 +245,18 @@ export function setActiveChild(
   const selection = { activeId: childId };
   const patch = arrangement?.patch(selection) ?? selection;
   const state = child && arrangement ? arrangement.pageStateFor(child) : node.container.state;
-  // Read ahead of the page turn, which hides the tab on the page it leaves.
-  const showed = keepsRecentTabs(stack)
-    ? { tab: shownTab(c, node, node.container.config, host) }
-    : undefined;
+  c.captureRecentTab(node, host);
   if (state !== node.container.state) {
     c.store.setContainerState(id, state, { force: true });
   }
-  writeContainerConfig(c, id, patch, { force: true }, { showed, host });
+  writeContainerConfig(c, id, patch, { force: true }, { host });
 }
 
 export function setContainerState(
   c: StoreCore,
   id: NodeId,
   state: unknown,
-  opts?: MutateOptions,
+  opts?: StateWriteOptions,
 ): void {
   assertUnlocked(c, id, 'arrange', 'setContainerState', opts);
   const node = requireNode(c, id);
@@ -319,6 +265,7 @@ export function setContainerState(
   }
   if (node.container.state === state) return;
   const from = node.container.state;
+  if (opts?.[STATE_DRAWING_HOST]) c.captureRecentTab(node, opts[STATE_DRAWING_HOST]);
   replaceContainer(c, id, (cap) => ({ ...cap, state }));
   c.store.events.emit('container.stateChanged', { id, from, to: state });
 }
@@ -334,6 +281,7 @@ export function setStrategy(
   if (!node.container) throw new CapabilityMissingError(id, 'container', 'setStrategy');
   const from = node.container.strategyId;
   if (from === strategyId) return;
+  c.captureRecentTab(node);
   const priorState = node.container.state;
   const installation = {};
   writeIdentity(c, strategyInstallations, node.lifecycle, installation);
