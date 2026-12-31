@@ -22,6 +22,7 @@ import {
   GeometryConcealed,
   type GeometryOwner,
   GeometryOwnership,
+  isGeometryConcealed,
   markFlowRect,
   registerElementMeasurement,
   useGeometryRegistry,
@@ -84,7 +85,7 @@ export function useFlowGeometry(
   const inheritedOwner = contextOwner?.registry === registry ? contextOwner : null;
   const owner = ownGeometry === undefined ? inheritedOwner : ownGeometry;
   const shared = owner?.nodeId === nodeId ? owner : undefined;
-  const publishes = enabled && !concealed;
+  const publishes = enabled;
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
   const parentId = node?.membership?.parentId;
@@ -123,7 +124,7 @@ export function useFlowGeometry(
   const measure = useCallback(() => {
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
-    if (!el.isConnected) {
+    if (!el.isConnected || isGeometryConcealed(concealed, el)) {
       shared?.share(published, null);
       clear(false, registry.owners.get(nodeId)?.publishExclusions());
       return;
@@ -220,6 +221,7 @@ export function useFlowGeometry(
     viewY,
     viewScale,
     publishes,
+    concealed,
     owner,
     shared,
     clear,

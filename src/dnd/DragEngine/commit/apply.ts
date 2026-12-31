@@ -24,7 +24,7 @@ export type DropApplyWorld = Pick<
   'store' | 'getStrategy' | 'suppliedStrategyDraws' | 'newStackConfig'
 > & {
   /** False if the registry is known to have no current store-backed owner. */
-  readonly hasStoreOrderControl?: boolean;
+  readonly hasStoreOrderControl?: () => boolean;
   /** The host that owns a parent's child order, if one does. */
   readonly orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined;
 };
@@ -159,7 +159,7 @@ function commitOrder(
     if (!trial.ok) throw trial.refusal;
     return trial.result;
   };
-  if (hasStoreOrderControl === false) {
+  if (hasStoreOrderControl?.() === false) {
     if (core.trial) return bare();
     const tried = runTrial(store, bare);
     return (
@@ -225,6 +225,11 @@ function refused(): false {
 function write(world: DropApplyWorld, plan: DropPlan): void {
   const { store } = world;
   const { draggingId } = plan;
+  if (plan.kind === 'stack' || plan.kind === 'split') {
+    const sourceParent = store.truth.getNode(draggingId)?.membership?.parentId;
+    if (sourceParent !== undefined && sourceParent !== plan.parentId)
+      noteDropStrategy(world, sourceParent);
+  }
   switch (plan.kind) {
     case 'tear': {
       floatNode(store, plan.strategy, draggingId, plan.targetId, plan.input);

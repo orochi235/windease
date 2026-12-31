@@ -19,9 +19,13 @@ import {
   stackStrategy,
   stripStrategy,
 } from '../index.js';
+import { onScreen } from '../space.js';
 import { coreOf } from '../store/core.js';
 import { DragController, pointerDragSource } from './DragController.js';
+import { checkAccept } from './DragEngine/accept/trial.js';
+import { commitDrop, createIdMaker } from './DragEngine/commit/drop.js';
 import { DragEngine } from './DragEngine/index.js';
+import { createDropWorld } from './hand-preview.js';
 
 const STRATEGIES: Record<string, unknown> = {
   'floating-strip': floatingStrategy(stripStrategy),
@@ -778,54 +782,72 @@ describe('DragEngine — tear: float', () => {
     }
   });
 
-  it.each(['contained', 'removed', 'external strip', 'policy layer'] as const)(
-    'sizes a shared-stack tear from the pressed view (%s)',
-    (view) => {
-      const { s } = setup();
-      const controller = new DragController(s, (name) => STRATEGIES[name] as never);
-      const element = (box: ScreenRectInput, parentElement: Element | null = null) =>
-        ({
-          parentElement,
-          getBoundingClientRect: () => ({
-            x: box.x,
-            y: box.y,
-            left: box.x,
-            top: box.y,
-            width: box.w,
-            height: box.h,
-            right: box.x + box.w,
-            bottom: box.y + box.h,
-          }),
-          setAttribute() {},
-          removeAttribute() {},
-        }) as unknown as Element;
-      const root = element(ROOT_BOX);
-      const firstView = element(STACK_BOX, root);
-      const pressed = element(STACK_BOX, firstView);
-      const other = element(STACK_BOX, element(STACK_BOX, root));
-      const grip = element(STACK_BOX, view === 'external strip' ? firstView : pressed);
-      const placements = (w: number) =>
-        new Map([
-          [id('collapsed'), { x: 0, y: 0, z: 0, w, h: 0 }],
-          [id('b'), { x: 0, y: 0, z: 0, w, h: 200 }],
-        ]);
-      controller.registerDropTarget(ROOT, root);
-      const off = controller.registerDropTarget(STACK, pressed, {
-        drawnPlacements: () => placements(600),
+  it.each([
+    'contained',
+    'removed',
+    'external strip',
+    'policy layer',
+    'nearby mirror',
+    'retargeted',
+  ] as const)('sizes a shared-stack tear from the pressed view (%s)', async (view) => {
+    const { s } = setup();
+    const controller = new DragController(s, (name) => STRATEGIES[name] as never);
+    const element = (box: ScreenRectInput, parentElement: Element | null = null) =>
+      ({
+        parentElement,
+        getBoundingClientRect: () => ({
+          x: box.x,
+          y: box.y,
+          left: box.x,
+          top: box.y,
+          width: box.w,
+          height: box.h,
+          right: box.x + box.w,
+          bottom: box.y + box.h,
+        }),
+        setAttribute() {},
+        removeAttribute() {},
+      }) as unknown as Element;
+    const root = element(ROOT_BOX);
+    const firstView = element(STACK_BOX, root);
+    const pressed = element(STACK_BOX, firstView);
+    const inner = element(STACK_BOX, pressed);
+    const other = element(STACK_BOX, view === 'nearby mirror' ? inner : element(STACK_BOX, root));
+    const grip = element(
+      STACK_BOX,
+      view === 'external strip' ? firstView : view === 'nearby mirror' ? inner : pressed,
+    );
+    const placements = (w: number) =>
+      new Map([
+        [id('collapsed'), { x: 0, y: 0, z: 0, w, h: 0 }],
+        [id('b'), { x: 0, y: 0, z: 0, w, h: 200 }],
+      ]);
+    controller.registerDropTarget(ROOT, root);
+    const off = controller.registerDropTarget(STACK, pressed, {
+      drawnPlacements: () => placements(600),
+    });
+    controller.registerDropTarget(STACK, other, { drawnPlacements: () => placements(300) });
+    if (view === 'policy layer') {
+      controller.registerDropTarget(STACK, pressed, { acceptPolicy: () => true });
+    }
+    let live = pressed;
+    if (view === 'retargeted')
+      controller.registerDropTarget(STACK, () => live, {
+        drawnPlacements: () => placements(live === pressed ? 600 : 300),
       });
-      controller.registerDropTarget(STACK, other, { drawnPlacements: () => placements(300) });
-      if (view === 'policy layer') {
-        controller.registerDropTarget(STACK, pressed, { acceptPolicy: () => true });
-      }
-      expect(controller.tryBegin(id('a'), { [pointerDragSource]: grip })).toBe(true);
-      if (view === 'removed') off();
-      controller.drop({ x: 500, y: 200 });
-      expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({
-        w: view === 'removed' ? 300 : 600,
-        h: 200,
-      });
-    },
-  );
+    expect(controller.tryBegin(id('a'), { [pointerDragSource]: grip })).toBe(true);
+    if (view === 'retargeted') {
+      controller.updateHoverByPoint(500, 200);
+      await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+      live = other;
+    }
+    if (view === 'removed') off();
+    controller.drop({ x: 500, y: 200 });
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({
+      w: view === 'removed' ? 300 : 600,
+      h: 200,
+    });
+  });
 
   it('clears the pressed view if a measurement reader throws during begin', () => {
     const { s } = setup();
@@ -1915,5 +1937,51 @@ it.each(
     expect(controller.tryBegin(id('a'))).toBe(true);
     controller.drop({ x: 150 * a - 50 * b, y: 150 * b + 50 * a });
     expect(s.getPlacement(id('a')).corner).toEqual({ x: 300, y: 100 });
+  },
+);
+
+it.each(['hover', 'release'] as const)(
+  'discards a tear if geometry changes the float strategy at %s',
+  (phase) => {
+    const { s } = setup({ root: 'desktop' });
+    const source = id('a');
+    const world = {
+      ...createDropWorld(s),
+      readTearSize: () => ({ w: 160, h: 100 }),
+      dropTargets: new Map([
+        [
+          ROOT,
+          {
+            bounds: () => ROOT_BOX,
+            contentPoint: () => {
+              s.setStrategy(ROOT, 'grid');
+              return { x: 200, y: 100 };
+            },
+          },
+        ],
+      ]),
+    };
+    const offer = () => ({
+      targetId: ROOT,
+      tear: true as const,
+      cursor: onScreen({ x: 300, y: 150 }),
+    });
+    const accepted =
+      phase === 'hover'
+        ? checkAccept(world, source, offer())
+        : commitDrop(
+            world,
+            {
+              makeStackId: createIdMaker(s, 'stack'),
+              makeSplitId: createIdMaker(s, 'split'),
+              splitConfig: undefined,
+            },
+            source,
+            offer,
+            () => true,
+            () => true,
+          );
+    expect(accepted).toBe(false);
+    expect(s.truth.getParent(source)?.id).toBe(STACK);
   },
 );

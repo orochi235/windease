@@ -26,7 +26,7 @@ import { stackStrategy } from './layout/stack.js';
 import { layoutInput, layoutRow } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
-import { strategyOptions } from './same-config.js';
+import { sameConfig, strategyOptions } from './same-config.js';
 import { coreOf } from './store/core.js';
 import { effectiveStackActive, stackFallback } from './store/fallback.js';
 import { capturingTrialInputs } from './store/trial.js';
@@ -88,6 +88,8 @@ export interface ShowingProjection extends VisibilityProjection {
 }
 
 type LayoutInputs = ReturnType<typeof focusLayoutInputs>;
+type PointerLayout = Pick<LayoutInputs, 'pointer'>;
+type OptionalPointer = { pointer?: NonNullable<LayoutInputs['pointer']> };
 
 const drawingStrategy = ({ strategy }: ShowingProjection, layout: LayoutInputs) =>
   layout.host ? layout.strategy : (strategy ?? layout.strategy);
@@ -129,11 +131,12 @@ const NO_POINTER = { pointer: undefined };
 /** A strategy that never inspects the pointer does not depend on pointer movement. */
 function withLayoutPointer<T extends object>(
   input: T,
-  layout: LayoutInputs,
+  layout: PointerLayout,
   tracking: boolean,
+  onPointer?: (point: LayoutInputs['pointer']) => void,
 ): T & { pointer?: NonNullable<LayoutInputs['pointer']> } {
   const target: T & { pointer?: NonNullable<LayoutInputs['pointer']> } = input;
-  if (!tracking) {
+  if (!tracking && !onPointer) {
     const pointer = layout.pointer;
     if (pointer) target.pointer = pointer;
     return target;
@@ -143,6 +146,7 @@ function withLayoutPointer<T extends object>(
     if (read) return;
     read = true;
     const pointer = layout.pointer;
+    onPointer?.(pointer);
     if (pointer) target.pointer = pointer;
   };
   return new Proxy(target, {
@@ -169,13 +173,60 @@ function withLayoutPointer<T extends object>(
   });
 }
 
+type DrawingStrategy = NonNullable<ReturnType<typeof drawingStrategy>>;
+type PlacementResult = ReturnType<DrawingStrategy['layout']>['placements'];
+type ShownResult = ReturnType<NonNullable<DrawingStrategy['shownChildren']>>;
+
+interface StrategyAnswer<Result> {
+  readonly input: object;
+  readonly pointer: { value: LayoutInputs['pointer'] } | undefined;
+  readonly result: Result;
+}
+
+interface StrategyAnswers {
+  readonly strategy: DrawingStrategy;
+  readonly placements: StrategyAnswer<PlacementResult>[];
+  readonly shown: StrategyAnswer<ShownResult>[];
+  readonly headless: StrategyAnswer<ReadonlyMap<NodeId, Showing>>[];
+}
+
+const strategyAnswers = new WeakMap<Node | AttachedHost, StrategyAnswers>();
+
+/** Reuse strategy work after asking the live collapse policy and rebuilding its input. */
+function readStrategyAnswer<Input extends object, Result>(
+  answers: StrategyAnswer<Result>[] | undefined,
+  index: number,
+  input: Input,
+  layout: LayoutInputs,
+  tracking: boolean,
+  run: (input: Input & OptionalPointer) => Result,
+): Result {
+  if (!answers) return run(withLayoutPointer(input, layout, tracking));
+  const previous = answers[index];
+  if (
+    previous &&
+    sameConfig(previous.input, input) &&
+    (!previous.pointer || sameConfig(previous.pointer.value, layout.pointer))
+  )
+    return previous.result;
+
+  let pointer: StrategyAnswer<Result>['pointer'];
+  const result = run(
+    withLayoutPointer({ ...input }, layout, true, (value) => {
+      pointer = { value: value && { ...value } };
+    }),
+  );
+  answers[index] = { input, pointer, result };
+  return result;
+}
+
 /** What one host's layout says about each child. */
 function askHost(
   view: StoreView,
   parent: Node,
   projection: ShowingProjection,
   layout: LayoutInputs,
-): Map<NodeId, Showing> {
+): ReadonlyMap<NodeId, Showing> {
   const { store } = view;
   const container = parent.container;
   if (!container) return new Map();
@@ -193,7 +244,10 @@ function askHost(
   const projected = focusChildOrder(pinnedOrder, replacement);
   const projectedNodes = new Map<NodeId, Node>();
   for (const id of projected) {
-    const child = replacement?.survivor.id === id ? replacement.survivor : read(id);
+    const child =
+      replacement?.survivor.id === id
+        ? replacement.survivor
+        : (projection.records?.get(id) ?? read(id));
     if (!child) continue;
     const original = child.membership?.placement;
     const placement = projection.placements?.get(id) ?? original;
@@ -344,6 +398,15 @@ function askHost(
     else if (replacement) depart(replacement.group.id);
     if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
 
+    let cached: StrategyAnswers | undefined;
+    if (store.collapsePolicy) {
+      const key = host ?? parent;
+      cached = strategyAnswers.get(key);
+      if (cached?.strategy !== strategy) {
+        cached = { strategy, placements: [], shown: [], headless: [] };
+        strategyAnswers.set(key, cached);
+      }
+    }
     const answers = new Map<NodeId, Showing>();
     const asked = new Map(items.map((item) => [item.id as NodeId, item]));
     for (const [id, child] of projectedNodes) {
@@ -355,20 +418,25 @@ function askHost(
       answers.set(id, openedByDrag.has(id) ? 'open' : showing);
 
     if (viewport) {
-      const { placements } = strategy.layout(
-        withLayoutPointer(
-          layoutInput(row, NO_POINTER, { state, options, container: viewport }),
-          layout,
-          tracking,
-        ),
+      if (cached) cached.headless.length = 0;
+      const placements = readStrategyAnswer(
+        cached?.placements,
+        0,
+        layoutInput(row, NO_POINTER, { state, options, container: viewport }),
+        layout,
+        tracking,
+        (input) => strategy.layout(input).placements,
       );
-      const shown = strategy.shownChildren?.(
-        withLayoutPointer(
+      const shown =
+        strategy.shownChildren &&
+        readStrategyAnswer(
+          cached?.shown,
+          0,
           { items, state, options, container: viewport, ...beside },
           layout,
           tracking,
-        ),
-      );
+          (input) => strategy.shownChildren!(input),
+        );
       const enterable = shown && new Set<string>(shown);
       for (const id of asked.keys()) {
         const r = placements.get(id);
@@ -380,61 +448,84 @@ function askHost(
       return answers;
     }
 
-    // With no viewport, a strip infers from its panes' extents whether the row has
-    // been sized. A collapsed pane's extent is the policy's, so it is no evidence.
-    const judge = (asking: typeof items) =>
-      strategy.arranges === 'row'
-        ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
-        : asking;
-    const ask = (asking: typeof items) => {
-      const query = { items: judge(asking), state, options, ...beside };
-      if (strategy.shownChildren)
-        return strategy.shownChildren(withLayoutPointer(query, layout, tracking));
-      if (!stack) return undefined;
-      const tabs = stack.items(query.items);
-      const front = stackStrategy.shownChildren?.({
-        items: tabs,
-        state: undefined,
-        options: stack.options,
-      });
-      const tabIds = new Set(tabs.map(({ id }) => id));
-      return (
-        front && asking.map(({ id }) => id).filter((id) => !tabIds.has(id) || front.includes(id))
+    const headless = (pointerLayout: PointerLayout, trackPointer: boolean) => {
+      // With no viewport, a strip infers from its panes' extents whether the row has
+      // been sized. A collapsed pane's extent is the policy's, so it is no evidence.
+      const judge = (asking: typeof items) =>
+        strategy.arranges === 'row'
+          ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
+          : asking;
+      const ask = (asking: typeof items) => {
+        const query = { items: judge(asking), state, options, ...beside };
+        if (strategy.shownChildren)
+          return strategy.shownChildren(withLayoutPointer(query, pointerLayout, trackPointer));
+        if (!stack) return undefined;
+        const tabs = stack.items(query.items);
+        const front = stackStrategy.shownChildren?.({
+          items: tabs,
+          state: undefined,
+          options: stack.options,
+        });
+        const tabIds = new Set(tabs.map(({ id }) => id));
+        return (
+          front && asking.map(({ id }) => id).filter((id) => !tabIds.has(id) || front.includes(id))
+        );
+      };
+      const entered = ask(items);
+      const eligible = entered && new Set<string>(entered);
+      if (!eligible) {
+        for (const id of asked.keys()) answers.set(id, 'unknown');
+        return answers;
+      }
+      // `shownChildren` says what can be entered, so a row's pane it leaves out may only be too
+      // small. One it takes once stated large enough has a place.
+      const inRow = new Set(
+        arrangement?.arranges === 'row' ? arrangement.items(items).map(({ id }) => id) : [],
       );
-    };
-    const entered = ask(items);
-    const eligible = entered && new Set<string>(entered);
-    if (!eligible) {
-      for (const id of asked.keys()) answers.set(id, 'unknown');
-      return answers;
-    }
-    // `shownChildren` says what can be entered, so a row's pane it leaves out may only be too
-    // small. One it takes once stated large enough has a place.
-    const inRow = new Set(
-      arrangement?.arranges === 'row' ? arrangement.items(items).map(({ id }) => id) : [],
-    );
-    const enlarged = (item: LayoutItem): LayoutItem => (inRow.has(item.id) ? roomy(item) : item);
-    const small = items.some((i) => inRow.has(i.id) && !i.collapse && !eligible.has(i.id))
-      ? new Set<string>(
-          ask(
-            items.map((item) => (item.collapse || eligible.has(item.id) ? item : enlarged(item))),
-          ),
+      const enlarged = (item: LayoutItem): LayoutItem => (inRow.has(item.id) ? roomy(item) : item);
+      const small = items.some((i) => inRow.has(i.id) && !i.collapse && !eligible.has(i.id))
+        ? new Set<string>(
+            ask(
+              items.map((item) => (item.collapse || eligible.has(item.id) ? item : enlarged(item))),
+            ),
+          )
+        : undefined;
+      const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
+      for (const [id, item] of asked) {
+        const { collapse: held, ...open } = item;
+        if (eligible.has(id)) put(id, 'open');
+        else if (!held) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
+        // A collapsed tab has no edge to be held at. Another tab is simply in front.
+        else if (
+          !tabbed.has(id) &&
+          ask(items.map((each) => (each === item ? enlarged(open) : each)))?.includes(id)
         )
-      : undefined;
-    const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
-    for (const [id, item] of asked) {
-      const { collapse: held, ...open } = item;
-      if (eligible.has(id)) put(id, 'open');
-      else if (!held) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
-      // A collapsed tab has no edge to be held at. Another tab is simply in front.
-      else if (
-        !tabbed.has(id) &&
-        ask(items.map((each) => (each === item ? enlarged(open) : each)))?.includes(id)
-      )
-        put(id, 'collapsed');
-      else answers.set(id, 'unplaced');
-    }
-    return answers;
+          put(id, 'collapsed');
+        else answers.set(id, 'unplaced');
+      }
+      return answers;
+    };
+    if (!cached) return headless(layout, tracking);
+    cached.placements.length = 0;
+    cached.shown.length = 0;
+    // Cache the complete classification. Keeping a row and answer for each
+    // collapsed pane's counterfactual would retain quadratic state.
+    return readStrategyAnswer(
+      cached.headless,
+      0,
+      { items, hidden, state, options, openedByDrag, initial: [...answers] },
+      layout,
+      tracking,
+      (input) =>
+        headless(
+          {
+            get pointer() {
+              return input.pointer;
+            },
+          },
+          true,
+        ),
+    );
   } catch (error) {
     trace('workspace', `${strategy.name} showing threw: ${error}`);
     return unarranged();
@@ -454,6 +545,20 @@ const SHOWN_ORDER: readonly Showing[] = [
 ];
 
 function hostLayouts(store: StoreView['store'], parent: Node, projection: ShowingProjection) {
+  if (projection.retired) {
+    const layouts = projection.retired.length ? projection.retired : [null];
+    return layouts.map((layout) =>
+      focusLayoutInputs(
+        store,
+        parent,
+        projection.strategies,
+        undefined,
+        layout,
+        false,
+        projection.drawnBy,
+      ),
+    );
+  }
   const hosts = projection.host ? [projection.host] : focusHosts(store, parent.id);
   const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
     focusLayoutInputs(
@@ -461,7 +566,7 @@ function hostLayouts(store: StoreView['store'], parent: Node, projection: Showin
       parent,
       projection.strategies,
       host,
-      projection.retired,
+      undefined,
       true,
       projection.drawnBy,
     ),

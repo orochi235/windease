@@ -86,6 +86,19 @@ test.describe('successorPolicy', () => {
   });
 });
 
+/**
+ * Firefox's own F6 takes focus off the page, with or without the library. Hold it off after the
+ * library has had the key, noting on `<html>` whether the library claimed it.
+ */
+const holdBrowserF6 = (page: Page) =>
+  page.evaluate(() => {
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'F6') return;
+      document.documentElement.dataset.f6Claimed = String(e.defaultPrevented);
+      e.preventDefault();
+    });
+  });
+
 test.describe('navigationPolicy', () => {
   test('keeps model focus inside an open native modal on F6', async ({ page }) => {
     await openStory(page, NAVIGATION);
@@ -98,19 +111,10 @@ test.describe('navigationPolicy', () => {
       dialog.append(button);
       pane.append(dialog);
       dialog.showModal();
-      // Firefox's own F6 leaves the page for the toolbar, with or without the library. Hold it
-      // off after the library has had the key, noting whether the library claimed it.
-      window.addEventListener('keydown', (e) => {
-        if (e.key !== 'F6') return;
-        button.dataset.claimed = String(e.defaultPrevented);
-        e.preventDefault();
-      });
     });
+    await holdBrowserF6(page);
     await page.keyboard.press('F6');
-    await expect(page.getByRole('button', { name: 'Keep focus here' })).toHaveAttribute(
-      'data-claimed',
-      'false',
-    );
+    await expect(page.locator('html')).toHaveAttribute('data-f6-claimed', 'false');
     await expect(focused(page, 'builtin')).toHaveText('Alpha');
     await expect(page.getByRole('button', { name: 'Keep focus here' })).toBeFocused();
   });
@@ -137,7 +141,9 @@ test.describe('navigationPolicy', () => {
         editor.focus();
       }, modal);
       await expect(page.locator('#closed-widget')).toBeFocused();
+      await holdBrowserF6(page);
       await page.keyboard.press('F6');
+      await expect(page.locator('html')).toHaveAttribute('data-f6-claimed', String(!modal));
       await expect(focused(page, 'builtin')).toHaveText(modal ? 'Alpha' : 'Bravo');
       await expect(
         modal

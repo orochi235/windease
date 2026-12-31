@@ -117,7 +117,7 @@ export class DragEngine {
         measuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
-      hasStoreOrderControl: false,
+      hasStoreOrderControl: () => this.storeOrderControlCount > 0,
       splitPreviewOf: (id) => this.previewModes.get(id)?.at(-1)?.mode,
       get newStackConfig() {
         return readStackConfig();
@@ -197,13 +197,21 @@ export class DragEngine {
     this.checkVerdictVersion();
     if (!active || !verdicts || collapseCandidate !== this.publishedCandidate) return undefined;
     const gesture = this.gesture;
+    const offered = this.offeredTarget;
+    if (!collapseCandidate || !offered) return undefined;
+    const targetId = collapseCandidate.targetId;
+    const registered = () =>
+      this.gesture === gesture &&
+      this.offeredTarget === offered &&
+      world.dropTargets.get(targetId) === offered;
+    if (!registered()) return undefined;
     const outcome = hoverOutcome(world, active, collapseCandidate, verdicts);
-    return (
-      outcome && {
-        ...outcome,
-        refresh: () => (this.gesture === gesture ? this.previewOutcome : undefined),
-      }
-    );
+    if (!outcome || !registered() || this.publishedCandidate !== collapseCandidate)
+      return undefined;
+    return {
+      ...outcome,
+      refresh: () => (registered() ? this.previewOutcome : undefined),
+    };
   }
 
   state(): DragState | null {
@@ -351,7 +359,6 @@ export class DragEngine {
       this.orderControls.set(id, next);
       if (isStoreOrderCommit(next)) this.storeOrderControlCount++;
     } else this.orderControls.delete(id);
-    this.world.hasStoreOrderControl = this.storeOrderControlCount > 0;
   }
 
   tryBegin(sourceId: NodeId, cursor?: ScreenPointInput): boolean {
@@ -439,6 +446,7 @@ export class DragEngine {
     });
     this.inFlight = { ids: [sourceId], accepts };
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
+      if (this.store.truth.getNode(sourceId)?.lifecycle !== node?.lifecycle) return false;
       const current = isCurrent();
       const candidate = current ? this.collapseCandidate : undefined;
       const offered = candidate?.targetId === targetId ? candidate : undefined;
@@ -455,11 +463,11 @@ export class DragEngine {
       const cursor = current ? this.lastSample : null;
       if (!tearStrategyFor(world, sourceId, targetId))
         return checkAccept(world, sourceId, { targetId });
-      const at = cursor && drawnPoints(world, cursor)(targetId);
+      const at = cursor && drawnPoints(world, cursor).target(targetId);
       if (current)
         recordTrialInput(this.store, () => {
           const sample = this.lastSample;
-          const next = sample && drawnPoints(world, sample)(targetId);
+          const next = sample && drawnPoints(world, sample).target(targetId);
           return next?.x === at?.x && next?.y === at?.y;
         });
       return checkAccept(world, sourceId, { targetId, tear: true, ...(at ? { cursor: at } : {}) });
@@ -799,6 +807,7 @@ export class DragEngine {
     const offered = this.offeredTarget;
     const cursor = this.lastSample;
     const source = this.active.draggingId;
+    let releaseLayer: DropTarget | undefined;
     const sameRelease = () => {
       if (
         this.gesture !== gesture ||
@@ -815,13 +824,18 @@ export class DragEngine {
         return false;
       return sameCandidate(this.collapseCandidate, hover);
     };
-    const live = () => sameRelease() && offered?.present?.() !== false && sameRelease();
+    const live = () =>
+      sameRelease() &&
+      offered?.present?.() !== false &&
+      (releaseLayer === undefined || effectiveTarget(offered) === releaseLayer) &&
+      sameRelease();
     const checkPointer = (cursor: ScreenPoint, layer: DropTarget | undefined) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
       if (hit?.id !== hover.targetId || layer !== effectiveTarget(offered) || !sameRelease())
         return undefined;
+      releaseLayer = layer;
       const current = candidateFor(this.world, source, hit, offered);
-      return sameCandidate(current, hover) && sameRelease() ? current : undefined;
+      return sameCandidate(current, hover) && live() ? current : undefined;
     };
     const releaseCandidate = () => {
       if (!cursor) return hover;
@@ -844,6 +858,7 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
+    this.verdicts?.detach();
     this.verdicts = undefined;
     this.trials.clear();
     this.world.rejectTraces.clear();

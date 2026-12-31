@@ -80,13 +80,13 @@ export function elementBorder(el: Element) {
   return { box: screenRectOf(rect), ...ownBox(el, rect) };
 }
 
-/** The individual painted fragments of a text node, in screen coordinates. */
-export function* textBoxes(node: Node): Iterable<ScreenRect> {
-  const range = node.ownerDocument?.createRange();
-  range?.selectNodeContents(node);
+/** The box on screen around what `el` renders, for one with no box of its own. */
+export function contentBox(el: Element): ScreenRect | undefined {
+  const range = el.ownerDocument.createRange();
+  range.selectNodeContents(el);
   // jsdom has ranges but does not measure them.
-  const rects = range?.getClientRects?.();
-  if (rects) for (const rect of rects) yield screenRectOf(rect);
+  const rect = range.getBoundingClientRect?.();
+  return rect && (rect.width || rect.height) ? screenRectOf(rect) : undefined;
 }
 
 export function screenRectOf({

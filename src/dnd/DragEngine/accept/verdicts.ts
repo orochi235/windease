@@ -25,6 +25,7 @@ export class AcceptVerdicts {
   readonly #kept = new Map<NodeId, KeptVerdict>();
   #generation = 0;
   #settling = 0;
+  #detached = false;
   readonly #used = new Set<NodeId>();
   readonly #missed = new Set<NodeId>();
   readonly #checking = new Set<NodeId>();
@@ -42,6 +43,8 @@ export class AcceptVerdicts {
 
   /** The answer for `targetId`: the kept one inside an operation, else `ask`'s. */
   answer(targetId: NodeId, ask: () => boolean): boolean {
+    // A detached probe inside another trial cannot start a trial or keep a missed answer.
+    if (this.#detached && !this.#asking.size && !this.#settling && this.inOperation()) return false;
     this.#used.add(targetId);
     const kept = this.#kept.get(targetId);
     if (this.#asking.has(targetId)) {
@@ -74,6 +77,7 @@ export class AcceptVerdicts {
       return verdict;
     } finally {
       this.#asking.delete(targetId);
+      if (this.#detached) this.trim();
     }
   }
 
@@ -108,6 +112,12 @@ export class AcceptVerdicts {
 
   private trim(): void {
     if (this.#settling || this.#asking.size) return;
+    if (this.#detached) {
+      this.#kept.clear();
+      this.#missed.clear();
+      this.#used.clear();
+      return;
+    }
     if (!this.#used.size) return;
     for (const id of this.#kept.keys()) {
       if (!this.#used.has(id)) this.#kept.delete(id);
@@ -143,6 +153,11 @@ export class AcceptVerdicts {
     this.#kept.delete(id);
     this.#missed.delete(id);
     this.#used.delete(id);
+  }
+
+  detach(): void {
+    this.#detached = true;
+    this.trim();
   }
 
   clear(): void {

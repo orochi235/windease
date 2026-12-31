@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { stackStrategy } from '../layout/stack.js';
@@ -9,7 +9,13 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { childrenShowing } from '../showing.js';
 import { Store } from '../store/index.js';
 import { captureTrialInputs, trialInputsCurrent } from '../store/trial.js';
-import { layoutAdmissions } from './strategy-visibility.js';
+import {
+  focusHost,
+  layoutAdmissions,
+  navigationHost,
+  notedNaturalSizes,
+  watchHost,
+} from './strategy-visibility.js';
 
 it('rechecks wrapper admission for the projected placement', () => {
   const store = new Store();
@@ -124,4 +130,124 @@ it('invalidates a single-host trial for a resize or a pointer read', () => {
   expect(trialInputsCurrent(store, resized.inputs)).toBe(false);
   expect(capture().outcome.get(child)).not.toBe('open');
   host.destroy();
+});
+
+it('uses a measured host even when the navigation registry also serves an unmeasured host', () => {
+  const store = new Store();
+  const parent = asNodeId('root');
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  const registry = new Map([['strip', stripStrategy]]);
+  const measured = new ContainerHost(store, parent, registry);
+  const unmeasured = new ContainerHost(store, parent, registry);
+  measured.setViewport({ w: 100, h: 100 });
+  expect(navigationHost(store, parent, undefined, registry)?.viewport()).toEqual({
+    w: 100,
+    h: 100,
+  });
+  unmeasured.destroy();
+  measured.destroy();
+});
+
+it('updates the host input subscription when render mode changes the preferred host', () => {
+  const store = new Store();
+  const parent = asNodeId('root');
+  store.registerNode(
+    createNode({
+      id: parent,
+      container: { strategyId: 'strip', config: {} },
+      hints: { render: 'flow' },
+    }),
+  );
+  const registry = new Map([['strip', stripStrategy]]);
+  const measured = new ContainerHost(store, parent, registry);
+  const unmeasured = new ContainerHost(store, parent, registry);
+  measured.setViewport({ w: 100, h: 100 });
+  const observed: unknown[] = [];
+  const find = () => focusHost(store, parent);
+  const release = watchHost(store, parent, find, () => observed.push(find()?.viewport()));
+  expect(find()?.viewport()).toBeNull();
+  store.setHints(parent, { render: 'placed' });
+  measured.setViewport({ w: 150, h: 100 });
+  expect(observed).toEqual([
+    { w: 100, h: 100 },
+    { w: 150, h: 100 },
+  ]);
+  release();
+  unmeasured.destroy();
+  measured.destroy();
+});
+
+it('restores headless natural sizes when host measurement is rolled back', () => {
+  const store = new Store();
+  const parent = asNodeId('root');
+  const child = asNodeId('child');
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(
+    createNode({ id: child, parentId: parent, hints: { sizing: { w: 'content' } } }),
+  );
+  store.showNode(child);
+  const viewport = { w: 300, h: 100 };
+  const initial = { w: 120, h: 100 };
+  runStrategyForContainer(
+    store,
+    parent,
+    viewport,
+    stripStrategy,
+    undefined,
+    undefined,
+    new Map([[child, initial]]),
+  );
+  const host = new ContainerHost(store, parent, new Map([['strip', stripStrategy]]));
+  expect(() =>
+    store.transact(() => {
+      host.setNaturalSize(child, { w: 200, h: 100 });
+      throw new Error('rollback');
+    }),
+  ).toThrow('rollback');
+  host.destroy();
+  expect(notedNaturalSizes(store, parent)?.get(child)).toEqual(initial);
+});
+
+it('scavenges dead parent references when publishing measurements for a moving pane', () => {
+  const store = new Store();
+  const child = asNodeId('child');
+  const parents = ['first', 'second', 'third'].map(asNodeId);
+  for (const parent of parents)
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: child, parentId: parents[0]! }));
+  store.showNode(child);
+  const draw = (parent: (typeof parents)[number], width: number) =>
+    runStrategyForContainer(
+      store,
+      parent,
+      { w: 300, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      new Map([[child, { w: width, h: 100 }]]),
+    );
+  const deref = WeakRef.prototype.deref;
+  let expiredReads = 0;
+  const spy = vi.spyOn(WeakRef.prototype, 'deref').mockImplementation(function (
+    this: WeakRef<object>,
+  ) {
+    const target = deref.call(this);
+    if (target instanceof Map && target.get(child)?.w === 101) {
+      expiredReads++;
+      return undefined;
+    }
+    return target;
+  });
+  try {
+    draw(parents[0]!, 101);
+    store.moveNode(child, parents[1]!);
+    store.unregisterNode(parents[0]!);
+    draw(parents[1]!, 102);
+    expect(expiredReads).toBe(1);
+    store.moveNode(child, parents[2]!);
+    draw(parents[2]!, 103);
+    expect(expiredReads).toBe(1);
+  } finally {
+    spy.mockRestore();
+  }
 });

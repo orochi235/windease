@@ -6,9 +6,10 @@
   "src/react/dnd/DragHandle.tsx",
   "src/react/dnd/DragProvider.tsx",
   "src/react/dnd/defaultDragOverlay.tsx",
-  "src/react/dnd/gridDropLines.ts",
+  "src/react/dnd/flowSeams.ts",
   "src/react/dnd/nativeDrag.ts",
   "src/react/dnd/overlayMount.ts",
+  "src/react/dnd/paneGeometry.ts",
   "src/react/dnd/pointerDrag.ts",
   "src/react/dnd/useDragHandle.ts",
   "src/react/dnd/useDragState.ts"
@@ -712,6 +713,66 @@
    "at": "2026-12-30T04:10:59.775Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.5296007,
+   "minutes": 2.9549166666666666,
+   "at": "2026-12-30T17:09:31.169Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.5409878,
+   "minutes": 3.0921333333333334,
+   "at": "2026-12-30T17:12:39.986Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.4558297,
+   "minutes": 2.3327999999999998,
+   "at": "2026-12-30T17:15:05.224Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 0.4986026,
+   "minutes": 2.6422999999999996,
+   "at": "2026-12-30T17:17:46.577Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 0.5679768000000001,
+   "minutes": 3.0664833333333332,
+   "at": "2026-12-30T17:20:52.702Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -5251,6 +5312,295 @@
      59
     ]
    }
+  },
+  {
+   "id": "D200",
+   "claim": "Percentage gaps between wrapped rows can select the wrong insertion seam",
+   "where": "src/react/dnd/flowSeams.ts:151 (flowDirection)",
+   "severity": "medium",
+   "scenario": "A 400px-tall DOM-backed grid has two rows of panes and row-gap: 10%. A pointer near the first row's leading edge, 15px down into the 40px gap, should select the seam before row two. The computed 10% is parsed as 10px, so seamInLines treats the gap as stretched space and selects the seam before the first pane of row one.",
+   "size": "function",
+   "cause": "percentage gap read as pixels",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    63,
+    64,
+    65,
+    66
+   ],
+   "sources": {
+    "codex": [
+     62,
+     63,
+     64,
+     65,
+     66
+    ]
+   },
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ]
+  },
+  {
+   "id": "D201",
+   "claim": "A partly clipped handle can be mistaken for a handle blocked by a modal",
+   "where": "src/react/dnd/pointerDrag.ts:169 (watchModals)",
+   "severity": "medium",
+   "scenario": "A full-viewport workspace contains an inset scrolling pane with a grip scrolled mostly out of view. Press the part of the grip that is still visible. If the center of its unclipped bounding rect lies over the workspace background, that center and the viewport corners all hit the workspace ancestor. The closed-modal heuristic refuses the drag even though no dialog is open.",
+   "size": "function",
+   "cause": "viewport corner hits treated as evidence of a closed modal",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    65
+   ],
+   "sources": {
+    "codex": [
+     62,
+     65
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "Resizing a turned container during a preview misprojects its nested drop targets",
+   "where": "src/react/dnd/paneGeometry.ts:91 (childPointsIn)",
+   "severity": "medium",
+   "scenario": "A strip holds a 45-degree turned group with an inner drop target near one end. A splice preview narrows the group's drawn width while its undisplaced width stays larger. The mapping scales the pointer's offsets along the parent's axes, although the width change acts along the turned group's own axis. Near an inner target edge, the projected point can leave the drawn target and send the hover to the outer strip instead.",
+   "size": "function",
+   "cause": "anisotropic resize applied in the unrotated coordinate frame",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    64
+   ],
+   "sources": {
+    "codex": [
+     62,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "A popover-mounted ghost retains every top-layer element opened during its drag",
+   "where": "src/react/dnd/overlayMount.ts:105 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "During a long-lived drag with showPopover available, an app repeatedly mounts, opens and removes fresh notification popovers or dialogs. Each opening leaves the element in observed, which holds its detached subtree. Pruning runs only in resolveMount, which respond bypasses on the popover path. The retained list grows until the drag ends.",
+   "size": "function",
+   "cause": "top-layer history pruned only on the fallback path",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62,
+    65
+   ],
+   "sources": {
+    "codex": [
+     62,
+     65
+    ]
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "A grip slotted into a closed-shadow modal can be mistaken for a grip behind that modal",
+   "where": "src/react/dnd/pointerDrag.ts:218 (watchModals)",
+   "severity": "low",
+   "scenario": "A web component opens a dialog in its closed shadow root and renders its light-DOM DragHandle through a slot inside the dialog. The grip receives pointerdown normally. Its closed slot is hidden from assignedSlot and the outside event path, so the root is absent from the known shadows. The document retargets the backdrop at all four corners to the same host that contains the grip. The heuristic then refuses the drag at the threshold even though the grip is inside the open modal.",
+   "size": "design",
+   "cause": "closed-root backdrop heuristic cannot distinguish slotted modal content",
+   "confidence": "likely",
+   "firstOccasion": 63,
+   "sightings": [
+    63,
+    64
+   ],
+   "sources": {
+    "codex": [
+     63,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "A spanning grid pane hides the row gutter in adjacent columns",
+   "where": "src/react/dnd/flowSeams.ts:96 (seamInLines)",
+   "severity": "medium",
+   "scenario": "A two-column CSS grid has 100px rows and a 20px row gap. Pane A spans both rows in the first column. Panes B and C occupy the first and second rows of the second column. At x=125, y=105 in that column's gutter, only A overlaps the cursor on the cross axis. The search therefore skips gutter handling and picks B as nearer than C. Its midpoint then gives the seam before B, although the gutter should give the seam before C.",
+   "size": "function",
+   "cause": "cross-axis span suppresses gutter detection across other columns",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "The fallback drag ghost drifts under CSS zoom without a transformed ancestor",
+   "where": "src/react/dnd/overlayMount.ts:57 (alignFallback)",
+   "severity": "low",
+   "scenario": "An app applies `zoom: 0.8` to its body, and the overlay uses its fallback because the browser has no popover API. A cursor sampled at x=400 is passed to the ghost as a 400px CSS offset, which the body's effective zoom draws around x=320. CSS zoom does not establish a fixed containing block, so the alignment function returns before it can measure and compensate for that scale.",
+   "size": "function",
+   "cause": "fixed containing block used as the sole test for coordinate scaling",
+   "confidence": "likely",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D207",
+   "claim": "Hovering beside a long unwrapped flex row scans it quadratically",
+   "where": "src/react/dnd/flowSeams.ts:113 (seamInLines)",
+   "severity": "low",
+   "scenario": "Hover in the padding of a horizontally scrolling, unwrapped flex drop target with a long list of rendered cards. With no front pane, under is the whole pane list, so each pointer sample scans that same list once per card even though every card already qualifies. The per-card scan is redundant and makes gaps and padding disproportionately expensive to hover.",
+   "size": "line",
+   "cause": "repeated linear membership scan",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "Side padding in a one-column grid collapses every drop to an endpoint",
+   "where": "src/react/dnd/flowSeams.ts:146 (flowDirection)",
+   "severity": "medium",
+   "scenario": "A flow grid has one column, three cards, and right padding. Hover in that padding halfway down the middle card. flowAxis chooses y, but flowDirection still marks the grid as multiline. No pane covers the pointer on x, every pane is to its left, and seamInLines returns the end of the list. Horizontal motion from the middle card into the padding should preserve its vertical insertion seam.",
+   "size": "function",
+   "cause": "single-track grid treated as multiline",
+   "confidence": "sure",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "A pending grip press cancels native drags started by another input",
+   "where": "src/react/dnd/pointerDrag.ts:449 (suppressNativeDrag)",
+   "severity": "low",
+   "scenario": "On a Windows tablet with mouse and pen, hold the pen still on an eligible grip and use the mouse to drag a file from a separate draggable file row in the app. The pen is still below threshold and its window capture listener prevents the mouse's dragstart unconditionally. The file row should be able to start its independent native drag.",
+   "size": "function",
+   "cause": "mouse and pen guard skips source matching",
+   "confidence": "likely",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "A zero-height grid row can turn a gutter drop into an insertion at the start",
+   "where": "src/react/dnd/flowSeams.ts:104 (seamInLines)",
+   "severity": "low",
+   "scenario": "In a CSS flow grid with two columns, set the row heights to 100px, 0px, and 100px with a 20px row gap. Keep the middle-row panes mounted with zero-height boxes, and drop at y=110. The next pane is in the zero-height row at y=120, but strict overlap excludes even that pane from the candidates. The resulting -1 is mapped to seam 0, sending the drop ahead of the first row instead of after it.",
+   "size": "function",
+   "cause": "zero-extent line fails to overlap itself",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "codex": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D211",
+   "claim": "An out-of-flow child can turn a vertical list's drop seams horizontal",
+   "where": "src/react/dnd/flowSeams.ts:24 (flowAxis)",
+   "severity": "medium",
+   "scenario": "A flow-rendered zone has two vertically stacked block panes and a third absolutely positioned pane beside the first one, with overlapping vertical extents. Put the absolute pane second in DOM order and drag a pane from another zone into the upper right of the first block. Axis inference sees the first block and absolute pane side by side and chooses x. The absolute pane is then excluded from the seam candidates, but the right half of the first block still means insert after it even though the pointer is in the upper half of the vertical list.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "Axis inference includes children excluded from flow insertion",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "A drop in a grid gutter can skip the first pane of the next row",
+   "where": "src/react/dnd/flowSeams.ts:104 (seamInLines)",
+   "severity": "medium",
+   "scenario": "A two-column CSS grid has 100px rows, a 20px row gap, and 30px-tall cards in the second row. The left card is aligned to the end of its cell and the right card to the start. At y=110, in the gap after a filled first row, the right card's box starts at y=120 and the left card's box starts at y=190. The right card is the nearest pane ahead and its box never overlaps the left card on the cross axis. The resolver returns the seam before the right card, even though the gap should insert before the entire second row.",
+   "size": "function",
+   "cause": "Painted box overlap substitutes for CSS grid row membership",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "A full-viewport closed shadow host can block a drag with no modal open",
+   "where": "src/react/dnd/pointerDrag.ts:151 (watchModals)",
+   "severity": "low",
+   "scenario": "Put a light-DOM DragHandle in a slot of a full-viewport component with a closed shadow root. The grip uses pointer-events: none and has a small off-center icon with pointer-events: auto. Press that icon and move beyond the threshold. The document hit test at the grip center and all four viewport corners sees the same shadow host when its background covers the viewport. The closed-modal heuristic treats those hits as a backdrop and refuses the drag even though the icon received the press and no modal is open.",
+   "size": "function",
+   "cause": "Closed-host hit pattern cannot distinguish a backdrop from background content",
+   "confidence": "likely",
+   "recurs": "D193",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5484,7 +5834,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+ "reviewAt": "577e99609b53083443122057a8bb3bb7f4537381",
  "fixMoves": [
   {
    "run": 243,
@@ -5555,6 +5905,13 @@
    "from": "650f3275c131ed7337e44f2fb0552a1c844724e0",
    "to": "ddfaa55007bb2491460da15bb733bd1d389f6538",
    "changed": true
+  },
+  {
+   "run": 595,
+   "after": 61,
+   "from": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+   "to": "9cf09c266bc4c0730ea9e1b7d672617944894388",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5611,6 +5968,13 @@
    "from": "ddfaa55007bb2491460da15bb733bd1d389f6538",
    "to": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
    "kept": 0.999
+  },
+  {
+   "after": 61,
+   "from": "9cf09c266bc4c0730ea9e1b7d672617944894388",
+   "to": "577e99609b53083443122057a8bb3bb7f4537381",
+   "kept": 0.851,
+   "gained": 2
   }
  ],
  "spotFixes": [

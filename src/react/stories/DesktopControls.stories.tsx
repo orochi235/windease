@@ -14,7 +14,7 @@ import { asNodeId, createNode, type DesktopControl, type NodeId, Store } from '.
 import { DEFAULT_EDGE_SIZE } from '../../layout/desktop/config.js';
 import { activeElementFor, closestInComposedTree } from '../focus/domFocusAdapter.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
-import { type Box, raiseOnMoveKey, uncoveredDesktopStrategy } from './uncovered-desktop.js';
+import { type Box, uncoveredDesktopStrategy } from './uncovered-desktop.js';
 import './desktop.css';
 import './desktop-controls.css';
 import './windease.css';
@@ -269,7 +269,7 @@ function ControlsDesktop(args: Args) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div ref={desktop} tabIndex={-1} onKeyDownCapture={raiseOnMoveKey(store)}>
+        <div ref={desktop} tabIndex={-1}>
           <div className="desktop-scroller stoplights-viewport" style={LIGHT_STYLE}>
             <Container
               parentId={ZONE}

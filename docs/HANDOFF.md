@@ -5,23 +5,29 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## Next: the painted-pane half of `useDropIntentTarget.ts`
+## Next (2026-12-30)
+
+- **`main` was pushed on 2026-12-30 with Mike's okay**, and its CI passed. Later ledger commits need asking again.
+- **The nightly's four Firefox focus failures were the tests, not the library.** Firefox makes Ladle's scrolling `<main>` a tab stop,
+  which took the Tab in `focus-settle.spec.ts`; and Firefox 162's own F6 takes focus off the page, which `focus-policies.spec.ts` now
+  holds off in both modal tests. Fixed on `main` (09c9072a) and pushed; both specs pass in all three engines on Linux. The next
+  `gh run list --workflow e2e-engines.yml` is the full check.
+- **This checkout's `node_modules` is behind the lockfile**: Playwright 1.64.1 (Firefox 157) against 1.66.1 (Firefox 162). Firefox 157
+  hides the F6 failure, and under Playwright it moves focus before a microtask runs, so the Tab tests fail there for another reason.
+  Run `npm ci` when no skulkr drain is using it, before trusting a local Firefox run.
+
+## Shrinking `useDropIntentTarget.ts` (done 2026-12-30)
 
 Mike, 2026-12-29 late evening: "how the fuck is useDropIntentTarget 1600 lines?"; "definitely split it"; "exact is preferable but i refuse
-to believe we need 1500 lines of code to do it". **The number it moves:** `wc -l src/react/dnd/useDropIntentTarget.ts` plus any module
-cut from it: 2,047 before, 1,048 after the first half.
+to believe we need 1500 lines of code to do it". **The number it moved:** 2,047 lines, then 1,048 after the first half (fix runs grew it to
+1,134), now 835 over three files: the hook (533), `flowSeams.ts` (seams CSS lays out), `paneGeometry.ts` (boxes a preview displaces).
 
-- **First half done, on `main` and pushed (4397ff5b).** The CSS track rebuilding is gone. `seamInLines` reads the seam from the drawn
-  boxes: the near half of the pane under the pointer, or else the nearest pane on the nearest line. The branch and worktree are deleted.
-- **How it was checked.** Old and new code ran on the same DOM in Chromium, over 192 random grid, flex and inline layouts. On a pane they
-  agree, but for pointers within half a pixel of an edge. In blank space they differ under stretched lines, margins, aligned cards and spans.
-  The same method suits the next half: capture both resolvers by patching `DragController.prototype.registerDropTarget`.
-- **Mike accepted the blank-space changes from a picture** (2026-12-29). Don't bring the tracks back for a scour defect about blank space;
-  dismiss it and cite this.
-- **What is left to read:** what is painted on top (`frontmostChild`, `drawnNodes`, `contentsNodes`, `drawnBox`, `childPointsIn`), and
-  `getDropIntent`, still one very long function. Ask of each case whether an ordinary app meets it. Splitting the file comes after cutting.
-- Before starting and before merging, check for a fix run on `react.dnd` (`pgrep -fl "skulkr.mjs fix run"`), and run
-  `skulkr area migrate --dry` after adding a file. On 2026-12-29 triage ruled many new `react.dnd_1` and `react.dnd_2` defects `fix`, so expect one.
+- **Cut without changing an answer:** the remembered pre-preview sample (both hosts always pass a base layout when they preview), the SVG
+  container branch, and a second copy of the sampling in `cedes`.
+- **Cut on purpose:** fragments, boxless panes and hidden panes with visible children; see "A flow pane is one box to a drop" in
+  `decisions.md`. This reverts fixes for `react.dnd_2` D235, D240, D242 and D246. Dismiss a scour defect that asks for them back.
+- **How it was checked:** real `Container`s and `Zone`s in Chromium with every import of the hook routed to a wrapper that calls the old and
+  the new one (kept, gitignored, in `.playwright-mcp/drop-compare/` of the main checkout; its paths assume one level up), comparing answers and what a custom `dropIntent` is handed at the same points, at rest and mid-preview.
 - A local command that mixes vitest with other test runs is refused. Send each to `onto do` as its own job, and read each exit code: a
   trailing `tail` once hid a Playwright run that had never started.
 
@@ -31,8 +37,6 @@ cut from it: 2,047 before, 1,048 after the first half.
   now checks declarations as the build does. A batch cut before that fix fails to build until it merges `main`.
 - **`main` moves by itself.** A skulkr fix drain and triage drain run on this repo and commit to local `main`. Mike okayed pushing the
   build fix, not the ledger commits that keep arriving: read `git log --oneline @{u}..HEAD` and ask before pushing.
-- **Next, if he wants it:** the nightly three-engine run on `main`, then the leftover worktrees and branches, both in the section below.
-  He has not said to delete the leftovers.
 - The skulkr dashboard's blank screen was fixed from this session too, in `~/src/skulkr`; its notes are in that repo's `docs/HANDOFF.md`.
 
 ## Dependency upgrade, red nightly e2e, and stalled fix runs (2026-12-29)
@@ -52,8 +56,6 @@ outstanding skulkr fixes?" All of it is done once `git merge-base --is-ancestor 
   `strip-seam-reach:99`, `strip-sticky:33`.
 - **Fix runs 407, 470 and 480 landed.** 407 left `react.focus_1` D20, D25, D27, D28 and D31 open. 470 judges a shaded window by the
   desktop's own page rather than its icons' page; no test covers a pager inside the icon layer.
-- **Leftovers, not deleted:** the worktrees `~/src/windease-land-{407,470,480}`, three `batch-2026-12-2*` worktrees of the failed
-  landings, and the branches of runs 467, 485 and 487, which skulkr records as landed.
 - `skulkr fix land` with several areas starts one process each. For areas that share a branch, one lands them all and the others
   exit 1 with "another skulkr scour is working on"; read the winner's log.
 

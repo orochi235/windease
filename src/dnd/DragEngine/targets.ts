@@ -6,6 +6,8 @@ import { dropBranchVisible } from './branch.js';
 import { tearStrategyFor } from './tree.js';
 import type { ChildPoints, DropCandidate, DropTarget, DropWorld } from './types.js';
 
+const POINT_PENDING = Symbol();
+
 const effectiveTargets = new WeakMap<DropTarget, () => DropTarget | undefined>();
 
 /** The registration currently supplying a merged target's fields. */
@@ -21,12 +23,7 @@ export function effectiveTarget(target: DropTarget | undefined): DropTarget | un
  */
 export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   if (layers.length === 0) return null;
-  const mayContain = (point: ScreenPoint) =>
-    layers.some((layer) => layer.bounds !== undefined && (layer.mayContain?.(point) ?? true));
-  if (!layers.some((layer) => layer.present)) {
-    const merged = mergeAvailableLayers(layers);
-    return merged.geometryCarrier ? merged : Object.assign(merged, { mayContain });
-  }
+  if (!layers.some((layer) => layer.present)) return mergeAvailableLayers(layers);
 
   let available: DropTarget[] = [];
   let merged: DropTarget | undefined;
@@ -43,11 +40,7 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   };
   const target = {
     present: () => current() !== undefined,
-    // Asked of every layer rather than those present, which costs a style read each.
-    mayContain: (point: ScreenPoint) => {
-      const active = current();
-      return active?.geometryCarrier ? (active.mayContain?.(point) ?? true) : mayContain(point);
-    },
+    mayContain: (point: ScreenPoint) => current()?.mayContain?.(point) ?? true,
     bounds: () => current()?.bounds() ?? null,
     get geometryCarrier() {
       return current()?.geometryCarrier;
@@ -112,6 +105,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
       delete merged.contentPoint;
       delete merged.layoutExtent;
       delete merged.scale;
+      delete merged.childPoints;
     }
     // Where a drop lands is one question with two forms of answer; a layer
     // that gives either replaces both.
@@ -164,13 +158,16 @@ export interface Hit {
 }
 
 /** Where the pointer falls in a container as it is drawn. */
-export type PointIn = (id: NodeId) => ScreenPoint | undefined;
+export type PointIn = {
+  (id: NodeId): ScreenPoint | undefined;
+  target(id: NodeId): ScreenPoint | undefined;
+};
 
 /**
  * Where `point` falls in each target as it is drawn, so that every target is hit
  * where it belongs without a preview. Undefined for one only a preview draws.
  */
-export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn & { target: PointIn } {
+export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
   const points = new Map<NodeId, ScreenPoint | undefined>();
   const readers = new Map<NodeId, ChildPoints | undefined>();
   const parentOf = (id: NodeId) =>
@@ -180,26 +177,35 @@ export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn & { t
     const read = readers.get(parent);
     return at && read ? read(id, at) : at;
   };
+  const logical = (id: NodeId): ScreenPoint | undefined => {
+    const parent = parentOf(id);
+    return parent === undefined ? point : through(id, parent, logical(parent));
+  };
+  let cycle: NodeId | undefined;
   const pointIn = (id: NodeId): ScreenPoint | undefined => {
     if (points.has(id)) return points.get(id);
     const parent = parentOf(id);
-    const at = parent === undefined ? point : through(id, parent, pointIn(parent));
-    points.set(id, at);
-    return at;
+    const at = parent === undefined ? point : through(id, parent, target(parent));
+    const mapped = cycle === undefined ? at : logical(id);
+    points.set(id, mapped);
+    return mapped;
   };
-  const targets = new Map<NodeId, ScreenPoint | undefined>();
+  const targets = new Map<NodeId, ScreenPoint | undefined | typeof POINT_PENDING>();
   const target = (id: NodeId): ScreenPoint | undefined => {
-    if (targets.has(id)) return targets.get(id);
-    const carrier = world.dropTargets.get(id)?.geometryCarrier?.();
-    let at: ScreenPoint | undefined;
-    if (carrier === null) at = point;
-    else if (carrier === undefined || carrier !== id) at = pointIn(carrier ?? id);
-    else {
-      const parent = parentOf(id);
-      at = parent === undefined ? point : through(id, parent, target(parent));
+    if (targets.has(id)) {
+      const cached = targets.get(id);
+      if (cached !== POINT_PENDING) return cached;
+      cycle = id;
+      return undefined;
     }
-    targets.set(id, at);
-    return at;
+    // A second rendering can carry its ancestor. Break that cycle in logical space.
+    targets.set(id, POINT_PENDING);
+    const carrier = world.dropTargets.get(id)?.geometryCarrier?.();
+    const at = carrier === null ? point : pointIn(carrier ?? id);
+    const mapped = cycle === undefined ? at : logical(id);
+    if (cycle === id) cycle = undefined;
+    targets.set(id, mapped);
+    return mapped;
   };
   return Object.assign(pointIn, { target });
 }
@@ -210,6 +216,7 @@ export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn & { t
  * the answer is the one the target gives where it belongs.
  */
 function displacedFrame(
+  id: NodeId,
   target: DropTarget,
   at: ScreenPoint,
   point: ScreenPoint,
@@ -220,7 +227,7 @@ function displacedFrame(
   const clips = target.clips?.();
   if (!clips) return null;
   for (const { axis, start, end, within } of clips) {
-    const held = within === undefined ? point : pointIn(within);
+    const held = within === undefined ? point : within === id ? at : pointIn(within);
     if (!held || end <= start || held[axis] < start || held[axis] > end) return null;
   }
   return frame;
@@ -236,9 +243,10 @@ export function scrollPoint(
 ): ScreenPoint {
   const scroll = target?.scroll;
   if (!scroll) return point;
-  if (!scroll.within) return pointIn(id) ?? point;
+  if (!scroll.within) return pointIn.target(id) ?? point;
   const pane = scroll.within();
-  return (pane === undefined ? undefined : pointIn(pane)) ?? point;
+  if (pane === undefined) return point;
+  return (pane === id ? pointIn.target(id) : pointIn(pane)) ?? point;
 }
 
 /**
@@ -301,7 +309,9 @@ export function hitTargetAt(
     const at = pointIn.target(id);
     if (!at || target.mayContain?.(at) === false) continue;
     const r =
-      at !== point && target.clips ? displacedFrame(target, at, point, pointIn) : target.bounds();
+      at !== point && target.clips
+        ? displacedFrame(id, target, at, point, pointIn)
+        : target.bounds();
     if (!r || !contains(r, at) || !dropBranchVisible(world.store, id, world)) continue;
     if (shut(id, r)) continue;
     hits.push({ id, depth: target.depth?.() ?? 0, target, at });

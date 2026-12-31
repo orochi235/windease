@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_2` (19 files, 1131 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.67. `skulkr ledger report dnd_2` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.47, over the limit of $0.42 (4× the $0.11 going rate). The next defect should cost about $0.47. `skulkr ledger report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -96,6 +96,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  79 | codex  |        5 |   1 |      192 | 104 |  39 |      328.9 |  136.9 |    28.4% | $0.91 |    $0.24 |     5.7 |
 |  80 | codex  |        4 |   1 |      193 | 104 |  39 |      329.9 |  136.9 |    28.1% | $0.68 |    $0.24 |     4.0 |
 |  81 | codex  |        3 |   0 |      193 | 102 |  41 |      318.3 |  125.3 |    27.3% | $0.63 |    $0.24 |     3.8 |
+|  82 | codex  |        3 |   3 |      196 | 105 |  41 |      328.8 |  132.8 |    27.9% | $0.67 |    $0.24 |     3.4 |
+|  83 | codex  |        4 |   2 |      198 | 106 |  41 |      333.4 |  135.4 |    27.9% | $0.70 |    $0.24 |     3.6 |
+|  84 | codex  |        5 |   3 |      201 | 107 |  43 |      332.5 |  131.5 |    27.7% | $0.94 |    $0.24 |     4.7 |
+|  85 | codex  |        5 |   2 |      203 | 108 |  42 |      340.2 |  137.2 |    27.7% | $0.97 |    $0.25 |     4.5 |
+|  86 | codex  |        3 |   0 |      203 | 107 |  43 |      334.6 |  131.6 |    27.2% | $0.72 |    $0.25 |     4.0 |
 
 ## Estimates
 
@@ -104,7 +109,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        84 |      200 |       81.0 |  121.4 |    26.7% |       – |
+| codex       | Chao2     |         5 |       11 |       15.8 |    4.8 |    24.0% |       – |
+| all sources | Chao2     |        89 |      210 |       86.0 |  127.7 |    26.7% |       – |
 
 ## Defects
 
@@ -312,9 +318,19 @@ Each source's column counts the occasions that found the defect.
 | D198 | A host-owned destination receives an outdated proposal when the source owner writes the transfer                                                   | src/dnd/controlledOrder.ts:166 (prepareControlled)                    |    75 |     3 | medium   |
 | D199 | A pinned hover can report an incomplete child order during throttled publication                                                                   | src/dnd/DragEngine/landing.ts:90 (landingPreviewFor)                  |    75 |     2 | medium   |
 | D200 | Hand-set split previews can dock a floating pane into a custom non-stack layout                                                                    | src/dnd/DragEngine/tree.ts:166 (prospectiveStack)                     |    76 |     1 | low      |
-| D201 | A controlled source can be told the wrong destination after a store-backed transfer                                                                | src/dnd/controlledOrder.ts:169 (prepareControlled)                    |    77 |     2 | medium   |
+| D201 | A controlled source can be told the wrong destination after a store-backed transfer                                                                | src/dnd/controlledOrder.ts:169 (prepareControlled)                    |    77 |     3 | medium   |
 | D202 | Geometry collection silently omits a child with an empty-string ID                                                                                 | src/dnd/insertionIndex.ts:65 (childElementsForContainer)              |    77 |     1 | low      |
 | D203 | Preview displacement moves the hit test for an independently positioned portal target                                                              | src/dnd/DragEngine/targets.ts:169 (drawnPoints)                       |    78 |     1 | medium   |
 | D204 | Offset block children are mistaken for a horizontal flow                                                                                           | src/dnd/insertionIndex.ts:133 (axisFromRects)                         |    78 |     1 | medium   |
 | D205 | A hand-set preview can stay visible after an ancestor stops placing its destination                                                                | src/dnd/hand-preview.ts:93 (tryHandPreview)                           |    79 |     1 | medium   |
 | D206 | A headless layout registered under a built-in ID can inherit the built-in's drag semantics                                                         | src/dnd/DragEngine/tree.ts:44 (suppliedDrawingStrategy)               |    80 |     2 | medium   |
+| D207 | An unavailable target layer still gets asked to test its geometry                                                                                  | src/dnd/DragEngine/targets.ts:24 (mergedTarget)                       |    82 |     1 | medium   |
+| D208 | A hand-set preview can show a drop that destroys the source                                                                                        | src/dnd/hand-preview.ts:137 (tryHandPreview)                          |    82 |     1 | medium   |
+| D209 | A dragged frozen corner can probe the neighboring grid cell                                                                                        | src/dnd/paneLayer.ts:40 (paneLayerAt)                                 |    82 |     2 | medium   |
+| D210 | Auto-scroll uses the logical slot for an independently positioned target                                                                           | src/dnd/DragEngine/targets.ts:239 (scrollPoint)                       |    83 |     4 | medium   |
+| D211 | Overlapping inline panes are treated as a vertical list                                                                                            | src/dnd/insertionIndex.ts:116 (axisFromRects)                         |    83 |     4 | medium   |
+| D212 | A displaced target inside a portal is clipped in its old coordinate space                                                                          | src/dnd/DragEngine/targets.ts:223 (displacedFrame)                    |    84 |     2 | medium   |
+| D213 | A portal target can inherit child displacement from a different rendering                                                                          | src/dnd/DragEngine/targets.ts:107 (mergeAvailableLayers)              |    84 |     2 | medium   |
+| D214 | A frozen grid gutter disappears at ordinary zoom levels                                                                                            | src/dnd/paneLayer.ts:74 (stickyGutterAt)                              |    84 |     1 | low      |
+| D215 | An exactly centered pointer scrolls a narrow viewport toward its leading edge                                                                      | src/dnd/edgeScroll.ts:44 (edgeScrollDelta)                            |    85 |     1 | low      |
+| D216 | Structural drops can leave a headless float's old position attached to the pane                                                                    | src/dnd/DragEngine/tree.ts:68 (noteDropStrategy)                      |    85 |     1 | medium   |

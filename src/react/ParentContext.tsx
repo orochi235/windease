@@ -9,11 +9,12 @@ import {
 } from 'react';
 import type { NodeId } from '../index.js';
 import { composedContains, composedParent, flatTreeContains } from '../view-dom.js';
+/** Current parent id for descendant presets. `null` means "root of the store". */
+import { watchUpgrades } from './custom-element-upgrades.js';
 import { DragContext } from './dnd/DragContext.js';
 import { FocusBindingContext } from './focus/FocusBindingContext.js';
 import { BuryArmContext, EMPTY_LAYOUT, LayoutScope } from './LayoutContext.js';
 
-/** Current parent id for descendant presets. `null` means "root of the store". */
 export const ParentContext = createContext<NodeId | null>(null);
 
 type DeferInitialHide = (hide: () => void) => void;
@@ -258,8 +259,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       return sortHosted(slots, host);
     };
     /** Whether DOM moved a child's shell, which only a declared-order pass can explain. */
-    const movedShell = ({ addedNodes }: MutationRecord) =>
-      [...addedNodes].some(
+    const movedShell = ({ addedNodes, removedNodes }: MutationRecord) =>
+      [...addedNodes, ...removedNodes].some(
         (node) =>
           node.nodeType === 1 &&
           [...entries.values()].some(
@@ -322,6 +323,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           new Observer((records) => {
             if (!records.some(movedShell)) return;
             observeRoots?.();
+            sync();
             askForPass();
           });
         let previousContainers = new Set<Node>();
@@ -330,7 +332,9 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           updateRoots();
           sync();
         };
+        const upgrades = watchUpgrades(host.ownerDocument.defaultView, slotChanged);
         const updateRoots = () => {
+          upgrades.see(host);
           const roots = new Set<Node>([host]);
           const containers = new Set<Node>();
           const hostRoot = host.getRootNode();
@@ -342,6 +346,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
             if (!composedContains(host, element)) {
               portaled.add(id);
               for (let at: Node | null = element; at; ) {
+                if (at.nodeType === 1) upgrades.see(at as Element);
                 at =
                   at.parentNode ??
                   (at.nodeType === 11 && 'host' in at ? (at.host as Element) : null);
@@ -350,11 +355,13 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
               continue;
             }
             for (let el: Element | null = element; el && el !== host; el = composedParent(el)) {
+              upgrades.see(el);
               const root = el.getRootNode();
               if (root !== hostRoot && 'host' in root) roots.add(root);
               if (el.parentElement?.shadowRoot) roots.add(el.parentElement.shadowRoot);
             }
           }
+          upgrades.settled();
           if (nextDrawn.size !== drawn.size || [...nextDrawn].some((id) => !drawn.has(id))) {
             drawn = nextDrawn;
             onChange();
@@ -393,6 +400,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         observeRoots = updateRoots;
         updateRoots();
         return () => {
+          upgrades.dispose();
           observer?.disconnect();
           portals?.disconnect();
           for (const root of previousRoots) root.removeEventListener('slotchange', slotChanged);

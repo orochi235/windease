@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { floatingStrategy } from '../layout/floating.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -538,5 +539,122 @@ it.each(['floating', 'strip'])(
     expect(cycleOrder(store, { ...geometry, isCurrent: () => false })).toEqual(
       kind === 'floating' ? ['a', 'b', 'c'] : ['a', 'c', 'b'],
     );
+  },
+);
+
+it.each(['a', 'z'])('rejects an explicitly unplaced directional origin at %s', (unplaced) => {
+  const { store, geometry } = grid();
+  store.setStrategy(id('z'), 'external-layout');
+  expect(
+    resolveNavigation({
+      store,
+      from: id('a'),
+      intent: 'right',
+      geometry: { ...geometry, isPlaced: (node) => node !== id(unplaced) },
+    }),
+  ).toBeNull();
+});
+
+it.each(['cycleNext', 'cyclePrev'] as const)('keeps current roots spatial for %s', (intent) => {
+  const { store, geometry } = grid();
+  const upper = id('upper');
+  const pane = id('top');
+  store.registerNode(createNode({ id: upper, container: { strategyId: 'grid', config: {} } }));
+  store.showNode(upper);
+  store.registerNode(createNode({ id: pane, parentId: upper, focus: true }));
+  store.showNode(pane);
+  const box = geometry.rectOf(id('a'))!;
+  const dated = {
+    rectOf: (node: NodeId) =>
+      node === upper || node === pane
+        ? { ...box, y: -200 }
+        : node === id('z')
+          ? box
+          : geometry.rectOf(node),
+    isCurrent: (node: NodeId) => node !== id('c'),
+  };
+  store.reorderInParent(id('c'), 0);
+  expect(resolveNavigation({ store, geometry: dated, from: null, intent })).toBe(
+    intent === 'cycleNext' ? pane : id('b'),
+  );
+});
+
+it.each(['cycleNext', 'cyclePrev'] as const)(
+  'keeps flow child order for %s with stale boxes',
+  (intent) => {
+    const { store, geometry } = grid();
+    store.setHints(id('z'), { render: 'flow' });
+    store.updateContainerConfig(id('z'), { raise: 'focus' });
+    store.setChildOrder(id('z'), [id('c'), id('b'), id('a')]);
+    expect(
+      resolveNavigation({
+        store,
+        from: id('b'),
+        intent,
+        geometry: { ...geometry, isCurrent: () => false },
+      }),
+    ).toBe(intent === 'cycleNext' ? id('a') : id('c'));
+  },
+);
+
+it('passes nested resize locks from the strategy that drew the navigation source', () => {
+  const { store, geometry } = grid();
+  const root = id('z');
+  store.setStrategy(root, 'shared');
+  store.ensureContainer(id('b'), 'strip', { axis: 'x', fill: true });
+  store.registerNode(createNode({ id: id('inner'), parentId: id('b') }));
+  store.showNode(id('inner'));
+  store.setLock(id('inner'), { resize: true });
+  const inspected: (boolean | undefined)[] = [];
+  const strip = {
+    ...stripStrategy,
+    navigate: ({ items }: Parameters<NonNullable<LayoutStrategy['navigate']>>[0]) => {
+      inspected.push(items.find((item) => item.id === 'b')?.lock?.resize);
+      return null;
+    },
+  };
+  const strategies = new Map([
+    ['shared', strip],
+    ['strip', stripStrategy],
+  ]);
+  const source = new ContainerHost(store, root, strategies);
+  source.setViewport({ w: 300, h: 100 });
+  const other = new ContainerHost(store, root, new Map([['shared', gridStrategy]]));
+  other.setViewport({ w: 300, h: 100 });
+  resolveNavigation({ store, geometry, strategies, from: id('a'), intent: 'right' });
+  expect(inspected).toEqual([true]);
+  other.destroy();
+  source.destroy();
+});
+
+it.each(['cycleNext', 'cyclePrev'] as const)(
+  'preserves free-position cycle order after a manual raise without a host viewport for %s',
+  (intent) => {
+    const { store, geometry } = grid();
+    const root = id('z');
+    store.setStrategy(root, 'floating');
+    const strategies = new Map([['floating', floatingStrategy(stripStrategy)]]);
+    for (const [index, child] of ['a', 'b', 'c'].entries()) {
+      store.patchPlacement(id(child), {
+        floating: true,
+        at: { x: index * 100, y: 0 },
+        size: { w: 80, h: 80 },
+      });
+    }
+    store.raise(id('b'));
+    expect(store.truth.getNode(root)?.container?.childOrder).toEqual(['a', 'c', 'b']);
+    expect(
+      resolveNavigation({
+        store,
+        strategies,
+        from: id('a'),
+        intent,
+        geometry: {
+          rectOf: (node) =>
+            node === root ? { x: 0, y: 0, z: 0, w: 500, h: 200 } : geometry.rectOf(node),
+          isCurrent: () => false,
+        },
+      }),
+    ).toBe(id(intent === 'cycleNext' ? 'b' : 'c'));
   },
 );

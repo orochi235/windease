@@ -797,39 +797,51 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:drag:a').nextElementSibling?.textContent).toBe('');
   });
 
-  it('announces the position accepted by a controlled desktop pane', () => {
-    const store = new Store();
-    function Desktop() {
-      const [x, setX] = useState(100);
-      return (
-        <Zone
-          strategyId="desktop"
-          config={{ drag: true }}
-          viewport={{ w: 200, h: 100 }}
-          affordances
-        >
-          <Panel
-            id={asNodeId('a')}
-            title="Window"
-            placement={{ x, y: 0 }}
-            hints={{ preferredSize: { w: 50, h: 50 } }}
-            onPlacementChange={(next) => setX(Math.round(Number(next.x) / 10) * 10)}
-          />
-        </Zone>
+  it.each([false, true])(
+    'announces a controlled desktop move when the owner answers after keyup: %s',
+    (late) => {
+      let answer: (() => void) | undefined;
+      const store = new Store();
+      function Desktop() {
+        const [x, setX] = useState(100);
+        return (
+          <Zone
+            strategyId="desktop"
+            config={{ drag: true }}
+            viewport={{ w: 200, h: 100 }}
+            affordances
+          >
+            <Panel
+              id={asNodeId('a')}
+              title="Window"
+              placement={{ x, y: 0 }}
+              hints={{ preferredSize: { w: 50, h: 50 } }}
+              onPlacementChange={(next) => {
+                answer = () => setX(Math.round(Number(next.x) / 10) * 10);
+                if (!late) answer();
+              }}
+            />
+          </Zone>
+        );
+      }
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={STRATEGIES}>
+            <Desktop />
+          </StrategyRegistryProvider>
+        </Provider>,
       );
-    }
-    const { container } = render(
-      <Provider store={store}>
-        <StrategyRegistryProvider strategies={STRATEGIES}>
-          <Desktop />
-        </StrategyRegistryProvider>
-      </Provider>,
-    );
-    const handle = container.querySelector('[data-affordance-hit="desktop:drag:a"]')!;
-    fireEvent.keyDown(handle, { key: 'ArrowRight' });
-    expect(placementOf(store, 'a').x).toBe(110);
-    expect(handle.nextElementSibling?.textContent).toMatch(/ at 110, 0$/);
-  });
+      const handle = container.querySelector('[data-affordance-hit="desktop:drag:a"]')!;
+      fireEvent.keyDown(handle, { key: 'ArrowRight' });
+      if (late) {
+        expect(placementOf(store, 'a').x).toBe(100);
+        fireEvent.keyUp(handle, { key: 'ArrowRight' });
+        act(() => answer?.());
+      }
+      expect(placementOf(store, 'a').x).toBe(110);
+      expect(handle.nextElementSibling?.textContent).toMatch(/ at 110, 0$/);
+    },
+  );
 
   it('says nothing when the app moves a window after a key moved it, or a clamped one could not', async () => {
     const { store, hit } = renderDesktop({ drag: true, clamp: true });

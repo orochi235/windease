@@ -8,6 +8,186 @@ section below.
 
 ## Unreleased
 
+- Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
+
+- Keep the drawn corner of an aligned flex or grid item in place when zooming out.
+
+- Rehome panes mounted in the same commit as their explicit Zone is removed.
+
+- Respect SVG viewport clipping when drawing and targeting workspace seam handles.
+
+- Allow strategy factories to invalidate held presses when their captured behavior changes.
+
+- Count keyboard overshoot against live seam bounds during throttled store updates.
+
+- Keep publishing focus geometry for visible portals outside a concealed workspace root.
+
+- Announce unbounded separator sizes in pixels with a finite accessibility range.
+
+- Preserve sticky travel, floats, and clearing when zooming out a block container.
+
+- Announce a controlled window move when its owner accepts the position after key release.
+
+- Preserve the order of authored logical and physical margins and dimensions across zoom.
+
+- Refresh computed layout styles when descendant attributes or user-driven form state change.
+
+- Honor desktop raise-on-interaction when moving or resizing a window by keyboard.
+
+- Measure zoom and overflow styles without delayed zero-duration transitions masking their values.
+
+- Recalculate a zoomed container’s footprint when a sibling changes its margins or positioning.
+
+- Hide workspace seam controls whose roots are hidden by CSS visibility.
+
+- Allow a fixed-width pane to hide when its strategy explicitly permits overshoot.
+
+- Clear the armed indicator when the active seam loses its overshoot action.
+
+- Reject workspace roots attached to a workspace from a different store.
+
+- Reconcile pane order when a custom element attaches its shadow slots after mount.
+
+- Reconcile pane order when a portal moves into a host’s open shadow root.
+
+- Report a released resize key even while another resize key remains held.
+
+- Keep a native dialog open when Escape cancels a resize or reveal drag.
+
+- Honor keyboard shortcuts claimed by the host before a resize or reveal.
+
+- Remove a temporary reveal tab stop when the caret leaves it.
+
+- Wait for a revealed pane to have measurable width and height before handing it focus.
+
+- Release a keyboard reveal handoff if its show transaction rolls back.
+
+- Honor caret moves made by show listeners during a keyboard reveal.
+
+- Use the original peer hints and placements when announcing reordered panes and return moves.
+
+- Keep announcement geometry current across transient hides and refresh it when an enclosing branch becomes visible.
+
+- Compare move and reorder positions against the renderers of the outgoing strategy installation.
+
+- Select tabs using the filters, pager and configuration path of the view that draws them.
+
+- Announce a settled move once when an announcement callback moves another waiting pane.
+
+- Keep announcements silent when a transaction hides and then restores the focused pane.
+
+- Keep forward and reverse focus cycling stable across roots, manual raises and flow reorders while geometry updates.
+
+- Select the right page in flowed pagers whose layout depends on the pointer below a top bar.
+
+- Reclaim retired headless measurement entries for panes that move between containers.
+
+- Preserve headless content measurements when host measurement changes roll back.
+
+- Keep stack subscriptions on the host selected by the current render mode.
+
+- Keep directional navigation on a measured view when another host with the same registry has yet to draw.
+
+- Give strategy navigation the options, state and resize locks of the host that drew the source pane.
+
+- Announce moves into replacement containers that reuse an ID.
+
+- Keep move announcements silent when focus leaves the host scope.
+
+- Respect explicit placement exclusions when starting arrow navigation.
+
+- Resolve insertion at either end of an obliquely turned strip in the strip’s own coordinates.
+
+- Keep nested targets aligned when a drop preview resizes a rotated pane.
+
+- Apply touch handling on the first press of a reorder grip in a shadow root attached after mount.
+
+- Infer flow drop axes from the in-flow pane boxes, including inline content inside boxless wrappers.
+
+- Show only the current inner page’s tabs in stacks wrapped by nested pagers.
+
+- Refresh external stack tabs when a headless layout redraw changes its inputs.
+
+- Allow a stack tab model to select a tab admitted by another view of the same stack.
+
+- Use available drop registrations for keyboard move policies when the destination has a visible target.
+
+- Give inline reorder grips a touch box even when an authored stylesheet marks inline display important.
+
+- Start a reorder from a grip inside its pane’s open modal while continuing to block presses behind it.
+
+- Reject presses from a stale reorder wrapper or drag handle while a replacement pane waits to publish.
+
+- Exclude panes whose enclosing layer skips painting when resolving stack and split drops.
+
+- Allow an independent pointer to begin a native drag while a mouse or pen reorder press is pending.
+
+- Allow drags from visible parts of clipped, off-center and slotted handles when no new modal blocks the press.
+
+- Restore the authored display of a reorder grip after its pressed state ends.
+
+- Keep insertion on the frozen track when dragging a sticky pane over its original slot.
+
+- Use the published arrangement and resting sticky insets when resolving drops against resting panes.
+
+- Keep fallback drag overlays aligned when CSS zoom scales their fixed coordinates.
+
+- Release closed or removed top-layer elements from the drag overlay’s layer history.
+
+- Pick the next row’s seam in grid gutters beside a pane spanning both rows.
+
+- Return ordinary insertion from ContainerHost.cellAt when the placed strategy has no cell probe.
+
+- Resolve percentage flow gaps against the container content box when choosing insertion seams.
+
+- Preserve the insertion order in the side padding of a single-track flow grid.
+
+- Keep seam selection linear beside long, unwrapped flex rows.
+
+- Keep the insertion seam before a zero-height grid row when hovering in its preceding gutter.
+
+- Reuse unchanged strategy results when drag visibility checks consult a collapse policy.
+
+- Apply child filters to the mounted slot a drop wrapper or promoted pane occupies.
+
+- Read horizontal and vertical inline drop seams correctly when adjacent panes overlap.
+
+- Keep frozen grid gutters active at fractional zoom.
+
+- Keep frozen corner drops in the corner’s own track when it overlaps another heading.
+
+- Keep portal hit testing, clipping and auto-scroll in the same coordinate space.
+
+- Keep portal drop geometry from inheriting displacement from another rendering.
+
+- Release floating placement and state when structural drops dock panes from headless containers.
+
+- Refuse hand-set previews whose landing hooks remove or replace the dragged pane.
+
+- Clear drop highlights correctly when element attribute callbacks update a registration.
+
+- Keep tear sizing in the initiating view when layered target refs move.
+
+- Prefer the stack view containing the pressed grip over nearby mirrors when sizing a tear.
+
+- Keep drops inside a browser top layer from auto-scrolling the background.
+
+- Discard tear and wrapper plans when a host callback changes their destination or incumbent.
+
+- Refuse drops when the view hit at release closes during resolution or admission.
+
+- Stop refreshing a drop preview when its offering registration is removed or replaced.
+
+- Release cached collapse answers between probes of an ended drag.
+
+- Refuse saved collapse probes after the source pane is replaced.
+
+- Check the actual writes of store-backed order owners installed during release.
+
+- Use the active view’s containment test for layered drop targets.
+
+- Keep centered pointers from scrolling narrow drop viewports.
+
 - Keep portaled drop targets under the pointer when a preview moves their logical slots.
 
 - Document how to refresh a resting drag after a store-backed order callback’s external inputs change.
@@ -147,6 +327,8 @@ section below.
 - Treat empty tracks between sticky grid headers as scrolling content.
 
 - Resolve flow drop seams along the block axis when offset children do not share an inline line.
+- Flow drop seams skip absolutely positioned panes.
+- A flow pane is one box to a drop: a `display: contents` pane has the box around its content, a wrapped inline pane the box around its lines, and a pane with `visibility: hidden` takes no drop, whatever it shows inside.
 
 - Include panes with an empty string ID in flow drop geometry.
 
@@ -155,13 +337,9 @@ section below.
 - Include unpublished children in the full order reported for pinned drop previews.
 
 - Keep mutations to a controlled order proposal from leaking from a drop trial into release.
-- Resolve flow insertion from in-flow boxes, including boxes drawn inside display-contents panes.
-
 - Keep reorder grips aligned with hovered and upgraded content, and preserve touch styling shared by nested grips.
 
 - Preserve structural selectors in shadow-root reorder grips where constructable stylesheets are supported.
-
-- Keep holes between wrapped inline fragments out of pane stack and split hit testing.
 
 - Keep fallback drag ghosts above preexisting popovers under the cursor and order newly opened layers correctly.
 
@@ -257,11 +435,7 @@ section below.
 
 - Respect browser paint order where placed panes overlap at their base positions.
 
-- Keep unpainted gaps between wrapped text fragments out of split and stack hit regions.
-
 - Preserve inline-flow insertion when a Zone has a single inline pane left.
-
-- Allow structural drops on a pane’s visible descendants when its own box is hidden.
 
 - Keep text-only touch grips usable beside icons that are hidden with CSS.
 
@@ -728,8 +902,6 @@ section below.
 
 - Custom nested splits preview in the hovered container’s mode along the entire route.
 
-- Drops in gaps between the boxes of a flow pane resolve as insertions.
-
 - A strategy switch keeps the new config out of the outgoing drop resolver.
 
 - An inline reorder handle keeps its touch styling when moved between wrappers.
@@ -741,8 +913,6 @@ section below.
 - React drop targets accept callbacks typed with ScreenPoint. See [React drop resolver points](README.md#react-drop-resolver-points).
 
 - Desktop drop bands rotate with their container.
-
-- Visible content inside a hidden boxless pane can receive drops.
 
 - Directional focus projects placed panes through their containing blocks and CSS transforms, with scroll and sticky offsets applied once.
 

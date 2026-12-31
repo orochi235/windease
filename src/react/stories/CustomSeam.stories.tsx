@@ -1,3 +1,4 @@
+import { STRIP_REACH_PROBE } from '../../layout/strip/reach.js';
 export default { title: 'Custom seam' };
 
 import type { Story } from '@ladle/react';
@@ -399,7 +400,16 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       aria-orientation={bounds?.orientation === 'vertical' ? 'horizontal' : 'vertical'}
       aria-valuenow={bounds ? Math.round(bounds.valueNow) : undefined}
       aria-valuemin={bounds ? Math.round(bounds.valueMin) : undefined}
-      aria-valuemax={bounds ? Math.round(bounds.valueMax) : undefined}
+      aria-valuemax={
+        bounds
+          ? bounds.valueMax === Infinity
+            ? Math.max(STRIP_REACH_PROBE, Math.round(bounds.valueNow) + 1)
+            : Math.round(bounds.valueMax)
+          : undefined
+      }
+      aria-valuetext={
+        bounds?.valueMax === Infinity ? `${Math.round(bounds.valueNow)} pixels` : undefined
+      }
       aria-label={label}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}

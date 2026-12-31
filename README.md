@@ -1188,7 +1188,7 @@ box they are drawn in. Clip the result yourself, as with `scrollRef`.
 
 Zoomed out inside a `scrollRef`, the box keeps its CSS size and its top corner where a line
 starts, and takes up only the room it is drawn in: windease pulls its bottom and end margins in
-while `view.scale` is under 1. Set the box's own margins as usual; they are added to that.
+while `view.scale` is under 1. Set the box's own margins as usual. Along a flex line's main axis, `justify-content` distributes the space around the drawn footprints.
 
 A preset designed at one size usually needs to fit the space it is shown in
 rather than pan. `fit` derives the view from a designed `viewport`:
@@ -1932,7 +1932,7 @@ rank. The Depth control changes rank too. Both preserve cascade positions and
 emit `node.placementChanged`.
 
 `raise` in the container's config does it for you: `'focus'` raises a window
-when it takes focus, and `'click'` also raises on a click that moves no focus.
+when it takes focus. With `'click'`, a pointer press or a keyboard move or resize also raises the window.
 Each raise is a store mutation, in one transaction with the focus change that
 caused it, so one undo step. A pinned window keeps its slot, and the
 container's `lock.arrange` stops every raise in it. A window's own `lock.move`
@@ -2382,7 +2382,8 @@ store.events.on('seam.resized', ({ resized }) => {
 where they were drawn. Read from `store.truth`: under a `throttle`, `getNode` can still show the size from
 before. A drag canceled by Escape or a lost pointer puts everything it wrote back, and isn't reported.
 Neither is one that ends by hiding a pane, which puts the sizes back too. Hiding a pane from the keyboard is
-reported when keys before it were: Enter puts back sizes you may already have saved. A drag cut short because its panes
+reported when keys before it were: Enter puts back sizes you may already have saved. A controlled pane
+that accepts its size after completion is reported when its answer reaches the store. A drag cut short because its panes
 changed, its seam went away, or a lock taken mid-drag forbids putting them back keeps the sizes it reached, and is reported. A grid's tracks live in the
 container's config, so for those both lists are empty and `parentId` names the grid.
 
@@ -2488,7 +2489,7 @@ return cannot wait on consumer CSS. Override the two selectors to restyle:
 `Escape` cancels mid-drag and puts the panes back, and a cancelled pointer never commits. From the
 keyboard, arrow the seam past the floor to arm it and `Enter` to commit;
 `Escape` or arrowing back cancels, and `End` still jumps to `aria-valuemax`
-without ever destroying. Arming is announced in a polite live region.
+without ever destroying. For an unbounded seam, assistive technology gets the current size in pixels and `End` leaves the size in place. Arming is announced in a polite live region.
 
 A pane locked with `lock: { destroy: true }` — or holding any descendant that
 is — never arms; its seam still resizes down to the floor. The destroy runs in
@@ -3113,6 +3114,11 @@ store.splitInto(paneId, floatedId, { id: groupId, axis: 'y', edge: 'end' }); // 
 
 A mounted host's own registry still answers for the container it draws.
 
+On `DragEngine`, `getStrategy` supplies admission rules for a strategy registered
+under a built-in id with no `shownChildren`, `arranges`, `float` or wrapper hook.
+The built-in still supplies drag semantics. To supply a headless layout, use
+`new Store({ strategies })` or give the strategy its own id.
+
 ### Saving one subtree
 
 `serialize(store, { root })` captures a node and its descendants; `graft`
@@ -3183,6 +3189,12 @@ until the inner tree has its own:
 +   </DragProvider>
   </Provider>
 ```
+
+### 3.1.0 — a workspace root needs a workspace from the same store
+
+When another `<Provider>` introduces a new store, wrap its `<WorkspaceRoot>` elements
+in a `<Workspace>` that uses that store. A workspace root now throws if its enclosing
+workspace belongs to a different store.
 
 ### 3.1.0 — a desktop refuses a window with no usable size
 
@@ -3306,6 +3318,8 @@ to carry over the ids it knew a strategy kept, and missed some: a floating pane 
 filling, the pane you split fell back to the container's corner. Now it asks the strategy, through
 `renameChild({ from, to, items, hidden, state, options })`, which returns the next state, a config patch, or
 neither. Returning `state: undefined` resets the state; leave the key out to keep it.
+
+Strategy factories can set `pressSignature` to a stable string describing captured options. If both versions of a strategy provide a signature, changing it ends a held affordance press. Equal signatures preserve presses across equivalent factory calls.
 
 The built-in strategies implement it, and the wrappers pass it on. Two kinds of custom strategy need
 a change:

@@ -129,3 +129,38 @@ it.each([
   const id = asNodeId('root');
   expect(measure(workspace, new Map([[id, root]])).get(id)?.clip.w).toBe(width);
 });
+
+it('keeps the resize measurements of CSS-hidden roots while clipping the seam', () => {
+  const workspace = box(document.body, '', new DOMRect(0, 0, 300, 200), {
+    clientWidth: 300,
+    clientHeight: 200,
+  });
+  const wrapper = box(workspace, 'visibility: hidden', new DOMRect(0, 0, 300, 200));
+  const root = box(wrapper, '', new DOMRect(0, 0, 150, 200));
+  const id = asNodeId('root');
+  const roots = new Map([[id, root]]);
+  const hidden = measure(workspace, roots).get(id)!;
+  expect(hidden.w).toBe(150);
+  expect(hidden.clip).toMatchObject({ w: 0, h: 0 });
+  wrapper.style.visibility = 'visible';
+  expect(measure(workspace, roots).get(id)!.clip).toMatchObject({ w: 300, h: 200 });
+});
+
+it('clips workspace roots at an SVG viewport with hidden overflow', () => {
+  const workspace = box(document.body, '', new DOMRect(0, 0, 300, 200), {
+    clientWidth: 300,
+    clientHeight: 200,
+  });
+  const svg = workspace.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+  svg.style.cssText = 'width: 100px; height: 60px; overflow-x: hidden; overflow-y: hidden';
+  vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 60));
+  const foreign = svg.appendChild(document.createElementNS(svg.namespaceURI, 'foreignObject'));
+  foreign.setAttribute('style', 'overflow: visible');
+  const root = box(foreign, '', new DOMRect(10, 20, 150, 120));
+  const id = asNodeId('root');
+  const roots = new Map([[id, root]]);
+  expect(measure(workspace, roots).get(id)!.clip).toEqual({ x: 10, y: 20, w: 100, h: 60 });
+  svg.style.overflowX = 'visible';
+  svg.style.overflowY = 'visible';
+  expect(measure(workspace, roots).get(id)!.clip).toEqual({ x: 0, y: 0, w: 300, h: 200 });
+});

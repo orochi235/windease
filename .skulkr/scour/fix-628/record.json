@@ -1,0 +1,386 @@
+{
+ "run": 628,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "236a18b3aaa8a9d5a1b3822e1f36741e289a9ddd",
+     "defects": [
+      {
+       "id": "D407",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D405",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D408",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D416",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D404",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/plan.ts"
+       ]
+      },
+      {
+       "id": "D410",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D409",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts",
+        "src/dnd/DragEngine/accept/site.ts",
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D406",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D414",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D415",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D413",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/verdicts.ts"
+       ]
+      },
+      {
+       "id": "D411",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D412",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/trial.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D407",
+       "verdict": "fixed",
+       "line": "[D407] Modal auto-scroll reaches the background (scour) | fixed c8cd94a78. Resource-cost: Scroll-owner selection checks composed ancestors for a top-layer boundary. Deep DOM trees were not benchmarked.",
+       "sha": "c8cd94a78"
+      },
+      {
+       "id": "D405",
+       "verdict": "fixed",
+       "line": "[D405] Nearby mirror supplies the tear size (scour) | fixed 6dc7b0650",
+       "sha": "6dc7b0650"
+      },
+      {
+       "id": "D408",
+       "verdict": "fixed",
+       "line": "[D408] Live target ref switches the tear sizing view (scour) | fixed d08117dea. Resource-cost: Tear sizing checks live element identities across source stack registrations. Many concurrent views were not benchmarked.",
+       "sha": "d08117dea"
+      },
+      {
+       "id": "D416",
+       "verdict": "fixed",
+       "line": "[D416] Reentrant attribute callback leaves a drop highlight (scour) | fixed 3697d5de0",
+       "sha": "3697d5de0"
+      },
+      {
+       "id": "D404",
+       "verdict": "fixed",
+       "line": "[D404] Tear uses a replaced float strategy (scour) | fixed 778dec32e. Resource-cost: Tear planning rechecks the floating ancestor and strategy after geometry callbacks. Deep ancestor chains were not benchmarked.",
+       "sha": "778dec32e"
+      },
+      {
+       "id": "D410",
+       "verdict": "fixed",
+       "line": "[D410] Wrapper planning accepts a replacement incumbent (scour) | fixed 778dec32e",
+       "sha": "778dec32e"
+      },
+      {
+       "id": "D409",
+       "verdict": "fixed",
+       "line": "[D409] Collapse policy reruns ancestor layouts on every sample (scour) | fixed 1ffaf5268. Resource-cost: Compare one rebuilt layout row per visibility query and retain one row and strategy result per view. Large rows were not benchmarked.",
+       "sha": "1ffaf5268"
+      },
+      {
+       "id": "D406",
+       "verdict": "fixed",
+       "line": "[D406] Saved collapse probe accepts a replacement pane (scour) | fixed 0e8221a10",
+       "sha": "0e8221a10"
+      },
+      {
+       "id": "D414",
+       "verdict": "fixed",
+       "line": "[D414] Release commits after the hit layer closes (scour) | fixed a253d8a85",
+       "sha": "a253d8a85"
+      },
+      {
+       "id": "D415",
+       "verdict": "fixed",
+       "line": "[D415] Admission filters a wrapper by its generated ID (scour) | fixed 1c8a30e21. Resource-cost: Filtered admission builds one pre-drop view per trial, with memory and work proportional to the transaction journal entries.",
+       "sha": "1c8a30e21"
+      },
+      {
+       "id": "D413",
+       "verdict": "fixed",
+       "line": "[D413] Detached collapse probes retain cached verdicts (scour) | fixed 0055aea6a",
+       "sha": "0055aea6a"
+      },
+      {
+       "id": "D411",
+       "verdict": "fixed",
+       "line": "[D411] Release-time order owner bypasses admission (scour) | fixed 5e3bb39b4",
+       "sha": "5e3bb39b4"
+      },
+      {
+       "id": "D412",
+       "verdict": "fixed",
+       "line": "[D412] Preview refresh outlives its drop registration (scour) | fixed 90e751986. Resource-cost: Preview reads check the offering registration before and after the trial and retain a liveness closure for refresh.",
+       "sha": "90e751986"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour628-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 261,
+       "total": 261
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.8712096791666667,
+     "minutes": 9.951409722222223
+    }
+   ]
+  },
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "236a18b3aaa8a9d5a1b3822e1f36741e289a9ddd",
+     "defects": [
+      {
+       "id": "D207",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D213",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D212",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D210",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts",
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D209",
+       "recurrent": false,
+       "files": [
+        "src/dnd/paneLayer.ts"
+       ]
+      },
+      {
+       "id": "D214",
+       "recurrent": false,
+       "files": [
+        "src/dnd/paneLayer.ts"
+       ]
+      },
+      {
+       "id": "D206",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts",
+        "src/dnd/DragEngine/types.ts"
+       ]
+      },
+      {
+       "id": "D216",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts",
+        "src/dnd/DragEngine/accept/intent.ts"
+       ]
+      },
+      {
+       "id": "D215",
+       "recurrent": false,
+       "files": [
+        "src/dnd/edgeScroll.ts"
+       ]
+      },
+      {
+       "id": "D208",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D211",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D207",
+       "verdict": "fixed",
+       "line": "[D207] Unavailable layer is asked for containment (scour) | fixed 2cbc1b68a",
+       "sha": "2cbc1b68a"
+      },
+      {
+       "id": "D213",
+       "verdict": "fixed",
+       "line": "[D213] Portal inherits another view’s child displacement (scour) | fixed 812898184. Resource-cost: DOM child point resolution can search layered registrations for a mapper from the same view. Many concurrent views were not benchmarked.",
+       "sha": "812898184"
+      },
+      {
+       "id": "D212",
+       "verdict": "fixed",
+       "line": "[D212] Portal child is clipped in its logical coordinate space (scour) | fixed b499c27de. Resource-cost: Cycle fallback walks logical ancestry for affected boxes and slots. Deep carrier cycles were not benchmarked.",
+       "sha": "b499c27de"
+      },
+      {
+       "id": "D210",
+       "verdict": "fixed",
+       "line": "[D210] Portal auto-scroll uses the logical slot (scour) | fixed b499c27de. Resource-cost: Cycle fallback walks logical ancestry for affected boxes and slots. Deep carrier cycles were not benchmarked.",
+       "sha": "b499c27de"
+      },
+      {
+       "id": "D209",
+       "verdict": "fixed",
+       "line": "[D209] Dragged frozen corner probes the neighboring cell (scour) | fixed 114293caa",
+       "sha": "114293caa"
+      },
+      {
+       "id": "D214",
+       "verdict": "fixed",
+       "line": "[D214] Frozen gutter disappears at fractional zoom (scour) | fixed 145951f55",
+       "sha": "145951f55"
+      },
+      {
+       "id": "D206",
+       "verdict": "fixed",
+       "line": "[D206] Built-in IDs inherit built-in drag semantics (scour) | fixed e89145c65. Documented the existing behavior and how to register a headless layout.",
+       "sha": "e89145c65"
+      },
+      {
+       "id": "D216",
+       "verdict": "fixed",
+       "line": "[D216] Structural drop leaves stale floating placement (scour) | fixed b37a33918",
+       "sha": "b37a33918"
+      },
+      {
+       "id": "D215",
+       "verdict": "fixed",
+       "line": "[D215] Centered pointer scrolls a narrow viewport (scour) | fixed 420067aa1",
+       "sha": "420067aa1"
+      },
+      {
+       "id": "D208",
+       "verdict": "fixed",
+       "line": "[D208] Hand-set preview loses the original source (scour) | fixed 7f1ecac2f",
+       "sha": "7f1ecac2f"
+      },
+      {
+       "id": "D211",
+       "verdict": "fixed",
+       "line": "[D211] Overlapping inline panes resolve as a column (scour) | fixed b522c3c11. Added a flow story case. Browser behavior was not verified.",
+       "sha": "b522c3c11"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour628-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 29,
+      "testFiles": {
+       "failed": 0,
+       "passed": 261,
+       "total": 261
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7371774208333334,
+     "minutes": 8.420423611111111
+    }
+   ]
+  }
+ ],
+ "commit": "236a18b3aaa8a9d5a1b3822e1f36741e289a9ddd",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T19:51:05.596Z"
+}

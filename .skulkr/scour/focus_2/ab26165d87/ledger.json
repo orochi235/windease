@@ -151,6 +151,66 @@
    "at": "2026-12-30T00:13:02.621Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5899470000000001,
+   "minutes": 2.56325,
+   "at": "2026-12-30T16:21:41.116Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5489275,
+   "minutes": 2.6200166666666664,
+   "at": "2026-12-30T16:24:21.945Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5847257,
+   "minutes": 2.79755,
+   "at": "2026-12-30T16:27:13.103Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4320432,
+   "minutes": 2.279733333333333,
+   "at": "2026-12-30T16:29:33.116Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.45903060000000007,
+   "minutes": 1.9454666666666667,
+   "at": "2026-12-30T16:31:32.169Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -3101,6 +3161,196 @@
      12
     ]
    }
+  },
+  {
+   "id": "D125",
+   "claim": "A long-lived pane accumulates headless measurement entries for retired parents",
+   "where": "src/focus/strategy-visibility.ts:411 (noteHeadlessStrategy)",
+   "severity": "medium",
+   "scenario": "A headless workspace repeatedly moves the same content-sized pane into a new temporary container, draws it with runStrategyForContainer and a natural measurement, and removes the empty old container. Each draw retains a new parent ID and WeakRef in the same live pane's reverse index. Collecting the measurement or its parent does not remove that entry. Both retained keys and the later unregister scan grow with the total number of retired containers.",
+   "size": "design",
+   "cause": "weak measurement values with unreclaimed parent keys",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/store/lifecycle.ts"
+   ]
+  },
+  {
+   "id": "D126",
+   "claim": "Directional navigation can take its inputs from an unmeasured second view",
+   "where": "src/focus/strategy-visibility.ts:101 (navigationHost)",
+   "severity": "medium",
+   "scenario": "Attach two ContainerHosts for the same row using the same registry, with the first already measured and the second still waiting for its viewport. Call resolveNavigation with that registry and geometry from the drawn row, leaving sourceHost unspecified. The registry match picks the newer unmeasured host, so the strategy's navigate hook loses the viewport and can fall back to a different geometric target. Omitting the optional registry uses the measured host and gives the hook its viewport.",
+   "size": "function",
+   "cause": "registry matching bypasses measured-host preference",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D127",
+   "claim": "A newly attached host overrides the old headless layout in a reorder comparison",
+   "where": "src/focus/strategy-visibility.ts:759 (focusLayoutInputs)",
+   "severity": "medium",
+   "scenario": "A headless stack shows only the focused editor, which is second in childOrder. In one transaction switch the container to a strip limited to one item, attach and measure a host whose registry contains only the strip, and reorder the editor to the first slot. The editor is the only visible peer both before and after. The historical projection nevertheless uses the new host, which cannot resolve the outgoing stack, so the announcer compares an empty old peer list with the editor and announces a position change.",
+   "fix": [
+    "src/showing.ts"
+   ],
+   "size": "function",
+   "cause": "live host selection takes precedence over an explicitly retired renderer",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "A render-mode change leaves the host input subscription on the old host",
+   "where": "src/focus/strategy-visibility.ts:107 (watchHost)",
+   "severity": "low",
+   "scenario": "Attach a measured ContainerHost and then an unmeasured ContainerHost to the same flow container, and mount an external useStack for it. The hook subscribes to the newer unmeasured host. Switch the container to placed rendering with store.setHints. The store update redraws the hook using the measured host, but watchHost only rebinds on attachment or measurement-presence changes. Resize the measured host from one non-null viewport to another so a flowed stack's pagination changes. The hook is still listening to the unmeasured host and keeps its old tabs until another render.",
+   "size": "function",
+   "cause": "subscription invalidation omits render mode even though defaultHost uses it",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "Hiding and showing a pane in one transaction invalidates geometry that never stopped describing it",
+   "where": "src/focus/revealed.ts:154 (undrawnGeometry)",
+   "severity": "low",
+   "scenario": "Bind the announcer with an undated GeometrySource that reports a destination dock as too small to enter. Its parent's measured strip still predicts an open slot because the size restriction comes from the host's presentation. In one transaction hide and show the dock, then move the focused editor into it. The dock was visible in both the drawn and final trees, and no intermediate hidden layout was drawn. The recorded show nevertheless marks its measurement stale, so the announcement describes a move into a dock the source still says cannot be entered.",
+   "size": "function",
+   "cause": "a visible transition is used without checking the drawn lifecycle",
+   "confidence": "likely",
+   "recurs": "D117",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "Old reorder projections can use a new installation that reused the same strategy ID",
+   "where": "src/focus/revealed.ts:26 (previousArrangement)",
+   "severity": "low",
+   "scenario": "Bind announcements to an externally drawn custom layout that supplies geometry but has no headless layout note. In one transaction, replace the container strategy and then reinstall its original ID. Have a commit listener draw the new installation with runStrategyForContainer before the transaction-end reorder announcement. The saved previous strategy has no retired layout, and previousArrangement copies the new installation token. The lookup therefore accepts the new headless note for the old arrangement. A new strategy that withholds a formerly visible peer can remove that peer from both sides of the comparison and suppress a focused pane's position-change announcement.",
+   "fix": [
+    "src/focus/announcer.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "reconstructed container keeps the current installation token",
+   "confidence": "likely",
+   "recurs": "D91",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "A rolled-back operation can erase the last headless measurements",
+   "where": "src/focus/strategy-visibility.ts:651 (dropNotedNaturalSizes)",
+   "severity": "medium",
+   "scenario": "Draw a strip headlessly with measured content sizes, attach a ContainerHost, and call its setNaturalSize inside a store transaction that then throws. Destroy the temporary host and ask the store to choose a focus successor → the stored headless note has lost its natural sizes, so visibility can be predicted from fallback sizes instead of the last headless drawing. Restoring the store operation should also restore the measurements cleared from its focus projection.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "unjournaled mutation of the headless layout note",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "A newly shown ancestor can leave its descendants blocked by stale geometry",
+   "where": "src/focus/revealed.ts:138 (undrawnGeometry)",
+   "severity": "medium",
+   "scenario": "A hidden container G holds a locally visible child container P. The last frame's geometry reports P unplaced while G is hidden. Show G and move the focused pane into P before the next frame, with measured strip layouts that now place both containers → the move announcement is suppressed. The old and new local layouts of G both report P open, so P's old geometry is treated as current even though the old ancestor path could never draw P.",
+   "fix": [
+    "src/focus/revealed.ts"
+   ],
+   "size": "function",
+   "cause": "compares sibling layout without checking whether the old ancestor path was visible",
+   "confidence": "sure",
+   "recurs": "D118",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3976,7 +4226,7 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "37036ab5aac187e06c76990eea60272243fd3d0c",
+ "reviewAt": "e1c3530c69186b430ea515b23f9aa2254404693e",
  "drifts": [
   {
    "after": 0,
@@ -3989,6 +4239,12 @@
    "from": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
    "to": "37036ab5aac187e06c76990eea60272243fd3d0c",
    "kept": 0.997
+  },
+  {
+   "after": 12,
+   "from": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+   "to": "e1c3530c69186b430ea515b23f9aa2254404693e",
+   "kept": 0.993
   }
  ],
  "lines": 1016,
@@ -3999,6 +4255,24 @@
    "from": "5fdd4a096b52e11aa7e5eba844e8338cd709da9b",
    "to": "4ebba7d1337186b17e9ad385acac02b6ac59c401",
    "changed": true
+  },
+  {
+   "run": 596,
+   "after": 12,
+   "from": "37036ab5aac187e06c76990eea60272243fd3d0c",
+   "to": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D118",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+   "to": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+   "changed": false
   }
  ]
 }

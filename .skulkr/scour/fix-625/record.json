@@ -1,0 +1,346 @@
+{
+ "run": 625,
+ "areas": [
+  {
+   "area": "focus_1",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9caf75ce548661dc49014283a27456d26b5d3285",
+     "defects": [
+      {
+       "id": "D207",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts",
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D205",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D208",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D198",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D209",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D204",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D202",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D199",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D197",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts",
+        "src/store/focus/succession.ts"
+       ]
+      },
+      {
+       "id": "D206",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts",
+        "src/focus/revealed.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D207",
+       "verdict": "fixed",
+       "line": "[D207] Unplaced directional origin, scour | fixed 1f1922d7d",
+       "sha": "1f1922d7d"
+      },
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "[D200] Stale geometry reorders unrelated roots, scour | fixed d1e45833a. Resource cost is sibling box checks and layout projections for groups without current boxes during stale cycles.",
+       "sha": "d1e45833a"
+      },
+      {
+       "id": "D205",
+       "verdict": "fixed",
+       "line": "[D205] Manual raise changes stale cycle order, scour | fixed d1e45833a. Resource cost is sibling box checks and layout projections for groups without current boxes during stale cycles.",
+       "sha": "d1e45833a"
+      },
+      {
+       "id": "D208",
+       "verdict": "fixed",
+       "line": "[D208] Stale cycle ignores flow child order, scour | fixed d1e45833a. Resource cost is sibling box checks and layout projections for groups without current boxes during stale cycles.",
+       "sha": "d1e45833a"
+      },
+      {
+       "id": "D201",
+       "verdict": "fixed",
+       "line": "[D201] Navigation reads resize locks from another drawing, scour | fixed 26c3185de",
+       "sha": "26c3185de"
+      },
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "[D203] Reentrant move callback announces twice, scour | fixed 16e49df8e",
+       "sha": "16e49df8e"
+      },
+      {
+       "id": "D198",
+       "verdict": "fixed",
+       "line": "[D198] Move announced outside the host focus scope, scour | fixed a1a73e173",
+       "sha": "a1a73e173"
+      },
+      {
+       "id": "D209",
+       "verdict": "fixed",
+       "line": "[D209] Replacement container silences a move announcement, scour | fixed fc550f5f2",
+       "sha": "fc550f5f2"
+      },
+      {
+       "id": "D204",
+       "verdict": "fixed",
+       "line": "[D204] Equivalent pagers disagree on the selected page, scour | fixed 84f6dbf1e. Multi-view queries may build one wrapper projection per drawing host for an arrangement.",
+       "sha": "84f6dbf1e"
+      },
+      {
+       "id": "D202",
+       "verdict": "fixed",
+       "line": "[D202] Default wrapper rejects another view’s tab, scour | fixed 84f6dbf1e. Multi-view queries may build one wrapper projection per drawing host for an arrangement.",
+       "sha": "84f6dbf1e"
+      },
+      {
+       "id": "D199",
+       "verdict": "fixed",
+       "line": "[D199] Top bar offsets pointer-dependent page selection, scour | fixed c3d0baa82",
+       "sha": "c3d0baa82"
+      },
+      {
+       "id": "D197",
+       "verdict": "fixed",
+       "line": "[D197] A reverted hide is announced as a departure, scour | fixed ac57b8fe5",
+       "sha": "ac57b8fe5"
+      },
+      {
+       "id": "D206",
+       "verdict": "fixed",
+       "line": "[D206] Changed peer hints erase the departure layout, scour | fixed 4bb5a6367",
+       "sha": "4bb5a6367"
+      }
+     ],
+     "commits": 26,
+     "branch": "scour625-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 278,
+       "total": 278
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.896190780952381,
+     "minutes": 10.506744444444445
+    }
+   ]
+  },
+  {
+   "area": "focus_2",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9caf75ce548661dc49014283a27456d26b5d3285",
+     "defects": [
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D132",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": true,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] Old projection reads a new installation with the same ID, scour | fixed 6cc4c8849",
+       "sha": "6cc4c8849"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] New host overrides the outgoing headless layout, scour | fixed 6cc4c8849",
+       "sha": "6cc4c8849"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] Registry match selects an unmeasured host, scour | fixed 2e72dd3d1",
+       "sha": "2e72dd3d1"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Render mode change leaves a stale host subscription, scour | fixed 62457fadc",
+       "sha": "62457fadc"
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] Rollback erases headless natural measurements, scour | fixed a096c9693",
+       "sha": "a096c9693"
+      },
+      {
+       "id": "D132",
+       "verdict": "fixed",
+       "line": "[D132] Stale ancestor geometry blocks a reopened branch, scour | fixed 33ff661d5",
+       "sha": "33ff661d5"
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] Transient hide invalidates still-current geometry, scour | fixed 33ff661d5",
+       "sha": "33ff661d5"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] Retired parents accumulate measurement entries, scour | fixed 4bb5a6367. Publishing measurements for a new headless parent checks the retained parent references for that pane.",
+       "sha": "4bb5a6367"
+      }
+     ],
+     "commits": 26,
+     "branch": "scour625-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 278,
+       "total": 278
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5515020190476191,
+     "minutes": 6.46568888888889
+    }
+   ]
+  }
+ ],
+ "commit": "9caf75ce548661dc49014283a27456d26b5d3285",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T19:32:59.300Z"
+}

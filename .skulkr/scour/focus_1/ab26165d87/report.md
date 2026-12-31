@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus_1` (8 files, 1206 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.57, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.57. `skulkr ledger report focus_1` rewrites this file from the ledger.
+Stopped: D199 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.42. `skulkr ledger report focus_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -35,6 +35,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  18 | codex  |        2 |   2 |       39 |  25 |   8 |       75.9 |   36.9 |    37.1% | $0.60 |    $0.27 |     4.2 |
 |  19 | codex  |        3 |   0 |       39 |  24 |   7 |       78.0 |   39.0 |    34.2% | $0.68 |    $0.29 |     3.9 |
 |  20 | codex  |        1 |   0 |       39 |  24 |   7 |       78.1 |   39.1 |    33.7% | $0.62 |    $0.31 |     4.1 |
+|  21 | codex  |        6 |   6 |       45 |  30 |   7 |      106.2 |   61.2 |    39.1% | $0.59 |    $0.28 |     2.9 |
+|  22 | codex  |        5 |   3 |       48 |  31 |   9 |       99.0 |   51.0 |    37.7% | $0.64 |    $0.27 |     3.5 |
+|  23 | codex  |        4 |   1 |       49 |  30 |  10 |       92.0 |   43.0 |    34.7% | $0.71 |    $0.28 |     3.9 |
+|  24 | codex  |        4 |   2 |       51 |  31 |  11 |       92.9 |   41.9 |    34.2% | $0.66 |    $0.29 |     3.6 |
+|  25 | codex  |        5 |   1 |       52 |  31 |  10 |       98.1 |   46.1 |    32.5% | $0.64 |    $0.29 |     3.6 |
 
 ## Estimates
 
@@ -43,8 +48,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        8 |       14.0 |    6.0 |    46.2% |       – |
-| all sources | Chao2     |        98 |      194 |       20.0 |  170.8 |    31.5% |       – |
+| codex       | Chao2     |         5 |       13 |       19.5 |    6.5 |    24.0% |       – |
+| all sources | Chao2     |       103 |      207 |       25.0 |  178.3 |    31.4% |       – |
 
 ## Defects
 
@@ -248,3 +253,16 @@ Each source's column counts the occasions that found the defect.
 | D194 | Cycling can change order after a manual raise that leaves boxes in place                                                                                        | src/focus/resolve.ts:129 (cycleOrder)                                                                             |    17 |     1 | medium   |
 | D195 | A newly shown pane can be left out of the next reorder announcement                                                                                             | src/focus/announcer.ts:296 (announceReorder)                                                                      |    18 |     1 | medium   |
 | D196 | A nested desktop loses its raise mode for windows it shades                                                                                                     | src/focus/arrangement.ts:92 (iconRanking)                                                                         |    18 |     1 | low      |
+| D197 | A hide undone within a committed transaction is still spoken as a departure                                                                                     | src/focus/announcer.ts:189 (bindAnnouncer)                                                                        |    21 |     1 | medium   |
+| D198 | A focused move outside the host focus scope is announced anyway                                                                                                 | src/focus/announcer.ts:224 (bindAnnouncer)                                                                        |    21 |     2 | low      |
+| D199 | Selecting a flowed tab can turn to the wrong page under a top bar                                                                                               | src/focus/arrangement.ts:438 (arrangementOf.pageStateFor)                                                         |    21 |     5 | medium   |
+| D200 | One stale pane can reorder unrelated roots in the focus cycle                                                                                                   | src/focus/resolve.ts:143 (cycleOrder)                                                                             |    21 |     3 | medium   |
+| D201 | Navigation can supply a strategy with resize locks from another drawing                                                                                         | src/focus/resolve.ts:209 (builtinResolve)                                                                         |    21 |     2 | low      |
+| D202 | The default wrapper can reject a tab that another mounted view draws                                                                                            | src/focus/arrangement.ts:500 (arrangementOf.includesTab)                                                          |    21 |     1 | medium   |
+| D203 | A move triggered from inside an announcement callback can be announced twice                                                                                    | src/focus/announcer.ts:209 (bindAnnouncer)                                                                        |    22 |     1 | low      |
+| D204 | Tab selection can stay on the wrong page when two views instantiate equivalent pagers                                                                           | src/focus/arrangement.ts:401 (pageStateFor)                                                                       |    22 |     3 | medium   |
+| D205 | Cycling can change order after a manual raise while waiting for geometry                                                                                        | src/focus/resolve.ts:168 (cycleOrder)                                                                             |    22 |     1 | low      |
+| D206 | A return move loses the departure layout when a peer's hints change                                                                                             | src/focus/announcer.ts:233 (bindAnnouncer)                                                                        |    23 |     1 | medium   |
+| D207 | An unplaced pane can still serve as the origin for arrow navigation                                                                                             | src/focus/resolve.ts:49 (directional)                                                                             |    24 |     2 | medium   |
+| D208 | F6 cycling ignores explicit child order in a flow container while waiting for fresh geometry                                                                    | src/focus/resolve.ts:168 (cycleOrder)                                                                             |    24 |     1 | medium   |
+| D209 | Reusing a container ID can silence the announcement of a move to a replacement container                                                                        | src/focus/announcer.ts:226 (bindAnnouncer)                                                                        |    25 |     1 | low      |

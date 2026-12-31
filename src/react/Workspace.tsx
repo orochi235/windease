@@ -59,6 +59,7 @@ type Register = (id: NodeId, el: HTMLElement | null) => void;
 
 const RegisterContext = createContext<Register | null>(null);
 const LayoutContext = createContext<{
+  store: ReturnType<typeof useStore>;
   layout: WorkspaceLayout;
   armedId: NodeId | null;
   zoomHeight: number | undefined;
@@ -591,8 +592,8 @@ export function Workspace({
     [endpointsHeld],
   );
   const shared = useMemo(
-    () => ({ layout, armedId, zoomHeight, zoomFrame, rects }),
-    [layout, armedId, zoomHeight, zoomFrame, rects],
+    () => ({ store, layout, armedId, zoomHeight, zoomFrame, rects }),
+    [store, layout, armedId, zoomHeight, zoomFrame, rects],
   );
   const held = zoomed ? unzoomedSize.current : null;
   // The absolute zoomed root has no intrinsic footprint. Keep the last one
@@ -693,8 +694,12 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
   const shared = useContext(LayoutContext);
   const ancestorConcealed = useContext(GeometryConcealed);
   if (!register || !shared) throw new Error('<WorkspaceRoot> must be used inside <Workspace>');
-  const ref = useRef<HTMLDivElement>(null);
   const store = useStore();
+  if (shared.store !== store)
+    throw new Error(
+      '<WorkspaceRoot> must be used inside a <Workspace> belonging to the same store',
+    );
+  const ref = useRef<HTMLDivElement>(null);
   const registerRoot = useCallback(
     (element: HTMLDivElement | null) => {
       ref.current = element;
@@ -777,6 +782,10 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
   }
   const concealed = state === 'hidden' || state === 'withheld';
   if (concealed) sized.display = 'none';
+  const concealment = useMemo(
+    () => (concealed ? { ref, parent: ancestorConcealed } : ancestorConcealed),
+    [concealed, ancestorConcealed],
+  );
   const fill = state === 'placed' ? arranged?.fill : undefined;
   const fills = [fill?.w && 'w', fill?.h && 'h'].filter(Boolean).join(' ');
 
@@ -790,9 +799,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
       data-workspace-fill={fills || undefined}
       {...buryArmed(shared.armedId === id)}
     >
-      <GeometryConcealed.Provider value={concealed || ancestorConcealed}>
-        {children}
-      </GeometryConcealed.Provider>
+      <GeometryConcealed.Provider value={concealment}>{children}</GeometryConcealed.Provider>
     </div>
   );
 }

@@ -481,3 +481,66 @@ it.each([0, 80])('places a torn tab at the drawn point with displacement %i', (d
   engine.drop();
   expect(store.getPlacement(MOVING).at).toEqual({ x: 50, y: 40 });
 });
+
+it.each([false, true])('maps a nested clip in the rendered parent (portal: %s)', (portal) => {
+  const { engine, hoverAt } = scene();
+  const shift = portal ? 0 : 100;
+  engine.addDropTarget(OUTER, { bounds: () => null, ...pushing(100) });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, shift, 100, 200),
+    ...(portal ? { geometryCarrier: () => null } : {}),
+    ...pushing(30),
+  });
+  engine.addDropTarget(INNER, {
+    bounds: () => box(0, shift + 30, 100, 60),
+    clips: () => [clipY(shift + 30, shift + 60, INNER)],
+    geometryCarrier: () => INNER,
+    depth: () => 1,
+  });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 20)).toBe(INNER);
+  expect(hoverAt(50, 40)).not.toBe(INNER);
+});
+
+it.each([false, true])('scrolls against the target box (portal: %s)', (portal) => {
+  const { engine, hoverAt } = scene();
+  const by = vi.fn(() => true);
+  const bounds = () => box(0, portal ? 0 : 80, 100, 200);
+  engine.addDropTarget(OUTER, { bounds: () => null, ...pushing(80) });
+  engine.addDropTarget(MIDDLE, {
+    bounds,
+    ...(portal ? { geometryCarrier: () => null } : {}),
+    scroll: { bounds, by },
+  });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 100)).toBe(MIDDLE);
+  expect(by).not.toHaveBeenCalled();
+  expect(hoverAt(50, 180)).toBe(MIDDLE);
+  expect(by).toHaveBeenCalledWith(0, expect.any(Number));
+});
+
+it('restores child displacement when the separate bounds layer leaves', () => {
+  const { engine, hoverAt } = scene();
+  let portal = true;
+  engine.addDropTarget(MIDDLE, { bounds: () => null, ...pushing(30) });
+  engine.addDropTarget(MIDDLE, { bounds: () => null, present: () => portal });
+  engine.addDropTarget(INNER, { bounds: () => box(0, 30, 100, 20) });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 40)).toBe(INNER);
+  expect(hoverAt(50, 10)).toBeUndefined();
+  portal = false;
+  expect(hoverAt(50, 10)).toBe(INNER);
+  expect(hoverAt(50, 40)).toBeUndefined();
+});
+
+it('uses the logical point when a portal is carried by its own child', () => {
+  const { engine, hoverAt } = scene();
+  engine.addDropTarget(OUTER, { bounds: () => null, ...pushing(100) });
+  engine.addDropTarget(MIDDLE, {
+    bounds: () => box(0, 140, 100, 20),
+    geometryCarrier: () => INNER,
+    ...pushing(30),
+  });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 50)).toBe(MIDDLE);
+});

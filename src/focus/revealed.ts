@@ -13,30 +13,40 @@ import type { GeometrySource } from './types.js';
 
 export type ArrangementChanges = Pick<
   UndrawnChanges,
-  'strategies' | 'configs' | 'states' | 'placements'
+  'strategies' | 'configs' | 'states' | 'records'
 >;
 
 /** A strategy a container had, and the headless layout that drew it, if one did. */
 export interface PreviousStrategy {
-  id: string;
-  layout: HeadlessLayout | undefined;
+  container: ContainerCap;
+  layouts: readonly HeadlessLayout[];
 }
 
 /** `parent` as it was before `changes`, and what else to project its children with. */
 export function previousArrangement(
   parent: Node,
-  { strategies: strategyChanges, configs, states, placements }: ArrangementChanges,
-): { parent: Node; projection: Pick<VisibilityProjection, 'placements' | 'retired'> } {
+  { strategies: strategyChanges, configs, states, records }: ArrangementChanges,
+): { parent: Node; projection: Pick<VisibilityProjection, 'records' | 'retired'> } {
   const { id, container } = parent;
   const strategy = strategyChanges.get(id);
-  const projection = { placements, retired: strategy?.layout };
+  const projection = { records, retired: strategy?.layouts };
   if (!container || !(strategy || configs.has(id) || states.has(id))) return { parent, projection };
   const before: Pick<ContainerCap, 'strategyId' | 'config' | 'state'> = {
-    strategyId: strategy?.id ?? container.strategyId,
+    strategyId: strategy?.container.strategyId ?? container.strategyId,
     config: configs.has(id) ? configs.get(id) : container.config,
     state: states.has(id) ? states.get(id) : container.state,
   };
-  return { parent: { ...parent, container: { ...container, ...before } }, projection };
+  return {
+    parent: {
+      ...parent,
+      container: {
+        ...(strategy?.container ?? container),
+        childOrder: container.childOrder,
+        ...before,
+      },
+    },
+    projection,
+  };
 }
 
 /**
@@ -47,32 +57,33 @@ export interface UndrawnChanges {
   /** The first record and machine state written during the undrawn burst. */
   records: Map<NodeId, Node | undefined>;
   lifecycle: Map<object, string>;
-  /** Nodes that became visible. */
-  shown: Map<NodeId, true>;
-  /** Where each moved node arrived. */
-  arrivals: Map<NodeId, NodeId>;
   /** Each container's strategy, config, and state before its first change, and each placement. */
   strategies: Map<NodeId, PreviousStrategy>;
   configs: Map<NodeId, unknown>;
   states: Map<NodeId, unknown>;
-  placements: Map<NodeId, Readonly<Record<string, unknown>>>;
 }
 
 export function createUndrawnChanges(): UndrawnChanges {
   return {
     records: new Map(),
     lifecycle: new Map(),
-    shown: new Map(),
-    arrivals: new Map(),
     strategies: new Map(),
     configs: new Map(),
     states: new Map(),
-    placements: new Map(),
   };
 }
 
 export function clearUndrawnChanges(changes: UndrawnChanges): void {
   for (const each of Object.values(changes)) each.clear();
+}
+
+/** Keep the first records from both bursts when a move is deferred again. */
+export function carryUndrawnChanges(earlier: UndrawnChanges, later: UndrawnChanges): void {
+  function carry<K extends keyof UndrawnChanges>(key: K) {
+    const next = later[key] as Map<unknown, unknown>;
+    for (const [id, value] of earlier[key]) next.set(id, value);
+  }
+  for (const key of Object.keys(earlier) as (keyof UndrawnChanges)[]) carry(key);
 }
 
 /** The tree the stale geometry describes, including records since removed. */
@@ -92,14 +103,12 @@ class DrawnView extends ProjectedView {
 }
 /**
  * `geometry`, able to say which of its measurements `changes` has overtaken. A
- * definite source answer takes precedence. `returned` names a pane that
- * left and came back to the parent it was drawn in, so its box still holds.
+ * definite source answer takes precedence.
  */
 export function undrawnGeometry(
   store: Store,
   geometry: GeometrySource,
   changes: UndrawnChanges,
-  returned?: NodeId,
   comparison = false,
 ): GeometrySource {
   // All panes in a branch share the same old tree and parent layout comparisons.
@@ -120,18 +129,47 @@ export function undrawnGeometry(
     const rect = geometry.rectOf(id);
     return rect !== null && !usableRect(rect) ? 'small' : undefined;
   };
+  const pastLayouts = new Map<NodeId, ReturnType<typeof childrenShowing>>();
+  const oldLayout = (parent: Node) => {
+    let layout = pastLayouts.get(parent.id);
+    if (!layout) {
+      layout = childrenShowing(drawn, parent, {
+        retired: retiredLayouts.get(parent.id)?.layouts,
+        navigation,
+      });
+      pastLayouts.set(parent.id, layout);
+    }
+    return layout;
+  };
+  const wasDrawn = new Map<NodeId, boolean>();
+  const drawnBranch = (id: NodeId): boolean => {
+    const cached = wasDrawn.get(id);
+    if (cached !== undefined) return cached;
+    const before = drawn.getNode(id);
+    const now = store.truth.getNode(id);
+    const parent = drawn.getParent(id);
+    const locallyVisible =
+      before !== undefined &&
+      now?.lifecycle === before.lifecycle &&
+      now.membership?.parentId === before.membership?.parentId &&
+      drawn.stateOf(before.lifecycle) === 'visible';
+    let visible = locallyVisible;
+    if (visible && parent) {
+      visible = drawnBranch(parent.id);
+      if (visible && affected.has(parent.id)) {
+        const old = oldLayout(parent).get(id);
+        visible = old === 'open' || old === 'unknown';
+      }
+    }
+    wasDrawn.set(id, visible);
+    return visible;
+  };
   const intoView = (id: NodeId, parent: Node): boolean => {
     if (!affected.has(parent.id)) return false;
     let revealed = rearranged.get(parent.id);
     if (!revealed) {
       const before = drawn.getNode(parent.id);
-      const old =
-        before?.container &&
-        childrenShowing(drawn, before, {
-          order: before.container.childOrder,
-          retired: retiredLayouts.get(parent.id)?.layout,
-          navigation,
-        });
+      const old = before?.container ? oldLayout(before) : undefined;
       const now = childrenShowing(store.truth, parent, { navigation });
       revealed = (child) => {
         if (now.get(child) !== 'open') return false;
@@ -151,11 +189,16 @@ export function undrawnGeometry(
   };
   const tracked = (id: NodeId): boolean | undefined => {
     const parent = store.truth.getParent(id);
-    const shown = changes.shown.has(id);
-    if (
-      shown ||
-      (id !== returned && parent !== undefined && changes.arrivals.get(id) === parent.id)
-    ) {
+    const before = drawn.getNode(id);
+    const now = store.truth.getNode(id);
+    const sameRegistration = before?.lifecycle === now?.lifecycle;
+    const shown =
+      !!now &&
+      (!sameRegistration ||
+        (before && drawn.stateOf(before.lifecycle) !== 'visible') ||
+        (parent && !drawnBranch(parent.id)));
+    const arrived = !!parent && before?.membership?.parentId !== parent.id;
+    if (shown || arrived) {
       const { host, noted, strategy } = parent ? focusLayoutInputs(store, parent) : {};
       if (host || noted || (parent && hasCurrentFocusLayout(store, parent))) return false;
       const old = refusal(id, true);

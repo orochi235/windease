@@ -1,7 +1,8 @@
 import { departureNodes } from '../../../drop-departure.js';
+import { type AttachedHost, focusHost } from '../../../focus/strategy-visibility.js';
 import { layoutContextOf } from '../../../layout-node-adapter.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
-import { strategyOptions } from '../../../same-config.js';
+import { sameConfig, strategyOptions } from '../../../same-config.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { dropBranchVisible } from '../branch.js';
@@ -19,6 +20,7 @@ export interface DropSite {
   readonly outerId: NodeId | undefined;
   /** The source's parent before the drop, where its natural size is measured. */
   readonly sourceParentId: NodeId;
+  readonly sourceParentLifecycle: Node['lifecycle'] | undefined;
   /** The source's kind before a landing hook can change it. */
   readonly sourceKind: string | undefined;
   readonly sourceLifecycle: Node['lifecycle'];
@@ -32,6 +34,7 @@ export interface DropSite {
   /** The destination that offered the drop supplies its admission rules. */
   readonly originalTarget: ContainerCap;
   readonly originalPolicy: AcceptPolicy | undefined;
+  readonly originalHost?: AttachedHost | undefined;
   readonly originalStrategy: ReturnType<typeof dropStrategyAt>;
   readonly originalHover?: {
     container: ContainerCap;
@@ -108,6 +111,25 @@ export function targetOpen(
     return false;
   }
   return true;
+}
+
+/** Whether a host callback left the identities the plan was made for in place. */
+export function sameSite(before: DropSite, after: DropSite, treeChanged: boolean): boolean {
+  return (
+    before.sourceLifecycle === after.sourceLifecycle &&
+    before.sourceParentId === after.sourceParentId &&
+    before.sourceParentLifecycle === after.sourceParentLifecycle &&
+    before.targetId === after.targetId &&
+    before.targetLifecycle === after.targetLifecycle &&
+    before.hoveredId === after.hoveredId &&
+    before.originalHover?.lifecycle === after.originalHover?.lifecycle &&
+    before.incumbent?.lifecycle === after.incumbent?.lifecycle &&
+    before.structural === after.structural &&
+    before.originalHost === after.originalHost &&
+    // Supplied admission lookups may return a fresh object on every call.
+    ((!treeChanged && !before.originalHost) ||
+      sameConfig(before.originalStrategy, after.originalStrategy))
+  );
 }
 
 /** The checks that read the tree before the drop. `undefined` refuses it. */
@@ -200,11 +222,13 @@ export function siteFor(
     hoveredId,
     outerId: target.membership?.parentId,
     sourceParentId: parentId,
+    sourceParentLifecycle: store.truth.getNode(parentId)?.lifecycle,
     sourceKind: source.kind,
     sourceLifecycle: source.lifecycle,
     targetLifecycle: target.lifecycle,
     originalTarget: container,
     originalPolicy: world.dropTargets.get(targetId)?.acceptPolicy,
+    originalHost: focusHost(store, targetId),
     originalStrategy: dropStrategyAt(world, target),
     ...(originalHover ? { originalHover } : {}),
     ...(promoted ? { promoted } : {}),

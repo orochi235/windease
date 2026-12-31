@@ -54,6 +54,7 @@ import {
   GeometryOwnership,
   type GeometryRank,
   type GeometryRegistry,
+  isGeometryConcealed,
   registerElementMeasurement,
   useGeometryRegistry,
 } from './useGeometrySource.js';
@@ -203,7 +204,6 @@ export function usePublishGeometry(
   const inheritedOwner = contextOwner?.registry === registry ? contextOwner : null;
   const publishes =
     enabled &&
-    !concealed &&
     !parentLayout.unplaced.includes(nodeId) &&
     node?.lifecycle.state !== 'hidden' &&
     node?.lifecycle.state !== 'destroyed';
@@ -298,7 +298,8 @@ export function usePublishGeometry(
   useLayoutEffect(() => {
     if (!publishes || !registry) return;
     publish.current = () => {
-      const el = elementRef.current;
+      const shell = elementRef.current;
+      const el = shell && !isGeometryConcealed(concealed, shell) ? shell : null;
       const win = el?.ownerDocument.defaultView;
       const view = layout.view ?? IDENTITY_VIEW;
       const frame = el ? elementFrame(el) : undefined;

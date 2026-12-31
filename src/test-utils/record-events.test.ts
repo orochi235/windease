@@ -94,7 +94,7 @@ describe('recordEvents', () => {
     store.patchPlacement(nid('c'), { size });
     store.moveNode(nid('c'), nid('y'));
     size.w = 200;
-    expect(moveOriginOf(rec.of('node.moved')[0]!)?.placements.get(nid('c'))?.size).toEqual({
+    expect(moveOriginOf(rec.of('node.moved')[0]!)?.node.membership?.placement.size).toEqual({
       w: 100,
     });
     expect(rec.of('node.moved').map((event) => moveOriginOf(event)?.order)).toEqual([

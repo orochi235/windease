@@ -8,7 +8,7 @@ import {
   requireNode,
   type StoreCore,
 } from '../core.js';
-import { emitReordered, peerIdentities } from '../events.js';
+import { emitReordered, peerRecords } from '../events.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
 import { applyArrival, assertPlacementPatch } from '../patches.js';
 import { pin } from '../pins.js';
@@ -64,17 +64,17 @@ export function reorderInParent(
       : arrange(c, parentId, { run: [id], at: targetIndex });
   const changedOrder = after !== previous;
   const finalIndex = after.indexOf(id);
+  const focusedBefore = finalIndex !== fromIndex ? focusedChildOf(c, parentId) : null;
+  const peers = focusedBefore ? peerRecords(c.nodes, previous) : undefined;
   const changedPin = opts?.pinOnReorder === true && pin(c, id, { bypass: changedOrder });
   const releasesCell = !preserveCell && (opts?.clearCell === true || finalIndex !== fromIndex);
   if (applyArrival(c, id, arrival, releasesCell) && (changedPin || changedOrder)) {
     linkChanges(c, [id, parentId]);
   }
   if (finalIndex !== fromIndex) {
-    const focusedBefore = focusedChildOf(c, parentId);
     emitReordered(c.store.events, { parentId, id, fromIndex, toIndex: finalIndex }, previous, {
-      previousPlacements: new Map([[id, node.membership.placement]]),
       focusedBefore,
-      peers: focusedBefore ? peerIdentities(c.nodes, previous) : undefined,
+      peers,
     });
   }
 }

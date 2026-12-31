@@ -33,6 +33,8 @@ export interface PassArgs {
  */
 export interface Pass {
   name: string;
+  /** Stable signature of behavior captured by the pass factory. */
+  pressSignature?: string;
   /** Config keys this pass reads, merged into the composed strategy's spec. */
   configSpec?: ConfigSpec;
   moves: boolean;

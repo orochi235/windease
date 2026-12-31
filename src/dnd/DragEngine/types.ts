@@ -189,6 +189,12 @@ export const withDropScope = Symbol('withDropScope');
 export interface DragEngineOptions {
   /** @internal */
   [withDropScope]?: <T>(point: ScreenPoint, sample: () => T) => T;
+  /**
+   * Supplied strategies for drop admission. Under a built-in id, a strategy
+   * without a shownChildren, arranges, float or wrapper hook uses the built-in
+   * drag semantics. Supply headless layouts through the store's strategies or
+   * give them their own id.
+   */
   getStrategy?: StrategyLookup;
   /** Last measured content extent from the source layout host, if available. */
   naturalSizeOf?: (parentId: NodeId, childId: NodeId) => Size | undefined;
@@ -239,7 +245,7 @@ export interface DropWorld {
   readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];
   readonly dropTargets: ReadonlyMap<NodeId, DropTarget>;
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
-  hasStoreOrderControl?: boolean;
+  hasStoreOrderControl?: () => boolean;
   readonly splitPreviewOf?: (id: NodeId) => SplitPreviewMode | undefined;
   readonly newStackConfig: Record<string, unknown> | undefined;
   /** Config a split drop gives the group it creates. */

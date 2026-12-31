@@ -215,3 +215,87 @@ for (const [mode, args] of [
     await expect.poll(() => read(page, 'inline')).toEqual(before);
   });
 }
+
+test('keeps the corner of a centered flex item and an end-aligned grid item', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  await page.locator('[data-zoom-case="flex"]').evaluate((el: HTMLElement) => {
+    el.style.alignItems = 'center';
+  });
+  await page.locator('[data-zoom-case="grid"]').evaluate((el: HTMLElement) => {
+    el.style.gridTemplate = '280px 10px / 400px';
+    el.style.alignItems = 'end';
+  });
+  const flex = await read(page, 'flex');
+  const grid = await read(page, 'grid');
+  await zoomTo(page, 0.5);
+  await expect.poll(async () => (await read(page, 'flex')).drawn.top).toBe(flex.drawn.top);
+  await expect.poll(async () => (await read(page, 'grid')).drawn.top).toBe(grid.drawn.top);
+});
+
+test('recalculates a zoomed flex item when only the sibling margin grows', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  await zoomTo(page, 0.5);
+  const before = await read(page, 'flex');
+  await page.locator('[data-zoom-case="flex"] [data-zoom-next]').evaluate((el: HTMLElement) => {
+    el.style.marginLeft = '60px';
+  });
+  await expect.poll(async () => (await read(page, 'flex')).css.w).toBe(before.css.w - 60);
+});
+
+test('restores the logical margin that followed an authored physical margin', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  const box = page.locator('.zoom-case-fixed');
+  await box.evaluate((el: HTMLElement) => {
+    el.style.marginLeft = '12px';
+    el.style.marginInlineStart = '24px';
+  });
+  await expect(box).toHaveCSS('margin-left', '24px');
+  await zoomTo(page, 0.5);
+  await zoomTo(page, 1);
+  await expect(box).toHaveCSS('margin-left', '24px');
+});
+
+test('a zoomed sticky container stays at the top while its siblings scroll', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  const scroller = page.locator('[data-zoom-case="fixed"]');
+  await scroller.evaluate((el: HTMLElement) => {
+    const box = el.querySelector<HTMLElement>('.zoom-case-fixed')!;
+    box.style.setProperty('width', '200px', 'important');
+    box.style.setProperty('height', '100px', 'important');
+    box.style.position = 'sticky';
+    box.style.top = '0px';
+    el.querySelector<HTMLElement>('[data-zoom-next]')!.style.height = '1000px';
+  });
+  await zoomTo(page, 0.5);
+  await scroller.evaluate((el) => {
+    el.scrollTop = 200;
+  });
+  await expect.poll(async () => (await read(page, 'fixed')).drawn.top).toBe(200);
+});
+
+test('text wraps beside the drawn edge of a zoomed float', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  const scroller = page.locator('[data-zoom-case="fixed"]');
+  await scroller.evaluate((el: HTMLElement) => {
+    const box = el.querySelector<HTMLElement>('.zoom-case-fixed')!;
+    box.style.setProperty('width', '50%', 'important');
+    box.style.setProperty('height', '100px', 'important');
+    box.style.cssFloat = 'left';
+    const text = el.querySelector<HTMLElement>('[data-zoom-next]')!;
+    text.style.width = 'auto';
+    text.textContent = 'Text beside the float';
+  });
+  const positions = () =>
+    scroller.evaluate((el) => {
+      const box = el.querySelector('.zoom-case-fixed')!.getBoundingClientRect();
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(el.querySelector('[data-zoom-next]')!);
+      const text = range.getBoundingClientRect();
+      return [Math.round(text.left - box.right), text.top < box.bottom];
+    });
+  await expect.poll(positions).toEqual([0, true]);
+  await zoomTo(page, 0.5);
+  await expect.poll(positions).toEqual([0, true]);
+  await zoomTo(page, 1);
+  await expect.poll(positions).toEqual([0, true]);
+});

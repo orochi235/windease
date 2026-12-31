@@ -12,7 +12,7 @@ import {
   requireNode,
   type StoreCore,
 } from '../core.js';
-import { emitMoved, emitReordered, peerIdentities } from '../events.js';
+import { emitMoved, emitReordered, peerRecords } from '../events.js';
 import {
   type GroupReplacementMoveOptions,
   KEEP_REPLACED_SLOT_PARENT,
@@ -117,11 +117,7 @@ export function moveNodes(
       sources.size === 1
         ? [...run].sort((a, b) => (fromIndexOf.get(a) ?? -1) - (fromIndexOf.get(b) ?? -1))
         : run;
-    const previousPlacements = new Map<NodeId, Readonly<Record<string, unknown>>>();
-    for (const id of ordered) {
-      const placement = c.nodes.get(id)?.membership?.placement;
-      if (placement) previousPlacements.set(id, placement);
-    }
+    const previousNodes = new Map(ordered.map((id) => [id, requireNode(c, id)]));
     const focusPath = new Set<NodeId>();
     let focused = c.focusedId ?? undefined;
     while (focused !== undefined) {
@@ -129,9 +125,9 @@ export function moveNodes(
       focused = c.nodes.get(focused)?.membership?.parentId;
     }
     const focusedBefore = focusedChildOf(c, toParentId);
-    const peers = new Map<NodeId, ReadonlyMap<NodeId, object>>();
+    const peers = new Map<NodeId, ReadonlyMap<NodeId, Node>>();
     for (const [parent, order] of sourceOrders) {
-      if (focusPath.has(parent)) peers.set(parent, peerIdentities(c.nodes, order));
+      if (focusPath.has(parent)) peers.set(parent, peerRecords(c.nodes, order));
     }
     const moving = new Set(ordered);
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
@@ -164,7 +160,7 @@ export function moveNodes(
       const previousPlacement = c.nodes.get(id)?.membership?.placement;
       const releasesCell =
         (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) &&
-        previousPlacement?.cell === previousPlacements.get(id)?.cell;
+        previousPlacement?.cell === previousNodes.get(id)?.membership?.placement.cell;
       if (applyArrival(c, id, arrival, releasesCell)) placementDependents.push(id);
     }
     if (placementDependents.length > 0) {
@@ -186,15 +182,14 @@ export function moveNodes(
           { id, fromParentId: from, toParentId, fromIndex, toIndex },
           {
             parent: sourceRecords.get(from)!,
+            node: previousNodes.get(id)!,
             peers: peers.get(from),
             order,
-            placements: previousPlacements,
             containedFocus: focusPath.has(id),
           },
         );
       } else if (fromIndex !== toIndex) {
         emitReordered(events, { parentId: toParentId, id, fromIndex, toIndex }, order, {
-          previousPlacements,
           focusedBefore,
           peers: peers.get(toParentId),
         });

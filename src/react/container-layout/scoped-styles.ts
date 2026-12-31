@@ -7,7 +7,8 @@ import {
   useState,
 } from 'react';
 import { isIdentityView, type View } from '../../view.js';
-import { listItems, replaceDimensions } from '../css-length.js';
+import { replaceDimensions } from '../css-length.js';
+import { canTransition } from '../css-transitions.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import { hasLogicalEdges } from './logical.js';
@@ -54,7 +55,7 @@ function stylesheetTransform(
   const inline = style.cssText;
   const transition = css?.transition;
   const held =
-    transition && listItems(css.transitionDuration).some((time) => Number.parseFloat(time) > 0)
+    transition && canTransition(css, (property) => property === 'all' || property === 'transform')
       ? `${transition}, transform 0s`
       : undefined;
   if (held) style.setProperty('transition', held, 'important');

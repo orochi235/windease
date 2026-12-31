@@ -1,3 +1,4 @@
+import { childSlotProjection } from '../child-slot-projection.js';
 import type { CollapseDrag } from '../collapse.js';
 import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { type HeadlessPreviewRoot, tryHandPreview } from '../dnd/hand-preview.js';
@@ -225,37 +226,19 @@ export function createPreviewProjection(
 ) {
   const tree = trial.reader;
   const created = (id: NodeId) => trial.touched.has(id) && !store.truth.getNode(id);
-  /** The id the host draws `id` as, or undefined for a wrapper the drop creates. */
-  const drawnAs = (id: NodeId): NodeId | undefined => {
-    if (created(id)) return undefined;
-    if (id === sourceId) return id;
-    // The host renders the published tree. A throttle can hold it behind truth by
-    // an unsplit, so the survivor can be mounted several dissolved groups deep.
-    let drawn = id;
-    for (
-      let mounted = store.published.getParent(id);
-      mounted && mounted.id !== parentId && !tree.getNode(mounted.id);
-      mounted = store.published.getParent(mounted.id)
-    )
-      drawn = mounted.id;
-    return drawn;
-  };
+  const { drawnAs, filterRecord } = childSlotProjection(
+    store.published,
+    tree,
+    parentId,
+    sourceId,
+    created,
+    () => store.truth.getChildren(parentId),
+  );
   const filter =
     includeChild &&
     ((child: Node) => {
-      if (!created(child.id)) {
-        const drawn = drawnAs(child.id);
-        const mounted =
-          drawn !== child.id && drawn !== undefined ? store.published.getNode(drawn) : undefined;
-        return includeChild(mounted || child);
-      }
-      // The new wrapper takes an existing host child's slot.
-      const held = store.truth
-        .getChildren(parentId)
-        .find(
-          ({ id }) => id !== sourceId && tree.getAncestors(id).some(({ id }) => id === child.id),
-        );
-      return held !== undefined && includeChild(held);
+      const record = filterRecord(child);
+      return record !== undefined && includeChild(record);
     });
   return { created, drawnAs, includeChild: filter };
 }
@@ -537,6 +520,14 @@ export function previewLayout(
     });
   }
   if (isPreview !== undefined) out.isPreview = isPreview;
+  if (result.pageMembers) {
+    const members = new Set<NodeId>();
+    for (const id of result.pageMembers) {
+      const drawn = drawnAs(id);
+      if (drawn !== undefined) members.add(drawn);
+    }
+    out.pageMembers = members;
+  }
   const measurement = keyed(result.unplacedMeasureWidths);
   if (measurement) out.unplacedMeasureWidths = measurement;
   if (channels.size) out.channels = channels;

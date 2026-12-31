@@ -30,6 +30,8 @@ import {
   drawnContainerState,
   focusHosts,
   focusLayoutInputs,
+  hasMultipleFocusHosts,
+  layoutAdmission,
   layoutAdmissions,
   strategyNamed,
 } from './strategy-visibility.js';
@@ -227,7 +229,7 @@ export function stackIncludes(view: StoreView, parent: Node, child: Node): boole
  * when admitted by a view drawing the same kind of arrangement. A preview
  * of another kind uses the current views' combined admission.
  */
-export function arrangementOf(
+function buildArrangement(
   view: StoreView,
   node: Node,
   ...configAndStrategy: [
@@ -307,9 +309,12 @@ export function arrangementOf(
   const items = (candidates: LayoutItem[]) =>
     filters.reduce((result, filter) => filter(result), candidates);
   const matchesKind = previewStrategy === undefined || arrangementKind(drawnStrategy) === arranges;
+  const oneView =
+    host !== undefined ||
+    (previewStrategy === undefined && hasMultipleFocusHosts(view.store, node.id));
   const admissions = () =>
-    host !== undefined
-      ? [(child: Node) => includeChild?.(child) !== false]
+    oneView
+      ? [layoutAdmission(view.store, includeChild)]
       : layoutAdmissions(
           view.store,
           node,
@@ -369,6 +374,7 @@ export function arrangementOf(
     tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0;
   return {
     arranges,
+    host: layout?.host,
     options,
     outer,
     items,
@@ -390,13 +396,10 @@ export function arrangementOf(
     pageStateFor(child: Node): unknown {
       if (!paged) return stored;
       let pageLayout = layout;
-      if (
-        flowed &&
-        host === undefined &&
-        (!layout?.viewport || layout.includeChild?.(child) === false)
-      ) {
+      // An unmeasured view has no pages of its own; read them from a measured one.
+      if (flowed && layout && !layout.viewport) {
         for (const candidate of focusHosts(view.store, node.id)) {
-          if (candidate === layout?.host || candidate.includeChild?.(child) === false) continue;
+          if (candidate === layout.host || candidate.includeChild?.(child) === false) continue;
           const inputs = focusLayoutInputs(view.store, node, undefined, candidate);
           if (inputs.viewport && inputs.strategy === outerStrategy) {
             pageLayout = inputs;
@@ -412,6 +415,7 @@ export function arrangementOf(
         state: unknown,
         candidates: LayoutItem[],
         viewport: Size | undefined,
+        pointer: { x: number; y: number } | undefined,
       ): unknown => {
         if (!strategy) return state;
         const layer = layerInside(strategy, options);
@@ -423,13 +427,18 @@ export function arrangementOf(
             state,
             layer.items?.(candidates, options) ?? candidates,
             viewport,
+            pointer,
           );
         const bag = isRecord(state) ? state : {};
         let page: number | undefined;
         let nextItems = layer.items?.(candidates, options) ?? candidates;
         let size = viewport;
         if (layer.kind === 'pager') {
-          if (size) size = areaOf(size, options).size;
+          if (size) {
+            const area = areaOf(size, options);
+            size = area.size;
+            if (pointer && area.dy) pointer = { x: pointer.x, y: pointer.y - area.dy };
+          }
           if (layer.assigned) {
             page = assignedPage(nodeToLayoutItem(child));
             nextItems = candidates.filter((item) => assignedPage(item) === page);
@@ -446,7 +455,7 @@ export function arrangementOf(
               },
               options,
               undefined,
-              pageLayout?.pointer,
+              pointer,
             );
             const index = pages.findIndex((items) => items.some((item) => item.id === child.id));
             if (index >= 0) {
@@ -455,7 +464,7 @@ export function arrangementOf(
             }
           }
         }
-        const inner = select(layer.strategy, layer.options, bag.inner, nextItems, size);
+        const inner = select(layer.strategy, layer.options, bag.inner, nextItems, size, pointer);
         const selectsPage = page !== undefined && page !== (bag.page ?? 0);
         if (!selectsPage && inner === bag.inner) return state;
         return {
@@ -470,6 +479,7 @@ export function arrangementOf(
         drawnState,
         items,
         pageLayout?.viewport ?? undefined,
+        pageLayout?.pointer,
       );
       if (next === drawnState) return stored;
       const initialize = (outerStrategy as Partial<LayoutStrategyHooks> | undefined)?.initialState;
@@ -486,6 +496,7 @@ export function arrangementOf(
         ),
         items,
         pageLayout?.viewport ?? undefined,
+        pageLayout?.pointer,
       );
     },
     writesActiveId(patch: unknown): boolean {
@@ -496,10 +507,10 @@ export function arrangementOf(
     /** Whether the wrapper filters admit the tab on arrival, regardless of host or page. */
     takesTab,
     filtersTabs: tabFilters.length > 0,
-    /** Whether the tab can be selected, on any page and in any view: every host of the
-     *  container shares the selection. */
+    /** Whether the tab can be selected here, on any page. `arrangementOf` widens this to
+     *  the other views, since they share the selection. */
     includesTab(child: Node): boolean {
-      return admits(child) && takesTab(child);
+      return takesTab(child) && admits(child);
     },
     patch(delta: Record<string, unknown>): Record<string, unknown> {
       return outerOptions.reduceRight(
@@ -516,6 +527,79 @@ export function arrangementOf(
     memberItems,
     includes(child: Node): boolean {
       return admits(child) && tiles(child);
+    },
+  };
+}
+
+/** Read each drawing view's admission and wrappers together. */
+export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
+  const [view, node, config, preview, host, trackSource] = args;
+  const base = buildArrangement(...args);
+  if (!base) return undefined;
+  const preferred = { host: host === null ? null : base.host, arrangement: base };
+  let views: (typeof preferred)[] | undefined;
+  const drawingViews = () => {
+    if (views) return views;
+    views = [preferred];
+    for (const candidate of focusHosts(view.store, node.id)) {
+      if (
+        candidate === base.host ||
+        !node.container ||
+        !candidate.registry.has(node.container.strategyId)
+      )
+        continue;
+      const arrangement = buildArrangement(
+        view,
+        node,
+        args.length >= 3 ? config : node.container.config,
+        undefined,
+        candidate,
+        trackSource,
+      );
+      if (arrangement?.arranges === base.arranges) views.push({ host: candidate, arrangement });
+    }
+    return views;
+  };
+  const selectTab = (child: Node) => {
+    for (const candidate of drawingViews()) {
+      if (candidate.arrangement.includesTab(child)) return candidate;
+    }
+    return undefined;
+  };
+  if (host) {
+    // One view was asked for, so its wrappers decide what is a tab. Which view's
+    // `includeChild` admits it does not matter: they share the selection.
+    const select = (child: Node) => (base.takesTab(child) ? selectTab(child) : undefined);
+    return {
+      ...base,
+      selectTab: select,
+      includesTab: (child: Node) => select(child) !== undefined,
+    };
+  }
+  if (host === null || preview || !hasMultipleFocusHosts(view.store, node.id)) {
+    return {
+      ...base,
+      selectTab: (child: Node) => (base.includesTab(child) ? preferred : undefined),
+    };
+  }
+  return {
+    ...base,
+    selectTab,
+    includesTab: (child: Node) => selectTab(child) !== undefined,
+    includes(child: Node) {
+      for (const { arrangement } of drawingViews()) if (arrangement.includes(child)) return true;
+      return false;
+    },
+    tiles(child: Node) {
+      for (const { arrangement } of drawingViews()) if (arrangement.tiles(child)) return true;
+      return false;
+    },
+    members(children: readonly Node[]) {
+      const members = new Set<string>();
+      for (const { arrangement } of drawingViews()) {
+        for (const id of arrangement.members(children)) members.add(id);
+      }
+      return members;
     },
   };
 }

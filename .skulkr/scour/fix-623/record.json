@@ -1,0 +1,459 @@
+{
+ "run": 623,
+ "areas": [
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9caf75ce548661dc49014283a27456d26b5d3285",
+     "defects": [
+      {
+       "id": "D205",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D210",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D207",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D208",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D213",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D204",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D209",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D211",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D206",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D202",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/paneGeometry.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D205",
+       "verdict": "fixed",
+       "line": "[D205] Spanning pane hides the adjacent grid gutter (scour) | fixed bc837cdf4 | Resource-cost: A gutter probe alongside a spanning pane adds a linear pass over its candidate boxes.",
+       "sha": "bc837cdf4"
+      },
+      {
+       "id": "D210",
+       "verdict": "fixed",
+       "line": "[D210] Zero-height row sends gutter drops to the start (scour) | fixed 1333eeac7",
+       "sha": "1333eeac7"
+      },
+      {
+       "id": "D207",
+       "verdict": "fixed",
+       "line": "[D207] Unwrapped flex seam scans quadratically (scour) | fixed 28f5c0932 | A throwaway check preserved the seam and reduced membership scans from 2,000 to zero.",
+       "sha": "28f5c0932"
+      },
+      {
+       "id": "D208",
+       "verdict": "fixed",
+       "line": "[D208] Single-track grid padding collapses seams to endpoints (scour) | fixed 99f7c94cc",
+       "sha": "99f7c94cc"
+      },
+      {
+       "id": "D213",
+       "verdict": "fixed",
+       "line": "[D213] Full-viewport closed shadow host blocks a valid drag (scour) | fixed 8c5c0bdfe | Resource-cost: Each pending press stores one baseline per enclosing root and compares corner hits until the press ends.",
+       "sha": "8c5c0bdfe"
+      },
+      {
+       "id": "D201",
+       "verdict": "fixed",
+       "line": "[D201] Clipped handle is mistaken for a modal-blocked handle (scour) | fixed 8c5c0bdfe | Resource-cost: Each pending press stores one baseline per enclosing root and compares corner hits until the press ends.",
+       "sha": "8c5c0bdfe"
+      },
+      {
+       "id": "D204",
+       "verdict": "fixed",
+       "line": "[D204] Handle slotted into a closed-shadow modal cannot drag (scour) | fixed 8c5c0bdfe | Resource-cost: Each pending press stores one baseline per enclosing root and compares corner hits until the press ends.",
+       "sha": "8c5c0bdfe"
+      },
+      {
+       "id": "D209",
+       "verdict": "fixed",
+       "line": "[D209] Pending press cancels another pointer’s native drag (scour) | fixed fd468999b",
+       "sha": "fd468999b"
+      },
+      {
+       "id": "D211",
+       "verdict": "fixed",
+       "line": "[D211] Absolute pane turns a vertical list’s seams horizontal (scour) | fixed 8b2ab1cd8 | Resource-cost: Classifying a display: contents pane now walks rendered descendants until it finds a block box or exhausts the subtree.",
+       "sha": "8b2ab1cd8"
+      },
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "[D200] Percentage gaps are read as pixels (scour) | fixed 8672b9408 | Resource-cost: Percentage gaps read the container content box during pointer hit-testing.",
+       "sha": "8672b9408"
+      },
+      {
+       "id": "D206",
+       "verdict": "fixed",
+       "line": "[D206] Fallback drag ghost drifts under CSS zoom (scour) | fixed b7b8e3c43",
+       "sha": "b7b8e3c43"
+      },
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "[D203] Popover ghost retains detached top-layer elements (scour) | fixed cefbdcad0 | A throwaway check reduced retained detached layers from 1,000 to zero.",
+       "sha": "cefbdcad0"
+      },
+      {
+       "id": "D202",
+       "verdict": "fixed",
+       "line": "[D202] Resizing a turned pane misprojects nested drop targets (scour) | fixed 7f780a251 | Resource-cost: Hit projection adds constant-time trigonometry during anisotropic resizing of an obliquely turned pane.",
+       "sha": "7f780a251"
+      }
+     ],
+     "commits": 32,
+     "branch": "scour623-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 272,
+       "total": 272
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.4085444533333336,
+     "minutes": 14.76769666666667
+    }
+   ]
+  },
+  {
+   "area": "react.dnd_2",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9caf75ce548661dc49014283a27456d26b5d3285",
+     "defects": [
+      {
+       "id": "D258",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D266",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D256",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D252",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D262",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D255",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D251",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D259",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D260",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D263",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      },
+      {
+       "id": "D257",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      },
+      {
+       "id": "D254",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D250",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropTarget.ts"
+       ]
+      },
+      {
+       "id": "D253",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D265",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css"
+       ]
+      },
+      {
+       "id": "D264",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D261",
+       "recurrent": false,
+       "files": [
+        "src/layout/page/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D258",
+       "verdict": "fixed",
+       "line": "[D258] Unpainted pane remains a stack or split target (scour) | fixed c17a4af24 | Resource-cost: Pane sampling now checks slots and closed details on its existing ancestor walk.",
+       "sha": "c17a4af24"
+      },
+      {
+       "id": "D266",
+       "verdict": "fixed",
+       "line": "[D266] Paged strip hit-tests published boxes with an unpublished axis (scour) | fixed d33ada48c",
+       "sha": "d33ada48c"
+      },
+      {
+       "id": "D256",
+       "verdict": "fixed",
+       "line": "[D256] Preview stickiness leaks into resting hit geometry (scour) | fixed d33ada48c",
+       "sha": "d33ada48c"
+      },
+      {
+       "id": "D252",
+       "verdict": "fixed",
+       "line": "[D252] Boxless wrapper hides its pane’s inline axis (scour) | fixed 8b2ab1cd8 | Resource-cost: Classifying a display: contents pane now walks rendered descendants until it finds a block box or exhausts the subtree.",
+       "sha": "8b2ab1cd8"
+      },
+      {
+       "id": "D262",
+       "verdict": "fixed",
+       "line": "[D262] Absolute pane flips the axis of a block-flow drop (scour) | fixed 8b2ab1cd8 | Resource-cost: Classifying a display: contents pane now walks rendered descendants until it finds a block box or exhausts the subtree.",
+       "sha": "8b2ab1cd8"
+      },
+      {
+       "id": "D255",
+       "verdict": "fixed",
+       "line": "[D255] Obliquely turned strip offers the wrong end seam (scour) | fixed ed04695bf",
+       "sha": "ed04695bf"
+      },
+      {
+       "id": "D251",
+       "verdict": "fixed",
+       "line": "[D251] Frozen source slot exposes the scrolling track beneath it (scour) | fixed ebecbf5e9",
+       "sha": "ebecbf5e9"
+      },
+      {
+       "id": "D259",
+       "verdict": "fixed",
+       "line": "[D259] Late shadow-root handle misses its first touch policy (scour) | fixed df3a67ca7 | Resource-cost: Sources with a possible late shadow host retain a shared non-passive touchmove guard until that host is known or the source unmounts.",
+       "sha": "df3a67ca7"
+      },
+      {
+       "id": "D260",
+       "verdict": "fixed",
+       "line": "[D260] Stale wrapper starts dragging a replacement registration (scour) | fixed 2ba906f27",
+       "sha": "2ba906f27"
+      },
+      {
+       "id": "D263",
+       "verdict": "fixed",
+       "line": "[D263] External tabs miss a headless layout redraw (scour) | fixed 1f0ad5245 | Resource-cost: Headless draws compare snapshot inputs, including natural sizes, to avoid rerendering tabs on equal redraws.",
+       "sha": "1f0ad5245"
+      },
+      {
+       "id": "D257",
+       "verdict": "fixed",
+       "line": "[D257] Scoped stack cannot select a tab admitted by another view (scour) | fixed 649860d12",
+       "sha": "649860d12"
+      },
+      {
+       "id": "D254",
+       "verdict": "fixed",
+       "line": "[D254] Unsupported cell probes report failed drops (scour) | fixed 95b65dc13",
+       "sha": "95b65dc13"
+      },
+      {
+       "id": "D250",
+       "verdict": "fixed",
+       "line": "[D250] Hidden target policy overrides an available keyboard destination (scour) | fixed dab9ec117",
+       "sha": "dab9ec117"
+      },
+      {
+       "id": "D253",
+       "verdict": "fixed",
+       "line": "[D253] Reorder grip retains its pressed display after release (scour) | fixed af9de4f09 | Resource-cost: Press and release schedule one coalesced frame that refreshes the document’s bound grips.",
+       "sha": "af9de4f09"
+      },
+      {
+       "id": "D265",
+       "verdict": "fixed",
+       "line": "[D265] Authored important display defeats the grip’s touch box (scour) | fixed 31fef4101",
+       "sha": "31fef4101"
+      },
+      {
+       "id": "D264",
+       "verdict": "fixed",
+       "line": "[D264] Reorder grip inside a native modal cannot drag (scour) | fixed 97ac3b680",
+       "sha": "97ac3b680"
+      },
+      {
+       "id": "D261",
+       "verdict": "fixed",
+       "line": "[D261] Outer pager exposes tabs from other inner pages (scour) | fixed 34075c170 | Resource-cost: A pager result retains a set proportional to the children on its shown page, remapped in host previews.",
+       "sha": "34075c170"
+      }
+     ],
+     "commits": 32,
+     "branch": "scour623-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 272,
+       "total": 272
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.841942746666667,
+     "minutes": 19.311603333333338
+    }
+   ]
+  }
+ ],
+ "commit": "9caf75ce548661dc49014283a27456d26b5d3285",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T19:32:49.649Z"
+}

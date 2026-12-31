@@ -94,6 +94,65 @@ afterEach(() => {
 });
 
 describe('keyboard reveal focus handoff', () => {
+  it('returns the borrowed tabindex when a provisional root loses focus', () => {
+    const { root } = revealRoot();
+    expect(root.tabIndex).toBe(-1);
+    expect(root.hasAttribute('tabindex')).toBe(true);
+    root.blur();
+    expect(root.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('waits for an unbound pane with a zero-sized box to open', async () => {
+    const { store, scope } = mount();
+    const pane = mountPane(scope);
+    let width = 0;
+    vi.spyOn(pane, 'getClientRects').mockImplementation(
+      () => [new DOMRect(0, 0, width, 100)] as unknown as DOMRectList,
+    );
+    await act(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(store.truth.focusedId).toBeNull();
+    width = 100;
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+  });
+
+  it('releases the handoff when its transaction rolls back', () => {
+    const { store, handle } = mount();
+    store.hideNode(PANE);
+    const release = vi.fn();
+    expect(() =>
+      store.transact(() => {
+        revealAndFocus(
+          store,
+          PANE,
+          handle as HTMLButtonElement,
+          () => store.showNode(PANE),
+          () => release,
+        );
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('ends when show briefly gives the caret to the host', async () => {
+    const { store, handle, scope, outside } = mount();
+    store.hideNode(PANE);
+    const toolbar = outside.appendChild(document.createElement('button'));
+    handle.focus();
+    revealAndFocus(store, PANE, handle as HTMLButtonElement, () => {
+      store.showNode(PANE);
+      toolbar.focus();
+      toolbar.blur();
+    });
+    mountPane(scope);
+    await act(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(store.truth.focusedId).toBeNull();
+  });
+
   it('moves the DOM caret to the pane when no focus binding does', async () => {
     const { store, scope } = mount();
     const pane = mountPane(scope);

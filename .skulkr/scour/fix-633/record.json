@@ -1,0 +1,511 @@
+{
+ "run": 633,
+ "areas": [
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+     "defects": [
+      {
+       "id": "D215",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts",
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D206",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D205",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D210",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D214",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D217",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D204",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D208",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D213",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D207",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts",
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D212",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D216",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D211",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts",
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D209",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D215",
+       "verdict": "fixed",
+       "line": "[D215] Sibling margins leave a stale zoom footprint | scour | fixed 0257fc60, 16b0459b. Resource cost: one computed-style read per observed sibling style mutation and one snapshot per sibling when the footprint settles.",
+       "sha": "0257fc60"
+      },
+      {
+       "id": "D206",
+       "verdict": "fixed",
+       "line": "[D206] Descendant classes leave writing axes stale | scour | fixed cfd9f6df",
+       "sha": "cfd9f6df"
+      },
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "[D203] Keyboard form changes leave CSS direction stale | scour | fixed cfd9f6df",
+       "sha": "cfd9f6df"
+      },
+      {
+       "id": "D205",
+       "verdict": "fixed",
+       "line": "[D205] Zoom overlays reorder authored margins | scour | fixed d541f447",
+       "sha": "d541f447"
+      },
+      {
+       "id": "D210",
+       "verdict": "fixed",
+       "line": "[D210] Zoom shortens sticky travel | scour | fixed a83ebeb2",
+       "sha": "a83ebeb2"
+      },
+      {
+       "id": "D214",
+       "verdict": "fixed",
+       "line": "[D214] Zoom breaks text wrapping around floats | scour | fixed a83ebeb2, 4584b686",
+       "sha": "a83ebeb2"
+      },
+      {
+       "id": "D217",
+       "verdict": "fixed",
+       "line": "[D217] Zoom moves centered flex and grid items | scour | fixed c13b403d. Resource cost: extra layout reads when settling a self-aligned zoomed item, with cost depending on its parent layout.",
+       "sha": "c13b403d"
+      },
+      {
+       "id": "D204",
+       "verdict": "fixed",
+       "line": "[D204] Delayed transitions mask measured styles | scour | fixed d9a12992",
+       "sha": "d9a12992"
+      },
+      {
+       "id": "D208",
+       "verdict": "fixed",
+       "line": "[D208] Reveal misses a caret move during show | scour | fixed 5c2837d7",
+       "sha": "5c2837d7"
+      },
+      {
+       "id": "D213",
+       "verdict": "fixed",
+       "line": "[D213] Reveal rollback leaves the handoff subscribed | scour | fixed 89326697",
+       "sha": "89326697"
+      },
+      {
+       "id": "D207",
+       "verdict": "fixed",
+       "line": "[D207] Reveal focuses a zero-sized pane | scour | fixed de89be11",
+       "sha": "de89be11"
+      },
+      {
+       "id": "D212",
+       "verdict": "fixed",
+       "line": "[D212] Provisional reveal focus leaves a tabindex behind | scour | fixed 5e98c289",
+       "sha": "5e98c289"
+      },
+      {
+       "id": "D216",
+       "verdict": "fixed",
+       "line": "[D216] CSS-hidden roots leave workspace seams visible | scour | fixed e80810ca",
+       "sha": "e80810ca"
+      },
+      {
+       "id": "D211",
+       "verdict": "fixed",
+       "line": "[D211] Workspace seams ignore SVG clipping | scour | fixed ff2c2a82",
+       "sha": "ff2c2a82"
+      },
+      {
+       "id": "D209",
+       "verdict": "fixed",
+       "line": "[D209] New panes miss a departing empty Zone’s rehome | scour | fixed d31ea090, 4172c9ff",
+       "sha": "d31ea090"
+      }
+     ],
+     "commits": 40,
+     "branch": "scour633-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 49,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1537893064516132,
+     "minutes": 9.486500000000001
+    }
+   ]
+  },
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+     "defects": [
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D190",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts",
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D191",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D192",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Keyup drops a pending controlled move announcement | scour | fixed d97f5ded",
+       "sha": "d97f5ded"
+      },
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] Removing overshoot leaves a held seam armed | scour | fixed 9fa18f42",
+       "sha": "9fa18f42"
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] Keyboard moves and resizes skip desktop raising | scour | fixed d5c815e3",
+       "sha": "d5c815e3"
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] Affordance keys ignore host cancellation | scour | fixed ea3b5908",
+       "sha": "ea3b5908"
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] Held keys suppress a released key’s resize report | scour | fixed ad0521cc",
+       "sha": "ad0521cc"
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] Unbounded separators expose an invalid ARIA range | scour | fixed cb3d05d4",
+       "sha": "cb3d05d4"
+      },
+      {
+       "id": "D190",
+       "verdict": "fixed",
+       "line": "[D190] Resize reports include unconfirmed proposals | scour | fixed 4b990b6e, 047d3672, 1d43e5c4. Resource cost: snapshots scale with pane count at report boundaries and are retained until the owners settle, a new gesture starts, or the handle unmounts.",
+       "sha": "4b990b6e"
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] Keyboard hide reports panes it did not restore | scour | fixed 4b990b6e",
+       "sha": "4b990b6e"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] Live commit refuses permitted fixed-extent hides | scour | fixed e1a4bfb4, 4cb8245f",
+       "sha": "e1a4bfb4"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] Throttled keyboard resize loses overshoot | scour | fixed 45996ba7",
+       "sha": "45996ba7"
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] Workspace concealment suppresses visible portal geometry | scour | fixed c0395953",
+       "sha": "c0395953"
+      },
+      {
+       "id": "D191",
+       "verdict": "fixed",
+       "line": "[D191] Workspace roots can register with the wrong store | scour | fixed 4411f213",
+       "sha": "4411f213"
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] Portal moves into open shadow roots go unnoticed | scour | fixed 624a08ed",
+       "sha": "624a08ed"
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] Late custom-element upgrades leave pane order stale | scour | fixed b5364eab",
+       "sha": "b5364eab"
+      },
+      {
+       "id": "D192",
+       "verdict": "fixed",
+       "line": "[D192] Escape cancels a drag and dismisses its dialog | scour | fixed bb5d8e4f",
+       "sha": "bb5d8e4f"
+      }
+     ],
+     "commits": 40,
+     "branch": "scour633-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 49,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1537893064516132,
+     "minutes": 9.486500000000001
+    }
+   ]
+  },
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+     "defects": [
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/react/press-binding.ts",
+        "src/layout/warp/compose.ts",
+        "src/layout/warp/tilt.ts",
+        "src/react/AffordanceHandle.tsx",
+        "src/react/affordances.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "[D161] Held presses survive changed strategy options | scour | fixed ee807190, 0975d2ed, 821c46a8",
+       "sha": "ee807190"
+      }
+     ],
+     "commits": 40,
+     "branch": "scour633-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 49,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.0769192870967742,
+     "minutes": 0.6324333333333333
+    }
+   ]
+  }
+ ],
+ "commit": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-30T20:10:03.249Z"
+}

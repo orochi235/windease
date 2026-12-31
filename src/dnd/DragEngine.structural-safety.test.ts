@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { floatingStrategy } from '../layout/floating.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
@@ -8,9 +9,11 @@ import { asNodeId, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { checkReparentPolicy } from './DragEngine/accept/check.js';
+import { DropTrials } from './DragEngine/accept/outcomes.js';
+import { checkAccept } from './DragEngine/accept/trial.js';
 import { commitDrop } from './DragEngine/commit/drop.js';
 import { DragEngine } from './DragEngine/index.js';
-import { createDropWorld } from './hand-preview.js';
+import { createDropWorld, tryHandPreview } from './hand-preview.js';
 
 const outer = asNodeId('outer');
 const target = asNodeId('target');
@@ -716,4 +719,130 @@ describe('a landing that sends the pane to another container', () => {
     engine.cancel();
     for (const host of hosts) host.destroy();
   });
+});
+
+it.each(['stack', 'split'] as const)('discards a %s planned for a replaced incumbent', (kind) => {
+  const store = fixture();
+  const original = store.truth.getNode(onto)?.lifecycle;
+  const replace = () => {
+    store.unregisterNode(onto);
+    add(store, { id: onto, parentId: target });
+    return asNodeId('named');
+  };
+  const world = createDropWorld(store);
+  const offer = () => ({
+    targetId: target,
+    intent:
+      kind === 'split'
+        ? ({ kind, ontoId: onto, axis: 'x', edge: 'end' } as const)
+        : { kind, ontoId: onto },
+  });
+  expect(
+    commitDrop(
+      world,
+      { makeStackId: replace, makeSplitId: replace, splitConfig: undefined },
+      source,
+      offer,
+      () => true,
+      () => true,
+    ),
+  ).toBe(false);
+  expect(store.truth.getNode(onto)?.lifecycle).toBe(original);
+  expect(checkAccept({ ...world, readWrapperId: replace }, source, offer())).toBe(false);
+  expect(store.truth.getNode(onto)?.lifecycle).not.toBe(original);
+});
+
+it.each(['stack', 'split'] as const)('filters a new %s by the slot it takes', (kind) => {
+  const store = fixture();
+  const host = new ContainerHost(store, target, new Map([['strip', stripStrategy as never]]), {
+    includeChild: ({ id }) => id === onto,
+  });
+  const engine = new DragEngine(store);
+  engine.addDropTarget(target, {
+    bounds,
+    getDropIntent: () =>
+      kind === 'split' ? { kind, ontoId: onto, axis: 'x', edge: 'end' } : { kind, ontoId: onto },
+    acceptPolicy: ({ items }) => items.length === 1,
+  });
+  try {
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.truth.getParent(source)?.id).toBe(store.truth.getParent(onto)?.id);
+  } finally {
+    engine.cancel();
+    host.destroy();
+  }
+});
+
+it.each([
+  { root: false, replace: false },
+  { root: false, replace: true },
+  { root: true, replace: false },
+  { root: true, replace: true },
+])('refuses a hand preview that loses the source (%o)', ({ root, replace }) => {
+  const store = fixture();
+  const sourceLifecycle = store.truth.getNode(source)?.lifecycle;
+  const land = vi.fn(() => {
+    store.unregisterNode(source);
+    if (replace) add(store, { id: source, parentId: target });
+  });
+  const strategy = { ...stripStrategy, land } as LayoutStrategy<unknown, string, unknown>;
+  const registry = new Map([['strip', strategy]]);
+  const viewport = { w: 200, h: 200 };
+  const host = new ContainerHost(store, target, registry);
+  host.setViewport(viewport);
+  try {
+    const preview = tryHandPreview(
+      store,
+      target,
+      { insertId: source, insertIndex: 0, cursor: { x: 100, y: 100 } },
+      registry,
+      new DropTrials(store),
+      undefined,
+      undefined,
+      root
+        ? {
+            id: target,
+            strategyId: 'strip',
+            strategy,
+            inputs: {
+              viewport,
+              state: undefined,
+              storedState: undefined,
+              natural: undefined,
+              includeChild: undefined,
+              pointer: undefined,
+              drag: undefined,
+            },
+          }
+        : undefined,
+    );
+    expect(land).toHaveBeenCalled();
+    expect(preview).toBeUndefined();
+    expect(store.truth.getNode(source)?.lifecycle).toBe(sourceLifecycle);
+  } finally {
+    host.destroy();
+  }
+});
+
+it.each(['stack', 'split'] as const)('docks a custom headless float during a %s', (kind) => {
+  const store = fixture();
+  const strategy = floatingStrategy(stripStrategy) as LayoutStrategy<unknown, string, unknown>;
+  store.setStrategy(away, 'custom-floats');
+  store.setPlacement(source, 'floating', true);
+  store.setPlacement(source, 'y', 60);
+  const engine = new DragEngine(store, {
+    getStrategy: (id) => (id === 'custom-floats' ? strategy : undefined),
+  });
+  engine.addDropTarget(target, {
+    bounds,
+    getDropIntent: () =>
+      kind === 'split' ? { kind, ontoId: onto, axis: 'x', edge: 'end' } : { kind, ontoId: onto },
+  });
+  aim(engine);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  engine.drop();
+  expect(store.truth.getParent(source)?.id).toBe(store.truth.getParent(onto)?.id);
+  expect(store.truth.getPlacement(source).floating).toBeUndefined();
 });

@@ -1,5 +1,4 @@
-import type { KeyboardEvent } from 'react';
-import { asNodeId, desktopStrategy, type Rect, type Store } from '../../index.js';
+import { desktopStrategy, type Rect } from '../../index.js';
 
 export type Box = Pick<Rect, 'x' | 'y' | 'w' | 'h'>;
 
@@ -59,18 +58,5 @@ export function uncoveredDesktopStrategy(
         }),
       };
     },
-  };
-}
-
-/**
- * Raises a window as an arrow key moves or resizes it, as pressing its handle does. Without it the
- * keys can push a focused handle under another window, where it is dropped and focus with it.
- */
-export function raiseOnMoveKey(store: Store) {
-  return ({ key, target }: KeyboardEvent) => {
-    if (!key.startsWith('Arrow') || !(target instanceof Element)) return;
-    const handle = target.getAttribute('data-affordance-hit');
-    const id = handle?.match(/^desktop:(?:drag|resize:[^:]+):(.+)$/)?.[1];
-    if (id !== undefined) store.raise(asNodeId(id));
   };
 }

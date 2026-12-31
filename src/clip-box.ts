@@ -135,34 +135,50 @@ function clipsByShape(point: ScreenPoint, parent: Element, style: CSSStyleDeclar
   return false;
 }
 
+/** Border dimensions at the scale of the viewport itself, before its viewBox. */
+export function clippingBorderSize(parent: Element): { w: number; h: number } {
+  return parent.namespaceURI === SVG_NS && parent.localName === 'svg'
+    ? elementBorder(parent).size()
+    : borderBoxSize(parent);
+}
+
+export function clippingBoxes(
+  parent: Element,
+  style: CSSStyleDeclaration | undefined,
+  { w, h }: { w: number; h: number },
+): { content: Box; edge: Box } {
+  const nested =
+    parent.namespaceURI === SVG_NS &&
+    parent.localName === 'svg' &&
+    parent.parentElement?.namespaceURI === SVG_NS &&
+    parent.parentElement.localName !== 'foreignObject';
+  const padding = nested ? { x: 0, y: 0, w, h } : paddingClipBox(parent, style, w, h);
+  const left = px(style?.paddingLeft);
+  const top = px(style?.paddingTop);
+  const content = {
+    x: padding.x + left,
+    y: padding.y + top,
+    w: Math.max(0, padding.w - left - px(style?.paddingRight)),
+    h: Math.max(0, padding.h - top - px(style?.paddingBottom)),
+  };
+  return {
+    content,
+    edge: clipEdge(style, {
+      'border-box': { x: 0, y: 0, w, h },
+      'padding-box': padding,
+      'content-box': content,
+    }),
+  };
+}
+
 /** Whether `parent` cuts off what it holds at the point. */
 function clipsAway(point: ScreenPoint, parent: Element, style: CSSStyleDeclaration): boolean {
   const paint = containsPaint(style);
   const clipX = paint || overflowOf(style, 'x') !== 'visible';
   const clipY = paint || overflowOf(style, 'y') !== 'visible';
   if (!clipX && !clipY) return false;
-  const svgViewport = parent.namespaceURI === SVG_NS && parent.localName === 'svg';
-  // The viewport itself is sized in its parent's units. Its viewBox scales only its contents.
-  const { w, h } = svgViewport ? elementBorder(parent).size() : borderBoxSize(parent);
-  const frame = elementFrame(parent);
-  const nested =
-    svgViewport &&
-    parent.parentElement?.namespaceURI === SVG_NS &&
-    parent.parentElement.localName !== 'foreignObject';
-  const padding = nested ? { x: 0, y: 0, w, h } : paddingClipBox(parent, style, w, h);
-  const left = px(style.paddingLeft);
-  const top = px(style.paddingTop);
-  const edge = clipEdge(style, {
-    'border-box': { x: 0, y: 0, w, h },
-    'padding-box': padding,
-    'content-box': {
-      x: padding.x + left,
-      y: padding.y + top,
-      w: Math.max(0, padding.w - left - px(style.paddingRight)),
-      h: Math.max(0, padding.h - top - px(style.paddingBottom)),
-    },
-  });
-  return outside(frame.within(point), edge, clipX, clipY);
+  const { edge } = clippingBoxes(parent, style, clippingBorderSize(parent));
+  return outside(elementFrame(parent).within(point), edge, clipX, clipY);
 }
 
 /** A screen hit within the part of `el`'s border box its ancestors leave visible. What is drawn

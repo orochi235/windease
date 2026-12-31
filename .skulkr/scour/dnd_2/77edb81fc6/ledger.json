@@ -931,6 +931,66 @@
    "at": "2026-12-29T23:33:16.861Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 82,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/82-codex.md",
+   "costUsd": 0.6749335000000001,
+   "minutes": 3.4049666666666667,
+   "at": "2026-12-30T17:14:59.887Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 83,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/83-codex.md",
+   "costUsd": 0.7010186,
+   "minutes": 3.5516666666666663,
+   "at": "2026-12-30T17:18:38.440Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 84,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/84-codex.md",
+   "costUsd": 0.9353218999999999,
+   "minutes": 4.729333333333333,
+   "at": "2026-12-30T17:23:30.380Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 85,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/85-codex.md",
+   "costUsd": 0.9656823999999999,
+   "minutes": 4.525216666666666,
+   "at": "2026-12-30T17:28:04.350Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 86,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/86-codex.md",
+   "costUsd": 0.724545,
+   "minutes": 3.9886333333333335,
+   "at": "2026-12-30T17:32:10.007Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -5879,12 +5939,14 @@
    "firstOccasion": 77,
    "sightings": [
     77,
-    79
+    79,
+    83
    ],
    "sources": {
     "codex": [
      77,
-     79
+     79,
+     83
     ]
    }
   },
@@ -5998,6 +6060,232 @@
     "codex": [
      80,
      81
+    ]
+   }
+  },
+  {
+   "id": "D207",
+   "claim": "An unavailable target layer still gets asked to test its geometry",
+   "where": "src/dnd/DragEngine/targets.ts:24 (mergedTarget)",
+   "severity": "medium",
+   "scenario": "A headless host registers bounds and a fast containment check for its main view, then registers a second view for the same ID whose present() is false while unmounted. The second view's mayContain reads geometry from its mounted surface. A pointer outside the main view calls the unmounted view's mayContain and can throw, even though its present() already excluded it from the effective registration. The fast check should consult the available view's geometry.",
+   "size": "function",
+   "cause": "the broad-phase predicate closes over all layers",
+   "confidence": "sure",
+   "firstOccasion": 82,
+   "sightings": [
+    82
+   ],
+   "sources": {
+    "codex": [
+     82
+    ]
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "A hand-set preview can show a drop that destroys the source",
+   "where": "src/dnd/hand-preview.ts:137 (tryHandPreview)",
+   "severity": "medium",
+   "scenario": "A destination strategy's land hook unregisters the arriving pane, such as a drop into a container that consumes its arrivals. The pointer drop rolls back because admitsOutcome checks that the original source still has membership and retains its lifecycle identity. The equivalent ContainerHost.setPreview trial sees no redirect and returns the tree with that pane removed. Skipping accept policies should still preserve the source identity check.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "hand preview omits the source settlement check",
+   "confidence": "sure",
+   "firstOccasion": 82,
+   "sightings": [
+    82
+   ],
+   "sources": {
+    "codex": [
+     82
+    ]
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "A dragged frozen corner can probe the neighboring grid cell",
+   "where": "src/dnd/paneLayer.ts:40 (paneLayerAt)",
+   "severity": "medium",
+   "scenario": "In a grid with 100px tracks and a 10px gap, put the sticky top-row cell in column 2 before the doubly sticky corner in childOrder. Scroll 80px horizontally and drag the corner. At content x=130 the corner is in front, but the fallback scans the frozen row in child order and returns the column-2 cell, which also covers x=130. cellProbePoint leaves x=130 and probes column 2. Reading the corner's own slot would undo its 80px sticky shift and probe column 1.",
+   "size": "function",
+   "cause": "the sticky-source fallback loses the selected pane",
+   "confidence": "sure",
+   "firstOccasion": 82,
+   "sightings": [
+    82,
+    83
+   ],
+   "sources": {
+    "codex": [
+     82,
+     83
+    ]
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "Auto-scroll uses the logical slot for an independently positioned target",
+   "where": "src/dnd/DragEngine/targets.ts:239 (scrollPoint)",
+   "severity": "medium",
+   "scenario": "A headless host registers a portal target with geometryCarrier returning null and a scroller on that same fixed box, using the default scroll owner. Its logical parent projects the target's pane 80px down during preview. Hit-testing uses the fixed portal, but auto-scroll adds the logical 80px displacement. A pointer in the middle of a 200px portal scroller can start scrolling it at the bottom edge. Both checks should use the fixed box.",
+   "size": "function",
+   "cause": "default scroller uses the logical point instead of the target point",
+   "confidence": "sure",
+   "firstOccasion": 83,
+   "sightings": [
+    83,
+    84,
+    85,
+    86
+   ],
+   "sources": {
+    "codex": [
+     83,
+     84,
+     85,
+     86
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/engine.ts",
+    "src/dnd/DragController.ts"
+   ]
+  },
+  {
+   "id": "D211",
+   "claim": "Overlapping inline panes are treated as a vertical list",
+   "where": "src/dnd/insertionIndex.ts:116 (axisFromRects)",
+   "severity": "medium",
+   "scenario": "A flow container has two 100px inline-block cards on one line, with a negative margin overlapping them by 20px. Their measured boxes start at x=0 and x=80 with the same y. The inline check rejects that pair because their horizontal extents overlap, then blockFlow returns y. The drop resolver reads vertical seams and cross-axis bands for a horizontal row. It should infer the row from the two measured boxes even when they overlap.",
+   "size": "function",
+   "cause": "detecting inline alignment requires disjoint boxes",
+   "confidence": "sure",
+   "firstOccasion": 83,
+   "sightings": [
+    83,
+    84,
+    85,
+    86
+   ],
+   "sources": {
+    "codex": [
+     83,
+     84,
+     85,
+     86
+    ]
+   },
+   "fix": [
+    "src/react/dnd/flowSeams.ts"
+   ]
+  },
+  {
+   "id": "D212",
+   "claim": "A displaced target inside a portal is clipped in its old coordinate space",
+   "where": "src/dnd/DragEngine/targets.ts:223 (displacedFrame)",
+   "severity": "medium",
+   "scenario": "A pane's container is drawn in a fixed portal while its logical parent is showing an insertion preview that shifts its children 100px. Inside the portal, a nested preview shifts a scrollable child 30px. The child's hit point follows the portal and gets only the 30px shift, but the clip attached to that child is tested via its logical ancestry and gets both shifts. A pointer inside the child's scroll viewport can miss the child. The clip should follow the rendered pane carrying its box.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "clip mapping discards the geometry carrier",
+   "confidence": "sure",
+   "firstOccasion": 84,
+   "sightings": [
+    84,
+    86
+   ],
+   "sources": {
+    "codex": [
+     84,
+     86
+    ]
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "A portal target can inherit child displacement from a different rendering",
+   "where": "src/dnd/DragEngine/targets.ts:107 (mergeAvailableLayers)",
+   "severity": "medium",
+   "scenario": "A mounted container supplies child-point mapping while its local insertion preview pushes a child down. A second registration for the same container supplies portal bounds but no child-point mapper. A nested target rendered in that portal follows the effective portal parent, but through() still applies the mapper from the earlier rendering. The nested target misses a pointer over its actual box or claims a point outside it. The child-point mapping needs to come from the view that draws those children.",
+   "size": "function",
+   "cause": "view-dependent child mapping survives a geometry-layer change",
+   "confidence": "sure",
+   "firstOccasion": 84,
+   "sightings": [
+    84,
+    85
+   ],
+   "sources": {
+    "codex": [
+     84,
+     85
+    ]
+   }
+  },
+  {
+   "id": "D214",
+   "claim": "A frozen grid gutter disappears at ordinary zoom levels",
+   "where": "src/dnd/paneLayer.ts:74 (stickyGutterAt)",
+   "severity": "low",
+   "scenario": "Two headings in a frozen row start at layout x=60 and x=170, are 100px wide and have a 10px gap. At 110% zoom, the screen projection gives the second heading start 187.00000000000003 and first heading end plus scaled gap 187. With the pointer in the middle of that gutter and no pane below it, the strict comparison rejects the frozen row and insertion follows the scrolling layer. The full gutter should still belong to the frozen row.",
+   "size": "line",
+   "cause": "exact comparison of separately projected screen edges",
+   "confidence": "sure",
+   "firstOccasion": 84,
+   "sightings": [
+    84
+   ],
+   "sources": {
+    "codex": [
+     84
+    ]
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "An exactly centered pointer scrolls a narrow viewport toward its leading edge",
+   "where": "src/dnd/edgeScroll.ts:44 (edgeScrollDelta)",
+   "severity": "low",
+   "scenario": "Hold the cursor at x=30 in a 60-pixel-wide horizontally scrolling viewport with the default 48-pixel margin. Both edges have distance 30, but the tie chooses the leading edge and returns -6 pixels per sample. A pointer equally close to both edges should have no directional travel.",
+   "size": "line",
+   "cause": "equal edge distances favor the leading edge",
+   "confidence": "sure",
+   "firstOccasion": 85,
+   "sightings": [
+    85
+   ],
+   "sources": {
+    "codex": [
+     85
+    ]
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "Structural drops can leave a headless float's old position attached to the pane",
+   "where": "src/dnd/DragEngine/tree.ts:68 (noteDropStrategy)",
+   "severity": "medium",
+   "scenario": "Supply floatingStrategy(stripStrategy) for a custom source container through DragEngine.getStrategy, and register an initially floating pane with placement.floating. Stack it onto a pane in an ordinary strip with the default stack config. The engine knows the source strategy, but the new-stack docking path only supplies it for tear-enabled stacks and only the destination gets a strategy note for the store's wrap operation. The store's normal wrap cleanup cannot resolve the custom source and leaves floating placement and any source float state behind.",
+   "fix": [
+    "src/dnd/DragEngine/commit/apply.ts",
+    "src/dnd/DragEngine/accept/intent.ts"
+   ],
+   "size": "function",
+   "cause": "structural wrap uses a narrower source strategy lookup than the drag",
+   "confidence": "sure",
+   "recurs": "D157",
+   "firstOccasion": 85,
+   "sightings": [
+    85
+   ],
+   "sources": {
+    "codex": [
+     85
     ]
    }
   }
@@ -6236,7 +6524,7 @@
    "changed": false
   }
  ],
- "reviewAt": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
+ "reviewAt": "56a27fdf509bfb50afaba07be5704e14b7d0838f",
  "fixMoves": [
   {
    "run": 39,
@@ -6377,6 +6665,13 @@
    "from": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
    "to": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
    "changed": true
+  },
+  {
+   "run": 605,
+   "after": 81,
+   "from": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
+   "to": "51cef94e3c6171cc10976c48f0df8b66fa1bc37a",
+   "changed": true
   }
  ],
  "drifts": [
@@ -6451,6 +6746,12 @@
    "after": 80,
    "from": "de423bcc4dbfa91b7a60076d6155ccf2e31dedec",
    "to": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
+   "kept": 1
+  },
+  {
+   "after": 81,
+   "from": "51cef94e3c6171cc10976c48f0df8b66fa1bc37a",
+   "to": "56a27fdf509bfb50afaba07be5704e14b7d0838f",
    "kept": 1
   }
  ]

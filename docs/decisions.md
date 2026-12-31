@@ -37,6 +37,15 @@ A decision here changes only by a new ruling; add its date.
   true provisionally, and `onEnd` fires once, after the outermost call settles, with `'commit'` if the
   change stands and `'cancel'` if it was rolled back. Refusing would lose a permitted drop.
 
+- **A flow pane is one box to a drop** (2026-12-30). A pane styled `display: contents` has the box around its
+  content, and an inline pane that wraps has the box around its lines, holes included. A `visibility: hidden` pane
+  takes no drop, even with a visible child. Seams come from those boxes, so blank space can go to another line's
+  panes than CSS would say. Following each fragment took hundreds of lines for layouts no app has asked for; a
+  scour defect about one is a dismissal. The browser's paint stack says which of several overlapping panes is on top.
+- **A split's wrapper is not held to a turned pane's cross extent** (2026-12-30). A turned pane stops at
+  its footprint, and the wrapper that replaces it carries only an aspect, so it grows with its slot. It
+  now holds several panes, and a cap would take a new hint (scour `core.part2_2` D259).
+
 ## Exotic presets
 
 - **The finish line** is that the schema expresses essentially every behavior the presets' products
@@ -85,6 +94,11 @@ For a one-axis overflow clip, a quarter turn swaps the clipped screen axis.
 An oblique band that is unbounded on both screen axes adds no rectangular clip.
 Rounded, concave, and slanted clips can leave excess seam outside the shape.
 Unresolved CSS clips, including `url()` references, are traced and skipped.
+
+### Accessibility range for unbounded separators
+
+An unbounded pixel separator exposes a finite ARIA maximum based on the strip reach probe.
+Its value text gives the current size in pixels, and End leaves the size in place.
 
 ### 2026-12-29 — Admission of mixed controlled drops
 

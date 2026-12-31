@@ -11,12 +11,13 @@ const pane = (page: Page, id: string) => page.locator(`[data-node="${id}"]`).fir
 test.beforeEach(async ({ page }) => {
   await openStory(page, 'policies--navigation--wrapping-at-the-ends');
   await pane(page, 'alpha').click();
-  // A control ahead of the layout, for Tab to leave from.
+  // A control just ahead of the layout, for Tab to leave from. It goes inside Ladle's scrolling
+  // `<main>`, which Firefox makes a tab stop of its own.
   await page.evaluate(() => {
     const before = document.createElement('input');
     before.type = 'checkbox';
     before.id = 'before';
-    document.body.prepend(before);
+    document.querySelector('.windease-focus-root')!.before(before);
   });
 });
 

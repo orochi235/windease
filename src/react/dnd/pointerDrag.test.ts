@@ -147,6 +147,27 @@ it('refuses native drags while a mouse holds a grip', () => {
   }
 });
 
+it('allows a native drag begun by another pointer while a pen holds a grip', () => {
+  const grip = document.body.appendChild(document.createElement('button'));
+  const image = document.body.appendChild(document.createElement('img'));
+  const pen = { ...start, pointerType: 'pen' };
+  const mouse = { ...start, pointerId: 2 };
+  const nativeDrag = () =>
+    image.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+  try {
+    trackPress(controller(), A, { ...pen, currentTarget: grip, target: grip }, 4);
+    expect(nativeDrag()).toBe(false);
+    fireEvent.pointerDown(image, mouse);
+    expect(nativeDrag()).toBe(true);
+    fireEvent.pointerCancel(image, mouse);
+    expect(nativeDrag()).toBe(false);
+  } finally {
+    fireEvent.pointerUp(window, pen);
+    grip.remove();
+    image.remove();
+  }
+});
+
 it.each(['span', 'input'])('handles pending selection on a shadow grip’s %s', (tag) => {
   const host = document.body.appendChild(document.createElement('div'));
   const grip = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
@@ -1029,6 +1050,49 @@ it('blocks a pending press when a closed host takes hits across the viewport', (
     host.remove();
   }
 });
+
+it.each(['clipped', 'off-center', 'slotted into a modal'])(
+  'keeps a press when its %s grip still receives hits',
+  (scenario) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    if (scenario !== 'clipped') {
+      const root = host.attachShadow({ mode: 'closed' });
+      root.innerHTML =
+        scenario === 'off-center' ? '<slot></slot>' : '<dialog open><slot></slot></dialog>';
+    }
+    const grip = host.appendChild(document.createElement('button'));
+    const pressed = grip.appendChild(document.createElement('span'));
+    const previous = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (x: number, y: number) => (x === 20 && y === 20 ? pressed : host),
+    });
+    vi.spyOn(grip, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 100, 100));
+    vi.spyOn(pressed, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 20, 10, 10));
+    try {
+      const drag = controller();
+      trackPress(
+        drag,
+        A,
+        {
+          ...start,
+          clientX: 20,
+          clientY: 20,
+          currentTarget: grip,
+          path: [pressed],
+        },
+        4,
+      );
+      move(1);
+      expect(drag.state()?.draggingId).toBe(A);
+      drag.cancel();
+    } finally {
+      if (previous) Object.defineProperty(document, 'elementFromPoint', previous);
+      else Reflect.deleteProperty(document, 'elementFromPoint');
+      host.remove();
+    }
+  },
+);
 
 it('drags within a closed root whose host takes viewport hits', () => {
   const host = document.body.appendChild(document.createElement('div'));

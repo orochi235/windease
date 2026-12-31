@@ -26,6 +26,8 @@ export interface LayoutInfo {
    *  "nobody placed me". */
   unplaced: ReadonlyArray<NodeId>;
   unplacedMeasureWidths?: ReadonlyMap<NodeId, number>;
+  /** @internal Children admitted to the innermost pager’s shown page. */
+  pageMembers?: ReadonlySet<NodeId>;
   /** Settle animation duration in ms — children should transition between
    *  placements over this duration. 0 = no transition. */
   settleMs: number;

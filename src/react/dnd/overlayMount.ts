@@ -53,8 +53,16 @@ function alignFallback(host: HTMLElement, view: Window): void {
   host.style.transform = '';
   host.style.width = '0';
   host.style.height = '0';
-  // The host is fixed, so the first ancestor that holds it is its containing block.
-  if (![...holdingAncestors(host)].some(({ holds }) => holds)) return;
+  // CSS zoom scales fixed descendants even when their containing block is the viewport.
+  let needsAlignment = false;
+  for (const { holds, style } of holdingAncestors(host)) {
+    const zoom = Number.parseFloat(style.zoom);
+    if (holds || (zoom > 0 && zoom !== (style.zoom.endsWith('%') ? 100 : 1))) {
+      needsAlignment = true;
+      break;
+    }
+  }
+  if (!needsAlignment) return;
   host.style.width = `${view.innerWidth}px`;
   host.style.height = `${view.innerHeight}px`;
   host.style.transformOrigin = '0 0';
@@ -158,6 +166,18 @@ export function useOverlayMount(
     let lastY: number | undefined;
     let front: Element | undefined;
     let currentFullscreen: Element | null = null;
+    const pruneObserved = (fullscreen: Element | null) => {
+      for (let i = observed.length - 1; i >= 0; i--) {
+        const element = observed[i];
+        if (
+          element &&
+          (element.ownerDocument !== target ||
+            !element.isConnected ||
+            (element !== fullscreen && !isTopLayer(element)))
+        )
+          observed.splice(i, 1);
+      }
+    };
     const resolveMount = (joined?: 'start' | ShadowRoot, frameOnly = false) => {
       let frameHit: Element | undefined;
       if (
@@ -193,16 +213,7 @@ export function useOverlayMount(
         (joined === 'start' || fullscreens.some((outer) => composedContains(outer, fullscreen)))
       )
         fullscreens.push(fullscreen);
-      for (let i = observed.length - 1; i >= 0; i--) {
-        const element = observed[i];
-        if (
-          element &&
-          (element.ownerDocument !== target ||
-            !element.isConnected ||
-            (element !== fullscreen && !isTopLayer(element)))
-        )
-          observed.splice(i, 1);
-      }
+      pruneObserved(fullscreen);
       uncertainOrder ||= joined !== undefined && joined !== 'start';
       const hit =
         frameHit ?? (uncertainOrder || !observed.length ? layerAtCursor(fullscreen) : undefined);
@@ -274,6 +285,7 @@ export function useOverlayMount(
         resolveMount(joined);
         return;
       }
+      pruneObserved(fullscreens.at(-1) ?? null);
       const detached = !host.isConnected || host.ownerDocument !== target;
       if (detached) target.body?.append(host);
       if (opened || detached) raise();

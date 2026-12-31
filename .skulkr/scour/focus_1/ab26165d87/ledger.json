@@ -251,6 +251,66 @@
    "at": "2026-12-30T04:52:23.472Z",
    "matcher": "claude-opus-5-6",
    "findings": 1
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5877159000000001,
+   "minutes": 2.8995333333333333,
+   "at": "2026-12-30T16:56:21.747Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.6437621,
+   "minutes": 3.48035,
+   "at": "2026-12-30T16:59:52.400Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.7132622,
+   "minutes": 3.90395,
+   "at": "2026-12-30T17:03:52.999Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.6618116,
+   "minutes": 3.555083333333333,
+   "at": "2026-12-30T17:07:32.664Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.6446481000000001,
+   "minutes": 3.55585,
+   "at": "2026-12-30T17:11:10.927Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -4874,6 +4934,305 @@
      18
     ]
    }
+  },
+  {
+   "id": "D197",
+   "claim": "A hide undone within a committed transaction is still spoken as a departure",
+   "where": "src/focus/announcer.ts:189 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "With Editor focused, a host runs hideNode(Editor), showNode(Editor), and focusNode(Editor) in a single transact while reconciling its layout. Editor remains visible and focused at commit, but the queued focus.successor still makes the adapter say “Editor hidden.” The intermediate departure should be silent when the committed transaction restores the same pane and focus.",
+   "fix": [
+    "src/store/events.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "departure narration checks final focus only for the empty-state suffix",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "A focused move outside the host focus scope is announced anyway",
+   "where": "src/focus/announcer.ts:224 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "A host with two visible zones limits focus to its active zone through GeometrySource.isInFocusScope. Move the focused Editor from that zone into the other visible zone while leaving model focus on Editor. The scope check drops Editor from the position count, but the adapter still announces “Editor moved to Other Zone” from outside the host's focus scope. The announcement should respect the same scope that excludes the pane from focus navigation.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "line",
+   "cause": "move narration checks geometric visibility but omits focus scope",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "Selecting a flowed tab can turn to the wrong page under a top bar",
+   "where": "src/focus/arrangement.ts:438 (arrangementOf.pageStateFor)",
+   "severity": "medium",
+   "scenario": "Put a stack-based strategy inside a flowed pager with a 32px top bar. The inner strategy uses its layout pointer to reserve room for a drawer near the top of the body, so fewer tabs fit on each page when the pointer is in that band. With the pointer at y=40 in the host, the real pager paginates with body-local y=8, while setActiveChild paginates with y=40. Selecting an off-page tab can set a page index that leaves the newly active tab invisible.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "page selection shrinks the viewport without translating the pointer",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D200",
+   "claim": "One stale pane can reorder unrelated roots in the focus cycle",
+   "where": "src/focus/resolve.ts:143 (cycleOrder)",
+   "severity": "medium",
+   "scenario": "Register a bottom zone before a top zone and draw a focusable pane in each. With current geometry, cycleNext from null selects the top pane. Reorder a pane in the bottom zone and resolve again before its measurement updates. One false isCurrent switches the whole tree to a traversal rooted in registration order, so the bottom pane wins even though the roots have not moved. The projection should preserve the spatial order where there is still enough current geometry to establish it.",
+   "fix": [
+    "src/focus/resolve.ts",
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "a per-pane currency failure switches the entire ring to tree traversal",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23,
+    25
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "Navigation can supply a strategy with resize locks from another drawing",
+   "where": "src/focus/resolve.ts:209 (builtinResolve)",
+   "severity": "low",
+   "scenario": "Mount two hosts for one parent with separate registries. The source host draws a horizontal strip and its navigate hook checks whether a neighbouring group can be resized before transferring focus. That group contains a resize-locked pane in a nested horizontal strip. The default host draws the same parent as a grid. The resolver calls the source strip's hook, but its layoutRow call omits the resolved strategy, so row construction takes the default grid's rules and omits the inherited resize lock. The hook should see the same lock as the source strip's layout.",
+   "fix": [
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "the navigation row drops the resolved host strategy and state context",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "The default wrapper can reject a tab that another mounted view draws",
+   "where": "src/focus/arrangement.ts:500 (arrangementOf.includesTab)",
+   "severity": "medium",
+   "scenario": "Mount two hosts for one parent and register the same strategy ID as stackStrategy in one and floatingStrategy(stackStrategy) in the default view. A pane with placement.floating set is a regular tab in the first host and a floater in the default host. Calling store.setActiveChild for that pane considers admission from both hosts, but applies the default floating filter to both, so it silently leaves the old selection in the plain stack. Programmatic selection should accept a tab drawn by any view of that arrangement.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "design",
+   "cause": "admissions are per host but wrapper filters come from a single host",
+   "confidence": "sure",
+   "recurs": "D153",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "A move triggered from inside an announcement callback can be announced twice",
+   "where": "src/focus/announcer.ts:209 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Focus Editor, move it into Group, then move Group to Final in the same synchronous burst, as in the queued-callback test. Have the adapter's callback for “Editor moved to Group” synchronously move Group to Third. The old ready batch reads Group's new parent and announces Third. The move listener has also queued a new batch for Group, which announces Third again. The adapter should hear a single report for Group's settled move.",
+   "size": "function",
+   "cause": "a drained batch reads moves already queued for the next batch",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "Tab selection can stay on the wrong page when two views instantiate equivalent pagers",
+   "where": "src/focus/arrangement.ts:401 (pageStateFor)",
+   "severity": "medium",
+   "scenario": "Mount two ContainerHosts for a flowed pageStrategy(stackStrategy) with two tabs. Give the second host its own separately constructed pageStrategy(stackStrategy) under the same strategy ID and filter it to the first tab. With the filtered host as the default, call setActiveChild for the second tab. includesTab accepts it through the first host, but pageStateFor rejects that host by object identity, paginates the filtered list without the second tab, and leaves the page on the first tab. The first host should turn to the selected tab's page.",
+   "size": "function",
+   "cause": "fallback requires the same strategy object across registries",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "Cycling can change order after a manual raise while waiting for geometry",
+   "where": "src/focus/resolve.ts:168 (cycleOrder)",
+   "severity": "low",
+   "scenario": "Use an ordinary headless host with supplied geometry for three free-position panes and no ContainerHost viewport. Manually raise the leftmost pane so the store puts it last in childOrder, retaining its coordinates, and mark the pre-raise rectangles stale until the next draw. Cycling in that interval follows the changed stacking order because cyclePlacements has no viewport and the fallback restores creation order only for configured auto-raise. A manual raise should preserve the traversal order too.",
+   "size": "function",
+   "cause": "stale fallback detects only configured raises",
+   "confidence": "likely",
+   "recurs": "D194",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "A return move loses the departure layout when a peer's hints change",
+   "where": "src/focus/announcer.ts:233 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "In a hosted horizontal strip, give Editor and Logs fixed widths of 100 and focus Editor. Move Editor to another root, set Logs' hints.maxSize.w to 0, and return Editor to the original slot in the same transaction. Both projections use Logs' final hints, so the announcer compares position 1 of 1 with itself and stays silent. The departure position was 1 of 2, so the return should announce position 1 of 1, as it does when the same shrink is made through a placement size patch.",
+   "fix": [
+    "src/focus/announced-order.ts",
+    "src/focus/revealed.ts"
+   ],
+   "size": "design",
+   "cause": "arrangement history restores placement and container settings but leaves peer hints at their final values",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D207",
+   "claim": "An unplaced pane can still serve as the origin for arrow navigation",
+   "where": "src/focus/resolve.ts:49 (directional)",
+   "severity": "medium",
+   "scenario": "A canvas host with a custom, unhosted layout switches pages. It retains the old focused pane's last rectangle and reports isPlaced(oldPane) as false, which GeometrySource allows independently of rectOf. The store cannot infer page visibility from that strategy, so isNavigationFocusable accepts the source and directional ranks other panes from its old rectangle. Arrow navigation should refuse the absent origin just as it does when the tree itself identifies a pane on the previous page.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "directional source validation omits explicit geometry exclusion",
+   "confidence": "sure",
+   "recurs": "D146",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "F6 cycling ignores explicit child order in a flow container while waiting for fresh geometry",
+   "where": "src/focus/resolve.ts:168 (cycleOrder)",
+   "severity": "medium",
+   "scenario": "A flow container with raise: 'focus' registers A, B, and C, then the host sets its child order to C, A, B. While its geometry source dates the pre-reorder boxes as stale, F6 walks A, B, C, so F6 from B jumps to A instead of wrapping to C. Flow raises write rank and preserve childOrder, so registration order is unnecessary to protect the cycle from automatic raises in this rendering mode.",
+   "size": "line",
+   "cause": "the stale-geometry fallback assumes every raise changes childOrder",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "Reusing a container ID can silence the announcement of a move to a replacement container",
+   "where": "src/focus/announcer.ts:226 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "In one transaction move the focused Editor out of its one-pane root, unregister the empty root, register a newly titled root with the same ID, and move Editor into it. The deferred announcement treats the destination as the original parent. Editor is still first of one in both projections, so the move to the replacement root is silent.",
+   "size": "function",
+   "cause": "round-trip detection compares parent IDs without registration identity",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5749,7 +6108,7 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "b21a7ce48630a1666104c187877ed9edb42f0930",
+ "reviewAt": "a6622cff6c29adfee08aed006c47726c4b23f428",
  "drifts": [
   {
    "after": 0,
@@ -5768,6 +6127,12 @@
    "from": "38c343b31f8960ff674da14053f10078ff1fba39",
    "to": "b21a7ce48630a1666104c187877ed9edb42f0930",
    "kept": 0.98
+  },
+  {
+   "after": 20,
+   "from": "e1c3530c69186b430ea515b23f9aa2254404693e",
+   "to": "a6622cff6c29adfee08aed006c47726c4b23f428",
+   "kept": 1
   }
  ],
  "lines": 1206,
@@ -5784,6 +6149,13 @@
    "after": 15,
    "from": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
    "to": "38c343b31f8960ff674da14053f10078ff1fba39",
+   "changed": true
+  },
+  {
+   "run": 608,
+   "after": 20,
+   "from": "b21a7ce48630a1666104c187877ed9edb42f0930",
+   "to": "e1c3530c69186b430ea515b23f9aa2254404693e",
    "changed": true
   }
  ],

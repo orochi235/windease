@@ -102,7 +102,7 @@ function projectPeers(
     heldShut((drag) => resolveCollapse(store.truth, { id, ...(drag ? { drag } : {}) }));
   const heldBefore = (id: NodeId) => {
     const ask = collapseProjection(store.truth, (key) => {
-      const node = store.truth.getNode(key);
+      const node = previous?.records?.get(key) ?? store.truth.getNode(key);
       if (key === parent.id && previousParent.container && previous)
         return {
           ...previousParent,
@@ -129,7 +129,13 @@ function projectPeers(
   };
   // A layout that knows its viewport has already left out what has no room.
   const sized = Boolean(
-    focusLayoutInputs(store, previousParent, undefined, undefined, previous?.retired).viewport,
+    focusLayoutInputs(
+      store,
+      previousParent,
+      undefined,
+      undefined,
+      previous?.retired && (previous.retired[0] ?? null),
+    ).viewport,
   );
   /** Whether a pane only the old arrangement shows could be reached in it. */
   const left = (id: NodeId) => {
@@ -160,7 +166,7 @@ export function reorderedPeers(
   previous:
     | (VisibilityProjection & {
         order: readonly NodeId[];
-        peers?: ReadonlyMap<NodeId, object> | undefined;
+        peers?: ReadonlyMap<NodeId, Node> | undefined;
       })
     | undefined,
   geometry: GeometrySource | undefined,
@@ -173,11 +179,17 @@ export function reorderedPeers(
       const node = store.truth.getNode(id);
       return (
         node?.membership?.parentId === parent.id &&
-        (!previous.peers || previous.peers.get(id) === machineIdentity(node.lifecycle))
+        (!previous.peers ||
+          (previous.peers.has(id) &&
+            machineIdentity(previous.peers.get(id)!.lifecycle) === machineIdentity(node.lifecycle)))
       );
     }),
   );
-  const before = { ...previous, order: previous.order.filter((id) => continuing.has(id)) };
+  const records =
+    previous.records && previous.peers
+      ? new Map([...previous.peers, ...previous.records])
+      : (previous.records ?? previous.peers);
+  const before = { ...previous, records, order: previous.order.filter((id) => continuing.has(id)) };
   const current = parent.container?.childOrder ?? [];
   const peers = current.filter((id) => continuing.has(id));
   const comparison = projectPeers(store, parent, before, geometry, previousParent, peers);
