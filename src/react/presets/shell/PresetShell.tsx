@@ -317,7 +317,7 @@ export function PresetShell({
   const shell = frame ? (
     <div
       ref={frame.ref}
-      className="windease-view-frame"
+      className={frameOwnsBox ? 'windease-view-frame' : undefined}
       data-view-frame={frameOwnsBox ? id : undefined}
       style={concealed && !measureUnplaced ? { ...frameStyle, display: 'none' } : frameStyle}
       data-node-container={parentId}
