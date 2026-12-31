@@ -665,12 +665,14 @@ function hasOverlappingSlot(
 }
 
 /** Each wrapper occupies a range inside its outer stacking order. Inner depth gaps
- * do not consume outer z values, and equal depths keep the tree's child order. */
+ * do not consume outer z values, and equal depths keep the tree's child order. Tied panes
+ * share a depth unless their wrapper `spreads`. */
 function reservePreviewDepths(
   tree: StoreView,
   parentId: NodeId,
   paint: ReadonlyMap<NodeId, PreviewPaint>,
   base?: number,
+  spreads = false,
 ): number {
   const ordered = tree
     .getChildren(parentId)
@@ -685,11 +687,11 @@ function reservePreviewDepths(
   for (const { id, slot } of ordered) {
     if (previous) {
       if (slot.z !== previous.z) level++;
-      else if (base !== undefined || previous.children || slot.children) offset++;
+      else if (spreads || previous.children || slot.children) offset++;
     }
     previous = slot;
     const z = (base === undefined ? slot.z : base + level) + offset;
-    if (slot.children) offset += reservePreviewDepths(tree, id, slot.children, z);
+    if (slot.children) offset += reservePreviewDepths(tree, id, slot.children, z, slot.spreads);
     else slot.rect.z = z;
   }
   return level + offset;
