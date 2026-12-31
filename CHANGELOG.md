@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep sticky panes inside previewed splits positioned relative to their new split.
+
 - Refresh ancestor size limits when measuring a nested view changes which view supplies those limits.
 
 - Suppress drop-preview reveal handles when they require a different drag direction from the live handle.

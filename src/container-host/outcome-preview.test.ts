@@ -464,6 +464,37 @@ describe('previewLayout', () => {
     host.destroy();
   });
 
+  it('applies a split child’s sticky inset inside the wrapper at rest', () => {
+    const { store, z, a, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const inner: AnyLayoutStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+        return {
+          ...result,
+          sticky: new Map([[a, { y: 8, trailingY: true }]]),
+        };
+      },
+    };
+    const host = new ContainerHost(
+      store,
+      z,
+      new Map([...registry, ['outer', stripStrategy as never], ['strip', inner]]),
+    );
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 5, y: 80 },
+      split: { ontoId: a, edge: 'start', axis: 'y', config: { fill: true } },
+    });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    expect(layout.placements.get(a)).toMatchObject({ y: 42, h: 50 });
+    expect(layout.sticky?.has(a)).not.toBe(true);
+    host.destroy();
+  });
+
   it('shows both halves in the filtered slot with its sticky inset and visual channels', () => {
     const { store, z, a, b, p } = sideBySide();
     store.setStrategy(z, 'outer');

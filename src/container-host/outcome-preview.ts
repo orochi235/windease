@@ -6,6 +6,7 @@ import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { PACK_EPSILON } from '../layout/pack.js';
 import { copyStickyTracks } from '../layout/sticky-track.js';
+import { stuckRect } from '../layout/sticky.js';
 import {
   layoutInput,
   layoutRow,
@@ -391,7 +392,7 @@ export function previewLayout(
           : pending;
       for (const [id, values] of projected!) channels.set(id as NodeId, values);
     }
-    for (const [id, value] of layout.sticky ?? []) {
+    for (const [id, value] of (layout === result ? layout.sticky : undefined) ?? []) {
       if (layout.placements.has(id)) continue;
       const drawn = drawnAs(id);
       if (drawn !== undefined) sticky.set(drawn, value);
@@ -422,7 +423,16 @@ export function previewLayout(
   let wrapperPaint: Map<NodeId, PreviewPaint> | undefined;
   const place = (frame: Frame, ancestors: readonly Frame[] = []): PreviewPaint | undefined => {
     const { id, offset } = frame;
-    const rect = { ...frame.rect, x: frame.rect.x + offset.x, y: frame.rect.y + offset.y };
+    const parent = ancestors.at(-1);
+    const local = parent
+      ? stuckRect(frame.rect, frame.layout.sticky?.get(id), {
+          x: 0,
+          y: 0,
+          w: parent.rect.w,
+          h: parent.rect.h,
+        })
+      : frame.rect;
+    const rect = { ...local, x: local.x + offset.x, y: local.y + offset.y };
     if (created(id)) {
       const rowWrapper = isRowWrapper(id);
       const inner = layoutOutcome(
@@ -477,10 +487,6 @@ export function previewLayout(
     const slot = ancestors[0] ?? frame;
     const inset = slot.layout.sticky?.get(slot.id);
     if (inset) sticky.set(drawn, insetWithinSlot(inset, slot.rect, rect));
-    else if (slot !== frame) {
-      const local = frame.layout.sticky?.get(id);
-      if (local) sticky.set(drawn, local);
-    }
     if (ancestors.length) {
       reach({ left: rect.x, top: rect.y, right: rect.x + rect.w, bottom: rect.y + rect.h });
       return { z: frame.rect.z, rect, spreads: false };
