@@ -24,6 +24,7 @@ import {
   observe,
   observeNatural,
   observePointer,
+  observePreviewScroll,
   observeScroll,
   setScrollOrigin,
 } from './dom.js';
@@ -48,6 +49,8 @@ import {
 import type { ContainerLayout, NaturalOptions, PlacementCommit, PointerOptions } from './types.js';
 import { wire } from './wire.js';
 
+/** Listen while a screen-space preview is bound to its drawing surface. */
+export const previewScroll = Symbol('previewScroll');
 /** Set the layout origin's offset from the DOM scroller's origin. */
 export const scrollOrigin = Symbol('scrollOrigin');
 /** Internal projection for drop hit tests while a preview displaces the DOM. */
@@ -243,6 +246,10 @@ export class ContainerHost {
    * The pointer is absent outside `el`'s box, unless `options.over` is
    * `'panes'` and it is on a pane drawn past it. Returns the unsubscribe.
    */
+  [previewScroll](el: Element, read: (scroller: Node) => void): () => void {
+    return observePreviewScroll(this.#s, this.#dom, el, read);
+  }
+
   observePointer(el: Element, options?: PointerOptions): () => void {
     return observePointer(this.#s, this.#dom, el, options);
   }

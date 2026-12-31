@@ -47,6 +47,50 @@ it('remaps a held preview through a replaced pointer surface without a new sampl
   }
 });
 
+it.each(['wrapper', 'ancestor'] as const)(
+  'remaps a stationary preview when its %s scrolls',
+  (which) => {
+    const store = makeStore();
+    const preview = { screen: { insertId: 'a', cursor: onScreen({ x: 140, y: 12 }) } };
+    const set = vi.spyOn(ContainerHost.prototype, 'setPreview');
+    let left = 0;
+    function Surface() {
+      const ref = useRef<HTMLDivElement>(null);
+      useDropContainerLayout(Z, ref, { w: 200, h: 100 }, preview);
+      return (
+        <div data-testid="ancestor">
+          <div data-testid="wrapper">
+            <div
+              ref={(element) => {
+                ref.current = element;
+                if (element) element.getBoundingClientRect = () => new DOMRect(left, 0, 200, 100);
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
+    const view = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Surface />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    try {
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 140, y: 12 } }));
+      left = -0.25;
+      act(() => view.getByTestId(which).dispatchEvent(new Event('scroll')));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 140, y: 12 } }));
+      left = -40;
+      act(() => view.getByTestId(which).dispatchEvent(new Event('scroll')));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 180, y: 12 } }));
+    } finally {
+      set.mockRestore();
+    }
+  },
+);
+
 it('receives later layout updates after a Suspense hide and reveal', () => {
   const store = makeStore();
   const pending = new Promise<never>(() => {});

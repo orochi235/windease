@@ -4,7 +4,7 @@ import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
 import { pointOnDescendant } from '../view-dom.js';
-import { createAncestryWatch } from './ancestry.js';
+import { createAncestryWatch, surfaceScrollListeners } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
 import type { NaturalOptions, PointerOptions } from './types.js';
@@ -12,6 +12,13 @@ import type { NaturalOptions, PointerOptions } from './types.js';
 /** How far, in layout pixels, an element may move under a resting pointer before the pointer
  *  is read again. Half a pixel: below the scroll's whole-pixel resolution. */
 const RESTING_POINTER_SLACK = 0.5;
+
+export function restingPointIsStable(previous: LayoutPoint, next: LayoutPoint): boolean {
+  return (
+    Math.abs(next.x - previous.x) < RESTING_POINTER_SLACK &&
+    Math.abs(next.y - previous.y) < RESTING_POINTER_SLACK
+  );
+}
 
 interface NaturalTarget {
   key: string;
@@ -113,6 +120,7 @@ export function observe(s: HostState, dom: DomBindings, el: Element): () => void
     holdNotices(s, () => {
       if (r) setViewport(s, { w: r.width, h: r.height });
       dom.readPointer?.();
+      readPreview?.();
     });
     payNotice(s);
   });
@@ -457,12 +465,33 @@ export function setScrollOrigin(s: HostState, dom: DomBindings, x: number, y: nu
   if (dom.readScroll) sampleScroll(s, dom);
 }
 
-function sampleScroll(s: HostState, dom: DomBindings): void {
+function sampleScroll(s: HostState, dom: DomBindings, readPreview?: () => void): void {
   holdNotices(s, () => {
     dom.readScroll?.();
     dom.readPointer?.();
   });
   payNotice(s);
+}
+
+/** Resample a screen-space preview only while a surface has one bound. */
+export function observePreviewScroll(
+  s: HostState,
+  dom: DomBindings,
+  el: Element,
+  read: (scroller: Node) => void,
+): () => void {
+  const listeners = surfaceScrollListeners(el, (scroller) =>
+    sampleScroll(s, dom, () => read(scroller)),
+  );
+  const refresh = () => ancestry.refresh();
+  const Observer = el.ownerDocument.defaultView?.MutationObserver;
+  const observer = Observer && new Observer(refresh);
+  const ancestry = createAncestryWatch(el, observer, refresh, listeners.follow);
+  refresh();
+  return () => {
+    listeners.stop();
+    ancestry.disconnect();
+  };
 }
 
 export function observePointer(
@@ -490,15 +519,7 @@ export function observePointer(
       }
     }
     const had = s.pointer;
-    if (
-      !pointerMoved &&
-      had &&
-      point &&
-      Math.abs(point.x - had.x) < RESTING_POINTER_SLACK &&
-      Math.abs(point.y - had.y) < RESTING_POINTER_SLACK
-    ) {
-      return false;
-    }
+    if (!pointerMoved && had && point && restingPointIsStable(had, point)) return false;
     const changed = setPointer(s, point);
     if (changed && !pointerMoved)
       trace(
@@ -518,12 +539,7 @@ export function observePointer(
     read();
     if (pointers.size > 0) frame = win?.requestAnimationFrame?.(trackPosition);
   };
-  const scrollRoots = new Set<Document | ShadowRoot>();
-  const ancestors = new Set<Node>();
-  const scroll = (event: Event) => {
-    const target = event.composedPath()[0] ?? event.target;
-    if (target === doc || ancestors.has(target as Node)) sampleScroll(s, dom);
-  };
+  const scroll = surfaceScrollListeners(el, () => sampleScroll(s, dom));
   // React and other bindings may apply the transform after calling setView.
   const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
   const moved = () => {
@@ -531,24 +547,9 @@ export function observePointer(
     read();
   };
   const viewChange = Observer ? new Observer(moved) : null;
-  const unfollow = () => {
-    for (const root of scrollRoots) root.removeEventListener('scroll', scroll, true);
-    scrollRoots.clear();
-    ancestors.clear();
-  };
   const ancestry = createAncestryWatch(el, viewChange, moved, (nodes) => {
-    unfollow();
     viewChange?.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'slot'] });
-    ancestors.add(el);
-    if (doc) scrollRoots.add(doc);
-    for (const node of nodes) {
-      // An anchor element has a `host` too, so ask the node's type.
-      if (node.nodeType === 11) scrollRoots.add(node as ShadowRoot);
-      else ancestors.add(node);
-    }
-    for (const root of scrollRoots) {
-      root.addEventListener('scroll', scroll, { capture: true, passive: true });
-    }
+    scroll.follow(nodes);
   });
   const move = (e: Event) => {
     if (pointers.size === 0) {
@@ -573,7 +574,7 @@ export function observePointer(
     if (frame !== undefined) win?.cancelAnimationFrame(frame);
     frame = undefined;
     win?.removeEventListener('resize', reread);
-    unfollow();
+    scroll.clear();
     ancestry.disconnect();
   };
   const clear = () => {
@@ -589,9 +590,6 @@ export function observePointer(
     clear();
   };
   win?.addEventListener('blur', clear);
-  // A detached element's own scroll events do not reach its owner document.
-  const sample = () => sampleScroll(s, dom);
-  el.addEventListener('scroll', sample, { passive: true });
   el.addEventListener('pointermove', move, true);
   el.addEventListener('pointerenter', enter);
   el.addEventListener('pointerleave', leave);
@@ -599,7 +597,7 @@ export function observePointer(
   const off = () => {
     stopWatching();
     win?.removeEventListener('blur', clear);
-    el.removeEventListener('scroll', sample);
+    scroll.stop();
     el.removeEventListener('pointermove', move, true);
     el.removeEventListener('pointerenter', enter);
     el.removeEventListener('pointerleave', leave);

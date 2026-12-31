@@ -158,7 +158,7 @@ export function ZoneShell(props: ZoneShellProps) {
     ...viewedStyle(view, fitted?.boxStyle ?? scopedStyle, composedStyle),
   };
   const scrollMargin = placesChildren ? overflowOrigin : undefined;
-  useOverflowOrigin(scroller, scrollMargin, style);
+  useOverflowOrigin(scroller, scrollMargin, style, ref);
   useScrollOffset(scroller, layout.observeScroll, layout.setScrollOrigin, scrollMargin);
 
   const renderImperative = props.renderImperative;

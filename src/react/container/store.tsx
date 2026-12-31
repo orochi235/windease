@@ -348,7 +348,7 @@ export function StoreContainer({
         ...viewedStyle(layout.view, scopedStyle, composedStyle),
       };
   const scrollMargin = viewport || scroller ? overflowOrigin : undefined;
-  useOverflowOrigin(scroller, scrollMargin, style);
+  useOverflowOrigin(scroller, scrollMargin, style, ref);
   useScrollOffset(scroller, layout.observeScroll, layout.setScrollOrigin, scrollMargin);
   const framed = (box: ReactNode) => (
     <div

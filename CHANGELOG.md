@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Remap a stationary drop preview when its container or an ancestor scrolls under the pointer.
+
 - Update font-relative spacing on fit frames throughout font transitions and animations.
 
 - Report visible and sticky layout coordinates from the container origin when generated overflow margins shift it inside a scroller.

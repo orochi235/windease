@@ -176,7 +176,7 @@ export function PanelShell(props: PanelShellProps) {
       }
     : style;
   const scrollMargin = hostsLayout ? overflowOrigin : undefined;
-  useOverflowOrigin(scroller, scrollMargin, scopedStyle);
+  useOverflowOrigin(scroller, scrollMargin, scopedStyle, ref);
   useScrollOffset(scroller, layout.observeScroll, layout.setScrollOrigin, scrollMargin);
   const imperativeRenders = useImperativeChildren(
     props.id,
