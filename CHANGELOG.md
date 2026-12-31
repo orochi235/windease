@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Publish a replacement container host’s viewport to ancestor previews after React commits it.
+
 - Retire custom affordance presses and renderer state together when the strategy signature or bury action changes.
 
 - End held affordance presses when a strategy changes a prototype hook or replaces the behavior inside a wrapper.
