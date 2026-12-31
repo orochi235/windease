@@ -101,7 +101,7 @@ function createRecords(registry: GeometryRegistry) {
       if (root && !inFocusScope(root, record.element)) continue;
       if (owner && publication.owner !== owner) continue;
       const level =
-        (record.rect || record.drawn ? 3 : record.shown ? 2 : 1) +
+        (record.rect ? 4 : record.drawn ? 3 : record.shown ? 2 : 1) +
         (origin && composedContains(publication.shell, origin) ? 4 : 0);
       if (
         !best ||
