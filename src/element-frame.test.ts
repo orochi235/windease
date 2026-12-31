@@ -84,3 +84,12 @@ it('keeps a measured zero extent on the axis that clips', () => {
   el.style.overflowX = 'hidden';
   expect(scrollClip(el)).toEqual({ w: 0, h: 80 });
 });
+
+it('ignores positioning on a boxless drop target when finding its clips', () => {
+  const wrapper = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => wrapper.remove());
+  wrapper.style.overflow = 'hidden';
+  const target = wrapper.appendChild(document.createElement('div'));
+  target.style.cssText = 'display: contents; position: absolute';
+  expect([...holdingAncestors(target)][0]).toMatchObject({ element: wrapper, holds: true });
+});

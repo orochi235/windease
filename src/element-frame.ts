@@ -295,7 +295,8 @@ export function* holdingAncestors(
 ): Generator<HoldingAncestor> {
   const view = el.ownerDocument?.defaultView;
   if (!view) return;
-  let position = (ownStyle ?? view.getComputedStyle(el)).position;
+  const own = ownStyle ?? view.getComputedStyle(el);
+  let position = own.display === 'contents' ? '' : own.position;
   const fullscreen = el.ownerDocument.fullscreenElement ?? null;
   let aboveTopLayer = isTopLayer(el, fullscreen);
   for (let element = composedParent(el); element; element = composedParent(element)) {

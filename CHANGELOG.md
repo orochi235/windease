@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Respect ancestor overflow on drop targets that use display: contents.
+
 - Preserve zero-width or zero-height scrollports when overflow clips on the collapsed axis.
 
 - Report delayed controlled sizes and keyboard hide restorations when their owners apply them, even after the handle detaches.
