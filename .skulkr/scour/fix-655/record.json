@@ -1,0 +1,442 @@
+{
+ "run": 655,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
+     "defects": [
+      {
+       "id": "D444",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D437",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D440",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D436",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D426",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/site.ts"
+       ]
+      },
+      {
+       "id": "D434",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D422",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D417",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/outcomes.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D425",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D423",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D443",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D419",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D439",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts",
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D431",
+       "recurrent": false,
+       "files": [
+        "src/store/view.ts"
+       ]
+      },
+      {
+       "id": "D432",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D420",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D444",
+       "verdict": "fixed",
+       "line": "[D444] Replacement container skips admission (scour) | fixed 680a4d3a5",
+       "sha": "680a4d3a5"
+      },
+      {
+       "id": "D437",
+       "verdict": "fixed",
+       "line": "[D437] Landing hooks change their own admission rules (scour) | fixed 680a4d3a5",
+       "sha": "680a4d3a5"
+      },
+      {
+       "id": "D440",
+       "verdict": "fixed",
+       "line": "[D440] Hovered ancestor skips strategy admission (scour) | fixed 680a4d3a5",
+       "sha": "680a4d3a5"
+      },
+      {
+       "id": "D436",
+       "verdict": "fixed",
+       "line": "[D436] Promoted wrapper loses its incumbent’s natural size (scour) | fixed 8df6a6cc0",
+       "sha": "8df6a6cc0"
+      },
+      {
+       "id": "D426",
+       "verdict": "fixed",
+       "line": "[D426] Wrapper naming moves the destination out from under the pointer (scour) | fixed 1525004e4",
+       "sha": "1525004e4"
+      },
+      {
+       "id": "D434",
+       "verdict": "fixed",
+       "line": "[D434] Same-grid drop bypasses a newly acquired move lock (scour) | fixed 1525004e4",
+       "sha": "1525004e4"
+      },
+      {
+       "id": "D422",
+       "verdict": "fixed",
+       "line": "[D422] Measurement invalidates the release site (scour) | fixed 1525004e4",
+       "sha": "1525004e4"
+      },
+      {
+       "id": "D417",
+       "verdict": "fixed",
+       "line": "[D417] Equivalent strategy descriptors miss the trial cache (scour) | fixed 9a4335b91",
+       "sha": "9a4335b91"
+      },
+      {
+       "id": "D425",
+       "verdict": "fixed",
+       "line": "[D425] Drag frames use the controller’s window (scour) | fixed 6fefd0c3b",
+       "sha": "6fefd0c3b"
+      },
+      {
+       "id": "D423",
+       "verdict": "fixed",
+       "line": "[D423] Shadow replay announces a replacement attachment twice (scour) | fixed b2f8b2984",
+       "sha": "b2f8b2984"
+      },
+      {
+       "id": "D443",
+       "verdict": "fixed",
+       "line": "[D443] Hidden mirror masks a visible drop registration (scour) | fixed 134c4c29e. Computed style reads grow with the composed ancestor depth of each sampled drop layer.",
+       "sha": "134c4c29e"
+      },
+      {
+       "id": "D419",
+       "verdict": "fixed",
+       "line": "[D419] A drag uses a sibling view’s tear measurements (scour) | fixed 173791662. Resolving related drop layers during tear sizing grows with the number and composed depth of mirrored source registrations.",
+       "sha": "173791662"
+      },
+      {
+       "id": "D439",
+       "verdict": "fixed",
+       "line": "[D439] A newer frame inherits another view’s drawn placements (scour) | fixed 173791662. Resolving related drop layers during tear sizing grows with the number and composed depth of mirrored source registrations.",
+       "sha": "173791662"
+      },
+      {
+       "id": "D431",
+       "verdict": "fixed",
+       "line": "[D431] Pre-drop filters see post-drop visibility (scour) | fixed 6368b815d",
+       "sha": "6368b815d"
+      },
+      {
+       "id": "D432",
+       "verdict": "fixed",
+       "line": "[D432] Admission counts precede release preparation (scour) | fixed 6368b815d",
+       "sha": "6368b815d"
+      },
+      {
+       "id": "D420",
+       "verdict": "fixed",
+       "line": "[D420] `display: contents` targets miss their rendered children (scour) | fixed 62aae0920. Measuring a `display: contents` target reads a DOM range whose work grows with its rendered descendants.",
+       "sha": "62aae0920"
+      }
+     ],
+     "commits": 13,
+     "branch": "scour655-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 37,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "once": true
+     },
+     "repairs": 0,
+     "costUsd": 2.2501111000000003,
+     "minutes": 19.4886
+    },
+    {
+     "n": 2,
+     "on": "baa92731313d045157f7213230a0cf5a231b1695",
+     "defects": [
+      {
+       "id": "D445",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D433",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D421",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D442",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D424",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D427",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts",
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D418",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D435",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D429",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D430",
+       "recurrent": false,
+       "files": [
+        "src/child-slot-projection.ts"
+       ]
+      },
+      {
+       "id": "D441",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/branch.ts",
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D428",
+       "recurrent": false,
+       "files": [
+        "src/tear/dock.ts"
+       ]
+      },
+      {
+       "id": "D438",
+       "recurrent": false,
+       "files": [
+        "docs/concepts.md"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D445",
+       "verdict": "fixed",
+       "line": "[D445] Preview can outlive its offering layer (scour) | fixed 0d2fcd093. Resource cost: Preview validation resolves the effective layer. Release compatibility was preserved in 3b0384aa5.",
+       "sha": "0d2fcd093"
+      },
+      {
+       "id": "D433",
+       "verdict": "fixed",
+       "line": "[D433] Edge-scroll overshoot can jump between views (scour) | fixed 0d2fcd093. Resource cost: Scroll steps look up registration ownership, with weak metadata per resolved scroller.",
+       "sha": "0d2fcd093"
+      },
+      {
+       "id": "D421",
+       "verdict": "fixed",
+       "line": "[D421] Disposing one subscription removes another (scour) | fixed 0f6ee6cc7.",
+       "sha": "0f6ee6cc7"
+      },
+      {
+       "id": "D442",
+       "verdict": "fixed",
+       "line": "[D442] Retained collapse queries can read a later drag’s measurements (scour) | fixed 9552108e5. Resource cost: Each collapse probe enters a temporary measurement scope.",
+       "sha": "9552108e5"
+      },
+      {
+       "id": "D424",
+       "verdict": "fixed",
+       "line": "[D424] Pointer updates can overwrite a provisionally released hover (scour) | fixed 4d1a331aa.",
+       "sha": "4d1a331aa"
+      },
+      {
+       "id": "D427",
+       "verdict": "fixed",
+       "line": "[D427] Host callbacks can run for rolled-back drops (scour) | fixed 03685d37c. Proposals are discarded if later work changes the pane’s membership, a relevant order, or an owner registration.",
+       "sha": "03685d37c"
+      },
+      {
+       "id": "D418",
+       "verdict": "fixed",
+       "line": "[D418] A redirected drop can notify an untouched owner (scour) | fixed 2e50fd6d3. The store applies an admitted redirect when no host owns an order it changes.",
+       "sha": "2e50fd6d3"
+      },
+      {
+       "id": "D435",
+       "verdict": "fixed",
+       "line": "[D435] Tear sizing can reuse a body from a different strategy receiver (scour) | fixed 14bd87ef8. Resource cost: Fresh strategy descriptors that share a layout method are compared by content.",
+       "sha": "14bd87ef8"
+      },
+      {
+       "id": "D429",
+       "verdict": "fixed",
+       "line": "[D429] Scrolling can leave a cached collapse verdict stale (scour) | fixed f0ca26284. Resource cost: Validating a cached tear dependency rereads its frame, scale, extent, and local point.",
+       "sha": "f0ca26284"
+      },
+      {
+       "id": "D430",
+       "verdict": "fixed",
+       "line": "[D430] Admission can omit a newly created sibling (scour) | fixed 848846179.",
+       "sha": "848846179"
+      },
+      {
+       "id": "D441",
+       "verdict": "question",
+       "line": "[D441] Opening collapsed siblings repeats row projection (scour) | question (which verdicts should mutually dependent siblings observe within a settling round?) A throwaway probe counted 132 collapse-policy calls for 4 siblings and 657,623 for 12 in one sample. Sharing a row across sibling probes requires a settling rule for verdicts that change during the round.",
+       "sha": null
+      },
+      {
+       "id": "D428",
+       "verdict": "fixed",
+       "line": "[D428] Docking into the same slot can retain a fixed cell (scour) | fixed 67b2a0c03.",
+       "sha": "67b2a0c03"
+      },
+      {
+       "id": "D438",
+       "verdict": "fixed",
+       "line": "[D438] Tear documentation conflates hit bounds and layout coordinates (scour) | fixed c0732e157.",
+       "sha": "c0732e157"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour655-dnd_1-b2-v",
+     "verify": {
+      "ok": true,
+      "files": 37,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "once": true
+     },
+     "repairs": 1,
+     "costUsd": 2.298852,
+     "minutes": 16.8743
+    }
+   ]
+  }
+ ],
+ "commit": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
+ "on": "main",
+ "started": "2026-12-31T02:13:18.653Z"
+}
