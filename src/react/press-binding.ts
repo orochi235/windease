@@ -60,7 +60,10 @@ const released = new FinalizationRegistry<string>((source) => {
  * last one did, so a held press outlives it. A strategy with another name or
  * another hook is a replacement.
  */
-function strategyDefinition(strategy: object | undefined): PressStrategy | undefined {
+function strategyDefinition(
+  strategy: object | undefined,
+  isPass = false,
+): PressStrategy | undefined {
   if (!strategy) return undefined;
   const cached = definitionOf.get(strategy);
   if (cached) return cached;
@@ -75,7 +78,7 @@ function strategyDefinition(strategy: object | undefined): PressStrategy | undef
     layer && layer !== Object.prototype;
     layer = Object.getPrototypeOf(layer)
   ) {
-    for (const key of Reflect.ownKeys(layer)) {
+    for (const key of isPass ? Reflect.ownKeys(layer) : Object.getOwnPropertyNames(layer)) {
       const descriptor = Object.getOwnPropertyDescriptor(layer, key)!;
       if (key === 'pressSignature') {
         if (!declaresSignature) pressSignature = descriptor.value;
@@ -96,7 +99,7 @@ function strategyDefinition(strategy: object | undefined): PressStrategy | undef
     }
   }
   const inner = strategyDefinition(wrappedStrategy(strategy)?.inner ?? pageInnerStrategy(strategy));
-  const layers = (warpPasses(strategy) ?? []).map((pass) => strategyDefinition(pass)!);
+  const layers = (warpPasses(strategy) ?? []).map((pass) => strategyDefinition(pass, true)!);
   if (inner) layers.unshift(inner);
   const source = JSON.stringify([
     name,
