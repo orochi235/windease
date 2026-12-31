@@ -105,13 +105,19 @@ describe('whether a drawn frame still answers for a pane', () => {
 
 it('doubts an exclusion when a nested size floor changes', () => {
   const store = new Store();
-  const container = { strategyId: 'strip', config: { axis: 'x', overflowMode: 'unplaced' } };
-  store.registerNode(createNode({ id: ROOT, container }));
+  const container = { strategyId: 'strip', config: { axis: 'x' } };
+  store.registerNode(
+    createNode({
+      id: ROOT,
+      container: { ...container, config: { ...container.config, overflowMode: 'unplaced' } },
+    }),
+  );
   store.registerNode(createNode({ id: id('group'), parentId: ROOT, container }));
   store.registerNode(createNode({ id: id('nested'), parentId: id('group'), container }));
   store.registerNode(createNode({ id: id('inner'), parentId: id('nested') }));
   store.registerNode(createNode({ id: id('late'), parentId: ROOT }));
-  for (const name of [ROOT, id('group'), id('nested'), id('inner'), id('late')]) store.showNode(name);
+  for (const name of [ROOT, id('group'), id('nested'), id('inner'), id('late')])
+    store.showNode(name);
   store.setHints(id('inner'), { minSize: { w: 400, h: 40 } });
   const strategies = new Map([['strip', stripStrategy as never]]);
   const frame = drawnFrame(store.truth, ROOT, [id('late')], strategies)!;

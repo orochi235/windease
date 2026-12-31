@@ -1,5 +1,13 @@
 import { asNodeId, type FocusAdapter, type NodeId, type Store } from '../../index.js';
-import { composedContains, composedParent, isElement, isHTMLElement, isNativeModal, nativeModalAt, renderedBranch } from '../../view-dom.js';
+import {
+  composedContains,
+  composedParent,
+  isElement,
+  isHTMLElement,
+  isNativeModal,
+  nativeModalAt,
+  renderedBranch,
+} from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -28,7 +36,11 @@ export function followFocusRoot(root: Element): void {
   const binding = focusRoots.get(root);
   if (!binding) return;
   const next = new Set<ShadowRoot>();
-  for (let tree = root.getRootNode(); 'host' in tree; tree = (tree as ShadowRoot).host.getRootNode()) {
+  for (
+    let tree = root.getRootNode();
+    'host' in tree;
+    tree = (tree as ShadowRoot).host.getRootNode()
+  ) {
     const shadow = tree as ShadowRoot;
     if (shadow.mode === 'closed') next.add(shadow);
   }
@@ -120,12 +132,7 @@ export function findInDomScope(
   const find = (scope: Element | ShadowRoot): HTMLElement | null => {
     if (visited.has(scope)) return null;
     visited.add(scope);
-    if (
-      isHTMLElement(scope) &&
-      scope.matches(selector) &&
-      within(scope) &&
-      accept(scope)
-    ) {
+    if (isHTMLElement(scope) && scope.matches(selector) && within(scope) && accept(scope)) {
       return scope;
     }
     for (const wrapper of scope.querySelectorAll(selector)) {
@@ -226,7 +233,11 @@ export function nativeModalFor(
     if (isNativeModal(dialog)) candidates.add(dialog);
   };
   doc.querySelectorAll(selector).forEach(collect);
-  for (let tree = root.getRootNode(); 'host' in tree; tree = (tree as ShadowRoot).host.getRootNode()) {
+  for (
+    let tree = root.getRootNode();
+    'host' in tree;
+    tree = (tree as ShadowRoot).host.getRootNode()
+  ) {
     (tree as ShadowRoot).querySelectorAll(selector).forEach(collect);
   }
   findInDomScope(root, selector, (dialog) => {
@@ -238,9 +249,20 @@ export function nativeModalFor(
   for (const dialog of candidates) last = dialog;
   if (candidates.size > 1) {
     const view = doc.defaultView;
-    if (view && doc.elementFromPoint) {
-      for (const [x, y] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.9], [0.1, 0.9], [0.9, 0.1]]) {
-        const hit = nativeModalAt(doc, x! * view.innerWidth, y! * view.innerHeight, (host) => closedRoots.get(host)?.tree);
+    if (view) {
+      for (const [x, y] of [
+        [0.5, 0.5],
+        [0.1, 0.1],
+        [0.9, 0.9],
+        [0.1, 0.9],
+        [0.9, 0.1],
+      ]) {
+        const hit = nativeModalAt(
+          doc,
+          x! * view.innerWidth,
+          y! * view.innerHeight,
+          (host) => closedRoots.get(host)?.tree,
+        );
         if (hit && candidates.has(hit)) {
           rememberedModals.set(root, hit);
           return hit;

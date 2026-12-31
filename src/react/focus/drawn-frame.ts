@@ -40,7 +40,12 @@ function drawnChild(
       kind: node.kind,
       state: view.stateOf(node.lifecycle),
       placement: node.membership?.placement,
-      hints: node.container ? limitHints(view, node, undefined, undefined, { registry: strategies, readNatural: undefined }) : node.hints,
+      hints: node.container
+        ? limitHints(view, node, undefined, undefined, {
+            registry: strategies,
+            readNatural: undefined,
+          })
+        : node.hints,
       lock: node.lock,
       meta: node.meta,
       empty: isEmptyContainer(view, id),
@@ -116,7 +121,10 @@ const orderChanges = new WeakMap<
 function sameRelativeOrder(before: readonly NodeId[], after: readonly NodeId[], id: NodeId) {
   if (before === after) return true;
   let comparisons = orderChanges.get(before);
-  if (!comparisons) orderChanges.set(before, (comparisons = new WeakMap()));
+  if (!comparisons) {
+    comparisons = new WeakMap();
+    orderChanges.set(before, comparisons);
+  }
   let changed = comparisons.get(after);
   if (!changed) {
     const moved = new Set<NodeId>();
@@ -136,7 +144,8 @@ function sameRelativeOrder(before: readonly NodeId[], after: readonly NodeId[], 
       if (position > lowest) moved.add(child);
       else lowest = position;
     }
-    comparisons.set(after, (changed = moved));
+    changed = moved;
+    comparisons.set(after, changed);
   }
   return !changed.has(id);
 }
@@ -158,7 +167,8 @@ export function describesChild(
   const parent = view.getNode(parentId);
   if (!parent?.container || !frame.children.has(id)) return false;
   const { strategyId, config, state, childOrder } = parent.container;
-  const same = (child: NodeId) => sameChild(frame.children.get(child), drawnChild(view, child, frame.strategies));
+  const same = (child: NodeId) =>
+    sameChild(frame.children.get(child), drawnChild(view, child, frame.strategies));
   return (
     strategyId === frame.strategyId &&
     config === frame.config &&
