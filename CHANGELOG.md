@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep lookups keyed by declared inner option bags working after reconciliation.
+
 - Detect changes to shared option references when applying strategy configuration.
 
 - Clear shared options consistently when moving a declaration between flat and nested forms.

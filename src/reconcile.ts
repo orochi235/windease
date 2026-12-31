@@ -7,6 +7,7 @@ import { pageInnerStrategy } from './layout/page.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeHints, NodeId } from './node.js';
 import {
+  type ConfigComparator,
   configComparator,
   isPlainRecord,
   isRecord,
@@ -273,7 +274,7 @@ function forwardedOptions(
 }
 
 type OptionBag = Record<string, unknown>;
-type CompareOptions = (a: unknown, b: unknown) => boolean;
+type CompareOptions = ConfigComparator;
 
 /** What one wrapper reads in a config: its own options, and the bag it hands its inner strategy. */
 function readScope(bag: OptionBag, scope: ReconcileInnerOptions) {
@@ -348,6 +349,8 @@ function reconcileInnerBag(
   if (!isPlainRecord(next) || !isPlainRecord(prev) || !isPlainRecord(live)) {
     return compare(next, prev) ? live : next;
   }
+  // A live edit inside an identity-bearing bag gives way when its declaration changes.
+  if (compare.keepsIdentity(next)) return compare(next, prev) ? live : next;
   const patch = scopedConfigPatch(next, prev, live, scope, compare);
   return Object.keys(patch).length === 0 ? live : mergeConfigRecord(live, patch);
 }
@@ -365,6 +368,9 @@ function scopedConfigPatch(
   const live = readScope(current, scope);
   // `inner` may be an option of the strategy's own, such as a preset's name.
   const replaced = !next.nested && declared.inner !== undefined;
+  if (next.nested && compare.keepsIdentity(declared.inner)) {
+    return configPatch(declared, before, current, compare);
+  }
   if (!next.nested && !prev.nested && (replaced || scope.mode !== 'flat' || !live.nested))
     return configPatch(declared, before, current, compare);
   if (scope.mode !== 'flat') {
@@ -474,6 +480,7 @@ function configPatch(
     const live = isRecord(current) ? current[key] : undefined;
     if (
       isOptionGroup(key) &&
+      !compare.keepsIdentity(value) &&
       (value === undefined || isPlainRecord(value)) &&
       (live === undefined || isPlainRecord(live)) &&
       (before[key] === undefined || isPlainRecord(before[key])) &&
