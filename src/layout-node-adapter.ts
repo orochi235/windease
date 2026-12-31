@@ -221,7 +221,8 @@ export function layoutRow(
         { ...projection, parentId, readNatural },
         strip,
       );
-      if (item.lock?.resize && controls?.has(child.id)) item[LOCKED_PLACEMENT_CONTROL] = true;
+      if (controls?.has(child.id) && tree.isLocked(child.id, 'resize'))
+        item[LOCKED_PLACEMENT_CONTROL] = true;
       items.push(item);
     }
   }
