@@ -10,6 +10,10 @@ section below.
 
 - Stop branching listener feedback after 100,000 responding deliveries in one operation.
 
+- Settle tabs, rescued groups and focus after cascade departure hooks finish. The focus successor event follows the departing pane’s unregister event.
+
+- Preserve captured departure geometry on direct lifecycle destruction and clear focus memory before hooks can disconnect its ancestors.
+
 - Keep rehome and focus checks scoped to the registrations that started the removal.
 
 - Apply landings triggered by a strategy hook after the hook writes its state.
