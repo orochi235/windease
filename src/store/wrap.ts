@@ -410,9 +410,9 @@ export function splitInto(
         ...fill,
         [APPLY_DOCK_METADATA]: dock.applyMetadata,
       },
-      paneWrites,
+      { clearExtents: paneWrites, sourceGroup },
     );
-    if (sourceWrapper) {
+    if (sourceWrapper && sourceGroup) {
       reorderInParent(c, sourceWrapper.id, opts.edge === 'start' ? 0 : 1, force, true);
       const sourceFill: WrapperMoveOptions = {
         ...force,
@@ -422,7 +422,7 @@ export function splitInto(
       store.moveNode(sourceId, sourceWrapper.id, undefined, sourceFill);
       assertWrapIntact(c, t, wrapper, destination, [
         [t.onto, wrapper.id],
-        [sourceGroup!, wrapper.id],
+        [sourceGroup, wrapper.id],
         [t.source, sourceWrapper.id],
       ]);
     }
@@ -456,7 +456,10 @@ function moveIntoWrapper(
   wrapper: Node,
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
-  clearExtents?: readonly NodeId[],
+  {
+    clearExtents,
+    sourceGroup,
+  }: { clearExtents?: readonly NodeId[]; sourceGroup?: Node | undefined } = {},
 ) {
   const { source, onto, sourceParentId, parentId } = targets;
   const { id: sourceId } = source;
@@ -496,7 +499,11 @@ function moveIntoWrapper(
   const firstParent = sourceFirst ? sourceParentId : parentId;
   const secondParent = sourceFirst ? parentId : sourceParentId;
   let destination = targets.parent;
-  assertWrapIntact(c, targets, wrapper, destination, [
+  const assertIntact = (panes: [RecordRef, ...NodeId[]][]) => {
+    if (sourceGroup) panes.push([sourceGroup, wrapperId]);
+    assertWrapIntact(c, targets, wrapper, destination, panes);
+  };
+  assertIntact([
     [first, firstParent],
     [second, secondParent],
   ]);
@@ -517,7 +524,7 @@ function moveIntoWrapper(
     promotion?.survivor.lifecycle === second.lifecycle
       ? [secondParent, promotion.grandparent.id]
       : [secondParent];
-  assertWrapIntact(c, targets, wrapper, destination, [
+  assertIntact([
     [first, wrapperId],
     [second, ...secondParents],
   ]);
@@ -525,7 +532,7 @@ function moveIntoWrapper(
   const lastPromotion = promotionFor(second.id);
   move(second.id, sourceFirst && edge === 'end' ? 0 : undefined);
   destination = wrapperDestination(lastPromotion);
-  assertWrapIntact(c, targets, wrapper, destination, [
+  assertIntact([
     [first, wrapperId],
     [second, wrapperId],
   ]);
