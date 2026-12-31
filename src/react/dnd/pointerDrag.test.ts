@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, DragController, Store } from '../../index.js';
-import { currentGripPath, gripShows, trackPress } from './pointerDrag.js';
+import { currentGripPath, gripShows, retainPointerPresses, trackPress } from './pointerDrag.js';
 
 const A = asNodeId('a');
 const B = asNodeId('b');
@@ -186,6 +186,38 @@ it('allows a native drag begun by another pointer while a pen holds a grip', () 
     fireEvent.pointerUp(window, pen);
     grip.remove();
     image.remove();
+  }
+});
+
+it.each(
+  ['dragstart', 'selectstart'].flatMap((type) =>
+    [false, true].map((earlier) => ({ type, earlier })),
+  ),
+)('allows $type from a second pointer (earlier=$earlier)', ({ type, earlier }) => {
+  const grip = document.body.appendChild(document.createElement('button'));
+  const host = document.body.appendChild(document.createElement('div'));
+  const shadow = host.attachShadow({ mode: 'open' });
+  const content = shadow.appendChild(document.createElement('span'));
+  const text = content.appendChild(document.createTextNode('Selectable text'));
+  const pen = { ...start, pointerType: 'pen' };
+  const mouse = { ...start, pointerId: 2 };
+  const release = retainPointerPresses(window);
+  try {
+    if (earlier) fireEvent.pointerDown(content, mouse);
+    trackPress(controller(), A, { ...pen, currentTarget: grip, target: grip }, 4);
+    if (!earlier) fireEvent.pointerDown(content, mouse);
+    const native = () =>
+      (type === 'selectstart' ? text : content).dispatchEvent(
+        new Event(type, { bubbles: true, composed: true, cancelable: true }),
+      );
+    expect(native()).toBe(true);
+    fireEvent.pointerCancel(content, mouse);
+    expect(native()).toBe(false);
+  } finally {
+    fireEvent.pointerUp(window, pen);
+    release();
+    grip.remove();
+    host.remove();
   }
 });
 

@@ -430,6 +430,45 @@ export function replaceTrackedPress(
   owner.current = stopped ? null : next;
 }
 
+const activePointers = new WeakMap<
+  Window,
+  { owners: number; paths: Map<number, EventTarget[]>; dispose: () => void }
+>();
+
+/** Record presses even before a grip starts tracking its own pointer. */
+export function retainPointerPresses(view: Window): () => void {
+  let tracking = activePointers.get(view);
+  if (!tracking) {
+    const paths = new Map<number, EventTarget[]>();
+    const remember = (event: PointerEvent) => paths.set(event.pointerId, event.composedPath());
+    const forget = (event: PointerEvent) => paths.delete(event.pointerId);
+    const clear = () => paths.clear();
+    view.addEventListener('pointerdown', remember, true);
+    view.addEventListener('pointerup', forget, true);
+    view.addEventListener('pointercancel', forget, true);
+    view.addEventListener('blur', clear);
+    tracking = {
+      paths,
+      owners: 0,
+      dispose: () => {
+        view.removeEventListener('pointerdown', remember, true);
+        view.removeEventListener('pointerup', forget, true);
+        view.removeEventListener('pointercancel', forget, true);
+        view.removeEventListener('blur', clear);
+        paths.clear();
+      },
+    };
+    activePointers.set(view, tracking);
+  }
+  tracking.owners++;
+  return () => {
+    if (--tracking.owners === 0) {
+      tracking.dispose();
+      activePointers.delete(view);
+    }
+  };
+}
+
 /**
  * Follow one press on `window` and turn it into a drag of `nodeId` once it has
  * traveled `threshold` pixels; a release before that leaves the click alone.
@@ -481,38 +520,46 @@ export function trackPress(
   };
   pending.add(tracked);
   const editable = grip && isEditable(start.path ?? [], grip);
-  const suppressSelection = (event: Event) => {
-    if (begun || (!editable && eligible())) event.preventDefault();
-  };
-  const trackOtherPointers =
-    !!grip && (start.pointerType === 'mouse' || start.pointerType === 'pen');
-  const otherPresses = new Map<number, EventTarget[]>();
-  const rememberOtherPress = (event: PointerEvent) => {
-    if (!begun && event.pointerId !== start.pointerId && event.button === 0)
-      otherPresses.set(event.pointerId, event.composedPath());
-  };
-  const forgetOtherPress = (event: PointerEvent) => {
-    otherPresses.delete(event.pointerId);
-  };
+  let releasePresses = grip ? retainPointerPresses(targetWindow) : undefined;
   const stopTrackingOtherPointers = () => {
-    if (!trackOtherPointers) return;
-    otherPresses.clear();
-    targetWindow.removeEventListener('pointerdown', rememberOtherPress, true);
-    targetWindow.removeEventListener('pointerup', forgetOtherPress, true);
-    targetWindow.removeEventListener('pointercancel', forgetOtherPress, true);
+    releasePresses?.();
+    releasePresses = undefined;
+  };
+  const eventElement = (event: Event) => {
+    const source = event.composedPath()[0] ?? event.target;
+    return source && 'nodeType' in source && source.nodeType === 3
+      ? (source as Text).parentElement
+      : source;
+  };
+  const anotherPointer = (target: EventTarget | null) => {
+    if (
+      !grip ||
+      !isElement(target) ||
+      target === grip ||
+      start.path?.includes(target) ||
+      composedContains(grip, target)
+    )
+      return false;
+    const paths = activePointers.get(targetWindow)?.paths;
+    if (paths) {
+      for (const [id, path] of paths) {
+        if (id !== start.pointerId && path.includes(target)) return true;
+      }
+    }
+    return false;
+  };
+  const suppressSelection = (event: Event) => {
+    if (begun || (!editable && !anotherPointer(eventElement(event)) && eligible()))
+      event.preventDefault();
   };
   const suppressNativeDrag = (event: Event) => {
-    if (!begun && !eligible()) return;
-    const source = event.composedPath()[0] ?? event.target;
-    const target =
-      source && 'nodeType' in source && source.nodeType === 3
-        ? (source as Text).parentElement
-        : source;
-    if (!grip || !isElement(target)) return;
-    if (trackOtherPointers) {
-      if (!begun && target !== grip && !start.path?.includes(target) && !insideGrip(target, grip)) {
-        for (const path of otherPresses.values()) if (path.includes(target)) return;
-      }
+    if (begun) {
+      event.preventDefault();
+      return;
+    }
+    const target = eventElement(event);
+    if (!grip || !isElement(target) || anotherPointer(target) || !eligible()) return;
+    if (start.pointerType === 'mouse' || start.pointerType === 'pen') {
       event.preventDefault();
       return;
     }
@@ -707,11 +754,6 @@ export function trackPress(
     stop(reason, consumeRelease);
     if (dragging) controller.cancel(reason === 'escape' ? 'escape' : 'outside');
   };
-  if (trackOtherPointers) {
-    targetWindow.addEventListener('pointerdown', rememberOtherPress, true);
-    targetWindow.addEventListener('pointerup', forgetOtherPress, true);
-    targetWindow.addEventListener('pointercancel', forgetOtherPress, true);
-  }
   targetWindow.addEventListener('pointerout', onOut, true);
   targetWindow.addEventListener('selectstart', suppressSelection, true);
   shadow?.addEventListener('selectstart', suppressSelection, true);

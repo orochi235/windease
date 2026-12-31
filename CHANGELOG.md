@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow native selection and dragging from another pointer while a handle press is pending.
+
 - Honor calculated CSS gutters when choosing a drop insertion seam.
 
 - Keep wrapped flow seam lookup linear even when many panes overlap the hovered line.

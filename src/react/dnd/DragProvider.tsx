@@ -22,7 +22,7 @@ import {
 } from './DragContext.js';
 import { type DragOverlayRenderer, defaultDragOverlay } from './defaultDragOverlay.js';
 import { useOverlayMount } from './overlayMount.js';
-import { documentForDrag } from './pointerDrag.js';
+import { documentForDrag, retainPointerPresses } from './pointerDrag.js';
 import { useStoreDragController } from './useStoreDragController.js';
 
 export interface DragProviderProps {
@@ -123,6 +123,10 @@ export function DragProvider({
 // This sibling's layout effect runs before the effects in the app's children.
 function ReviveDragController({ controller }: { controller: DragController }) {
   useLayoutEffect(() => controller.revive(), [controller]);
+  useLayoutEffect(
+    () => (typeof window === 'undefined' ? undefined : retainPointerPresses(window)),
+    [],
+  );
   return null;
 }
 
