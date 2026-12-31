@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout_6` (3 files, 103 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next pass is expected to find fewer than 1 new defect (0.86). The next defect should cost about $0.19. `skulkr ledger report layout_6` rewrites this file from the ledger.
+Stopped: the next pass is expected to find fewer than 1 new defect (0.85). The next defect should cost about $0.35. `skulkr ledger report layout_6` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -23,6 +23,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   6 | codex  |        0 |   0 |        2 |   2 |   0 |        2.8 |    0.8 |    71.4% | $0.10 |    $0.52 |     1.0 |
 |   7 | codex  |        1 |   1 |        3 |   3 |   0 |        5.6 |    2.6 |    85.7% | $0.26 |    $0.43 |     1.6 |
 |   8 | codex  |        0 |   0 |        3 |   3 |   0 |        5.6 |    2.6 |    87.5% | $0.14 |    $0.48 |     1.0 |
+|   9 | codex  |        1 |   1 |        4 |   4 |   0 |        9.3 |    5.3 |    92.3% | $0.30 |    $0.43 |     0.9 |
+|  10 | codex  |        1 |   0 |        4 |   3 |   1 |        5.3 |    1.4 |    55.9% | $0.25 |    $0.49 |     0.8 |
+|  11 | codex  |        2 |   1 |        5 |   4 |   0 |       10.5 |    5.5 |    53.6% | $0.34 |    $0.46 |     1.4 |
+|  12 | codex  |        1 |   0 |        5 |   3 |   1 |        6.4 |    1.4 |    35.4% | $0.31 |    $0.53 |     1.3 |
 
 ## Estimates
 
@@ -31,8 +35,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        45 |      108 |      183.2 |   75.2 |    32.7% |       – |
-| all sources | Chao2     |        45 |      108 |        8.0 |   75.2 |    32.7% |       – |
+| codex       | Chao2     |         4 |        2 |        2.0 |    0.0 |     0.0% |       – |
+| all sources | Chao2     |        49 |      110 |       12.0 |   72.4 |    31.9% |       – |
 
 ## Defects
 
@@ -148,3 +152,5 @@ Each source's column counts the occasions that found the defect.
 | D106 | Zoom can place a pane beyond the viewport without reporting overflow                                                                                                 | src/layout/zoom.ts:40 (zoomLayout)                            |     2 |     1 | low      |
 | D107 | Splitting a collapsed pane on an inactive page can activate its dormant zoom                                                                                         | src/layout/zoom.ts:23 (renamedZoom)                           |     3 |     1 | medium   |
 | D108 | Ignoring channels, as the warp module documentation describes, loses tab geometry in a warped stack                                                                  | src/layout/warp.ts:11 (warp module documentation)             |     7 |     1 | low      |
+| D109 | Warp's public documentation promises channel projection that custom passes must actually perform themselves                                                          | src/layout/warp.ts:12 (warp)                                  |     9 |     3 | medium   |
+| D110 | Stacking onto a hidden zoom target activates its dormant zoom                                                                                                        | src/layout/zoom.ts:23 (renamedZoom)                           |    11 |     2 | medium   |

@@ -1,0 +1,357 @@
+{
+ "run": 646,
+ "areas": [
+  {
+   "area": "layout.warp_2",
+   "ledgerCommit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4013d95dfd44a66600793bc27860b79a06120c07",
+     "defects": [
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/swell.ts",
+        "src/layout/warp/map-result.ts",
+        "src/layout/warp/tilt.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": true,
+       "files": [
+        "src/layout/strip/handles.ts",
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/map-result.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/invert.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/swell.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/pass.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts",
+        "src/layout/desktop/resize.ts",
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/compose.ts",
+        "src/layout/desktop/resize.ts",
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/tilt.ts",
+        "src/layout/warp/compose.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/tilt.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts",
+        "src/layout/stack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] Collapsed tab-band scale (scour) fixed d90e6d5fa, with follow-up b1431348c.",
+       "sha": "d90e6d5fa"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Sticky reveal frame (scour) fixed e32cbc495.",
+       "sha": "e32cbc495"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] Empty grid divider band (scour) fixed b464daf34. Grid generation records up to two owner IDs per band and visits the bordering cells’ cross tracks.",
+       "sha": "b464daf34"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Divider coverage across both cells (scour) fixed b464daf34. Grid generation records up to two owner IDs per band and visits the bordering cells’ cross tracks.",
+       "sha": "b464daf34"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] Divider movement after cell reorder (scour) fixed b464daf34. Grid generation records up to two owner IDs per band and visits the bordering cells’ cross tracks.",
+       "sha": "b464daf34"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] Frozen track gaps (scour) fixed 49eef6726, with follow-up 9b5d48fdc. Warp groups retain flat and drawn starts, and weak track entries live with the insets.",
+       "sha": "49eef6726"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] Coincident frozen track order (scour) fixed 49eef6726, with follow-up 9b5d48fdc. Warp groups retain flat and drawn starts, and weak track entries live with the insets.",
+       "sha": "49eef6726"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] One-pixel desktop drag jump (scour) fixed 4d0dccb87.",
+       "sha": "4d0dccb87"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Desktop drag moves backward (scour) fixed 4d0dccb87.",
+       "sha": "4d0dccb87"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Move-locked desktop corner (scour) fixed f1d16a4bb. Each corner grip stores up to two ranges, and a limited drag can project one pane up to 16 additional times through the pass chain.",
+       "sha": "f1d16a4bb"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Swell corner width limit (scour) fixed f1d16a4bb. Each corner grip stores up to two ranges, and a limited drag can project one pane up to 16 additional times through the pass chain.",
+       "sha": "f1d16a4bb"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Tilt corner height limit (scour) fixed f1d16a4bb. Each corner grip stores up to two ranges, and a limited drag can project one pane up to 16 additional times through the pass chain.",
+       "sha": "f1d16a4bb"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Sliced divider inverse anchor (scour) fixed 53ebaeccb. Tilt keeps a weak owner entry per pane-owned resize handle until the layout is released.",
+       "sha": "53ebaeccb"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] Tall vertical grip inverse depth (scour) fixed 53ebaeccb. Tilt keeps a weak owner entry per pane-owned resize handle until the layout is released.",
+       "sha": "53ebaeccb"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Equal header rectangles collide (scour) fixed 50b3a33a0. The public channel definition gains an optional owner map.",
+       "sha": "50b3a33a0"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour646-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 33,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 2.0015420526315792,
+     "minutes": 17.397328947368425
+    }
+   ]
+  },
+  {
+   "area": "layout_6",
+   "ledgerCommit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4013d95dfd44a66600793bc27860b79a06120c07",
+     "defects": [
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp/pass.ts",
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/strategy.ts",
+        "src/layout/stack.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Custom-pass channel contract (scour) fixed 5075d886c. Documentation verified with a temporary probe.",
+       "sha": "5075d886c"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Hidden zoom target replacement (scour) fixed 9c786981d.",
+       "sha": "9c786981d"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour646-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 33,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.2668722736842105,
+     "minutes": 2.3196438596491227
+    }
+   ]
+  },
+  {
+   "area": "layout.strip_1",
+   "ledgerCommit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4013d95dfd44a66600793bc27860b79a06120c07",
+     "defects": [
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/admission.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Capped leading fill seam with slack (scour) fixed ec7820bf. Documented the ruled behavior and verified it with a temporary probe.",
+       "sha": "ec7820bf"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] Travel blocked by a controlled hold (scour) fixed 3cfa378d6, with follow-up 70f249680. Hosts with placement controllers check candidate items for a controller and its resize lock when building the row.",
+       "sha": "3cfa378d6"
+      }
+     ],
+     "commits": 19,
+     "branch": "scour646-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 33,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.2668722736842105,
+     "minutes": 2.3196438596491227
+    }
+   ]
+  }
+ ],
+ "commit": "4013d95dfd44a66600793bc27860b79a06120c07",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T00:38:54.014Z"
+}
