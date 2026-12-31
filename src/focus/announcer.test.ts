@@ -2332,3 +2332,41 @@ it('continues announcing deferred moves after a scope query throws', async () =>
   await Promise.resolve();
   expect(adapter.spoken).toEqual(['Editor moved to Target, position 1 of 1']);
 });
+
+it.each(['flow', 'redraw'] as const)('compares a reorder against the frame before %s', (change) => {
+  const store = row('source', ['editor', 'notes', 'preview']);
+  const source = id('source');
+  const viewport = { w: 400, h: 100 };
+  store.updateContainerConfig(source, { fill: true, maxItems: change === 'flow' ? 2 : 3 });
+  runStrategyForContainer(store, source, viewport, stripStrategy, undefined);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  store.events.on('container.configChanged', () => {
+    runStrategyForContainer(
+      store,
+      source,
+      viewport,
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (node) => node.id !== id('notes'),
+    );
+  });
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.transact(() => {
+    if (change === 'flow') {
+      store.reorderInParent(id('preview'), 1);
+      store.setHints(source, { render: 'flow' });
+    } else {
+      store.updateContainerConfig(source, { gap: 5 });
+      store.reorderInParent(id('editor'), 1);
+    }
+  });
+  expect(adapter.spoken).toEqual([
+    change === 'flow' ? 'Editor moved to position 1 of 3' : 'Editor moved to position 1 of 2',
+  ]);
+});

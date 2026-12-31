@@ -128,15 +128,9 @@ function projectPeers(
     return (!isCollapsed(id) && fits) || heldBefore(id);
   };
   // A layout that knows its viewport has already left out what has no room.
-  const sized = Boolean(
-    focusLayoutInputs(
-      store,
-      previousParent,
-      undefined,
-      undefined,
-      previous?.retired && (previous.retired[0] ?? null),
-    ).viewport,
-  );
+  const sized = previous?.retired
+    ? previous.retired.some((layout) => layout.viewport)
+    : Boolean(focusLayoutInputs(store, previousParent).viewport);
   /** Whether a pane only the old arrangement shows could be reached in it. */
   const left = (id: NodeId) => {
     // A dated measurement is of the new arrangement, or too old to overrule the layout.

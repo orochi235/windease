@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Compare focus positions against the previous renderer frame when container settings change.
+
 - Keep focus position announcements within the host scope and recover from a failed scope query.
 
 - Announce a pane as closed when it is hidden and removed in the same transaction.

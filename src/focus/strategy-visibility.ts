@@ -685,51 +685,6 @@ export function retiredLayout(store: Store, node: Node): HeadlessLayout | undefi
     : undefined;
 }
 
-/** Capture the renderers of an outgoing installation before commit listeners can draw again. */
-export function captureOutgoingLayouts(store: Store, node: Node): HeadlessLayout[] {
-  const container = node.container;
-  if (!container || node.hints?.render === 'flow') return [];
-  const strategyId = container.strategyId;
-  const installation = installedStrategy(container);
-  const layouts: HeadlessLayout[] = [];
-  for (const host of focusHosts(store, node.id)) {
-    const viewport = host.viewport();
-    const strategy = host.registry.get(strategyId);
-    if (!viewport || !strategy) continue;
-    const state = container.state;
-    layouts.push({
-      strategyId,
-      installation,
-      strategy,
-      isCurrent: () => false,
-      inputs: rememberInputs(
-        {
-          viewport,
-          state,
-          storedState: state,
-          natural: undefined,
-          includeChild: host.includeChild,
-          pointer: host.pointer(),
-          drag: host.drag(),
-          registry: host.registry,
-        },
-        new Map(host.natural()),
-      ),
-    });
-  }
-  if (layouts.length > 0) return layouts;
-  const noted = retiredLayout(store, node);
-  if (!noted) return [];
-  const inputs = noted.inputs;
-  if (!inputs) return [noted];
-  return [
-    {
-      ...noted,
-      inputs: rememberInputs(inputs, inputs.natural && new Map(inputs.natural)),
-    },
-  ];
-}
-
 /** The last viewport measured for this strategy, even during host attachment. */
 export function notedViewport(store: Store, parent: Node, strategy: AnyStrategy): Size | undefined {
   const noted = notedLayout(store, parent);
@@ -980,7 +935,7 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
   records?: ReadonlyMap<NodeId, Node | undefined> | undefined;
   /** Renderers of the outgoing installation, including an empty list when none drew it. */
-  retired?: readonly HeadlessLayout[] | undefined;
+  retired?: readonly ReturnType<typeof focusLayoutInputs>[] | undefined;
 }
 
 export function projectedFocusPromotion(
