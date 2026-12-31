@@ -4,12 +4,13 @@ import { placeRunRespectingPins } from '../pinning.js';
 import type { SplitInput } from '../split-types.js';
 import { isSameRecord, isStillIn, requireNode, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
-import { registerVisibleWrapper } from '../store/lifecycle.js';
+import { captureRemovalTabs, registerVisibleWrapper } from '../store/lifecycle.js';
 import {
   type BindingRehomeOptions,
   type GroupReplacementMoveOptions,
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
+  REPLACED_SLOT_TABS,
   REQUIRE_EMPTY_REHOME,
 } from '../store/options.js';
 import { captureSlot } from '../store/replace-slot.js';
@@ -221,7 +222,8 @@ function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
 export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions): void {
   const store = c.store;
   const { parentId, children, at } = planUnsplit(store, groupId, opts);
-  const { lifecycle } = requireNode(c, groupId);
+  const group = requireNode(c, groupId);
+  const { lifecycle } = group;
   store.transact(() => {
     const survivor = children.length === 1 ? children[0] : undefined;
     const slot = survivor === undefined ? undefined : captureSlot(c, groupId, survivor);
@@ -247,15 +249,18 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
             },
           };
     // The group stays available to departure hooks until the operation removes it.
-    store.moveNodes(children, parentId, at, {
+    const tabs = captureRemovalTabs(c, requireNode(c, parentId), group);
+    const move: GroupReplacementMoveOptions = {
       ...arrival,
       [KEEP_REPLACED_SLOT_PARENT]: new Set([groupId]),
-    } as GroupReplacementMoveOptions);
+    };
+    store.moveNodes(children, parentId, at, move);
     if (isSameRecord(c, groupId, lifecycle)) {
       const removal: BindingRehomeOptions = {
         force: true,
         rehome: parentId,
         [REQUIRE_EMPTY_REHOME]: true,
+        ...(tabs && { [REPLACED_SLOT_TABS]: tabs }),
       };
       store.unregisterNode(groupId, removal);
     }

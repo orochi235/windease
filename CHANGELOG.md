@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Choose a stack’s fallback tab from the original slot when dissolving its active split group.
+
 - Preserve panes moved into a dissolving split group by departure hooks.
 
 - Preserve pins set by departure hooks when splitting or stacking panes into a wrapper.

@@ -1,4 +1,5 @@
 import type { NodeId } from '../node.js';
+import type { DepartureStanding } from './lifecycle.js';
 
 /** `container.strategyId` a stack carries. Named here because `stackNodes`
  *  recognises an existing stack by it. */
@@ -92,7 +93,11 @@ export const DEFER_PARENT_COALESCENCE = Symbol('deferParentCoalescence');
 /** Local child transfers that precede the removal of an enclosing binding. */
 export const REHOME_NESTED_BINDINGS = Symbol('rehomeNestedBindings');
 export type NestedRehomes = ReadonlyMap<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>;
+/** The tab order before a replacement temporarily moved the departing slot. */
+export const REPLACED_SLOT_TABS = Symbol('replacedSlotTabs');
+
 export type BindingRehomeOptions = UnregisterOptions & {
+  [REPLACED_SLOT_TABS]?: DepartureStanding;
   [REQUIRE_EMPTY_REHOME]?: true;
   [DESTROY_BEFORE_REHOME]?: readonly NodeId[];
   [DEFER_PARENT_COALESCENCE]?: (coalesce: () => void) => void;
