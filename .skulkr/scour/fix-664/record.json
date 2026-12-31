@@ -1,0 +1,173 @@
+{
+ "run": 664,
+ "areas": [
+  {
+   "area": "stories.grid-nav",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+     "defects": [
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/MoveNodes.stories.tsx"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/MoveNodes.stories.tsx"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/MoveNodes.stories.tsx"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/PagedGrid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/PagedGrid.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] Keyboard moves changed one comparison board (scour) — fixed 69390f3d4, with the regression test locator updated in 3fe2ddb0c.",
+       "sha": "69390f3d4"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] Comparison prose omitted selected Dock panes (scour) — fixed 2d10f8882.",
+       "sha": "2d10f8882"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] Comparison prose omitted Src auto-unsplit (scour) — fixed 2d10f8882.",
+       "sha": "2d10f8882"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] Fixed cells overrode flowed card order (scour) — fixed 70eac9daf.",
+       "sha": "70eac9daf"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] Flowed page switchers accepted drops (scour) — fixed 93b23ce81.",
+       "sha": "93b23ce81"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour664-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 279,
+       "total": 279
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3796955000000001,
+     "minutes": 8.688645833333334
+    }
+   ]
+  },
+  {
+   "area": "stories.accept-controlled",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+     "defects": [
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ContentSizing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ContentSizing.stories.tsx"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/content-sizing.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] Imperative width-only root stayed unshown (scour) — fixed 843063b6c. Verified with a temporary test and removed it.",
+       "sha": "843063b6c"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Story teardown unregistered the pane twice (scour) — fixed 9a2e5efa4.",
+       "sha": "9a2e5efa4"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Widened shelf badges overlapped (scour) — fixed c198913d6.",
+       "sha": "c198913d6"
+      }
+     ],
+     "commits": 9,
+     "branch": "scour664-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 279,
+       "total": 279
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.22781730000000003,
+     "minutes": 5.2131875
+    }
+   ]
+  }
+ ],
+ "commit": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T03:25:16.293Z"
+}

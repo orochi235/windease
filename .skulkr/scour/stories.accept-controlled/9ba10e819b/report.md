@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.accept-controlled` (8 files, 1423 li
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: D46 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.39. `skulkr ledger report stories.accept-controlled` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: the next defect would cost about $0.56, over the limit of $0.42 (4× the $0.11 going rate). The next defect should cost about $0.56. `skulkr ledger report stories.accept-controlled` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -47,6 +47,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  30 | codex  |        3 |   2 |       50 |  28 |   8 |       97.4 |   47.4 |    27.5% | $0.49 |    $0.27 |     3.1 |
 |  31 | codex  |        2 |   0 |       50 |  26 |  10 |       82.7 |   32.7 |    24.6% | $0.52 |    $0.28 |     3.5 |
 |  32 | codex  |        2 |   1 |       51 |  27 |  10 |       86.3 |   35.3 |    25.1% | $0.59 |    $0.29 |     3.8 |
+|  33 | codex  |        2 |   2 |       53 |  29 |  10 |       93.8 |   40.8 |    26.5% | $0.50 |    $0.29 |     3.3 |
+|  34 | codex  |        1 |   1 |       54 |  30 |  10 |       97.7 |   43.7 |    27.2% | $0.42 |    $0.29 |     2.5 |
+|  35 | codex  |        1 |   0 |       54 |  29 |  11 |       91.1 |   37.1 |    26.0% | $0.45 |    $0.30 |     2.8 |
+|  36 | codex  |        2 |   0 |       54 |  28 |  11 |       88.6 |   34.6 |    24.7% | $0.56 |    $0.31 |     2.5 |
 
 ## Estimates
 
@@ -55,8 +59,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         8 |        7 |        9.0 |    2.0 |    16.8% |       – |
-| all sources | Chao2     |        32 |       51 |       32.0 |   35.3 |    25.1% |       – |
+| codex       | Chao2     |         4 |        3 |        3.0 |    0.0 |    10.0% |       – |
+| all sources | Chao2     |        36 |       54 |       36.0 |   34.6 |    24.7% |       – |
 
 ## Defects
 
@@ -115,3 +119,6 @@ Each source's column counts the occasions that found the defect.
 | D49 | The canvas example leaves its root in the mounted lifecycle state                                            | src/react/stories/CanvasHost.stories.tsx:26 (makeStore)                                                                  |    30 |     2 | low      |
 | D50 | The content-sizing examples leave both roots unable to hide                                                  | src/react/stories/ContentSizing.stories.tsx:25 (makeDock), src/react/stories/ContentSizing.stories.tsx:226 (makeNoteRow) |    30 |     2 | low      |
 | D51 | The card-count controls lose keyboard focus when the count reaches its minimum or maximum                    | src/react/stories/Channels.stories.tsx:81 (RecedingRow)                                                                  |    32 |     1 | low      |
+| D52 | Widening the shelf makes two pinned badges paint over one another                                            | src/react/stories/ContentSizing.stories.tsx:371 (WithheldCard)                                                           |    33 |     1 | low      |
+| D53 | The imperative width-only example leaves its root unshown                                                    | src/react/stories/ContentSizing.stories.tsx:304 (WidthOnlyFill)                                                          |    33 |     2 | low      |
+| D54 | Leaving Width Only Fill unregisters the imperative pane twice                                                | src/react/stories/ContentSizing.stories.tsx:311 (WidthOnlyFill)                                                          |    34 |     3 | medium   |
