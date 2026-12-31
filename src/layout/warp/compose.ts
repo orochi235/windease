@@ -63,6 +63,7 @@ import {
   INVERT_FLOAT_GRAB,
   type Pass,
   type PassArgs,
+  seamCenter,
   SPLIT_GRID_SEAMS,
   SWELL_AXIS,
   SWELL_SPLIT_AXIS,
@@ -70,12 +71,6 @@ import {
   type TiltPass,
   type TrackBand,
 } from './pass.js';
-
-/** Where a strip seam sits, wherever its slice of a band shared with others is drawn. */
-function seamCenter({ rect, seamSlice }: Affordance, axis: 'x' | 'y'): number {
-  const at = seamSlice ? seamSlice.count / 2 - seamSlice.index : 0.5;
-  return rect[axis] + rect[axis === 'x' ? 'w' : 'h'] * at;
-}
 
 interface ContentPass {
   pass: Pass;
@@ -432,7 +427,7 @@ export function warp<TState, TMeta = unknown>(
     const { point: flatPoint, grabOffset: flatGrab } = flat.payload;
     if (!flatPoint) return flat;
     // The seam may lag the pointer, so measure from the seam and not the last move.
-    const change = flatPoint[axis] - (flatGrab?.[axis] ?? 0) - seamCenter(frames.original, axis);
+    const change = flatPoint[axis] - (flatGrab?.[axis] ?? 0) - seamCenter(frames.original.rect, axis, frames.original.seamSlice);
     if (!change) return flat;
     const gridTrack = Boolean(
       geometry[GRID_TRACK_PROPOSAL] && parseTrackSeam(unscopedAffordanceId(frames.original.id)),
@@ -453,7 +448,7 @@ export function warp<TState, TMeta = unknown>(
     if (!changingDepth && !crossSwell) return flat;
 
     const target = screenPoint[axis] - (screen.payload.grabOffset?.[axis] ?? 0);
-    const start = seamCenter(drawn, axis);
+    const start = seamCenter(drawn.rect, axis, drawn.seamSlice);
     if ((target - start) * change <= 0) return flat;
 
     const trialAt = (delta: number): LayoutEvent => {
@@ -469,7 +464,7 @@ export function warp<TState, TMeta = unknown>(
     };
     const projectAt = (delta: number) => {
       const seam = projectResize(input, frames.original, drawn.id, trialAt(delta), gridTrack);
-      return seam ? seamCenter(seam, axis) : start;
+      return seam ? seamCenter(seam.rect, axis, seam.seamSlice) : start;
     };
 
     // A resize can change the pane's depth and thus the scale of its seam.

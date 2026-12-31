@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Invert warped divider slices at their shared anchor and tall custom grips at their drawn depth.
+
 - Let rectangle channels name the owning pane for withheld children, including overlapping tab bands.
 
 - Keep desktop drags under the pointer when swell infers the grab from a fixed layout pointer.

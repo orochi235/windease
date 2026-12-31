@@ -2,7 +2,7 @@
 
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
-import { invertInFrame, mapResult, splitGridSeams } from './map-result.js';
+import { invertInFrame, mapResult, seamOwners, splitGridSeams } from './map-result.js';
 import { atLeastZero, clamp01, finiteOr, fractionOr } from './options.js';
 import {
   desktopResizeEdge,
@@ -11,6 +11,7 @@ import {
   INVERT_TRANSLATION,
   type Pass,
   type PassArgs,
+  seamCenter,
   SPLIT_GRID_SEAMS,
   type TiltPass,
   type TranslatingPass,
@@ -220,6 +221,7 @@ export function tilt(camera: Camera = {}): Pass {
           };
         },
         true,
+        true,
       );
       trace(
         'layout',
@@ -274,8 +276,11 @@ export function tilt(camera: Camera = {}): Pass {
         return affine;
       }
       const lens = lensOf(camera, args);
-      const projectedCenter = project({ x: original.x, y: original.y + original.h / 2 }, lens).y;
-      const y = point.y - (shown.y + shown.h / 2) + projectedCenter;
+      const center = seamCenter(original, 'y', affordance.seamSlice);
+      if (!seamOwners.has(shown))
+        return { ...affine, y: unproject(point, lens, original.y + original.h - center).y };
+      const projectedCenter = project({ x: original.x, y: center }, lens).y;
+      const y = point.y - seamCenter(shown, 'y', affordance.seamSlice) + projectedCenter;
       return { ...affine, y: unproject({ x: point.x, y }, lens).y };
     },
   };

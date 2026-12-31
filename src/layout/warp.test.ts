@@ -954,6 +954,37 @@ describe('warp uses the geometry that is drawn', () => {
     expect(reveal.sticky?.x).toBeCloseTo(shown.sticky!.get('c')!.x! + relativeX);
   });
 
+  it.each([100, 300])('inverts a tall custom grip drawn at y=%s in its own frame', (y) => {
+    const pass = tilt({ tilt: 1 });
+    const input = args({ container: { w: 400, h: 400 } });
+    const grip = { id: 'grip', kind: 'resize-y', rect: rect(100, y, 4, 100) } as const;
+    const draw = (affordance: typeof grip) =>
+      pass.apply({ ...resultOf({}), affordances: [affordance] }, input).affordances[0]!.rect;
+    const shown = draw(grip);
+    const point = { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 + 30 };
+    const flat = pass.invertAffordance!(point, grip.rect, shown, input, grip);
+    const moved = draw({ ...grip, rect: { ...grip.rect, y: flat.y - grip.rect.h / 2 } });
+    expect(moved.y + moved.h / 2).toBeCloseTo(point.y);
+  });
+
+  it.each([tilt({ tilt: 1 }), swell({ axis: 'y', gain: 2 })])(
+    'inverts first, middle and last slices at their shared divider under $name',
+    (pass) => {
+      const input = args({ container: { w: 400, h: 400 }, pointer: { x: 100, y: 170 } });
+      const panes = resultOf({ a: rect(0, 50, 100, 100) });
+      for (const index of [0, 1, 2]) {
+        const grip = {
+          id: `slice-${index}`, kind: 'resize-y', childId: 'a',
+          rect: rect(0, 144 + 4 * index, 100, 4), seamSlice: { index, count: 3 },
+        } as const;
+        const shown = pass.apply({ ...panes, affordances: [grip] }, input).affordances[0]!.rect;
+        const point = { x: shown.x, y: shown.y + shown.h * (1.5 - index) };
+        const flat = pass.invertAffordance!(point, grip.rect, shown, input, grip);
+        expect(flat.y).toBeCloseTo(150);
+      }
+    },
+  );
+
   it('keeps a tilted reveal handle beside the seam that opens its slot', () => {
     const result = warp(stripStrategy, [tilt({ tilt: 2 })]).layout({
       items: ['a', 'c'].map((id) => ({
@@ -1819,8 +1850,11 @@ describe('warp preserves strategy geometry', () => {
       { ...args(), affordance: warped },
     );
     const point = base.seen[0]!.payload.point!;
-    const delta = forward(camera, { x: 200, y: point.y }).y - forward(camera, { x: 200, y: 100 }).y;
-    expect(delta).toBeCloseTo(10);
+    const moved = camera.apply({
+      ...resultOf({}),
+      affordances: [{ ...affordance, rect: { ...affordance.rect, y: point.y - 2 } }],
+    }, args()).affordances[0]!.rect;
+    expect(moved.y + moved.h / 2).toBeCloseTo(at + 10);
   });
 
   it('maps stacked tabs in the same perspective frame as their band', () => {

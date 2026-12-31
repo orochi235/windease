@@ -60,6 +60,12 @@ export interface Pass {
   invert?(point: LayoutPoint, args: PassArgs): LayoutPoint;
 }
 
+/** Where a strip seam sits, wherever its slice of a band shared with others is drawn. */
+export function seamCenter(rect: Rect, axis: 'x' | 'y', seamSlice?: Affordance['seamSlice']): number {
+  const at = seamSlice ? seamSlice.count / 2 - seamSlice.index : 0.5;
+  return rect[axis] + rect[axis === 'x' ? 'w' : 'h'] * at;
+}
+
 export const SPLIT_GRID_SEAMS = Symbol('splitGridSeams');
 export const FLAT_TRACK_SEAM = Symbol('flatTrackSeam');
 export const INVERT_TRANSLATION = Symbol('invertTranslation');
