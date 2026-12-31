@@ -1,81 +1,166 @@
-/** Split a computed CSS value without separating the arguments of nested functions. */
-export function cssParts(value: string, separator = /\s/): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < value.length; i++) {
-    const char = value[i]!;
-    if (char === '(') depth++;
-    else if (char === ')') depth--;
-    else if (depth === 0 && separator.test(char)) {
-      if (i > start) parts.push(value.slice(start, i));
-      start = i + 1;
-    }
-  }
-  if (start < value.length) parts.push(value.slice(start));
-  return parts;
+const NUMBER = /[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?/;
+const LENGTH = new RegExp(`^(${NUMBER.source})(%|px)?$`);
+const TERM = new RegExp(`^\\s*(${NUMBER.source})(%|px|deg|grad|rad|turn)?`);
+const CONSTANT = /^\s*([-+]?)(pi|e|infinity|nan)(?![\w-]|\()/i;
+
+/** What one of a unit is worth, in pixels or radians. A percentage depends on its span. */
+const UNITS: Record<string, number> = {
+  px: 1,
+  deg: Math.PI / 180,
+  grad: Math.PI / 200,
+  rad: 1,
+  turn: 2 * Math.PI,
+};
+const CONSTANTS: Record<string, number> = {
+  pi: Math.PI,
+  e: Math.E,
+  infinity: Number.POSITIVE_INFINITY,
+  nan: Number.NaN,
+};
+
+// Quoted strings, comments and escapes are opaque to CSS value readers.
+const OPAQUE = /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]/;
+const opaqueAt = new RegExp(OPAQUE.source, 'y');
+const DIMENSIONS = new RegExp(
+  `url\\((?:${OPAQUE.source}|[^)"'\\\\])*\\)|${OPAQUE.source}|(${NUMBER.source})([a-z]+)(?![\\w-])|[a-z_-][\\w-]*`,
+  'gi',
+);
+
+/** Rewrite dimensions while leaving strings, comments, URLs and identifiers alone. */
+export function replaceDimensions(
+  value: string,
+  replace: (amount: number, unit: string, token: string) => string,
+): string {
+  return value.replace(DIMENSIONS, (token, amount, unit) =>
+    amount === undefined ? token : replace(Number(amount), unit.toLowerCase(), token),
+  );
 }
 
-/** Resolve a computed length-percentage. Computed lengths have already been converted to px. */
-export function cssLength(value: string, reference: number): number | undefined {
-  if (value.endsWith('px')) {
-    const length = Number(value.slice(0, -2));
-    return Number.isFinite(length) ? length : undefined;
+/** Split at a separator outside every parenthesis. */
+function splitOutside(value: string, separates: (char: string) => boolean): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let part = '';
+  for (let i = 0; i < value.length; i++) {
+    let char = value[i]!;
+    if (char === '/' || char === '"' || char === "'" || char === '\\') {
+      opaqueAt.lastIndex = i;
+      const opaque = opaqueAt.exec(value)?.[0];
+      if (opaque) {
+        i += opaque.length - 1;
+        if (!opaque.startsWith('/*')) {
+          part += opaque;
+          continue;
+        }
+        char = ' ';
+      }
+    }
+    if (char === '(') depth++;
+    else if (char === ')') depth--;
+    if (depth === 0 && separates(char)) {
+      parts.push(part);
+      part = '';
+    } else part += char;
   }
-  if (value.endsWith('%')) {
-    const percent = Number(value.slice(0, -1));
-    return Number.isFinite(percent) ? (percent / 100) * reference : undefined;
-  }
-  if (value === '0') return 0;
-  if (!value.includes('(')) return undefined;
+  parts.push(part);
+  return parts.map((item) => item.trim());
+}
 
-  const tokens =
-    value.match(/[a-z][a-z-]*(?=\()|(?:\d*\.\d+|\d+\.?\d*)(?:e[+-]?\d+)?(?:px|%)?|\S/gi) ?? [];
-  let cursor = 0;
-  const take = (token: string) => {
-    if (tokens[cursor] !== token) return false;
-    cursor++;
-    return true;
+/** The space-separated components of a CSS value. */
+export const components = (value: string): string[] =>
+  splitOutside(value, (char) => /\s/.test(char)).filter(Boolean);
+
+/** Transform arguments may use commas or spaces. */
+export const transformArguments = (value: string): string[] =>
+  splitOutside(value, (char) => /[,\s]/.test(char)).filter(Boolean);
+
+/** The comma-separated items of a CSS value. */
+export const listItems = (value: string): string[] => splitOutside(value, (char) => char === ',');
+
+const nearest = (value: number, step: number) => Math.round(value / step) * step;
+const ROUNDING: Record<string, (value: number, step: number) => number> = {
+  nearest,
+  up: (value, step) => Math.ceil(value / step) * step,
+  down: (value, step) => Math.floor(value / step) * step,
+  'to-zero': (value, step) => Math.trunc(value / step) * step,
+};
+
+const MATH: Record<string, (...values: number[]) => number> = {
+  calc: (value = Number.NaN) => value,
+  min: Math.min,
+  max: Math.max,
+  clamp: (low = Number.NaN, value = Number.NaN, high = Number.NaN) =>
+    Math.max(low, Math.min(value, high)),
+  abs: Math.abs,
+  sign: Math.sign,
+  hypot: Math.hypot,
+  round: (value = Number.NaN, step = 1) => nearest(value, Math.abs(step)),
+  mod: (value = Number.NaN, by = Number.NaN) => value - by * Math.floor(value / by),
+  rem: (value = Number.NaN, by = Number.NaN) => value % by,
+  // An angle is held in radians, which is also what a plain number means here.
+  sin: Math.sin,
+  cos: Math.cos,
+  tan: Math.tan,
+  asin: Math.asin,
+  acos: Math.acos,
+  atan: Math.atan,
+  atan2: Math.atan2,
+  pow: Math.pow,
+  sqrt: Math.sqrt,
+  log: (value = Number.NaN, base = Math.E) =>
+    base === Math.E ? Math.log(value) : Math.log(value) / Math.log(base),
+  exp: Math.exp,
+};
+
+/** Evaluate a computed math function, whose percentages are of `span`. */
+function evaluate(expression: string, span: number): number {
+  let rest = expression;
+  const take = (pattern: RegExp): RegExpExecArray | null => {
+    const match = pattern.exec(rest);
+    if (match) rest = rest.slice(match[0].length);
+    return match;
   };
-  const atom = (): number => {
-    if (take('-')) return -atom();
-    if (take('+')) return atom();
-    const token = tokens[cursor++];
-    if (token === '(' || token === 'calc') {
-      if (token === 'calc' && !take('(')) return NaN;
-      const result = sum();
-      return take(')') ? result : NaN;
+  const factor = (): number => {
+    const term = take(TERM);
+    if (term) return Number(term[1]) * (term[2] === '%' ? span / 100 : (UNITS[term[2]!] ?? 1));
+    const constant = take(CONSTANT);
+    if (constant) {
+      return (constant[1] === '-' ? -1 : 1) * CONSTANTS[constant[2]!.toLowerCase()]!;
     }
-    if (token === 'min' || token === 'max' || token === 'clamp') {
-      if (!take('(')) return NaN;
-      const args = [sum()];
-      while (take(',')) args.push(sum());
-      if (!take(')')) return NaN;
-      if (token === 'min') return Math.min(...args);
-      if (token === 'max') return Math.max(...args);
-      const [min, preferred, max] = args;
-      return args.length === 3 ? Math.max(min!, Math.min(preferred!, max!)) : NaN;
-    }
-    return token?.endsWith('%')
-      ? (Number(token.slice(0, -1)) / 100) * reference
-      : Number(token?.replace(/px$/, ''));
+    const sign = take(/^\s*([-+])(?=\s*[a-z(+-])/i);
+    if (sign) return sign[1] === '-' ? -factor() : factor();
+    const open = take(/^\s*([a-z][a-z\d-]*)?\(/);
+    if (!open) return Number.NaN;
+    const name = open[1] ?? 'calc';
+    const strategy = name === 'round' ? take(/^\s*(nearest|up|down|to-zero)\s*,/)?.[1] : undefined;
+    const values = [sum()];
+    while (take(/^\s*,/)) values.push(sum());
+    if (!take(/^\s*\)/)) return Number.NaN;
+    if (strategy) return ROUNDING[strategy]!(values[0]!, Math.abs(values[1] ?? 1));
+    return Object.hasOwn(MATH, name) ? MATH[name]!(...values) : Number.NaN;
   };
-  const product = () => {
-    let result = atom();
-    for (;;) {
-      if (take('*')) result *= atom();
-      else if (take('/')) result /= atom();
-      else return result;
+  const product = (): number => {
+    let value = factor();
+    for (let op = take(/^\s*([*/])/); op; op = take(/^\s*([*/])/)) {
+      value = op[1] === '*' ? value * factor() : value / factor();
     }
+    return value;
   };
-  const sum = () => {
-    let result = product();
-    for (;;) {
-      if (take('+')) result += product();
-      else if (take('-')) result -= product();
-      else return result;
+  const sum = (): number => {
+    let value = product();
+    for (let op = take(/^\s+([-+])\s/); op; op = take(/^\s+([-+])\s/)) {
+      value += op[1] === '-' ? -product() : product();
     }
+    return value;
   };
-  const result = sum();
-  return cursor === tokens.length && Number.isFinite(result) ? result : undefined;
+  const value = factor();
+  return rest.trim() ? Number.NaN : value;
+}
+
+/** A computed CSS `<length-percentage>` in pixels, or NaN when it cannot be read. */
+export function cssLength(value: string, span: number): number {
+  const match = LENGTH.exec(value);
+  if (match) return Number(match[1]) * (match[2] === '%' ? span / 100 : 1);
+  // An angle or a constant is no length by itself.
+  return value.includes('(') ? evaluate(value, span) : Number.NaN;
 }

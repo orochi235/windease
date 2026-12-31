@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { type FitMode, type PlacedRect, type View, viewTransform } from '../../index.js';
-import { components } from '../css-length.js';
+import { components } from '../../css-length.js';
 import { physicalEdges, type WritingAxes } from './logical.js';
 
 /** The transform that shows a laid-out box at `view`, or nothing for the

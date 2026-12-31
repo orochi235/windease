@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cssLength } from './css-length.js';
+import { cssLength } from '../css-length.js';
 
 it.each([
   ['calc(40px * sin(atan2(50%, 100px)))', 40 * Math.SQRT1_2],
@@ -24,3 +24,7 @@ it.each(['10deg', 'pi', 'e', 'calc(NaN * 1px)', 'calc(40px * sine(1))', 'calc(2p
     expect(cssLength(value, 200)).toBeNaN();
   },
 );
+
+it('reads signed groups, nested functions and exponent lengths', () => {
+  expect(cssLength('calc(-(10% + 1e1px) + max(20px, 30px))', 110)).toBeCloseTo(9);
+});

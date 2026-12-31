@@ -8,6 +8,7 @@ import {
   type LinearTransform,
   linearTransform,
   observeFit,
+  placementTransform,
   pointInElementBox,
   transformedBounds,
   transformedPlacementBounds,
@@ -916,4 +917,19 @@ describe('DOM view measurements', () => {
       iframe.remove();
     }
   });
+});
+
+it.each([
+  ['round(down, 50%, 10px)', 50],
+  ['mod(50%, 20px)', 15],
+  ['rem(50%, 20px)', 15],
+])('resolves %s against the destination width', (value, expected) => {
+  const pane = document.createElement('div');
+  pane.style.translate = value;
+  const rect = { x: 0, y: 0, z: 0, w: 110, h: 100 };
+  expect(placementTransform(pane, pane.style, rect)?.x).toBeCloseTo(expected);
+  pane.style.translate = '';
+  pane.style.scale = '2';
+  pane.style.transformOrigin = `${value} 0`;
+  expect(placementTransform(pane, pane.style, rect)?.x).toBeCloseTo(-expected);
 });

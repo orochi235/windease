@@ -1,4 +1,4 @@
-import { components, cssLength, listItems } from './react/css-length.js';
+import { components, cssLength, listItems } from './css-length.js';
 import { pathBounds } from './react/path-bounds.js';
 import { type LinearTransform, transformedBounds } from './view-dom.js';
 

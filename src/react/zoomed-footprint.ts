@@ -3,7 +3,7 @@ import { elementFrame } from '../element-frame.js';
 import { trace, type View } from '../index.js';
 import { screenDelta } from '../space.js';
 import { borderBoxSize, composedParent, renderedChildren } from '../view-dom.js';
-import { listItems } from './css-length.js';
+import { listItems } from '../css-length.js';
 import { canTransition } from './css-transitions.js';
 import { watchComputedStyle } from './stylesheet-watch.js';
 import { useElementBinding } from './useContainerLayout.js';

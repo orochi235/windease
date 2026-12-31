@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve percentage-dependent CSS math in resized transforms and transform origins.
+
 - Honor the pane’s own visibility and clip path in pointer hits, and allow top-layer panes to escape ancestor clips.
 
 - Restore opaque strategy config objects intact when canceling a drag.
