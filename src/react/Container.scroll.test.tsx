@@ -11,7 +11,11 @@ import {
 } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
-import { useDropContainerLayout, useElementBinding, useOverflowOrigin } from './useContainerLayout.js';
+import {
+  useDropContainerLayout,
+  useElementBinding,
+  useOverflowOrigin,
+} from './useContainerLayout.js';
 
 const Z = asNodeId('z');
 
@@ -77,7 +81,7 @@ it.each(['wrapper', 'ancestor'] as const)(
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <Surface margin={margin} />
         </StrategyRegistryProvider>
-      </Provider>,
+      </Provider>
     );
     const view = render(tree(0));
     try {

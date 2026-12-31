@@ -277,7 +277,11 @@ describe('container element bindings', () => {
     }
     const { getByTestId, getByRole } = render(<Probe />);
     expect(getByRole('status').textContent).toBe('');
-    expect(getByTestId('box').style.cssText).toBe(inline);
+    const style = getByTestId('box').style;
+    expect(style.marginLeft).toBe('0px');
+    expect(style.getPropertyPriority('margin-left')).toBe('important');
+    expect(style.transitionProperty).toBe('opacity');
+    expect(style.getPropertyPriority('transition-property')).toBe('important');
   });
 
   it('keeps one viewport observation under a fresh ref wrapper on every render', () => {
