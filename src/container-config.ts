@@ -39,6 +39,8 @@ export type DropConfig = {
    *  this shape, as Golden Layout puts a dropped tab in a stack of its own. A
    *  pane that already has this strategy is placed as it is. */
   wrap?: WrapConfig;
+  /** Also use `wrap` for an incoming pane dropped on a child's main-axis edge. */
+  wrapInsert?: boolean;
 } & (
   | {
       /** Select vacant cells, or also occupied cells in a compact grid with `'displace'`.

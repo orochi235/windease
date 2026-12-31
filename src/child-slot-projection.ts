@@ -32,7 +32,9 @@ export function childSlotProjection(
     const incumbent = beforeChildren().find(
       ({ id }) => id !== sourceId && tree.getAncestors(id).some(({ id }) => id === child.id),
     );
-    return incumbent && slotRecord(incumbent);
+    if (incumbent) return slotRecord(incumbent);
+    const source = tree.getNode(sourceId);
+    return source?.membership?.parentId === child.id ? source : undefined;
   };
   return { drawnAs, filterRecord };
 }

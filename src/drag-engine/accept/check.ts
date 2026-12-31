@@ -83,7 +83,8 @@ function countsChild(
   );
   return (child: Node) => {
     if (child.id === draggingId) return true;
-    return includeChild(filterRecord(child) ?? child) !== false;
+    const record = filterRecord(child) ?? child;
+    return record.id === draggingId || includeChild(record) !== false;
   };
 }
 
@@ -170,7 +171,12 @@ export function redirectedTo(
   plan: DropPlan,
 ): NodeId | undefined {
   const { targetId, outerId, promoted } = site;
-  const wrapperId = plan.kind === 'stack' || plan.kind === 'split' ? plan.wrapperId : undefined;
+  const wrapperId =
+    plan.kind === 'stack' || plan.kind === 'split'
+      ? plan.wrapperId
+      : plan.kind === 'insert'
+        ? plan.wrap?.id
+        : undefined;
   const wrapped = wrapperId !== undefined && isWithin({ store }, draggingId, wrapperId);
   const settledId = store.truth.getParent(wrapped ? wrapperId : draggingId)?.id;
   if (settledId === targetId && store.truth.getNode(targetId)?.lifecycle === site.targetLifecycle)

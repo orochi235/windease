@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Dockview and Golden Layout put incoming tabs into their own groups on main-axis edges. Other containers can opt in with drop.wrapInsert.
+
 - Batch root-order removals when replacing the contents of an existing store from a snapshot.
 
 - Resolve SVG view-box clips against the enclosing viewport and map nested SVG graphic bounds into the hit frame.

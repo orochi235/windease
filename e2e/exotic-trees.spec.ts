@@ -385,3 +385,20 @@ test('focus follows a Golden Layout tab to its new group', async ({ page }) => {
     page.getByRole('tablist').filter({ has: chat }).getByTestId('xt-tab-search'),
   ).toBeFocused();
 });
+
+test('a Dockview tab dragged to a group’s main-axis edge gets its own tab group', async ({
+  page,
+}) => {
+  await openStory(page, 'exotic--trees--presets');
+  await page.getByTestId('preset-picker').selectOption('dockview-vscode');
+  const original = group(page, 'group-2');
+  const tab = original.getByTestId('xt-tab-main.tsx');
+  await expect(tab).toHaveAttribute('aria-selected', 'false');
+  const box = await settledBox(original);
+  await dragMouse(page, centerOf(await settledBox(tab)), {
+    x: box.x + box.w * 0.6,
+    y: box.y + box.h - 10,
+  });
+  await expect(original.getByTestId('xt-tab-main.tsx')).toHaveCount(0);
+  await expect(page.getByTestId('xt-tab-main.tsx')).toHaveAttribute('aria-selected', 'true');
+});

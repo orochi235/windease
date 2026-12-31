@@ -1,3 +1,4 @@
+import { WRAPPED_INSERT_EDGE } from '../../dnd/dropIntent.js';
 import type { NodeId } from '../../node.js';
 import { coreOf } from '../../store/core.js';
 import { trace } from '../../trace.js';
@@ -25,14 +26,18 @@ export function plannedDrop(
   options?: Parameters<typeof planDrop>[3],
 ): PlannedDrop | undefined {
   const site = siteFor(world, draggingId, drop);
-  const structural = site?.structural || drop.tear;
+  const structural =
+    site?.structural ||
+    drop.tear ||
+    (drop.intent?.kind === 'insert' && drop.intent[WRAPPED_INSERT_EDGE]);
   const core = structural ? coreOf(world.store) : undefined;
   const version = core?.version;
   const journalSize = core?.journal.size;
   const plan = site && planDrop(world, draggingId, drop, options);
   if (!plan) return undefined;
   const namesWrapper =
-    (plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined;
+    ((plan.kind === 'stack' || plan.kind === 'split') && plan.wrapperId !== undefined) ||
+    (plan.kind === 'insert' && plan.wrap !== undefined);
   if (!namesWrapper && plan.kind !== 'tear') return { plan, site };
   const treeChanged = version !== core?.version || journalSize !== core?.journal.size;
   if (plan.kind === 'tear') {

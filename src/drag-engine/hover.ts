@@ -1,4 +1,4 @@
-import { type DropIntent, SPLIT_PREVIEW } from '../dnd/dropIntent.js';
+import { type DropIntent, SPLIT_PREVIEW, WRAPPED_INSERT_EDGE } from '../dnd/dropIntent.js';
 import { sameCell } from '../layout/same-cell.js';
 import type { ScreenPoint } from '../space.js';
 import { trace } from '../trace.js';
@@ -9,7 +9,8 @@ function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boole
   if (!a || !b) return false;
   if (a.kind !== b.kind) return false;
   if (a.kind === 'reject') return true;
-  if (a.kind === 'insert' && b.kind === 'insert') return a.index === b.index;
+  if (a.kind === 'insert' && b.kind === 'insert')
+    return a.index === b.index && a[WRAPPED_INSERT_EDGE] === b[WRAPPED_INSERT_EDGE];
   if (a.kind === 'cell' && b.kind === 'cell') {
     return sameCell(a.cell, b.cell);
   }

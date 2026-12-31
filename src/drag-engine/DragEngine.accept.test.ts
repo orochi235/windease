@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { collapse } from '../collapse.js';
 import { ContainerHost } from '../container-host/index.js';
-import type { DropIntent } from '../dnd/dropIntent.js';
+import { type DropIntent, WRAPPED_INSERT_EDGE } from '../dnd/dropIntent.js';
 import { projectDeparture } from '../drop-departure.js';
 import {
   asNodeId,
@@ -2057,4 +2057,38 @@ it.each([false, true])('admits the survivor from its mounted slot (throttled: %s
   } finally {
     host.destroy();
   }
+});
+
+it.each([
+  { optIn: false, edge: true, reorder: false, wraps: false },
+  { optIn: true, edge: false, reorder: false, wraps: false },
+  { optIn: true, edge: true, reorder: true, wraps: false },
+  { optIn: true, edge: true, reorder: false, wraps: true },
+])('previews the same insertion wrapper that commits (%j)', ({ optIn, edge, reorder, wraps }) => {
+  const store = fullStore();
+  const target = asNodeId('z2');
+  const source = asNodeId('p');
+  store.updateContainerConfig(target, {
+    drop: { wrapInsert: optIn, wrap: { strategyId: 'stack', autoPrune: true } },
+  });
+  if (reorder) store.moveNode(source, target);
+  const engine = new DragEngine(store);
+  engine.addDropTarget(
+    target,
+    at(SQUARE, {
+      getDropIntent: () => ({
+        kind: 'insert',
+        index: 0,
+        ...(edge ? { [WRAPPED_INSERT_EDGE]: true } : {}),
+      }),
+    }),
+  );
+  expect(engine.tryBegin(source)).toBe(true);
+  engine.updateHoverByPoint(50, 50);
+  const projected = engine.previewOutcome?.reader.getParent(source);
+  expect(projected).toBeDefined();
+  expect(projected?.id === target).toBe(!wraps);
+  if (wraps) expect(projected?.container).toMatchObject({ strategyId: 'stack', autoPrune: true });
+  engine.drop();
+  expect(store.truth.getParent(source)?.id).toBe(projected?.id);
 });

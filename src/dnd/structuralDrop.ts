@@ -72,6 +72,11 @@ export function splitDropWrap(config: unknown, sourceStrategyId: string | undefi
   return wrap?.strategyId === sourceStrategyId ? undefined : wrap;
 }
 
+/** The same wrapper is available on an insert edge only with explicit opt-in. */
+export function insertDropWrap(config: unknown, sourceStrategyId: string | undefined) {
+  return readDropConfig(config).wrapInsert ? splitDropWrap(config, sourceStrategyId) : undefined;
+}
+
 /**
  * Commit a split drop: `draggingId` and `ontoId` share a new strip in
  * `ontoId`'s slot. Under the target's `drop.wrap`, the source then sits in a

@@ -225,6 +225,7 @@ export function fromGoldenLayout(
         ...(zoom !== undefined ? { zoom } : {}),
         drop: {
           split: true,
+          wrapInsert: true,
           wrap: { strategyId: 'stack', config: stack, autoPrune: true, allowsPinning: false },
         },
       },
