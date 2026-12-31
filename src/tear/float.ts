@@ -23,7 +23,7 @@ import { PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { readTrialSize } from '../store/trial.js';
 import { writeIdentity } from '../store/write.js';
 import { trace } from '../trace.js';
-import { departureInto, prepareRelease } from './departure.js';
+import { departureInto, prepareRelease, recordFloatVisit } from './departure.js';
 import {
   containerStateFor,
   floatLayoutContext,
@@ -141,6 +141,7 @@ export function floatNode(
         store.assertPlacementPatch(id, patch, opts);
         if (Object.keys(patch).length > 0) store.patchPlacement(id, patch, admitted);
         if (input.size) store.setHints(id, { preferredSize: input.size });
+        recordFloatVisit(store, id);
         if (state !== undefined) store.setContainerState(parentId, state, admitted);
       },
     };

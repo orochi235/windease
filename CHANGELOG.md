@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep a new floating position when a docking hook floats the pane back into its source.
+
 - Measure max-content widths without starting CSS width transitions on the measurement element.
 
 - Restore a pane’s natural size when a transaction rolls back a replacement using its ID.
