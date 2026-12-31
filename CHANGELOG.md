@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep blocked panes out of the tab ring after an editor blurs inside an open shadow modal.
+
 - Preserve pane selection when a nested separator takes keyboard focus.
 
 - Keep model focus in sync when an editor synchronously redirects focus back to the requested pane.

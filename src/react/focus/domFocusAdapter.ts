@@ -227,7 +227,8 @@ export function nativeModalFor(
   }
   const doc = root.ownerDocument;
   const candidates = observed ?? new Set<Element>();
-  if (activeModal) candidates.add(activeModal);
+  const remembered = rememberedModals.get(root);
+  if (remembered?.ownerDocument === doc && isNativeModal(remembered)) candidates.add(remembered);
   const selector = 'dialog[open]';
   const collect = (dialog: Element) => {
     if (isNativeModal(dialog)) candidates.add(dialog);
@@ -269,7 +270,6 @@ export function nativeModalFor(
         }
       }
     }
-    const remembered = rememberedModals.get(root);
     if (remembered && candidates.has(remembered)) return remembered;
   }
   if (last) rememberedModals.set(root, last);
