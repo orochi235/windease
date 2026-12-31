@@ -32,6 +32,30 @@ test.describe('content-driven sizing', () => {
     await expect(measure).not.toHaveAttribute('data-transition-ran', '');
   });
 
+  for (const box of ['border-box', 'content-box']) {
+    test(`excludes a persistent scrollbar gutter from ${box} natural widths`, async ({ page }) => {
+      const story = `/?story=content-sizing--scrollbar-measurement&box=${box}`;
+      await page.goto(story);
+      const measure = page.getByTestId('scroll-measure');
+      const reportedWidth = page.getByTestId('reported-width');
+      const reportedHeight = page.getByTestId('reported-height');
+      const { width, gutter } = await measure.evaluate((el) => ({
+        width: el.clientWidth - 10,
+        gutter: (el as HTMLElement).offsetWidth - el.clientWidth - 4,
+      }));
+      expect(gutter).toBeGreaterThan(0);
+      await expect(reportedWidth).toHaveText(String(width));
+      const height = Number(await reportedHeight.textContent());
+      await page.getByRole('button', { name: 'Pad shell' }).click();
+      await expect(reportedHeight).toHaveText(String(height + 8));
+      await expect(reportedWidth).toHaveText(String(width));
+
+      await page.goto(`${story}&probe=intrinsic`);
+      await expect(measure).toHaveAttribute('data-probe', 'max-content');
+      await expect(reportedWidth).toHaveText('123');
+    });
+  }
+
   test('keeps panes in a row inside a content-sized flow Zone', async ({ page }) => {
     await openStory(page, 'content-sizing--content-sized-flow-zone');
     const zone = page.locator('[data-node="flow-palette"]');

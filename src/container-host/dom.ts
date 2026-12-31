@@ -32,8 +32,16 @@ const maxContentObservers = new Map<MutationObserver, () => void>();
 function contentWidth(el: Element, style: CSSStyleDeclaration): number | undefined {
   // An environment that does no layout (jsdom) answers with the declared value.
   if (!/px$/.test(style.width)) return undefined;
-  const chrome = style.boxSizing === 'border-box' ? chromeExtent(el).w : 0;
-  return Math.max(0, Number.parseFloat(style.width) - chrome);
+  const width = Number.parseFloat(style.width);
+  if (style.boxSizing !== 'border-box') return width;
+  const border = extent(style.borderLeftWidth, style.borderRightWidth);
+  const padding = extent(style.paddingLeft, style.paddingRight);
+  // The CSS border-box width includes the gutter, but the client box excludes it.
+  const gutter =
+    'offsetWidth' in el
+      ? Math.max(0, (el as HTMLElement).offsetWidth - el.clientWidth - Math.round(border))
+      : 0;
+  return Math.max(0, width - border - padding - gutter);
 }
 
 function restoreInlineStyle(el: Element, original: string | null): void {

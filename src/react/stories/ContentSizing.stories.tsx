@@ -511,3 +511,62 @@ export const IntrinsicWidthObservation: Story = () => {
     </>
   );
 };
+
+export const ScrollbarMeasurement: Story = () => {
+  const shell = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [sample, setSample] = useState({ w: 0, h: 0 });
+  const query = new URLSearchParams(window.location.search);
+  const maxContent = query.get('probe') === 'intrinsic';
+  const boxSizing = query.get('box') === 'content-box' ? 'content-box' : 'border-box';
+  useEffect(() => {
+    const host = new ContainerHost(new Store(), asNodeId('zone'), new Map());
+    const id = asNodeId('measure');
+    host.layout();
+    host.subscribe(() => {
+      host.layout();
+      const size = host.naturalSize(id);
+      if (size) setSample(size);
+    });
+    host.observeNatural(
+      id,
+      box.current!,
+      shell.current!,
+      maxContent ? { width: 'max-content' } : undefined,
+    );
+    return () => host.destroy();
+  }, [maxContent]);
+  return (
+    <>
+      <div ref={shell}>
+        <div
+          ref={box}
+          data-testid="scroll-measure"
+          data-probe={maxContent ? 'max-content' : 'content-box'}
+          style={{
+            boxSizing,
+            width: 180,
+            height: 30,
+            border: '2px solid',
+            padding: 5,
+            overflowX: 'hidden',
+            overflowY: 'scroll',
+            scrollbarGutter: 'stable',
+          }}
+        >
+          <div style={{ width: 123, height: 80 }} />
+        </div>
+      </div>
+      <output data-testid="reported-width">{sample.w}</output>
+      <output data-testid="reported-height">{sample.h}</output>
+      <button
+        type="button"
+        onClick={() => {
+          shell.current!.style.paddingTop = '8px';
+        }}
+      >
+        Pad shell
+      </button>
+    </>
+  );
+};
