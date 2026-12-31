@@ -96,8 +96,13 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
   if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
   const measurementChanged = (s.viewport === null) !== (v === null);
   s.viewport = v && { ...v };
-  const defaultChanged = measurementChanged && hostMeasurementChanged(s.store, s.parentId);
   inputsChanged(s);
+  // Told after this host's own readers: a watcher moving onto it would otherwise hear twice.
+  const defaultChanged = measurementChanged && hostMeasurementChanged(s.store, s.parentId);
+  if (defaultChanged) {
+    const core = coreOf(s.store);
+    if (!core.trial) core.publisher.layoutInputsChanged(s.parentId);
+  }
   if (defaultChanged || limitsReadViewport(s.store.truth, s.parentId))
     nestedHostChanged(s.store, s.parentId);
 }
