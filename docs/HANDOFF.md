@@ -5,13 +5,36 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## Next (2026-12-30)
+## Next: 3.1.0 (2026-12-31)
 
-- **The next nightly is the check on the Firefox focus tests** (09c9072a): `gh run list --workflow e2e-engines.yml`. Every nightly on
-  `main` from 2026-12-27 to 2026-12-30 failed, the last one started before the fix.
-- **This checkout's `node_modules` is behind the lockfile**: Playwright 1.64.1 (Firefox 157) against 1.66.1 (Firefox 162). Firefox 157
-  hides the F6 failure, and under Playwright it moves focus before a microtask runs, so the Tab tests fail there for another reason.
-  Run `npm ci` when no skulkr drain is using it, before trusting a local Firefox run.
+What the maintainer asked for, 2026-12-31: "pull and push. are we in a decent place to release 3.1?", "clean up the changelog. let's
+stop listing simple fixes there", "we're not releasing another fucking major", "don't pause the drain", "yes to making it faster",
+and "actually do all of those things" (split the engines workflow, run the three-engine suite on current `main`, and look into its
+`zoom-frame` and WebKit `desktop` failures).
+
+The number to move is failures in the three-engine suite, which `release.yml` waits on: 82 at defdc82fa (2026-12-31 nightly). Read it
+with `gh run list --workflow e2e-engines.yml`, then `gh run view <id>`.
+
+- **Two branches wait to land on `main`.** Neither is landed. Each has a worktree of its name under `.worktrees/`.
+  - `e2e-engines-split` (pushed) gives each engine its own runner. Its trial run is 53030215036, on `main` as it stood that afternoon
+    without the fixes below, so its WebKit and Firefox `view-dom` failures are expected. Land it if the three jobs ran in parallel.
+  - `overflow-probe-scroll` (local) holds two WebKit fixes and a test fix. Asking which margin wins set the generated margin to 0,
+    and WebKit clamped the scroll, so hovering a desktop shifted its windows; and fitted font-relative spacing jumped to its end
+    value during a font transition. `view-dom.spec.ts` measured over too short a span for Firefox's 1/60 px rounding.
+- **What was checked for `overflow-probe-scroll`.** Unit tests pass. The margin fix passed all 14 of the nightly's WebKit failures in a
+  local run. The font fix had not run in a browser when this was written. Logs: `.playwright-mcp/overflow-webkit.log` and
+  `overflow-firefox.log` end in `exit N`; the merge gate (`onto test`) went to `/private/tmp/claude-501/s/509594515903/scratchpad/gate.txt`.
+  Rerun whatever has no result.
+- **`zoom-frame` in Firefox** (66 of the 82) was `ZoneShell` throwing and unmounting the page. The Container case renders on `main` on
+  a Mac; the Linux run above is what confirms it. If it still throws there, `.playwright-mcp/engines-repro.mjs` prints the error.
+- **After both land,** run the suite on the merged commit. Pushing `main` needs the maintainer's word: the earlier push was for
+  that moment. A tag names one commit, so the drain can keep running; the commit needs its own green CI run.
+- **Before tagging,** remove any plain fix lines that fix runs already under way added to the changelog's `Unreleased`.
+- **`npx playwright test --project webkit <files>` reads the files as projects.** Write `--project=webkit`. Browser runs go through
+  `onto do --gui`, never on this machine, scripts included.
+- A Ladle of ours may still be up on port 61007.
+- Scour questions D340, D343, and D346 on `core.part1_4` await a ruling. D346 leaves undo's cursor out of step after a rollback.
+
 - **`main` moves by itself.** A skulkr fix drain and triage drain run on this repo and commit to local `main`. The maintainer okayed pushing
   the build fix and the 2026-12-30 push, not the ledger commits that keep arriving: read `git log --oneline @{u}..HEAD` and ask
   before pushing. A batch cut before 30dcd009 (the TS4076 fix) fails to build until it merges `main`.
