@@ -294,11 +294,17 @@ export const OneBatchVersusALoop: Story = () => {
           <code>transact</code>; the right calls <code>moveNodes</code> once.
         </p>
         <p>
-          Press both buttons. The loop inserts each node at 0 in turn, so the run arrives reversed —{' '}
-          <code>charlie bravo alpha</code> — while the batch resolves the insertion point once and
-          keeps source order. Incrementing the index by hand fails once the destination holds a pin:
-          with Echo pinned at 0, Alpha asks for 0 and lands at 1, then Bravo asks for 1 and lands in
-          front of Alpha.
+          Both buttons take the picked panes in tree order: Src panes before Dock panes. The loop
+          inserts each pane at 0, reversing the run. The batch resolves one insertion point and keeps
+          the run in order. With the starting selection, that puts <code>charlie bravo alpha</code>{' '}
+          at the front of Dock in the loop and <code>alpha bravo charlie</code> in the batch. Pick
+          Echo too and it joins the run, first in the loop result and last in the batch result.
+        </p>
+        <p>
+          Pick all four Src panes to see when Src dissolves. The loop settles after each move. When
+          only Delta remains, Src dissolves and lifts Delta into the root before its move to Dock.
+          The batch settles once, after all four panes have moved. Auto-unsplit dissolves a source
+          with exactly one child, so the batch leaves an empty Src.
         </p>
         <p>
           Each board moves once; press Reset to change the selection or run them again. Locking

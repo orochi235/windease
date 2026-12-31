@@ -31,6 +31,30 @@ test.describe('moveNodes', () => {
     }
   });
 
+  test('selecting Echo includes the existing Dock pane in tree order', async ({ page }) => {
+    await openStory(page, STORY);
+    await expect(page.locator('.pol-prose')).toContainText('Src panes before Dock panes');
+    await board(page, 'loop').getByTestId('pick-echo').check();
+    await page.getByTestId('move-loop').click();
+    await page.getByTestId('move-batch').click();
+    await expect(order(page, 'loop', 'src')).toHaveText('(gone)');
+    await expect(order(page, 'batch', 'src')).toHaveText('(gone)');
+    await expect(order(page, 'loop', 'dock')).toHaveText('echo charlie bravo alpha');
+    await expect(order(page, 'batch', 'dock')).toHaveText('alpha bravo charlie echo');
+  });
+
+  test('selecting every Src pane dissolves Src only in the loop', async ({ page }) => {
+    await openStory(page, STORY);
+    await expect(page.locator('.pol-prose')).toContainText('leaves an empty Src');
+    await board(page, 'loop').getByTestId('pick-delta').check();
+    await page.getByTestId('move-loop').click();
+    await page.getByTestId('move-batch').click();
+    await expect(order(page, 'loop', 'src')).toHaveText('(gone)');
+    await expect(order(page, 'batch', 'src')).toBeEmpty();
+    await expect(order(page, 'loop', 'dock')).toHaveText('delta charlie bravo alpha echo');
+    await expect(order(page, 'batch', 'dock')).toHaveText('alpha bravo charlie delta echo');
+  });
+
   test('the run keeps source order against one insertion point', async ({ page }) => {
     await openStory(page, STORY);
 
