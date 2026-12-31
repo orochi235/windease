@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve how legacy stacks distribute remaining height beside explicitly sized panes.
+
 - Migrate saved binarySplit and recursiveSplit layouts to supported strip layouts.
 
 - Keep a lone visible pane filling a migrated strict split when its sibling is hidden.

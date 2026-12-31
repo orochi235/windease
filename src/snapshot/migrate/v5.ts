@@ -1,4 +1,5 @@
 import { CONTAINER_CONFIG_KEYS } from '../../container-config.js';
+import { readCount, selectByCapacity } from '../../layout/capacity.js';
 import { withShare } from '../../layout/strip/extent.js';
 import { asNodeId } from '../../node.js';
 import { heldSlots, preservePinsAfterRemoval } from '../../pinning.js';
@@ -217,12 +218,25 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     const config = isRecord(container.config) ? container.config : {};
     // The tab stack arrived after v5. Older snapshots use a vertical row.
     if (container.strategyId === 'stack') {
+      let fill = config.fill !== false;
+      if (!fill) {
+        const visible = container.childOrder.flatMap((id) => {
+          const child = byId.get(id);
+          if (child?.lifecycle !== 'visible') return [];
+          const placement = child.membership?.placement;
+          return [{ id, placement: { pinned: placement?.pinned === true } }];
+        });
+        const cap = readCount(config.maxItems) ?? visible.length;
+        const { placed } = selectByCapacity(visible, cap);
+        fill = placed.some(({ id }) => {
+          const size = byId.get(id)?.membership?.placement.size;
+          return isRecord(size) && typeof size.h === 'number';
+        });
+      }
+      // The legacy explicit-size path always filled the leftover height. Keep
+      // that policy even if the explicit size is later cleared.
       container.strategyId = 'strip';
-      container.config = {
-        ...config,
-        axis: 'y',
-        fill: typeof config.fill === 'boolean' ? config.fill : true,
-      };
+      container.config = { ...config, axis: 'y', fill };
       delete container.state;
       continue;
     }

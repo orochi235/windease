@@ -1683,6 +1683,33 @@ describe('v4 → v5 split migration', () => {
     },
   );
 
+  it.each(['visible', 'hidden', 'unsized'])(
+    'preserves legacy stack heights with a %s size hint',
+    (scenario) => {
+      const snap = v4WithSplit();
+      const container = snap.nodes[0]!.container!;
+      container.strategyId = 'stack';
+      container.childOrder = ['a', 'b'];
+      snap.nodes.pop();
+      Object.assign(container.config, { fill: false, defaultItemSize: 80, gap: 0 });
+      if (scenario !== 'unsized')
+        Object.assign(snap.nodes[1]!.membership!.placement, { size: { h: 100 } });
+      if (scenario === 'hidden') snap.nodes[1]!.lifecycle = 'hidden';
+
+      const store = deserialize(snap);
+      const host = new ContainerHost(
+        store,
+        asNodeId('z'),
+        new Map([['strip', stripStrategy as never]]),
+      );
+      host.setViewport({ w: 500, h: 500 });
+      expect(host.layout().placements.get(asNodeId('b'))?.h).toBe(
+        scenario === 'visible' ? 400 : 80,
+      );
+      host.destroy();
+    },
+  );
+
   it('keeps a direct split leaf pinned behind an omitted sibling', () => {
     const snap = v4WithSplit();
     const container = snap.nodes[0]!.container!;
