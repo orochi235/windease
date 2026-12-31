@@ -4,8 +4,8 @@ Repeated blind reviews of the area `container-host_1` (7 files, 997 lines) at th
 `fe7d14571b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D181 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr ledger report container-host_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.43, or 40 occasions have run.
+Stopped: D194 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr ledger report container-host_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -53,6 +53,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  36 | codex  |        5 |   2 |      106 |  59 |  14 |      226.9 |  120.9 |    26.7% | $0.47 |    $0.18 |     1.8 |
 |  37 | codex  |        5 |   2 |      108 |  61 |  14 |      237.3 |  129.3 |    27.0% | $0.66 |    $0.18 |     3.2 |
 |  38 | codex  |        6 |   2 |      110 |  62 |  15 |      234.8 |  124.8 |    26.7% | $0.54 |    $0.18 |     2.5 |
+|  39 | codex  |        4 |   4 |      114 |  66 |  15 |      255.5 |  141.5 |    28.0% | $0.65 |    $0.18 |     4.0 |
+|  40 | codex  |        7 |   4 |      118 |  67 |  18 |      239.6 |  121.6 |    27.5% | $0.71 |    $0.18 |     4.8 |
+|  41 | codex  |        6 |   3 |      121 |  70 |  15 |      280.3 |  159.3 |    28.2% | $0.67 |    $0.18 |     3.8 |
+|  42 | codex  |        7 |   4 |      125 |  73 |  16 |      287.6 |  162.6 |    28.5% | $0.60 |    $0.18 |     3.4 |
+|  43 | codex  |        4 |   2 |      127 |  73 |  18 |      271.6 |  144.6 |    28.1% | $0.57 |    $0.18 |     3.2 |
+|  44 | codex  |        7 |   3 |      130 |  75 |  18 |      282.7 |  152.7 |    28.1% | $0.62 |    $0.19 |     3.9 |
 
 ## Estimates
 
@@ -61,8 +67,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       13 |       27.4 |   14.4 |    32.8% |       – |
-| all sources | Chao2     |        60 |      162 |       38.0 |  151.5 |    25.1% |       – |
+| codex       | Chao2     |         6 |       21 |       67.9 |   46.9 |    40.7% |       – |
+| all sources | Chao2     |        66 |      182 |       44.0 |  178.8 |    26.2% |       – |
 
 ## Defects
 
@@ -262,4 +268,24 @@ Each source's column counts the occasions that found the defect.
 | D190 | A refused hand-set preview stays cached when its destination becomes visible                                                                  | src/container-host/compute.ts:89 (currentLayout)                     |    37 |     1 | medium   |
 | D191 | A split preview can size the incumbent's slot from the incoming pane                                                                          | src/container-host/outcome-preview.ts:253 (previewLayout)            |    37 |     1 | medium   |
 | D192 | A split preview can omit the incumbent pane and still be shown as a successful split                                                          | src/container-host/outcome-preview.ts:339 (previewLayout)            |    38 |     1 | medium   |
-| D193 | A hand-set preview reuses a cached reorder trial after locks are suspended or restored, so its answer can be stale                            | src/container-host/compute.ts:125 (runHostPreview)                   |    38 |     1 | low      |
+| D193 | A hand-set preview reuses a cached reorder trial after locks are suspended or restored, so its answer can be stale                            | src/container-host/compute.ts:125 (runHostPreview)                   |    38 |     2 | medium   |
+| D194 | The observed scroll clip can stay stale when padding replaces border                                                                          | src/container-host/dom.ts:395 (observeScroll)                        |    39 |     5 | medium   |
+| D195 | A flattened stack preview omits its inactive tab from the unplaced list                                                                       | src/container-host/outcome-preview.ts:518 (previewLayout)            |    39 |     4 | medium   |
+| D196 | Flattened split children can paint in reverse order when they share the same depth                                                            | src/container-host/outcome-preview.ts:486 (previewLayout)            |    39 |     1 | low      |
+| D197 | A failed node replacement can leave the original pane using the replacement's natural-size measurement                                        | src/container-host/host.ts:125 (setNaturalSize)                      |    39 |     4 | medium   |
+| D198 | A split preview localizes the pointer against the sticky slot's resting position                                                              | src/container-host/outcome-preview.ts:430 (previewLayout)            |    40 |     1 | medium   |
+| D199 | The first pane of a flattened wrapper can paint below a preceding outer slot tied at the same depth                                           | src/container-host/outcome-preview.ts:615 (reservePreviewDepths)     |    40 |     3 | medium   |
+| D200 | A first headless preview compares handles against the wrong live state                                                                        | src/container-host/outcome-preview.ts:653 (readLiveHandles)          |    40 |     2 | low      |
+| D201 | A measurement box adopted into another document keeps watching the old document's fonts                                                       | src/container-host/dom.ts:277 (watchIntrinsicWidth)                  |    40 |     1 | low      |
+| D202 | Measuring a second view can leave its ancestor using the first view's size limits                                                             | src/container-host/inputs.ts:72 (setViewport)                        |    41 |     1 | medium   |
+| D203 | A split preview lets inner sticky panes stick to the outer scroller                                                                           | src/container-host/outcome-preview.ts:481 (previewLayout)            |    41 |     1 | medium   |
+| D204 | A preview shows a reveal handle whose drag direction the live host refuses                                                                    | src/container-host/outcome-preview.ts:705 (sameHandleTargets)        |    41 |     1 | low      |
+| D205 | Changing the pointer observation mode loses the resting pointer                                                                               | src/container-host/dom.ts:438 (observePointer)                       |    42 |     1 | low      |
+| D206 | A max-content width probe can read the current width instead of the content width during a CSS transition                                     | src/container-host/dom.ts:41 (maxContentWidth)                       |    42 |     2 | low      |
+| D207 | Removing the natural-size measurement binding can leave a style attribute behind on the element                                               | src/container-host/dom.ts:241 (observeNatural)                       |    42 |     1 | low      |
+| D208 | Split preview placements are missing from their page membership set                                                                           | src/container-host/outcome-preview.ts:539 (previewLayout)            |    42 |     1 | medium   |
+| D209 | Chrome remeasurement adds the scrollbar gutter to a pane's natural content width                                                              | src/container-host/dom.ts:230 (reportChrome)                         |    43 |     1 | medium   |
+| D210 | A drop preview advertises seam travel that the live placement controller refuses                                                              | src/container-host/compute.ts:129 (runHostPreview)                   |    43 |     1 | medium   |
+| D211 | An intrinsic-width observer stops following ancestry after a refresh that runs while the element is detached                                  | src/container-host/ancestry.ts:41 (createAncestryWatch)              |    44 |     1 | low      |
+| D212 | Flattened preview channels keep the trial IDs in their owner maps                                                                             | src/container-host/outcome-preview.ts:359 (previewLayout)            |    44 |     1 | low      |
+| D213 | Inline text has no usable natural measurement through the DOM adapter                                                                         | src/container-host/dom.ts:175 (observeNatural)                       |    44 |     1 | low      |
