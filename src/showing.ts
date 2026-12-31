@@ -465,8 +465,8 @@ function askHost(
         strategy.arranges === 'row'
           ? asking.map((item) => (item.collapse ? { ...item, collapse: { extent: 0 } } : item))
           : asking;
-      const ask = (asking: typeof items) => {
-        const query = { items: judge(asking), state, options, ...beside };
+      const ask = (asking: typeof items, config = options) => {
+        const query = { items: judge(asking), state, options: config, ...beside };
         if (strategy.shownChildren)
           return strategy.shownChildren(withLayoutPointer(query, pointerLayout, trackPointer));
         if (arrangement?.arranges !== 'stack') return undefined;
@@ -501,16 +501,26 @@ function askHost(
           )
         : undefined;
       const tabbed = new Set(stack?.items(items).map((tab) => tab.id));
+      const zoom = arrangement?.options.zoom;
+      const collapsed = items.some((item) => item.collapse && !tabbed.has(item.id))
+        ? new Set(
+            ask(
+              items.map((item) => {
+                if (!item.collapse || tabbed.has(item.id)) return item;
+                const { collapse: _held, ...open } = item;
+                return enlarged(open);
+              }),
+              arrangement && items.some((item) => item.id === zoom && item.collapse)
+                ? mergeConfigRecord(options, arrangement.patch({ zoom: undefined }))
+                : options,
+            ),
+          )
+        : undefined;
       for (const [id, item] of asked) {
-        const { collapse: held, ...open } = item;
         if (eligible.has(id)) put(id, 'open');
-        else if (!held) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
+        else if (!item.collapse) answers.set(id, small?.has(id) ? 'small' : 'unplaced');
         // A collapsed tab has no edge to be held at. Another tab is simply in front.
-        else if (
-          !tabbed.has(id) &&
-          ask(items.map((each) => (each === item ? enlarged(open) : each)))?.includes(id)
-        )
-          put(id, 'collapsed');
+        else if (!tabbed.has(id) && collapsed?.has(id)) put(id, 'collapsed');
         else answers.set(id, 'unplaced');
       }
       return answers;

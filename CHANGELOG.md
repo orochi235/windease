@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep capacity-excluded collapsed panes outside the drop area and query held panes together during headless hit-testing.
+
 - Allow navigation through flow and opaque layout branches when their old placement measurements are stale.
 
 - Use the projected fallback tab when choosing focus in an unmeasured custom stack.
