@@ -74,12 +74,13 @@ export function stickyGutterAt(
       const at = rect[along];
       const far = at + rect[extent];
       // The dragged pane's own slot still belongs to the frozen track.
-      if (at <= cursor && cursor <= far) return { held, before: id };
-      if (far < cursor && far >= end) {
+      const size = rect[extent];
+      if (size > 0 && at <= cursor && cursor <= far) return { held, before: id };
+      if (size > 0 && far < cursor && far >= end) {
         before = id;
         end = far;
       }
-      if (at > cursor && at < start) start = at;
+      if ((at > cursor || (size === 0 && at === cursor)) && at < start) start = at;
     }
     if (before !== undefined && start <= end + gap + EPSILON) return { held, before };
   }

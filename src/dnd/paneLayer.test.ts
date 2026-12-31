@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Rect, StickyInset } from '../layout-types.js';
-import { paneLayerAt } from './paneLayer.js';
+import { paneLayerAt, stickyGutterAt } from './paneLayer.js';
 
 // A 100×40 grid with a gap of 10, scrolled by (60, 30): a frozen heading row, a frozen
 // column, the corner held on both, and a pane floating over the first heading.
@@ -112,3 +112,26 @@ it('holds a complete gutter at fractional zoom on either axis', () => {
     ),
   ).toEqual({ held: 'y', before: 'colB' });
 });
+
+function track(quarter: boolean) {
+  const pane = (id: string, at: number, extent: number, z = 0) => ({
+    id,
+    rect: quarter ? { x: 0, y: at, w: 100, h: extent, z } : { x: at, y: 0, w: extent, h: 100, z },
+  });
+  const sticky = new Map(['corner', 'covered', 'next'].map((id) => [id, { y: 0 }]));
+  return {
+    pane,
+    probe: (panes: ReturnType<typeof pane>[], at: number) =>
+      stickyGutterAt(panes, sticky, quarter ? { x: 50, y: at } : { x: at, y: 50 }, quarter, 10),
+  };
+}
+
+it.each([false, true])(
+  'uses collapsed frozen slots only as boundaries (quarter turn %s)',
+  (quarter) => {
+    const { pane, probe } = track(quarter);
+    const collapsed = pane('next', 110, 0);
+    expect(probe([collapsed], 110)).toBeUndefined();
+    expect(probe([pane('corner', 0, 100), collapsed], 110)?.before).toBe('corner');
+  },
+);

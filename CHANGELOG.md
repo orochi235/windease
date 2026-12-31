@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep collapsed frozen panes from claiming grid drop probes.
+
 - Hide the insertion marker when the destination’s landing hook hides the arriving pane.
 
 - Preview the order produced by landing hooks when docking into the pane’s own stack.
