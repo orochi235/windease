@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh pane geometry and tab stops after stylesheet edits, sibling DOM changes, and CSS transition and animation events.
+
 - Keep focus eligible in the topmost modal when its controls lose focus.
 
 - Keep focus inside a nested provider in a closed shadow root without selecting its enclosing pane.

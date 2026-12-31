@@ -14,8 +14,14 @@ import { StrategyRegistryProvider } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 
-import { activeElementFor, markRenderer, nativeModalFor, visibleFocusWrapper } from './domFocusAdapter.js';
+import {
+  activeElementFor,
+  markRenderer,
+  nativeModalFor,
+  visibleFocusWrapper,
+} from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding, usePaneFocusScope } from './FocusProvider.js';
+import { watchGeometryShell } from './geometry-watch.js';
 import { createPaneScopes } from './pane-scopes.js';
 import { placementScroll } from './placement-scroll.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
@@ -2481,33 +2487,48 @@ it('observes rendered boxes inside a detached boxless shadow host', async () => 
   }
 });
 
-it.each([false, true])('keeps closed shadow focus scopes separate (shared store: %s)', async (shared) => {
-  const outer = makeStore();
-  const inner = shared ? outer : makeStore();
-  const host = document.createElement('div');
-  const shadow = host.attachShadow({ mode: 'closed' });
-  const widget = shadow.appendChild(document.createElement('input'));
-  const { getByTestId } = render(
-    barePanes(outer, [
-      <div key="a" data-node="a" tabIndex={-1} data-testid="outer-first" />,
-      <div key="b" data-node="b" tabIndex={-1} ref={(element) => { element?.append(host); }}>
-        {createPortal(
-          barePanes(inner, <div data-node="a" tabIndex={-1}><input /></div>),
-          shadow,
-        )}
-      </div>,
-    ]),
-  );
-  const editor = shadow.querySelector('.windease-focus-root input') as HTMLInputElement;
-  await act(async () => getByTestId('outer-first').focus());
-  await act(async () => editor.focus());
-  expect(outer.truth.focusedId).toBe('a');
-  expect(inner.truth.focusedId).toBe('a');
-  expect(shadow.activeElement).toBe(editor);
-  await act(async () => getByTestId('outer-first').focus());
-  await act(async () => widget.focus());
-  expect(outer.truth.focusedId).toBe('b');
-});
+it.each([false, true])(
+  'keeps closed shadow focus scopes separate (shared store: %s)',
+  async (shared) => {
+    const outer = makeStore();
+    const inner = shared ? outer : makeStore();
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'closed' });
+    const widget = shadow.appendChild(document.createElement('input'));
+    const { getByTestId } = render(
+      barePanes(outer, [
+        <div key="a" data-node="a" tabIndex={-1} data-testid="outer-first" />,
+        <div
+          key="b"
+          data-node="b"
+          tabIndex={-1}
+          ref={(element) => {
+            element?.append(host);
+          }}
+        >
+          {createPortal(
+            barePanes(
+              inner,
+              <div data-node="a" tabIndex={-1}>
+                <input />
+              </div>,
+            ),
+            shadow,
+          )}
+        </div>,
+      ]),
+    );
+    const editor = shadow.querySelector('.windease-focus-root input') as HTMLInputElement;
+    await act(async () => getByTestId('outer-first').focus());
+    await act(async () => editor.focus());
+    expect(outer.truth.focusedId).toBe('a');
+    expect(inner.truth.focusedId).toBe('a');
+    expect(shadow.activeElement).toBe(editor);
+    await act(async () => getByTestId('outer-first').focus());
+    await act(async () => widget.focus());
+    expect(outer.truth.focusedId).toBe('b');
+  },
+);
 
 it('uses top-layer hit order for stacked dialogs without a focused control', () => {
   const lower = document.createElement('dialog');
@@ -2532,5 +2553,48 @@ it('uses top-layer hit order for stacked dialogs without a focused control', () 
     document.elementFromPoint = previous;
     lower.remove();
     upper.remove();
+  }
+});
+
+it('invalidates focus and geometry from document-wide CSS inputs', async () => {
+  const parent = document.body.appendChild(document.createElement('div'));
+  const sibling = parent.appendChild(document.createElement('div'));
+  const status = sibling.appendChild(document.createElement('span'));
+  const text = status.appendChild(document.createTextNode(''));
+  const root = parent.appendChild(document.createElement('div'));
+  const sheet = document.head.appendChild(document.createElement('link'));
+  sheet.rel = 'stylesheet';
+  const refresh = vi.fn();
+  const schedule = vi.fn();
+  const visibility = watchVisibility(root, createPaneScopes(), vi.fn(), refresh, vi.fn());
+  visibility.follow();
+  const geometry = watchGeometryShell(root, () => ({ schedule, release() {} }), {});
+  try {
+    for (const change of [
+      () => {
+        text.data = 'editing';
+      },
+      () => {
+        status.className = 'editing';
+      },
+      () => {
+        sheet.media = 'screen';
+      },
+      () => sibling.dispatchEvent(new Event('transitionend', { bubbles: true })),
+      () => sibling.dispatchEvent(new Event('animationstart', { bubbles: true })),
+    ]) {
+      schedule.mockClear();
+      refresh.mockClear();
+      change();
+      await waitFor(() => {
+        expect(refresh).toHaveBeenCalled();
+        expect(schedule).toHaveBeenCalled();
+      });
+    }
+  } finally {
+    geometry.stop();
+    visibility.stop();
+    parent.remove();
+    sheet.remove();
   }
 });

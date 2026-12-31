@@ -94,7 +94,9 @@ export function useFlowGeometry(
   const committedFrame = useRef<ReturnType<typeof drawnFrame>>(undefined);
   useLayoutEffect(() => {
     committedFrame.current =
-      publishes && registry ? drawnFrame(store.published, nodeId, undefined, strategies ?? undefined) : undefined;
+      publishes && registry
+        ? drawnFrame(store.published, nodeId, undefined, strategies ?? undefined)
+        : undefined;
   });
   const published = useRef(new Map<string, PageRect>());
   const composedAgainst = useRef<PageRect | null>(null);
@@ -234,6 +236,7 @@ export function useFlowGeometry(
     return (el: Element) => {
       const watch = watchGeometryShell(el, () => ({ schedule: measure, release: NO_OBSERVATION }), {
         scrollAncestors: true,
+        deferStyles: true,
       });
       observeMeasurement.current = watch.update;
       const unregister = registerElementMeasurement(registry, el, () => {

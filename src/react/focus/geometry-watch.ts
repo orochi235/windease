@@ -1,8 +1,6 @@
 import { composedContains, composedParent } from '../../view-dom.js';
 import { watchAncestry } from './ancestry-watch.js';
-import { ignoreMoves, listenForMoves } from './geometry-moves.js';
-
-import { AROUND, CONTENTS, watchSurroundings } from './surroundings.js';
+import { watchFocusStyles } from './focus-style-watch.js';
 
 const EMPTY = new Set<never>();
 
@@ -19,13 +17,13 @@ export function watchGeometryShell(
   {
     resizeAncestors = false,
     scrollAncestors = false,
-  }: { resizeAncestors?: boolean; scrollAncestors?: boolean },
+    deferStyles = false,
+  }: { resizeAncestors?: boolean; scrollAncestors?: boolean; deferStyles?: boolean },
 ) {
   let document: Document | undefined;
   let window: (Window & typeof globalThis) | null | undefined;
   let scheduled: ReturnType<typeof bindWindow> | undefined;
-  let watched = new Map<Node, MutationObserverInit>();
-  let mutations: MutationObserver | undefined;
+  let styles: ReturnType<typeof watchFocusStyles> | undefined;
   let resizes: ResizeObserver | undefined;
   let measuredBoundaries: ReadonlySet<Node> = EMPTY;
   let measuredBoxes: ReadonlySet<Element> = EMPTY;
@@ -47,13 +45,12 @@ export function watchGeometryShell(
     if (composedContains(shell, element) || composedContains(element, shell)) schedule();
   };
   const unbind = () => {
-    mutations?.disconnect();
+    styles?.stop();
     resizes?.disconnect();
-    if (window) ignoreMoves(window, onMove);
+    if (window) window.removeEventListener('scroll', onMove, true);
     window?.removeEventListener('resize', schedule);
     for (const boundary of boundaries) {
-      ignoreMoves(boundary, onMove);
-      boundary.removeEventListener('slotchange', onDomChange);
+      boundary.removeEventListener('scroll', onMove, true);
     }
     if (scrollAncestors)
       for (const ancestor of ancestors) ancestor.removeEventListener('scroll', schedule);
@@ -62,16 +59,16 @@ export function watchGeometryShell(
     boxes.clear();
     scheduled?.release();
   };
-  const follow = (surroundingsChanged = false) => {
+  const follow = () => {
     const adopted = document !== shell.ownerDocument;
     if (adopted) {
       unbind();
       document = shell.ownerDocument;
       window = document.defaultView;
       scheduled = window ? bindWindow(window) : undefined;
-      mutations = window?.MutationObserver ? new window.MutationObserver(onMutations) : undefined;
+      styles = watchFocusStyles(document, onStyleChange, deferStyles);
       resizes = window?.ResizeObserver ? new window.ResizeObserver(schedule) : undefined;
-      if (window) listenForMoves(window, onMove);
+      if (window) window.addEventListener('scroll', onMove, { capture: true, passive: true });
       window?.addEventListener('resize', schedule, { passive: true });
     }
     const nextBoundaries = new Set(measuredBoundaries);
@@ -83,19 +80,16 @@ export function watchGeometryShell(
     }
     if (
       adopted ||
-      surroundingsChanged ||
       !sameMembers(boundaries, nextBoundaries) ||
       !sameMembers(ancestors, nextAncestors)
     ) {
       for (const boundary of boundaries) {
         if (nextBoundaries.has(boundary)) continue;
-        ignoreMoves(boundary, onMove);
-        boundary.removeEventListener('slotchange', onDomChange);
+        boundary.removeEventListener('scroll', onMove, true);
       }
       for (const boundary of nextBoundaries) {
         if (boundaries.has(boundary)) continue;
-        listenForMoves(boundary, onMove);
-        boundary.addEventListener('slotchange', onDomChange);
+        boundary.addEventListener('scroll', onMove, { capture: true, passive: true });
       }
       if (scrollAncestors) {
         for (const ancestor of ancestors)
@@ -105,11 +99,12 @@ export function watchGeometryShell(
       }
       boundaries = nextBoundaries;
       ancestors = nextAncestors;
-      mutations?.disconnect();
-      watched = new Map([[shell, CONTENTS]]);
-      for (const boundary of boundaries) watched.set(boundary, CONTENTS);
-      watchSurroundings(watched, shell);
-      for (const [target, options] of watched) mutations?.observe(target, options);
+      const trees = new Set<ShadowRoot>();
+      for (const boundary of boundaries) {
+        const tree = boundary.getRootNode();
+        if ('host' in tree) trees.add(tree as ShadowRoot);
+      }
+      styles?.follow(trees);
     }
     if (resizes) {
       const nextBoxes = new Set(measuredBoxes);
@@ -121,28 +116,20 @@ export function watchGeometryShell(
       boxes = nextBoxes;
     }
   };
-  const changesSurroundings = (records: MutationRecord[]) =>
-    records.some(({ type, target }) => type === 'childList' && watched.get(target) === AROUND);
   const onDomChange = () => {
     ancestry.sync();
     follow();
     schedule();
   };
-  const onMutations = (records: MutationRecord[]) => {
-    const surroundingsChanged = changesSurroundings(records);
-    if (ancestry.sync() || surroundingsChanged || document !== shell.ownerDocument)
-      follow(surroundingsChanged);
-    schedule();
+  const onStyleChange = (topologyChanged: boolean) => {
+    if (topologyChanged) onDomChange();
+    else schedule();
   };
   const ancestry = watchAncestry(shell, onDomChange);
   follow();
   return {
     update(nextBoundaries: ReadonlySet<Node>, nextBoxes: ReadonlySet<Element> = EMPTY) {
-      // The measurement already read the pending attribute changes.
-      const records = mutations?.takeRecords();
-      const surroundingsChanged = records !== undefined && changesSurroundings(records);
       if (
-        !surroundingsChanged &&
         document === shell.ownerDocument &&
         sameMembers(measuredBoundaries, nextBoundaries) &&
         sameMembers(measuredBoxes, nextBoxes)
@@ -150,7 +137,7 @@ export function watchGeometryShell(
         return;
       measuredBoundaries = nextBoundaries;
       measuredBoxes = nextBoxes;
-      follow(surroundingsChanged);
+      follow();
     },
     sync() {
       if (ancestry.sync() || document !== shell.ownerDocument) follow();
