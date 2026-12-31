@@ -77,7 +77,8 @@ it('keeps a modal frame independent of transforms above the top layer', () => {
 });
 
 it('keeps a measured zero extent on the axis that clips', () => {
-  const el = document.createElement('div');
+  const el = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => el.remove());
   Object.defineProperty(el, 'clientHeight', { value: 80 });
   el.style.overflowX = 'visible';
   expect(scrollClip(el)).toBeNull();
