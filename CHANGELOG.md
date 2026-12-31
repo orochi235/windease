@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve inline transforms and margins that override class styles when fitting a Container or Zone.
+
 - Measure the natural height of width-only panes independently of the shelf slot they fill.
 
 - Publish a replacement container host’s viewport to ancestor previews after React commits it.

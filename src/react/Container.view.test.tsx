@@ -1047,6 +1047,29 @@ describe('authored style on a fitted container', () => {
   }
 
   it.each([false, true])(
+    'keeps moved inline properties ahead of box class rules (Zone %s)',
+    (preset) => {
+      const rules = document.createElement('style');
+      rules.textContent =
+        '.moved-properties { transform: rotate(10deg); rotate: 15deg; margin-left: 30px; }';
+      document.head.append(rules);
+      try {
+        const { box, frame } = mountFitted(
+          { transform: 'none', rotate: 'none', marginLeft: 12 },
+          preset,
+          'moved-properties',
+        );
+        expect(frame.style.marginLeft).toBe('12px');
+        expect(getComputedStyle(box).marginLeft).toBe('0px');
+        expect(getComputedStyle(box).rotate).toBe('none');
+        expect(box.style.transform).toBe('translate(0px, 0px) scale(0.5)');
+      } finally {
+        rules.remove();
+      }
+    },
+  );
+
+  it.each([false, true])(
     'places the frame in the parent and leaves the box alone (Zone %s)',
     (preset) => {
       const { box, frame } = mountFitted(

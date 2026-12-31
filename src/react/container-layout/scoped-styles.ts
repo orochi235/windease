@@ -123,8 +123,7 @@ export function useScopedStyles(
         });
         const individual = !!(transformValue(css?.rotate) || transformValue(css?.scale));
         const origin = composed ? css?.transformOrigin : undefined;
-        const transform =
-          composed && (!style?.transform || fitted) ? stylesheetTransform(el, css) : undefined;
+        const transform = composed && !style?.transform ? stylesheetTransform(el, css) : undefined;
         setResolved((previous) => {
           if (
             previous?.bind === attach &&

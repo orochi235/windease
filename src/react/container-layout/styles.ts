@@ -262,6 +262,16 @@ export function splitFrameStyles(
     // Either element can hold a property that a transition animates.
     if (movesToFrame(key, value)) frame[key] = value;
     if (!framed) box[key] = value;
+    else if (key.startsWith('margin')) box[key] = 0;
+    else if (
+      key === 'transform' ||
+      key === 'rotate' ||
+      key === 'translate' ||
+      key === 'scale' ||
+      key === 'offset'
+    )
+      box[key] = 'none';
+    else if (key.startsWith('offset')) box[key] = 'initial';
   }
   if (UNPOSITIONED.test(String(frame.position))) {
     // The frame holds the box, so it stays positioned, and insets do nothing to a static box.
