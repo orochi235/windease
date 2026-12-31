@@ -80,25 +80,88 @@ export function createDragLog(): DragLog {
 interface HandoffScope {
   lifecycle: Node['lifecycle'];
   control: object | undefined;
-  owner: DragLog;
+  owner: DragLog | undefined;
   live: { active: boolean };
   /** The last patch handed over, until the store holds a change to one of its keys. */
   unstored?: Handoff['patch'] | undefined;
   onStored?: (stored: boolean) => void;
+  onResizeStored?: (stored: boolean) => void;
+  releaseAfterResize?: true;
+  original?: Readonly<Record<string, unknown>> | undefined;
 }
 
 type Awaiting = {
   panes: Map<NodeId, HandoffScope>;
   settle(id: NodeId): void;
 };
+export const TRACK_PLACEMENT_OFFER = Symbol('track placement offer');
+
 /** Each store's panes handed to an owner by a gesture that still tracks them. */
 const awaiting = new WeakMap<Store, Awaiting>();
 
 function settleStored(scope: HandoffScope, stored: boolean): void {
-  const notify = scope.onStored;
+  const { onStored, onResizeStored } = scope;
   delete scope.unstored;
+  delete scope.original;
   delete scope.onStored;
-  notify?.(stored);
+  delete scope.onResizeStored;
+  delete scope.releaseAfterResize;
+  onResizeStored?.(stored);
+  onStored?.(stored);
+}
+
+function offeredPartChanged(
+  key: string,
+  from: unknown,
+  offered: unknown,
+  baseline: unknown,
+  current: unknown,
+): boolean {
+  if (samePlacementValue(baseline, current)) return false;
+  if (key !== 'size' && key !== 'span') return !samePlacementValue(from, offered);
+  if (!isPlainRecord(from) && !isPlainRecord(offered)) return !samePlacementValue(from, offered);
+  const prior = isPlainRecord(from) ? from : undefined;
+  const next = isPlainRecord(offered) ? offered : undefined;
+  const was = isPlainRecord(baseline) ? baseline : undefined;
+  const now = isPlainRecord(current) ? current : undefined;
+  const first = key === 'size' ? 'w' : 'cols';
+  const second = key === 'size' ? 'h' : 'rows';
+  return (
+    (!samePlacementValue(prior?.[first], next?.[first]) &&
+      !samePlacementValue(was?.[first], now?.[first])) ||
+    (!samePlacementValue(prior?.[second], next?.[second]) &&
+      !samePlacementValue(was?.[second], now?.[second]))
+  );
+}
+
+/** An owner may snap a proposal. Only a change to a part it offered is an answer. */
+export function answersPlacementOffer(
+  patch: Readonly<Record<string, unknown>>,
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+): boolean {
+  for (const key in patch) {
+    if (offeredPartChanged(key, before[key], patch[key], before[key], after[key])) return true;
+  }
+  return false;
+}
+
+/** The original and current sizes differ on a part this resize owned. */
+export function resizePartsChanged(
+  log: DragLog,
+  id: NodeId,
+): (
+  before: Readonly<Record<string, unknown>> | undefined,
+  after: Readonly<Record<string, unknown>> | undefined,
+) => boolean {
+  const placement = log[dragPanes].get(id)?.placement;
+  if (!placement?.size) return () => true; // Root size lives in hints, with no placement.
+  return (before, after) => {
+    for (const [key, { from, to }] of placement) {
+      if (offeredPartChanged(key, from, to, before?.[key], after?.[key])) return true;
+    }
+    return false;
+  };
 }
 
 /**
@@ -107,7 +170,7 @@ function settleStored(scope: HandoffScope, stored: boolean): void {
  */
 function watchAnswers(store: Store): Awaiting {
   const panes: Awaiting['panes'] = new Map();
-  const settle = (id: NodeId) => {
+  const settle = (id: NodeId, stored = false) => {
     const scope = panes.get(id);
     if (!scope) return;
     scope.live.active = false;
@@ -116,15 +179,19 @@ function watchAnswers(store: Store): Awaiting {
       awaiting.delete(store);
       for (const off of offs) off();
     }
-    settleStored(scope, false);
+    settleStored(scope, stored);
   };
   const offs = [
-    store.events.on('node.placementChanged', ({ id, changes }) => {
+    store.events.on('node.placementChanged', ({ id }) => {
       const scope = panes.get(id);
-      const patch = scope?.unstored;
-      if (!scope || !patch || !Object.keys(changes).some((key) => Object.hasOwn(patch, key)))
-        return;
-      settleStored(scope, store.truth.getNode(id)?.lifecycle === scope.lifecycle);
+      const node = store.truth.getNode(id);
+      if (!scope?.unstored || !scope.original) return;
+      if (node?.lifecycle !== scope.lifecycle || !node.membership) {
+        settle(id);
+      } else if (answersPlacementOffer(scope.unstored, scope.original, node.membership.placement)) {
+        if (scope.releaseAfterResize) settle(id, true);
+        else settleStored(scope, true);
+      }
     }),
     store.events.on('node.unregistered', ({ id }) => settle(id)),
   ];
@@ -144,7 +211,11 @@ export function releaseDragHandoffs(store: Store, log: DragLog): void {
   for (const [id, handoff] of waiting.panes) {
     let owner: DragLog | undefined = handoff.owner;
     while (owner && owner !== log) owner = owner[dragHandoffParent];
-    if (owner === log) waiting.settle(id);
+    if (owner !== log) continue;
+    if (handoff.onResizeStored) {
+      handoff.releaseAfterResize = true;
+      handoff.owner = undefined;
+    } else waiting.settle(id);
   }
 }
 
@@ -166,6 +237,25 @@ export function watchDragAnswers(
   return pending > 0;
 }
 
+/** Transfer completion to the store's outstanding offers, independent of keyboard narration. */
+export function watchResizeAnswers(
+  store: Store,
+  log: DragLog,
+  completion: (id: NodeId) => (() => void) | undefined,
+): void {
+  for (const [id, scope] of awaiting.get(store)?.panes ?? []) {
+    if (!scope.unstored) continue;
+    let owner: DragLog | undefined = scope.owner;
+    while (owner && owner !== log) owner = owner[dragHandoffParent];
+    if (owner !== log) continue;
+    const report = completion(id);
+    if (!report) continue;
+    scope.onResizeStored = (answered) => {
+      if (answered) queueMicrotask(report);
+    };
+  }
+}
+
 /** Record `patch` as handed to the pane's owner, and watch for what the owner makes of it. */
 export function handOff(
   store: Store,
@@ -182,11 +272,10 @@ export function handOff(
     scope = { lifecycle, control, owner, live: { active: true } };
     panes.set(id, scope);
   }
-  const notify = previous?.onStored;
-  if (previous) delete previous.onStored;
+  if (previous) settleStored(previous, false);
   scope.owner = owner;
   scope.unstored = patch;
-  notify?.(false);
+  scope.original = store.truth.getNode(id)?.membership?.placement;
   return proposalHandoff(patch, scope.live);
 }
 

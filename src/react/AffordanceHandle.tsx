@@ -17,10 +17,13 @@ import {
   dragStrategyChanged,
   mergeDragLog,
   releaseDragHandoffs,
+  resizePartsChanged,
   settleKeyMove,
   startOver,
+  TRACK_PLACEMENT_OFFER,
   undoDrag,
   watchDragAnswers,
+  watchResizeAnswers,
 } from '../drag-log.js';
 import { elementFrame } from '../element-frame.js';
 import { changeStands } from '../errors.js';
@@ -134,31 +137,26 @@ interface ResizeReport {
   wrote: Set<NodeId>;
   /** Sizes the strategy keeps for itself changed, as a grid's tracks do. */
   strategyChanged: boolean;
-  /** The ended keyboard gesture's whole log, whose offers are released with this report's. */
-  gestureLog?: DragLog;
 }
 
-function emitResize(
-  {
-    store,
-    parentId,
-    affordanceId,
-    log,
-    wrote,
-    affordance,
-    baseline,
-    strategyChanged,
-  }: ResizeReport,
-  only?: NodeId,
-): void {
+function emitResize({
+  store,
+  parentId,
+  affordanceId,
+  log,
+  wrote,
+  affordance,
+  baseline,
+  strategyChanged,
+}: ResizeReport): void {
   const resized = log[dragResized];
   const current = captureSeamInParent(store, affordance, parentId);
   // A pane registered again under the same id is not the one the gesture wrote.
   const here = (id: NodeId) => {
     const node = store.truth.getNode(id);
     return (
-      (only === undefined || id === only) &&
       !sameSize(baseline, current, id) &&
+      resizePartsChanged(log, id)(baseline.get(id), current.get(id)) &&
       node !== undefined &&
       node.membership?.parentId === parentId &&
       node.lifecycle === log[dragPanes].get(id)?.lifecycle
@@ -169,16 +167,52 @@ function emitResize(
   if (
     !changed.length &&
     !held.length &&
-    (!strategyChanged || only !== undefined || !dragStrategyChanged(store, parentId, log))
+    (!strategyChanged || !dragStrategyChanged(store, parentId, log))
   )
     return;
-  trace('layout', `seam ${affordanceId} resized [${changed}], held [${held}]`);
+  emitResizeEvent(store, parentId, affordanceId, changed, held);
+}
+
+function emitResizeEvent(
+  store: Store,
+  parentId: NodeId | undefined,
+  affordanceId: string,
+  resized: NodeId[],
+  held: NodeId[],
+): void {
+  trace('layout', `seam ${affordanceId} resized [${resized}], held [${held}]`);
   store.events.emit('seam.resized', {
     affordanceId,
     parentId: parentId ?? null,
-    resized: changed,
+    resized,
     held,
   });
+}
+
+/** Keep only the answering pane's baseline and ownership after the gesture ends. */
+function lateResize({ store, parentId, affordanceId, log, wrote }: ResizeReport, id: NodeId) {
+  const resized = log[dragResized].has(id);
+  if (!resized && !wrote.has(id)) return undefined;
+  const lifecycle = log[dragPanes].get(id)?.lifecycle;
+  const read = () => {
+    const node = store.truth.getNode(id);
+    if (!node || node.lifecycle !== lifecycle || node.membership?.parentId !== parentId)
+      return undefined;
+    return node.membership?.placement ?? { size: node.hints?.size };
+  };
+  const before = read();
+  if (!before) return undefined;
+  const changed = resizePartsChanged(log, id);
+  return () => {
+    const after = read();
+    if (
+      !after ||
+      !RESIZE_PLACEMENT_KEYS.some((key) => !samePlacementValue(before[key], after[key]))
+    )
+      return;
+    if (!changed(before, after)) return;
+    emitResizeEvent(store, parentId, affordanceId, resized ? [id] : [], resized ? [] : [id]);
+  };
 }
 
 /** A key's move of a pane, from where its handle was. */
@@ -335,12 +369,6 @@ export function AffordanceHandle({
   const [paint] = useState(createPaintWatch);
   const unreported = useRef<ResizeReport | null>(null);
   const keyMoveLog = useRef<DragLog | null>(null);
-  const pendingResize = useRef<ResizeReport | null>(null);
-  const releasePendingResize = useCallback(() => {
-    const pending = pendingResize.current;
-    pendingResize.current = null;
-    if (pending) releaseDragHandoffs(pending.store, pending.gestureLog ?? pending.log);
-  }, []);
   const discardReport = useCallback(() => {
     const report = unreported.current;
     unreported.current = null;
@@ -352,6 +380,7 @@ export function AffordanceHandle({
   }, [store]);
   // What this keyboard gesture has reported, since a hiding bury then puts those sizes back.
   const reportedKeys = useRef<ResizeReport | null>(null);
+  const keyboardRestoreLog = useRef<DragLog | null>(null);
   // A listener can end the gesture while a step lands. That step is logged once it has, so the
   // report waits for it.
   const landing = useRef<'no' | 'landing' | 'report due'>('no');
@@ -367,23 +396,7 @@ export function AffordanceHandle({
       releaseDragHandoffs(report.store, report.log);
       return;
     }
-    const later = {
-      ...report,
-      baseline: captureSeamInParent(report.store, report.affordance, report.parentId),
-    };
-    if (
-      watchDragAnswers(report.store, report.log, (id, answered, done) => {
-        // An owner can answer synchronously inside a completion listener.
-        queueMicrotask(() => {
-          if (pendingResize.current !== report) return;
-          // A key still down keeps its offers, which its end releases.
-          if (done && keyboardPress.current) pendingResize.current = null;
-          else if (done) releasePendingResize();
-          if (answered) emitResize(later, id);
-        });
-      })
-    )
-      pendingResize.current = report;
+    watchResizeAnswers(report.store, report.log, (id) => lateResize(report, id));
     if (keyboardPress.current) {
       const before = reportedKeys.current;
       if (before) {
@@ -397,10 +410,9 @@ export function AffordanceHandle({
     try {
       emitResize(report);
     } finally {
-      if (!keyboardPress.current && pendingResize.current !== report)
-        releaseDragHandoffs(report.store, report.log);
+      if (!keyboardPress.current) releaseDragHandoffs(report.store, report.log);
     }
-  }, [releasePendingResize]);
+  }, []);
   const bury = affordance.bury;
   const hides = bury?.action === 'hide';
   const keyboardArm = useRef<{
@@ -445,7 +457,6 @@ export function AffordanceHandle({
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
       stepWrites.clear();
-      if (!unreported.current) releasePendingResize();
       const report: ResizeReport = unreported.current ?? {
         store,
         parentId,
@@ -484,16 +495,7 @@ export function AffordanceHandle({
       if (written) for (const id of stepWrites) written.add(id);
       return resized;
     },
-    [
-      dispatchAffordance,
-      stepWrites,
-      store,
-      parentId,
-      affordance,
-      reportResize,
-      resizes,
-      releasePendingResize,
-    ],
+    [dispatchAffordance, stepWrites, store, parentId, affordance, reportResize, resizes],
   );
 
   const permitsBury = (id: NodeId) =>
@@ -515,8 +517,12 @@ export function AffordanceHandle({
       if (canCommitBury) {
         if (!canCommitBury(affordance, victim)) return false;
       } else if (!canBury && !isBuryEndpoint(affordance.bounds, bury, victim)) return false;
+      const restoring = keyboardRestoreLog.current;
       const write: Parameters<typeof commitBury>[4] = writePlacement
-        ? coordinatedSeamWriter((id, patch, opts) => writePlacement(id, patch, affordance.id, opts))
+        ? coordinatedSeamWriter((id, patch, opts) => {
+            const tracked = restoring ? { ...opts, [TRACK_PLACEMENT_OFFER]: restoring } : opts;
+            writePlacement(id, patch, affordance.id, tracked);
+          })
         : undefined;
       const capture = captured.current;
       // Asked here, once every listener the release or the key could reach has run.
@@ -543,8 +549,7 @@ export function AffordanceHandle({
       const reported = reportedKeys.current;
       reportedKeys.current = null;
       if (!reported) return;
-      if (pendingResize.current) pendingResize.current.gestureLog = reported.log;
-      else releaseDragHandoffs(reported.store, reported.log);
+      releaseDragHandoffs(reported.store, reported.log);
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -908,7 +913,6 @@ export function AffordanceHandle({
       // its panes, which has then already ended the press.
       reportResize();
       if (pointer.current !== press) return;
-      releasePendingResize();
       raiseOnPress(store, affordance, parentId);
       if (pointer.current !== press) return;
       gesture.cancel('pressed again');
@@ -933,7 +937,6 @@ export function AffordanceHandle({
       gesture,
       release,
       reportResize,
-      releasePendingResize,
       isLive,
     ],
   );
@@ -941,13 +944,16 @@ export function AffordanceHandle({
   // rendering it — the owner would otherwise stay marked as resizing.
   useLayoutEffect(
     () => () => {
-      finishKeyMove();
       latestFinish.current(false, 'resize handle detached');
       // A key's step stands on its own, and no keyup will reach a handle that is gone.
+      keyboardPress.current = null;
       reportResize();
-      releasePendingResize();
+      finishKeyMove();
+      const reported = reportedKeys.current;
+      reportedKeys.current = null;
+      if (reported) releaseDragHandoffs(reported.store, reported.log);
     },
-    [finishKeyMove, reportResize, releasePendingResize],
+    [finishKeyMove, reportResize],
   );
 
   // The resize keys now down. A release reports the steps accumulated so far.
@@ -1030,8 +1036,23 @@ export function AffordanceHandle({
         reportResize();
         const before = reportedKeys.current;
         const baseline = hides && before ? captureSeam(store, affordance) : undefined;
-        if (endGesture(isCurrentKeyboardArm(victim), 'enter') && before && baseline)
-          emitResize({ ...before, baseline, strategyChanged: false });
+        const restoring = baseline ? createDragLog() : null;
+        keyboardRestoreLog.current = restoring;
+        try {
+          if (
+            endGesture(isCurrentKeyboardArm(victim), 'enter') &&
+            before &&
+            baseline &&
+            restoring
+          ) {
+            const report = { ...before, baseline, strategyChanged: false };
+            watchResizeAnswers(store, restoring, (id) => lateResize(report, id));
+            emitResize(report);
+          }
+        } finally {
+          keyboardRestoreLog.current = null;
+          if (restoring) releaseDragHandoffs(store, restoring);
+        }
         return;
       }
       if (e.key === 'Escape') {
@@ -1109,13 +1130,13 @@ export function AffordanceHandle({
   );
 
   const onBlur = useCallback(() => {
-    finishKeyMove();
     setMoved(null);
     stepKeys.current.clear();
     // A pointer gesture owns its accumulation; focus leaving mid-drag is not
     // the user abandoning it.
     if (pointer.current) return;
     reportResize();
+    finishKeyMove();
     endGesture(false, 'blur');
   }, [endGesture, finishKeyMove, reportResize]);
 
