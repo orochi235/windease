@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resume intrinsic-width observation after reinserting a measurement element and follow font events in its current document.
+
 - Recheck the resting pointer when a container switches between box and pane observation.
 
 - Exclude persistent scrollbar gutters from natural content-width measurements.

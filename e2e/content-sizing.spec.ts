@@ -16,6 +16,55 @@ test.describe('content-driven sizing', () => {
     });
   }
 
+  test('remeasures after reinsertion at the same observed size', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation');
+    const row = page.locator('[data-intrinsic="attribute"]');
+    const reported = row.locator('output');
+    await expect
+      .poll(async () => Number(await reported.textContent()), { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const initial = Number(await reported.textContent());
+    await row.locator('.intrinsic-test-measure').evaluate((el) => {
+      const parent = document.createElement('div');
+      parent.className = 'intrinsic-test-wide';
+      el.parentElement!.after(parent);
+      el.remove();
+      queueMicrotask(() => parent.append(el));
+    });
+    await expect.poll(async () => Number(await reported.textContent())).toBeGreaterThan(initial);
+  });
+
+  test('observes font load notifications from the adopted document', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation');
+    const row = page.locator('[data-intrinsic="attribute"]');
+    const reported = row.locator('output');
+    await expect
+      .poll(async () => Number(await reported.textContent()), { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const initial = Number(await reported.textContent());
+    await row.locator('.intrinsic-test-measure').evaluate((el) => {
+      const frame = document.createElement('iframe');
+      frame.title = 'Adopted measurement';
+      document.body.append(frame);
+      const doc = frame.contentDocument!;
+      const css = doc.createElement('style');
+      css.textContent =
+        '.intrinsic-test-measure { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }';
+      doc.head.append(css);
+      doc.body.append(el);
+    });
+    const adopted = page
+      .frameLocator('[title="Adopted measurement"]')
+      .locator('.intrinsic-test-measure');
+    await expect(adopted).toHaveCSS('width', '50px');
+    await adopted.evaluate((el) => {
+      const doc = el.ownerDocument;
+      doc.styleSheets[0]!.insertRule('.intrinsic-test-measure { letter-spacing: 8px }');
+      doc.fonts.dispatchEvent(new Event('loadingdone'));
+    });
+    await expect.poll(async () => Number(await reported.textContent())).toBeGreaterThan(initial);
+  });
+
   test('probes max-content without starting a width transition', async ({ page }) => {
     await page.goto('/?story=content-sizing--intrinsic-width-observation&change=transition');
     const row = page.locator('[data-intrinsic="transition"]');

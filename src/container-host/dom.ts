@@ -294,7 +294,11 @@ export function observeNatural(
       reportNatural(s, owner);
     };
     owner.measureWidth = () => maxContentWidth(el);
-    const watch = watchIntrinsicWidth(el, remeasure);
+    const watch = watchIntrinsicWidth(el, remeasure, () => {
+      if (!observed || !owns()) return;
+      dom.naturalObserver?.unobserve(el);
+      dom.naturalObserver?.observe(el);
+    });
     owner.refreshContent = watch.refresh;
     owner.disconnectContent = watch.disconnect;
   }
@@ -306,9 +310,10 @@ export function observeNatural(
 }
 
 /** Watch content and the composed ancestry that can change its intrinsic width. */
-function watchIntrinsicWidth(el: Element, remeasure: () => void) {
-  const win = el.ownerDocument.defaultView;
-  const fonts = el.ownerDocument.fonts;
+function watchIntrinsicWidth(el: Element, remeasure: () => void, reobserve: () => void) {
+  let watchedDocument = el.ownerDocument;
+  let connected = el.isConnected;
+  const Observer = watchedDocument.defaultView?.MutationObserver;
   let active = true;
   let targets = new Set<Node>();
   const events = ['load', 'input', 'change', 'slotchange'] as const;
@@ -317,8 +322,8 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
     refreshTargets();
     remeasure();
   };
-  const content = win?.MutationObserver ? new win.MutationObserver(refresh) : undefined;
-  const ancestors = win?.MutationObserver ? new win.MutationObserver(refresh) : undefined;
+  const content = Observer && new Observer(refresh);
+  const ancestors = Observer && new Observer(refresh);
   // A width probe takes records across hosts, including mutations outside their measurement boxes.
   let queued = false;
   const queueRefresh = () => {
@@ -334,7 +339,7 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
   const queryResize = new ResizeObserver((entries) => {
     if (
       entries.some(({ target }) => {
-        const type = win?.getComputedStyle(target).containerType;
+        const type = target.ownerDocument.defaultView?.getComputedStyle(target).containerType;
         return type && type !== 'normal';
       })
     )
@@ -365,7 +370,23 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
       else target.removeEventListener(event, refresh, true);
     }
   };
+  const watchDocument = (doc: Document, bind: boolean) => {
+    const method = bind ? 'addEventListener' : 'removeEventListener';
+    doc.defaultView?.[method]('resize', refresh);
+    doc.fonts?.[method]('loadingdone', refresh);
+    doc.fonts?.[method]('loadingerror', refresh);
+  };
   const refreshTargets = () => {
+    // The old observed size can equal the size on reinsertion. Make the next
+    // connected box report even if no observer saw the disconnected frame.
+    const attached = el.isConnected;
+    if (connected && !attached) reobserve();
+    connected = attached;
+    if (el.ownerDocument !== watchedDocument) {
+      watchDocument(watchedDocument, false);
+      watchedDocument = el.ownerDocument;
+      watchDocument(watchedDocument, true);
+    }
     ancestry.refresh();
     const found = new Set<Node>();
     const enter = (target: Node) => {
@@ -403,9 +424,7 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
   observeContent(el);
   refreshTargets();
   listen(el, true);
-  win?.addEventListener('resize', refresh);
-  fonts?.addEventListener('loadingdone', refresh);
-  fonts?.addEventListener('loadingerror', refresh);
+  watchDocument(watchedDocument, true);
   return {
     refresh: refreshTargets,
     disconnect() {
@@ -415,9 +434,7 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
       ancestry.disconnect();
       content?.disconnect();
       queryResize.disconnect();
-      win?.removeEventListener('resize', refresh);
-      fonts?.removeEventListener('loadingdone', refresh);
-      fonts?.removeEventListener('loadingerror', refresh);
+      watchDocument(watchedDocument, false);
       listen(el, false);
       for (const target of targets) listen(target, false);
       targets.clear();
