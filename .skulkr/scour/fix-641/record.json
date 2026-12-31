@@ -1,0 +1,433 @@
+{
+ "run": 641,
+ "areas": [
+  {
+   "area": "store_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4541b79dce2edab1dad330327cdd7f1a39743662",
+     "defects": [
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts",
+        "src/store/participants.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D241",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/succession.ts"
+       ]
+      },
+      {
+       "id": "D240",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D242",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts",
+        "src/store/participants.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D232",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D229",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D231",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D237",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts"
+       ]
+      },
+      {
+       "id": "D233",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts",
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts",
+        "src/store/container.ts",
+        "src/store/replace-slot.ts"
+       ]
+      },
+      {
+       "id": "D227",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D228",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D245",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D239",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D244",
+       "recurrent": false,
+       "files": [
+        "src/store/core.ts",
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D243",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D225",
+       "recurrent": false,
+       "files": [
+        "src/focus/successor.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D224",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D238",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/succession.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D230",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D235",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D236",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D221",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "[D222] Rescued stack loses its tab fallback | scour | fixed 6da106541. Resource-cost: Pre-detach tab history can grow quadratically with stack width until settlement.",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D234",
+       "verdict": "fixed",
+       "line": "[D234] Raw destruction loses departure geometry | scour | fixed 6da106541. Resource-cost: Raw destruction captures geometry from attached hosts before the transition.",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D241",
+       "verdict": "fixed",
+       "line": "[D241] Rescued group skips automatic coalescence | scour | fixed 6da106541",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "[D226] Removal leaves stale ancestor focus memory | scour | fixed 6da106541",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D240",
+       "verdict": "fixed",
+       "line": "[D240] Rehome destination can move inside the departing branch | scour | fixed 317873c70",
+       "sha": "317873c70"
+      },
+      {
+       "id": "D242",
+       "verdict": "fixed",
+       "line": "[D242] Reentrant landing loses strategy state | scour | fixed 9e209cf22. Resource-cost: Pending landings and residency checks grow with arrivals made inside a hook.",
+       "sha": "9e209cf22"
+      },
+      {
+       "id": "D232",
+       "verdict": "fixed",
+       "line": "[D232] Move fallback overwrites a hook’s tab selection | scour | fixed be845ebae",
+       "sha": "be845ebae"
+      },
+      {
+       "id": "D229",
+       "verdict": "fixed",
+       "line": "[D229] Reversed move dissolves its source | scour | fixed 2605c75a3. Resource-cost: Batch settlement checks for returned children in linear time.",
+       "sha": "2605c75a3"
+      },
+      {
+       "id": "D231",
+       "verdict": "fixed",
+       "line": "[D231] Single move lands a return visit twice | scour | fixed 879757392",
+       "sha": "879757392"
+      },
+      {
+       "id": "D237",
+       "verdict": "fixed",
+       "line": "[D237] Float places a destroyed arrival | scour | fixed 879757392",
+       "sha": "879757392"
+      },
+      {
+       "id": "D233",
+       "verdict": "fixed",
+       "line": "[D233] Batch move lands a return visit twice | scour | fixed 879757392",
+       "sha": "879757392"
+      },
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "[D220] Auto-unsplit overrides the show-dropped policy | scour | fixed 8decf502e",
+       "sha": "8decf502e"
+      },
+      {
+       "id": "D227",
+       "verdict": "fixed",
+       "line": "[D227] Empty batch validates a closed destination | scour | fixed c4d21b70d",
+       "sha": "c4d21b70d"
+      },
+      {
+       "id": "D228",
+       "verdict": "fixed",
+       "line": "[D228] README misstates mixed-source move order | scour | fixed 4c3ce68ad",
+       "sha": "4c3ce68ad"
+      },
+      {
+       "id": "D245",
+       "verdict": "fixed",
+       "line": "[D245] Replacement strategy receives stale departure geometry | scour | fixed 6d01f683e",
+       "sha": "6d01f683e"
+      },
+      {
+       "id": "D239",
+       "verdict": "fixed",
+       "line": "[D239] Drag cancellation overwrites replacement strategy state | scour | fixed f1ed1c6cb",
+       "sha": "f1ed1c6cb"
+      },
+      {
+       "id": "D244",
+       "verdict": "fixed",
+       "line": "[D244] Departure scope blocks focus on a replacement pane | scour | fixed 277664306",
+       "sha": "277664306"
+      },
+      {
+       "id": "D243",
+       "verdict": "fixed",
+       "line": "[D243] Rehome takes children from a replacement container | scour | fixed 277664306",
+       "sha": "277664306"
+      },
+      {
+       "id": "D225",
+       "verdict": "fixed",
+       "line": "[D225] Overlapping removals leave focus empty | scour | fixed 6da106541. The `focus.successor` event now follows `node.unregistered` for the departing pane.",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "[D223] Cascade skips fallback after a hook reselects the departing tab | scour | fixed 6da106541",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D224",
+       "verdict": "fixed",
+       "line": "[D224] Removal focuses an inactive tab when a hook refills the group | scour | fixed 6da106541",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D238",
+       "verdict": "fixed",
+       "line": "[D238] Focus succession excludes a rescued auto-prune parent | scour | fixed 6da106541",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D230",
+       "verdict": "fixed",
+       "line": "[D230] Focus handoff can add a destroy lock after validation | scour | fixed 6da106541",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D235",
+       "verdict": "fixed",
+       "line": "[D235] Focus handoff can move a pane after its ancestry check | scour | fixed 6da106541",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D236",
+       "verdict": "fixed",
+       "line": "[D236] Focus handoff can move a departing pane past stack fallback | scour | fixed 6da106541",
+       "sha": "6da106541"
+      },
+      {
+       "id": "D221",
+       "verdict": "fixed",
+       "line": "[D221] Pending float uses a strategy after the destination switches to flow | scour | fixed 418305e4e",
+       "sha": "418305e4e"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour641-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.662416466666667,
+     "minutes": 28.22874567901235
+    }
+   ]
+  },
+  {
+   "area": "store_4",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4541b79dce2edab1dad330327cdd7f1a39743662",
+     "defects": [
+      {
+       "id": "D154",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D154",
+       "verdict": "fixed",
+       "line": "[D154] Branching listener feedback evades the depth limit | scour | fixed 16d400e8a. Resource-cost: One shared counter adds constant bookkeeping per synchronous store and machine delivery.",
+       "sha": "16d400e8a"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour641-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.10240063333333334,
+     "minutes": 1.085720987654321
+    }
+   ]
+  }
+ ],
+ "commit": "4541b79dce2edab1dad330327cdd7f1a39743662",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T00:09:06.326Z"
+}

@@ -5110,6 +5110,94 @@
      28
     ]
    }
+  },
+  {
+   "id": "D166",
+   "claim": "A promise-returning trial reports success before its operation finishes",
+   "where": "src/store/trial.ts:72 (runTrial)",
+   "severity": "low",
+   "scenario": "An internal caller passes an async callback that sets a title, awaits a promise, then sets another title or throws. The generic callback signature accepts it. The trial rolls back the first write and returns `ok: true` with the pending promise as its result. The continuation runs after trial mode has ended, so its second write reaches the real store and its rejection is never represented as a trial refusal. The store already has a synchronous callback contract for ordinary transactions.",
+   "size": "design",
+   "cause": "trial callbacks can return promises",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_5",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D77",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D120",
+     "sightings": [
+      14,
+      22
+     ]
+    }
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "Nested previews can reuse versions from discarded trial trees",
+   "where": "src/store/trial.ts:107 (runTrial)",
+   "severity": "low",
+   "scenario": "A host with two drag engines reads the second engine's accepted preview from a policy run during the first engine's drop trial. The inner preview is cached against the speculative version reached after the outer trial's writes. The outer trial restores the old version. Another outer candidate can reach the same speculative version after the same number of writes to different records. If the second drag's plan and measurement inputs still match and the host has made no interim query, it can reuse the earlier decision and written-record overlay over the new outer candidate's tree.",
+   "fix": [
+    "src/dnd/DragEngine/accept/outcomes.ts",
+    "src/store/view.ts"
+   ],
+   "size": "design",
+   "cause": "equal version numbers for different speculative trees",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_5",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D78",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D121",
+     "sightings": [
+      14
+     ]
+    }
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A circular drag verdict can cache a successful currency check before the cycle's stale input is reached",
+   "where": "src/store/trial.ts:47 (trialInputCurrent)",
+   "severity": "medium",
+   "scenario": "Two target containers have collapse policies that ask drag.accepts about each other while their landing layouts run. Both targets have kept verdicts. Target A's input checks first reach B's verdict and later check A's viewport. After A resizes, validating A walks through B back to A. AcceptVerdicts.current provisionally returns true at the back edge, so B is cached as current. The outer check of A then fails on its resized viewport. A second read of B in the same admission can still reuse the cached true for B and skip refreshing a verdict that depends on stale A.",
+   "fix": [
+    "src/store/trial.ts",
+    "src/dnd/DragEngine/accept/verdicts.ts"
+   ],
+   "size": "design",
+   "cause": "memoization treats a provisional cycle result as final",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_5",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D79",
+    "sightings": [],
+    "from": {
+     "area": "store_4",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D159",
+     "sightings": [
+      23,
+      27
+     ]
+    }
+   }
   }
  ],
  "target": 1600,
@@ -5424,7 +5512,7 @@
    "changed": false
   }
  ],
- "reviewAt": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
+ "reviewAt": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
  "fixMoves": [
   {
    "run": 255,
@@ -5452,6 +5540,13 @@
    "after": 21,
    "from": "7ada99e0c24e5329aa8c2278d618e0ee9c454b00",
    "to": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
+   "changed": true
+  },
+  {
+   "run": 559,
+   "after": 28,
+   "from": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
+   "to": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
    "changed": true
   }
  ],

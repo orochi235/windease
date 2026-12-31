@@ -5,7 +5,7 @@ Repeated blind reviews of the area `store_4` (4 files, 1543 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.51, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.51. `skulkr ledger report store_4` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.52. `skulkr ledger report store_4` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -51,7 +51,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       12 |       25.7 |   13.7 |    38.9% |       – |
 | all sources | Chao2     |        51 |      122 |       28.0 |  120.1 |    27.4% |       – |
 
 ## Defects
@@ -225,3 +224,6 @@ Each source's column counts the occasions that found the defect.
 | D163 | A due publication can replace the error that caused a rollback                                                                                          | src/store/transaction.ts:110 (mutate)                                                  |    25 |     1 | low      |
 | D164 | A listener on another store runs with the first store's locks still suspended                                                                           | src/store/transaction.ts:273 (holdDelivery)                                            |    28 |     1 | low      |
 | D165 | The synchronous flush recursion guard can leave subscribers one publication behind                                                                      | src/store/transaction.ts:346 (notifyAfterDelivery)                                     |    28 |     1 | low      |
+| D166 | A promise-returning trial reports success before its operation finishes                                                                                 | src/store/trial.ts:72 (runTrial)                                                       |     – |     0 | low      |
+| D167 | Nested previews can reuse versions from discarded trial trees                                                                                           | src/store/trial.ts:107 (runTrial)                                                      |     – |     0 | low      |
+| D168 | A circular drag verdict can cache a successful currency check before the cycle's stale input is reached                                                 | src/store/trial.ts:47 (trialInputCurrent)                                              |     – |     0 | medium   |
