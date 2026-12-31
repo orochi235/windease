@@ -12,10 +12,10 @@ import {
   INVERT_TRANSLATION,
   type Pass,
   type PassArgs,
-  seamCenter,
   SWELL_AXIS,
   SWELL_SPLIT_AXIS,
   type SwellPass,
+  seamCenter,
 } from './pass.js';
 
 /**

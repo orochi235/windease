@@ -11,8 +11,8 @@ import {
   INVERT_TRANSLATION,
   type Pass,
   type PassArgs,
-  seamCenter,
   SPLIT_GRID_SEAMS,
+  seamCenter,
   type TiltPass,
   type TranslatingPass,
 } from './pass.js';

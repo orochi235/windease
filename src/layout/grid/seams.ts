@@ -337,10 +337,12 @@ export function trackSeams(
       endAligned && pixelOnly && after.size > 0 && held?.[i + 1] === undefined
         ? [...new Set([...before, ...after])]
         : undefined;
-    const bands = Array.from({ length: across.count }, (_, index): GridSeamBand =>
-      cols
-        ? { x: seam.center - 2, y: across.start(index), z: 0, w: 4, h: across.size(index) }
-        : { x: across.start(index), y: seam.center - 2, z: 0, w: across.size(index), h: 4 },
+    const bands = Array.from(
+      { length: across.count },
+      (_, index): GridSeamBand =>
+        cols
+          ? { x: seam.center - 2, y: across.start(index), z: 0, w: 4, h: across.size(index) }
+          : { x: across.start(index), y: seam.center - 2, z: 0, w: across.size(index), h: 4 },
     );
     for (const id of neighbors) {
       const cell = geom.cells.get(id)!;

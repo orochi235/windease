@@ -356,7 +356,13 @@ export function previewLayout(
       channelRects.set(
         key,
         owners && typeof enclosing === 'object'
-          ? { ...def, enclosing: { ...enclosing, owners: new Map([...owners, ...(enclosing.owners ?? [])]) } }
+          ? {
+              ...def,
+              enclosing: {
+                ...enclosing,
+                owners: new Map([...owners, ...(enclosing.owners ?? [])]),
+              },
+            }
           : def,
       );
     }

@@ -30,7 +30,10 @@ export function resizeEdges(item: LayoutItem, cfg: DesktopConfig): readonly Edge
 }
 
 /** Which side an edge moves on each axis, or null where it moves none. */
-export function sidesOf(edge: Edge, moveLocked?: boolean): { x: 'w' | 'e' | null; y: 'n' | 's' | null } {
+export function sidesOf(
+  edge: Edge,
+  moveLocked?: boolean,
+): { x: 'w' | 'e' | null; y: 'n' | 's' | null } {
   const x = edge.includes('w') ? 'w' : edge.includes('e') ? 'e' : null;
   const y = edge.startsWith('n') ? 'n' : edge.startsWith('s') ? 's' : null;
   return { x: moveLocked && x === 'w' ? null : x, y: moveLocked && y === 'n' ? null : y };
@@ -129,10 +132,20 @@ export function limitResize(range: ResizeAxis | undefined, delta: number): numbe
 export function applyResizeAxis(next: Rect, range: ResizeAxis | undefined, delta: number): void {
   if (!range || delta === 0) return;
   switch (range.side) {
-    case 'e': next.w += delta; break;
-    case 's': next.h += delta; break;
-    case 'w': next.x += delta; next.w -= delta; break;
-    case 'n': next.y += delta; next.h -= delta; break;
+    case 'e':
+      next.w += delta;
+      break;
+    case 's':
+      next.h += delta;
+      break;
+    case 'w':
+      next.x += delta;
+      next.w -= delta;
+      break;
+    case 'n':
+      next.y += delta;
+      next.h -= delta;
+      break;
   }
 }
 

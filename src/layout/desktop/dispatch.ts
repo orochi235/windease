@@ -30,7 +30,14 @@ import {
 } from './config.js';
 import { type desktopGeometry, dragAxes } from './layout.js';
 import { clampWindow, placeWindows } from './place.js';
-import { applyResizeAxis, EDGES, type Edge, limitResize, resizeEdges, resizePlan } from './resize.js';
+import {
+  applyResizeAxis,
+  EDGES,
+  type Edge,
+  limitResize,
+  resizeEdges,
+  resizePlan,
+} from './resize.js';
 import { desktopResizeAnchor } from './resize-edge.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;

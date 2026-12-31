@@ -11,7 +11,11 @@ import type {
 } from '../layout-types.js';
 import type { LayoutPoint } from '../space.js';
 import { mapChannelRects } from './channel-rects.js';
-import { DESKTOP_RESIZE_PLAN, type DesktopResizeAffordance, type ResizeAxis } from './desktop/resize.js';
+import {
+  DESKTOP_RESIZE_PLAN,
+  type DesktopResizeAffordance,
+  type ResizeAxis,
+} from './desktop/resize.js';
 import { desktopResizeEdge } from './desktop/resize-edge.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
 import { REVEAL_ANCHOR, type RevealAffordance } from './strip/handles.js';

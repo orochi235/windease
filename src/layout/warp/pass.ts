@@ -61,7 +61,11 @@ export interface Pass {
 }
 
 /** Where a strip seam sits, wherever its slice of a band shared with others is drawn. */
-export function seamCenter(rect: Rect, axis: 'x' | 'y', seamSlice?: Affordance['seamSlice']): number {
+export function seamCenter(
+  rect: Rect,
+  axis: 'x' | 'y',
+  seamSlice?: Affordance['seamSlice'],
+): number {
   const at = seamSlice ? seamSlice.count / 2 - seamSlice.index : 0.5;
   return rect[axis] + rect[axis === 'x' ? 'w' : 'h'] * at;
 }

@@ -1,8 +1,8 @@
 import type { LayoutItem } from '../../../layout-types.js';
 import { asNodeId } from '../../../node.js';
 import { samePlacementValue } from '../../../same-config.js';
-import { type ControlledLayoutItem, LOCKED_PLACEMENT_CONTROL } from '../../placement-proposal.js';
 import { placementOf, withPlacement } from '../../placement-of.js';
+import { type ControlledLayoutItem, LOCKED_PLACEMENT_CONTROL } from '../../placement-proposal.js';
 import type { StripConfig } from '../config.js';
 import {
   collapseOf,
@@ -47,8 +47,10 @@ export function placementWrites(
     const value = stored.get(item.id);
     if (!value || collapseOf(item) !== undefined) continue;
     const patch = storedPatch(item, axis, value);
-    if (item[LOCKED_PLACEMENT_CONTROL] &&
-        Object.keys(patch).some((key) => !samePlacementValue(item.placement?.[key], patch[key])))
+    if (
+      item[LOCKED_PLACEMENT_CONTROL] &&
+      Object.keys(patch).some((key) => !samePlacementValue(item.placement?.[key], patch[key]))
+    )
       return [];
     proposals.push({ id: asNodeId(item.id), patch });
   }

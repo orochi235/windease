@@ -157,7 +157,10 @@ export function stickCells(
       const crossOwner = crossOwners.get(index);
       const inset = anchoredInset(crossOwner, band, crossKey);
       if (inset !== undefined || a.sticky) {
-        const track = crossOwner === undefined ? undefined : (out.get(crossOwner) as TrackedInset)[STICKY_TRACK[crossKey]];
+        const track =
+          crossOwner === undefined
+            ? undefined
+            : (out.get(crossOwner) as TrackedInset)[STICKY_TRACK[crossKey]];
         band.sticky = {
           ...a.sticky,
           ...(inset === undefined ? {} : { [crossKey]: inset, [STICKY_TRACK[crossKey]]: track }),

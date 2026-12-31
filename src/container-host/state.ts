@@ -213,7 +213,9 @@ export function republish(s: HostState): void {
 export function contextOf(s: HostState): LayoutContext {
   const strategyId = s.store.truth.getNode(s.parentId)?.container?.strategyId;
   return {
-    ...(s.placementControls.size ? { placementControls: { parent: s.parentId, children: s.placementControls } } : {}),
+    ...(s.placementControls.size
+      ? { placementControls: { parent: s.parentId, children: s.placementControls } }
+      : {}),
     natural: s.natural,
     drag: s.drag ?? undefined,
     includeChild: s.includeChild,

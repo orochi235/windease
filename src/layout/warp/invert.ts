@@ -11,7 +11,12 @@ import type {
 } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
 import { DESKTOP_DRAG_PREFIX } from '../desktop/config.js';
-import { applyResizeAxis, DESKTOP_RESIZE_PLAN, type DesktopResizeAffordance, limitResize } from '../desktop/resize.js';
+import {
+  applyResizeAxis,
+  DESKTOP_RESIZE_PLAN,
+  type DesktopResizeAffordance,
+  limitResize,
+} from '../desktop/resize.js';
 import { desktopResizeAnchor } from '../desktop/resize-edge.js';
 import { mapLayoutViewport, unscopedAffordanceId } from '../forward.js';
 import {
@@ -194,8 +199,8 @@ function settleDesktopCorner(
   if (!plan || !pane || !shown || id === undefined || !payload.point) return;
   const offset = payload.edgeGrabOffset;
   const anchor = desktopResizeAnchor(edge, pane);
-  const dx = offset ? payload.point.x - anchor.x - offset.x : payload.dx ?? 0;
-  const dy = offset ? payload.point.y - anchor.y - offset.y : payload.dy ?? 0;
+  const dx = offset ? payload.point.x - anchor.x - offset.x : (payload.dx ?? 0);
+  const dy = offset ? payload.point.y - anchor.y - offset.y : (payload.dy ?? 0);
   const delta = { x: limitResize(plan.x, dx), y: limitResize(plan.y, dy) };
   const heldX = !plan.x || Math.abs(dx - delta.x) > 1e-9;
   const heldY = !plan.y || Math.abs(dy - delta.y) > 1e-9;
@@ -327,7 +332,13 @@ export function invertEvent(
   }
   if (previous) {
     const isResize = affordance?.kind.startsWith('resize-');
-    const from = invertPoint(passes, previous, !grip && isResize ? previousAt : at, frames, affordance);
+    const from = invertPoint(
+      passes,
+      previous,
+      !grip && isResize ? previousAt : at,
+      frames,
+      affordance,
+    );
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
     if (grip && mapped) {
@@ -340,7 +351,8 @@ export function invertEvent(
       }
     }
   }
-  if (edge && previous && mapped) settleDesktopCorner(passes, at, mapped, payload, point, previous, edge);
+  if (edge && previous && mapped)
+    settleDesktopCorner(passes, at, mapped, payload, point, previous, edge);
   return { ...forwarded, payload };
 }
 

@@ -67,7 +67,7 @@ export function frameScale(from: number, to: number): number {
 const collapsedScales = new WeakMap<Rect, number>();
 
 function mappedScale(from: Rect, to: Rect, extent: 'w' | 'h'): number {
-  return from[extent] > 0 ? frameScale(from[extent], to[extent]) : collapsedScales.get(to) ?? 1;
+  return from[extent] > 0 ? frameScale(from[extent], to[extent]) : (collapsedScales.get(to) ?? 1);
 }
 
 /** Carry a point by the same relative coordinates between two drawn frames. */
@@ -255,7 +255,11 @@ export function mapResult(
       const heldBefore = inset[axis] !== undefined && frozenBefore?.[axis] !== undefined;
       const heldAfter = inset[axis] !== undefined && frozenAfter?.[axis] !== undefined;
       if (heldBefore !== heldAfter) return heldBefore ? before : after;
-      if (inset[cross] !== undefined && frozenBefore?.[cross] === undefined && frozenAfter?.[cross] !== undefined)
+      if (
+        inset[cross] !== undefined &&
+        frozenBefore?.[cross] === undefined &&
+        frozenAfter?.[cross] !== undefined
+      )
         return after;
       return before;
     };
@@ -267,11 +271,14 @@ export function mapResult(
       const edge = old && pane ? paneMap(from, old, pane) : moved;
       let start = Infinity;
       let end = -Infinity;
-      const frozenCross = neighbor !== undefined && inset?.[cross] !== undefined &&
+      const frozenCross =
+        neighbor !== undefined &&
+        inset?.[cross] !== undefined &&
         result.sticky?.get(neighbor)?.[cross] !== undefined;
       for (const side of bandSides) {
         const id = from[side];
-        if (id === undefined || (frozenCross && result.sticky?.get(id)?.[cross] === undefined)) continue;
+        if (id === undefined || (frozenCross && result.sticky?.get(id)?.[cross] === undefined))
+          continue;
         const flat = result.placements.get(id);
         const drawn = placements.get(id);
         if (!flat || !drawn) continue;
@@ -350,8 +357,11 @@ export function mapResult(
             : channelOwners.get(ownerKey(keys.x, rect));
     if (paneId === null) trace('layout', `channelRects: ambiguous pane for ${id}.${keys.x}`);
     const pane =
-      attachChannelsToPanes && paneId !== undefined && paneId !== null ? result.placements.get(paneId) : undefined;
-    if (pane && paneId !== undefined && paneId !== null) return rectInFrame(rect, pane, placements.get(paneId)!);
+      attachChannelsToPanes && paneId !== undefined && paneId !== null
+        ? result.placements.get(paneId)
+        : undefined;
+    if (pane && paneId !== undefined && paneId !== null)
+      return rectInFrame(rect, pane, placements.get(paneId)!);
     const mapped = map(rect, id);
     if ((rect.w === 0 || rect.h === 0) && mapped.collapsedScale !== undefined)
       collapsedScales.set(mapped.rect, mapped.collapsedScale);
@@ -526,7 +536,10 @@ function mappedSticky(
           const drawnEdge = trailing ? -drawn[axis] - drawn[extent] : drawn[axis];
           let shift = -Infinity;
           for (let lane = first; lane < end; lane++) {
-            shift = Math.max(shift, stickyShift(latest[lane], start, rect[extent], flatEdge, drawnEdge));
+            shift = Math.max(
+              shift,
+              stickyShift(latest[lane], start, rect[extent], flatEdge, drawnEdge),
+            );
           }
           const group: StickyGroup = {
             track,
@@ -547,7 +560,11 @@ function mappedSticky(
           groups[axis].push(group);
           for (let lane = first; lane < end; lane++) {
             const prior = own[lane];
-            if (!prior || prior.mappedStart + prior.extent * prior.scale < group.mappedStart + group.extent * group.scale)
+            if (
+              !prior ||
+              prior.mappedStart + prior.extent * prior.scale <
+                group.mappedStart + group.extent * group.scale
+            )
               own[lane] = group;
           }
         }
@@ -578,7 +595,9 @@ function mappedSticky(
             run = undefined;
             continue;
           }
-          const mappedStart = source.start + stickyShift(last, source.start, source.extent, source.flatEdge, source.drawnEdge);
+          const mappedStart =
+            source.start +
+            stickyShift(last, source.start, source.extent, source.flatEdge, source.drawnEdge);
           if (run?.source === source && run.group.mappedStart === mappedStart) {
             run.group.crossEnd = edges[lane + 1]!;
           } else {

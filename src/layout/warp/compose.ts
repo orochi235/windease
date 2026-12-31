@@ -63,11 +63,11 @@ import {
   INVERT_FLOAT_GRAB,
   type Pass,
   type PassArgs,
-  seamCenter,
   SPLIT_GRID_SEAMS,
   SWELL_AXIS,
   SWELL_SPLIT_AXIS,
   type SwellPass,
+  seamCenter,
   type TiltPass,
   type TrackBand,
 } from './pass.js';
@@ -427,7 +427,10 @@ export function warp<TState, TMeta = unknown>(
     const { point: flatPoint, grabOffset: flatGrab } = flat.payload;
     if (!flatPoint) return flat;
     // The seam may lag the pointer, so measure from the seam and not the last move.
-    const change = flatPoint[axis] - (flatGrab?.[axis] ?? 0) - seamCenter(frames.original.rect, axis, frames.original.seamSlice);
+    const change =
+      flatPoint[axis] -
+      (flatGrab?.[axis] ?? 0) -
+      seamCenter(frames.original.rect, axis, frames.original.seamSlice);
     if (!change) return flat;
     const gridTrack = Boolean(
       geometry[GRID_TRACK_PROPOSAL] && parseTrackSeam(unscopedAffordanceId(frames.original.id)),

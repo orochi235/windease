@@ -9,10 +9,9 @@ import type {
 } from '../../layout-types.js';
 import { placementOf } from '../placement-of.js';
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from '../seam-bury.js';
+import { STICKY_TRACK, type TrackedInset } from '../sticky-track.js';
 import type { StripConfig } from './config.js';
 import { EPS } from './step.js';
-
-import { STICKY_TRACK, type TrackedInset } from '../sticky-track.js';
 
 export const REVEAL_ANCHOR = Symbol('revealAnchor');
 export interface RevealAffordance extends Affordance {
@@ -209,7 +208,10 @@ export function stickTo(
         )
           continue;
         reveal.rect = { ...hit, z: STICKY_Z };
-        reveal.sticky = { [axis]: at + hit[axis] - rect[axis], [STICKY_TRACK[axis]]: i } as TrackedInset;
+        reveal.sticky = {
+          [axis]: at + hit[axis] - rect[axis],
+          [STICKY_TRACK[axis]]: i,
+        } as TrackedInset;
         (reveal as RevealAffordance)[REVEAL_ANCHOR] = it.id;
       }
     }
