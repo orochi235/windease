@@ -2355,3 +2355,20 @@ it.each([false, true])(
     else expect(store.truth.focusedId).toBe(c);
   },
 );
+
+it('accepts a focus wrapper with a visible fragment after an empty one', () => {
+  const root = document.createElement('div');
+  root.className = 'windease-focus-root';
+  const pane = root.appendChild(document.createElement('span'));
+  pane.dataset.node = 'a';
+  vi.spyOn(pane, 'getClientRects').mockReturnValue([
+    new DOMRect(0, 0, 0, 20),
+    new DOMRect(0, 20, 100, 20),
+  ] as unknown as DOMRectList);
+  document.body.append(root);
+  try {
+    expect(visibleFocusWrapper(root, asNodeId('a'))).toBe(pane);
+  } finally {
+    root.remove();
+  }
+});
