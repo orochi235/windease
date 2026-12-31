@@ -8,7 +8,7 @@ section below.
 
 Ordinary bug fixes are not listed. They are in the git log.
 
-## Unreleased
+## 3.1.0
 
 ### Breaking changes
 
