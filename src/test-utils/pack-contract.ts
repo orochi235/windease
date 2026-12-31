@@ -77,6 +77,22 @@ function expectOwnShape(rect: Rect, own: Size, scales: boolean): void {
 
 type PackFixtureOptions = Record<string, unknown> & { gap?: number; rotate?: boolean };
 
+function positiveFinite(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value) && value > 0;
+}
+
+function usableSize(size: Size | undefined): size is Size {
+  return size !== undefined && positiveFinite(size.w) && positiveFinite(size.h);
+}
+
+function expectedShape({ natural, hints }: LayoutItem, scales: boolean): Size | undefined {
+  const aspect = hints?.aspect;
+  if (scales && positiveFinite(aspect)) return { w: aspect, h: 1 };
+  if (usableSize(natural)) return natural;
+  const preferred = hints?.preferredSize;
+  return usableSize(preferred) ? preferred : undefined;
+}
+
 function expectPackLayout(
   result: LayoutResult<string>,
   items: LayoutItem[],
@@ -101,9 +117,7 @@ function expectPackLayout(
       ...(pockets && (!rotates || Object.hasOwn(channels, 'pocket')) ? { pocket: 1 } : {}),
     });
   }
-  const sizes = new Map(
-    items.map(({ id, natural, hints }) => [id, natural ?? hints?.preferredSize]),
-  );
+  const sizes = new Map(items.map((item) => [item.id, expectedShape(item, scales)]));
   for (const [id, rect] of result.placements) {
     expect(rect.x).toBeGreaterThanOrEqual(0);
     expect(rect.y).toBeGreaterThanOrEqual(0);
@@ -229,6 +243,23 @@ export function describePackContract(
       };
       expect(pack([item], container).placements.has('m')).toBe(true);
     });
+
+    it('uses preferred size when a measured axis is zero', () => {
+      const item = { ...sized('fallback', 40, 20), natural: { w: 0, h: 10 } };
+      expect(pack([item], container).placements.has(item.id)).toBe(true);
+    });
+
+    if (scales)
+      it('uses a declared aspect ahead of measured and preferred size', () => {
+        const item: LayoutItem = {
+          id: 'aspect',
+          natural: { w: 30, h: 10 },
+          hints: { aspect: 2, preferredSize: { w: 10, h: 10 } },
+        };
+        expect(
+          pack([item], { w: 100, h: 50 }, { rowHeight: 50 }).placements.get(item.id),
+        ).toMatchObject({ w: 100, h: 50 });
+      });
 
     it('packs past the container height, reporting overflow only when it does', () => {
       const tall = pack(boxes, { w: 400, h: 100_000 }, { gap: 4 });
