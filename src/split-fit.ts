@@ -98,8 +98,9 @@ export function replacementSizingHints(
         { id: node.id, placement: node.membership?.placement ?? {} },
         axis,
       );
-      const floored = Math.max(crossShape[key], outerMin?.[key] ?? 0);
-      return Math.min(limitHints(store.truth, node)?.maxSize?.[key] ?? Infinity, fixed ?? floored);
+      const limits = limitHints(store.truth, node);
+      const floored = Math.max(crossShape[key], outerMin?.[key] ?? 0, limits?.minSize?.[key] ?? 0);
+      return Math.min(limits?.maxSize?.[key] ?? Infinity, fixed ?? floored);
     };
     // A turned pane's cross extent stops growing at its footprint, where an aspect's does not.
     crossShape[key] = Math.max(crossShape[key], drawn ?? asked());

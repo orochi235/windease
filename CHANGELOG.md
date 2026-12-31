@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the proportions of an undrawn split slot when a nested pane supplies its minimum size.
+
 - Preserve turned pane footprints when splitting off-page or previewing a first headless layout.
 
 - Require layout-space pointers in headless layout and container hosts.
