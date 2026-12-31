@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Enable pane wrapper keyboard commands in every visible copy of a pane.
+
 - Scroll a pane into view when F6 successfully leaves an editor after probing focus.
 
 - Refresh pane coordinates after order changes even when raising is configured.
