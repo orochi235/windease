@@ -1,20 +1,19 @@
 import type { projectDeparture } from '../drop-departure.js';
 import { CapabilityMissingError } from '../errors.js';
+import { arrangementOf } from '../focus/arrangement.js';
 import {
   containerStrategy,
   drawnContainerState,
   focusLayoutInputs,
   type StrategyLookup,
 } from '../focus/strategy-visibility.js';
-import { arrangementOf } from '../focus/arrangement.js';
 import { machineIdentity } from '../fsm.js';
-import { readCount, selectByCapacity } from '../layout/capacity.js';
+import { claimStrategySize, rebaseFloatSizeRecord } from '../layout/float-size-record.js';
+import type { StripConfig } from '../layout/strip/config.js';
 import { effectiveMinAxis, fillsRow, requestedAxis, shareAxis } from '../layout/strip/extent.js';
+import { placedOf } from '../layout/strip/placed.js';
 import { sizedByHints } from '../layout/strip/row.js';
 import { turnedPreferredAxis } from '../layout/strip/shape.js';
-import { isRecord } from '../same-config.js';
-import { writeIdentity } from './write.js';
-import { claimStrategySize, rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
   AnyLayoutStrategy,
@@ -24,7 +23,7 @@ import type {
   Size,
 } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
-import { sameConfig, strategyOptions } from '../same-config.js';
+import { isRecord, sameConfig, strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
 import { floatLayoutContext, floatViewport } from '../tear/hosts.js';
@@ -38,6 +37,7 @@ import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 import { readTrialSize, recordTrialInput } from './trial.js';
 import type { StoreView } from './view.js';
+import { writeIdentity } from './write.js';
 
 type AnyStrategy = AnyLayoutStrategy;
 
@@ -45,17 +45,28 @@ const splitRequests = new WeakMap<object, { key: keyof Size; extent: number }>()
 
 /** The intrinsic request a mixed strip would lose when the replacement takes off the turn. */
 function turnedSlotRequest(view: StoreView, parent: Node, node: Node, row: CapturedRow) {
+  if (!Number.isFinite(node.hints?.turn)) return;
   const selection = arrangementOf(view, parent, parent.container?.config, row.strategy);
   if (selection?.arranges !== 'row' || !selection.takesTab(node)) return;
   const axis = selection.options.axis === 'y' ? 'y' : 'x';
   const key: keyof Size = axis === 'x' ? 'w' : 'h';
-  const candidates = selection.items(row.items);
-  const { placed } = selectByCapacity(candidates, readCount(selection.options.maxItems) ?? candidates.length);
+  const config = selection.options as StripConfig;
+  const viewport = config.overflowMode === 'unplaced' ? row.viewport() : undefined;
+  const main = viewport ? selection.area(viewport).size[key] : undefined;
+  const { placed } = placedOf(selection.items(row.items), config, axis, main);
   const item = placed.find(({ id }) => id === node.id);
-  if (!item || fillsRow(item) || requestedAxis(item, axis) !== undefined ||
-      shareAxis(item, axis) !== undefined || item.hints?.sizing?.[key] || sizedByHints(placed, axis)) return;
+  if (
+    !item ||
+    fillsRow(item) ||
+    requestedAxis(item, axis) !== undefined ||
+    shareAxis(item, axis) !== undefined ||
+    item.hints?.sizing?.[key] ||
+    sizedByHints(placed, axis)
+  )
+    return;
   const preferred = turnedPreferredAxis(item, axis);
-  if (preferred !== undefined) return { key, extent: Math.max(preferred, effectiveMinAxis(item, axis)) };
+  if (preferred !== undefined)
+    return { key, extent: Math.max(preferred, effectiveMinAxis(item, axis)) };
 }
 
 /** Whether the settled row drew the incoming child in the slot it inherited. */
@@ -105,7 +116,8 @@ export function captureSlot(
   const order = parent.container?.childOrder ?? [];
   const at = order.indexOf(outgoing);
   const pinned = getPinnedIndex(c.nodes, outgoing);
-  const { pinned: _pin, ...placement } = held;
+  const { pinned: _pin, ...restPlacement } = held;
+  const placement: Record<string, unknown> = restPlacement;
 
   const row = captureRow(store.truth, parent, outgoing, incoming);
   const float = prepareFloatSlot(store, node, incoming, row);
@@ -135,13 +147,19 @@ export function captureSlot(
           const input = row.inputAt(viewport, row.state());
           const { undeformed } = strip;
           if (!undeformed) return row.strategy.layout(input).placements.get(outgoing);
-          return undeformed.strategy.layout({
-            ...input,
-            items: strip.items(input.items),
-            container: strip.area(input.container).size,
-            options: strip.options,
-            state: undeformed.state ?? (strip.paged ? undefined : input.state),
-          }).placements.get(outgoing);
+          return undeformed.strategy
+            .layout(
+              layoutInput(
+                { items: strip.items(input.items), hidden: input.hidden ?? [] },
+                { pointer: input.pointer },
+                {
+                  container: strip.area(input.container).size,
+                  options: strip.options,
+                  state: undeformed.state ?? (strip.paged ? undefined : input.state),
+                },
+              ),
+            )
+            .placements.get(outgoing);
         },
       });
   const size = survivor && !float?.recorded ? undefined : float?.size;
@@ -165,7 +183,8 @@ export function captureSlot(
     hints: size ? { ...hints, preferredSize: size } : hints,
     transfer() {
       heir ??= c.nodes.get(incoming);
-      if (request && heir) writeIdentity(c, splitRequests, machineIdentity(heir.lifecycle), request);
+      if (request && heir)
+        writeIdentity(c, splitRequests, machineIdentity(heir.lifecycle), request);
       const recent = c.nodes.get(parentId)?.container?.recentIds;
       if (recent?.includes(outgoing)) {
         const recentIds = recent.map((id) => (id === outgoing ? incoming : id));
