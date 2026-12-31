@@ -83,8 +83,15 @@ export function MeasuredContent({
     const el = ref.current;
     if (!el || !observe || destroyed) return;
     const chrome = includeChrome ? (el.parentElement ?? undefined) : undefined;
-    return observe(id, el, chrome, widthByContent ? { width: 'max-content' } : undefined);
-  }, [observe, id, identity, destroyed, includeChrome, widthByContent]);
+    return observe(
+      id,
+      el,
+      chrome,
+      widthByContent
+        ? { width: 'max-content', ...(heightByContent ? {} : { height: 'auto' }) }
+        : undefined,
+    );
+  }, [observe, id, identity, destroyed, includeChrome, widthByContent, heightByContent]);
   const style: CSSProperties = !observe
     ? { display: 'contents' }
     : inherits

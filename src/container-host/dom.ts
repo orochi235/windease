@@ -19,6 +19,7 @@ interface NaturalTarget {
   content?: { w: number; h: number };
   /** Read the width unwrapped rather than from the box (`width: 'max-content'`). */
   measureWidth?: () => number | undefined;
+  measureHeight?: () => number | undefined;
   disconnectChrome?: () => void;
   refreshContent?: () => void;
   disconnectContent?: () => void;
@@ -28,38 +29,47 @@ interface NaturalTarget {
 const maxContentObservers = new Map<MutationObserver, () => void>();
 
 /** The width inside `el`'s border and padding, or `undefined` where nothing is laid out. */
-function contentWidth(el: Element, style: CSSStyleDeclaration): number | undefined {
+function contentExtent(
+  el: Element,
+  style: CSSStyleDeclaration,
+  axis: 'width' | 'height',
+): number | undefined {
   // An environment that does no layout (jsdom) answers with the declared value.
-  if (!/px$/.test(style.width)) return undefined;
-  const chrome = style.boxSizing === 'border-box' ? chromeExtent(el).w : 0;
-  return Math.max(0, Number.parseFloat(style.width) - chrome);
+  if (!/px$/.test(style[axis])) return undefined;
+  const chrome =
+    style.boxSizing === 'border-box' ? chromeExtent(el)[axis === 'width' ? 'w' : 'h'] : 0;
+  return Math.max(0, Number.parseFloat(style[axis]) - chrome);
 }
 
-/** The width `el`'s content takes unwrapped. Lays it out once at
- *  `max-content` and restores it before anything paints or observes it;
- *  `undefined` where nothing is laid out. */
-function maxContentWidth(el: Element): number | undefined {
+/** Probe an intrinsic axis, then restore the drawn box before paint. */
+function intrinsicExtent(
+  el: Element,
+  axis: 'width' | 'height',
+  value: 'max-content' | 'auto',
+): number | undefined {
   const box = el as HTMLElement;
   const view = el.ownerDocument?.defaultView;
   if (!box.style || !view) return undefined;
   const writing = view.getComputedStyle(box).writingMode;
-  const logical = /^(vertical|sideways)-/.test(writing) ? 'block-size' : 'inline-size';
+  const vertical = /^(vertical|sideways)-/.test(writing);
+  const logical = vertical === (axis === 'width') ? 'block-size' : 'inline-size';
   const prior = box.getAttribute('style');
   for (const [observer, queue] of maxContentObservers) {
     if (observer.takeRecords().length) queue();
   }
   try {
-    box.style.setProperty('width', 'max-content', 'important');
-    box.style.setProperty('max-width', 'none', 'important');
-    box.style.setProperty('min-width', '0', 'important');
-    box.style.setProperty('flex-shrink', '0', 'important');
-    box.style.setProperty('flex-grow', '0', 'important');
-    box.style.setProperty('flex-basis', 'auto', 'important');
-    box.style.setProperty(logical, 'max-content', 'important');
-    box.style.setProperty(`max-${logical}`, 'none', 'important');
-    box.style.setProperty(`min-${logical}`, '0', 'important');
+    for (const property of [axis, logical]) {
+      box.style.setProperty(property, value, 'important');
+      box.style.setProperty(`max-${property}`, 'none', 'important');
+      box.style.setProperty(`min-${property}`, '0', 'important');
+    }
+    if (axis === 'width') {
+      box.style.setProperty('flex-shrink', '0', 'important');
+      box.style.setProperty('flex-grow', '0', 'important');
+      box.style.setProperty('flex-basis', 'auto', 'important');
+    }
     const style = view.getComputedStyle(box);
-    return contentWidth(box, style);
+    return contentExtent(box, style, axis);
   } finally {
     if (prior === null) box.removeAttribute('style');
     else box.setAttribute('style', prior);
@@ -181,7 +191,7 @@ export function observeNatural(
       if (owner === undefined || dom.naturalTargets.get(entry.target) !== owner) continue;
       owner.refreshContent?.();
       const w = owner.measureWidth?.() ?? entry.contentRect.width;
-      owner.content = { w, h: entry.contentRect.height };
+      owner.content = { w, h: owner.measureHeight?.() ?? entry.contentRect.height };
       reportNatural(s, owner);
     }
   });
@@ -228,7 +238,7 @@ export function observeNatural(
       const view = el.ownerDocument?.defaultView;
       const w =
         owner.content && !owner.measureWidth && view
-          ? contentWidth(el, view.getComputedStyle(el))
+          ? contentExtent(el, view.getComputedStyle(el), 'width')
           : undefined;
       if (owner.content && w !== undefined) owner.content = { ...owner.content, w };
       reportNatural(s, owner);
@@ -252,15 +262,18 @@ export function observeNatural(
       }
     };
   }
-  if (options?.width === 'max-content') {
+  if (options?.width === 'max-content')
+    owner.measureWidth = () => intrinsicExtent(el, 'width', 'max-content');
+  if (options?.height === 'auto') owner.measureHeight = () => intrinsicExtent(el, 'height', 'auto');
+  if (owner.measureWidth || owner.measureHeight) {
     const remeasure = () => {
       if (!owns() || !owner.content) return;
-      const w = owner.measureWidth?.();
-      if (w === undefined) return;
-      owner.content = { ...owner.content, w };
+      owner.content = {
+        w: owner.measureWidth?.() ?? owner.content.w,
+        h: owner.measureHeight?.() ?? owner.content.h,
+      };
       reportNatural(s, owner);
     };
-    owner.measureWidth = () => maxContentWidth(el);
     const watch = watchIntrinsicWidth(el, remeasure);
     owner.refreshContent = watch.refresh;
     owner.disconnectContent = watch.disconnect;

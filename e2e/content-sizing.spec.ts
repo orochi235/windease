@@ -348,6 +348,18 @@ test.describe('the measurement box', () => {
     expect(chromeBadge!.y + chromeBadge!.h).toBeLessThanOrEqual(panelBadge!.y);
   });
 
+  test('a width-only shelf card grows and shrinks with its content', async ({ page }) => {
+    await openStory(page, 'content-sizing--width-only-shelf');
+    const panel = page.locator('[data-node="width-only-card"]');
+    const toggle = page.getByRole('button', { name: 'Toggle card height' });
+    const height = async () => (await boxOf(panel)).h;
+    await expect.poll(height).toBe(80);
+    await toggle.click();
+    await expect.poll(height).toBe(100);
+    await toggle.click();
+    await expect.poll(height).toBe(80);
+  });
+
   test('a turned panel keeps its size when its border is measured again', async ({ page }) => {
     await openStory(page, 'content-sizing--turned-panel');
     const panel = page.locator('[data-node="turned"]');
