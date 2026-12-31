@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Support edge-only host rectangles throughout element frame conversions.
+
 - Respect ancestor overflow on drop targets that use display: contents.
 
 - Preserve zero-width or zero-height scrollports when overflow clips on the collapsed axis.

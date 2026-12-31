@@ -93,3 +93,16 @@ it('ignores positioning on a boxless drop target when finding its clips', () => 
   target.style.cssText = 'display: contents; position: absolute';
   expect([...holdingAncestors(target)][0]).toMatchObject({ element: wrapper, holds: true });
 });
+
+it('converts coordinates for hosts that only measure rectangle edges', () => {
+  const el = document.createElement('div');
+  const child = el.appendChild(document.createElement('div'));
+  el.getBoundingClientRect = () => ({ left: 20, top: 30, right: 120, bottom: 130 }) as DOMRect;
+  child.getBoundingClientRect = () => ({ left: 30, top: 50, right: 50, bottom: 80 }) as DOMRect;
+  const frame = elementFrame(el);
+  expect(frame.box).toMatchObject({ x: 20, y: 30, w: 100, h: 100 });
+  expect(frame.origin).toEqual(onScreen({ x: 20, y: 30 }));
+  expect(frame.toScreen({ x: 0, y: 0, z: 0, w: 10, h: 10 })).toMatchObject({ x: 20, y: 30 });
+  expect(frame.toLayout(onScreen({ x: 30, y: 50 }))).toEqual({ x: 10, y: 20 });
+  expect(frame.rectOf(child)).toEqual({ x: 10, y: 20, z: 0, w: 20, h: 30 });
+});

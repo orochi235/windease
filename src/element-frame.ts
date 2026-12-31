@@ -80,7 +80,7 @@ export function screenBox(el: Element): ScreenRect {
 
 /** Border geometry in the coordinates that lay out the element. */
 export function elementBorder(el: Element) {
-  const rect = el.getBoundingClientRect();
+  const rect = completeRect(el.getBoundingClientRect());
   return { box: screenRectOf(rect), ...ownBox(el, rect) };
 }
 
@@ -115,6 +115,24 @@ export function screenRectOf({
   return onScreen({ x, y, z: 0, w: width ?? right - x, h: height ?? bottom - y });
 }
 
+/** Complete the edge-only rectangle a headless host may supply. */
+function completeRect(rect: DOMRect): DOMRect {
+  const { x, y, width, height, left, top, right, bottom } = rect;
+  if (x !== undefined && y !== undefined && width !== undefined && height !== undefined)
+    return rect;
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    x: x ?? left,
+    y: y ?? top,
+    width: width ?? right - left,
+    height: height ?? bottom - top,
+    toJSON: () => rect,
+  };
+}
+
 /** The screen corner that maps to the top-left of the layout box. */
 function layoutOrigin(
   rect: Pick<DOMRectReadOnly, 'left' | 'right' | 'top' | 'bottom'>,
@@ -136,7 +154,8 @@ function svgScale({ a, b, c, d }: ElementTransform): AxisScale {
     : { x: Math.hypot(a, b) || 1, y: Math.hypot(c, d) || 1 };
 }
 
-export function elementFrame(el: Element, outer = el.getBoundingClientRect()): ElementFrame {
+export function elementFrame(el: Element, measured = el.getBoundingClientRect()): ElementFrame {
+  const outer = completeRect(measured);
   const matrix = linearTransform(el);
   const svg = svgTransform(el);
   const frame = svg ?? cssBoxTransform(el, outer, matrix);
@@ -192,7 +211,7 @@ export function elementFrame(el: Element, outer = el.getBoundingClientRect()): E
       return { dx: inverse.a * dx + inverse.c * dy, dy: inverse.b * dx + inverse.d * dy };
     },
     rectOf(child) {
-      const rect = child.getBoundingClientRect();
+      const rect = completeRect(child.getBoundingClientRect());
       if (!inverse) {
         const at = toLayout(onScreen(layoutOrigin(rect, scale)));
         return {
