@@ -317,7 +317,7 @@ export function observeNatural(
     owner.disconnectContent = watch.disconnect;
   };
   owner.sampleInline = () => {
-    const view = el.ownerDocument.defaultView;
+    const view = el.ownerDocument?.defaultView;
     const style = view?.getComputedStyle(el);
     const inline = !!style && isOrdinaryInline(el, style);
     if (!inline) {
