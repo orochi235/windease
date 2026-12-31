@@ -991,6 +991,78 @@
    "at": "2026-12-30T17:32:10.007Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 87,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/87-codex.md",
+   "costUsd": 0.6143956,
+   "minutes": 2.4953333333333334,
+   "at": "2026-12-31T00:25:59.951Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 88,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/88-codex.md",
+   "costUsd": 0.8628917,
+   "minutes": 4.312633333333333,
+   "at": "2026-12-31T00:30:30.382Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 89,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/89-codex.md",
+   "costUsd": 0.799087,
+   "minutes": 4.006633333333333,
+   "at": "2026-12-31T00:34:44.640Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 90,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/90-codex.md",
+   "costUsd": 0.6670172999999999,
+   "minutes": 3.44465,
+   "at": "2026-12-31T00:38:20.555Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 91,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/91-codex.md",
+   "costUsd": 0.5872137,
+   "minutes": 2.52195,
+   "at": "2026-12-31T00:40:53.913Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 92,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/92-codex.md",
+   "costUsd": 0.9541088999999999,
+   "minutes": 5.018800000000001,
+   "at": "2026-12-31T00:45:57.812Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -6288,6 +6360,210 @@
      85
     ]
    }
+  },
+  {
+   "id": "D217",
+   "claim": "A zero-width flow child can switch a vertical drop list to horizontal",
+   "where": "src/dnd/insertionIndex.ts:117 (axisFromRects)",
+   "severity": "medium",
+   "scenario": "A CSS block-flow container starts with an empty, zero-width pane aligned to the right and then has two full-width panes stacked vertically. The pair scan skips the empty pane and finds no inline line among the remaining panes, but the fallback measures the first two children again. Their large horizontal offset makes the resolver pick x, so moving down the list no longer selects the vertical insertion seams. The fallback should use the nonempty panes that actually establish the flow.",
+   "fix": [
+    "src/react/dnd/flowSeams.ts",
+    "src/dnd/insertionIndex.ts"
+   ],
+   "size": "function",
+   "cause": "fallback reuses an unusable first pair",
+   "confidence": "sure",
+   "firstOccasion": 87,
+   "sightings": [
+    87,
+    90,
+    92
+   ],
+   "sources": {
+    "codex": [
+     87,
+     90,
+     92
+    ]
+   }
+  },
+  {
+   "id": "D218",
+   "claim": "A replacement bounds registration can inherit the old view's drawn tab sizes",
+   "where": "src/dnd/DragEngine/targets.ts:100 (mergeAvailableLayers)",
+   "severity": "medium",
+   "scenario": "A headless host layers a new stack view over an existing one for the same node ID. The original registration supplies a 600-pixel tab body through drawnPlacements. The new active registration supplies bounds for a 300-pixel view and relies on deriving the body from its bounds. Tearing a tab still uses the 600-pixel body because drawnPlacements survives the geometry reset and tearSizeReader uses it before laying out the active bounds.",
+   "size": "function",
+   "cause": "bounds replacement leaves behind drawn geometry",
+   "confidence": "sure",
+   "firstOccasion": 87,
+   "sightings": [
+    87,
+    88,
+    89,
+    91,
+    92
+   ],
+   "sources": {
+    "codex": [
+     87,
+     88,
+     89,
+     91,
+     92
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/targets.ts"
+   ]
+  },
+  {
+   "id": "D219",
+   "claim": "A zero-width sticky pane claims a grid cell probe at its collapsed edge",
+   "where": "src/dnd/paneLayer.ts:77 (stickyGutterAt)",
+   "severity": "low",
+   "scenario": "A grid uses a zero-pixel column track with a frozen row heading in it. On the collapsed heading's x coordinate and within its height, paneLayerAt correctly finds no positive-area heading, then stickyGutterAt returns that same heading as a frozen slot. cellProbePoint uses the invisible heading's resting transform to probe the grid instead of using the scrolling point or a real gutter.",
+   "size": "line",
+   "cause": "gutter scan accepts collapsed rectangles",
+   "confidence": "sure",
+   "firstOccasion": 87,
+   "sightings": [
+    87,
+    88
+   ],
+   "sources": {
+    "codex": [
+     87,
+     88
+    ]
+   }
+  },
+  {
+   "id": "D220",
+   "claim": "The no-pin shortcut can skip the settled order of an in-place dock, so the hover seam may not match where the pane lands",
+   "where": "src/dnd/DragEngine/landing.ts:38 (landingPreviewFor)",
+   "severity": "medium",
+   "scenario": "A visible floating pane belongs to a paged floating stack with tear enabled. Drop it as a tab into that same parent, with its placement assigned to another page. The docking check can accept it as a tab independent of its page, while the store's same-parent stack-arrival path can still call land because the current page excludes it. A mounted strategy's land hook that reorders the arrival can then change the index or sibling order in the accepted trial. The local, synchronized, unpinned shortcut returns the requested seam without reading that trial.",
+   "size": "function",
+   "cause": "same-parent inserts assumed to have no arrival hooks",
+   "confidence": "likely",
+   "firstOccasion": 88,
+   "sightings": [
+    88
+   ],
+   "sources": {
+    "codex": [
+     88
+    ]
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "A portal registration can detach nested drop hit-testing from its moving pane",
+   "where": "src/dnd/DragEngine/targets.ts:188 (drawnPoints)",
+   "severity": "medium",
+   "scenario": "A nested container B is rendered in pane A, which shifts during its parent's insertion preview. Register A's ordinary body and then a separate portal for A. B's actual DOM ancestry still contains A's ordinary body with its container marker, so the controller gives B its logical carrier. But B's point is mapped through target(A), which now takes the portal's independent screen point. B is still drawn in the moving pane, so its bounds and intent should be probed using that pane's displacement.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/targets.ts"
+   ],
+   "size": "design",
+   "cause": "logical pane mapping uses the winning registration's geometry",
+   "confidence": "likely",
+   "firstOccasion": 89,
+   "sightings": [
+    89
+   ],
+   "sources": {
+    "codex": [
+     89
+    ]
+   }
+  },
+  {
+   "id": "D222",
+   "claim": "An accepted insert advertises a visible seam for a pane the drop hides",
+   "where": "src/dnd/DragEngine/landing.ts:50 (landingPreviewFor)",
+   "severity": "low",
+   "scenario": "Drag a pane from another container to an explicit seam in a strip whose land hook calls hideNode on arrivals, for example to queue them until the user opens them. The trial keeps the arriving pane in childOrder, so the accepted hover publishes an insertion seam and a host drawing an insertion marker from it shows a pane landing in the strip. The committed pane is hidden. The seam calculation checks siblings' lifecycle changes but never checks the arrival's own visibility.",
+   "size": "line",
+   "cause": "membership alone is used to decide whether the source has a rendered seam",
+   "confidence": "sure",
+   "recurs": "D148",
+   "firstOccasion": 89,
+   "sightings": [
+    89,
+    91
+   ],
+   "sources": {
+    "codex": [
+     89,
+     91
+    ]
+   }
+  },
+  {
+   "id": "D223",
+   "claim": "A replacement drop surface can scroll the other rendering of its container",
+   "where": "src/dnd/DragEngine/targets.ts:95 (mergeAvailableLayers)",
+   "severity": "medium",
+   "scenario": "A headless host registers a scrolling view of a container, then registers a second non-scrolling view of the same node with its own bounds. A drag near the edge of the second view can scroll the first view, for example when the views occupy the same screen rectangle in two alternate presentations. The bounds replacement clears other box-specific callbacks but retains the first view's scroll callback and its bounds. The second view should not drive the first one's scroller.",
+   "fix": [
+    "src/dnd/DragEngine/types.ts"
+   ],
+   "size": "function",
+   "cause": "stale scroller retained across a geometry replacement",
+   "confidence": "sure",
+   "recurs": "D53",
+   "firstOccasion": 90,
+   "sightings": [
+    90
+   ],
+   "sources": {
+    "codex": [
+     90
+    ]
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "A frozen gutter can use the cell hidden behind the corner as its anchor",
+   "where": "src/dnd/paneLayer.ts:77 (stickyGutterAt)",
+   "severity": "medium",
+   "scenario": "A grid has 100px columns, a 10px gap, a corner sticky on both axes and a top heading row sticky on y. Scroll horizontally by one column pitch so the next heading is directly behind the corner. At x=105 in the gap to the following heading, the corner and the covered heading both end at x=100. With the covered heading later in child order, it replaces the corner as the gutter's preceding pane regardless of z. The grid's cell probe then translates x by the covered heading's horizontal scroll offset, aiming at its column instead of the corner column whose gutter is visible.",
+   "size": "function",
+   "cause": "tied gutter edges resolved by iteration order without pane depth",
+   "confidence": "sure",
+   "firstOccasion": 90,
+   "sightings": [
+    90
+   ],
+   "sources": {
+    "codex": [
+     90
+    ]
+   }
+  },
+  {
+   "id": "D225",
+   "claim": "A replacement hit box inherits the depth of the box it replaced",
+   "where": "src/dnd/DragEngine/targets.ts:99 (mergeAvailableLayers)",
+   "severity": "low",
+   "scenario": "A canvas host registers a nested target A with depth 2, then registers a second rendering of A as a floating overlay with its own bounds and no depth. Where the overlay overlaps a target B of depth 1, A wins using the original rendering's depth. The replacement box should use its own depth, which defaults to 0, just as it uses its own frame and coordinate mapping.",
+   "size": "line",
+   "cause": "depth survives a geometry replacement",
+   "confidence": "sure",
+   "firstOccasion": 91,
+   "sightings": [
+    91
+   ],
+   "sources": {
+    "codex": [
+     91
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6524,7 +6800,7 @@
    "changed": false
   }
  ],
- "reviewAt": "56a27fdf509bfb50afaba07be5704e14b7d0838f",
+ "reviewAt": "11f7cc85a9f09458a41743290bde66e8ad6d0cf7",
  "fixMoves": [
   {
    "run": 39,
@@ -6672,6 +6948,13 @@
    "from": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
    "to": "51cef94e3c6171cc10976c48f0df8b66fa1bc37a",
    "changed": true
+  },
+  {
+   "run": 628,
+   "after": 86,
+   "from": "56a27fdf509bfb50afaba07be5704e14b7d0838f",
+   "to": "78a461b996aab3e32d39b29d2bb17420a9ddcb0f",
+   "changed": true
   }
  ],
  "drifts": [
@@ -6752,6 +7035,12 @@
    "after": 81,
    "from": "51cef94e3c6171cc10976c48f0df8b66fa1bc37a",
    "to": "56a27fdf509bfb50afaba07be5704e14b7d0838f",
+   "kept": 1
+  },
+  {
+   "after": 86,
+   "from": "78a461b996aab3e32d39b29d2bb17420a9ddcb0f",
+   "to": "11f7cc85a9f09458a41743290bde66e8ad6d0cf7",
    "kept": 1
   }
  ]

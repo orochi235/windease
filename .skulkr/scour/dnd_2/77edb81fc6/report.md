@@ -5,7 +5,7 @@ Repeated blind reviews of the area `dnd_2` (19 files, 1131 lines) at the frozen 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.47, over the limit of $0.42 (4× the $0.11 going rate). The next defect should cost about $0.47. `skulkr ledger report dnd_2` rewrites this file from the ledger.
+Stopped: D218 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.55. `skulkr ledger report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -101,6 +101,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  84 | codex  |        5 |   3 |      201 | 107 |  43 |      332.5 |  131.5 |    27.7% | $0.94 |    $0.24 |     4.7 |
 |  85 | codex  |        5 |   2 |      203 | 108 |  42 |      340.2 |  137.2 |    27.7% | $0.97 |    $0.25 |     4.5 |
 |  86 | codex  |        3 |   0 |      203 | 107 |  43 |      334.6 |  131.6 |    27.2% | $0.72 |    $0.25 |     4.0 |
+|  87 | codex  |        3 |   3 |      206 | 110 |  43 |      345.1 |  139.1 |    27.7% | $0.61 |    $0.25 |     2.5 |
+|  88 | codex  |        3 |   1 |      207 | 109 |  45 |      337.5 |  130.5 |    27.3% | $0.86 |    $0.25 |     4.3 |
+|  89 | codex  |        3 |   2 |      209 | 111 |  44 |      347.4 |  138.4 |    27.6% | $0.80 |    $0.25 |     4.0 |
+|  90 | codex  |        3 |   2 |      211 | 112 |  45 |      348.8 |  137.8 |    27.6% | $0.67 |    $0.25 |     3.4 |
+|  91 | codex  |        3 |   1 |      212 | 112 |  46 |      346.8 |  134.8 |    27.4% | $0.59 |    $0.26 |     2.5 |
+|  92 | codex  |        2 |   0 |      212 | 112 |  45 |      349.9 |  137.9 |    27.3% | $0.95 |    $0.26 |     5.0 |
 
 ## Estimates
 
@@ -109,8 +115,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       11 |       15.8 |    4.8 |    24.0% |       – |
-| all sources | Chao2     |        89 |      210 |       86.0 |  127.7 |    26.7% |       – |
+| codex       | Chao2     |         6 |        9 |       14.2 |    5.2 |    25.4% |       – |
+| all sources | Chao2     |        95 |      219 |       92.0 |  133.9 |    26.8% |       – |
 
 ## Defects
 
@@ -334,3 +340,12 @@ Each source's column counts the occasions that found the defect.
 | D214 | A frozen grid gutter disappears at ordinary zoom levels                                                                                            | src/dnd/paneLayer.ts:74 (stickyGutterAt)                              |    84 |     1 | low      |
 | D215 | An exactly centered pointer scrolls a narrow viewport toward its leading edge                                                                      | src/dnd/edgeScroll.ts:44 (edgeScrollDelta)                            |    85 |     1 | low      |
 | D216 | Structural drops can leave a headless float's old position attached to the pane                                                                    | src/dnd/DragEngine/tree.ts:68 (noteDropStrategy)                      |    85 |     1 | medium   |
+| D217 | A zero-width flow child can switch a vertical drop list to horizontal                                                                              | src/dnd/insertionIndex.ts:117 (axisFromRects)                         |    87 |     3 | medium   |
+| D218 | A replacement bounds registration can inherit the old view's drawn tab sizes                                                                       | src/dnd/DragEngine/targets.ts:100 (mergeAvailableLayers)              |    87 |     5 | medium   |
+| D219 | A zero-width sticky pane claims a grid cell probe at its collapsed edge                                                                            | src/dnd/paneLayer.ts:77 (stickyGutterAt)                              |    87 |     2 | low      |
+| D220 | The no-pin shortcut can skip the settled order of an in-place dock, so the hover seam may not match where the pane lands                           | src/dnd/DragEngine/landing.ts:38 (landingPreviewFor)                  |    88 |     1 | medium   |
+| D221 | A portal registration can detach nested drop hit-testing from its moving pane                                                                      | src/dnd/DragEngine/targets.ts:188 (drawnPoints)                       |    89 |     1 | medium   |
+| D222 | An accepted insert advertises a visible seam for a pane the drop hides                                                                             | src/dnd/DragEngine/landing.ts:50 (landingPreviewFor)                  |    89 |     2 | low      |
+| D223 | A replacement drop surface can scroll the other rendering of its container                                                                         | src/dnd/DragEngine/targets.ts:95 (mergeAvailableLayers)               |    90 |     1 | medium   |
+| D224 | A frozen gutter can use the cell hidden behind the corner as its anchor                                                                            | src/dnd/paneLayer.ts:77 (stickyGutterAt)                              |    90 |     1 | medium   |
+| D225 | A replacement hit box inherits the depth of the box it replaced                                                                                    | src/dnd/DragEngine/targets.ts:99 (mergeAvailableLayers)               |    91 |     1 | low      |
