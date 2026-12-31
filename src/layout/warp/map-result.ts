@@ -25,7 +25,7 @@ import {
   type GridSeam,
   type GridSeamBand,
 } from '../grid/seams.js';
-import { STICKY_TRACK, type TrackedInset } from '../sticky-track.js';
+import { copyStickyTracks, setStickyTrack, stickyTrack } from '../sticky-track.js';
 import { REVEAL_ANCHOR, type RevealAffordance } from '../strip/handles.js';
 import { FLAT_TRACK_SEAM, type TrackBand } from './pass.js';
 
@@ -217,15 +217,16 @@ export function mapResult(
       owner: string | undefined,
     ) => {
       if (!inset) return undefined;
-      const next: TrackedInset = { ...inset };
+      const next = copyStickyTracks(inset, { ...inset });
       const old = owner === undefined ? undefined : result.placements.get(owner);
       const pane = owner === undefined ? undefined : placements.get(owner);
       const paneInset = owner === undefined ? undefined : sticky?.insets.get(owner);
       for (const axis of ['x', 'y'] as const) {
         const start = inset[axis];
         if (start === undefined) continue;
-        const track = next[STICKY_TRACK[axis]] ?? start;
-        next[STICKY_TRACK[axis]] = track;
+        const identity = stickyTrack(inset, axis);
+        const track = identity?.index ?? start;
+        if (!identity) setStickyTrack(next, axis, track, false);
         const trailing = inset[axis === 'x' ? 'trailingX' : 'trailingY'] === true;
         const extent = axis === 'x' ? 'w' : 'h';
         const held = paneInset?.[axis];
@@ -491,8 +492,8 @@ function mappedSticky(
   before: ReadonlyMap<string, Rect>,
   after: ReadonlyMap<string, Rect>,
 ): { insets: Map<string, StickyInset>; groups: Record<'x' | 'y', StickyGroup[]> } {
-  const insets = new Map<string, TrackedInset>(
-    Array.from(original, ([id, inset]) => [id, { ...inset }]),
+  const insets = new Map<string, StickyInset>(
+    Array.from(original, ([id, inset]) => [id, copyStickyTracks(inset, { ...inset })]),
   );
   const groups: Record<'x' | 'y', StickyGroup[]> = { x: [], y: [] };
   for (const axis of ['x', 'y'] as const) {
@@ -506,7 +507,7 @@ function mappedSticky(
         const start = inset[axis];
         if (start === undefined || !!inset[edge] !== trailing || !before.has(id) || !after.has(id))
           continue;
-        const track = (inset as TrackedInset)[STICKY_TRACK[axis]] ?? start;
+        const track = stickyTrack(inset, axis)?.index ?? start;
         const ids = byStart.get(track) ?? [];
         ids.push(id);
         byStart.set(track, ids);
@@ -547,7 +548,7 @@ function mappedSticky(
             mappedStart: start + (end > first ? shift : 0),
             flatEdge,
             drawnEdge,
-            logical: (original.get(id) as TrackedInset)[STICKY_TRACK[axis]] !== undefined,
+            logical: stickyTrack(inset, axis)?.logical === true,
             scale: mappedScale(rect, drawn, extent),
             extent: rect[extent],
             trailing,
@@ -556,7 +557,7 @@ function mappedSticky(
             crossEnd: rect[cross] + rect[crossExtent],
           };
           inset[axis] = group.mappedStart;
-          inset[STICKY_TRACK[axis]] = track;
+          if (!stickyTrack(inset, axis)) setStickyTrack(inset, axis, track, false);
           groups[axis].push(group);
           for (let lane = first; lane < end; lane++) {
             const prior = own[lane];

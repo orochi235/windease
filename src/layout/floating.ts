@@ -30,6 +30,7 @@ import { layerBaseline, onTopLayer } from './layer.js';
 import { placementOf } from './placement-of.js';
 import { withPreviewItem } from './preview-items.js';
 import { stuckRect } from './sticky.js';
+import { copyStickyTracks } from './sticky-track.js';
 
 /** The four corners a floating item can anchor to. */
 export const FLOATING_CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
@@ -266,7 +267,7 @@ export function rectOf(
 function relativeSticky(rect: Rect, owner: Rect, inset: StickyInset): StickyInset {
   const nearX = rect.x - owner.x;
   const nearY = rect.y - owner.y;
-  return {
+  return copyStickyTracks(inset, {
     ...inset,
     ...(inset.x === undefined
       ? {}
@@ -274,7 +275,7 @@ function relativeSticky(rect: Rect, owner: Rect, inset: StickyInset): StickyInse
     ...(inset.y === undefined
       ? {}
       : { y: inset.y + (inset.trailingY ? owner.h - rect.h - nearY : nearY) }),
-  };
+  });
 }
 
 /** The tile-dependent part of the float's displayed geometry. */

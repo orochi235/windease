@@ -18,6 +18,7 @@ import {
 } from './desktop/resize.js';
 import { desktopResizeEdge } from './desktop/resize-edge.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
+import { copyStickyTracks } from './sticky-track.js';
 import { REVEAL_ANCHOR, type RevealAffordance } from './strip/handles.js';
 
 /**
@@ -299,7 +300,7 @@ function carryInset(inset: StickyInset, { x, y }: Frame): StickyInset {
     out.y = inset.y + margin(y, inset.trailingY);
     if (y.flip) out.trailingY = !inset.trailingY;
   }
-  return out;
+  return copyStickyTracks(inset, out);
 }
 
 function carryOverflow(

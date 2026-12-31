@@ -5,6 +5,7 @@ import { type HeadlessPreviewRoot, tryHandPreview } from '../dnd/hand-preview.js
 import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { PACK_EPSILON } from '../layout/pack.js';
+import { copyStickyTracks } from '../layout/sticky-track.js';
 import {
   layoutInput,
   layoutRow,
@@ -785,7 +786,7 @@ function insetWithinSlot(inset: StickyInset, slot: PlacedRect, pane: PlacedRect)
   if (inset.y !== undefined) {
     projected.y = inset.y + (inset.trailingY ? slot.y + slot.h - pane.y - pane.h : pane.y - slot.y);
   }
-  return projected;
+  return copyStickyTracks(inset, projected);
 }
 
 /**
