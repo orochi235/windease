@@ -128,6 +128,7 @@ function runHostPreview(s: HostState, viewport: Size): PreviewRun | undefined {
     {
       viewport,
       rendererContext: contextOf(s),
+      visible: visibleRect(s.scroll, s.view, viewport, s.clip),
       registry: s.registry,
       natural: s.natural,
       ...(s.includeChild ? { includeChild: s.includeChild } : {}),

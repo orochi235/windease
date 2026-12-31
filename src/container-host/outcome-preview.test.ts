@@ -355,6 +355,46 @@ describe('previewLayout', () => {
     host.destroy();
   });
 
+  it('localizes a split pointer and cursor at the sticky slot’s shown position', () => {
+    const { store, z, a, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const outer: AnyLayoutStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+        const slot = input.items.at(-1)!;
+        return { ...result, sticky: new Map([[slot.id, { x: 0 }]]) };
+      },
+    };
+    const read = vi.fn();
+    const inner: AnyLayoutStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        if (input.preview) read(input.pointer, input.preview.cursor);
+        return stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+      },
+    };
+    const host = new ContainerHost(
+      store,
+      z,
+      new Map([...registry, ['outer', outer], ['strip', inner]]),
+    );
+    host.setViewport(viewport);
+    host.setPointer({ x: 260, y: 10 });
+    host.setScroll({ x: 240, y: 0 }, { w: 160, h: 100 });
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 260, y: 10 },
+      split: { ontoId: a, axis: 'x', edge: 'start' },
+    });
+    expect(host.layout().isPreview).toBe(true);
+    expect(read).toHaveBeenLastCalledWith({ x: 20, y: 10 }, { x: 20, y: 10 });
+    host.setScroll({ x: 250, y: 0 }, { w: 160, h: 100 });
+    expect(host.layout().isPreview).toBe(true);
+    expect(read).toHaveBeenLastCalledWith({ x: 10, y: 10 }, { x: 10, y: 10 });
+    host.destroy();
+  });
+
   it('gives a split the pointer only while it is inside the new wrapper', () => {
     const { store, z, a, b, p } = sideBySide();
     const strategy = {

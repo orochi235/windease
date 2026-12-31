@@ -25,6 +25,7 @@ import type {
   RectChannelKeys,
   Size,
   StickyInset,
+  VisibleRect,
 } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
@@ -42,6 +43,7 @@ import { trace } from '../trace.js';
 /** What a container is laid out with, besides the tree. */
 export interface OutcomeLayoutInputs {
   readonly viewport: Size;
+  readonly visible?: VisibleRect;
   readonly registry: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
   readonly root?: HeadlessPreviewRoot;
   readonly rendererContext?: LayoutContext;
@@ -455,7 +457,12 @@ export function previewLayout(
     offset: { x: number; y: number };
   }
   let wrapperPaint: Map<NodeId, PreviewPaint> | undefined;
-  const place = (frame: Frame, ancestors: readonly Frame[] = []): PreviewPaint | undefined => {
+  const visible = inputs.visible ?? { x: 0, y: 0, ...inputs.viewport };
+  const place = (
+    frame: Frame,
+    ancestors: readonly Frame[] = [],
+    shownShift?: LayoutPoint,
+  ): PreviewPaint | undefined => {
     const { id, offset } = frame;
     const parent = ancestors.at(-1);
     const local = parent
@@ -469,10 +476,19 @@ export function previewLayout(
     const rect = { ...local, x: local.x + offset.x, y: local.y + offset.y };
     if (created(id)) {
       const rowWrapper = isRowWrapper(id);
+      // The layout remains in the resting slot. Input coordinates belong to the displayed one.
+      const shown = parent
+        ? shownShift && { ...rect, x: rect.x + shownShift.x, y: rect.y + shownShift.y }
+        : stuckRect(rect, frame.layout.sticky?.get(id), visible);
+      const shift = parent
+        ? shownShift
+        : shown && shown !== rect
+          ? { x: shown.x - rect.x, y: shown.y - rect.y }
+          : undefined;
       const inner = layoutOutcome(
         tree,
         id,
-        createdContainerInputs(inputs, rect, measured),
+        createdContainerInputs(inputs, shown ?? rect, measured),
         inspectPlacements(id, rowWrapper),
         true,
       );
@@ -496,10 +512,11 @@ export function previewLayout(
       let firstDepth: number | undefined;
       let spreads = false;
       for (const [child, r] of inner.placements) {
-        const paint = place({ layout: inner, id: child, rect: r, offset: rect }, [
-          ...ancestors,
-          frame,
-        ])!;
+        const paint = place(
+          { layout: inner, id: child, rect: r, offset: rect },
+          [...ancestors, frame],
+          shift,
+        )!;
         firstDepth ??= paint.z;
         spreads ||= paint.z !== firstDepth || paint.spreads;
         children.set(child, paint);

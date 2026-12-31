@@ -102,6 +102,11 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
     nestedHostChanged(s.store, s.parentId);
 }
 
+function viewGeometryChanged(s: HostState): void {
+  if (s.preview && s.cache?.isPreview && s.cache.sticky?.size) invalidate(s);
+  else republish(s);
+}
+
 export function setScroll(
   s: HostState,
   next: { x: number; y: number },
@@ -114,7 +119,7 @@ export function setScroll(
   if (resized) s.clip = clip ? { w: clip.w, h: clip.h } : null;
   const within = clip ? ` in ${Math.round(clip.w)}×${Math.round(clip.h)}` : '';
   trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}${within}`);
-  republish(s);
+  viewGeometryChanged(s);
 }
 
 export function setView(s: HostState, v: View): void {
@@ -126,7 +131,7 @@ export function setView(s: HostState, v: View): void {
   if (cur.x === v.x && cur.y === v.y && cur.scale === v.scale) return;
   s.view = Object.freeze({ x: v.x, y: v.y, scale: v.scale });
   trace('layout', `view: ${s.parentId} → ${Math.round(v.x)},${Math.round(v.y)}@${v.scale}`);
-  republish(s);
+  viewGeometryChanged(s);
 }
 
 export function setPreview(s: HostState, p: HostPreview | null): void {
