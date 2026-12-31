@@ -625,3 +625,22 @@ it('rolls back rehome when a landing hook puts its destination in the departing 
   expect(parentOf(store, 'dst')).toBe('root');
   expect(parentOf(store, 'a')).toBe('src');
 });
+
+it('rolls back a float when a departure hook disables the destination strategy', () => {
+  const store = new Store();
+  box(store, 'src');
+  box(store, 'dst', undefined, { strategyId: 'floating' });
+  pane(store, 'a', 'src');
+  onDepart(store, 'src', 'a', () => store.setHints(id('dst'), { render: 'flow' }));
+  const floating = floatingStrategy(stripStrategy) as unknown as AnyStrategy;
+  new ContainerHost(store, id('dst'), new Map([['floating', floating]])).setViewport({
+    w: 400,
+    h: 300,
+  });
+
+  expect(() => floatNode(store, floating, id('a'), id('dst'), { at: { x: 20, y: 30 } })).toThrow(
+    /left floating/,
+  );
+  expect(parentOf(store, 'a')).toBe('src');
+  expect(store.truth.getNode(id('dst'))?.hints?.render).toBeUndefined();
+});

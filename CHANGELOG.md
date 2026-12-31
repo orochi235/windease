@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Roll back pending floats when their destination changes to flow rendering.
+
 - Roll back rehome when a landing hook moves the destination into the branch being removed.
 
 - Honor a stack’s show-dropped policy when the arriving pane’s source group also unsplits.
