@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve null-prototype option dictionaries in split previews.
+
 - Document how desktop window ranks control stacking and raising.
 
 - Recheck the destination focus scope when applying a pending keyboard move.

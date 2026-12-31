@@ -87,7 +87,7 @@ export function snapshotConfig(config: Record<string, unknown>): Record<string, 
       return copy;
     }
     if (isPlainRecord(value)) {
-      const copy: Record<string, unknown> = {};
+      const copy: Record<string, unknown> = Object.create(Object.getPrototypeOf(value));
       copies.set(value, copy);
       for (const [key, item] of Object.entries(value)) {
         Object.defineProperty(copy, key, {
