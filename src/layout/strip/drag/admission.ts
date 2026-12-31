@@ -33,6 +33,8 @@ export type StripRow = {
   axis: 'x' | 'y';
   main: number;
   usableMain: number;
+  budget: number;
+  allocatedMain: number;
 };
 
 type ProposalsAt = (extent: number) => ReturnType<typeof placementWrites>;
@@ -124,7 +126,7 @@ export function seamPlan(
   travel: number,
   lockedFill: readonly LayoutItem[],
 ) {
-  const { placed, sizes, cfg, axis, usableMain } = row;
+  const { placed, sizes, cfg, axis, usableMain, budget, allocatedMain } = row;
   const free = spacing?.free ?? 0;
   const trailing = spacing?.trailing ?? false;
   const neighbor = cfg.resizeMode === 'neighbor';
@@ -136,14 +138,17 @@ export function seamPlan(
   const followingFill = after !== undefined && fillsRow(after);
   const following = trailing && (free > PACK_EPSILON || travel > 0);
   const singleLeading = cfg.overflowMode === 'scroll' || cfg.overflowMode === 'overlap';
-  const full = !spacing?.overlapped && Math.abs(free) <= PACK_EPSILON;
+  const slack = usableMain - allocatedMain;
+  const overBudget = budget > usableMain + PACK_EPSILON;
+  const full = !overBudget && Math.abs(slack) <= PACK_EPSILON;
+  const releaseOverlap =
+    !neighbor && cfg.overflowMode === 'overlap' && overBudget && leadingFill && !followingFill;
   const pair = neighbor || (full && (following ? followingFill : singleLeading && leadingFill));
   let range: ReturnType<typeof neighborRange> | undefined;
   if (pair && after) {
     range = neighborRange(placed[lead]!, sizes[lead]!, after, sizes[follow]!, axis);
     if (leadingFill || followingFill) {
-      const slack = spacing ? free : usableMain - sizes.reduce((total, size) => total + size, 0);
-      if ((leadingFill && followingFill) || slack > PACK_EPSILON) {
+      if ((leadingFill && followingFill) || overBudget || slack > PACK_EPSILON) {
         range = { lo: 0, hi: 0, reachesFloorA: false, reachesFloorB: false };
       } else {
         const hinted = sizedByHints(placed, axis);
@@ -181,7 +186,14 @@ export function seamPlan(
       const slot = placed.indexOf(item);
       return slot >= 0 && sizes[slot]! < (effectiveMaxAxis(item, axis) ?? Infinity);
     });
-  return { range, lead, follow, heldFill, blocked: !pair && following && followingFill };
+  return {
+    range,
+    lead,
+    follow,
+    heldFill,
+    releaseOverlap,
+    blocked: !pair && following && followingFill,
+  };
 }
 
 /** The proposals and endpoints shared by the neighbor seam and its drag. */
@@ -235,10 +247,10 @@ export function trailingResize(row: StripRow, index: number, free: number) {
     base + Math.max(0, free),
     Math.max(base, effectiveMaxAxis(pane, axis) ?? Number.POSITIVE_INFINITY),
   );
-  const proposalsAt = (extent: number) => {
+  const proposalsAt = (extent: number, options = cfg) => {
     const writes = new Map([[pane.id, extent]]);
-    pinRest(placed, sizes, writes, cfg, axis, usableMain);
-    return placementWrites(placed, writes, cfg, axis, usableMain);
+    pinRest(placed, sizes, writes, options, axis, usableMain);
+    return placementWrites(placed, writes, options, axis, usableMain);
   };
   return { base, floor, cap, proposalsAt };
 }

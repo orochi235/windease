@@ -282,7 +282,8 @@ function projectCollapseNodes(
 /**
  * What `parent`'s strategy renames once the survivor has the group's slot, asked as the unsplit
  * asks it. `parent` is as the unsplit finds it, its config settled after the departure.
- * `supplied` is the strategy a caller laid it out with, for a parent nothing else names one for.
+ * The placement patch goes to the projected survivor. `supplied` names a strategy where the
+ * parent has none registered.
  */
 export function projectedRename(
   view: StoreView,
@@ -311,7 +312,8 @@ export function projectedRename(
     consulting.delete(store);
   }
   try {
-    return { ...placed, ...captureRow(before, parent, group.id, survivor.id, lookup)?.rename() };
+    const renamed = captureRow(before, parent, group.id, survivor.id, lookup)?.rename();
+    return renamed?.placement ? renamed : { ...placed, ...renamed };
   } finally {
     if (apart) {
       beforeReplacement.delete(store);
@@ -352,12 +354,20 @@ export function projectContainerDeparture(
   const before = new ProjectedView(view, (id) => (id === node.id ? node : read(id)));
   const leaving = container.childOrder.filter(leaves).flatMap((id) => read(id) ?? []);
   const departed = captureStandings(before, node, leaving);
-  const selected = departureSelection(before, node, departed, container.childOrder, departing);
+  let { state, recentIds } = container;
+  for (const child of leaving) state = projectedDepartureState(before, node, state, child.id);
+  const settled = { ...node, container: { ...container, state, childOrder } };
+  const afterDeparture = new ProjectedView(before, (id) => (id === node.id ? settled : read(id)));
+  const selected = departureSelection(
+    afterDeparture,
+    settled,
+    departed,
+    container.childOrder,
+    departing,
+  );
   const config = selected
     ? mergeConfigRecord(strategyOptions(container.config), selected.patch)
     : container.config;
-  let { state, recentIds } = container;
-  for (const child of leaving) state = projectedDepartureState(before, node, state, child.id);
   if (recentIds?.some(leaves)) recentIds = recentIds.filter((id) => !leaves(id));
   const next = { ...container, childOrder, config, state, ...(recentIds ? { recentIds } : {}) };
   if (recentIds?.length) {

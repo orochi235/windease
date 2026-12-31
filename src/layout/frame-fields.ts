@@ -44,6 +44,7 @@ export const AFFORDANCE_FIELDS = {
   keyboardGroup: 'free',
   cursor: 'cursor',
   label: 'free',
+  action: 'free',
   name: 'free',
   current: 'free',
   meta: 'free',

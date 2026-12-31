@@ -18,6 +18,7 @@ import {
 import { emitMoved, peerRecords } from '../events.js';
 import {
   APPLY_DOCK_METADATA,
+  DEPARTED,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   PLACE_ARRIVAL,
@@ -137,7 +138,8 @@ function moveOne(
       containedFocus,
     },
   );
-  departFrom(c, fromParentId, id, beforeDeparture);
+  const departedBy = departFrom(c, fromParentId, id, beforeDeparture);
+  if (departedBy) opts?.[DEPARTED]?.(id, fromParentId, departedBy);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 

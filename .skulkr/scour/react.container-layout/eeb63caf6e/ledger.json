@@ -1,0 +1,2094 @@
+{
+ "area": "react.container-layout",
+ "commit": "eeb63caf6ea7ac2fc5ac189bbae548935285c94c",
+ "files": [
+  "src/react/container-layout/binding.ts",
+  "src/react/container-layout/layout.ts",
+  "src/react/container-layout/logical.ts",
+  "src/react/container-layout/overflow.ts",
+  "src/react/container-layout/scoped-styles.ts",
+  "src/react/container-layout/styles.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.5254314,
+   "minutes": 4.914183333333333,
+   "at": "2026-12-31T04:25:02.087Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.42255640000000005,
+   "minutes": 3.4303333333333335,
+   "at": "2026-12-31T04:28:42.375Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.41718179999999994,
+   "minutes": 3.5931333333333333,
+   "at": "2026-12-31T04:32:32.858Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4638087,
+   "minutes": 3.597633333333333,
+   "at": "2026-12-31T04:36:23.617Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.4499584,
+   "minutes": 3.5292499999999998,
+   "at": "2026-12-31T04:40:05.746Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3996831,
+   "minutes": 2.8536,
+   "at": "2026-12-31T04:43:04.618Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A stable ref can move to another live element while its layout binding stays on the old one",
+   "where": "src/react/container-layout/binding.ts:49 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "Pass an object ref for a viewport or scroller and let a child component switch the ref between two permanently mounted divs of the same size using its own state. The component running the binding hook does not commit, and the old div does not resize or detach, so the binding keeps measuring or listening to the old div until an unrelated render.",
+   "fix": [
+    "src/react/container-layout/layout.ts",
+    "src/react/container/props.ts"
+   ],
+   "size": "design",
+   "cause": "element replacement is inferred from owner commits and old-element resize",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D292",
+    "sightings": [
+     63,
+     67,
+     70,
+     77
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Keyboard navigation looks up the wrong layout when two views share a scroller",
+   "where": "src/react/container-layout/layout.ts:220 (useDropContainerLayout)",
+   "severity": "medium",
+   "scenario": "Render the same parent in two store-driven Containers with different fixed viewports inside one scroll wrapper, and pass that wrapper as scrollRef to both. Both hosts register under the same element and parent ID. The second overwrites the first, so Arrow navigation from a pane in the first view uses the second view's strategy context. Removing the second view deletes the mapping and leaves the first view unregistered. The pane's own layout box should identify its view.",
+   "fix": [
+    "src/react/container/store.tsx",
+    "src/react/container-layout/binding.ts",
+    "src/react/container-layout/layout.ts"
+   ],
+   "size": "function",
+   "cause": "host lookup uses the viewport element instead of the pane's layout surface",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D293",
+    "sightings": [
+     63,
+     65,
+     66,
+     67,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "A change on one overflow axis can also shift the other scroll axis",
+   "where": "src/react/container-layout/overflow.ts:251 (compensatedScroll)",
+   "severity": "medium",
+   "scenario": "In an RTL desktop scroller, widen positive horizontal overflow by 100 px while a render also introduces a top overflow margin. The top-margin change calls compensation for both axes. With zero horizontal margin delta, the reversed horizontal branch still subtracts the new range from the old one and moves scrollLeft by -100 px. No horizontal origin margin moved, so the browser's horizontal scroll position should remain as it was.",
+   "size": "line",
+   "cause": "reversed-axis compensation responds to range changes without a margin change",
+   "confidence": "sure",
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   },
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D294",
+    "sightings": [
+     63
+    ]
+   },
+   "firstOccasion": 2
+  },
+  {
+   "id": "D4",
+   "claim": "A held screen-space preview stays mapped to an old pointer-surface position",
+   "where": "src/react/container-layout/layout.ts:286 (useDropContainerLayout)",
+   "severity": "medium",
+   "scenario": "During a drag with a stationary pointer, re-render the destination with a CSS translate on the same pointer surface, for example when opening a sidebar shifts the destination. If the drag preview object and layout view are unchanged, useElementBinding keeps the same binding and never reprojects the screen sample. The preview continues feeding the strategy the old layout coordinate until the next drag sample.",
+   "size": "function",
+   "cause": "preview projection is refreshed on binding identity changes but not on committed geometry changes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D298",
+    "sightings": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "A scroller ref attached after child layout effects can leave the container without a layout",
+   "where": "src/react/container-layout/binding.ts:47 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "Mount a Container with a pre-populated store and an object scrollRef pointing to its enclosing div, as in the Playground story. The Container's layout effects run before the enclosing div's ref attaches. The null path starts no observer, and attaching the ref does not schedule another render. Until an unrelated render occurs, the viewport and scroll observers stay unbound. Without an explicit viewport, there is no placed layout.",
+   "fix": [
+    "src/react/container/props.ts"
+   ],
+   "size": "design",
+   "cause": "object-ref attachment has no notification path from null",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D311",
+    "sightings": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "A fresh ref wrapper can keep tearing down a live layout binding",
+   "where": "src/react/container-layout/binding.ts:44 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "Pass an inline `{ current: element }` to the public `useContainerLayout` hook with an auto-measured viewport and an element supplied by a callback ref. Each ResizeObserver delivery sets the viewport, causing a render with a fresh ref wrapper around the same element. The binding then disconnects, clears the viewport and observes again. The newly registered observer delivers another initial size, repeating the cycle. A ref wrapper around the same element should preserve the live observation.",
+   "fix": [
+    "src/react/container-layout/layout.ts"
+   ],
+   "size": "function",
+   "cause": "ref wrapper identity controls binding lifetime",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D313",
+    "sightings": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "The layout hook misdocuments dispatch-only strategies as inert",
+   "where": "src/react/container-layout/layout.ts:64 (ContainerLayout.dispatchAffordance)",
+   "severity": "low",
+   "scenario": "A custom strategy implements `dispatchAffordance` with a placement proposal and omits `reduce`. The public type comment promises a no-op without `reduce`, but the host applies the proposal to the store or placement control. A consumer implementing or invoking this API needs documentation that describes both strategy hooks.",
+   "size": "line",
+   "cause": "public comment describes the older reduce-only dispatch path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D315",
+    "sightings": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Overflow-origin compensation uses the wrong scroll coordinates in a reversed flex scroller",
+   "where": "src/react/container-layout/overflow.ts:165 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "Put an overflow-enabled desktop in a horizontal-writing `display: flex; flex-direction: column-reverse; overflow: auto` wrapper and scroll upward to a negative scrollTop. Drag a window above the origin so the layout adds a top margin. The hook treats the scroller as forward and adds the margin delta to its negative scrollTop. If the margin adds 50 pixels to the range, this changes scrollTop by 50 even though the physical anchor needs the same offset. Other windows visibly jump during the drag.",
+   "size": "function",
+   "cause": "scroll direction ignores flex main-axis reversal",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D317",
+    "sightings": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Turning fit on drops float and clear from the container's parent layout",
+   "where": "src/react/container-layout/styles.ts:109 (splitFrameStyles)",
+   "severity": "low",
+   "scenario": "A host uses an inline clear:both on a Container below a preceding float, or floats the Container beside surrounding text. Adding a designed viewport and fit puts those properties on the absolutely positioned inner box, where they have no effect. The outer frame participates in the parent layout without the authored float or clearance.",
+   "size": "line",
+   "cause": "parent-layout CSS properties are missing from the fitted frame's style split",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D320",
+    "sightings": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Removing a container can leave its overflow compensation applied to the scroller",
+   "where": "src/react/container-layout/overflow.ts:234 (useOverflowOrigin)",
+   "severity": "low",
+   "scenario": "A scrolling dashboard has a desktop container and a wide sibling that keeps the wrapper horizontally scrollable. A window left of the desktop origin creates 120px of leading margin, so the hook scrolls the wrapper by 120px. Remove the desktop while leaving the wrapper and sibling mounted. The desktop's margin goes away, but its cleanup leaves the wrapper at the shifted offset, moving the remaining content even though there is enough scroll range to hold the old origin.",
+   "size": "function",
+   "cause": "scroll teardown removes observers without undoing the generated margin's scroll adjustment",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D321",
+    "sightings": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Overflow compensation overwrites a leading margin declared in a stylesheet",
+   "where": "src/react/container-layout/overflow.ts:40 (scrollExtentStyle)",
+   "severity": "low",
+   "scenario": "A scrolling desktop gets a margin-left from its className. A window moved past the left edge causes the library to set an inline marginLeft and scroll by the full generated value. The authored margin is replaced and the scroll correction exceeds the actual box movement by the authored amount. The same margin passed through the style prop instead takes precedence and is left uncompensated.",
+   "size": "function",
+   "cause": "authored-margin detection examines only the style prop",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D322",
+    "sightings": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Fitted styles break variable-backed margin shorthands when a logical margin is also present",
+   "where": "src/react/container-layout/logical.ts:43 (physicalEdges)",
+   "severity": "medium",
+   "scenario": "Fit a container with `margin: 'var(--card-margin)'`, `marginInlineStart: 6`, and an inherited `--card-margin: 8px 16px` → splitting the shorthand copies the unresolved variable into each physical margin. The two-value substitution is invalid in a longhand, so the frame loses its top, right, and bottom margins in LTR. The browser would resolve the shorthand first and override only the left margin.",
+   "fix": [
+    "src/react/container-layout/styles.ts",
+    "src/react/container-layout/overflow.ts"
+   ],
+   "size": "design",
+   "cause": "shorthand expansion happens before variable substitution",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D325",
+    "sightings": [
+     71,
+     72,
+     73,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A scroll ref can stay unbound when its element mounts in a separate, later commit",
+   "where": "src/react/container-layout/binding.ts:58 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "A mounted store-driven Container receives an object scrollRef whose target is rendered by a sibling that first shows its overflow wrapper after local state changes. While the ref is empty the binding installs no observer, and the sibling's commit does not rerender the Container. The Container keeps measuring its own box and never observes the scroller until the Container renders again. The same gap can recur when an existing target is removed and replaced in separate sibling commits.",
+   "fix": [
+    "src/react/container/store.tsx",
+    "src/react/container/props.ts"
+   ],
+   "size": "design",
+   "cause": "attachment detection only observes an already attached element",
+   "confidence": "sure",
+   "recurs": "D311",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D326",
+    "sightings": [
+     71,
+     74
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A variable-backed transform origin can disable the entire container view",
+   "where": "src/react/container-layout/styles.ts:35 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Set a nonidentity view, an authored rotate transform, and `transformOrigin: 'var(--pivot)'` with `--pivot: right bottom`. The generated transform embeds the unresolved variable as one length in a translate and in a calc. After substitution the declaration is invalid, so the authored rotation and the view both disappear while the layout still reports its nonidentity view.",
+   "size": "design",
+   "cause": "parsing authored origin before CSS variable substitution",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D327",
+    "sightings": [
+     71,
+     73,
+     74,
+     75,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Checking overflow margins can cancel an unrelated CSS transition",
+   "where": "src/react/container-layout/overflow.ts:129 (stylesheetMargins)",
+   "severity": "low",
+   "scenario": "A negative-overflow container already has a generated leading margin while its own opacity is transitioning. An ancestor attribute change triggers a style check. The check sets `transition: none !important` and forces style resolution to read the margins, which cancels the opacity transition and can snap the container to its target opacity.",
+   "size": "function",
+   "cause": "suppressing all transitions during a margin probe",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D328",
+    "sightings": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Valid uppercase transform-origin keywords are not recognized, which disables the composed view transform",
+   "where": "src/react/container-layout/styles.ts:24 (originOffsets)",
+   "severity": "low",
+   "scenario": "Apply view={{ x: 0, y: 0, scale: 2 }} with style={{ transform: 'rotate(10deg)', transformOrigin: 'LEFT TOP' }}. CSS accepts the case-insensitive origin keywords, but the adapter embeds LEFT and TOP as lengths in translate(calc(...)), invalidating the whole transform. The box loses both the authored rotation and the view scale while the layout still reports scale 2.",
+   "size": "line",
+   "cause": "case-sensitive parsing of CSS keywords",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D330",
+    "sightings": [
+     72
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A theme variable that resolves to none invalidates the composed transform, dropping container pan and zoom",
+   "where": "src/react/container-layout/styles.ts:47 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Pass style={{ transform: 'var(--panel-transform, none)' }} to a Container with a nonidentity view. With no theme override the authored transform validly resolves to none. Appending the generated translate and scale makes the substituted transform list start with none, which invalidates the entire declaration. The container renders without the view its layout reports.",
+   "size": "design",
+   "cause": "concatenating an unresolved authored transform into a transform list",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D332",
+    "sightings": [
+     72
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Explicit zero margins declared in a stylesheet are overridden by overflow compensation",
+   "where": "src/react/container-layout/overflow.ts:131 (stylesheetMargins)",
+   "severity": "medium",
+   "scenario": "A container's class explicitly sets `margin-left: 0` to keep its origin flush. Drag a desktop window past its left edge so the layout requests a 40px leading margin. The stylesheet reader treats the resolved zero as an absent declaration and writes a 40px inline margin, with corresponding scroll compensation when a scroller is supplied. The authored margin should take precedence just as `style={{ marginLeft: 0 }}` does.",
+   "size": "design",
+   "cause": "computed zero used as a test for declaration presence",
+   "confidence": "sure",
+   "recurs": "D322",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D335",
+    "sightings": [
+     73,
+     74,
+     75,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Logical margin shorthands lose their second value when it comes from a CSS variable",
+   "where": "src/react/container-layout/logical.ts:57 (physicalEdges)",
+   "severity": "medium",
+   "scenario": "A fitted container has style={{ marginInline: 'var(--pane-margin)' }} and inherits --pane-margin: 8px 16px from its parent. The adapter writes var(--pane-margin) to both physical margin longhands. Both declarations become invalid because a longhand accepts only one margin value. The shorthand should resolve to an 8px start margin and a 16px end margin.",
+   "size": "design",
+   "cause": "splitting a shorthand before CSS variable substitution",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D336",
+    "sightings": [
+     74,
+     75
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Fitting a container breaks frame styles that reference local custom properties",
+   "where": "src/react/container-layout/styles.ts:214 (splitFrameStyles)",
+   "severity": "medium",
+   "scenario": "Render a fitted Container with style={{ '--gutter': '12px', marginLeft: 'var(--gutter)' }}, using the usual CSSProperties intersection to type the custom property. The margin is moved to the outer frame while --gutter stays on its child. The frame cannot resolve the variable, so the authored margin disappears.",
+   "size": "function",
+   "cause": "moving CSS declarations outside their custom property scope",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D337",
+    "sightings": [
+     74,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Applying a view changes the pivot of a rotation styled by a class",
+   "where": "src/react/container-layout/styles.ts:42 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Give the Container class a stylesheet rule `transform-origin: left top`, pass `style={{ transform: 'rotate(10deg)' }}`, then turn on a non-identity `view`. Before the view, the class supplies the rotation pivot. With the view, the renderer adds an inline `transformOrigin: '50% 50%'`, shifting the rotation and the pane positions even though the class and authored transform stayed the same.",
+   "fix": [
+    "src/react/container/store.tsx"
+   ],
+   "size": "design",
+   "cause": "composed transform defaults to center without consulting the authored CSS",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D342",
+    "sightings": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Fitted containers resolve logical insets after they have left the scope needed to resolve them",
+   "where": "src/react/container-layout/scoped-styles.ts:45 (useScopedStyles)",
+   "severity": "medium",
+   "scenario": "Give a fitted Container a class that defines `--dock-inset: 12px` and set `style={{ position: 'absolute', insetInlineStart: 'var(--dock-inset)' }}`. The carrier test skips insetInlineStart, then physicalEdges converts it to left or right and splitFrameStyles moves it onto the enclosing frame. The class lives on the box, so the variable is undefined on the frame and the inset is lost. Logical inset values such as `2em` similarly use the frame's font when the class changes the box's font size.",
+   "size": "function",
+   "cause": "frame property classification runs before logical inset expansion",
+   "confidence": "sure",
+   "fix": [
+    "src/react/container-layout/logical.ts",
+    "src/react/container-layout/styles.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D350",
+    "sightings": [
+     77,
+     78,
+     79,
+     80,
+     81
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A CSS comment in a margin shorthand changes fitted edge sizes",
+   "where": "src/react/container-layout/logical.ts:56 (physicalEdges)",
+   "severity": "low",
+   "scenario": "Use a fitted Container with `margin: '8px /* vertical */ 16px'` and `marginInlineStart: 4` in LTR. The browser accepts this two-value margin. The splitter treats the comment and its words as three extra components, assigning invalid strings to physical margin sides and losing the 16px right margin and 8px bottom margin. It should resolve the logical override while retaining the other sides of the authored shorthand.",
+   "fix": [
+    "src/react/css-length.ts"
+   ],
+   "size": "function",
+   "cause": "shorthand tokenizer does not skip CSS comments",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D353",
+    "sightings": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Applying a view erases a container's stylesheet transform",
+   "where": "src/react/container-layout/styles.ts:53 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Give a Container a class with `transform: rotate(10deg)`, then pan or zoom the Container with `view` → its rotation disappears when the view becomes nonidentity and returns at identity. The generated inline transform wins the cascade, and the composition path only reads the transform from the style prop. The authored transform should still apply around the view.",
+   "fix": [
+    "src/react/container-layout/scoped-styles.ts"
+   ],
+   "size": "design",
+   "cause": "transform composition omits the stylesheet transform",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D354",
+    "sightings": [
+     78,
+     79,
+     80,
+     81
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Overflow compensation misses manual scrolling on the page",
+   "where": "src/react/container-layout/overflow.ts:362 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "Use the page's scrolling element as scrollRef for a desktop with leading overflow. After compensation records a large scroll offset, manually scroll back, then bring a window on the leading side inward so the scroll range shrinks to your current offset → the clamp recovery can use the old large offset and scroll the page the wrong way. Page scroll events target the document, so the cached offset never follows the user. The layout host's observeScroll already handles this event target.",
+   "fix": [
+    "src/react/container-layout/overflow.ts"
+   ],
+   "size": "line",
+   "cause": "page scroll listener attached to the scrolling element",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D355",
+    "sightings": [
+     78,
+     80
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A fitted frame's variable-backed margin does not update when hover changes the variable",
+   "where": "src/react/container-layout/scoped-styles.ts:86 (useScopedStyles)",
+   "severity": "low",
+   "scenario": "Set style={{ marginLeft: 'var(--indent)' }} on a fitted Container and use its class to define --indent: 8px normally and --indent: 24px on :hover, without a transition. Hovering the box changes the browser's resolved custom property without a DOM mutation or box resize. The frame retains the old margin until another observed event, even though an unfitted container updates immediately.",
+   "size": "function",
+   "cause": "the resolved carrier is cached without observing interaction state changes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D357",
+    "sightings": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A fitted frame's ch-unit margins resolve against the surrounding font instead of the container's own",
+   "where": "src/react/container-layout/scoped-styles.ts:50 (useScopedStyles)",
+   "severity": "low",
+   "scenario": "Give a fitted Container style={{ fontFamily: 'monospace', fontSize: 24, marginLeft: '4ch' }} in a 16px proportional-font parent. The margin moves to the frame as 4ch, where its width is based on the parent's zero glyph. The margin should be four zero glyphs of the 24px monospace font declared on the container.",
+   "size": "function",
+   "cause": "only em dimensions are resolved before moving styles across font scopes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D359",
+    "sightings": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Resolving logical edges overwrites earlier declarations with empty values",
+   "where": "src/react/container-layout/logical.ts:69 (physicalEdges)",
+   "severity": "low",
+   "scenario": "A fitted Container renders with style `{ marginLeft: 16, marginInlineStart: '' }` in LTR. The empty logical longhand replaces the physical margin with undefined in the generated styles, although the browser would clear only the logical declaration and keep the 16px physical margin. The same input can allow an overflow-origin margin to replace the consumer's physical margin.",
+   "size": "line",
+   "cause": "empty declarations participate in edge precedence",
+   "confidence": "sure",
+   "recurs": "D325",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D361",
+    "sightings": [
+     80
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "An animated overflow margin moves the origin before compensation kicks in",
+   "where": "src/react/container-layout/overflow.ts:143 (useOverflowExtent)",
+   "severity": "medium",
+   "scenario": "In a scrolled desktop using the shipped stylesheet, give the Container `transition: margin-left 200ms` and drag a window past the left edge. The generated margin starts moving the container and all its other windows to the right. Compensation waits until the computed, animated margin reaches the exact requested size, then scrolls by the full amount at once. The origin is supposed to stay fixed while the leading margin changes.",
+   "size": "function",
+   "cause": "an interpolated margin is treated as an authored override",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D362",
+    "sightings": [
+     80
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "An authored margin equal to the overflow margin scrolls the container",
+   "where": "src/react/container-layout/overflow.ts:143 (useOverflowExtent)",
+   "severity": "medium",
+   "scenario": "A desktop in an external scroller has a class setting `margin-left: 16px` and a window extending 16px beyond the layout's left edge. With the baseline CSS installed, the class wins the margin cascade, but the computed 16px matches the generated 16px. The origin hook scrolls away the authored margin even though the layout added none. The authored margin should remain visible.",
+   "size": "function",
+   "cause": "matching computed values cannot identify the winning CSS declaration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D363",
+    "sightings": [
+     81
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Reading an authored class transform cancels a running view transition",
+   "where": "src/react/container-layout/scoped-styles.ts:61 (stylesheetTransform)",
+   "severity": "medium",
+   "scenario": "A Container with a nonidentity view has a class that sets transform and transition: transform 300ms, and its view changes from scale 1.5 to 2. The generated transform starts transitioning, then the transitionrun or transitionstart event invokes the computed-style reader. The reader applies a zero-duration transform transition, removes the generated transform and forces style, then forces style again with the generated transform restored. This cancels the running transition and jumps to the target scale instead of letting it animate.",
+   "size": "design",
+   "cause": "forced cascade sampling of the live transitioning property",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A replacement layout host emits measurement notifications during render",
+   "where": "src/react/container-layout/layout.ts:186 (useDropContainerLayout)",
+   "severity": "medium",
+   "scenario": "During a live drop preview on an outer Container without a collapse policy, change a nested StrategyRegistryProvider's registry while its measured strip uses overflowMode: 'unplaced'. Seeding the detached replacement with setViewport synchronously calls nestedHostChanged. The ancestor host's successful preview has an attempted outcome and no saved row, so recheck invalidates it and calls its React subscriber while the nested Container is still rendering. The new host's viewport should only notify other renderers after commit.",
+   "fix": [
+    "src/container-host/inputs.ts"
+   ],
+   "size": "function",
+   "cause": "render-time viewport seeding uses the notifying setter",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    6
+   ],
+   "sources": {
+    "codex": [
+     1,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Teardown leaves scroll introduced by a leading overflow margin on reversed axes",
+   "where": "src/react/container-layout/overflow.ts:448 (release)",
+   "severity": "medium",
+   "scenario": "An RTL scroll wrapper contains a desktop and a wider sibling that sets the horizontal scroll range. At scrollLeft -100, the desktop gains a 30px generated left margin without changing the scroll range. compensatedScroll moves the offset to -70. Unmount the desktop while the sibling remains. release leaves scrollLeft at -70, so the surviving content keeps the 30px scroll correction from the removed desktop.",
+   "size": "function",
+   "cause": "teardown assumes reversed-axis compensation never moves the offset",
+   "confidence": "sure",
+   "recurs": "D10",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "A CSS transform animation overrides the container view",
+   "where": "src/react/container-layout/styles.ts:68 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Give an unfitted Container a scale of 2 and a class with a keyframe animation that sets transform on the container box, such as a small translateY entrance animation. The generated view is a normal inline transform, so during the animation the keyframe transform replaces it and the container is drawn at scale 1. Its view should remain at scale 2 throughout the entrance. An authored stylesheet transform marked !important similarly replaces the entire view.",
+   "fix": [
+    "src/react/container-layout/scoped-styles.ts",
+    "src/react/container/store.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "authored CSS and the generated view compete for one transform declaration",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Loading the baseline stylesheet after mount loses overflow origin compensation",
+   "where": "src/react/container-layout/overflow.ts:170 (useOverflowExtent)",
+   "severity": "medium",
+   "scenario": "Mount a desktop with left overflow before its lazy-loaded windease stylesheet arrives. The inline fallback supplies margin-left and the scroller compensates for it. When the stylesheet appears, the ownership probe finds that the existing inline fallback wins and sets cascade true and left false. React then removes the inline fallback, so the stylesheet now supplies the generated margin, but refresh(false) skips the ownership probe because the requested side did not change. The hook undoes scroll compensation even though the same generated margin remains.",
+   "size": "function",
+   "cause": "measuring stylesheet ownership before removing the inline fallback",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "An unresolved logical margin can suppress the generated overflow margin",
+   "where": "src/react/container-layout/logical.ts:63 (physicalEdges)",
+   "severity": "medium",
+   "scenario": "A container-hosting Panel in horizontal RTL declares `marginInline: 'var(--gaps)'` and its layout has left overflow. A theme change removes `--gaps`. The browser resolves the margin to zero, but Panel passes the unresolved style to the overflow hook, which still marks the left edge as authored and suppresses the generated margin needed to reach the negative content.",
+   "fix": [
+    "src/react/container-layout/overflow.ts",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "unresolved substitution treated as an authored physical edge",
+   "confidence": "sure",
+   "recurs": "D28",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A fitted container resurrects a class transform overridden by its inline transform",
+   "where": "src/react/container-layout/scoped-styles.ts:126 (useScopedStyles)",
+   "severity": "medium",
+   "scenario": "Give a Container a class with transform: rotate(10deg) and style={{ transform: 'none' }}. With an explicit nonidentity view, the inline declaration suppresses the class rotation. Switch to fit=\"width\" with a viewport that fits at half scale. The inline declaration moves to the frame, and the scoped-style reader now samples and composes rotate(10deg) on the box. A non-none inline transform similarly combines with the class transform instead of replacing it.",
+   "fix": [
+    "src/react/container-layout/styles.ts",
+    "src/react/container-layout/scoped-styles.ts"
+   ],
+   "size": "design",
+   "cause": "moving the inline winner splits one CSS cascade across two elements",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    6
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A stylesheet transform marked important suppresses pan and zoom",
+   "where": "src/react/container-layout/styles.ts:68 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "Render a Container with view={{ x: 20, y: 0, scale: 0.5 }} and an authored class rule transform: rotate(10deg) !important. The scoped reader captures the rotation, but the composed transform is written as an ordinary inline style. The class still wins, so the box rotates without panning or scaling even as the layout exposes the requested view.",
+   "size": "design",
+   "cause": "generated and authored transforms compete for the same CSS property",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "src/react/container-layout/scoped-styles.ts",
+    "src/react/container/store.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ]
+  },
+  {
+   "id": "D39",
+   "claim": "Inline overflow fallback animates the margin after the scroll has already been adjusted",
+   "where": "src/react/container-layout/overflow.ts:234 (useOverflowExtent)",
+   "severity": "medium",
+   "scenario": "Use Container with a desktop strategy and scrollRef without loading the optional baseline CSS, with style={{ transition: 'all 200ms' }}. Drag a pane past the left edge. The fallback passes the generated margin to React as an inline declaration, which transitions from the old value. The origin hook adjusts scroll by the full target delta in the commit, while the margin and scroll range are still at their old positions. The origin jumps or drifts as the margin animates.",
+   "size": "function",
+   "cause": "transitions are only held for DOM probes and variable writes",
+   "confidence": "sure",
+   "recurs": "D29",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A stationary screen-space drop preview uses stale coordinates when the container scrolls",
+   "where": "src/react/container-layout/layout.ts:297 (useDropContainerLayout)",
+   "severity": "medium",
+   "scenario": "Hold a drag over a scrollable container whose strategy uses the preview cursor, then scroll the wrapper with the wheel without moving the pointer. The screen sample and view retain their identities, so the preview binding never remaps the cursor. When the scroll produces a fresh layout snapshot, the commit effect also skips remapping it. The strategy keeps the layout point that was under the cursor before scrolling until the next drag sample.",
+   "size": "function",
+   "cause": "screen-to-layout preview mapping is keyed to the view but omits scroll",
+   "confidence": "sure",
+   "recurs": "D4",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Zone drops an explicit view when fit has no designed viewport",
+   "where": "src/react/container-layout/binding.ts:211 (useViewBinding)",
+   "severity": "medium",
+   "scenario": "Render a Zone with `fit=\"contain\"` and `view={{ x: 20, y: 6, scale: 2 }}`, without a viewport prop. The call traces that fit was ignored and then forces the identity view. Container guards the same fit request against its missing designed viewport and retains the supplied view, as verified by its view test. Zone also renders a clipping fit frame even though it cannot fit.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "function",
+   "cause": "the unusable fit branch discards the explicit view",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Fitted font-relative spacing misses intermediate font-size transition values",
+   "where": "src/react/container-layout/scoped-styles.ts:112 (useScopedStyles)",
+   "severity": "low",
+   "scenario": "Give a fitted Container a fixed designed viewport, an inline `marginLeft: '1em'`, and a class that transitions its font size from 16px to 24px. The hook converts the margin to pixels on the frame. A font-size transition on the fixed-size inner box does not resize that box, and the style watcher reads at transition events and DOM changes. The frame margin holds a sampled value and jumps when the transition ends instead of following the live em length.",
+   "size": "design",
+   "cause": "live font-relative value is converted to sampled pixels",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "An authored zoom makes negative overflow unreachable",
+   "where": "src/react/container-layout/overflow.ts:44 (scrollExtentStyle)",
+   "severity": "medium",
+   "scenario": "Put a Container desktop in an LTR scroll wrapper and set `style={{ transform: 'scale(2)', transformOrigin: '0 0' }}`. A pane whose left edge is at layout x = -40 draws 80 pixels left of the desktop's origin, but the generated margin reserves only 40 pixels because the explicit view is identity. At scrollLeft 0 the wrapper still clips 40 pixels of that pane. The leading margin should reserve the drawn overflow in the wrapper's coordinates.",
+   "fix": [
+    "src/react/container/store.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "leading overflow accounts only for the view scale",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "The reported visible rectangle counts the generated overflow margin as scrolled content",
+   "where": "src/react/container-layout/binding.ts:229 (useScrollOffset)",
+   "severity": "medium",
+   "scenario": "Open a desktop in an LTR scroll wrapper with 60px of negative horizontal overflow and view scale 1. The generated left margin moves the box right 60px and the origin hook scrolls the wrapper 60px to align layout x = 0 with its left edge. The scroll binding reports the wrapper's raw offset, so layout.visible.x is 60 even though the visible layout starts at 0. Code drawing sticky panes or an overlay from layout.visible consequently uses the wrong origin.",
+   "fix": [
+    "src/react/container-layout/overflow.ts",
+    "src/react/container/store.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx",
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "scroll is measured from the wrapper origin instead of the layout origin",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Zoom drops an explicitly inherited transform",
+   "where": "src/react/container-layout/styles.ts:54 (viewedStyle)",
+   "severity": "medium",
+   "scenario": "A container has `style={{ transform: 'inherit' }}` under an ancestor whose computed transform is `rotate(10deg)`. At the identity the container inherits and applies its own rotation. Set `view.scale` to 2 and its own rotation disappears. The scope reader skips computing the authored transform because the inline value is present, and composition discards the keyword before replacing the declaration with the generated view.",
+   "fix": [
+    "src/react/container-layout/scoped-styles.ts"
+   ],
+   "size": "function",
+   "cause": "cascade-dependent transform treated as absent",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Without the baseline stylesheet, an explicit zero margin is replaced by overflow spacing",
+   "where": "src/react/container-layout/overflow.ts:322 (fallbackMargins)",
+   "severity": "medium",
+   "scenario": "Render a scrolling desktop in a shadow root without the baseline stylesheet, with a local desktop class declaring `margin-left: 0`. A window extends 60px left of the viewport. The fallback reads the class's computed zero as an available side, writes an inline 60px margin over it, and scrolls by that amount. Loading the baseline stylesheet in the shadow root makes the same class win and prevents that shift.",
+   "size": "function",
+   "cause": "zero computed value conflates an authored margin with an undeclared side",
+   "confidence": "sure",
+   "recurs": "D18",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Fitted self-alignment uses the frame's direction instead of the container's class direction",
+   "where": "src/react/container-layout/styles.ts:250 (splitFrameStyles)",
+   "severity": "low",
+   "scenario": "In an LTR grid, put a fitted Container with a class that sets direction: rtl and style={{ justifySelf: 'unsafe self-start', marginInlineStart: 20 }}. The margin resolves to the right using the box's computed direction, but justify-self moves to the LTR frame and self-start aligns the frame on the left. Both declarations should use the item's RTL direction.",
+   "fix": [
+    "src/react/container-layout/overflow.ts",
+    "src/react/container/store.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "function",
+   "cause": "computed writing axes are used only for edge declarations",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "react.gesture-binding",
+  "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+  "reviewAt": "1a1503d1dc4123091620b679f9b01b1113f60c47",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.26959520000000003,
+    "minutes": 2.0702333333333334,
+    "at": "2026-12-14T03:28:00.494Z",
+    "findings": 17
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5142048,
+    "minutes": 2.4741333333333335,
+    "at": "2026-12-14T03:30:29.096Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 17
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.4515416,
+    "minutes": 2.4316,
+    "at": "2026-12-14T03:32:55.307Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.5008996,
+    "minutes": 2.30205,
+    "at": "2026-12-14T03:35:13.536Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 17
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.53464,
+    "minutes": 2.7630999999999997,
+    "at": "2026-12-14T14:33:01.463Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.5294551999999999,
+    "minutes": 2.4887166666666665,
+    "at": "2026-12-14T14:35:30.988Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.6109051999999999,
+    "minutes": 3.0433,
+    "at": "2026-12-14T18:16:56.771Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.5287644,
+    "minutes": 2.40825,
+    "at": "2026-12-14T18:19:21.422Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.568732,
+    "minutes": 2.696266666666667,
+    "at": "2026-12-14T18:22:03.374Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.6750508,
+    "minutes": 3.614716666666667,
+    "at": "2026-12-14T19:16:29.241Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.5783729,
+    "minutes": 2.798216666666667,
+    "at": "2026-12-14T19:19:17.356Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.5708369,
+    "minutes": 3.1991666666666667,
+    "at": "2026-12-14T19:22:29.746Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.6845861,
+    "minutes": 4.681633333333333,
+    "at": "2026-12-14T19:50:11.000Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.6631501000000001,
+    "minutes": 3.2084,
+    "at": "2026-12-14T19:53:23.770Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 15,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/15-codex.md",
+    "costUsd": 0.5876867,
+    "minutes": 2.9861,
+    "at": "2026-12-14T19:56:23.217Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 16,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/16-codex.md",
+    "costUsd": 0.6604007,
+    "minutes": 4.16705,
+    "at": "2026-12-14T21:05:02.450Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 17,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/17-codex.md",
+    "costUsd": 0.5202789999999999,
+    "minutes": 2.7831,
+    "at": "2026-12-14T22:51:25.701Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 18,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/18-codex.md",
+    "costUsd": 0.4463737,
+    "minutes": 2.515216666666667,
+    "at": "2026-12-14T22:53:56.776Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 19,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/19-codex.md",
+    "costUsd": 0.5778350000000001,
+    "minutes": 3.3195666666666663,
+    "at": "2026-12-14T22:57:16.102Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 20,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/20-codex.md",
+    "costUsd": 0.6368182,
+    "minutes": 3.4984,
+    "at": "2026-12-14T23:00:46.217Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 21,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/21-codex.md",
+    "costUsd": 0.5239421000000001,
+    "minutes": 3.095066666666667,
+    "at": "2026-12-15T01:38:50.242Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 22,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/22-codex.md",
+    "costUsd": 0.6654149,
+    "minutes": 3.9778333333333338,
+    "at": "2026-12-15T04:04:40.681Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 23,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/23-codex.md",
+    "costUsd": 0.6689487,
+    "minutes": 3.5947333333333336,
+    "at": "2026-12-15T11:09:30.310Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 24,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/24-codex.md",
+    "costUsd": 0.5044682,
+    "minutes": 2.5918666666666668,
+    "at": "2026-12-15T11:12:06.412Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 25,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/25-codex.md",
+    "costUsd": 0.5963758,
+    "minutes": 2.8622,
+    "at": "2026-12-15T11:14:59.036Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 26,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/26-codex.md",
+    "costUsd": 0.5685617,
+    "minutes": 3.33155,
+    "at": "2026-12-15T11:18:20.035Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 27,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/27-codex.md",
+    "costUsd": 0.6211242,
+    "minutes": 3.3199,
+    "at": "2026-12-15T11:21:39.984Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 28,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/28-codex.md",
+    "costUsd": 0.6953137,
+    "minutes": 3.7360166666666665,
+    "at": "2026-12-15T23:57:15.716Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 29,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/29-codex.md",
+    "costUsd": 0.6292136,
+    "minutes": 3.862683333333333,
+    "at": "2026-12-16T00:01:08.141Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 30,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/30-codex.md",
+    "costUsd": 0.6561848,
+    "minutes": 3.18525,
+    "at": "2026-12-16T00:04:20.006Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 31,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/31-codex.md",
+    "costUsd": 0.6740251,
+    "minutes": 3.5923833333333333,
+    "at": "2026-12-16T00:07:56.432Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 32,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/32-codex.md",
+    "costUsd": 0.7363389,
+    "minutes": 3.8916166666666667,
+    "at": "2026-12-16T00:11:50.842Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 33,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/33-codex.md",
+    "costUsd": 0.591014,
+    "minutes": 2.5662166666666666,
+    "at": "2026-12-16T03:18:58.907Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 34,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/34-codex.md",
+    "costUsd": 0.6110498,
+    "minutes": 2.9573333333333336,
+    "at": "2026-12-16T03:21:57.444Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 35,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/35-codex.md",
+    "costUsd": 0.6012467,
+    "minutes": 2.6375833333333336,
+    "at": "2026-12-16T03:24:36.691Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 36,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/36-codex.md",
+    "costUsd": 0.601154,
+    "minutes": 2.9134166666666665,
+    "at": "2026-12-16T03:27:33.119Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 37,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/37-codex.md",
+    "costUsd": 0.7777248999999999,
+    "minutes": 4.18525,
+    "at": "2026-12-16T03:31:45.195Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 38,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/38-codex.md",
+    "costUsd": 0.7109907,
+    "minutes": 3.5950166666666665,
+    "at": "2026-12-16T20:47:28.461Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 39,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/39-codex.md",
+    "costUsd": 0.6346114,
+    "minutes": 3.1717166666666667,
+    "at": "2026-12-16T20:50:39.788Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 40,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/40-codex.md",
+    "costUsd": 0.5372423,
+    "minutes": 2.37185,
+    "at": "2026-12-16T20:53:03.021Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 41,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/41-codex.md",
+    "costUsd": 0.5687179,
+    "minutes": 2.4850333333333334,
+    "at": "2026-12-16T20:55:33.085Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 42,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/42-codex.md",
+    "costUsd": 0.7142166000000001,
+    "minutes": 3.50235,
+    "at": "2026-12-16T20:59:04.080Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 43,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/43-codex.md",
+    "costUsd": 0.6937587000000001,
+    "minutes": 4.3276666666666666,
+    "at": "2026-12-16T21:03:24.578Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 44,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/44-codex.md",
+    "costUsd": 0.6631929000000001,
+    "minutes": 3.1594833333333336,
+    "at": "2026-12-17T20:42:42.195Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 45,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/45-codex.md",
+    "costUsd": 0.6907920000000001,
+    "minutes": 3.9737833333333334,
+    "at": "2026-12-17T20:46:42.387Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 46,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/46-codex.md",
+    "costUsd": 0.7758309000000001,
+    "minutes": 4.4119166666666665,
+    "at": "2026-12-17T20:51:08.005Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 47,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/47-codex.md",
+    "costUsd": 0.7826004000000001,
+    "minutes": 4.208333333333333,
+    "at": "2026-12-17T20:55:25.306Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 48,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/48-codex.md",
+    "costUsd": 0.6142707000000001,
+    "minutes": 2.8726333333333334,
+    "at": "2026-12-17T20:58:20.119Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 49,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/49-codex.md",
+    "costUsd": 0.6094202,
+    "minutes": 2.5987333333333336,
+    "at": "2026-12-17T23:15:51.037Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 50,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/50-codex.md",
+    "costUsd": 0.6127533,
+    "minutes": 2.5890999999999997,
+    "at": "2026-12-17T23:18:27.060Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 51,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/51-codex.md",
+    "costUsd": 0.7994592999999999,
+    "minutes": 3.6849,
+    "at": "2026-12-17T23:22:08.907Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 52,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/52-codex.md",
+    "costUsd": 0.694199,
+    "minutes": 3.491233333333333,
+    "at": "2026-12-17T23:25:39.084Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 53,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/53-codex.md",
+    "costUsd": 0.6798833,
+    "minutes": 3.0490666666666666,
+    "at": "2026-12-17T23:28:42.710Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 54,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/54-codex.md",
+    "costUsd": 0.5555616999999999,
+    "minutes": 2.3366000000000002,
+    "at": "2026-12-18T19:29:17.300Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 55,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/55-codex.md",
+    "costUsd": 0.5718957,
+    "minutes": 2.8758,
+    "at": "2026-12-18T19:32:10.679Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 56,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/56-codex.md",
+    "costUsd": 0.5196456999999999,
+    "minutes": 2.1141,
+    "at": "2026-12-18T19:34:19.089Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 57,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/57-codex.md",
+    "costUsd": 0.5570436000000001,
+    "minutes": 2.7502166666666663,
+    "at": "2026-12-18T19:37:08.541Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 58,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/58-codex.md",
+    "costUsd": 0.4693415000000001,
+    "minutes": 1.7725333333333335,
+    "at": "2026-12-18T19:38:56.185Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 59,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/59-codex.md",
+    "costUsd": 0.5845295,
+    "minutes": 2.652216666666667,
+    "at": "2026-12-18T19:41:40.953Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 60,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/60-codex.md",
+    "costUsd": 0.5267218,
+    "minutes": 1.95815,
+    "at": "2026-12-18T19:43:45.635Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 61,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/61-codex.md",
+    "costUsd": 0.5173339,
+    "minutes": 1.8843,
+    "at": "2026-12-18T19:45:40.117Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 62,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/62-codex.md",
+    "costUsd": 0.7350507,
+    "minutes": 3.6589666666666667,
+    "at": "2026-12-26T07:35:50.569Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 5
+   },
+   {
+    "n": 63,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/63-codex.md",
+    "costUsd": 0.8549519999999999,
+    "minutes": 4.1459166666666665,
+    "at": "2026-12-26T07:40:06.032Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 7
+   },
+   {
+    "n": 64,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/64-codex.md",
+    "costUsd": 0.7814041999999999,
+    "minutes": 3.4413666666666667,
+    "at": "2026-12-26T07:43:38.525Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 7
+   },
+   {
+    "n": 65,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/65-codex.md",
+    "costUsd": 0.8149744999999999,
+    "minutes": 4.399,
+    "at": "2026-12-26T07:48:07.359Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 6
+   },
+   {
+    "n": 66,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/66-codex.md",
+    "costUsd": 0.7191700999999999,
+    "minutes": 2.995333333333333,
+    "at": "2026-12-26T07:51:11.045Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 7
+   },
+   {
+    "n": 67,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/67-codex.md",
+    "costUsd": 0.9378195,
+    "minutes": 4.496566666666667,
+    "at": "2026-12-26T07:55:45.379Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 5
+   },
+   {
+    "n": 68,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/68-codex.md",
+    "costUsd": 0.646471,
+    "minutes": 2.8650333333333333,
+    "at": "2026-12-26T07:58:41.707Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 5
+   },
+   {
+    "n": 69,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/69-codex.md",
+    "costUsd": 0.9213655000000001,
+    "minutes": 4.74355,
+    "at": "2026-12-26T08:03:31.707Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 70,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/70-codex.md",
+    "costUsd": 0.8435333,
+    "minutes": 4.292033333333333,
+    "at": "2026-12-26T08:07:59.339Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 12
+   },
+   {
+    "n": 71,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/71-codex.md",
+    "costUsd": 0.7801682999999999,
+    "minutes": 3.1470166666666666,
+    "at": "2026-12-29T23:49:09.993Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 6
+   },
+   {
+    "n": 72,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/72-codex.md",
+    "costUsd": 0.9832567,
+    "minutes": 4.897883333333334,
+    "at": "2026-12-29T23:54:08.178Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 5
+   },
+   {
+    "n": 73,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/73-codex.md",
+    "costUsd": 0.695945,
+    "minutes": 3.0726833333333334,
+    "at": "2026-12-29T23:57:29.600Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 4
+   },
+   {
+    "n": 74,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/74-codex.md",
+    "costUsd": 0.7446456,
+    "minutes": 3.6121000000000003,
+    "at": "2026-12-30T00:01:13.641Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 8
+   },
+   {
+    "n": 75,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/75-codex.md",
+    "costUsd": 0.7564326,
+    "minutes": 3.159533333333333,
+    "at": "2026-12-30T00:04:25.473Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 6
+   },
+   {
+    "n": 76,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/76-codex.md",
+    "costUsd": 0.9395990000000001,
+    "minutes": 4.485516666666667,
+    "at": "2026-12-30T00:08:56.828Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 10
+   },
+   {
+    "n": 77,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/77-codex.md",
+    "costUsd": 0.7081790000000001,
+    "minutes": 3.2228,
+    "at": "2026-12-30T05:50:22.148Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 7
+   },
+   {
+    "n": 78,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/78-codex.md",
+    "costUsd": 0.7122259,
+    "minutes": 3.1740666666666666,
+    "at": "2026-12-30T05:53:49.461Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 4
+   },
+   {
+    "n": 79,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/79-codex.md",
+    "costUsd": 0.718098,
+    "minutes": 3.4726166666666667,
+    "at": "2026-12-30T05:57:30.938Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 7
+   },
+   {
+    "n": 80,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/80-codex.md",
+    "costUsd": 0.7593203,
+    "minutes": 3.3746333333333336,
+    "at": "2026-12-30T06:00:59.630Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 5
+   },
+   {
+    "n": 81,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/81-codex.md",
+    "costUsd": 0.8111100000000001,
+    "minutes": 3.8358166666666667,
+    "at": "2026-12-30T06:04:51.482Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 4
+   }
+  ],
+  "after": 81,
+  "lines": 1280
+ },
+ "reviewAt": "95794a4491f048b91046e7ac9a35c134e566f928",
+ "drifts": [
+  {
+   "after": 0,
+   "from": "eeb63caf6ea7ac2fc5ac189bbae548935285c94c",
+   "to": "95794a4491f048b91046e7ac9a35c134e566f928",
+   "kept": 1
+  }
+ ],
+ "lines": 1731
+}

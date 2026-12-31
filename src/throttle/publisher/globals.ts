@@ -2,6 +2,7 @@ import { rendersSubtree } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
 import {
   type DirtyEntry,
+  type LayoutView,
   notifyDeadline,
   type PublicationLinks,
   type PublisherState,
@@ -68,6 +69,7 @@ export function publicationLinks(s: PublisherState): PublicationLinks {
   const layouts = {
     truth: new Map<NodeId, readonly unknown[] | undefined>(),
     published: new Map<NodeId, readonly unknown[] | undefined>(),
+    mixed: new Map<NodeId, readonly unknown[] | undefined>(),
   };
   const track: TrackLayout = (view, parent) => {
     if (!layouts[view].has(parent)) layouts[view].set(parent, s.shown?.inputs(view, parent));
@@ -81,14 +83,14 @@ export function publicationLinks(s: PublisherState): PublicationLinks {
     focusedId,
     focus,
     chosen,
-    layouts: (['truth', 'published'] as const).flatMap((view) =>
+    layouts: (['truth', 'published', 'mixed'] as const).flatMap((view) =>
       [...layouts[view]].map(([parent, inputs]) => ({ view, parent, inputs })),
     ),
   };
   return s.links;
 }
 
-type TrackLayout = (view: 'truth' | 'published', parent: NodeId) => void;
+type TrackLayout = (view: LayoutView, parent: NodeId) => void;
 
 /**
  * A container published without the child its layout has chosen would show
@@ -106,14 +108,16 @@ function chosenLinks(
     const node = s.truth.get(id);
     const parent = node?.membership?.parentId;
     if (parent === undefined || node?.lifecycle.state !== 'visible' || !dirty.has(parent)) continue;
-    const published = s.publishedNodes?.get(id);
-    if (published?.lifecycle.state === 'visible' && published.membership?.parentId === parent)
-      continue;
     if (!chosen.has(parent)) {
       track('truth', parent);
-      chosen.set(parent, s.shown.chosen(parent));
+      chosen.set(parent, s.shown.chosen('truth', parent));
     }
     if (chosen.get(parent) !== id) continue;
+    const published = s.publishedNodes?.get(id);
+    if (published?.membership?.parentId === parent) {
+      track('mixed', parent);
+      if (s.shown.chosen('mixed', parent) === id) continue;
+    }
     for (const [from, to] of [
       [id, parent],
       [parent, id],
@@ -129,11 +133,11 @@ function chosenLinks(
 /** Whether the layout of `parent` draws `child` in one view and leaves it out in the other. */
 function switches(s: PublisherState, parent: NodeId, child: NodeId, track: TrackLayout): boolean {
   if (!s.shown) return false;
-  track('truth', parent);
-  const truth = s.shown.draws('truth', parent, child);
-  if (truth === undefined) return false;
+  track('mixed', parent);
+  const next = s.shown.draws('mixed', parent, child);
+  if (next === undefined) return false;
   track('published', parent);
-  return s.shown.draws('published', parent, child) === !truth;
+  return s.shown.draws('published', parent, child) === !next;
 }
 
 function focusLinks(

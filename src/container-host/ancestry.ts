@@ -59,3 +59,39 @@ export function createAncestryWatch(
   };
   return { refresh, disconnect };
 }
+
+/** Listen for scrolls on a surface and in its composed ancestry, including shadow trees. */
+export function surfaceScrollListeners(el: Element, read: (scroller: Node) => void) {
+  // An element stand-in outside any document still reports its own scrolls.
+  const doc = el.ownerDocument as Document | undefined;
+  const roots = new Set<Document | ShadowRoot>();
+  const ancestors = new Set<Node>();
+  const scroll = (event: Event) => {
+    const target = (event.composedPath()[0] ?? event.target) as Node;
+    if (target === doc || ancestors.has(target)) read(target);
+  };
+  const own = () => read(el);
+  const clear = () => {
+    for (const root of roots) root.removeEventListener('scroll', scroll, true);
+    roots.clear();
+    ancestors.clear();
+  };
+  el.addEventListener('scroll', own, { passive: true });
+  return {
+    follow(nodes: readonly Node[]) {
+      clear();
+      if (doc) roots.add(doc);
+      for (const node of nodes) {
+        if (node.nodeType === 11) roots.add(node as ShadowRoot);
+        else if (node !== el) ancestors.add(node);
+      }
+      for (const root of roots)
+        root.addEventListener('scroll', scroll, { capture: true, passive: true });
+    },
+    clear,
+    stop() {
+      clear();
+      el.removeEventListener('scroll', own);
+    },
+  };
+}

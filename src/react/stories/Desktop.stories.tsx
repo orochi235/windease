@@ -2,6 +2,7 @@ export default { title: 'Desktop' };
 
 import type { Story } from '@ladle/react';
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   asNodeId,
   createNode,
@@ -22,10 +23,12 @@ import {
   DragHandle,
   DragProvider,
   FocusProvider,
+  Panel,
   Provider,
   StrategyRegistryProvider,
   useDragController,
   useStore,
+  Zone,
 } from '../index.js';
 import './desktop.css';
 import './windease.css';
@@ -968,6 +971,8 @@ export const ScopedFitStyles: Story = () => {
 };
 
 export const OverflowCascade: Story = () => {
+  const shadow = new URLSearchParams(window.location.search).has('shadow');
+  const [root, setRoot] = useState<ShadowRoot | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [store] = useState(() => {
     const next = new Store();
@@ -987,13 +992,14 @@ export const OverflowCascade: Story = () => {
     next.showNode(asNodeId('cascade-window'));
     return next;
   });
-  return (
+  const desktop = (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
         <style>{`
           * { margin: 0; }
           .cascade-flush .cascade-desktop { margin-left: 0; }
           .cascade-desktop { transition: opacity 20s linear; }
+          .cascade-desktop.cascade-all { transition: all 20s linear; }
           .cascade-desktop.animated-margin { transition: margin-left 200ms, opacity 20s linear; }
         `}</style>
         <button
@@ -1011,6 +1017,125 @@ export const OverflowCascade: Story = () => {
             className="cascade-desktop"
           />
         </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  return shadow ? (
+    <div
+      ref={(element) => {
+        if (element && !root) setRoot(element.shadowRoot ?? element.attachShadow({ mode: 'open' }));
+      }}
+      data-testid="cascade-shadow"
+    >
+      {root && createPortal(desktop, root)}
+    </div>
+  ) : (
+    desktop
+  );
+};
+
+export const ViewCascade: Story = () => {
+  const [large, setLarge] = useState(false);
+  const [store] = useState(() => {
+    const next = new Store();
+    for (const mode of ['animation', 'important', 'inherit', 'transition']) {
+      for (const fitted of ['fit', 'view']) {
+        next.registerNode(
+          createNode({
+            id: asNodeId(`cascade-view-${mode}-${fitted}`),
+            container: { strategyId: 'desktop', config: {} },
+          }),
+        );
+      }
+    }
+    return next;
+  });
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <style>{`
+          @keyframes cascade-entrance { from { transform: translateY(4px); } to { transform: translateY(16px); } }
+          .view-animation { animation: cascade-entrance 2s linear infinite alternate; }
+          .view-important { transform: rotate(10deg) !important; }
+          .view-inherit-parent > div { transform: inherit; }
+          .view-transition { transform: rotate(10deg); transition: transform 400ms linear; }
+        `}</style>
+        <button type="button" onClick={() => setLarge(true)}>
+          Increase view scale
+        </button>
+        {['animation', 'important', 'inherit', 'transition'].flatMap((mode) =>
+          ['fit', 'view'].flatMap((fit) =>
+            [false, true].map((preset) => {
+              const id = asNodeId(`cascade-view-${mode}-${fit}${preset ? '-zone' : ''}`);
+              const scale = mode === 'transition' && !large ? 1.5 : 2;
+              const props = {
+                className: `view-${mode}`,
+                viewport: { w: 100, h: 50 },
+                ...(fit === 'fit' ? { fit: 'width' as const } : { view: { x: 20, y: 6, scale } }),
+                ...(mode === 'inherit' ? { style: { transform: 'inherit' } } : {}),
+              };
+              return (
+                <div
+                  key={id}
+                  className={mode === 'inherit' ? 'view-inherit-parent' : undefined}
+                  style={{
+                    width: 100 * scale,
+                    height: 110,
+                    transform: mode === 'inherit' ? 'rotate(10deg)' : undefined,
+                  }}
+                >
+                  {preset ? (
+                    <Zone id={id} strategyId="desktop" {...props} />
+                  ) : (
+                    <Container parentId={id} {...props} />
+                  )}
+                </div>
+              );
+            }),
+          ),
+        )}
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+/** A nested desktop whose leading margin is sometimes supplied by a theme token. */
+export const PanelOverflowScope: Story = () => {
+  const [gaps, setGaps] = useState(true);
+  const scroller = useRef<HTMLDivElement>(null);
+  return (
+    <Provider>
+      <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+        <button type="button" onClick={() => setGaps(!gaps)}>
+          Toggle margin token
+        </button>
+        <Zone hints={{ render: 'flow' }}>
+          <div
+            ref={scroller}
+            data-testid="panel-scroller"
+            style={{
+              width: 200,
+              height: 100,
+              overflow: 'auto',
+              ...(gaps ? { '--gaps': '0px' } : {}),
+            }}
+          >
+            <Panel
+              id={asNodeId('panel-desktop')}
+              container={{ strategyId: 'desktop' }}
+              scrollRef={scroller}
+              style={{ direction: 'rtl', marginInline: 'var(--gaps)' }}
+            >
+              <Panel
+                id={asNodeId('panel-window')}
+                placement={{ x: -80, y: 0 }}
+                hints={{ preferredSize: { w: 50, h: 50 } }}
+              >
+                Window
+              </Panel>
+            </Panel>
+          </div>
+        </Zone>
       </StrategyRegistryProvider>
     </Provider>
   );

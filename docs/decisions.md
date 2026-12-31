@@ -133,6 +133,15 @@ and can roll back the store-backed writes before passing the prepared orders
 to the host. Once host callbacks start, their own writes are actions of the
 host, whose state is outside the drop transaction's rollback.
 
+Host-backed order callbacks are queued after admission and run before the drag's
+end notification once the outermost transaction stands. A rollback of the drop's
+savepoint discards the callback. Recipients are taken from the admitted result,
+including the requested destination when its order changed. If a redirect has
+no host recipient, the store applies the admitted drop. If later work changes
+the pane's membership, a relevant order, or an owner registration, the proposal
+is discarded. Callback writes share a separate transaction. If a callback throws,
+those writes roll back and the error is traced.
+
 ### Compact grid admission with fixed columns
 
 Admission skips packing when every explicit cell is in range, the item cap
@@ -168,3 +177,30 @@ A stale leaf uses the smallest ancestor with a current rectangle as its cycle
 block. The block participates in the spatial order at that rectangle, and its
 leaves follow the local layout traversal. If the branch has no current ancestor
 rectangle, its root follows the spatial entries in traversal order.
+
+### 2026-12-30 — Placement when a child takes over a slot
+
+A strategy can return a placement patch from its pure `renameChild` hook.
+The patch carries the slot through a split, stack, or unsplit without a
+viewport and takes precedence over repositioning with `float.place`.
+Unsplit projections apply the same patch to the survivor.
+
+### Child order after late shadow attachment
+
+Browsers do not report an open shadow root being attached. A child registry
+rediscovers roots at its next snapshot, shell resize notification, or host
+interaction. An idle page can keep the previous order until one of those
+signals. Once the root is found, mutation and slotchange listeners follow it.
+
+### Collapse acceptance uses frozen rounds
+
+A probe can ask whether a sibling accepts the drag. Every probe in a round
+reads the verdicts the preceding round kept, with unanswered targets treated
+as refusing. Newly discovered and invalidated targets share one worklist.
+The round publishes its answers together. A verdict that would change twice
+in one settle holds at refused until an external input invalidates it.
+Hover, preview, direct acceptance questions, and release settle by this rule.
+
+A split uses the default host when more than one view places its target. If the
+default host does not place it, the newest view that does supplies the split
+mode and strict geometry.

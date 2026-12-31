@@ -82,3 +82,12 @@ void (() => {
   const axis: 'x' | 'y' = Math.random() > 0.5 ? 'x' : 'y';
   insertionIndexByMidpoint([{ left: 0, right: 100, top: 0, bottom: 100 }], 50, axis);
 });
+
+it('infers flow from measured children across collapsed slots', () => {
+  const box = (x: number, y: number, w = 50) => ({ rect: { x, y, w, h: 50 } });
+  const empty = box(200, 0, 0);
+  expect(axisFromRects([empty, box(0, 0), box(0, 80)], 'x', true)).toBe('y');
+  expect(axisFromRects([box(0, 0), empty, box(80, 0)], 'x', true)).toBe('x');
+  expect(axisFromRects([empty, box(0, 0)], 'x', true)).toBe('y');
+  expect(axisFromRects([empty, box(0, 0)], 'y', true)).toBe('x');
+});

@@ -443,6 +443,114 @@
    "minutes": 1.0877666666666668,
    "at": "2026-12-26T07:38:22.620Z",
    "findings": 0
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.3276962,
+   "minutes": 1.6505999999999998,
+   "at": "2026-12-31T03:46:04.290Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.31166590000000005,
+   "minutes": 1.79305,
+   "at": "2026-12-31T03:47:59.707Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.3099224,
+   "minutes": 1.49905,
+   "at": "2026-12-31T03:49:37.804Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.3417887,
+   "minutes": 1.9482666666666666,
+   "at": "2026-12-31T03:51:43.213Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.3256865,
+   "minutes": 1.9625,
+   "at": "2026-12-31T03:53:52.350Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.2813429,
+   "minutes": 1.3576666666666668,
+   "at": "2026-12-31T03:55:23.142Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.25756399999999996,
+   "minutes": 1.4277166666666665,
+   "at": "2026-12-31T03:57:01.820Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.2529479,
+   "minutes": 1.6702166666666667,
+   "at": "2026-12-31T03:58:57.507Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.29317340000000003,
+   "minutes": 1.9840666666666666,
+   "at": "2026-12-31T04:01:10.340Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -1864,6 +1972,190 @@
      38
     ]
    }
+  },
+  {
+   "id": "D60",
+   "claim": "The farm damage rule includes targets that have no toughness",
+   "where": "src/react/stories/board-cards/words.ts:216 (FARM_LINES)",
+   "severity": "low",
+   "scenario": "A generic unit rolls the farm line “Deals 1 damage to anything in the top field.” The opening deal explicitly allows artifacts in that field, and artifacts have an empty power/toughness field. The printed instruction includes those artifacts as damage targets, while the generic spell bank correctly limits the same top-field damage instruction to units.",
+   "size": "line",
+   "cause": "overbroad target wording",
+   "confidence": "sure",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "The Joint Filing end-of-turn rule asks players to return half of a single card",
+   "where": "src/react/stories/board-cards/themes/people.ts:130 (DIVORCE)",
+   "severity": "low",
+   "scenario": "A Joint Filing unit or artifact is printed with “At end of turn, return half of this to its owner.” At end of turn the permanent is one card and the rule gives no way to identify what to return or what to leave in play. The instruction needs to name a whole card or another quantity that can actually be divided.",
+   "size": "line",
+   "cause": "indivisible object in a return instruction",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41,
+    42,
+    43,
+    44
+   ],
+   "sources": {
+    "codex": [
+     41,
+     42,
+     43,
+     44
+    ]
+   },
+   "fix": [
+    "src/react/stories/board-cards/themes/people.ts"
+   ]
+  },
+  {
+   "id": "D62",
+   "claim": "The Dad Jokes hunger condition leaves the card in its default state",
+   "where": "src/react/stories/board-cards/themes/people.ts:90 (DAD_JOKES)",
+   "severity": "low",
+   "scenario": "Play a Dad Jokes unit bearing “If a player says they are hungry, this enters untapped.” A freshly played unit already enters unturned. Saying the phrase and omitting it produce the same entry state, so the printed condition offers no change to the player. An entry condition needs to distinguish the two states.",
+   "size": "line",
+   "cause": "conditional effect duplicates the default state",
+   "confidence": "sure",
+   "firstOccasion": 41,
+   "sightings": [
+    41
+   ],
+   "sources": {
+    "codex": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Themed flavor text can replace the entire effect of a one-shot spell, leaving the card with no effect",
+   "where": "src/react/stories/board-cards/pool.ts:145 (cardPool)",
+   "severity": "low",
+   "scenario": "A Cookout slot rolls spell. Its sole eligible themed entry is “Cannot be countered by anyone standing near it,” which restricts how the spell can be stopped but gives it no effect if it resolves. The nonempty eligible array prevents the generic spell bank from supplying any effect. Joint Filing and Special Hazard can likewise draw flavor in place of their explicit spell effects.",
+   "fix": [
+    "src/react/stories/board-cards/card.ts"
+   ],
+   "size": "function",
+   "cause": "flavor and resolving effects share the spell-selection path",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    48
+   ],
+   "sources": {
+    "codex": [
+     43,
+     48
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Flame Broiled prints a controller-only turn rule that the board lets either side ignore",
+   "where": "src/react/stories/board-cards/themes/things.ts:136 (COOKOUT)",
+   "severity": "low",
+   "scenario": "Inspect an opponent-side Cookout permanent printed with the controller-only turn rule, then click its face. CardFace calls turn for the opponent's card and the turn handler rotates it without checking ownership. The printed restriction says the local player cannot turn that card.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "printed ownership restriction has no corresponding turn check",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44,
+    46
+   ],
+   "sources": {
+    "codex": [
+     44,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Second Harvest prints a no-look restriction on a card that remains open to repeat inspection",
+   "where": "src/react/stories/board-cards/themes/people.ts:40 (DATING)",
+   "severity": "low",
+   "scenario": "Play a Second Harvest permanent with the unmatched rule, then open its inspection view, close it, and open it again. The permanent remains face-up and both inspections are available even though its printed entry rule forbids looking at it again.",
+   "size": "line",
+   "cause": "printed visibility rule contradicts face-up permanent behavior",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Printed one-shot spell instructions never resolve",
+   "where": "src/react/stories/board-cards/words.ts:227 (SPELL_LINES)",
+   "severity": "medium",
+   "scenario": "Draw a Core spell that says “Draw a card,” then pay its printed cost by dropping it into your field. The story debits mana and leaves the spell sitting in the row as a turnable card. The library count does not change. The instruction should resolve when the spell is played, as the spell bank promises.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "one-shot effects exist only as printed text",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    47
+   ],
+   "sources": {
+    "codex": [
+     45,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Joint Filing can print a one-shot spell as an ongoing effect",
+   "where": "src/react/stories/board-cards/pool.ts:144 (cardPool)",
+   "severity": "low",
+   "scenario": "A Joint Filing slot draws the spell kind and picks the Divorce subtype “Effect — Ongoing.” The resulting type line reads “Spell — Effect — Ongoing” even when its rules say to divide the permanents into piles and exile one immediately. The subtype should describe a one-shot action for this kind.",
+   "fix": [
+    "src/react/stories/board-cards/themes/index.ts",
+    "src/react/stories/board-cards/themes/people.ts",
+    "src/react/stories/board-cards/pool.ts"
+   ],
+   "size": "design",
+   "cause": "themed subtype selection ignores card kind",
+   "confidence": "sure",
+   "recurs": "D36",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    48
+   ],
+   "sources": {
+    "codex": [
+     45,
+     48
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1908,7 +2200,7 @@
   "lines": 1246
  },
  "lines": 1091,
- "reviewAt": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
+ "reviewAt": "016a1ce5edc3e2df942d52775310a02196c3880b",
  "fixMoves": [
   {
    "run": 152,
@@ -1971,6 +2263,13 @@
    "after": 36,
    "from": "c2d6ba8d494702b3c9af0b84d0408082e6cecc8f",
    "to": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
+   "changed": true
+  },
+  {
+   "run": 583,
+   "after": 39,
+   "from": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
+   "to": "ee0b92a4602b2eb285d1591d21ea6fb69506846d",
    "changed": true
   }
  ],
@@ -2053,6 +2352,12 @@
    "after": 36,
    "from": "a4fd91357770cd612dd32f78d2b50ae130276c1c",
    "to": "01b3c6295093fb4b8bb72c5e339cfbd70264b462",
+   "kept": 1
+  },
+  {
+   "after": 39,
+   "from": "ee0b92a4602b2eb285d1591d21ea6fb69506846d",
+   "to": "016a1ce5edc3e2df942d52775310a02196c3880b",
    "kept": 1
   }
  ]

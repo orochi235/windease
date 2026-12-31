@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
+import { components } from '../../css-length.js';
 import { type FitMode, type PlacedRect, type View, viewTransform } from '../../index.js';
-import { components } from '../css-length.js';
-import { physicalEdges, type WritingAxes } from './logical.js';
+import { physicalEdges, physicalSelfAlignment, type WritingAxes } from './logical.js';
 
 /** The transform that shows a laid-out box at `view`, or nothing for the
  *  identity so an unviewed container carries no transform at all. */
@@ -21,7 +21,7 @@ const ORIGIN_KEYWORDS: Record<string, string> = {
 };
 
 /** The two lengths of a `transform-origin`, whose keywords can come in either order. */
-function originOffsets(origin: string): [x: string, y: string] {
+export function originOffsets(origin: string): [x: string, y: string] {
   const [a = 'center', b = 'center'] = components(origin);
   const swapped = /^(top|bottom)$/i.test(a) || /^(left|right)$/i.test(b);
   const [x, y] = swapped ? [b, a] : [a, b];
@@ -250,6 +250,7 @@ const UNPOSITIONED = /^(static|initial|unset|revert|revert-layer)$/i;
 export function splitFrameStyles(
   style: CSSProperties | undefined,
   axes: WritingAxes | null,
+  parentAxes: WritingAxes | null = null,
 ): {
   frameItems: CSSProperties;
   boxStyle: CSSProperties;
@@ -260,8 +261,18 @@ export function splitFrameStyles(
     // Hiding the box alone would leave its frame's slot in the parent layout.
     const framed = frameItemStyle(key, value);
     // Either element can hold a property that a transition animates.
-    if (movesToFrame(key, value)) frame[key] = value;
+    if (movesToFrame(key, value)) frame[key] = physicalSelfAlignment(key, value, axes, parentAxes);
     if (!framed) box[key] = value;
+    else if (key.startsWith('margin')) box[key] = 0;
+    else if (
+      key === 'transform' ||
+      key === 'rotate' ||
+      key === 'translate' ||
+      key === 'scale' ||
+      key === 'offset'
+    )
+      box[key] = 'none';
+    else if (key.startsWith('offset')) box[key] = 'initial';
   }
   if (UNPOSITIONED.test(String(frame.position))) {
     // The frame holds the box, so it stays positioned, and insets do nothing to a static box.

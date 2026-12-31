@@ -314,6 +314,15 @@ export function useOverlayMount(
       if (opened && !observed.includes(element) && isTopLayer(element)) enter(element);
       respond(opened);
     };
+    const onHostToggle = (event: Event) => {
+      if (
+        popover &&
+        (event as ToggleEvent).newState === 'closed' &&
+        !isTopLayer(host) &&
+        !openPopover()
+      )
+        startFallback();
+    };
     const onBeforeToggle = (event: Event) => {
       const element = toggledPopover(event);
       if (!element || (event as ToggleEvent).newState !== 'open') return;
@@ -370,6 +379,7 @@ export function useOverlayMount(
         ? new view.MutationObserver(onMutations)
         : null;
     observer?.observe(target, options);
+    host.addEventListener('toggle', onHostToggle);
     target.addEventListener('toggle', onToggle, true);
     target.addEventListener('beforetoggle', onBeforeToggle, true);
     let started = false;
@@ -414,6 +424,7 @@ export function useOverlayMount(
     return () => {
       unwatch();
       observer?.disconnect();
+      host.removeEventListener('toggle', onHostToggle);
       target.removeEventListener('toggle', onToggle, true);
       target.removeEventListener('beforetoggle', onBeforeToggle, true);
       target.removeEventListener('fullscreenchange', onFullscreen, true);

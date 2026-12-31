@@ -186,6 +186,34 @@ describe('canceling a resize drag', () => {
     expect(heard).toEqual([['a', 'b']]);
   });
 
+  it('reports a surviving neighbor after the first pane disappears', async () => {
+    const { container, store, heard } = mount('strip', NEIGHBOR, [
+      ['a', {}, { hints: { preferredSize: { w: 200, h: 100 } } }],
+      ['b', {}, { hints: { preferredSize: { w: 200, h: 100 } } }],
+    ]);
+    await drag(container, 'resize-x-a', [[20, 0]]);
+    expect(placement(store, 'b')?.size).toBeDefined();
+    await act(async () => store.unregisterNode(id('a')));
+    expect(heard).toEqual([['b']]);
+  });
+
+  it('does not report a grid seam that finishes at its initial track sizes', async () => {
+    const tracks = { cols: [100, 100, 100] };
+    const { container, store, heard } = mount(
+      'grid',
+      { cols: 3, resizable: true, tracks },
+      ['a', 'b', 'c'].map((name) => [name, {}] as const),
+    );
+    const seam = container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
+    const config = () => store.truth.getNode(Z)?.container?.config as Record<string, unknown>;
+    await act(async () => fireEvent.keyDown(seam, { key: 'ArrowLeft' }));
+    expect(config().tracks).not.toEqual(tracks);
+    await act(async () => fireEvent.keyDown(seam, { key: 'ArrowRight' }));
+    expect(config().tracks).toEqual(tracks);
+    await act(async () => fireEvent.keyUp(seam, { key: 'ArrowRight' }));
+    expect(heard).toEqual([]);
+  });
+
   it("restores a grid's tracks and leaves the rest of its config alone", async () => {
     const tracks = { cols: [100, 100, '1fr'] };
     const { container, store } = mount(
@@ -320,6 +348,36 @@ describe('canceling a resize drag', () => {
       expect(placement(store, 'a')).toEqual({ size: { w: answer(handed.at(-1)!) } });
       await pressEscape();
       expect(placement(store, 'a')).toEqual(was);
+    });
+
+    it('reports the width that stands when the owner throws during cancellation', async () => {
+      const failure = new Error('refused original width');
+      const { store, container } = await owned((w) => {
+        if (w === 200) throw failure;
+        return w;
+      });
+      const report = vi.fn();
+      store.events.on('seam.resized', report);
+      const errors: unknown[] = [];
+      const onError = (event: ErrorEvent) => {
+        if (event.error !== failure) return;
+        errors.push(event.error);
+        event.preventDefault();
+      };
+      window.addEventListener('error', onError);
+      try {
+        await drag(container, 'resize-x-a', [[20, 0]]);
+        const reached = placement(store, 'a');
+        expect(reached).not.toEqual(was);
+        await pressEscape();
+        expect(errors).toEqual([failure]);
+        expect(placement(store, 'a')).toEqual(reached);
+        expect(report).toHaveBeenCalledWith(
+          expect.objectContaining({ resized: expect.arrayContaining([id('a')]) }),
+        );
+      } finally {
+        window.removeEventListener('error', onError);
+      }
     });
 
     it('restores after two clamped answers arrive after their proposals', async () => {

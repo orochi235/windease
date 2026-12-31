@@ -1055,19 +1055,55 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
     return { store, host, seam };
   }
 
-  it('reports controlled resize sizes only when their owner answers', async () => {
+  it.each(['none', 'blur', 'press'])(
+    'reports a delayed controlled resize after %s',
+    async (end) => {
+      const answers: (() => void)[] = [];
+      const { store, seam } = mountControlled(undefined, undefined, (answer) =>
+        answers.push(answer),
+      );
+      const reports: (readonly string[])[] = [];
+      store.events.on('seam.resized', ({ resized }) => reports.push(resized));
+      press(seam, 'ArrowRight');
+      fireEvent.keyUp(seam, { key: 'ArrowRight' });
+      expect(reports).toEqual([]);
+      if (end === 'blur') fireEvent.blur(seam);
+      if (end === 'press') {
+        down(seam);
+        up(seam, 200);
+      }
+      await act(async () => {
+        store.patchPlacement(asNodeId('a'), { size: { w: 200, h: 125 } });
+      });
+      expect(reports).toEqual([]);
+      expect(answers.length).toBeGreaterThan(0);
+      await act(async () => {
+        for (const answer of answers) answer();
+      });
+      expect(reports.flat().sort()).toEqual(['a', 'b']);
+    },
+  );
+
+  it('reports a restoration when a keyboard hide’s controlled sizes arrive later', async () => {
     const answers: (() => void)[] = [];
-    const { store, seam } = mountControlled(undefined, undefined, (answer) => answers.push(answer));
+    let delay = false;
+    const { store, seam } = mountControlled(undefined, undefined, (answer) => {
+      if (delay) answers.push(answer);
+      else answer();
+    });
     const reports: (readonly string[])[] = [];
     store.events.on('seam.resized', ({ resized }) => reports.push(resized));
-    press(seam, 'ArrowRight');
+    press(seam, 'ArrowRight', KEYS_TO_ARM);
     fireEvent.keyUp(seam, { key: 'ArrowRight' });
+    reports.length = 0;
+    delay = true;
+    press(seam, 'Enter');
+    expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
     expect(reports).toEqual([]);
-    expect(answers.length).toBeGreaterThan(0);
     await act(async () => {
       for (const answer of answers) answer();
     });
-    expect(reports.flat().sort()).toEqual(['a', 'b']);
+    expect(reports.flat()).toContain('a');
   });
 
   it('hands the restored sizes to the host, which owns them', () => {

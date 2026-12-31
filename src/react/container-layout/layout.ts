@@ -7,11 +7,15 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
+import { restingPointIsStable } from '../../container-host/dom.js';
 import {
   detachLayoutHost,
   layoutBeforePreview,
   permitsLiveBury,
   permitsLiveReveal,
+  previewScroll,
+  scrollOrigin,
+  updatePointerObservation,
 } from '../../container-host/host.js';
 import type { DragLog } from '../../drag-log.js';
 import {
@@ -39,6 +43,7 @@ import { registerPlacementHost } from '../placement-hosts.js';
 import { notifyOrHold } from '../renderWrites.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { layoutBoxHosts, noBinding, scopeHosts, useElementBinding } from './binding.js';
+import { wasOriginScroll } from './overflow.js';
 
 const INACTIVE_LAYOUT: HostLayout = {
   placements: new Map(),
@@ -105,6 +110,7 @@ export interface ContainerLayout extends HostLayout {
    * usually a wrapper around the container box rather than the box itself.
    */
   observeScroll: (el: Element) => () => void;
+  setScrollOrigin: (x: number, y: number) => void;
   /** Set the pan and zoom this container is shown at. See `ContainerHost.setView`. */
   setView: (view: View) => void;
   /** Send the strategy a command with no affordance behind it. See `ContainerHost.command`. */
@@ -262,12 +268,18 @@ export function useDropContainerLayout(
 
   // Opt-in: binding this re-runs the layout on every pointermove, so a
   // container whose strategy does not read `pointer` never pays for it.
+  const pointerEnabled = Boolean(pointer);
+  const pointerOver = useRef<'box' | 'panes'>('box');
+  useLayoutEffect(() => {
+    pointerOver.current = pointer === 'panes' ? 'panes' : 'box';
+    if (pointerEnabled) host?.[updatePointerObservation](pointerOver.current);
+  }, [host, pointer, pointerEnabled]);
   const observePointer = useMemo(
     () =>
-      pointer && host
-        ? (el: Element) => host.observePointer(el, { over: pointer === 'panes' ? 'panes' : 'box' })
+      pointerEnabled && host
+        ? (el: Element) => host.observePointer(el, { over: pointerOver.current })
         : null,
-    [host, pointer],
+    [host, pointerEnabled],
   );
   useElementBinding(pointerRef, observePointer);
 
@@ -287,6 +299,7 @@ export function useDropContainerLayout(
   const readLayout = host?.layout ?? readInactiveLayout;
   const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
 
+  const remapPreview = useRef<(() => void) | null>(null);
   const committed = useRef<{ layout: HostLayout; bindPreview: unknown } | null>(null);
   // Map the sample against the committed pointer surface and its new transform.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the view changes the DOM coordinate mapping.
@@ -294,8 +307,22 @@ export function useDropContainerLayout(
     () =>
       host && preview && 'screen' in preview
         ? (surface: Element) => {
-            host.setPreview(previewInLayout(preview, surface));
-            return noBinding();
+            let last = previewInLayout(preview, surface);
+            host.setPreview(last);
+            const read = () => {
+              const next = previewInLayout(preview, surface);
+              if (restingPointIsStable(last.cursor, next.cursor)) return;
+              last = next;
+              host.setPreview(next);
+            };
+            remapPreview.current = read;
+            const off = host[previewScroll](surface, (scroller) => {
+              if (!wasOriginScroll(surface, scroller)) read();
+            });
+            return () => {
+              off();
+              if (remapPreview.current === read) remapPreview.current = null;
+            };
           }
         : null,
     [host, preview, layout.view],
@@ -313,7 +340,7 @@ export function useDropContainerLayout(
       // The caller rendered with nothing new to lay out, and may have moved the surface.
       // A commit that drew a new layout is left to the next sample: a strategy whose
       // answer moves the surface it reads the cursor on would otherwise never settle.
-      host?.setPreview(previewInLayout(preview, surface));
+      remapPreview.current?.();
     }
     committed.current = { layout, bindPreview };
   });
@@ -343,6 +370,7 @@ export function useDropContainerLayout(
     [host],
   );
 
+  const setScrollOrigin = useCallback((x: number, y: number) => host?.[scrollOrigin](x, y), [host]);
   const observeScroll = useCallback(
     (el: Element) => host?.observeScroll(el) ?? noBinding(),
     [host],
@@ -386,6 +414,7 @@ export function useDropContainerLayout(
       registerPlacementControl,
       writePlacement,
       observeScroll,
+      setScrollOrigin,
       setView,
       command,
       cellAt,

@@ -1,10 +1,12 @@
 import type { LayoutItem, LayoutStrategy } from '../../../layout-types.js';
 import { trace } from '../../../trace.js';
 import { PACK_EPSILON } from '../../pack.js';
+import { withPlacement } from '../../placement-of.js';
 import { zoomedOf } from '../../zoom.js';
 import type { StripConfig } from '../config.js';
+import { effectiveMinAxis, fillsRow } from '../extent.js';
 import { placedOf } from '../placed.js';
-import { mainSizes, rowSpacing } from '../row.js';
+import { mainSizes, paneStart, resolvedMainRow, rowSpacing } from '../row.js';
 import { resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 import {
   admittedTarget,
@@ -15,7 +17,13 @@ import {
   trailingResize,
 } from './admission.js';
 import { pinRest, placementWrites } from './stored.js';
-import { extentForTravel, overlapResizeTarget, pointerTarget, seamGrowth } from './travel.js';
+import {
+  extentForTravel,
+  measuredResizeTarget,
+  overlapResizeTarget,
+  pointerTarget,
+  seamGrowth,
+} from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Pick<
@@ -83,8 +91,18 @@ export function proposeStrip(
   if (!item) return;
 
   const usableMain = main - 2 * padding - gap * Math.max(0, placedItems.length - 1);
-  const sizes = mainSizes(placedItems, cfg, axis, usableMain);
-  const row = { items, placed: placedItems, sizes, cfg, axis, main, usableMain };
+  const { sizes, budget, allocatedMain } = resolvedMainRow(placedItems, cfg, axis, usableMain);
+  const row = {
+    items,
+    placed: placedItems,
+    sizes,
+    cfg,
+    axis,
+    main,
+    usableMain,
+    budget,
+    allocatedMain,
+  };
   const index = placedItems.indexOf(item);
   const { point, grabOffset } = event.payload;
   const centered =
@@ -93,12 +111,59 @@ export function proposeStrip(
   const want = pointerTarget(cfg, sizes, index, axis, usableMain, delta, centered);
   const travel = want - base;
 
+  const invert = (
+    proposalsAt: (extent: number, options?: StripConfig) => ReturnType<typeof placementWrites>,
+    from: number,
+    floor: number,
+    cap: number,
+    increasing = true,
+    snapStep = true,
+  ) => {
+    const { step: _step, ...continuous } = cfg;
+    const drawnAt = (extent: number, options: StripConfig) => {
+      if (extent === from) return paneStart(cfg, sizes, index, usableMain) + base;
+      const patches = new Map(
+        proposalsAt(extent, options).map(({ id, patch }) => [String(id), patch]),
+      );
+      const draft = placedItems.map((pane) => {
+        const patch = patches.get(pane.id);
+        return patch ? withPlacement(pane, patch) : pane;
+      });
+      const drawn = mainSizes(draft, options, axis, usableMain);
+      return paneStart(cfg, drawn, index, usableMain) + drawn[index]!;
+    };
+    return measuredResizeTarget(
+      from,
+      travel,
+      floor,
+      cap,
+      (size) => drawnAt(size, continuous),
+      snapStep ? step : undefined,
+      (size) => drawnAt(size, cfg),
+      increasing,
+    );
+  };
   const spacing = cfg.resizeMode === 'neighbor' ? undefined : rowSpacing(cfg, sizes, usableMain);
   const plan = seamPlan(row, index, spacing, travel, lockedFill);
   if (plan.blocked) return;
 
+  if (plan.releaseOverlap) {
+    const following = placedItems[index + 1];
+    if (!following || following.lock?.resize || item.lock?.resize || travel <= 0) return;
+    const from = sizes[index + 1]!;
+    const floor = Math.min(from, effectiveMinAxis(following, axis));
+    const proposalsAt = (extent: number, options = cfg) => {
+      const writes = new Map([[following.id, extent]]);
+      pinRest(placedItems, sizes, writes, options, axis, usableMain);
+      return placementWrites(placedItems, writes, options, axis, usableMain);
+    };
+    const target = invert(proposalsAt, from, floor, from, false);
+    if (target >= from) return;
+    return proposalsAt(target);
+  }
+
   if (plan.range) {
-    const { lead } = plan;
+    const { lead, follow } = plan;
     const from = sizes[lead]!;
     const to = from + travel;
     const {
@@ -106,8 +171,12 @@ export function proposeStrip(
       proposalsAt,
       admit,
     } = neighborResize(row, plan, plan.range);
-    const target =
-      cfg.overflowMode === 'overlap'
+    const actualOverlap =
+      cfg.overflowMode === 'overlap' &&
+      (fillsRow(placedItems[lead]!) || fillsRow(placedItems[follow]!));
+    const target = actualOverlap
+      ? invert(proposalsAt, from, from + lo, from + hi)
+      : cfg.overflowMode === 'overlap'
         ? overlapResizeTarget(cfg, sizes, lead, usableMain, travel, from + lo, from + hi, true)
         : resizeTarget(to, from, from + lo, from + hi, step);
     if ((target - from) * travel <= 0) return;
@@ -130,17 +199,22 @@ export function proposeStrip(
   const { free, trailing, overlapped } = spacing;
   const roomy = free > PACK_EPSILON;
   const after = placedItems[index + 1];
+  const negativeGap = (cfg.gap ?? 0) < 0;
   if (after && cfg.justify === 'end' && !overlapped && travel < 0) {
-    const { admit, proposalsAt } = endLeftResize(row, index, free);
-    const distance = admit(-travel);
+    const { admit, proposalsAt, limit } = endLeftResize(row, index, free);
+    const requested = negativeGap ? invert(proposalsAt, 0, 0, limit, false, false) : -travel;
+    const distance = admit(requested);
     if (distance <= 0) return;
     return proposalsAt(distance);
   }
   if (after && trailing && (roomy || travel > 0)) {
     if (after.lock?.resize) return;
     const { base: from, floor, cap, proposalsAt } = trailingResize(row, index, free);
-    const target = resizeTarget(from - travel, from, floor, cap, step);
-    if (step !== undefined && Math.abs(target - (from - travel)) > Math.abs(travel)) return;
+    const target = negativeGap
+      ? invert(proposalsAt, from, floor, cap, false)
+      : resizeTarget(from - travel, from, floor, cap, step);
+    if (!negativeGap && step !== undefined && Math.abs(target - (from - travel)) > Math.abs(travel))
+      return;
     const to = admittedTarget(row, from, target, proposalsAt);
     if ((to - from) * travel >= 0) return;
     trace('layout', `strip: seam after ${childId} moved ${from - to} by resizing ${after.id}`);
@@ -151,19 +225,25 @@ export function proposeStrip(
   const { floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt, admit } =
     redistributeResize(row, index, free, trailing, plan.heldFill);
   if (cfg.overflowMode === 'overlap' && !trailing) {
-    const next = overlapResizeTarget(cfg, sizes, index, usableMain, travel, floor, cap);
+    const overlapProposals = (extent: number, options = cfg) => {
+      const writes = new Map([[item.id, extent]]);
+      pinRest(placedItems, sizes, writes, options, axis, usableMain);
+      return placementWrites(placedItems, writes, options, axis, usableMain);
+    };
+    const next = invert(overlapProposals, base, floor, cap);
     if ((next - base) * travel <= 0) return;
-    const writes = new Map([[item.id, next]]);
-    pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
-    return placementWrites(placedItems, writes, cfg, axis, usableMain);
+    return overlapProposals(next);
   }
   const sizeFor = (grow: number): number => resizeTarget(base + grow, base, floor, cap, step);
   // `justify` re-spreads whatever free space the pane takes or gives back, so
   // the pane must move further than the seam.
   const trial = resizeTarget(want, base, floor, cap, undefined);
   const spreads = (roomy || travel < 0) && spreadsAt(trial);
-  const grow =
-    spreads && !roomy && travel < 0
+  const measured =
+    negativeGap && cfg.justify !== 'start' && cfg.justify !== undefined && Number.isFinite(cap);
+  const grow = measured
+    ? invert((extent, options) => proposalsAt(extent, spreads, options), base, floor, cap) - base
+    : spreads && !roomy && travel < 0
       ? extentForTravel(seamAfterShrink, base, travel, floor) - base
       : spreads && roomy
         ? seamGrowth(travel, free, share)
@@ -175,7 +255,7 @@ export function proposeStrip(
     );
   const propose = (extent: number) => proposalsAt(extent, spreads);
   let extent = sizeFor(grow);
-  if (spreads && step !== undefined) {
+  if (!measured && spreads && step !== undefined) {
     const origin = positionAt(base, spreads);
     const distance = (candidate: number) =>
       Math.abs(positionAt(candidate, spreads) - origin - travel);

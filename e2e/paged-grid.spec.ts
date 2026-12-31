@@ -34,6 +34,37 @@ async function cellCenter(page: Page, col: number, row: number) {
 }
 
 test.describe('paged grid — drops', () => {
+  test('flowed cards on page two draw in their new order after an insertion drop', async ({
+    page,
+  }) => {
+    await openStory(page, 'paged-grid--flowed-drop');
+    await page.getByRole('button', { name: 'Page 2 of 2' }).click();
+    const first = await settledBox(card(page, 'room-1'));
+    const from = centerOf(await settledBox(card(page, 'room-2').locator('.pages-window__bar')));
+    await dragMouse(page, from, dropAt({ x: first.x + 4, y: first.y + first.h / 2 }));
+    await expect.poll(() => shown(page, 'board')).toEqual(['room-2', 'room-1']);
+    const moved = await settledBox(card(page, 'room-2'));
+    const next = await settledBox(card(page, 'room-1'));
+    expect(moved.y).toBe(next.y);
+    expect(moved.x).toBeLessThan(next.x);
+  });
+
+  test('the flowed page switcher refuses an incoming card', async ({ page }) => {
+    await openStory(page, 'paged-grid--flowed-drop');
+    await page.getByRole('button', { name: 'Page 2 of 2' }).click();
+    const button = page.getByRole('button', { name: 'Page 1 of 2' });
+    const to = centerOf(await settledBox(button));
+    const from = centerOf(await settledBox(card(page, 'new-1').locator('.pages-window__bar')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(page.locator('[data-drop-rejected]')).not.toHaveCount(0);
+    await expect(board(page).locator('[data-preview-source]')).toHaveCount(0);
+    await page.mouse.up();
+    await expectStill(page, () => shown(page, 'board'), ['room-1', 'room-2']);
+    expect(await shown(page, 'inbox')).toContain('new-1');
+  });
+
   test('an occupied cell, gutter, and page switcher refuse an incoming card', async ({ page }) => {
     await openStory(page, STORY);
     const switcher = page.getByRole('button', { name: 'Page 2 of 2' });

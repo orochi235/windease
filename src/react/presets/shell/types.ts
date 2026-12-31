@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
-import type { AcceptPolicy } from '../../../dnd/DragEngine/index.js';
 import type { EdgeScrollOptions } from '../../../dnd/edgeScroll.js';
+import type { AcceptPolicy } from '../../../drag-engine/index.js';
 import type { DropIntent, NodeId, View } from '../../../index.js';
 import type { ElementInput } from '../../../view-dom.js';
 import type { DragHandleHandlers } from '../../dnd/useDragHandle.js';

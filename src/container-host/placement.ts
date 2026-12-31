@@ -1,15 +1,18 @@
 import {
+  answersPlacementOffer,
   type DragLog,
   dragResized,
   handOff,
   logPlacement,
   releasePlacementHandoff,
+  TRACK_PLACEMENT_OFFER,
 } from '../drag-log.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
   DEFER_PLACEMENT_OWNERS,
   type DeferredPlacementOptions,
+  HAND_OFF_COMMITTED_PLACEMENT,
   HOLDS_RENDERED,
   type HoldingProposal,
   REFRESH_PLACEMENT_PATCH,
@@ -23,7 +26,7 @@ import type { MutateOptions, Store } from '../store/index.js';
 import { isResizePatch } from '../store/patches.js';
 import { mutate } from '../store/transaction.js';
 import { trace } from '../trace.js';
-import { type HostState, invalidate } from './state.js';
+import { type HostState, inputsChanged } from './state.js';
 import type { PlacementCommit } from './types.js';
 
 /** `affects` carries only real child ids, so a miss resolves to false rather than throwing. */
@@ -75,13 +78,13 @@ export function registerPlacementControl(
   const previous = s.placementControls.get(id);
   if (previous) releasePlacementHandoff(s.store, id, previous);
   s.placementControls.set(id, registration);
-  if (!previous && s.store.truth.isLocked(id, 'resize')) invalidate(s);
+  if (!previous && s.store.truth.isLocked(id, 'resize')) inputsChanged(s);
   trace('layout', `registerPlacementControl: ${id} (total: ${s.placementControls.size})`);
   return () => {
     if (s.placementControls.get(id) === registration) {
       s.placementControls.delete(id);
       releasePlacementHandoff(s.store, id, registration);
-      if (s.store.truth.isLocked(id, 'resize')) invalidate(s);
+      if (s.store.truth.isLocked(id, 'resize')) inputsChanged(s);
     }
   };
 }
@@ -99,7 +102,9 @@ export function writePlacement(
     s.store.truth.getNode(id)?.membership?.parentId !== s.parentId
   )
     return;
-  const delivery = opts as (MutateOptions & DeferredPlacementOptions) | undefined;
+  const delivery = opts as
+    | (MutateOptions & DeferredPlacementOptions & { [TRACK_PLACEMENT_OFFER]?: DragLog })
+    | undefined;
   const deferred = delivery?.[DEFER_PLACEMENT_OWNERS];
   const control = s.placementControls.get(id);
   if (!control) {
@@ -116,7 +121,13 @@ export function writePlacement(
     if (current !== patch && Object.keys(current).length === 0) return;
     const { placement } = s.store.assertPlacementPatch(id, current, opts);
     trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
-    control.commit(patchedPlacement(placement, current), { affordanceId, parentId: s.parentId });
+    const track = delivery?.[TRACK_PLACEMENT_OFFER];
+    const handoff = track && handOff(s.store, live, current, track, control);
+    control.commit(patchedPlacement(placement, current), {
+      affordanceId,
+      parentId: s.parentId,
+      ...(handoff?.acknowledge ? { acknowledge: handoff.acknowledge } : {}),
+    });
   };
   if (deferred) deferred.push(notify);
   else notify();
@@ -174,7 +185,8 @@ export function applyPlacements(
   if (s.destroyed || !isCurrent()) throw PLACEMENTS_REFUSED;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const moving = proposals[REQUIRES_UNLOCKED_MOVE];
-  const atomicWrites = atomic && new Map<NodeId, Node['lifecycle']>();
+  const notifyNewOwner = atomic || proposals[HAND_OFF_COMMITTED_PLACEMENT];
+  const writtenRecords = notifyNewOwner && new Map<NodeId, Node['lifecycle']>();
   const patches = new Map<NodeId, Record<string, unknown>>();
   const holding = new Set<NodeId>();
   for (const proposal of proposals) {
@@ -233,7 +245,7 @@ export function applyPlacements(
       }
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
-      const handoff = log && handOff(s.store, { id, lifecycle }, patch, log, control);
+      const handoff = log && handOff(s.store, { id, lifecycle, membership }, patch, log, control);
       const acknowledge = handoff?.acknowledge;
       control.commit(next, {
         affordanceId,
@@ -242,13 +254,7 @@ export function applyPlacements(
       });
       if (handoff && acknowledge && !handoff.answer) {
         const after = currentMembership(id, lifecycle)?.placement;
-        if (
-          after &&
-          Object.keys(patch).some(
-            (key) => !samePlacementValue(after[key], membership.placement[key]),
-          )
-        )
-          acknowledge(after);
+        if (after && answersPlacementOffer(patch, membership.placement, after)) acknowledge(after);
       }
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);
@@ -288,7 +294,7 @@ export function applyPlacements(
           logPlacement(log, id, lifecycle, before, patch, {
             hold: recordExtent(id, before, patch),
           });
-        atomicWrites?.set(id, lifecycle);
+        if (writtenRecords) writtenRecords.set(id, lifecycle);
         if (!hold && isResizePatch(patch)) written?.add(id);
         if (hold) held?.add(id);
       }
@@ -301,13 +307,13 @@ export function applyPlacements(
     write();
     deliverNotices();
   };
-  if (atomic || planned.length > 1 || (planned.length === 1 && commitState)) {
+  if (notifyNewOwner || planned.length > 1 || (planned.length === 1 && commitState)) {
     s.store.transact(commit, affordanceId);
   } else commit();
   if (!started) throw PLACEMENTS_REFUSED;
-  if (!atomic) return;
+  if (!writtenRecords) return;
   return () => {
-    for (const [id, lifecycle] of atomicWrites ?? []) {
+    for (const [id, lifecycle] of writtenRecords) {
       if (s.destroyed || !isCurrent()) return;
       const membership = currentMembership(id, lifecycle);
       if (membership) {

@@ -111,6 +111,11 @@ export class Gesture<T> {
     return this.current;
   }
 
+  /** @internal Whether a provisional release still waits for transaction settlement. */
+  get awaitingSettlement(): boolean {
+    return this.settling !== null;
+  }
+
   subscribe(fn: (state: GestureState<T>) => void): () => void {
     const listener = (state: GestureState<T>) => fn(state);
     this.listeners.add(listener);

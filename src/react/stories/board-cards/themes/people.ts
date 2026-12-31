@@ -122,7 +122,14 @@ export const DIVORCE: Theme = {
     'Copies Of Everything',
     'The House, Briefly',
   ],
-  types: ['Asset', 'Asset — Contested', 'Proceeding', 'Chattel', 'Settlement', 'Effect — Ongoing'],
+  types: [
+    'Asset',
+    'Asset — Contested',
+    'Proceeding',
+    'Chattel',
+    'Settlement',
+    permanentRule('Effect — Ongoing'),
+  ],
   lines: [
     spellRule('Divide your permanents into two piles. Your opponent chooses one. Exile it.'),
     'You may keep this or the sofa. Not both.',

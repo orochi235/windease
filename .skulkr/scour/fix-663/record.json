@@ -1,0 +1,51 @@
+{
+ "run": 663,
+ "areas": [
+  {
+   "area": "tear",
+   "ledgerCommit": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "6bf81a052ccac3ca9c946cf8eb2da131f235940c",
+     "defects": [
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/tear/wrap.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] Stale child ID in headless float placement (scour) | fixed 79de3cad. `renameChild` now carries placement through wrapping and unsplitting. A strategy that relies solely on `float.place` still carries its original placement when geometry is unavailable. Resource-cost: Unsplit projections can do extra work proportional to the parent row and the placement patch.",
+       "sha": "79de3cad"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour663-tear-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 263,
+       "total": 263
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.2853063,
+     "minutes": 5.839583333333334
+    }
+   ]
+  }
+ ],
+ "commit": "6bf81a052ccac3ca9c946cf8eb2da131f235940c",
+ "on": "scour551-tear-b1",
+ "started": "2026-12-31T03:18:53.350Z"
+}

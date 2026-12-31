@@ -2,7 +2,6 @@ import {
   type CSSProperties,
   type RefObject,
   useCallback,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,10 +9,17 @@ import {
 import { type FitMode, trace } from '../../index.js';
 import { bindingElement, type ElementInput } from '../../view-dom.js';
 import { canTransition } from '../css-transitions.js';
+import { scopedSheet } from '../scoped-sheet.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import type { ContainerLayout } from './layout.js';
-import { hasLogicalEdges, physicalEdges, type WritingAxes } from './logical.js';
+import {
+  hasLogicalEdges,
+  physicalEdges,
+  resolvesSelfAlignment,
+  type WritingAxes,
+} from './logical.js';
+import { leadingOverflow, useOverflowProjection } from './overflow-projection.js';
 import { splitFrameStyles } from './styles.js';
 
 /**
@@ -30,6 +36,7 @@ export function scrollExtentStyle(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
   fit?: FitMode,
   style?: Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'>,
+  projected?: { left: number; top: number },
 ): CSSProperties | undefined {
   // A fitted container scales its designed viewport into the frame it
   // measures, so growing the box to the overflow extent moves what the scale
@@ -41,33 +48,53 @@ export function scrollExtentStyle(
   const out: CSSProperties = {};
   if (overflow.w > 0) out.width = viewport.w + overflow.w;
   if (overflow.h > 0) out.height = viewport.h + overflow.h;
-  if (overflow.left && style?.margin === undefined && style?.marginLeft === undefined)
-    out.marginLeft = overflow.left * layout.view.scale;
-  if (overflow.top && style?.margin === undefined && style?.marginTop === undefined)
-    out.marginTop = overflow.top * layout.view.scale;
+  const left = projected?.left ?? (overflow.left ?? 0) * layout.view.scale;
+  const top = projected?.top ?? (overflow.top ?? 0) * layout.view.scale;
+  if (left > 0 && style?.margin === undefined && style?.marginLeft === undefined)
+    out.marginLeft = left;
+  if (top > 0 && style?.margin === undefined && style?.marginTop === undefined) out.marginTop = top;
   return out;
 }
 
 interface BoxStyle extends WritingAxes {
   hidden: boolean;
+  parent: WritingAxes | null;
 }
 
 /** The CSS values the frame needs from its box. */
-function useBoxStyle(ref: RefObject<Element | null>, enabled: boolean): BoxStyle | null {
+function useBoxStyle(
+  ref: RefObject<Element | null>,
+  enabled: boolean,
+  readParent = false,
+): BoxStyle | null {
   const [axes, setAxes] = useState<BoxStyle | null>(null);
-  const readAxes = useCallback((el: Element) => {
-    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
-    const direction = css?.direction || 'ltr';
-    const writingMode = css?.writingMode || 'horizontal-tb';
-    const hidden = css?.display === 'none';
-    setAxes((previous) =>
-      previous?.direction === direction &&
-      previous.writingMode === writingMode &&
-      previous.hidden === hidden
-        ? previous
-        : { direction, writingMode, hidden },
-    );
-  }, []);
+  const readAxes = useCallback(
+    (el: Element) => {
+      const win = el.ownerDocument.defaultView;
+      const css = win?.getComputedStyle(el);
+      const direction = css?.direction || 'ltr';
+      const writingMode = css?.writingMode || 'horizontal-tb';
+      const hidden = css?.display === 'none';
+      const parentElement = readParent && el.parentElement?.parentElement;
+      const parentCss = parentElement ? win?.getComputedStyle(parentElement) : undefined;
+      const parent = parentElement
+        ? {
+            direction: parentCss?.direction || 'ltr',
+            writingMode: parentCss?.writingMode || 'horizontal-tb',
+          }
+        : null;
+      setAxes((previous) =>
+        previous?.direction === direction &&
+        previous.writingMode === writingMode &&
+        previous.hidden === hidden &&
+        previous.parent?.direction === parent?.direction &&
+        previous.parent?.writingMode === parent?.writingMode
+          ? previous
+          : { direction, writingMode, hidden, parent },
+      );
+    },
+    [readParent],
+  );
   const observeAxes = useCallback(
     (el: Element) => {
       readAxes(el);
@@ -89,9 +116,17 @@ export function useFittedStyle(
   fitted: boolean,
   style: CSSProperties | undefined,
 ): (ReturnType<typeof splitFrameStyles> & { hidden: boolean }) | undefined {
-  const box = useBoxStyle(ref, fitted);
-  return fitted ? { ...splitFrameStyles(style, box), hidden: box?.hidden ?? false } : undefined;
+  const box = useBoxStyle(ref, fitted, fitted && resolvesSelfAlignment(style));
+  return fitted
+    ? { ...splitFrameStyles(style, box, box?.parent), hidden: box?.hidden ?? false }
+    : undefined;
 }
+
+// Match the baseline CSS specificity so authored classes win in every tree.
+const retainOverflowStyles = scopedSheet(`
+  div:where([data-windease-overflow-left]) { margin-left: var(--windease-overflow-left); }
+  div:where([data-windease-overflow-top]) { margin-top: var(--windease-overflow-top); }
+`);
 
 /**
  * {@link scrollExtentStyle}, less a leading margin the consumer declares: as a logical
@@ -103,118 +138,111 @@ export function useOverflowExtent(
   fit?: FitMode,
   style?: CSSProperties,
   enabled = true,
+  scroller: Element | null = null,
 ): { css: CSSProperties | undefined; origin: CSSProperties | undefined } {
   const hasLogicalMargins = enabled && !fit && hasLogicalEdges(style);
   const axes = useBoxStyle(ref, hasLogicalMargins);
+  const { overflow, viewport, view } = layout;
+  const projection = useOverflowProjection(
+    ref,
+    scroller,
+    enabled &&
+      !fit &&
+      !!viewport &&
+      !!(overflow?.w || overflow?.h || overflow?.left || overflow?.top),
+    style,
+    view,
+  );
+  const projected =
+    overflow && viewport && projection
+      ? leadingOverflow(overflow, viewport, projection.transform)
+      : undefined;
   const extent = enabled
-    ? scrollExtentStyle(layout, fit, hasLogicalMargins ? physicalMargins(style, axes) : style)
+    ? scrollExtentStyle(
+        layout,
+        fit,
+        hasLogicalMargins ? physicalMargins(style, axes) : style,
+        projected,
+      )
     : undefined;
   const left = typeof extent?.marginLeft === 'number' ? extent.marginLeft : undefined;
   const top = typeof extent?.marginTop === 'number' ? extent.marginTop : undefined;
   const leading = left !== undefined || top !== undefined;
   const wanted = useRef({ left, top });
-  const token = useId();
-  const refresh = useRef<((checkFallback: boolean, left?: number, top?: number) => void) | null>(
-    null,
-  );
-  const [margin, setMargin] = useState({ cascade: false, left: false, top: false });
+  const refresh = useRef<((checkStyle: boolean, left?: number, top?: number) => void) | null>(null);
+  const [margin, setMargin] = useState({ left: false, top: false });
   useLayoutEffect(() => {
     wanted.current = { left, top };
   }, [left, top]);
-  const observe = useCallback(
-    (element: Element) => {
-      const el = element as HTMLElement;
-      const computed = () => el.ownerDocument.defaultView?.getComputedStyle(el);
-      let cascade = false;
-      let transitions: string | undefined;
-      let hadLeft = false;
-      let hadTop = false;
-      const read = (
-        checkFallback: boolean,
-        left = wanted.current.left,
-        top = wanted.current.top,
-      ) => {
-        const hasLeft = left !== undefined;
-        const hasTop = top !== undefined;
-        const checkStyle = checkFallback || hasLeft !== hadLeft || hasTop !== hadTop;
-        if (!checkStyle && !transitions) {
-          if (cascade) {
-            setLeadingMargin(el, 'left', left);
-            setLeadingMargin(el, 'top', top);
-          }
-          return;
-        }
-        let hold = transitions;
-        if (checkStyle) {
-          const css = computed();
-          transitions = marginTransitions(css, hasLeft, hasTop);
-          // A generated side also moves when it goes away.
-          hold =
-            (hadLeft && !hasLeft) || (hadTop && !hasTop)
-              ? marginTransitions(css, hadLeft || hasLeft, hadTop || hasTop)
-              : transitions;
-          el.style.setProperty('--windease-overflow-token', token);
-        }
-        hadLeft = hasLeft;
-        hadTop = hasTop;
-        const update = () => {
-          if (cascade || checkStyle) {
-            setLeadingMargin(el, 'left', left);
-            setLeadingMargin(el, 'top', top);
-          }
-          if (!checkStyle) return;
-          const css = computed();
-          cascade = css?.getPropertyValue('--windease-overflow-rule').trim() === token;
-          const currentLeft = css?.marginLeft;
-          const currentTop = css?.marginTop;
-          const next = cascade
-            ? {
-                cascade,
-                left: generatedMarginWins(el, computed, currentLeft, 'left', left),
-                top: generatedMarginWins(el, computed, currentTop, 'top', top),
-              }
-            : { cascade, ...fallbackMargins(el, css) };
-          if (!cascade) {
-            el.style.removeProperty('--windease-overflow-token');
-            setLeadingMargin(el, 'left', undefined);
-            setLeadingMargin(el, 'top', undefined);
-          }
-          setMargin((previous) =>
-            previous.cascade === next.cascade &&
-            previous.left === next.left &&
-            previous.top === next.top
-              ? previous
-              : next,
-          );
-        };
-        if (hold) {
-          holdTransitions(el, hold, computed, update);
-        } else {
-          update();
-        }
+  const observe = useCallback((element: Element) => {
+    const el = element as HTMLElement;
+    const computed = () => el.ownerDocument.defaultView?.getComputedStyle(el);
+    let sheet = retainOverflowStyles(el);
+    let transitions: string | undefined;
+    let hadLeft = false;
+    let hadTop = false;
+    const read = (checkStyle: boolean, left = wanted.current.left, top = wanted.current.top) => {
+      if (checkStyle && sheet.root !== el.getRootNode()) {
+        sheet.release();
+        sheet = retainOverflowStyles(el);
+      }
+      const hasLeft = left !== undefined;
+      const hasTop = top !== undefined;
+      checkStyle ||= hasLeft !== hadLeft || hasTop !== hadTop;
+      let hold = transitions;
+      if (checkStyle) {
+        const css = computed();
+        transitions = marginTransitions(css, hasLeft, hasTop);
+        // A generated side also moves when it goes away.
+        hold =
+          (hadLeft && !hasLeft) || (hadTop && !hasTop)
+            ? marginTransitions(css, hadLeft || hasLeft, hadTop || hasTop)
+            : transitions;
+      }
+      hadLeft = hasLeft;
+      hadTop = hasTop;
+      const write = () => {
+        setLeadingMargin(el, 'left', left);
+        setLeadingMargin(el, 'top', top);
       };
-      refresh.current = read;
-      read(true);
-      const watch = watchComputedStyle(el, () => read(true), { ownStyle: false });
-      return () => {
-        refresh.current = null;
-        watch.stop();
-        el.style.removeProperty('--windease-overflow-token');
-        const clear = () => {
-          setLeadingMargin(el, 'left', undefined);
-          setLeadingMargin(el, 'top', undefined);
+      if (!checkStyle && !hold) {
+        write();
+        return;
+      }
+      const update = () => {
+        write();
+        if (!checkStyle) return;
+        const css = computed();
+        const next = {
+          left: generatedMarginWins(el, computed, css?.marginLeft, 'left', left),
+          top: generatedMarginWins(el, computed, css?.marginTop, 'top', top),
         };
-        if (transitions) holdTransitions(el, transitions, computed, clear);
-        else clear();
+        setMargin((previous) =>
+          previous.left === next.left && previous.top === next.top ? previous : next,
+        );
       };
-    },
-    [token],
-  );
+      if (hold) holdTransitions(el, hold, computed, update);
+      else update();
+    };
+    refresh.current = read;
+    read(true);
+    const watch = watchComputedStyle(el, () => read(true), { ownStyle: false });
+    return () => {
+      refresh.current = null;
+      watch.stop();
+      const clear = () => {
+        setLeadingMargin(el, 'left', undefined);
+        setLeadingMargin(el, 'top', undefined);
+      };
+      if (transitions) holdTransitions(el, transitions, computed, clear);
+      else clear();
+      sheet.release();
+    };
+  }, []);
   useElementBinding(ref, leading ? observe : null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A change in cascade ownership can also write the inline fallback.
   useLayoutEffect(() => {
     if (leading) refresh.current?.(false, left, top);
-  }, [left, top, leading, margin.cascade, margin.left, margin.top]);
+  }, [left, top, leading]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: React owns these inline transition declarations.
   useLayoutEffect(() => {
     refresh.current?.(true);
@@ -227,11 +255,12 @@ export function useOverflowExtent(
 
   if (!extent || !leading) return { css: extent, origin: undefined };
   const { marginLeft, marginTop, ...size } = extent;
+  const zoom = projection?.zoom ?? 1;
   const origin = {
-    ...(margin.left && left !== undefined ? { marginLeft } : {}),
-    ...(margin.top && top !== undefined ? { marginTop } : {}),
+    ...(margin.left && marginLeft !== undefined ? { marginLeft: left! * zoom } : {}),
+    ...(margin.top && marginTop !== undefined ? { marginTop: top! * zoom } : {}),
   };
-  return { css: margin.cascade ? size : { ...size, ...origin }, origin };
+  return { css: size, origin };
 }
 
 function setLeadingMargin(el: HTMLElement, side: 'left' | 'top', value: number | undefined): void {
@@ -247,7 +276,11 @@ function setLeadingMargin(el: HTMLElement, side: 'left' | 'top', value: number |
   }
 }
 
-/** Ask which declaration wins by changing just the generated value. */
+/**
+ * Ask which declaration wins by changing just the generated value. The probe only
+ * widens the margin: WebKit lays out to answer, and a narrower one would shrink the
+ * scroll range and clamp the scroll that holds the origin still.
+ */
 function generatedMarginWins(
   el: HTMLElement,
   computed: () => CSSStyleDeclaration | undefined,
@@ -257,7 +290,10 @@ function generatedMarginWins(
 ): boolean {
   if (generated === undefined) return false;
   const margin = side === 'left' ? 'marginLeft' : 'marginTop';
-  const probe = current === '0px' ? 1 : 0;
+  // DOM adapters without CSS substitution expose the winning declaration itself.
+  if (current === `var(--windease-overflow-${side})`) return true;
+  const wider = Math.ceil(generated) + 1;
+  const probe = current === `${wider}px` ? wider + 1 : wider;
   setLeadingMargin(el, side, probe);
   const follows = Number.parseFloat(computed()?.[margin] ?? '') === probe;
   setLeadingMargin(el, side, generated);
@@ -301,44 +337,14 @@ function holdTransitions(
   void computed()?.marginLeft;
   const left = style.getPropertyValue('--windease-overflow-left');
   const top = style.getPropertyValue('--windease-overflow-top');
-  const token = style.getPropertyValue('--windease-overflow-token');
   style.cssText = inline;
   for (const [property, value] of [
     ['--windease-overflow-left', left],
     ['--windease-overflow-top', top],
-    ['--windease-overflow-token', token],
   ] as const) {
     if (value) style.setProperty(property, value);
     else style.removeProperty(property);
   }
-}
-
-/** In a tree with no baseline stylesheet, preserve a nonzero authored margin
- * via the inline fallback. Only margin transitions need to be held for the read. */
-function fallbackMargins(
-  el: HTMLElement,
-  css: CSSStyleDeclaration | undefined,
-): { left: boolean; top: boolean } {
-  const available = (css: CSSStyleDeclaration | undefined) => ({
-    left: !(Number.parseFloat(css?.marginLeft ?? '') || 0),
-    top: !(Number.parseFloat(css?.marginTop ?? '') || 0),
-  });
-  const { style } = el;
-  if (!style.marginLeft && !style.marginTop) return available(css);
-  const read = () => el.ownerDocument.defaultView?.getComputedStyle(el);
-  const inline = style.cssText;
-  const held = marginTransitions(css, true, true);
-  if (held) style.setProperty('transition', held, 'important');
-  style.marginLeft = '';
-  style.marginTop = '';
-  const margins = available(read());
-  style.cssText = inline;
-  if (held) {
-    style.setProperty('transition', held, 'important');
-    read();
-    style.cssText = inline;
-  }
-  return margins;
 }
 
 /** The physical margins `style`'s logical ones land on. */
@@ -349,6 +355,22 @@ function physicalMargins(
   // Until CSS has resolved inherited values, leave both possible origin
   // margins alone instead of scrolling against a guessed writing direction.
   return axes && style ? physicalEdges(style, axes) : { margin: 0 };
+}
+
+const originScrolls = new WeakMap<Element, { surface: WeakRef<Element>; x: number; y: number }>();
+
+/** A preview must ignore the scroll correction generated by the surface it lays out. */
+export function wasOriginScroll(surface: Element, scroller: Node): boolean {
+  const el =
+    scroller.nodeType === 9 ? (scroller as Document).scrollingElement : (scroller as Element);
+  if (!el) return false;
+  const origin = originScrolls.get(el);
+  if (!origin) return false;
+  if (origin.x !== el.scrollLeft || origin.y !== el.scrollTop) {
+    originScrolls.delete(el);
+    return false;
+  }
+  return origin.surface.deref() === surface;
 }
 
 /**
@@ -364,6 +386,7 @@ export function useOverflowOrigin(
   scrollRef: ElementInput | undefined,
   extent: Pick<CSSProperties, 'marginLeft' | 'marginTop'> | undefined,
   style?: Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'>,
+  surface?: RefObject<Element | null>,
 ): void {
   const left =
     style?.margin === undefined &&
@@ -385,6 +408,10 @@ export function useOverflowOrigin(
         top: number;
         rangeX: number;
         rangeY: number;
+        movedX: number;
+        movedY: number;
+        reversedX: boolean;
+        reversedY: boolean;
       }
     >(),
   );
@@ -393,46 +420,84 @@ export function useOverflowOrigin(
   // read it, so the read alone would compensate twice.
   const known = useRef(new WeakMap<Element, { left: number; top: number }>());
 
+  /**
+   * Record where the scroll and its range stand. The range can shrink a frame before
+   * the margin does, as when a zoom comes off, and the browser cuts the scroll short to
+   * fit. The offset and range from before the cut stay until the margin follows, the
+   * scroll leaves the far end, or the range grows back.
+   */
+  const note = useCallback((el: Element) => {
+    const offset = { left: el.scrollLeft, top: el.scrollTop };
+    const previous = applied.current.get(el);
+    const k = known.current.get(el);
+    if (previous) {
+      const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
+      const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
+      const fromX = unclamped(offset.left, k?.left, rangeX, previous.rangeX, previous.reversedX);
+      const fromY = unclamped(offset.top, k?.top, rangeY, previous.rangeY, previous.reversedY);
+      if (previous.left === 0 || fromX === offset.left) previous.rangeX = rangeX;
+      else offset.left = fromX;
+      if (previous.top === 0 || fromY === offset.top) previous.rangeY = rangeY;
+      else offset.top = fromY;
+    }
+    known.current.set(el, offset);
+  }, []);
+
   const margins = useRef({ left, top });
   useLayoutEffect(() => {
     margins.current = { left, top };
   }, [left, top]);
 
-  const compensate = useCallback((el: Element) => {
-    const { left, top } = margins.current;
-    const previous = applied.current.get(el);
-    const dx = left - (previous?.left ?? 0);
-    const dy = top - (previous?.top ?? 0);
-    const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
-    const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-    applied.current.set(el, { left, top, rangeX, rangeY });
-    if (dx === 0 && dy === 0) return;
-    const k = known.current.get(el);
-    const reversed = reversedAxes(el);
-    const nextLeft = compensatedScroll(
-      el.scrollLeft,
-      k?.left,
-      rangeX,
-      previous?.rangeX ?? Math.max(0, rangeX - left),
-      dx,
-      reversed.x,
-    );
-    const nextTop = compensatedScroll(
-      el.scrollTop,
-      k?.top,
-      rangeY,
-      previous?.rangeY ?? Math.max(0, rangeY - top),
-      dy,
-      reversed.y,
-    );
-    scrollAtOnce(el, nextLeft, nextTop);
-    const offset = { left: el.scrollLeft, top: el.scrollTop };
-    known.current.set(el, offset);
-    trace(
-      'container',
-      `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${offset.left}, ${offset.top})`,
-    );
-  }, []);
+  const compensate = useCallback(
+    (el: Element) => {
+      const { left, top } = margins.current;
+      const previous = applied.current.get(el);
+      const dx = left - (previous?.left ?? 0);
+      const dy = top - (previous?.top ?? 0);
+      const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
+      const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
+      if (previous && dx === 0 && dy === 0) {
+        note(el);
+        return;
+      }
+      const k = known.current.get(el);
+      const reversed = reversedAxes(el);
+      const priorX = previous?.rangeX ?? Math.max(0, rangeX - left);
+      const priorY = previous?.rangeY ?? Math.max(0, rangeY - top);
+      const fromX = unclamped(el.scrollLeft, k?.left, rangeX, priorX, reversed.x);
+      const fromY = unclamped(el.scrollTop, k?.top, rangeY, priorY, reversed.y);
+      if (dx !== 0 || dy !== 0) {
+        const beforeX = el.scrollLeft;
+        const beforeY = el.scrollTop;
+        scrollAtOnce(
+          el,
+          compensatedScroll(el.scrollLeft, fromX, rangeX, priorX, dx, reversed.x),
+          compensatedScroll(el.scrollTop, fromY, rangeY, priorY, dy, reversed.y),
+        );
+        const owner = surface?.current;
+        if (owner && (el.scrollLeft !== beforeX || el.scrollTop !== beforeY)) {
+          originScrolls.set(el, { surface: new WeakRef(owner), x: el.scrollLeft, y: el.scrollTop });
+        }
+      }
+      const offset = { left: el.scrollLeft, top: el.scrollTop };
+      applied.current.set(el, {
+        left,
+        top,
+        rangeX,
+        rangeY,
+        movedX: (previous?.movedX ?? 0) + offset.left - fromX,
+        movedY: (previous?.movedY ?? 0) + offset.top - fromY,
+        reversedX: reversed.x,
+        reversedY: reversed.y,
+      });
+      known.current.set(el, offset);
+      trace(
+        'container',
+        `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${offset.left}, ${offset.top})`,
+      );
+    },
+    [note, surface],
+  );
 
   /** Give back what the margin added to the scroll, for content that outlives the margin's box. */
   const release = useCallback((el: Element) => {
@@ -440,41 +505,34 @@ export function useOverflowOrigin(
     const k = known.current.get(el);
     applied.current.delete(el);
     known.current.delete(el);
-    if (!previous || (previous.left === 0 && previous.top === 0)) return;
-    // The far end stays put on a reversed axis, so only a forward one was ever moved.
-    const reversed = reversedAxes(el);
+    if (!previous || (previous.movedX === 0 && previous.movedY === 0)) return;
     const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
     const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-    const left = reversed.x
-      ? el.scrollLeft
-      : unclamped(el.scrollLeft, k?.left, rangeX, previous.rangeX) - previous.left;
-    const top = reversed.y
-      ? el.scrollTop
-      : unclamped(el.scrollTop, k?.top, rangeY, previous.rangeY) - previous.top;
+    const left = previous.movedX
+      ? unclamped(el.scrollLeft, k?.left, rangeX, previous.rangeX, previous.reversedX) -
+        previous.movedX
+      : el.scrollLeft;
+    const top = previous.movedY
+      ? unclamped(el.scrollTop, k?.top, rangeY, previous.rangeY, previous.reversedY) -
+        previous.movedY
+      : el.scrollTop;
     scrollAtOnce(el, left, top);
     trace('container', `overflow origin: released → scroll (${el.scrollLeft}, ${el.scrollTop})`);
   }, []);
 
   const trackScroll = useCallback(
     (el: Element) => {
-      const note = () => {
-        known.current.set(el, { left: el.scrollLeft, top: el.scrollTop });
-        const previous = applied.current.get(el);
-        if (previous) {
-          previous.rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
-          previous.rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-        }
-      };
+      const onChange = () => note(el);
       known.current.set(el, { left: el.scrollLeft, top: el.scrollTop });
       compensate(el);
       const doc = el.ownerDocument;
       const scrollTarget = doc.scrollingElement === el ? doc : el;
-      scrollTarget.addEventListener('scroll', note, { passive: true });
+      scrollTarget.addEventListener('scroll', onChange, { passive: true });
       // A resource can grow overflow without changing the scroller's own size.
-      el.addEventListener('load', note, true);
+      el.addEventListener('load', onChange, true);
       const view = el.ownerDocument.defaultView;
       const Observer = view?.ResizeObserver;
-      const observer = Observer && new Observer(note);
+      const observer = Observer && new Observer(onChange);
       observer?.observe(el);
       const children = new Set<Element>();
       const observeChildren = () => {
@@ -490,18 +548,18 @@ export function useOverflowOrigin(
         Mutation &&
         new Mutation(() => {
           observeChildren();
-          note();
+          onChange();
         });
       changes?.observe(el, { childList: true, subtree: true });
       return () => {
         observer?.disconnect();
         changes?.disconnect();
-        scrollTarget.removeEventListener('scroll', note);
-        el.removeEventListener('load', note, true);
+        scrollTarget.removeEventListener('scroll', onChange);
+        el.removeEventListener('load', onChange, true);
         release(el);
       };
     },
-    [compensate, release],
+    [compensate, note, release],
   );
   useElementBinding(scrollRef ?? null, trackScroll);
   useLayoutEffect(() => {
@@ -537,22 +595,26 @@ function reversedAxes(el: Element): { x: boolean; y: boolean } {
 
 function compensatedScroll(
   now: number,
-  was: number | undefined,
+  from: number,
   range: number,
   priorRange: number,
   delta: number,
   reversed: boolean,
 ): number {
-  if (delta === 0 && (!reversed || range === priorRange)) return now;
-  if (!reversed) return unclamped(now, was, range, priorRange) + delta;
-  // The leading edge is at the far end of a reversed axis. Adjust from the
-  // physical left/top edge and then return to the browser's negative range.
-  const from = unclamped(-now, was === undefined ? undefined : -was, range, priorRange);
-  return priorRange - from + delta - range;
+  if (!reversed) return delta === 0 ? now : from + delta;
+  // With the same range, a right- or bottom-anchored box stays put.
+  return range === priorRange ? now : from + priorRange + delta - range;
 }
 
 /** Recover the prior offset when a smaller range clamped it to the far end. */
-function unclamped(now: number, was: number | undefined, max: number, priorMax: number): number {
-  if (priorMax <= max || was === undefined || now >= was) return now;
-  return now >= max - 1 ? was : now;
+function unclamped(
+  now: number,
+  was: number | undefined,
+  max: number,
+  priorMax: number,
+  reversed: boolean,
+): number {
+  const sign = reversed ? -1 : 1;
+  if (priorMax <= max || was === undefined || sign * now >= sign * was) return now;
+  return sign * now >= max - 1 ? was : now;
 }

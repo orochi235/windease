@@ -2,6 +2,7 @@ import { machineIdentity } from '../fsm.js';
 import { asNodeId, type LifecycleCap, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
+import { unregisterRoots } from '../store/lifecycle.js';
 import { writeIdentity } from '../store/write.js';
 import { registerSnapshotTree } from './build-node.js';
 import { parseSnapshot } from './parse.js';
@@ -120,10 +121,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       // Suspend locks so a destroy-locked root doesn't abort the restore.
       target.withLocksSuspended(() => {
         target.blurAll();
-        while (target.truth.rootIds.length > 0) {
-          const rootId = target.truth.rootIds[0]!;
-          target.unregisterNode(rootId);
-        }
+        unregisterRoots(coreOf(target));
       });
     }
 

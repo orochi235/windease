@@ -3,10 +3,10 @@ import {
   clippingBoxes,
   containsPaint,
   overflowOf,
-  shapeReference,
+  shapeClipBounds,
+  visibleClips,
 } from '../clip-box.js';
-import { clipPathBounds } from '../clip-path.js';
-import { elementFrame, holdingAncestors } from '../element-frame.js';
+import { elementFrame } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
 import type { ExtentAxis } from '../layout/limits.js';
 import type { ScreenDelta } from '../space.js';
@@ -188,12 +188,7 @@ export function measure(
     const clipPath = style?.clipPath;
     let shape: Box | undefined;
     if (hasBox && style && clipPath && clipPath !== 'none') {
-      const border = borderBoxSize(parent);
-      const box = clipPathBounds(
-        clipPath,
-        (name) => shapeReference(name, style, border.w || outerW, border.h || outerH),
-        relative,
-      );
+      const box = shapeClipBounds(parent, style, relative, { w: outerW, h: outerH });
       if (box) shape = { ...box, x: box.x + origin.x, y: box.y + origin.y };
       else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }
@@ -266,29 +261,31 @@ export function measure(
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
     let clip = budget;
-    let escapesWorkspace = false;
     const style = el.ownerDocument.defaultView?.getComputedStyle(el);
-    if (style?.visibility === 'hidden' || style?.visibility === 'collapse')
-      clip = { ...budget, w: 0, h: 0 };
-    const ownClip = style?.clipPath;
-    const ownShape = ownClip && ownClip !== 'none' ? contentOf(el).shape : undefined;
-    if (ownShape) clip = clipBox(clip, ownShape);
-    for (const { element: parent, holds, aboveTopLayer } of holdingAncestors(el)) {
-      if (aboveTopLayer) {
-        escapesWorkspace = true;
-        break;
+    if (style) {
+      let reachedWorkspace = false;
+      for (const { element, hidden, shape, overflow } of visibleClips(el, style)) {
+        if (hidden) {
+          clip = { ...budget, w: 0, h: 0 };
+          break;
+        }
+        if (reachedWorkspace) continue;
+        if (shape) {
+          const bounds = contentOf(element).shape;
+          if (bounds) clip = clipBox(clip, bounds);
+        }
+        if (element === wrapper) reachedWorkspace = true;
+        else if (overflow) {
+          const bounds = contentOf(element);
+          clip = clipBox(
+            clip,
+            bounds.edge,
+            bounds.paint || bounds.clipX,
+            bounds.paint || bounds.clipY,
+          );
+        }
       }
-      if (parent === wrapper) break;
-      const bounds = contentOf(parent);
-      clip = clipBox(
-        clip,
-        bounds.edge,
-        bounds.paint || (holds && bounds.clipX),
-        bounds.paint || (holds && bounds.clipY),
-      );
-      if (bounds.shape) clip = clipBox(clip, bounds.shape);
     }
-    if (workspace.shape && !escapesWorkspace) clip = clipBox(clip, workspace.shape);
     const outset = sizeOutset(style);
     const vertical = /^(vertical|sideways)-/.test(style?.writingMode ?? '');
     let left = Number.parseFloat(style?.marginLeft ?? '') || 0;

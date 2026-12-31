@@ -1,8 +1,8 @@
-import { acceptChecks } from '../dnd/DragEngine/accept/check.js';
-import { plannedDrop } from '../dnd/DragEngine/accept/planned.js';
-import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
-import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
 import { createDropWorld, createPreviewWrapperMakers, hoverFor } from '../dnd/hand-preview.js';
+import { acceptChecks } from '../drag-engine/accept/check.js';
+import { plannedDrop } from '../drag-engine/accept/planned.js';
+import { applyDrop } from '../drag-engine/commit/apply.js';
+import type { DropPlan } from '../drag-engine/commit/plan.js';
 import type { AnyLayoutStrategy, HostPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';

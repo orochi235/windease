@@ -1,6 +1,9 @@
 import { containerStrategy } from '../focus/strategy-visibility.js';
 import { machineIdentity } from '../fsm.js';
-import type { Affordance, LayoutStrategyHooks, Node, NodeId, StrategyRegistry } from '../index.js';
+import type { Affordance, Node, NodeId, StrategyRegistry } from '../index.js';
+import { wrappedStrategy } from '../layout/inner-config.js';
+import { pageInnerStrategy } from '../layout/page/config.js';
+import { warpPasses } from '../layout/warp/compose.js';
 import type { LifecycleCap } from '../node.js';
 import type { Store } from '../store/index.js';
 import { strategyInstallation } from '../store/installation.js';
@@ -25,7 +28,8 @@ interface Definition {
 const definitions = new Map<string, WeakRef<Definition>>();
 export interface PressStrategy {
   readonly definition: Definition;
-  readonly signature: string | undefined;
+  readonly signatures: readonly (string | undefined)[];
+  readonly layers: readonly PressStrategy[];
 }
 const definitionOf = new WeakMap<object, PressStrategy>();
 
@@ -38,9 +42,13 @@ export function samePressStrategy(
     (!!a &&
       !!b &&
       a.definition === b.definition &&
-      (a.signature === undefined || b.signature === undefined || a.signature === b.signature))
+      a.signatures.every((signature, i) => signaturesMatch(signature, b.signatures[i])))
   );
 }
+export function signaturesMatch<T>(a: T | undefined, b: T | undefined): boolean {
+  return a === undefined || b === undefined || a === b;
+}
+
 let nextDefinitionId = 0;
 const released = new FinalizationRegistry<string>((source) => {
   if (!definitions.get(source)?.deref()) definitions.delete(source);
@@ -53,17 +61,52 @@ const released = new FinalizationRegistry<string>((source) => {
  * another hook is a replacement.
  */
 function strategyDefinition(
-  strategy: Pick<LayoutStrategyHooks, 'name' | 'pressSignature'> | undefined,
+  strategy: object | undefined,
+  isPass = false,
 ): PressStrategy | undefined {
   if (!strategy) return undefined;
   const cached = definitionOf.get(strategy);
   if (cached) return cached;
+
+  const hooks = new Map<PropertyKey, string[]>();
+  let name: string | undefined;
+  let pressSignature: string | undefined;
+  let declaresName = false;
+  let declaresSignature = false;
+  for (
+    let layer = strategy;
+    layer && layer !== Object.prototype;
+    layer = Object.getPrototypeOf(layer)
+  ) {
+    for (const key of isPass ? Reflect.ownKeys(layer) : Object.getOwnPropertyNames(layer)) {
+      const descriptor = Object.getOwnPropertyDescriptor(layer, key)!;
+      if (key === 'pressSignature') {
+        if (!declaresSignature) pressSignature = descriptor.value;
+        declaresSignature = true;
+        continue;
+      }
+      if (key === 'name' && !declaresName) {
+        name = descriptor.value;
+        declaresName = true;
+      }
+      if (key === 'constructor' || hooks.has(key)) continue;
+      if (descriptor.get || descriptor.set) {
+        hooks.set(key, ['accessor', String(descriptor.get), String(descriptor.set)]);
+      } else {
+        const value = descriptor.value;
+        hooks.set(key, typeof value === 'function' ? ['function', String(value)] : [typeof value]);
+      }
+    }
+  }
+  const inner = strategyDefinition(wrappedStrategy(strategy)?.inner ?? pageInnerStrategy(strategy));
+  const layers = (warpPasses(strategy) ?? []).map((pass) => strategyDefinition(pass, true)!);
+  if (inner) layers.unshift(inner);
   const source = JSON.stringify([
-    strategy.name,
-    Object.entries(strategy)
-      .filter(([key]) => key !== 'pressSignature')
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([key, value]) => [key, typeof value === 'function' ? String(value) : typeof value]),
+    name,
+    [...hooks]
+      .map(([key, hook]) => [typeof key === 'symbol' ? String(key) : key, hook] as const)
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+    layers.map((layer) => layer.definition.id),
   ]);
   let definition = definitions.get(source)?.deref();
   if (!definition) {
@@ -71,7 +114,11 @@ function strategyDefinition(
     definitions.set(source, new WeakRef(definition));
     released.register(definition, source);
   }
-  const binding = { definition, signature: strategy.pressSignature };
+  const binding = {
+    definition,
+    signatures: [pressSignature, ...layers.flatMap((layer) => layer.signatures)],
+    layers,
+  };
   definitionOf.set(strategy, binding);
   return binding;
 }
@@ -188,13 +235,18 @@ export interface PressBinding {
   readonly kind: string;
   /** What a click does. One id can minimize a window and then restore it. */
   readonly action: string | undefined;
+  readonly buryAction: ReturnType<typeof buryActionOf>;
   readonly reveal: Affordance['reveal'];
   readonly panes: readonly BoundPane[];
 }
 
 /** What pressing a click control does. A drag reads its handle live, so its wording binds nothing. */
 export function clickAction(affordance: Affordance): string | undefined {
-  return affordance.kind === 'click' ? (affordance.label ?? affordance.name) : undefined;
+  return affordance.kind === 'click' ? (affordance.action ?? affordance.label) : undefined;
+}
+
+export function buryActionOf({ bury }: Affordance): 'hide' | 'destroy' | undefined {
+  return bury && (bury.action ?? 'destroy');
 }
 
 export function bindPress(
@@ -209,7 +261,15 @@ export function bindPress(
   };
   if (kind === 'click' && childId !== undefined) include(childId);
   if (reveal) include(reveal.id);
-  return { container, id, kind, action: clickAction(affordance), reveal, panes };
+  return {
+    container,
+    id,
+    kind,
+    action: clickAction(affordance),
+    buryAction: buryActionOf(affordance),
+    reveal,
+    panes,
+  };
 }
 
 const sameContainer = (a: readonly unknown[], b: readonly unknown[]) =>
@@ -227,6 +287,7 @@ export function sameBinding(a: PressBinding, b: PressBinding): boolean {
     (a.id === b.id &&
       a.kind === b.kind &&
       a.action === b.action &&
+      signaturesMatch(a.buryAction, b.buryAction) &&
       a.reveal?.id === b.reveal?.id &&
       a.reveal?.direction === b.reveal?.direction &&
       sameContainer(a.container, b.container) &&
@@ -247,21 +308,22 @@ export function isBound(
   );
 }
 
-/** `binding` as a React key, for a handle that is remounted when it changes. */
-export function bindingKey(binding: PressBinding, gesture: string): string {
-  const { container, kind, action, reveal, panes } = binding;
-  return JSON.stringify([
-    ...container.slice(0, -1),
-    (container.at(-1) as PressStrategy | undefined)?.definition.id,
-    gesture,
-    kind,
-    action,
-    reveal && [reveal.id, reveal.direction],
-    panes.map(({ id, registration, state, parentId }) => [
-      id,
-      bindingId(registration),
-      state,
-      parentId,
-    ]),
-  ]);
+/** Carry the known parts of a binding across a compatible, partially unsigned render. */
+export function retainBinding(held: PressBinding, next: PressBinding): PressBinding {
+  const a = held.container.at(-1) as PressStrategy | undefined;
+  const b = next.container.at(-1) as PressStrategy | undefined;
+  const buryAction = held.buryAction ?? next.buryAction;
+  if (
+    !a ||
+    !b ||
+    a === b ||
+    !a.signatures.some((signature, i) => signature !== undefined && b.signatures[i] === undefined)
+  )
+    return buryAction === next.buryAction ? next : { ...next, buryAction };
+  const signatures = b.signatures.map((signature, i) => signature ?? a.signatures[i]);
+  return {
+    ...next,
+    buryAction,
+    container: [...next.container.slice(0, -1), { ...b, signatures }],
+  };
 }

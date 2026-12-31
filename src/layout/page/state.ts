@@ -77,6 +77,7 @@ export function switchers(
       kind: 'click',
       rect: { x: page * w, y, z, w, h: bar },
       label: 'show',
+      action: 'show-page',
       name: `Page ${page + 1} of ${count}`,
       ...(meta.current ? { current: 'page' as const } : {}),
       meta,

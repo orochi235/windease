@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { dropStack } from './dnd/structuralDrop.js';
 import { projectDeparture } from './drop-departure.js';
 import type { AnyLayoutStrategy } from './index.js';
 import {
@@ -18,11 +19,12 @@ import {
   serialize,
   stackStrategy,
   stripStrategy,
+  swell,
   tilt,
   warp,
 } from './index.js';
-
 import { pageStrategy } from './layout/page.js';
+import { childrenShowing } from './showing.js';
 import { stackKeepsDestination, wrapKeepsTarget } from './store/wrap.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
@@ -90,6 +92,78 @@ type PlaceInput = Parameters<NonNullable<AnyStrategy['float']>['place']>[0];
 const itemIn = (items: readonly LayoutItem[] | undefined, pane: NodeId) =>
   items?.find((item) => item.id === pane);
 
+describe('imperative docking and the layout layers', () => {
+  it.each(['tiled tab', 'desktop window'] as const)('only reorders a %s', (mode) => {
+    const strategy = (
+      mode === 'tiled tab' ? floatingStrategy(stackStrategy) : desktopStrategy(stackStrategy)
+    ) as AnyStrategy;
+    const s = makeStore(
+      'custom',
+      { activeId: B },
+      new Store({
+        strategies: new Map([['custom', strategy]]),
+      }),
+    );
+    for (const pane of [A, B]) s.moveNode(pane, ROOT);
+    s.patchPlacement(B, mode === 'desktop window' ? { icon: true } : {});
+    const placement = mode === 'tiled tab' ? { floating: false } : { x: 80, y: 60 };
+    s.patchPlacement(A, placement);
+    s.updateContainerConfig(ROOT, { activeId: B });
+
+    dockNode(s, A, ROOT, { at: 0, from: strategy });
+
+    expect(s.getPlacement(A)).toEqual(placement);
+    expect(s.getContainerView(ROOT)?.config).toMatchObject({ activeId: B });
+    expect(s.getContainerView(ROOT)?.childOrder[0]).toBe(A);
+  });
+
+  it.each(['dock', 'float'] as const)('keeps authored desktop icon coordinates on %s', (way) => {
+    const source = desktopStrategy(stackStrategy) as AnyStrategy;
+    const s = makeStore('desktop');
+    s.moveNode(A, ROOT);
+    s.patchPlacement(A, { icon: true, x: 80, y: 60 });
+    const { strategy, seen } = recorder();
+    if (way === 'dock') dockNode(s, A, STACK, { from: source });
+    else {
+      floatNode(s, strategy, A, STACK, { at: { x: 10, y: 10 }, from: source });
+      expect(seen[0]?.incoming?.placement).toMatchObject({ x: 80, y: 60 });
+    }
+    expect(s.getPlacement(A)).toEqual({ icon: true, x: 80, y: 60 });
+  });
+
+  it.each(['dock', 'stack drop', 'other parent'] as const)(
+    'keeps the correct page on %s',
+    (way) => {
+      const strategy = pageStrategy(floatingStrategy(stackStrategy)) as AnyStrategy;
+      const s = makeStore(
+        'custom',
+        { mode: 'assigned', pages: 3, activeId: B },
+        new Store({
+          strategies: new Map([
+            ['custom', strategy],
+            ['stack', stackStrategy as AnyStrategy],
+          ]),
+        }),
+      );
+      s.moveNode(B, ROOT);
+      s.patchPlacement(B, { page: 2 });
+      s.setContainerState(ROOT, { page: 2, inner: { at: {}, inner: undefined } });
+      floatNode(s, strategy, A, ROOT, { at: { x: 80, y: 60 } });
+      expect(s.getPlacement(A)).toMatchObject({ floating: true, page: 2 });
+
+      if (way === 'stack drop') dropStack(s, A, B, WRAPPER, undefined, strategy);
+      else dockNode(s, A, way === 'dock' ? ROOT : STACK, { from: strategy });
+
+      expect(s.getPlacement(A)).toEqual(way === 'other parent' ? {} : { page: 2 });
+      if (way !== 'other parent') {
+        const placements = draw(s, strategy);
+        expect(placements.has(A)).toBe(true);
+        expect(placements.has(B)).toBe(false);
+      }
+    },
+  );
+});
+
 describe('a container drawn headless', () => {
   it('gives a float its viewport and the sizes it was drawn with', () => {
     const s = makeStore('custom');
@@ -146,6 +220,55 @@ describe('a container drawn headless', () => {
       if (left === 'unsplit') expect(itemIn(seen[0]?.items, B)?.natural).toEqual(sizes.b);
     },
   );
+
+  it('takes a membership-based measurement with the pane when the source survives', () => {
+    const s = makeStore('custom');
+    s.setHints(A, CONTENT);
+    const { seen, strategy } = recorder();
+    const size = { w: 130, h: 70 };
+
+    floatNode(s, strategy, A, ROOT, {
+      at: { x: 5, y: 5 },
+      naturalSizeOf: (parent, pane) =>
+        s.truth.getParent(pane)?.id === parent && pane === A ? size : undefined,
+    });
+
+    expect(s.truth.getChildren(STACK).map((child) => child.id)).toEqual([B, C]);
+    expect(seen[0]?.incoming?.natural).toEqual(size);
+  });
+
+  it('preserves a cascade slot drawn through a live swell pointer', () => {
+    const strategy = warp(desktop, [swell({ reach: 200, gain: 0.5 })]) as AnyStrategy;
+    const s = makeStore(
+      'custom',
+      { cascade: 30 },
+      new Store({
+        strategies: new Map([['custom', strategy]]),
+      }),
+    );
+    for (const pane of [A, B]) {
+      s.moveNode(pane, ROOT);
+      s.setHints(pane, { preferredSize: { w: 120, h: 80 } });
+    }
+    const pointer = { x: 70, y: 80 };
+    const layout = () =>
+      runStrategyForContainer(
+        s,
+        ROOT,
+        VIEWPORT,
+        strategy,
+        s.getContainerState(ROOT) ?? strategy.initialState?.([], {}),
+        undefined,
+        undefined,
+        pointer,
+      ).placements;
+    const before = layout().get(B)!;
+
+    s.stackNodes(A, B, { id: WRAPPER });
+
+    expect(layout().get(WRAPPER)?.x).toBeCloseTo(before.x, 3);
+    expect(layout().get(WRAPPER)?.y).toBeCloseTo(before.y, 3);
+  });
 
   it('keeps an implicit window position when its cascade moves', () => {
     const s = cascade([A, B]);
@@ -319,6 +442,33 @@ describe('a fixed size under a float hook that declares one', () => {
     floatNode(s, strategy, A, ROOT, { at });
     return s;
   }
+  it.each([OWN, undefined])('positions an unsized transfer at its final size (%j)', (own) => {
+    const source = hybrid(true);
+    const s = floated(source, own);
+    s.setHints(A, { preferredSize: { w: 120, h: 90 } });
+    const destination = warp(desktop, [swell({ reach: 300, gain: 0.5 })]) as AnyStrategy;
+    const pointer = { x: 150, y: 100 };
+    const target = { x: 80, y: 100 };
+    const layout = () =>
+      runStrategyForContainer(
+        s,
+        other,
+        VIEWPORT,
+        destination,
+        s.getContainerState(other) ?? destination.initialState?.([], {}),
+        undefined,
+        undefined,
+        pointer,
+      ).placements;
+    layout();
+
+    floatNode(s, destination, A, other, { at: target, container: VIEWPORT, from: source });
+
+    expect(s.getPlacement(A).size).toEqual(own);
+    expect(layout().get(A)?.x).toBeCloseTo(target.x, 3);
+    expect(layout().get(A)?.y).toBeCloseTo(target.y, 3);
+  });
+
   const leave = {
     dock: (s: Store, pane: NodeId, from: AnyStrategy) => dockNode(s, pane, STACK, { from }),
     transfer: (s: Store, pane: NodeId, from: AnyStrategy) =>
@@ -425,8 +575,8 @@ describe('a pane others snap to', () => {
 });
 
 describe('a slot replaced in place', () => {
-  it('takes the placement a hook without state writes for the wrapper’s own id', () => {
-    const strategy: AnyStrategy = {
+  function tokenStrategy(): AnyStrategy {
+    return {
       name: 'tokens',
       layout: ({ items }) => ({
         placements: new Map(
@@ -443,6 +593,10 @@ describe('a slot replaced in place', () => {
         place: ({ id: child, at }) => ({ placement: { token: `${child}:${at.x}:${at.y}` } }),
       },
     };
+  }
+
+  it('takes the placement a hook without state writes for the wrapper’s own id', () => {
+    const strategy = tokenStrategy();
     const s = makeStore('custom', {}, new Store({ strategies: new Map([['custom', strategy]]) }));
     floatNode(s, strategy, A, ROOT, { at: { x: 20, y: 30 }, container: VIEWPORT });
 
@@ -450,6 +604,69 @@ describe('a slot replaced in place', () => {
 
     expect(s.getPlacement(WRAPPER)).toEqual({ token: 'wrapper:20:30' });
     expect(draw(s, strategy).get(WRAPPER)).toMatchObject({ x: 20, y: 30 });
+  });
+
+  describe.each<[string, (inner: AnyStrategy) => AnyStrategy]>([
+    ['bare', (inner) => inner],
+    ['page', (inner) => pageStrategy(inner) as AnyStrategy],
+    ['warp', (inner) => warp(inner, [tilt({ tilt: 0.4 })]) as AnyStrategy],
+  ])('%s token placement', (_name, wrap) => {
+    it.each(
+      (['stack', 'splitInto', 'split'] as const).flatMap((operation) =>
+        [false, true].map((measured) => ({ operation, measured })),
+      ),
+    )('renames through $operation and unsplit (measured: $measured)', ({ operation, measured }) => {
+      const inner = tokenStrategy();
+      const place = vi.spyOn(inner.float!, 'place');
+      const strategy = wrap({
+        ...inner,
+        renameChild: ({ from, to, items }) => {
+          const token = items.find(({ id }) => id === from)?.placement?.token;
+          return typeof token === 'string'
+            ? { placement: { token: to + token.slice(from.length) } }
+            : {};
+        },
+      });
+      const s = makeStore('custom', {}, new Store({ strategies: new Map([['custom', strategy]]) }));
+      floatNode(s, strategy, A, ROOT, {
+        at: { x: 20, y: 30 },
+        ...(measured ? { container: VIEWPORT } : {}),
+      });
+      s.patchPlacement(A, { wrapperData: 'kept' });
+      const suffix = String(s.getPlacement(A)?.token).slice(A.length);
+      const sibling = operation === 'split' ? id('new') : B;
+
+      const host = measured
+        ? new ContainerHost(s, ROOT, new Map([['custom', strategy]]))
+        : undefined;
+      host?.setViewport(VIEWPORT);
+
+      if (operation === 'stack') s.stackNodes(B, A, { id: WRAPPER });
+      if (operation === 'splitInto') s.splitInto(B, A, { id: WRAPPER, axis: 'x', edge: 'end' });
+      if (operation === 'split')
+        s.split(A, { direction: 'x', groupId: WRAPPER, newIds: [sibling] });
+
+      expect(s.getPlacement(WRAPPER)).toMatchObject({
+        token: WRAPPER + suffix,
+        wrapperData: 'kept',
+      });
+      s.setAutoUnsplit(WRAPPER, true);
+      const { replacement } = projectDeparture(s.truth, sibling);
+      expect(replacement?.survivor.membership?.placement.token).toBe(A + suffix);
+      if (host) {
+        expect(
+          childrenShowing(s.truth, s.truth.getNode(ROOT)!, {
+            departing: sibling,
+            replacement: replacement!,
+          }).get(A),
+        ).toBe('open');
+      }
+      s.unregisterNode(sibling);
+      expect(s.getPlacement(A)?.token).toBe(A + suffix);
+      expect(draw(s, strategy).has(A)).toBe(true);
+      expect(place).toHaveBeenCalledTimes(1);
+      host?.destroy();
+    });
   });
 
   it.each<[string, AnyStrategy]>([

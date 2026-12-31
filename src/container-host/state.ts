@@ -1,5 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
-import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
+import type { DropTrial, DropTrials } from '../drag-engine/accept/outcomes.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   guardChildFilter,
@@ -21,6 +21,7 @@ import type { ContainerCap, LifecycleCap, Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint, ScrollOffset } from '../space.js';
+import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import type { StateWriteOptions } from '../store/options.js';
 import type { StoreView } from '../store/view.js';
@@ -177,6 +178,8 @@ export function invalidate(s: HostState): void {
  *  reaches a reader whether or not anyone has read the layout. */
 export function inputsChanged(s: HostState): void {
   s.inputs = {};
+  const core = coreOf(s.store);
+  if (!core.trial) core.publisher.layoutInputsChanged(s.parentId);
   invalidate(s);
   for (const fn of s.inputListeners) fn();
 }

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { pointInVisibleBox } from '../clip-box.js';
+import { clipPathBounds } from '../clip-path.js';
 import { onScreen } from '../space.js';
 import { transformedBounds } from '../view-dom.js';
 
@@ -115,4 +116,72 @@ it('clips to body paint containment even when the root allows overflow', () => {
   } finally {
     document.body.removeAttribute('style');
   }
+});
+
+it.each([
+  ['nonzero', 'M100 100 L130 130 L160 160 Z'],
+  ['nonzero', 'M100 100 H140 V140 H100 Z M100 100 V140 H140 V100 Z'],
+  ['evenodd', 'M100 100 H140 V140 H100 Z M100 100 H120 H140 V140 H100 Z'],
+  ['evenodd', 'M100 100 C100 60 140 60 140 100 Z M140 100 C140 60 100 60 100 100 Z'],
+])('bounds the filled area after %s cancellation in %s', (rule, cancelled) => {
+  const square = 'M0 0 H20 V20 H0 Z';
+  const reference = () => ({ x: 0, y: 0, w: 200, h: 200 });
+  const angle = Math.PI / 6;
+  const turned = {
+    a: Math.cos(angle),
+    b: Math.sin(angle),
+    c: -Math.sin(angle),
+    d: Math.cos(angle),
+  };
+  for (const matrix of [undefined, turned]) {
+    const plain = clipPathBounds(`path("${square}")`, reference, matrix);
+    expect(clipPathBounds(`path(${rule}, "${square} ${cancelled}")`, reference, matrix)).toEqual(
+      plain,
+    );
+  }
+});
+
+it('keeps the surviving ends of partially overlapping even-odd contours', () => {
+  const reference = () => ({ x: 0, y: 0, w: 200, h: 200 });
+  const data = 'M0 0 H40 V40 H0 Z M20 0 H40 V40 H20 Z';
+  expect(clipPathBounds(`path(evenodd, "${data}")`, reference)).toEqual({
+    x: 0,
+    y: 0,
+    w: 20,
+    h: 40,
+  });
+});
+
+it.each([0, 30])('applies a pane’s own shape when turned %d degrees', (deg) => {
+  const hit = clipped('', { deg });
+  hit.pane.style.clipPath = 'inset(0 50% 0 0)';
+  expect(hit(125, 25)).toBe(true);
+  expect(hit(175, 25)).toBe(false);
+});
+
+it.each(['hidden', 'collapse'])('excludes a pane with visibility %s', (visibility) => {
+  const hit = clipped('');
+  hit.pane.style.visibility = visibility;
+  expect(hit(25, 25)).toBe(false);
+});
+
+it('lets a modal escape ancestor clipping while preserving its own clip', () => {
+  const hit = clipped('overflow: hidden; clip-path: inset(0)');
+  const dialog = hit.frame.appendChild(document.createElement('dialog'));
+  dialog.open = true;
+
+  dialog.appendChild(hit.pane);
+  vi.spyOn(dialog, 'matches').mockImplementation((selector) => selector === 'dialog:modal');
+  hit.pane.style.clipPath = 'inset(0 25% 0 0)';
+  expect(hit(200, 25)).toBe(true);
+  expect(hit(250, 25)).toBe(false);
+  hit.frame.style.contentVisibility = 'hidden';
+  expect(hit(200, 25)).toBe(false);
+});
+
+it('uses the pane’s inherited visibility and permits an explicit override', () => {
+  const hit = clipped('visibility: hidden');
+  expect(hit(25, 25)).toBe(false);
+  hit.pane.style.visibility = 'visible';
+  expect(hit(25, 25)).toBe(true);
 });

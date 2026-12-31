@@ -740,6 +740,66 @@
    "at": "2026-12-30T19:57:57.957Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 0.7108658,
+   "minutes": 3.634333333333333,
+   "at": "2026-12-31T02:20:22.025Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 0.6446472999999999,
+   "minutes": 3.4131833333333335,
+   "at": "2026-12-31T02:23:55.636Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 68,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/68-codex.md",
+   "costUsd": 0.6327693,
+   "minutes": 3.571333333333333,
+   "at": "2026-12-31T02:27:52.080Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 69,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/69-codex.md",
+   "costUsd": 0.6415248,
+   "minutes": 4.219216666666667,
+   "at": "2026-12-31T02:32:41.398Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 70,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/70-codex.md",
+   "costUsd": 0.7442431,
+   "minutes": 4.1503,
+   "at": "2026-12-31T02:37:01.891Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -5167,12 +5227,325 @@
      65
     ]
    }
+  },
+  {
+   "id": "D193",
+   "claim": "A completed resize loses its delayed report when another gesture starts",
+   "where": "src/react/AffordanceHandle.tsx:434 (AffordanceHandle.dispatch)",
+   "severity": "medium",
+   "scenario": "A controlled strip pane queues an accepted size in its placement owner for a later task. Release the resize key, then press and release the pointer on the same seam without moving it before that task runs. The pointer press releases the pending report's handoffs, so storing the accepted size no longer emits seam.resized. A new key dispatch or turning off the affordance also drops the pending report.",
+   "fix": [
+    "src/drag-log.ts"
+   ],
+   "size": "design",
+   "cause": "pending completion is discarded at gesture start",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66,
+    67,
+    68,
+    69,
+    70
+   ],
+   "sources": {
+    "codex": [
+     66,
+     67,
+     68,
+     69,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D194",
+   "claim": "Populating an open shadow root after mount can leave the registry's pane order stale",
+   "where": "src/react/ParentContext.tsx:337 (useChildRegistry.bind)",
+   "severity": "low",
+   "scenario": "Mount two Zone panes in the light DOM of a wrapper, then lazily attach an open shadow root to that existing wrapper and populate it with two named slots in reverse order. Neither attaching the root nor inserting its slots mutates the observed light DOM. The new root is absent from previousRoots, so its slotchange events never reach the registry. The store retains light DOM order until an unrelated observed change, even though the panes now draw in reverse slot order.",
+   "size": "design",
+   "cause": "shadow root discovery depends on an observed mutation or upgrade",
+   "confidence": "sure",
+   "recurs": "D181",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D195",
+   "claim": "Resizing an outer store suppresses animations in an independent portaled store",
+   "where": "src/react/ParentContext.tsx:135 (DetachedScope)",
+   "severity": "low",
+   "scenario": "Place a second Provider inside a Zone pane and portal its independent container into a fixed-size overlay outside the Zone. While the outer Zone is being resized, reorder panes in the overlay. The detached subtree still inherits ResizeGestureContext, and useSettle forces the overlay's configured settle duration to zero even though its own layout has no resizing ancestor in the DOM.",
+   "size": "line",
+   "cause": "detached scope inherits the outer resize gesture context",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66,
+    70
+   ],
+   "sources": {
+    "codex": [
+     66,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D196",
+   "claim": "A grid seam reports a completed resize after returning to its original track sizes",
+   "where": "src/react/AffordanceHandle.tsx:454 (AffordanceHandle.dispatch)",
+   "severity": "low",
+   "scenario": "Start with grid columns set to 100px each, drag the first seam 8px left, then return to the starting point before releasing. The stored track values are back at their starting values, but strategyChanged remains true from the first write. The handler emits seam.resized even though none of the gesture's changes remain.",
+   "fix": [
+    "src/drag-log.ts"
+   ],
+   "size": "function",
+   "cause": "completion records any strategy write instead of the net change",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D197",
+   "claim": "An unrelated height change is reported as acceptance of a delayed width resize",
+   "where": "src/react/AffordanceHandle.tsx:363 (AffordanceHandle.reportResize)",
+   "severity": "medium",
+   "scenario": "A controlled pane keeps its old width when a horizontal seam proposes a new one, then changes only its height before the scheduled width update runs. The pending resize watcher sees the changed size key, and emitResize compares the full size object and reports the pane as resized by the seam. When the owner stores the proposed width, the watcher has already consumed that pane's answer.",
+   "fix": [
+    "src/drag-log.ts"
+   ],
+   "size": "function",
+   "cause": "delayed answer matching ignores the axis owned by the gesture",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66,
+    70
+   ],
+   "sources": {
+    "codex": [
+     66,
+     70
+    ]
+   }
+  },
+  {
+   "id": "D198",
+   "claim": "Canceling a resize loses the completion report when a controlled pane refuses restoration",
+   "where": "src/react/AffordanceHandle.tsx:680 (AffordanceHandle.finish)",
+   "severity": "medium",
+   "scenario": "Resize a controlled strip pane whose owner stores the new width. Press Escape after the owner has accepted that width. If the owner's restoration callback throws before applying the original width, undoDrag throws after the handler has cleared unreported. The controlled pane keeps its resized width, but no seam.resized reports the change that stood.",
+   "fix": [
+    "src/drag-log.ts"
+   ],
+   "size": "function",
+   "cause": "cancellation drops its report before restoration can fail",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D199",
+   "claim": "A shadow root attached after the registry binds is never observed, so the child order can stay stale",
+   "where": "src/react/ParentContext.tsx:336 (useChildRegistry.updateRoots)",
+   "severity": "low",
+   "scenario": "A defined web component wraps two flow panels with different named slots and attaches its open shadow root after asynchronous initialization, after the zone has bound its registry. The component fills the new root with the two slots in reverse order, without changing its light children. The panels draw in slot order, but the store retains the light DOM order until an unrelated observed mutation or child report. The observer cannot see attachment or mutations inside a root it has never found, and the upgrade watcher skips already-defined elements.",
+   "size": "design",
+   "cause": "discovery depends on an observed mutation or custom-element definition",
+   "confidence": "sure",
+   "recurs": "D181",
+   "firstOccasion": 67,
+   "sightings": [
+    67,
+    68,
+    70
+   ],
+   "sources": {
+    "codex": [
+     67,
+     68,
+     70
+    ]
+   },
+   "fix": [
+    "src/react/custom-element-upgrades.ts"
+   ]
+  },
+  {
+   "id": "D200",
+   "claim": "Confirming a keyboard hide with Enter omits controlled sizes that are restored asynchronously from the resize report",
+   "where": "src/react/AffordanceHandle.tsx:1012 (AffordanceHandle.onKeyDown)",
+   "severity": "medium",
+   "scenario": "Use a strip with overshoot set to hide. A controlled pane accepts the keyboard resize steps, then the user arms the separator and presses Enter. The placement owner accepts the requested restoration by updating its React placement prop after the event handler returns. Enter compares sizes immediately after hiding the victim, before the controlled width reaches the store. It emits no restoration report for that pane and installs no watcher to report the later change. The corresponding uncontrolled restoration is reported.",
+   "fix": [
+    "src/layout/seam-bury.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "restoration uses a synchronous comparison without tracking owner answers",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67,
+    69
+   ],
+   "sources": {
+    "codex": [
+     67,
+     69
+    ]
+   }
+  },
+  {
+   "id": "D201",
+   "claim": "A handle detached by its own first resize can leave the final write animated",
+   "where": "src/react/AffordanceHandle.tsx:797 (AffordanceHandle.movePointer)",
+   "severity": "low",
+   "scenario": "A zone with a nonzero settle duration turns its affordances off with flushSync from a node.placementChanged listener during the first pointer resize sample, as the seam.resized regression test does. The handle's layout-effect cleanup calls finish before dispatch has returned and before either grab.wrote or the paint watch is set. Finish clears the active resize without asking the host to suppress transitions until the new sizes paint. With the panes still mounted, the resize can ease toward the pointer instead of being drawn immediately.",
+   "size": "function",
+   "cause": "resize paint tracking is initialized after synchronous teardown can run",
+   "confidence": "likely",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D202",
+   "claim": "Removing the first pane of a resize can erase the surviving pane's resize report",
+   "where": "src/react/AffordanceHandle.tsx:149 (emitResize)",
+   "severity": "medium",
+   "scenario": "Drag a neighbor-mode strip separator between two panels with default widths and no explicit placement size. The drag writes fixed sizes to both. While the pointer is down, the app unregisters the first panel, detaching its separator. The second panel keeps its newly written width, but the completion report omits it. The final capture tries to find the row through the now-missing first panel, falls back to capturing roots, and compares the second panel's empty baseline against another empty size.",
+   "fix": [
+    "src/layout/seam-bury.ts"
+   ],
+   "size": "function",
+   "cause": "final size capture rediscovers the parent through a pane that can disappear",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67,
+    68
+   ],
+   "sources": {
+    "codex": [
+     67,
+     68
+    ]
+   }
+  },
+  {
+   "id": "D203",
+   "claim": "A controlled resize loses its completion report when the handle unmounts",
+   "where": "src/react/AffordanceHandle.tsx:927 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "Resize a controlled pane whose onPlacementChange applies the new size after pointerup. Turn off the container's affordances while leaving the pane and its placement control mounted. The handle cleanup drops the pending answer subscription, so the accepted size produces no seam.resized report when it reaches the store. The documented delayed-report contract still applies to that completed resize.",
+   "size": "design",
+   "cause": "completion tracking tied to handle lifetime",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D204",
+   "claim": "Abandoned renders can retain pane IDs for the life of a child registry",
+   "where": "src/react/ParentContext.tsx:273 (useChildRegistry.observe)",
+   "severity": "low",
+   "scenario": "A descendant of a mounted Zone starts a transition for a new document ID and renders its Panel before a sibling suspends. Supersede the transition with another document before it commits. The abandoned panel adds its ID to observed during render and never runs the effect that would forget it. Repeat this under a descendant Suspense boundary without rerendering the enclosing Zone, and the registry holds all abandoned IDs until the Zone happens to reset or snapshot it.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "render-time observations have no abandoned-render cleanup",
+   "confidence": "likely",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "Leaving (blurring) a desktop corner handle drops its delayed keyboard resize report",
+   "where": "src/react/AffordanceHandle.tsx:1090 (AffordanceHandle.onBlur)",
+   "severity": "medium",
+   "scenario": "Resize a controlled desktop window with ArrowRight on its southeast corner, release the key, then Tab away before the placement owner applies the new width. The corner takes the travel path, so the same handoff belongs to both keyMoveLog and the resize report. Blur calls finishKeyMove and releases that handoff. The accepted width reaches the store without the promised seam.resized event.",
+   "size": "function",
+   "cause": "keyboard position cleanup releases a resize handoff",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "A resize can install a placement listener after its handle has unmounted, so the listener is left attached with no handle to clean it up",
+   "where": "src/react/AffordanceHandle.tsx:459 (AffordanceHandle.dispatch)",
+   "severity": "medium",
+   "scenario": "A controlled Panel's onPlacementChange synchronously turns off the Zone's affordances with flushSync and declines the proposed size. The handle's cleanup calls reportResize while dispatch is landing, so it only marks the report due. Cleanup then releases the pending slot, which is still empty. After the callback returns, dispatch records the offer and services the deferred report, which installs a watcher after cleanup. The Panel and its placement control are still mounted. With no size answer, the store listener retains the detached handle's report indefinitely, and a later placement change can be reported by that detached handle.",
+   "size": "function",
+   "cause": "deferred reporting runs after listener cleanup",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "bbbc02bb37fe94a08cd335bb0481af3365484424",
+ "reviewAt": "6c8597155f102751cbdc2587e27e153d5cc4424b",
  "fixMoves": [
   {
    "run": 11,
@@ -5298,6 +5671,13 @@
    "after": 59,
    "from": "ab26165d878c31ce15897955a43dffe961758ea0",
    "to": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
+   "changed": true
+  },
+  {
+   "run": 633,
+   "after": 65,
+   "from": "bbbc02bb37fe94a08cd335bb0481af3365484424",
+   "to": "3f5c7852b721b4e4594ec55881011d10137b1d83",
    "changed": true
   }
  ],
@@ -5490,6 +5870,15 @@
    "from": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
    "to": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
    "changed": false
+  },
+  {
+   "id": "D181",
+   "run": null,
+   "verdict": "fixed",
+   "after": 65,
+   "from": "3f5c7852b721b4e4594ec55881011d10137b1d83",
+   "to": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5528,6 +5917,12 @@
    "from": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
    "to": "bbbc02bb37fe94a08cd335bb0481af3365484424",
    "kept": 0.974
+  },
+  {
+   "after": 65,
+   "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "to": "6c8597155f102751cbdc2587e27e153d5cc4424b",
+   "kept": 0.988
   }
  ]
 }

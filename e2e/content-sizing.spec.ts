@@ -16,6 +16,99 @@ test.describe('content-driven sizing', () => {
     });
   }
 
+  test('remeasures after reinsertion at the same observed size', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation');
+    const row = page.locator('[data-intrinsic="attribute"]');
+    const reported = row.locator('output');
+    await expect
+      .poll(async () => Number(await reported.textContent()), { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const initial = Number(await reported.textContent());
+    await row.locator('.intrinsic-test-measure').evaluate((el) => {
+      const parent = document.createElement('div');
+      parent.className = 'intrinsic-test-wide';
+      el.parentElement!.after(parent);
+      el.remove();
+      queueMicrotask(() => parent.append(el));
+    });
+    await expect.poll(async () => Number(await reported.textContent())).toBeGreaterThan(initial);
+  });
+
+  test('observes font load notifications from the adopted document', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation');
+    const row = page.locator('[data-intrinsic="attribute"]');
+    const reported = row.locator('output');
+    await expect
+      .poll(async () => Number(await reported.textContent()), { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const initial = Number(await reported.textContent());
+    await row.locator('.intrinsic-test-measure').evaluate((el) => {
+      const frame = document.createElement('iframe');
+      frame.title = 'Adopted measurement';
+      document.body.append(frame);
+      const doc = frame.contentDocument!;
+      const css = doc.createElement('style');
+      css.textContent =
+        '.intrinsic-test-measure { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }';
+      doc.head.append(css);
+      doc.body.append(el);
+    });
+    const adopted = page
+      .frameLocator('[title="Adopted measurement"]')
+      .locator('.intrinsic-test-measure');
+    await expect(adopted).toHaveCSS('width', '50px');
+    await adopted.evaluate((el) => {
+      const doc = el.ownerDocument;
+      doc.styleSheets[0]!.insertRule('.intrinsic-test-measure { letter-spacing: 8px }');
+      doc.fonts.dispatchEvent(new Event('loadingdone'));
+    });
+    await expect.poll(async () => Number(await reported.textContent())).toBeGreaterThan(initial);
+  });
+
+  test('probes max-content without starting a width transition', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation&change=transition');
+    const row = page.locator('[data-intrinsic="transition"]');
+    const measure = row.locator('.intrinsic-test-measure');
+    const expected = await measure.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width;
+    });
+    await expect
+      .poll(async () => Number(await row.locator('output').textContent()))
+      .toBeCloseTo(expected, 1);
+    await expect(measure).toHaveCSS('width', '50px');
+    await expect(measure).not.toHaveAttribute('data-transition-ran', '');
+  });
+
+  for (const box of ['border-box', 'content-box']) {
+    test(`excludes a persistent scrollbar gutter from ${box} natural widths`, async ({
+      page,
+      browserName,
+    }) => {
+      const story = `/?story=content-sizing--scrollbar-measurement&box=${box}`;
+      await page.goto(story);
+      const measure = page.getByTestId('scroll-measure');
+      const reportedWidth = page.getByTestId('reported-width');
+      const reportedHeight = page.getByTestId('reported-height');
+      const { width, gutter } = await measure.evaluate((el) => ({
+        width: el.clientWidth - 10,
+        gutter: (el as HTMLElement).offsetWidth - el.clientWidth - 4,
+      }));
+      // Firefox has no `::-webkit-scrollbar` to force a gutter, so its overlay scrollbars leave none.
+      if (browserName !== 'firefox') expect(gutter).toBeGreaterThan(0);
+      await expect(reportedWidth).toHaveText(String(width));
+      const height = Number(await reportedHeight.textContent());
+      await page.getByRole('button', { name: 'Pad shell' }).click();
+      await expect(reportedHeight).toHaveText(String(height + 8));
+      await expect(reportedWidth).toHaveText(String(width));
+
+      await page.goto(`${story}&probe=intrinsic`);
+      await expect(measure).toHaveAttribute('data-probe', 'max-content');
+      await expect(reportedWidth).toHaveText('123');
+    });
+  }
+
   test('keeps panes in a row inside a content-sized flow Zone', async ({ page }) => {
     await openStory(page, 'content-sizing--content-sized-flow-zone');
     const zone = page.locator('[data-node="flow-palette"]');
@@ -303,6 +396,16 @@ test.describe('the measurement box', () => {
     }
   });
 
+  test('leaving Width Only Fill releases the imperative pane with its zone', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await openStory(page, 'content-sizing--width-only-fill');
+    await expect(page.getByTestId('fill-imperative')).toBeVisible();
+    await page.getByRole('link', { name: 'Withheld card', exact: true }).click();
+    await expect(page.getByTestId('toggle-wide')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('a withheld card is measured without scroll range or paint', async ({ page }) => {
     await openStory(page, 'content-sizing--withheld-card');
     const hosts = ['container', 'zone'].map((kind) => page.locator(`.cs-hand-${kind}`));
@@ -332,6 +435,34 @@ test.describe('the measurement box', () => {
     for (const card of cards) {
       await expect.poll(async () => (await boxOf(card.locator('.cs-badge'))).w).toBe(80);
     }
+    const [chromeBadge, panelBadge] = await Promise.all(
+      cards.map((card) => settledBox(card.locator('.cs-badge'))),
+    );
+    expect(chromeBadge!.y + chromeBadge!.h).toBeLessThanOrEqual(panelBadge!.y);
+  });
+
+  test('a width-only shelf card grows and shrinks with its content', async ({ page }) => {
+    await openStory(page, 'content-sizing--width-only-shelf');
+    const panel = page.locator('[data-node="width-only-card"]');
+    const toggle = page.getByRole('button', { name: 'Toggle card height' });
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(82);
+    await toggle.click();
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(102);
+    await toggle.click();
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(82);
+  });
+
+  test('quarter-turned content wraps and settles at the upright width', async ({ page }) => {
+    await openStory(page, 'content-sizing--turned-content');
+    const panels = ['turned-both', 'turned-width'].map((id) => page.locator(`[data-node="${id}"]`));
+    for (const panel of panels) {
+      await expect.poll(() => boxOf(panel)).toMatchObject({ w: 26, h: 182 });
+      await expect.poll(() => settledBox(panel)).toMatchObject({ w: 26, h: 182 });
+    }
+    await page.getByRole('button', { name: 'Toggle shelf width' }).click();
+    for (const panel of panels) {
+      await expect.poll(() => boxOf(panel)).toMatchObject({ w: 182, h: 26 });
+    }
   });
 
   test('a turned panel keeps its size when its border is measured again', async ({ page }) => {
@@ -343,4 +474,37 @@ test.describe('the measurement box', () => {
     await page.getByTestId('toggle-border').click();
     await expect.poll(() => boxOf(panel)).toMatchObject({ w: 38, h: 200 });
   });
+});
+
+test('measures inline text in layout pixels as text and available width change', async ({
+  page,
+}) => {
+  await page.goto('/?story=content-sizing--inline-text-measurement');
+  const width = () => page.getByTestId('inline-width').textContent().then(Number);
+  const height = () => page.getByTestId('inline-height').textContent().then(Number);
+  await expect.poll(width).toBeGreaterThan(140);
+  const oneLine = await height();
+  await page.getByRole('button', { name: 'Toggle available width' }).click();
+  await expect.poll(height).toBeGreaterThan(oneLine);
+  const wrapped = await height();
+  await page.getByRole('button', { name: 'Toggle text length' }).click();
+  await expect.poll(height).toBeGreaterThan(wrapped);
+  await page.getByRole('button', { name: 'Toggle display' }).click();
+  await expect.poll(width).toBe(80);
+  await page.getByRole('button', { name: 'Toggle display' }).click();
+  await expect.poll(width).toBeLessThan(80);
+});
+
+test('reports the unwrapped intrinsic width of inline text', async ({ page }) => {
+  await page.goto('/?story=content-sizing--inline-text-measurement&intrinsic');
+  const width = () => page.getByTestId('inline-width').textContent().then(Number);
+  const height = () => page.getByTestId('inline-height').textContent().then(Number);
+  await expect.poll(width).toBeGreaterThan(140);
+  const unwrapped = await width();
+  const oneLine = await height();
+  await page.getByRole('button', { name: 'Toggle available width' }).click();
+  await expect.poll(height).toBeGreaterThan(oneLine);
+  await expect.poll(width).toBe(unwrapped);
+  await page.getByRole('button', { name: 'Toggle text length' }).click();
+  await expect.poll(width).toBeGreaterThan(unwrapped);
 });

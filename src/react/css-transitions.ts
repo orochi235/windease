@@ -1,6 +1,6 @@
-import { listItems } from './css-length.js';
+import { listItems } from '../css-length.js';
 
-function milliseconds(time: string | undefined): number {
+export function milliseconds(time: string | undefined): number {
   return time ? (Number.parseFloat(time) || 0) * (time.endsWith('ms') ? 1 : 1000) : 0;
 }
 

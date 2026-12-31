@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
-import { checkAccept, dropOutcomeFor } from '../dnd/DragEngine/accept/trial.js';
 import { createDropWorld, hoverFor } from '../dnd/hand-preview.js';
+import { checkAccept, dropOutcomeFor } from '../drag-engine/accept/trial.js';
 import type { AnyLayoutStrategy, HostPreview, StrategyRegistry } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';

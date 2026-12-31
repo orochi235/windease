@@ -121,4 +121,6 @@ export interface NaturalOptions {
    * width layout gives it and wrap there.
    */
   width?: 'box' | 'max-content';
+  /** Probe auto height at the drawn wrapping width, independently of the width probe. */
+  height?: 'box' | 'auto';
 }

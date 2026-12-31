@@ -7,6 +7,7 @@ import {
   resolveCollapse,
   zoomIsOpenIn,
 } from './collapse.js';
+import { applySlotPlacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
@@ -268,6 +269,25 @@ function askHost(
     const drag = navigation && (navigation.drag === undefined ? layout.drag : navigation.drag);
     const omitted =
       departing !== undefined && projection.removeSlot ? new Set([departing]) : undefined;
+    const renamed =
+      replacement && strategy.renameChild
+        ? projectedRename(
+            view,
+            read,
+            parent,
+            departing === undefined ? undefined : new Set([departing]),
+            replacement,
+            strategy,
+          )
+        : undefined;
+    if (replacement && renamed?.placement) {
+      const child = projectedNodes.get(replacement.survivor.id);
+      if (child?.membership && !projection.placements?.has(child.id)) {
+        const placement = { ...child.membership.placement };
+        applySlotPlacement(strategy.float?.keys ?? [], placement, renamed.placement);
+        projectedNodes.set(child.id, { ...child, membership: { ...child.membership, placement } });
+      }
+    }
     const sourceNatural = replacement && focusLayoutInputs(store, replacement.group).natural;
     // The projection takes out what departs and settles the rest, so it needs the row whole.
     const before =
@@ -316,9 +336,7 @@ function askHost(
     const arranged = (config: unknown) => arrangementOf(view, parent, config, strategy, host);
     let arrangement = arranged(options);
     let stored = container.state;
-    if (replacement && strategy.renameChild) {
-      const departed = departing === undefined ? undefined : new Set([departing]);
-      const renamed = projectedRename(view, read, parent, departed, replacement, strategy);
+    if (renamed) {
       if ('state' in renamed) stored = renamed.state;
       if (renamed.options) {
         options = mergeConfigRecord(options, renamed.options);
@@ -341,13 +359,37 @@ function askHost(
         }
       }
     }
+    const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
+    let state = notedState ? notedState.state : stored;
+    const depart = (id: NodeId) => {
+      state = projectedDepartureState(view, parent, state, id);
+    };
+    if (
+      projection.removeSlot &&
+      departing !== undefined &&
+      container.childOrder.includes(departing) &&
+      read(departing)?.lifecycle.state !== 'destroyed'
+    ) {
+      depart(departing);
+    }
+    if (replacement?.floatRestored) state = replacement.parentState;
+    else if (replacement) depart(replacement.group.id);
+    const beforeDeparture = arrangement;
+    const arrangedAfterDeparture = (config: unknown) =>
+      arrangementOf(view, parent, config, strategy, host, undefined, {
+        state,
+        storedState: view.getContainerState(parent.id),
+      });
+    if (state !== (notedState ? notedState.state : stored))
+      arrangement = arrangedAfterDeparture(options);
     const stack = arrangement?.arranges === 'stack' ? arrangement : undefined;
+    const tabsBefore = beforeDeparture?.arranges === 'stack' ? beforeDeparture : undefined;
     if (departing !== undefined && stack && order.includes(departing)) {
       const child = read(departing);
       if (child?.lifecycle.state === 'visible' && stack.includes(child)) {
         const visible = new Set(stack.items(items).map(({ id }) => id as NodeId));
         // The page showing now, which a pager may leave once this child has gone.
-        const before = stack.members(
+        const before = (tabsBefore ?? stack).members(
           order.flatMap((id) => {
             const each = read(id);
             return each && view.stateOf(each.lifecycle) === 'visible' ? each : [];
@@ -369,26 +411,11 @@ function askHost(
         );
         if (selection) {
           options = mergeConfigRecord(options, stack.patch({ activeId: selection.activeId }));
-          arrangement = arranged(options);
+          arrangement = arrangedAfterDeparture(options);
         }
       }
     }
 
-    const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
-    let state = notedState ? notedState.state : stored;
-    const depart = (id: NodeId) => {
-      state = projectedDepartureState(view, parent, state, id);
-    };
-    if (
-      projection.removeSlot &&
-      departing !== undefined &&
-      container.childOrder.includes(departing) &&
-      read(departing)?.lifecycle.state !== 'destroyed'
-    ) {
-      depart(departing);
-    }
-    if (replacement?.floatRestored) state = replacement.parentState;
-    else if (replacement) depart(replacement.group.id);
     if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
 
     let cached: StrategyAnswers | undefined;
@@ -638,10 +665,9 @@ function layoutAnswerInputs(
 /** Layout inputs for an unprojected publication query. Collapse policy reads live drag state. */
 export function publicationLayoutInputs(
   view: StoreView,
-  parentId: NodeId,
+  parent: Node | undefined,
 ): readonly unknown[] | undefined {
   if (view.store.collapsePolicy) return undefined;
-  const parent = view.getNode(parentId);
   if (!parent) return [];
   const projection = {};
   return layoutAnswerInputs(
@@ -712,6 +738,7 @@ export function shownChildren(
 export function drawsChild(view: StoreView, parent: Node, child: NodeId): boolean | undefined {
   const showing = childrenShowing(view, parent).get(child);
   if (showing === 'unplaced') return false;
+  if (showing === 'unknown' && parent.hints?.render === 'flow') return true;
   return showing === 'open' || showing === 'small' || showing === 'collapsed' ? true : undefined;
 }
 
@@ -733,10 +760,15 @@ export function chosenChild(
   if (!leavesOut) return undefined;
   if (drawn.length <= 1) return drawn[0];
   // A wrapper can draw some children outside the arrangement that chooses.
-  const members = arrangementOf(view, parent)?.members(
-    view.getChildren(parent.id).filter((child) => view.stateOf(child.lifecycle) === 'visible'),
-  );
-  const chosen = members ? drawn.filter((id) => members.has(id)) : drawn;
+  const arrangement = arrangementOf(view, parent);
+  if (!arrangement) return undefined;
+  const visible: Node[] = [];
+  for (const id of parent.container?.childOrder ?? []) {
+    const child = view.getNode(id);
+    if (child && view.stateOf(child.lifecycle) === 'visible') visible.push(child);
+  }
+  const members = arrangement.members(visible);
+  const chosen = drawn.filter((id) => members.has(id));
   return chosen.length === 1 ? chosen[0] : undefined;
 }
 

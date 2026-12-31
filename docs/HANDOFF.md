@@ -5,16 +5,28 @@ For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## Next (2026-12-30)
+## Next: 3.1.0 (2026-12-31)
 
-- **The next nightly is the check on the Firefox focus tests** (09c9072a): `gh run list --workflow e2e-engines.yml`. Every nightly on
-  `main` from 2026-12-27 to 2026-12-30 failed, the last one started before the fix.
-- **`scour551-tear-b1` still holds eight tear fixes `main` lacks** (`tear` D32, D34 to D39, D41). skulkr left it out of its batch and no
-  later run redid them. It conflicts with `main` in `strategy-calls.ts`, `participants.ts`, `tear/{departure,float,hosts}.ts` and the
-  changelog. `scour542-group-b1` holds nothing: run 562 fixed the same 20 defects. Neither branch is deleted.
-- **This checkout's `node_modules` is behind the lockfile**: Playwright 1.64.1 (Firefox 157) against 1.66.1 (Firefox 162). Firefox 157
-  hides the F6 failure, and under Playwright it moves focus before a microtask runs, so the Tab tests fail there for another reason.
-  Run `npm ci` when no skulkr drain is using it, before trusting a local Firefox run.
+What the maintainer asked for, 2026-12-31: "pull and push. are we in a decent place to release 3.1?", "clean up the changelog. let's
+stop listing simple fixes there", "we're not releasing another fucking major", "don't pause the drain", "yes to making it faster",
+and "actually do all of those things" (split the engines workflow, run the three-engine suite on current `main`, and look into its
+`zoom-frame` and WebKit `desktop` failures).
+
+The number to move is failures in the three-engine suite, which `release.yml` waits on: 82 at defdc82fa (2026-12-31 nightly), 3 at
+1269c08b8. Read it with `gh run list --workflow e2e-engines.yml`, then `gh run view <id>`.
+
+- **The last 3 are fixed by the `release-test-fixes` merge** and pass on Linux runners: Firefox's two `content-sizing` specs, and WebKit's
+  `desktop-fit` one, a real bug where the browser has no `currentCSSZoom`. The branch also gives the `strip.seam-reach` sweeps a
+  longer limit, which failed CI at 1269c08b8, and holds a desktop still as a zoom comes off it.
+- **Next: a three-engine run and CI on the commit to be released,** both green. The maintainer okayed pushing `main` with that branch
+  merged (2026-12-31). A tag names one commit, so the drain can keep running. Tagging waits for the maintainer's word.
+- **To check one spec on a Linux runner,** push the branch and run the `E2E probe` workflow on it. It always reports success: read the
+  counts in its log. A Mac can pass what Linux fails, as WebKit's zoom did.
+- **Fix what turns up before the release** instead of putting it off; the maintainer wants a very good reason to defer a fix.
+- **Before tagging,** remove any plain fix lines that fix runs already under way added to the changelog's `Unreleased`.
+- **`npx playwright test --project webkit <files>` reads the files as projects.** Write `--project=webkit`. Browser runs go through
+  `onto do --gui`, never on this machine, scripts included.
+
 - **`main` moves by itself.** A skulkr fix drain and triage drain run on this repo and commit to local `main`. The maintainer okayed pushing
   the build fix and the 2026-12-30 push, not the ledger commits that keep arriving: read `git log --oneline @{u}..HEAD` and ask
   before pushing. A batch cut before 30dcd009 (the TS4076 fix) fails to build until it merges `main`.

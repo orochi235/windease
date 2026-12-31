@@ -1708,8 +1708,8 @@ if (floating) {
 A strategy of your own floats children by carrying a `float` hook: the placement
 keys it writes, a pure `place` that returns them and any next state for a
 child set down at a point, and an optional pure `release` that returns the
-state once a child docks out. If it keeps positions in its state, add
-`renameChild` too, so a split or a stack hands the position to the new group.
+state once a child docks out. If it keeps positions in its state or stores placement keyed by child ID, add
+`renameChild` so a split or stack can hand the position to the new group without a measured viewport.
 
 See the **Tear out** story.
 
@@ -2334,9 +2334,10 @@ axis, the pixels needed and the pixels available, before anything is changed.
 `splitInto` checks the two panes against the onto-pane's slot. Drop-driven
 splits pass no `strict`.
 
-A strict split that flattens into a built-in same-axis strip checks the split pane's
-slot budget and, when the viewport is known, the floors in the resulting row.
-A registered row judges the split in its viewport when known, or lays out the split
+A strict split that flattens into a same-axis strip checks the split pane's slot
+budget and, when the viewport is known, the floors in the resulting row. This
+applies to wrappers and registrations that use the built-in strip layout.
+A row with its own layout judges the split in its viewport when known, or lays out the split
 panes within the supplied slot when no viewport is available. Pass the row's
 viewport as `strict.rowSize` to judge the whole row: a
 split passes when an automatic sibling, or the rest of a row with shares, can
@@ -3192,43 +3193,45 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
-### Layout pointers
+### 3.1.0 — layout pointers
 
 Pass a layout-space point to `runStrategyForContainer` or
 `ContainerHost.setPointer`. Convert a branded screen point to the layout's
 coordinates first. Plain layout-coordinate literals still work.
 
-### Headless tree strategies
+### 3.1.0 — headless tree strategies
 
 Strategies passed to `layoutTree` follow `StrategyRegistryEntry`. Provide
 `initialState` when a strategy requires state, or accept `undefined` in its
 state hooks.
 
-### Golden Layout saves with popouts or responsive layouts
+### 3.1.0 — Golden Layout saves with popouts or responsive layouts
 
 `fromGoldenLayout` requires a single layout tree. Dock any open popouts and
 save again before importing. Supply a fixed arrangement with
 `settings.responsiveMode` omitted or set to `'none'`. If a save has more than
 one stack flagged as maximised, clear the extra flags before importing.
 
-### Golden Layout tab selection
+### 3.1.0 — Golden Layout tab selection
 
 Set `activeItemIndex` only on a stack in a `GoldenItem`. Put each selection
 on the stack that owns the tabs.
 
-### React drop resolver points
+### 3.1.0 — React drop resolver points
 
 `useDropTarget` passes a `ScreenPoint` to its drop intent and insertion-index
 callbacks. If you invoke either callback directly, pass viewport coordinates
 through `screenPoint({ clientX, clientY })`. Existing callback implementations that accept
 plain coordinate objects still work.
 
+### 3.1.0 — Emacs frames need room for the main area
+
 `emacsFrame` rejects opposed side fractions that leave no room for the main
 area. Reduce the left and right fractions or the top and bottom fractions so
 each pair totals less than 1. An unspecified side fraction defaults to 0.2
 when that side has windows.
 
-### Preset roots have their own type
+### 3.1.0 — preset roots have their own type
 
 Use `RootPresetNode` from `windease/nuts` for a value assigned to `Preset.mechanics`.
 If you promote a nested node to a preset root, omit its parent-relative `placement`.
@@ -3260,6 +3263,7 @@ A pane dropped into a `desktop` from another container needs a size to be drawn 
 width or height is missing, zero or not finite used to be accepted and then not drawn; the drop is
 now refused. Give the pane a `hints.preferredSize` or a `placement.size`. Reordering a window
 already in the desktop, and dropping an icon, are not affected.
+
 ### 3.1.0 — `focus.successor` can follow earlier removals
 
 When one operation removes several panes, `focus.successor` can now arrive after the
@@ -3274,6 +3278,31 @@ that declared no axis used to report `'y'` whatever its flow. A callback returni
 needs no change; one that relied on `'y'` can pass it to `resolveDropIntent` itself. In a grid turned
 a quarter, a split from `resolve` now names screen axes, as `axis` and `rects` do, and one your callback returns is
 read that way.
+
+### 3.1.0 — strategy registries require seeded state
+
+Registries, including the React provider and headless store options, now enforce
+[seeded state](#300--a-stateful-layoutstrategy-must-seed-its-state) at registration. If any hook requires concrete state, keep
+`initialState` visible on the registered strategy's type.
+
+### 3.1.0 — strategy hook inputs accept all child IDs
+
+`LayoutStrategy<State, Id>` uses `Id` for results. The host can pass any
+`ItemId` (a string) to `depart`, `renameChild`, `navigate`, and `canAccept`.
+Update those hooks to accept strings and narrow IDs before looking up entries
+keyed by a subset of the container's children.
+
+Hook parameters are checked against every input their callers can supply.
+Handle an omitted `canAccept` context and an undefined state whenever the
+corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
+that hold strategies with different state and affordance metadata types.
+
+### 3.1.0 — grid drop targets and stored cells
+
+Custom `cellAt` hooks return `LayoutDropCell`. A flow insertion supplies
+`flowBefore` and cannot also supply `before` or `priority`. Stored
+`LayoutPlacement.cell` takes a `LayoutCell`, which reserves a grid coordinate.
+For a flow insertion, update the child order and clear its stored cell.
 
 ### 3.0.0 — operations commit whole
 
@@ -3362,33 +3391,23 @@ Screen positions have their own types, so passing one where layout pixels belong
 annotated `Rect` there becomes `ScreenRectInput`. `elementFrame(el)` measures an element and
 converts between the two.
 
-### 3.0.0 — strategy hook inputs accept all child IDs
-
-`LayoutStrategy<State, Id>` uses `Id` for results. The host can pass any
-`ItemId` (a string) to `depart`, `renameChild`, `navigate`, and `canAccept`.
-Update those hooks to accept strings and narrow IDs before looking up entries
-keyed by a subset of the container's children.
-
-Hook parameters are checked against every input their callers can supply.
-Handle an omitted `canAccept` context and an undefined state whenever the
-corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
-that hold strategies with different state and affordance metadata types.
-
 ### 3.0.0 — strategies rename a replaced child
 
 Splitting a pane, stacking onto it, and unsplitting put one child in another's slot. The store used
 to carry over the ids it knew a strategy kept, and missed some: a floating pane anchored to, or
 filling, the pane you split fell back to the container's corner. Now it asks the strategy, through
-`renameChild({ from, to, items, hidden, state, options })`, which returns the next state, a config patch, or
-neither. Returning `state: undefined` resets the state; leave the key out to keep it.
+`renameChild({ from, to, items, hidden, state, options })`, which can return the next state, a config patch, and a `placement` patch for the incoming child. Returning `state: undefined` resets the state; leave the key out to keep it.
 
 Strategy factories can set `pressSignature` to a stable string describing captured options. If both versions of a strategy provide a signature, changing it ends a held affordance press. Equal signatures preserve presses across equivalent factory calls.
 
-The built-in strategies implement it, and the wrappers pass it on. Two kinds of custom strategy need
-a change:
+A click affordance can set `action` to a stable identifier so its wording can change during a press. The binding falls back to `label` when there is no `action`. If a name-only control reuses one ID for different actions, give each action a distinct `action`.
 
-- One that keeps child ids in its state or config should add `renameChild`. Without it those ids go
-  stale, as they did before.
+The built-in strategies implement it, and the wrappers pass it on. Custom strategies should follow these rules:
+
+- One that keeps child IDs in state, config, or placement should add `renameChild`. The outgoing
+  placement is on the `from` item. A placement patch carries the position even without a viewport
+  and takes precedence over repositioning with `float.place`. With only `float.place` and no
+  measured viewport, the store carries the original placement as-is.
 - One whose `float` hook had `replace` moves it, since `FloatHook.replace` is gone:
 
 ```diff
@@ -3483,13 +3502,6 @@ tree it left.
 | `LayoutPreview` as the input to a host preview | Use `HostPreview` with a registered pane id, cursor, and optional index, cell, or split. Pass `LayoutPreview` to strategies. |
 | `getDropPreview` on a custom strategy | Removed; the preview is the strategy's ordinary `layout` over the tree the drop leaves. The `DropPreview` type goes with it |
 
-### 3.0.0 — grid drop targets and stored cells
-
-Custom `cellAt` hooks return `LayoutDropCell`. A flow insertion supplies
-`flowBefore` and cannot also supply `before` or `priority`. Stored
-`LayoutPlacement.cell` takes a `LayoutCell`, which reserves a grid coordinate.
-For a flow insertion, update the child order and clear its stored cell.
-
 ### 3.0.0 — cell fit requires a cell drop mode
 
 `DropConfig` is a type union. Use `fit: 'refuse'` with `cell: true` or
@@ -3560,10 +3572,6 @@ Add the hook, or admit the missing state:
 `StatefulLayoutStrategy` is gone; `LayoutStrategy` now says the same. Code
 generic over `TState` that builds a strategy can type it as
 `LayoutStrategyHooks`, where `initialState` stays optional.
-
-Registries, including the React provider and headless store options, enforce
-this requirement at registration. If any hook requires concrete state, keep
-`initialState` visible on the registered strategy's type.
 
 ### 3.0.0 — read-only placement records
 

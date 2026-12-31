@@ -11,12 +11,15 @@ export default {
     extensions: ['ts', 'tsx', 'css'],
     // A story's stylesheet is sample chrome; the stories themselves stay, since the e2e suite drives them.
     exclude: [/\.test\.[^/]+$/, /\.d\.ts$/, /(^|\/)fixtures\//, /^src\/react\/stories\/.*\.css$/],
-    // 7 gives `nuts` (8 files) and `focus` (7) areas of their own; smaller directories read with their parent.
-    minFiles: 7,
+    // 5 gives `react/container` (5 files) and `react/container-layout` (6, 1,700 lines) areas of their own; smaller
+    // directories read with their parent.
+    minFiles: 5,
+    // `src/react/container` can't be `react.container`: names.json gives that id to `react_1`.
     // `src` → `core`; `src/react/stories` → `stories`; `src/layout` → `layout`; `src/react/dnd` → `react.dnd`.
     areaId: (dir) =>
       dir
         .replace(/^src\/react\/stories$/, 'stories')
+        .replace(/^src\/react\/container$/, 'react.container-element')
         .replace(/^src$/, 'core')
         .replace(/^src\//, '')
         .replace(/\//g, '.'),
@@ -51,7 +54,8 @@ export default {
       'one; a write to store state that bypasses `src/store/write.ts` is a defect, since an undo would miss it.',
     ].join(' '),
     fixer: [
-      'Every fix a user of the published package could notice gets a line under `## Unreleased` in CHANGELOG.md.',
+      'Do not list a bug fix in CHANGELOG.md. Add a line under `## Unreleased` only when the fix breaks existing code, adds',
+      'public API, or changes documented behavior an app may have to react to; a break also needs a README note.',
       'Diagnostics go through `trace(category, …)`, never `console.log`.',
     ].join(' '),
   },

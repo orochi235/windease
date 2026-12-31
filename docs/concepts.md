@@ -407,11 +407,13 @@ the live machine in truth.
 
 Some records publish together, once every one of their gates is open. A
 container and the child its layout has just chosen over the others (a stack's
-front tab, a zoomed pane) are such a pair while that child is still
-withheld, so the layout never falls back to another child in between. So are a
-focus handoff and every container that switches from the old focus to the new
-one. Which child is chosen is the strategy's answer, wrappers and pages
-included, never a reading of `activeId`. Neither side opens the other's dwell.
+front tab, a zoomed pane) publish together if the updated container would
+choose differently using the currently published children. An unpublished
+child or a child still published under another parent also waits to publish
+with the container. A focus handoff includes any dirty container whose update
+would change whether it draws a child on either focus path over the published
+children. The strategy determines the choice, including for wrappers and
+pages. Neither side opens the other's dwell.
 
 **Pending** is the third observable state: a node whose truth has moved
 but whose published record hasn't caught up yet. `store.getPending(id)`
@@ -659,7 +661,10 @@ validates, then in one transaction writes `size` to `hints.preferredSize`
 placement, sets the state, and calls `moveNode`. `dockNode` is the reverse —
 `moveNode` into a stack, clear the old parent's `keys`, give back the replaced
 size if `preferredSize` still holds the one written, and `release` the child
-from the old parent's state. Either throws, and changes nothing, when emptying
+from the old parent's state. A hosted strategy's successful `depart` handles
+structural departure. `release` handles in-place docks and moves where that
+strategy's hosted `depart` did not run successfully. Either command throws,
+and changes nothing, when emptying
 the pane's old parent would dissolve the container it is headed for.
 
 Supply `size` for an ordinary tab that has no usable fixed, preferred, or
@@ -680,10 +685,14 @@ key to track the size it replaced in that case.
 The drag engine calls both for a stack with `tear: 'float'`. While a tab from
 such a stack hovers the stack's nearest ancestor with a `float` hook, the hover
 is `{ targetId, accepted, tear: true }` — no intent, no index, no live preview —
-and a drop floats it with its corner at the cursor, relative to that target's
-`bounds()`. Without `tearSize`, the size is the rect the stack's strategy gives
-its body at the stack's registered `bounds()`: the host measures, the engine
-lays out. A tear is refused under the target's `lock.arrange`, and into a parent
+and a drop floats it with its corner at the cursor. The engine uses the
+target's `contentPoint()` when supplied. Otherwise it maps the cursor through
+the unclipped `frame()` and `scale()`, using `bounds()` as the frame when no
+frame callback is registered. The destination layout uses `layoutExtent()`
+when supplied, or the frame's extent in layout units. Without `tearSize`, the
+engine uses the drawn tab body when available, or lays out the stack at its
+registered layout extent or frame size to measure the body. A tear is refused
+under the target's `lock.arrange`, and into a parent
 whose child order the host controls.
 
 ## React layer

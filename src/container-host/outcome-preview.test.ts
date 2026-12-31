@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CollapsePolicy } from '../collapse.js';
-import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
-import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
-import { DragEngine } from '../dnd/DragEngine/index.js';
-import { focusHosts } from '../focus/strategy-visibility.js';
+import { applyDrop } from '../drag-engine/commit/apply.js';
+import type { DropPlan } from '../drag-engine/commit/plan.js';
+import { DragEngine } from '../drag-engine/index.js';
+import { focusHosts, watchHosts } from '../focus/strategy-visibility.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
 import type { AnyLayoutStrategy, HostPreview, LayoutStrategy, Overflow } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { runStrategyForContainer } from '../run-strategy.js';
 import { runTrial } from '../store/trial.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { ContainerHost } from './host.js';
@@ -130,6 +131,93 @@ describe('previewLayout', () => {
     expect(after).toBeDefined();
     expect(preview.get(b)).toEqual(after);
   }
+
+  it('compares handles with the explicit state of the first headless draw', () => {
+    const { store, z, a, b, p } = sideBySide();
+    const strategy: LayoutStrategy<NodeId | undefined> = {
+      ...(stripStrategy as unknown as LayoutStrategy<NodeId | undefined>),
+      initialState: () => b,
+      layout(input) {
+        const result = stripStrategy.layout(
+          input as unknown as Parameters<typeof stripStrategy.layout>[0],
+        );
+        return {
+          ...result,
+          affordances: [
+            {
+              id: 'stateful',
+              kind: 'resize-x',
+              childId: input.preview ? a : (input.state ?? b),
+              rect: { x: 0, y: 0, w: 10, h: 10, z: 0 },
+            },
+          ],
+        };
+      },
+    };
+    const layout = runStrategyForContainer(store, z, viewport, strategy, a, {
+      insertId: p,
+      cursor: { x: 1, y: 1 },
+    });
+    expect(layout.isPreview).toBe(true);
+    expect(layout.affordances.map(({ childId }) => childId)).toEqual([a]);
+  });
+
+  it('refreshes preview seam bounds when a locked placement control changes', () => {
+    const { store, z, a, b, p } = sideBySide();
+    const third = asNodeId('third');
+    pane(store, third, z);
+    store.updateContainerConfig(z, { axis: 'y', resizeMode: 'neighbor', fill: false });
+    store.setLock(third, { resize: true });
+    for (const id of [a, b, third, p])
+      store.patchPlacement(id, { size: { h: 240 } }, { force: true });
+    const host = new ContainerHost(store, z, registry);
+    host.setViewport({ w: 200, h: 600 });
+    host.setPreview({ insertId: p, insertIndex: 3, cursor: { x: 1, y: 590 } });
+    const travel = () => {
+      const layout = host.layout();
+      expect(layout.isPreview).toBe(true);
+      return layout.affordances.find(({ id }) => id === 'resize-y-b')?.bounds?.atMax;
+    };
+    expect(travel()).toBe(false);
+    const release = host.registerPlacementControl(third, vi.fn());
+    expect(travel()).toBe(true);
+    release();
+    expect(travel()).toBe(false);
+    host.destroy();
+  });
+
+  it('hides a reveal handle whose direction changes in the trial', () => {
+    const { store, z, a, p } = sideBySide();
+    const strategy: AnyLayoutStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+        return {
+          ...result,
+          affordances: [
+            {
+              id: 'reveal',
+              kind: 'resize-x',
+              childId: a,
+              rect: { x: 0, y: 0, w: 10, h: 10, z: 0 },
+              reveal: {
+                id: a,
+                threshold: 24,
+                direction: input.items.some(({ id }) => id === p) ? -1 : 1,
+              },
+            },
+          ],
+        };
+      },
+    };
+    const host = new ContainerHost(store, z, new Map([['strip', strategy]]));
+    host.setViewport(viewport);
+    expect(host.layout().affordances[0]?.reveal?.direction).toBe(1);
+    host.setPreview({ insertId: p, cursor: { x: 1, y: 1 } });
+    expect(host.layout().isPreview).toBe(true);
+    expect(host.layout().affordances).toEqual([]);
+    host.destroy();
+  });
 
   it('does not read preview affordance bounds until the renderer does', () => {
     const { store, z, a, p } = sideBySide();
@@ -264,6 +352,46 @@ describe('previewLayout', () => {
     expect(options.sizes.get(options.selected)).toBe(100);
     expect(options.graph).not.toBe(graph);
     expect(options.graph.self).toBe(options.graph);
+    host.destroy();
+  });
+
+  it('localizes a split pointer and cursor at the sticky slot’s shown position', () => {
+    const { store, z, a, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const outer: AnyLayoutStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+        const slot = input.items.at(-1)!;
+        return { ...result, sticky: new Map([[slot.id, { x: 0 }]]) };
+      },
+    };
+    const read = vi.fn();
+    const inner: AnyLayoutStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        if (input.preview) read(input.pointer, input.preview.cursor);
+        return stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+      },
+    };
+    const host = new ContainerHost(
+      store,
+      z,
+      new Map([...registry, ['outer', outer], ['strip', inner]]),
+    );
+    host.setViewport(viewport);
+    host.setPointer({ x: 260, y: 10 });
+    host.setScroll({ x: 240, y: 0 }, { w: 160, h: 100 });
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 260, y: 10 },
+      split: { ontoId: a, axis: 'x', edge: 'start' },
+    });
+    expect(host.layout().isPreview).toBe(true);
+    expect(read).toHaveBeenLastCalledWith({ x: 20, y: 10 }, { x: 20, y: 10 });
+    host.setScroll({ x: 250, y: 0 }, { w: 160, h: 100 });
+    expect(host.layout().isPreview).toBe(true);
+    expect(read).toHaveBeenLastCalledWith({ x: 10, y: 10 }, { x: 10, y: 10 });
     host.destroy();
   });
 
@@ -431,6 +559,37 @@ describe('previewLayout', () => {
     host.destroy();
   });
 
+  it('applies a split child’s sticky inset inside the wrapper at rest', () => {
+    const { store, z, a, p } = sideBySide();
+    store.setStrategy(z, 'outer');
+    const inner: AnyLayoutStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+        return {
+          ...result,
+          sticky: new Map([[a, { y: 8, trailingY: true }]]),
+        };
+      },
+    };
+    const host = new ContainerHost(
+      store,
+      z,
+      new Map([...registry, ['outer', stripStrategy as never], ['strip', inner]]),
+    );
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 5, y: 80 },
+      split: { ontoId: a, edge: 'start', axis: 'y', config: { fill: true } },
+    });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    expect(layout.placements.get(a)).toMatchObject({ y: 42, h: 50 });
+    expect(layout.sticky?.has(a)).not.toBe(true);
+    host.destroy();
+  });
+
   it('shows both halves in the filtered slot with its sticky inset and visual channels', () => {
     const { store, z, a, b, p } = sideBySide();
     store.setStrategy(z, 'outer');
@@ -473,6 +632,72 @@ describe('previewLayout', () => {
       expect(layout.sticky?.get(id)).toEqual({ y: 168 - y - h, trailingY: true });
     }
     expect(layout.channels?.get(a)).not.toBe(layout.channels?.get(p));
+    host.destroy();
+  });
+
+  it.each([
+    ['start', false, false],
+    ['end', false, false],
+    ['start', true, true],
+    ['end', true, true],
+  ] as const)(
+    'keeps trial paint order for an overlapping %s split (%s, %s)',
+    (edge, siblings, wrapped) => {
+      const { store, z, a, b, p } = sideBySide();
+      const after = asNodeId('after');
+      if (siblings) pane(store, after, z);
+      store.setStrategy(z, 'outer');
+      if (wrapped) store.updateContainerConfig(z, { drop: { wrap: { strategyId: 'stack' } } });
+      const outer: AnyLayoutStrategy = {
+        name: 'overlapping',
+        layout: ({ items }) => ({
+          placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, ...viewport }])),
+          affordances: [],
+        }),
+      };
+      const host = new ContainerHost(store, z, new Map([...registry, ['outer', outer]]), {
+        includeChild: ({ id }) => siblings || id !== b,
+      });
+      for (const id of [a, p]) store.setHints(id, { preferredSize: { w: 300, h: 100 } });
+      host.setViewport(viewport);
+      host.setPreview({
+        insertId: p,
+        cursor: { x: 10, y: 10 },
+        split: { ontoId: a, edge, axis: 'x', config: { overflowMode: 'overlap' } },
+      });
+      const { isPreview, placements } = host.layout();
+      expect(isPreview).toBe(true);
+      const first = placements.get(edge === 'start' ? p : a)!;
+      const second = placements.get(edge === 'start' ? a : p)!;
+      expect(second.x).toBeLessThan(first.x + first.w);
+      expect(first.z).toBeLessThan(second.z);
+      if (siblings) {
+        expect(placements.get(b)!.z).toBeLessThan(first.z);
+        expect(second.z).toBeLessThan(placements.get(after)!.z);
+      }
+      host.destroy();
+    },
+  );
+
+  it('includes both flattened split panes in the current page', () => {
+    const { store, z, a, p } = sideBySide();
+    store.setStrategy(z, 'pages');
+    store.updateContainerConfig(z, { mode: 'flowed', inner: { cell: { w: 100, h: 100 } } });
+    const host = new ContainerHost(
+      store,
+      z,
+      new Map([...registry, ['pages', pageStrategy(gridStrategy) as never]]),
+    );
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 150, y: 20 },
+      split: { ontoId: a, edge: 'start', axis: 'x' },
+    });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    expect(layout.pageMembers?.has(a)).toBe(true);
+    expect(layout.pageMembers?.has(p)).toBe(true);
     host.destroy();
   });
 
@@ -519,6 +744,9 @@ describe('previewLayout', () => {
     await Promise.resolve();
     const slot = layoutOutcome(store.published, z, inputs).placements.get(plan.wrapperId)!;
     const committed = layoutOutcome(store.published, plan.wrapperId, { viewport: slot, registry });
+    expect(committed.unplaced).toHaveLength(1);
+    expect(preview?.unplaced).toEqual(committed.unplaced);
+    expect(preview?.withheld).toEqual(committed.withheld);
     for (const id of [a, p]) {
       const bar = committed.channels?.get(id);
       expect(bar).toBeDefined();
@@ -579,6 +807,27 @@ describe('previewLayout', () => {
     pane(store, t, z);
     return { store, z, o, g, p, s, t };
   }
+
+  it('names the drawn group slot as the owner of a withheld tab band', () => {
+    const { store, z, o, g, p, t } = column();
+    store.setStrategy(z, 'stack');
+    store.updateContainerConfig(z, { activeId: g, headerSize: 20 });
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: o,
+      index: undefined,
+      clearCell: false,
+    } as const;
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z });
+    expect(preview?.placements.has(g)).toBe(true);
+    expect(preview?.channelRects).toContainEqual(
+      expect.objectContaining({
+        enclosing: { pane: true, owners: new Map([[t, g]]) },
+      }),
+    );
+  });
 
   it('gives a dissolving group the rect its survivor takes', async () => {
     const { store, z, o, g, p, s, t } = column();
@@ -991,6 +1240,26 @@ describe('hand-set drop previews', () => {
     expect(result.isPreview).toBeFalsy();
     expect(result.placements.has(moving)).toBe(true);
     expect(store.truth.getParent(moving)?.id).toBe(target);
+    host.destroy();
+  });
+
+  it('publishes a replacement measurement only when the detached host attaches', async () => {
+    const [root, nested] = ids('root', 'nested');
+    const store = new Store();
+    container(store, root);
+    container(store, nested, root);
+    store.updateContainerConfig(nested, { overflowMode: 'unplaced' });
+    const host = new ContainerHost(store, nested, registry, { detached: true });
+    const notify = vi.fn();
+    const unwatch = watchHosts(store, notify);
+    host.setViewport(viewport);
+    expect(host.layout().viewport).toEqual(viewport);
+    await Promise.resolve();
+    expect(notify).not.toHaveBeenCalled();
+    host.attach();
+    await Promise.resolve();
+    expect(notify).toHaveBeenCalledTimes(1);
+    unwatch();
     host.destroy();
   });
 

@@ -2,6 +2,7 @@ import { departureNodes } from '../drop-departure.js';
 import type { LayoutCell } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
+import { whenTransactionSettles } from '../store/transaction.js';
 import type { TruthView } from '../store/view.js';
 import { trace } from '../trace.js';
 
@@ -97,7 +98,8 @@ export function commitControlled(
   requestedParentId: NodeId,
   reader: TruthView,
   insertIndex?: number,
-): boolean {
+  finalize?: () => boolean,
+): boolean | undefined {
   const calls = prepareControlled(
     store,
     orderControlFor,
@@ -106,9 +108,7 @@ export function commitControlled(
     reader,
     insertIndex,
   );
-  if (!calls) return false;
-  calls();
-  return true;
+  return calls?.(false, undefined, finalize);
 }
 
 /** Build each owner's proposal from the tree the drop offers that owner. */
@@ -119,7 +119,9 @@ export function prepareControlled(
   requestedParentId: NodeId,
   reader: TruthView,
   insertIndex?: number,
-): ((storeBacked?: boolean, admitted?: TruthView) => void) | undefined {
+):
+  | ((storeBacked: boolean, admitted?: TruthView, finalize?: () => boolean) => boolean | undefined)
+  | undefined {
   const membership = store.truth.getNode(movedId)?.membership;
   const settled = reader.getNode(movedId)?.membership;
   if (!membership || !settled) return undefined;
@@ -134,10 +136,12 @@ export function prepareControlled(
       : undefined;
   if (!toCommit && !fromCommit && !requestedCommit) return undefined;
 
-  const order = (id: NodeId, tree: TruthView) => [
-    ...(tree.getNode(id)?.container?.childOrder ?? []),
-  ];
-  const index = requestedIndex(store, movedId, requestedParentId, insertIndex);
+  const orderOf = (id: NodeId, tree: TruthView) => tree.getNode(id)?.container?.childOrder;
+  const order = (id: NodeId, tree: TruthView) => [...(orderOf(id, tree) ?? [])];
+  const requestedBefore = orderOf(requestedParentId, store.truth);
+  const available =
+    (requestedBefore?.length ?? 0) - Number(requestedBefore?.includes(movedId) ?? false);
+  const index = Math.max(0, Math.min(insertIndex ?? available, available));
   const proposal = (tree: TruthView, landing: typeof settled): ChildOrderChange => {
     const destination = landing.parentId;
     const settledCell = landing.placement.cell as LayoutCell | undefined;
@@ -158,28 +162,73 @@ export function prepareControlled(
       ...(cell !== undefined ? { cell: { ...cell } } : clearsCell ? { clearsCell: true } : {}),
     };
   };
-  return (storeBacked, admitted) => {
+  return (storeBacked, admitted, finalize) => {
     const tree = admitted ?? reader;
     const landing = tree.getNode(movedId)?.membership;
     if (!landing) return;
     const handoff = (commit: ChildOrderCommit | undefined, id: NodeId) =>
-      commit && (storeBacked === undefined || isStoreOrderCommit(commit) === storeBacked)
-        ? { commit, order: order(id, tree), change: proposal(tree, landing) }
+      commit && isStoreOrderCommit(commit) === storeBacked
+        ? { id, commit, order: order(id, tree), change: proposal(tree, landing) }
         : undefined;
-    const destination = handoff(toCommit, toParentId);
-    const source = handoff(fromCommit, fromParentId);
-    const requested = handoff(requestedCommit, requestedParentId);
-    store.transact(() => {
-      destination?.commit(destination.order, destination.change);
-      source?.commit(source.order, source.change);
-      requested?.commit(requested.order, requested.change);
-    }, 'controlledDrop');
-    trace('dnd', `drop: ${movedId} → ${landing.parentId} (controlled)`);
+    const destinationId = landing.parentId;
+    const requestedAfter = storeBacked ? undefined : orderOf(requestedParentId, tree);
+    const requestedChanged =
+      !storeBacked &&
+      requestedAfter !== requestedBefore &&
+      (requestedAfter?.length !== requestedBefore?.length ||
+        requestedAfter?.some((id, index) => id !== requestedBefore?.[index]));
+    const destination = storeBacked
+      ? handoff(toCommit, toParentId)
+      : handoff(orderControlFor(destinationId), destinationId);
+    const source = storeBacked
+      ? handoff(fromCommit, fromParentId)
+      : destinationId === fromParentId
+        ? undefined
+        : handoff(orderControlFor(fromParentId), fromParentId);
+    const requested = storeBacked
+      ? handoff(requestedCommit, requestedParentId)
+      : requestedChanged &&
+          requestedParentId !== destinationId &&
+          requestedParentId !== fromParentId
+        ? handoff(orderControlFor(requestedParentId), requestedParentId)
+        : undefined;
+    const deliver = () => {
+      store.transact(() => {
+        destination?.commit(destination.order, destination.change);
+        source?.commit(source.order, source.change);
+        requested?.commit(requested.order, requested.change);
+      }, 'controlledDrop');
+      trace('dnd', `drop: ${movedId} → ${destinationId} (controlled)`);
+    };
+    if (storeBacked) {
+      deliver();
+      return true;
+    }
+    if (!destination && !source && !requested) return undefined;
+    if (finalize?.() === false) return false;
+    const livePane = store.truth.getNode(movedId);
+    const relevant = [fromParentId, destinationId];
+    if (requested) relevant.push(requested.id);
+    const baseline = relevant.map((id) => [id, orderOf(id, store.truth)] as const);
+    const settled = (stood: boolean) => {
+      const pane = store.truth.getNode(movedId);
+      if (
+        !stood ||
+        pane?.lifecycle !== livePane?.lifecycle ||
+        pane?.membership !== livePane?.membership ||
+        baseline.some(([id, prior]) => orderOf(id, store.truth) !== prior) ||
+        [destination, source, requested].some(
+          (call) => call && orderControlFor(call.id) !== call.commit,
+        )
+      )
+        return;
+      try {
+        deliver();
+      } catch (error) {
+        trace('dnd', `drop failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
+    if (!whenTransactionSettles(store, settled)) settled(true);
+    return true;
   };
-}
-
-function requestedIndex(store: Store, movedId: NodeId, parentId: NodeId, index?: number): number {
-  const current = store.truth.getNode(parentId)?.container?.childOrder ?? [];
-  const available = current.length - Number(current.includes(movedId));
-  return Math.max(0, Math.min(index ?? available, available));
 }

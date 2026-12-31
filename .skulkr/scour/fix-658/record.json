@@ -1,0 +1,158 @@
+{
+ "run": 658,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "d6ca661c20150cc69e86604ce89122b3bda5501c",
+     "defects": [
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/types.ts"
+       ]
+      },
+      {
+       "id": "D225",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D218",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D221",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      },
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/landing.ts"
+       ]
+      },
+      {
+       "id": "D219",
+       "recurrent": false,
+       "files": [
+        "src/dnd/paneLayer.ts"
+       ]
+      },
+      {
+       "id": "D224",
+       "recurrent": false,
+       "files": [
+        "src/dnd/paneLayer.ts"
+       ]
+      },
+      {
+       "id": "D217",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts",
+        "src/dnd/insertionIndex.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "[D223] Replacement bounds retain the previous view’s scroller (scour) | fixed 78a132914",
+       "sha": "78a132914"
+      },
+      {
+       "id": "D225",
+       "verdict": "fixed",
+       "line": "[D225] Replacement bounds inherit the previous view’s depth (scour) | fixed 78a132914",
+       "sha": "78a132914"
+      },
+      {
+       "id": "D218",
+       "verdict": "fixed",
+       "line": "[D218] Replacement bounds inherit stale tear dimensions (scour) | fixed 78a132914 | Resource cost: DOM tear sizing can scan live registrations for a reader on the same element. Many concurrent views were not benchmarked.",
+       "sha": "78a132914"
+      },
+      {
+       "id": "D221",
+       "verdict": "fixed",
+       "line": "[D221] A portal detaches nested drop geometry from its moving pane (scour) | fixed ba0f27143 | Resource cost: Live DOM scans grow with ancestor depth and registrations per pane. Sample-local caches grow with the number of mapped pane and view pairs.",
+       "sha": "ba0f27143"
+      },
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "[D220] An in-place dock can preview the wrong insertion seam (scour) | fixed f8a281531 | Resource cost: Eligible local inserts repeat the docking-plan lookup during hover sampling. Cost depends on strategy wrappers and their tab-admission predicates.",
+       "sha": "f8a281531"
+      },
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "[D222] A drop that hides its arrival still shows an insertion seam (scour) | fixed 0f62aa4f3",
+       "sha": "0f62aa4f3"
+      },
+      {
+       "id": "D219",
+       "verdict": "fixed",
+       "line": "[D219] A collapsed sticky pane claims the grid probe (scour) | fixed 651259dbe",
+       "sha": "651259dbe"
+      },
+      {
+       "id": "D224",
+       "verdict": "fixed",
+       "line": "[D224] A covered heading anchors the frozen gutter (scour) | fixed 7876b694a",
+       "sha": "7876b694a"
+      },
+      {
+       "id": "D217",
+       "verdict": "fixed",
+       "line": "[D217] A collapsed flow child skews insertion-axis inference (scour) | fixed f515280dd",
+       "sha": "f515280dd"
+      }
+     ],
+     "commits": 8,
+     "branch": "scour658-dnd_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 214,
+       "total": 214
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.8948011,
+     "minutes": 25.1356
+    }
+   ]
+  }
+ ],
+ "commit": "d6ca661c20150cc69e86604ce89122b3bda5501c",
+ "on": "main",
+ "started": "2026-12-31T02:19:36.571Z"
+}

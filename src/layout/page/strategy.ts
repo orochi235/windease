@@ -27,6 +27,7 @@ import {
   PAGE_MODES,
   type PageConfig,
   type PageState,
+  pageBarHeight,
   pageFrame,
 } from './config.js';
 import {
@@ -508,11 +509,14 @@ export function pageStrategy<TInner>(
             ...context
           }) {
             const cfg = options as PageConfig;
-            if (cfg.mode === 'flowed') return null;
-            const { size, dy } = areaOf(container, cfg);
+            const bar = pageBarHeight(cfg, container.h);
+            const dy = cfg.barSide === 'top' ? bar : 0;
+            const h = container.h - bar;
             const y = point.y - dy;
-            if (size.h < container.h && (y < 0 || (dy === 0 && y >= size.h && y < container.h)))
+            if (h < container.h && (y < 0 || (dy === 0 && y >= h && y < container.h)))
               return undefined;
+            if (cfg.mode === 'flowed') return null;
+            const size = { w: container.w, h };
             const shown = shownWithSource(items, cfg, state?.page, undefined);
             const incumbent = items.find((item) => item.id === sourceId);
             if (incumbent && !shown.includes(incumbent)) return undefined;

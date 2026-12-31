@@ -4,11 +4,15 @@ import type { NodeId } from '../node.js';
 /** Groups required holding writes with the operation they make safe. */
 export const APPLY_ATOMIC_PLACEMENT = Symbol('applyAtomicPlacement');
 
+/** Notify a placement owner installed by observers of a committed write. */
+export const HAND_OFF_COMMITTED_PLACEMENT = Symbol('handOffCommittedPlacement');
+
 /** A move gesture must still be permitted when deferred writes begin. */
 export const REQUIRES_UNLOCKED_MOVE = Symbol('requiresUnlockedMove');
 
 export type AtomicPlacementProposals = readonly PlacementProposal[] & {
   [REQUIRES_UNLOCKED_MOVE]?: NodeId;
+  [HAND_OFF_COMMITTED_PLACEMENT]?: true;
   [APPLY_ATOMIC_PLACEMENT]?: (write: () => void) => void;
 };
 

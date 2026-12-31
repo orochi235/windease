@@ -3,7 +3,7 @@ import { type CollapseDrag, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { storeOrderCommit } from './dnd/controlledOrder.js';
-import type { AcceptPolicy } from './dnd/DragEngine/types.js';
+import type { AcceptPolicy } from './drag-engine/types.js';
 import type { GeometrySource } from './focus/types.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';

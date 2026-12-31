@@ -1,0 +1,475 @@
+{
+ "run": 677,
+ "areas": [
+  {
+   "area": "react.container-element",
+   "ledgerCommit": "eeb63caf6ea7ac2fc5ac189bbae548935285c94c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "931ccfb68ec5b90e76d50e1c945429ae985fc8a7",
+     "defects": [
+      {
+       "id": "D19",
+       "recurrent": true,
+       "files": [
+        "src/react/container/declarative.tsx",
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/dnd/insertionIndex.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/container/declarative.tsx"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/container/declarative.tsx"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/container/flow.tsx",
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx",
+        "src/react/container/flow.tsx"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/react/container/props.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] Nested wrapper hid panes from drop discovery | scour | fixed e41e53011",
+       "sha": "e41e53011"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] Matching ParentScope disabled child collection | scour | fixed e41e53011",
+       "sha": "e41e53011"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] Nested wrapper lost the preset’s layout order | scour | fixed e41e53011",
+       "sha": "e41e53011"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] Standalone declarative Container lacked a drop target | scour | fixed eedcf485a",
+       "sha": "eedcf485a"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] Boxless flow panes had zero-area split shades | scour | fixed a0576c644 | Resource cost is one contents-range measurement per visible preview frame.",
+       "sha": "a0576c644"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] Flow split shade painted behind the overlay | scour | fixed 46aa236e4",
+       "sha": "46aa236e4"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] Placed split shade ignored the visible pane’s layer | scour | fixed 0fbfcc4bc | Resource cost is a marker scan and one computed-layer read per placed shade commit.",
+       "sha": "0fbfcc4bc"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Placement preview erased a baseline drop target | scour | fixed 000fe9ec1 | Resource cost is a retained baseline marker set and a combined set rebuilt when markers change during a preview.",
+       "sha": "000fe9ec1"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Overlay controls appeared for omitted panes | scour | fixed 285b23194 | Resource cost is a marker-set comparison after DOM changes and a render when the set changes.",
+       "sha": "285b23194"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] Declarative viewport docs promised measurement | scour | fixed 6b5dd67e2",
+       "sha": "6b5dd67e2"
+      }
+     ],
+     "commits": 34,
+     "branch": "scour677-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.8858009615384619,
+     "minutes": 17.05625641025641
+    }
+   ]
+  },
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "931ccfb68ec5b90e76d50e1c945429ae985fc8a7",
+     "defects": [
+      {
+       "id": "D202",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D197",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D193",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D206",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D203",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D200",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts",
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D205",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D196",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D198",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D201",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D195",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D199",
+       "recurrent": false,
+       "files": [
+        "src/react/custom-element-upgrades.ts"
+       ]
+      },
+      {
+       "id": "D194",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D204",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D202",
+       "verdict": "fixed",
+       "line": "[D202] Removing the first pane erased the surviving resize report | scour | fixed 4388c5523",
+       "sha": "4388c5523"
+      },
+      {
+       "id": "D197",
+       "verdict": "fixed",
+       "line": "[D197] An unrelated axis change consumed a resize offer | scour | fixed 588897ef8",
+       "sha": "588897ef8"
+      },
+      {
+       "id": "D193",
+       "verdict": "fixed",
+       "line": "[D193] A new gesture discarded a pending resize report | scour | fixed 588897ef8",
+       "sha": "588897ef8"
+      },
+      {
+       "id": "D206",
+       "verdict": "fixed",
+       "line": "[D206] Deferred completion could outlive handle cleanup | scour | fixed 588897ef8",
+       "sha": "588897ef8"
+      },
+      {
+       "id": "D203",
+       "verdict": "fixed",
+       "line": "[D203] Handle unmount discarded a controlled resize report | scour | fixed 588897ef8",
+       "sha": "588897ef8"
+      },
+      {
+       "id": "D200",
+       "verdict": "fixed",
+       "line": "[D200] Keyboard hide omitted delayed restoration reports | scour | fixed 588897ef8",
+       "sha": "588897ef8"
+      },
+      {
+       "id": "D205",
+       "verdict": "fixed",
+       "line": "[D205] Blur discarded a corner handle’s resize report | scour | fixed 588897ef8",
+       "sha": "588897ef8"
+      },
+      {
+       "id": "D196",
+       "verdict": "fixed",
+       "line": "[D196] Grid seam reported a resize with no net track change | scour | fixed a3df3acbe",
+       "sha": "a3df3acbe"
+      },
+      {
+       "id": "D198",
+       "verdict": "fixed",
+       "line": "[D198] A throwing restoration dropped the resize report | scour | fixed d4f8217cb",
+       "sha": "d4f8217cb"
+      },
+      {
+       "id": "D201",
+       "verdict": "fixed",
+       "line": "[D201] Handle detachment let the final write animate | scour | fixed 4c5b7d0ed",
+       "sha": "4c5b7d0ed"
+      },
+      {
+       "id": "D195",
+       "verdict": "fixed",
+       "line": "[D195] Outer resize suppressed an independent store’s transitions | scour | fixed cac0d9e29",
+       "sha": "cac0d9e29"
+      },
+      {
+       "id": "D199",
+       "verdict": "fixed",
+       "line": "[D199] Late shadow attachment left child order stale | scour | fixed f0d20b186 | Resource cost is one observer per bound shell and shell-path scans on refresh signals.",
+       "sha": "f0d20b186"
+      },
+      {
+       "id": "D194",
+       "verdict": "fixed",
+       "line": "[D194] Late slot population left child order stale | scour | fixed f0d20b186 | Shares the shell observation and refresh cost of D199.",
+       "sha": "f0d20b186"
+      },
+      {
+       "id": "D204",
+       "verdict": "fixed",
+       "line": "[D204] Bound registries retained abandoned render IDs | scour | fixed 4d31697ff",
+       "sha": "4d31697ff"
+      }
+     ],
+     "commits": 34,
+     "branch": "scour677-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 2.6401213461538466,
+     "minutes": 23.878758974358973
+    }
+   ]
+  },
+  {
+   "area": "react.stories.board-cards",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "931ccfb68ec5b90e76d50e1c945429ae985fc8a7",
+     "defects": [
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards/themes/index.ts",
+        "src/react/stories/board-cards/themes/people.ts",
+        "src/react/stories/board-cards/pool.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] Joint Filing spells could print an ongoing subtype | scour | fixed a9e98ca75",
+       "sha": "a9e98ca75"
+      }
+     ],
+     "commits": 34,
+     "branch": "scour677-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.1885800961538462,
+     "minutes": 1.705625641025641
+    }
+   ]
+  },
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "931ccfb68ec5b90e76d50e1c945429ae985fc8a7",
+     "defects": [
+      {
+       "id": "D441",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/branch.ts",
+        "src/showing.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D441",
+       "verdict": "fixed",
+       "line": "[D441] Collapsed sibling targets recursively reprobed acceptance | scour | fixed 12c0ff434",
+       "sha": "12c0ff434"
+      }
+     ],
+     "commits": 34,
+     "branch": "scour677-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 280,
+       "total": 280
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.1885800961538462,
+     "minutes": 1.705625641025641
+    }
+   ]
+  }
+ ],
+ "commit": "931ccfb68ec5b90e76d50e1c945429ae985fc8a7",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T04:30:10.744Z"
+}

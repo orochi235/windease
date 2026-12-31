@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { type ReactNode, Suspense, startTransition, useState } from 'react';
+import { type ReactNode, Suspense, startTransition, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Affordance, asNodeId, createNode, desktopStrategy, Store } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
-import { AffordanceLayer } from './affordances.js';
+import { AffordanceLayer, type AffordanceRenderArgs } from './affordances.js';
 import { type ChromeMap, Container, Panel, Zone } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -98,6 +98,26 @@ describe('desktop affordances in <Container>', () => {
     );
     fireEvent.click(hit('desktop:close:b'));
     expect(requests).toHaveBeenCalledOnce();
+  });
+
+  it('keeps controls for marked panes and minimized panes as overlay markers change', async () => {
+    let mark!: (id: string) => void;
+    function Overlay() {
+      const [id, setId] = useState('a');
+      mark = setId;
+      return <div data-node={id} />;
+    }
+    const { store, hit } = renderDesktop(
+      { drag: true, controls: ['close', 'minimize'] },
+      { overlay: <Overlay /> },
+    );
+    expect(hit('desktop:close:a')).not.toBeNull();
+    expect(hit('desktop:close:b')).toBeNull();
+    await act(async () => mark('b'));
+    expect(hit('desktop:close:a')).toBeNull();
+    expect(hit('desktop:close:b')).not.toBeNull();
+    await act(async () => store.patchPlacement(asNodeId('a'), { minimized: true }));
+    expect(hit('desktop:minimize:a')).not.toBeNull();
   });
 
   it.each(['press', 'close listener'] as const)(
@@ -654,6 +674,152 @@ describe('desktop affordances in <Container>', () => {
     fireEvent.click(button, { detail: 0 });
     expect(placementOf(store, 'a')).toMatchObject({ minimized: true });
   });
+
+  it.each([
+    [{ name: 'Refresh 2 results' }, { name: 'Refresh 3 results' }, 1],
+    [{ label: 'refresh', action: 'refresh' }, { label: 'reload', action: 'refresh' }, 1],
+    [{ label: 'refresh', action: 'refresh' }, { label: 'refresh', action: 'reset' }, 0],
+  ] as const)('binds a held click by its action (%o to %o)', (before, after, clicks) => {
+    const store = new Store();
+    const dispatch = vi.fn();
+    const control = (wording: Partial<Affordance>) => (
+      <AffordanceLayer
+        render
+        affordances={[
+          { id: 'refresh', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 }, ...wording },
+        ]}
+        dispatch={dispatch}
+        store={store}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />
+    );
+    const view = render(control(before));
+    const button = view.getByRole('button');
+    fireEvent.keyDown(button, { key: ' ' });
+    view.rerender(control(after));
+    fireEvent.keyUp(button, { key: ' ' });
+    fireEvent.click(button, { detail: 0 });
+    expect(dispatch).toHaveBeenCalledTimes(clicks);
+  });
+
+  it('retires a custom renderer press when a signed strategy changes across an unsigned render', () => {
+    const store = new Store();
+    store.registerNode(createNode({ id: ZONE, container: { strategyId: 'desktop', config: {} } }));
+    const control: Affordance = {
+      id: 'seam',
+      kind: 'resize-x',
+      rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+    };
+    const dispatched = vi.fn();
+    function Seam({ dispatch }: AffordanceRenderArgs) {
+      const origin = useRef<typeof dispatch | undefined>(undefined);
+      return (
+        <button
+          type="button"
+          onPointerDown={() => {
+            origin.current = dispatch;
+          }}
+          onClick={() =>
+            origin.current?.({ kind: 'drag', affordanceId: control.id, payload: { dx: 1 } })
+          }
+        >
+          Seam
+        </button>
+      );
+    }
+    const ui = (pressSignature?: string) => (
+      <StrategyRegistryProvider
+        strategies={{
+          desktop: {
+            ...desktopStrategy(),
+            ...(pressSignature === undefined ? {} : { pressSignature }),
+          } as never,
+        }}
+      >
+        <AffordanceLayer
+          render={(args) => <Seam {...args} />}
+          affordances={[control]}
+          dispatch={(event, _written, _held, permits) => {
+            if (permits?.(control)) dispatched(event);
+          }}
+          store={store}
+          parentId={ZONE}
+          hitPad={4}
+          keyStep={8}
+          tabStop
+          onActiveChange={() => {}}
+        />
+      </StrategyRegistryProvider>
+    );
+    const view = render(ui('fine'));
+    const seam = () => view.getByRole('button');
+    const pressed = seam();
+    fireEvent.pointerDown(pressed);
+    view.rerender(ui('fine'));
+    view.rerender(ui());
+    expect(seam()).toBe(pressed);
+    fireEvent.click(seam());
+    expect(dispatched).toHaveBeenCalledTimes(1);
+    view.rerender(ui('coarse'));
+    expect(seam()).not.toBe(pressed);
+    fireEvent.click(seam());
+    expect(dispatched).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])(
+    'refuses a held custom bury after the action changes (rendered: %s)',
+    (rendered) => {
+      const store = new Store();
+      const seam: Affordance = {
+        id: 'seam',
+        kind: 'resize-x',
+        rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+        bury: { action: 'hide', threshold: 20 },
+      };
+      let live = seam;
+      let release: (() => void) | undefined;
+      const dispatched = vi.fn();
+      const ui = (affordance: Affordance) => (
+        <AffordanceLayer
+          render={({ dispatch }) => (
+            <button
+              type="button"
+              onPointerDown={() => {
+                release = () =>
+                  dispatch({ kind: 'drag', affordanceId: seam.id, payload: { dx: 30 } });
+              }}
+            >
+              Seam
+            </button>
+          )}
+          affordances={[affordance]}
+          dispatch={(_event, _written, _held, permits) => {
+            if (permits?.(live)) dispatched();
+          }}
+          store={store}
+          hitPad={4}
+          keyStep={8}
+          tabStop
+          onActiveChange={() => {}}
+        />
+      );
+      const view = render(ui(seam));
+      const pressed = view.getByRole('button');
+      fireEvent.pointerDown(pressed);
+      release?.();
+      expect(dispatched).toHaveBeenCalledTimes(1);
+      live = { ...seam, bury: { action: 'destroy', threshold: 20 } };
+      if (rendered) {
+        view.rerender(ui(live));
+        expect(view.getByRole('button')).not.toBe(pressed);
+      }
+      release?.();
+      expect(dispatched).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('retains mounted handle order after a suspended removal', async () => {
     const store = new Store();

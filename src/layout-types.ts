@@ -95,6 +95,8 @@ export interface LayoutPlacement {
   size?: { w?: number; h?: number };
   span?: { cols?: number; rows?: number };
   share?: number | { w?: number; h?: number };
+  /** Floor in layout pixels along the containing strip’s main axis. */
+  minMain?: number;
   fill?: boolean;
   cell?: LayoutCell;
   [key: string]: unknown;
@@ -146,6 +148,9 @@ export interface LayoutItem {
    * reads it; `size` on the main axis outranks it. Per axis, like `size`, so
    * a pane moved to a strip on the other axis does not read its width share
    * as a height; a bare number applies to whichever axis reads it.
+   *
+   * `minMain` sets a minimum along the containing strip’s main axis. It follows
+   * the slot and combines with the pane’s intrinsic minimum.
    *
    * `fill` marks the strip pane that takes whatever the others leave, over any
    * `size` or `share` it also carries. A seam beside it resizes the other pane
@@ -313,6 +318,8 @@ export interface Affordance<TMeta = unknown> {
    * as `'resize'`, which is what every seam does.
    */
   label?: string;
+  /** Stable click action identity. This value is never displayed. */
+  action?: string;
   /**
    * A whole accessible name, used as is instead of composing `label` with the
    * panes' names: for a seam whose subject is not the panes it moves, like a
@@ -840,11 +847,12 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every
-   * mention of `from` renamed: its next state, and a patch for its config.
-   * Omit either when nothing there changes: a `state` present but undefined
+   * mention of `from` renamed: its next state, a config patch, and a placement patch
+   * for the incoming child. A placement patch carries the slot without geometry.
+   * Omit a field when nothing there changes: a `state` present but undefined
    * resets it, and `initialState` seeds the next layout. `items` is the row before the
    * replacement, with `from` in its slot even while it is hidden. Pure. A strategy that keeps child
-   * ids in its state or config needs this; without it they go stale.
+   * ids in its state, config, or placement needs this; without it they go stale.
    */
   renameChild?: (input: {
     from: ItemId;
@@ -857,7 +865,11 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     hidden?: HiddenItem[];
     state: TState;
     options: Record<string, unknown>;
-  }) => { state?: TState | undefined; options?: Record<string, unknown> };
+  }) => {
+    state?: TState | undefined;
+    options?: Record<string, unknown>;
+    placement?: Record<string, unknown>;
+  };
   /**
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.
@@ -951,7 +963,7 @@ export interface FloatHook<TState = unknown> {
     /** A transferring child, whose sizing is available before it joins this container. */
     incoming?: LayoutItem;
   }) => { placement: Record<string, unknown>; state?: TState };
-  /** The container's next state once child `id` docks out of it, for a
-   *  strategy that keeps positions there. Pure. */
+  /** The container's next state when child `id` stops floating there. Used for in-place
+   *  docks and when the source strategy's hosted `depart` did not handle the move. Pure. */
   release?: (input: { id: string; state: TState }) => TState;
 }

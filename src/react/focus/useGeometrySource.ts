@@ -78,7 +78,6 @@ export interface GeometryOwner {
   available(): boolean;
   draws(id: string): boolean;
   shows(id: string): boolean;
-  supplies(id: string): boolean;
   rank(): GeometryRank;
   /** Replace or drop one renderer's share. True when the rank changed. */
   share(renderer: object, share: GeometryShare | null): boolean;

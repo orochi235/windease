@@ -7,9 +7,9 @@ import {
   reparentChecks,
   type SettledPlace,
   settledPlace,
-} from './dnd/DragEngine/accept/check.js';
-import { applyDrop } from './dnd/DragEngine/commit/apply.js';
-import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
+} from './drag-engine/accept/check.js';
+import { applyDrop } from './drag-engine/commit/apply.js';
+import type { AcceptPolicy, DropWorld } from './drag-engine/types.js';
 import { changeStands } from './errors.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { isFocusable, isWithin } from './focus/successor.js';

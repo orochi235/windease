@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { projectDeparture } from './drop-departure.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -3026,3 +3027,74 @@ it('keeps the cross extent of an undrawn turned container with a derived floor',
   );
   expect(layout.placements.get(id('g'))).toMatchObject({ w: 180, h: 100 });
 });
+
+it('holds a measured copy of strip to the original slot budget', () => {
+  const registry = new Map([['strip', { ...stripStrategy } as never]]);
+  const s = seeded({ axis: 'x', fill: true }, new Store({ strategies: registry }));
+  const host = new ContainerHost(s, id('z'), registry);
+  host.setViewport({ w: 400, h: 100 });
+  expect(
+    catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('new')],
+        strict: { size: { w: 200, h: 100 }, minSize: { w: 120, h: 0 } },
+      }),
+    ),
+  ).toMatchObject({ code: 'no-space', axis: 'x' });
+  host.destroy();
+});
+
+it.each([
+  ['page', pageStrategy(stripStrategy), { bar: 30 }],
+  ['floating', floatingStrategy(stripStrategy), {}],
+] as const)('shares the supplied slot inside a %s wrapper', (name, strategy, config) => {
+  const s = seeded(
+    { ...config, inner: { axis: 'x', fill: true, padding: 20 } },
+    new Store({ strategies: new Map([[name, strategy as never]]) }),
+  );
+  s.setStrategy(id('z'), name);
+  s.split(id('b'), {
+    direction: 'x',
+    newIds: [id('new')],
+    strict: { size: { w: 100, h: 80 }, minSize: { w: 50, h: 60 } },
+  });
+  expect(order(s, id('z'))).toEqual(['a', 'b', 'new']);
+});
+
+it('protects the floors of siblings when the row size comes from the renderer', () => {
+  const s = seeded({ axis: 'x', crossAlign: 'center', fill: true });
+  s.setHints(id('a'), { aspect: 2, minSize: { w: 0, h: 80 } });
+  const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 400, h: 100 });
+  expect(
+    catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('new')],
+        strict: { size: { w: 200, h: 100 }, minSize: { w: 100, h: 0 } },
+      }),
+    ),
+  ).toMatchObject({ code: 'no-space', axis: 'y' });
+  host.destroy();
+});
+
+it.each([false, true])(
+  'projects the survivor’s actual split slot (extent edited: %s)',
+  (edited) => {
+    const s = seeded({ axis: 'x', fill: false, gap: 0 });
+    s.patchPlacement(id('a'), { size: { w: 100 } });
+    s.setHints(id('b'), { preferredSize: { w: 160, h: 80 }, turn: 90 });
+    s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+    expect(s.getPlacement(id('g')).size).toEqual({ w: 80 });
+    if (edited) s.patchPlacement(id('g'), { size: { w: 120 } });
+    s.showNode(id('n'));
+    s.setAutoUnsplit(id('g'), true);
+
+    const projected = projectDeparture(s.truth, id('n')).replacement?.survivor;
+    s.unregisterNode(id('n'));
+    const live = s.getPlacement(id('b'));
+    expect(live.size).toEqual(edited ? { w: 120 } : undefined);
+    expect(projected?.membership?.placement).toEqual(live);
+  },
+);

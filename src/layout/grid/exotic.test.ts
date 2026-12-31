@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DragEngine } from '../../dnd/DragEngine/index.js';
+import { DragEngine } from '../../drag-engine/index.js';
 import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutItem, LayoutResult, Rect } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';

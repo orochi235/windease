@@ -348,6 +348,7 @@ describe('pageStrategy — bar', () => {
       {
         id: 'page:0',
         kind: 'click',
+        action: 'show-page',
         rect: { x: 0, y: 80, z: 0, w: 50, h: 20 },
         label: 'show',
         name: 'Page 1 of 2',
@@ -356,6 +357,7 @@ describe('pageStrategy — bar', () => {
       {
         id: 'page:1',
         kind: 'click',
+        action: 'show-page',
         rect: { x: 50, y: 80, z: 0, w: 50, h: 20 },
         label: 'show',
         name: 'Page 2 of 2',
@@ -554,6 +556,20 @@ describe('pageStrategy — drops under assigned', () => {
         options: { ...GRID, mode: 'flowed', drop: { cell: true, fit: 'refuse' } },
       }),
     ).toBeNull();
+  });
+
+  it.each(['top', 'bottom'])('refuses flowed drops on a %s page bar', (barSide) => {
+    const options = {
+      ...GRID,
+      mode: 'flowed',
+      bar: 20,
+      barSide,
+      drop: { cell: true, fit: 'refuse' },
+    };
+    const input = { items: [win('new')], container, options };
+    const barY = barSide === 'top' ? 10 : 90;
+    expect(s.cellAt?.({ ...input, point: { x: 90, y: barY } })).toBeUndefined();
+    expect(s.cellAt?.({ ...input, point: { x: 90, y: 50 } })).toBeNull();
   });
 });
 

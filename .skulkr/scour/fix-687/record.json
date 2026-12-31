@@ -1,0 +1,604 @@
+{
+ "run": 687,
+ "areas": [
+  {
+   "area": "core.part1_1",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5c5f54275544093a573094c91cedbfe40cd36898",
+     "defects": [
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts",
+        "src/view-dom.ts",
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": true,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D106",
+       "recurrent": true,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": true,
+       "files": [
+        "src/clip-box.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/clip-path.ts",
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/child-slot-projection.ts",
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/child-slot-projection.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": true,
+       "files": [
+        "src/collapse.ts",
+        "src/focus/strategy-visibility.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": true,
+       "files": [
+        "src/css-length.ts",
+        "src/react/css-length.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] SVG view-box reference | scour | fixed 4801458f4. Resource cost: SVG shape clips read graphics bounds and nested viewport geometry during hit testing and seam measurement.",
+       "sha": "4801458f4"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Nested SVG clip frame | scour | fixed 4801458f4. Browser tests confirmed that unnamed clips use the graphics bounds. Resource cost: SVG shape clips read graphics bounds and nested viewport geometry during hit testing and seam measurement.",
+       "sha": "4801458f4"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] Pane’s own clip-path | scour | fixed 067ee5804. Resource cost: clip traversal reads the pane style per pointer hit and creates one additional result per ancestor.",
+       "sha": "067ee5804"
+      },
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] Hidden pane pointer hits | scour | fixed 067ee5804. Resource cost: clip traversal reads the pane style per pointer hit and creates one additional result per ancestor.",
+       "sha": "067ee5804"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] Top-layer ancestor clipping | scour | fixed 067ee5804. Resource cost: clip traversal reads the pane style per pointer hit and creates one additional result per ancestor.",
+       "sha": "067ee5804"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] Rotated empty rectangular clips | scour | fixed ed8adc03c.",
+       "sha": "ed8adc03c"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Admission uses the promoted pane’s mounted slot | scour | fixed 597e25294.",
+       "sha": "597e25294"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] Preview wrapper inherits the incumbent’s mounted slot | scour | fixed 597e25294.",
+       "sha": "597e25294"
+      },
+      {
+       "id": "D103",
+       "verdict": "not a defect",
+       "line": "[D103] Projected departure omits the viewport | scour | not a defect (no longer applies). The projection already uses the host’s departure context, which includes `layoutViewport`.",
+       "sha": null
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] Projected stack fallback uses the settled page | scour | fixed 857f2cc35.",
+       "sha": "857f2cc35"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] Percentage math in resized transforms | scour | fixed 2dbaeeee3 and a0cd25f8d. Resource cost: the shared tokenizer does more work for complex transform values, and stepped inline transforms may need a temporary destination-sized element for computed style.",
+       "sha": "2dbaeeee3"
+      }
+     ],
+     "commits": 27,
+     "branch": "scour687-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 54,
+      "testFiles": {
+       "failed": 0,
+       "passed": 300,
+       "total": 300
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5726163129032258,
+     "minutes": 11.849152688172046
+    }
+   ]
+  },
+  {
+   "area": "core.part1_2",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5c5f54275544093a573094c91cedbfe40cd36898",
+     "defects": [
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts",
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts",
+        "src/same-config.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": true,
+       "files": [
+        "src/drop-departure.ts",
+        "src/store/replace-slot.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D172",
+       "verdict": "not a defect",
+       "line": "[D172] Height-only edits consume pending width reports | scour | not a defect (no longer applies). The watcher already checks the offered width and height independently.",
+       "sha": null
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] Earlier answers suppress the final resize report | scour | fixed 0216739b3. Resource cost: controlled placement changes compare stored leaves against outstanding offers and retain the pane’s offer history while a report is pending.",
+       "sha": "0216739b3"
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] Cancel preserves an earlier offered width | scour | fixed 0216739b3. Resource cost: controlled placement changes compare stored leaves against outstanding offers and retain the pane’s offer history while a report is pending.",
+       "sha": "0216739b3"
+      },
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "[D168] Failed resize leaves a handoff registered | scour | fixed 11b46e0b8. Resource cost: each controlled proposal in a transaction keeps a scope and journal undo until settlement.",
+       "sha": "11b46e0b8"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] Rolled-back resize discards the previous answer | scour | fixed 11b46e0b8. Resource cost: each controlled proposal in a transaction keeps a scope and journal undo until settlement.",
+       "sha": "11b46e0b8"
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] Cyclic strategy config breaks drag cancellation | scour | fixed 934889a62. Resource cost: rebasing concurrent config edits allocates a memo table proportional to the merged record graph.",
+       "sha": "934889a62"
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Cancel leaves prototype-named placement metadata | scour | fixed 88d830a41.",
+       "sha": "88d830a41"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Resize lock blocks canceling a move | scour | fixed 25e8c3630.",
+       "sha": "25e8c3630"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] Cancel replaces opaque config with a partial object | scour | fixed 2e2040432.",
+       "sha": "2e2040432"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Zero-width scrollport falls back to a positive viewport | scour | fixed b32f2c437.",
+       "sha": "b32f2c437"
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Shadow slot drop target ignores assigned contents | scour | fixed aa07a817f. Resource cost: drop hit testing reads one range per assigned node of a boxless slot.",
+       "sha": "aa07a817f"
+      },
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "[D169] Boxless drop target escapes ancestor overflow | scour | fixed 0340437b4.",
+       "sha": "0340437b4"
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] Projected unsplit preserves a temporary split extent | scour | fixed a7231369d.",
+       "sha": "a7231369d"
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Edge-only host rectangles lose their origin | scour | fixed 397bf6015.",
+       "sha": "397bf6015"
+      }
+     ],
+     "commits": 27,
+     "branch": "scour687-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 54,
+      "testFiles": {
+       "failed": 0,
+       "passed": 300,
+       "total": 300
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.0015116709677416,
+     "minutes": 15.080739784946235
+    }
+   ]
+  },
+  {
+   "area": "store_6",
+   "ledgerCommit": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5c5f54275544093a573094c91cedbfe40cd36898",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/intent.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "not a defect",
+       "line": "[D4] Wrapped stack overwrites explicit nested selection | scour | not a defect (no longer applies). `stackNodes` reads and patches the active tab through the effective stack config.",
+       "sha": null
+      },
+      {
+       "id": "D1",
+       "verdict": "not a defect",
+       "line": "[D1] Departure hook relocates the new wrapper | scour | not a defect (no longer applies). The wrap checks the wrapper’s parent after each move and permits promotion when auto-unsplit actually dissolved the old parent.",
+       "sha": null
+      },
+      {
+       "id": "D5",
+       "verdict": "not a defect",
+       "line": "[D5] Wrapped split rejects a resize-locked source | scour | not a defect (no longer applies). The split checks and clears extents only for panes that become direct children of the new strip.",
+       "sha": null
+      }
+     ],
+     "commits": 27,
+     "branch": "scour687-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 54,
+      "testFiles": {
+       "failed": 0,
+       "passed": 300,
+       "total": 300
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.42889535806451606,
+     "minutes": 3.2315870967741938
+    }
+   ]
+  },
+  {
+   "area": "snapshot",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5c5f54275544093a573094c91cedbfe40cd36898",
+     "defects": [
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] Quadratic root-order copying during hydration | scour | fixed 1f5aa1153. Resource cost: teardown keeps a root record list and pending removal set proportional to the old root count until order is read.",
+       "sha": "1f5aa1153"
+      }
+     ],
+     "commits": 27,
+     "branch": "scour687-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 54,
+      "testFiles": {
+       "failed": 0,
+       "passed": 300,
+       "total": 300
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.14296511935483872,
+     "minutes": 1.0771956989247313
+    }
+   ]
+  },
+  {
+   "area": "container-host_1",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5c5f54275544093a573094c91cedbfe40cd36898",
+     "defects": [
+      {
+       "id": "D213",
+       "recurrent": false,
+       "files": [
+        "src/container-host/host.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D213",
+       "verdict": "fixed",
+       "line": "[D213] Inline text lacks a natural measurement | scour | fixed 0a709e656, with headless compatibility in 278b3fccf. Resource cost: each observed inline target watches content and ancestry mutations and observes one wrapping box until release.",
+       "sha": "0a709e656"
+      }
+     ],
+     "commits": 27,
+     "branch": "scour687-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 54,
+      "testFiles": {
+       "failed": 0,
+       "passed": 300,
+       "total": 300
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.14296511935483872,
+     "minutes": 1.0771956989247313
+    }
+   ]
+  },
+  {
+   "area": "nuts.tree-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5c5f54275544093a573094c91cedbfe40cd36898",
+     "defects": [
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/dnd/dropIntent.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] Main-axis docking leaves a tab in its old group | scour | fixed 7f69f1ac0. Resource cost: opted-in containers check the source strategy while resolving pointer drop edges.",
+       "sha": "7f69f1ac0"
+      }
+     ],
+     "commits": 27,
+     "branch": "scour687-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 54,
+      "testFiles": {
+       "failed": 0,
+       "passed": 300,
+       "total": 300
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.14296511935483872,
+     "minutes": 1.0771956989247313
+    }
+   ]
+  }
+ ],
+ "commit": "5c5f54275544093a573094c91cedbfe40cd36898",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T06:08:22.894Z"
+}

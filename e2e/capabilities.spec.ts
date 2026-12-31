@@ -189,37 +189,39 @@ const flowZoneOrder = (page: import('@playwright/test').Page) =>
       .map(([, id]) => id),
   );
 
-test('flow Zone drag reorders what CSS draws and can reorder it again', async ({ page }) => {
-  await openStory(page, 'flow-mode--reorder-flow-zone');
-  const xyOrder = () => flowZoneOrder(page);
-  const pane = (id: string) => page.locator(`[data-node="${id}"]`);
-  await expect.poll(xyOrder).toEqual(['first', 'second', 'third']);
+for (const story of ['reorder-flow-zone', 'reorder-declarative-container']) {
+  test(`${story} reorders what CSS draws and can reorder it again`, async ({ page }) => {
+    await openStory(page, `flow-mode--${story}`);
+    const xyOrder = () => flowZoneOrder(page);
+    const pane = (id: string) => page.locator(`[data-node="${id}"]`);
+    await expect.poll(xyOrder).toEqual(['first', 'second', 'third']);
 
-  const end = await settledBox(pane('third'));
-  await dragMouse(page, centerOf(await settledBox(pane('first'))), {
-    x: end.x + end.w * 0.75,
-    y: end.y + end.h / 2,
-  });
-  await expect.poll(xyOrder).toEqual(['second', 'third', 'first']);
+    const end = await settledBox(pane('third'));
+    await dragMouse(page, centerOf(await settledBox(pane('first'))), {
+      x: end.x + end.w * 0.75,
+      y: end.y + end.h / 2,
+    });
+    await expect.poll(xyOrder).toEqual(['second', 'third', 'first']);
 
-  const second = await settledBox(pane('second'));
-  await dragMouse(page, centerOf(await settledBox(pane('third'))), {
-    x: second.x + second.w * 0.75,
-    y: second.y + second.h / 2,
-  });
-  await expect.poll(xyOrder).toEqual(['second', 'third', 'first']);
+    const second = await settledBox(pane('second'));
+    await dragMouse(page, centerOf(await settledBox(pane('third'))), {
+      x: second.x + second.w * 0.75,
+      y: second.y + second.h / 2,
+    });
+    await expect.poll(xyOrder).toEqual(['second', 'third', 'first']);
 
-  await dragMouse(page, centerOf(await settledBox(pane('third'))), {
-    x: second.x + second.w * 0.25,
-    y: second.y + second.h / 2,
+    await dragMouse(page, centerOf(await settledBox(pane('third'))), {
+      x: second.x + second.w * 0.25,
+      y: second.y + second.h / 2,
+    });
+    await expect.poll(xyOrder).toEqual(['third', 'second', 'first']);
+    expect(
+      await flowZonePanes(page).evaluateAll((elements) =>
+        elements.map((el) => el.getAttribute('data-node')),
+      ),
+    ).toEqual(['first', 'second', 'third']);
   });
-  await expect.poll(xyOrder).toEqual(['third', 'second', 'first']);
-  expect(
-    await flowZonePanes(page).evaluateAll((elements) =>
-      elements.map((el) => el.getAttribute('data-node')),
-    ),
-  ).toEqual(['first', 'second', 'third']);
-});
+}
 
 test('repeated focus raises preserve the CSS-grid slots of flow presets', async ({ page }) => {
   await openStory(page, 'flow-mode--reorder-flow-zone');

@@ -466,6 +466,34 @@ function isStaggerBoundary(due: number, stagger: number, now: number): boolean {
   return stagger >= due && stagger > now;
 }
 
+function pendingAncestor(
+  nodes: ReadonlyMap<NodeId, Node>,
+  dirty: ReadonlyMap<NodeId, DirtyEntry>,
+  parentId: NodeId,
+): boolean {
+  for (
+    let id: NodeId | undefined = parentId;
+    id !== undefined;
+    id = nodes.get(id)?.membership?.parentId
+  ) {
+    if (dirty.has(id)) return true;
+  }
+  return false;
+}
+
+/** Layout-dependent links can change independently of their dirty episodes. */
+export function layoutInputsChanged(s: PublisherState, parentId: NodeId): void {
+  const { dirty, publishedNodes } = s;
+  if (!s.shown || !dirty?.size) return;
+  if (
+    !pendingAncestor(s.truth, dirty, parentId) &&
+    !(publishedNodes && pendingAncestor(publishedNodes, dirty, parentId))
+  )
+    return;
+  s.revision++;
+  if (s.flushing === 0) scheduleNextWave(s, undefined);
+}
+
 /**
  * Arm the next wave. After a full one, `overflow` holds what was ready when it
  * began. That and every group ready by now wait out the stagger interval.

@@ -1,13 +1,12 @@
 import type { LayoutItem } from '../../layout-types.js';
 import type { StripConfig } from './config.js';
 import { effectiveMaxAxis, effectiveMinAxis, explicitAxis } from './extent.js';
-import { EPS, stepDown, stepOf, stepUp } from './step.js';
+import { EPS, stepOf, stepped } from './step.js';
 
 /**
- * The total extent the panes after `index` reach together once each meets its
- * cap (`direction` 1) or floor (-1). Under a `step` every pane stops on a whole
- * step but one, which holds the fraction the row leaves, so what the limits
- * have past a step counts for one pane only.
+ * The total the followers reach at their floors or caps. Under a step, lay
+ * those requests out with the leading pane taking the difference. Its drawn
+ * extent reports how much of that trade survives rounding.
  */
 function reachAfter(
   items: LayoutItem[],
@@ -19,30 +18,31 @@ function reachAfter(
 ): number {
   let held = 0;
   let reached = 0;
-  let spare = 0;
+  const limits = step === undefined ? undefined : [...sizes];
   for (let i = index + 1; i < items.length; i++) {
     const item = items[i]!;
     const size = sizes[i]!;
+    const limit =
+      direction > 0 ? (effectiveMaxAxis(item, axis) ?? Infinity) : effectiveMinAxis(item, axis);
+    const next = item.lock?.resize === true || (limit - size) * direction < 0 ? size : limit;
     held += size;
-    const min = effectiveMinAxis(item, axis);
-    const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
-    const limit = direction > 0 ? max : min;
-    if (item.lock?.resize === true || (limit - size) * direction < 0) {
-      reached += size;
-    } else if (
-      step === undefined ||
-      limit === Number.POSITIVE_INFINITY ||
-      stepDown(max, step) < stepUp(min, step)
-    ) {
-      reached += limit;
-    } else {
-      const whole = direction > 0 ? stepDown(limit, step) : stepUp(limit, step);
-      reached += whole;
-      spare = Math.max(spare, (limit - whole) * direction);
-    }
+    reached += next;
+    if (limits) limits[i] = next;
   }
-  reached += spare * direction;
-  return direction > 0 ? Math.max(held, reached) : Math.min(held, reached);
+  if (!limits || step === undefined || !Number.isFinite(reached) || reached === held)
+    return reached;
+  const base = sizes[index]!;
+  limits[index] = base + held - reached;
+  if (limits[index]! < 0) return reached;
+  const drawn = stepped(
+    items,
+    limits,
+    axis,
+    step,
+    limits.map((explicit) => ({ explicit })),
+  );
+  const drawnReach = held + base - drawn[index]!;
+  return direction > 0 ? Math.max(held, drawnReach) : Math.min(held, drawnReach);
 }
 
 export function resizeCeiling(

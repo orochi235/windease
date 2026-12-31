@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
+import { DragEngine } from '../drag-engine/index.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
-import { DragEngine } from './DragEngine/index.js';
 import { traceReject } from './reject-trace.js';
 
 it('bounds the number of retained diagnostics as rejection reasons change', () => {

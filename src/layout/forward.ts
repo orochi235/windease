@@ -482,10 +482,11 @@ export function forwardInner<TState, TInner>(
         options: storedInner(view, input.options),
         state: unwrap(input.state),
       });
-      const { options: patch } = renamed;
+      const { options: patch, placement } = renamed;
       return {
         // Present but undefined, it resets the inner strategy's state.
         ...('state' in renamed ? { state: rewrap(input.state, renamed.state as TInner) } : {}),
+        ...(placement && { placement }),
         ...(patch && {
           options: (view.writeOptions?.(patch, input.options) ?? patch) as Record<string, unknown>,
         }),

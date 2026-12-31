@@ -47,7 +47,7 @@ import {
 import * as turn from './turn.js';
 import { LastPublished, LiveTruth, type PublishedView, type TruthView } from './view.js';
 import { type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
-import { Journal, NodeRanks, noteMachine, TruthNodeMap } from './write.js';
+import { flushRemovedRoots, Journal, NodeRanks, noteMachine, TruthNodeMap } from './write.js';
 
 function isRegistry(
   strategies: NonNullable<StoreOptions['strategies']>,
@@ -113,6 +113,7 @@ export class Store {
     const subscribers = new Set<() => void>();
     const clock = options.clock ?? systemClock;
     const deferNotification = (run: () => void) => clock.setTimeout(run, 0);
+    let rootOrder: readonly NodeId[] = [];
     const c: StoreCore = {
       store: this,
       nodes,
@@ -121,7 +122,13 @@ export class Store {
         ranks.settle(nodes);
         turnRanks.settle(turning);
       }),
-      rootIds: [],
+      get rootIds() {
+        return c.rootRemovalBatch?.pending.size ? flushRemovedRoots(c, rootOrder) : rootOrder;
+      },
+      set rootIds(ids: readonly NodeId[]) {
+        rootOrder = ids;
+      },
+      rootRemovalBatch: undefined,
       focusedId: null,
       transaction: null,
       delivery: null,
@@ -159,14 +166,18 @@ export class Store {
         readGlobals: () => ({ rootIds: c.rootIds, focusedId: c.focusedId }),
         shown: {
           version: () => c.version,
-          inputs: (view, parentId) => publicationLayoutInputs(this[view], parentId),
+          inputs: (view, parentId) =>
+            publicationLayoutInputs(
+              view === 'truth' ? this.truth : this.published,
+              (view === 'published' ? this.published : this.truth).getNode(parentId),
+            ),
           draws: (view, parentId, childId) => {
-            const parent = this[view].getNode(parentId);
-            return parent && drawsChild(this[view], parent, childId);
+            const parent = (view === 'published' ? this.published : this.truth).getNode(parentId);
+            return parent && drawsChild(this.published, parent, childId);
           },
-          chosen: (parentId) => {
+          chosen: (view, parentId) => {
             const parent = this.truth.getNode(parentId);
-            return parent && chosenChild(this.truth, parent);
+            return parent && chosenChild(view === 'truth' ? this.truth : this.published, parent);
           },
         },
         notify: () => {

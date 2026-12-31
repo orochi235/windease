@@ -97,6 +97,33 @@ export interface CapturedSlot {
   restore(promoted?: ReturnType<typeof projectDeparture>['replacement']): void;
 }
 
+/** Carry the outer floor, or let the promoted pane's floor follow it onto the new axis. */
+export function inheritSlotFloor(placement: Record<string, unknown>, survivor: Node): void {
+  const floor = survivor.membership?.placement.minMain;
+  if (placement.minMain === undefined && floor !== undefined) placement.minMain = floor;
+}
+
+/** The placement a survivor inherits when its group gives up the outer slot. */
+export function promotedSlotPlacement(
+  group: Node,
+  survivor: Node,
+  size: Size | undefined,
+  keepPin: boolean,
+): Record<string, unknown> {
+  const placement = { ...group.membership?.placement };
+  if (!keepPin) delete placement.pinned;
+  inheritSlotFloor(placement, survivor);
+  rebaseFloatSizeRecord(placement, survivor, size);
+  const previous = splitRequests.get(machineIdentity(group.lifecycle));
+  const inherited = placement.size;
+  if (previous && isRecord(inherited) && inherited[previous.key] === previous.extent) {
+    const { [previous.key]: _written, ...rest } = inherited;
+    if (Object.keys(rest).length) placement.size = rest;
+    else delete placement.size;
+  }
+  return placement;
+}
+
 /**
  * `incoming` is about to take over `outgoing`'s slot. The only way one child
  * replaces another (`scripts/one-slot-replacement.grit`): everything a parent
@@ -116,25 +143,21 @@ export function captureSlot(
   const order = parent.container?.childOrder ?? [];
   const at = order.indexOf(outgoing);
   const pinned = getPinnedIndex(c.nodes, outgoing);
-  const { pinned: _pin, ...restPlacement } = held;
-  const placement: Record<string, unknown> = restPlacement;
-
   const row = captureRow(store.truth, parent, outgoing, incoming);
   const float = prepareFloatSlot(store, node, incoming, row);
   // A survivor promoted out of its group is already a node, with hints of its own.
   const survivor = store.truth.getNode(incoming);
-  if (survivor) rebaseFloatSizeRecord(placement, survivor, float?.size);
-  else float?.applyRecord(placement);
+  const placement = survivor
+    ? promotedSlotPlacement(node, survivor, float?.size, false)
+    : { ...held };
+  if (!survivor) {
+    delete placement.pinned;
+    float?.applyRecord(placement);
+  }
   const request = !survivor && row && turnedSlotRequest(store.truth, parent, node, row);
-  const inheritedSize = isRecord(placement.size) ? placement.size : {};
-  if (request) placement.size = { ...inheritedSize, [request.key]: request.extent };
-  if (survivor) {
-    const previous = splitRequests.get(machineIdentity(node.lifecycle));
-    if (previous && inheritedSize[previous.key] === previous.extent) {
-      const { [previous.key]: _written, ...rest } = inheritedSize;
-      if (Object.keys(rest).length) placement.size = rest;
-      else delete placement.size;
-    }
+  if (request) {
+    const inheritedSize = isRecord(placement.size) ? placement.size : {};
+    placement.size = { ...inheritedSize, [request.key]: request.extent };
   }
   const hints = survivor
     ? undefined
@@ -174,6 +197,7 @@ export function captureSlot(
   // the parent. A new wrapper is registered by the time the slot is transferred to it.
   let heir = survivor;
   let renamedState = false;
+  let positionRenamed = false;
   let unstored: ReturnType<NonNullable<typeof float>['place']>;
 
   return {
@@ -192,9 +216,18 @@ export function captureSlot(
       }
       if (!row?.isCurrent()) return;
       const renamed = row.rename();
-      const { options } = renamed;
+      const { options, placement: renamedPlacement } = renamed;
       renamedState = 'state' in renamed;
-      const placed = renamedState ? undefined : float?.place();
+      const placed = renamedState || renamedPlacement ? undefined : float?.place();
+      if (renamedPlacement) {
+        writePlaced(renamedPlacement);
+        positionRenamed = true;
+      } else if (!renamedState && float?.withoutGeometry) {
+        trace(
+          'store',
+          `replace slot: carried floating placement without geometry for ${outgoing} → ${incoming}`,
+        );
+      }
       if (placed?.implicitAt) unstored = placed;
       else if (placed && Object.keys(placed.placement).length > 0) {
         writePlaced(placed.placement);
@@ -221,6 +254,7 @@ export function captureSlot(
       if (slot === null) release(c, incoming);
       arrange(c, parentId, { replacement: incoming, predecessors, slot });
       if (slot !== null) pin(c, incoming);
+      if (positionRenamed) return;
       // A child that inherits the implicit position stays implicit, so its neighbors keep theirs.
       const held = renamedState ? float?.position : unstored?.implicitAt;
       const viewport = row?.float?.viewport;
@@ -235,6 +269,12 @@ export function captureSlot(
     },
   };
 }
+
+type RenamedSlot = {
+  state?: unknown;
+  options?: Record<string, unknown>;
+  placement?: Record<string, unknown>;
+};
 
 /** The parent's row and strategy as they stand before the replacement. */
 export interface CapturedRow {
@@ -259,7 +299,7 @@ export interface CapturedRow {
   state(): unknown;
   options(): Record<string, unknown>;
   /** What the strategy keeps, renamed. Each part is absent when renaming left it alone. */
-  rename(): { state?: unknown; options?: Record<string, unknown> };
+  rename(): RenamedSlot;
 }
 
 /**
@@ -288,7 +328,7 @@ function renamedChild(
     state: unknown;
     options: Record<string, unknown>;
   },
-): { state?: unknown; options?: Record<string, unknown> } {
+): RenamedSlot {
   if (!strategy.renameChild) return {};
   const { items, hidden } = withOutgoing(row, input.from, childOrder, outgoing);
   const renamed = strategy.renameChild({
@@ -301,6 +341,7 @@ function renamedChild(
   return {
     ...(renamed && 'state' in renamed && renamed.state !== before ? { state: renamed.state } : {}),
     ...(renamed?.options ? { options: renamed.options } : {}),
+    ...(renamed?.placement ? { placement: renamed.placement } : {}),
   };
 }
 

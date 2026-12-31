@@ -3,7 +3,7 @@ import { requestClose } from './close.js';
 import { resolveCollapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
-import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
+import { checkReparentPolicy } from './drag-engine/accept/check.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';

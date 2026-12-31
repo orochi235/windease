@@ -66,7 +66,11 @@ export function scrollOffset(el: Element): ScrollOffset {
  *  report: hidden, or not laid out at all. */
 export function scrollClip(el: Element): Size | null {
   const { clientWidth: w, clientHeight: h } = el;
-  return w > 0 && h > 0 ? { w, h } : null;
+  if (w > 0 && h > 0) return { w, h };
+  if (!w && !h) return null;
+  const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
+  const overflow = (w === 0 ? style?.overflowX : style?.overflowY) || style?.overflow;
+  return overflow && overflow !== 'visible' ? { w, h } : null;
 }
 
 /** An element's border box on screen. */
@@ -76,17 +80,48 @@ export function screenBox(el: Element): ScreenRect {
 
 /** Border geometry in the coordinates that lay out the element. */
 export function elementBorder(el: Element) {
-  const rect = el.getBoundingClientRect();
+  const rect = completeRect(el.getBoundingClientRect());
   return { box: screenRectOf(rect), ...ownBox(el, rect) };
 }
 
-/** The box on screen around what `el` renders, for one with no box of its own. */
-export function contentBox(el: Element): ScreenRect | undefined {
+/** The target's own box, or the bounds of its rendered contents when CSS removes that box. */
+export function dropRect(el: Element, css?: CSSStyleDeclaration): DOMRect | undefined {
+  if (css?.display !== 'contents') {
+    const rect = el.getBoundingClientRect();
+    if (
+      css ||
+      rect.width ||
+      rect.height ||
+      el.ownerDocument?.defaultView?.getComputedStyle?.(el)?.display !== 'contents'
+    )
+      return rect;
+  }
   const range = el.ownerDocument.createRange();
-  range.selectNodeContents(el);
   // jsdom has ranges but does not measure them.
-  const rect = range.getBoundingClientRect?.();
-  return rect && (rect.width || rect.height) ? screenRectOf(rect) : undefined;
+  if (!range.getBoundingClientRect) return;
+  if (el.localName === 'slot' && 'assignedNodes' in el) {
+    const assigned = (el as HTMLSlotElement).assignedNodes({ flatten: true });
+    const Rect = el.ownerDocument.defaultView?.DOMRect;
+    if (Rect && assigned.length) {
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (const node of assigned) {
+        range.selectNode(node);
+        const rect = range.getBoundingClientRect();
+        if (!rect.width && !rect.height) continue;
+        left = Math.min(left, rect.left);
+        top = Math.min(top, rect.top);
+        right = Math.max(right, rect.right);
+        bottom = Math.max(bottom, rect.bottom);
+      }
+      return left === Infinity ? undefined : new Rect(left, top, right - left, bottom - top);
+    }
+  }
+  range.selectNodeContents(el);
+  const rect = range.getBoundingClientRect();
+  return rect.width || rect.height ? rect : undefined;
 }
 
 export function screenRectOf({
@@ -99,6 +134,24 @@ export function screenRectOf({
 }: DOMRect): ScreenRect {
   // A headless host's element may report only its edges.
   return onScreen({ x, y, z: 0, w: width ?? right - x, h: height ?? bottom - y });
+}
+
+/** Complete the edge-only rectangle a headless host may supply. */
+function completeRect(rect: DOMRect): DOMRect {
+  const { x, y, width, height, left, top, right, bottom } = rect;
+  if (x !== undefined && y !== undefined && width !== undefined && height !== undefined)
+    return rect;
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    x: x ?? left,
+    y: y ?? top,
+    width: width ?? right - left,
+    height: height ?? bottom - top,
+    toJSON: () => rect,
+  };
 }
 
 /** The screen corner that maps to the top-left of the layout box. */
@@ -122,8 +175,8 @@ function svgScale({ a, b, c, d }: ElementTransform): AxisScale {
     : { x: Math.hypot(a, b) || 1, y: Math.hypot(c, d) || 1 };
 }
 
-export function elementFrame(el: Element): ElementFrame {
-  const outer = el.getBoundingClientRect();
+export function elementFrame(el: Element, measured = el.getBoundingClientRect()): ElementFrame {
+  const outer = completeRect(measured);
   const matrix = linearTransform(el);
   const svg = svgTransform(el);
   const frame = svg ?? cssBoxTransform(el, outer, matrix);
@@ -179,7 +232,7 @@ export function elementFrame(el: Element): ElementFrame {
       return { dx: inverse.a * dx + inverse.c * dy, dy: inverse.b * dx + inverse.d * dy };
     },
     rectOf(child) {
-      const rect = child.getBoundingClientRect();
+      const rect = completeRect(child.getBoundingClientRect());
       if (!inverse) {
         const at = toLayout(onScreen(layoutOrigin(rect, scale)));
         return {
@@ -282,7 +335,8 @@ export function* holdingAncestors(
 ): Generator<HoldingAncestor> {
   const view = el.ownerDocument?.defaultView;
   if (!view) return;
-  let position = (ownStyle ?? view.getComputedStyle(el)).position;
+  const own = ownStyle ?? view.getComputedStyle(el);
+  let position = own.display === 'contents' ? '' : own.position;
   const fullscreen = el.ownerDocument.fullscreenElement ?? null;
   let aboveTopLayer = isTopLayer(el, fullscreen);
   for (let element = composedParent(el); element; element = composedParent(element)) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reparentChecks } from './dnd/DragEngine/accept/check.js';
+import { reparentChecks } from './drag-engine/accept/check.js';
 import {
   asNodeId,
   ContainerHost,

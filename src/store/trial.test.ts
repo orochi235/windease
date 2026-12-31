@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
-import { AcceptVerdicts } from '../dnd/DragEngine/accept/verdicts.js';
+import { AcceptVerdicts } from '../drag-engine/accept/verdicts.js';
 import { LockedError } from '../errors.js';
 import type { Node } from '../node.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -294,41 +294,33 @@ it.each([false, true])('checks both sides of a kept verdict cycle (current=%s)',
   const store = new Store();
   const refreshed: NodeId[] = [];
   let inOperation = false;
-  const verdicts = new AcceptVerdicts(
+  const measure = vi.fn(() => true);
+  const verdicts: AcceptVerdicts = new AcceptVerdicts(
     store,
     () => inOperation,
     (target) => {
       refreshed.push(target);
-      verdicts.answer(target, () => true);
+      verdicts.answer(target, () => {
+        read(target === A ? B : A);
+        if (target === A) recordTrialInput(store, measure);
+        return true;
+      });
     },
   );
-  const kept = (target: NodeId) => verdicts.answer(target, () => true);
-  const measure = vi.fn(() => current);
-  verdicts.settle(() => {
-    kept(A);
-    verdicts.answer(B, () => {
-      inOperation = true;
-      kept(A);
-      inOperation = false;
-      return true;
-    });
-    verdicts.answer(A, () => {
-      inOperation = true;
-      kept(B);
-      inOperation = false;
-      recordTrialInput(store, measure);
-      return true;
-    });
-  });
-  measure.mockClear();
-  verdicts.settle(() => {
+  const read = (...targets: NodeId[]) => {
     inOperation = true;
-    withTrialInputChecks(store, () => {
-      kept(A);
-      kept(B);
-    });
-    inOperation = false;
-  });
+    try {
+      return targets.map((target) => verdicts.answer(target, () => true));
+    } finally {
+      inOperation = false;
+    }
+  };
+  // Each verdict is kept with the other's as an input, and A's with the measurement too.
+  expect(verdicts.settle(() => read(A, B))).toEqual([true, true]);
+  refreshed.length = 0;
+  measure.mockClear();
+  measure.mockReturnValue(current);
+  verdicts.settle(() => withTrialInputChecks(store, () => read(A, B)));
   expect(refreshed).toEqual(current ? [] : [A, B]);
   if (current) expect(measure).toHaveBeenCalledOnce();
 });

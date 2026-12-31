@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
-import { wraps } from './dnd/DragEngine/tree.js';
 import { dropStack } from './dnd/structuralDrop.js';
+import { wraps } from './drag-engine/tree.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { readFloatSizeRecord } from './layout/float-size-record.js';
 import { FLOATING_DRAG_PREFIX, floatingStrategy } from './layout/floating.js';

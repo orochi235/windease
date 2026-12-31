@@ -107,24 +107,6 @@ export function createGeometryOwner(
       for (const share of shares.values()) if (share.shown.has(id)) return true;
       return false;
     },
-    supplies(id) {
-      const preferred = registry?.owners.get(nodeId);
-      if (!owner.available()) return false;
-      if (preferred === owner && draws(id)) return true;
-      if (preferred?.available() && preferred.draws(id)) return false;
-      let best: GeometryOwner | undefined;
-      let rank = -1;
-      for (const candidate of registry?.views.get(nodeId) ?? []) {
-        if (!candidate.draws(id) || !candidate.available()) continue;
-        const score = candidate.rank();
-        if (score >= rank) {
-          rank = score;
-          best = candidate;
-        }
-      }
-      // An unmeasured or boxless child follows the preferred view.
-      return best ? best === owner : preferred === owner;
-    },
     rank,
     share(renderer, share) {
       const before = rank();

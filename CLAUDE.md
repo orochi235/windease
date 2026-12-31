@@ -160,9 +160,11 @@ What this means when you design against it:
   participant (`participants.ts`), never `store.events`.
 - Snapshot/hydrate keeps everything JSON-safe.
 - No breaking changes between minor versions without a README note.
-- Every user-visible change gets a `CHANGELOG.md` entry under `## Unreleased`, which
-  is retitled to the version at release. `scripts/check-changelog.sh` fails a release
-  whose version has no section, or where an `Unreleased` heading survived the bump.
+- `CHANGELOG.md` lists breaking changes, new API, and behavior an app may have to react to, under
+  `## Unreleased`. **An ordinary bug fix gets no entry**; its commit message is the record. `Unreleased`
+  is retitled to the version at release, and a published section gains no entries afterwards.
+  `scripts/check-changelog.sh` fails a release whose version has no section, or where an
+  `Unreleased` heading survived the bump.
 
 ## States every feature has to work in
 
