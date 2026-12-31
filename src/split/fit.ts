@@ -109,8 +109,13 @@ function resolveSplitLayout(
   return {
     kind: strategy === builtIn ? ('built-in' as const) : ('registered' as const),
     viewport: inputs.viewport,
-    layout: (size: Size, strict: SplitStrict, limits: StrictLimits, atViewport = false) =>
-      layOutRow(store, node, size, strict, limits, { ...inputs, strategy }, atViewport, view),
+    layout: (
+      size: Size,
+      strict: SplitStrict,
+      limits: StrictLimits,
+      atViewport = false,
+      slotPanes?: readonly NodeId[],
+    ) => layOutRow(store, node, size, strict, limits, { ...inputs, strategy }, atViewport, view, slotPanes),
   };
 }
 
@@ -464,11 +469,13 @@ export function assertSplitFits(
     } else if (resolved.kind === 'registered') {
       const row = resolved.layout(strict.size, strict, limits);
       const floor = grid
-        ? gridFloor(
-            row.items.some((item) => item.collapse)
-              ? gridGeometry(row.items, strict.size, options as GridConfig)
-              : undefined,
-          )
+        ? (pane: StrictPane, key: keyof Size) => {
+            const held = pane.collapse?.extent;
+            const drawn = row.layout.placements.get(pane.id)?.[key];
+            return held !== undefined && drawn !== undefined && Math.abs(drawn - held) <= 1e-6
+              ? (pane.requestedFloor?.[key] ?? 0)
+              : pane.hints.minSize[key];
+          }
         : stripFloor(layoutAxis);
       short = customShortfall(row, strict.size, layoutAxis, floor);
     } else if (grid) {
@@ -533,26 +540,30 @@ function flattenShortfall(
       scrolls,
     );
   }
-  const key = axis === 'x' ? 'w' : 'h';
-  const original = items.find((item) => item.id === id);
-  const fixed = original && !original.collapse ? explicitAxis(original, axis) : undefined;
-  const floor = original?.hints.minSize[key] ?? 0;
-  if (fixed !== undefined && fixed < floor) {
-    refuse(id, 'split', { axis, needed: floor, available: fixed });
+  if (resolved.kind === 'built-in') {
+    const key = axis === 'x' ? 'w' : 'h';
+    const original = items.find((item) => item.id === id);
+    const fixed = original && !original.collapse ? explicitAxis(original, axis) : undefined;
+    const floor = original?.hints.minSize[key] ?? 0;
+    if (fixed !== undefined && fixed < floor) {
+      refuse(id, 'split', { axis, needed: floor, available: fixed });
+    }
+    // Share only the original slot, using the sizing mode of the full row.
+    const short = strictStripShortfall(
+      items,
+      strict.size,
+      { ...parentConfig, axis, padding: 0, zoom: undefined },
+      sizedByHints(parentItems, axis),
+    );
+    if (short || !after) return short;
+  } else if (!after) {
+    return customShortfall(resolved.layout(strict.size, strict, limits, false, own), strict.size, axis);
   }
-  // Share only the original slot, using the sizing mode of the full row.
-  const short = strictStripShortfall(
-    items,
-    strict.size,
-    { ...parentConfig, axis, padding: 0, zoom: undefined },
-    sizedByHints(parentItems, axis),
-  );
-  if (short || !after) return short;
   const withheld =
     before && tiledBefore
       ? flattenWithheldShortfall(own, after, before, tiled, tiledBefore, axis)
       : withheldShortfall(after, own, axis);
-  if (withheld || resolved.kind === 'built-in') return withheld;
+  if (withheld) return withheld;
   return placementShortfall(
     after.items.filter(({ id }) => own.includes(id as NodeId)),
     { placements: after.layout.placements },

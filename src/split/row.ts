@@ -40,6 +40,7 @@ export function layOutRow(
   },
   atViewport = false,
   view?: StrictView,
+  slotPanes?: readonly NodeId[],
 ): LaidRow {
   const { strategy, includeChild, pointer } = inputs;
   const inherited = strictContext(store, parent.id, view);
@@ -55,12 +56,15 @@ export function layOutRow(
       ? (read, id) => strict.naturalSizes?.get(id) ?? read()
       : strictNatural(strict),
   });
-  const options = strategyOptions(parent.container?.config);
-  const { items } = row;
+  const parentOptions = strategyOptions(parent.container?.config);
+  const options = slotPanes ? { ...parentOptions, padding: 0, zoom: undefined } : parentOptions;
+  const { items, hidden } = slotPanes
+    ? { items: row.items.filter(({ id }) => slotPanes.includes(id as NodeId)), hidden: [] }
+    : row;
   const state = containerStateFor(store.truth, parent.id, strategy, { items, options });
   return {
     items: items.map((item) => withStrictFloor(item, limits)),
-    layout: strategy.layout(layoutInput(row, context, { container: size, state, options })),
+    layout: strategy.layout(layoutInput({ items, hidden }, context, { container: size, state, options })),
   };
 }
 
