@@ -120,10 +120,10 @@ export function placementSlotBox(
       el.hasAttribute('data-node-container-root') &&
       el.getAttribute('data-node-container') === parentId
     )
-      break;
+      return slot;
     if (!el.matches(marker)) continue;
     const box = screenBox(el);
     if (box.w > 0 || box.h > 0) slot = box;
   }
-  return slot;
+  return undefined;
 }
