@@ -46,6 +46,33 @@ function fontLengths(doc: Document): ReadonlyMap<string, string> {
   return properties;
 }
 
+const px = (value: string | undefined): number | undefined =>
+  value?.endsWith('px') ? Number.parseFloat(value) : undefined;
+
+/**
+ * One font-relative `unit` in pixels, at the size the font is drawn now. During a font
+ * transition WebKit resolves a registered length against the font it is heading for, while
+ * `font-size` says where it has got to, so the lengths are scaled by the one over the other.
+ */
+export function fontUnitPixels(
+  css: CSSStyleDeclaration | undefined,
+  unit: string,
+  properties: ReadonlyMap<string, string> | undefined,
+): number | undefined {
+  const registered = (name: string) => {
+    const property = properties?.get(name);
+    return property ? px(css?.getPropertyValue(property).trim()) : undefined;
+  };
+  const font = px(css?.fontSize);
+  if (unit === 'em') return font ?? registered('em');
+  // A line height in pixels need not follow the font.
+  const line = unit === 'lh' ? px(css?.lineHeight) : undefined;
+  if (line !== undefined) return line;
+  const length = registered(unit);
+  const em = registered('em');
+  return length !== undefined && font !== undefined && em ? (length * font) / em : length;
+}
+
 const FONT_EFFECT = /^(?:font|line-?height|--)/i;
 const running = (animation: Animation) => animation.pending || animation.playState === 'running';
 
@@ -132,21 +159,13 @@ export function useScopedStyles(
       let transform: string | undefined;
       const read = (fontOnly = false) => {
         const css = el.ownerDocument.defaultView?.getComputedStyle(el);
-        const font = css?.fontSize;
-        const pixels = font?.endsWith('px') ? Number.parseFloat(font) : undefined;
         usesFont = false;
         const values = carriers.map(({ carrier, value, moved }) => {
           const scoped = carrier ? (css?.getPropertyValue(carrier).trim() ?? '') : value;
           if (!moved) return scoped;
           usesFont ||= FONT_LENGTH.test(scoped);
           return replaceDimensions(scoped, (amount, unit, token) => {
-            const property = fontLengthsUsed?.get(unit);
-            const length = property && css?.getPropertyValue(property).trim();
-            const factor = length?.endsWith('px')
-              ? Number.parseFloat(length)
-              : unit === 'em'
-                ? pixels
-                : undefined;
+            const factor = fontUnitPixels(css, unit, fontLengthsUsed);
             return factor === undefined ? token : `${amount * factor}px`;
           });
         });
