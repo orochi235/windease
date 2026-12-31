@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Select arriving tabs through the stack view that displays them.
+
 - Cancel deferred tab selection when a pane leaves the stack it entered.
 
 - Preserve the outgoing container record when recording strategy-change events.

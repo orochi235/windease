@@ -416,6 +416,25 @@ describe("config show: 'dropped'", () => {
     },
   );
 
+  it.each([true, false])(
+    'selects an arrival through the view that admits it (plain first: %s)',
+    async (plainFirst) => {
+      const store = stackSeeded({ show: 'dropped', inner: { show: 'dropped' } });
+      const stack = id('st');
+      const strategies = [stackStrategy, floatingStrategy(stackStrategy)];
+      if (!plainFirst) strategies.reverse();
+      const hosts = strategies.map(
+        (strategy) => new ContainerHost(store, stack, new Map([['stack', strategy as never]])),
+      );
+      await Promise.resolve();
+      const pane = id('n');
+      store.registerNode(createNode({ id: pane, parentId: stack, placement: { floating: true } }));
+      store.showNode(pane);
+      expect(activeOf(store, stack)).toBe(pane);
+      for (const host of hosts) host.destroy();
+    },
+  );
+
   it.each(['move', 'batch', 'rollback'] as const)(
     'ties deferred selection to the current membership visit: %s',
     (how) => {

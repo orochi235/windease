@@ -241,9 +241,11 @@ export function selectArrival(
   if (!parent?.container?.childOrder.includes(id)) return false;
   const stack = effectiveStack(c.store.truth, parent);
   if (!stack) return false;
-  const config = arrivalConfig(stack.options, id, stacked);
+  const drawing = stack.selectIncluded(child);
+  const arrangement = drawing?.arrangement ?? stack;
+  const config = arrivalConfig(arrangement.options, id, stacked);
   if (!config) return false;
-  if (!stack.includes(child)) {
+  if (!drawing) {
     const building = how === 'registered' && c.populating.has(parentId);
     if (child.lifecycle.state === 'mounted' && !building) {
       const keepsSelection = captureArrivalSelection(c, parentId);
@@ -256,7 +258,15 @@ export function selectArrival(
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return false;
   }
-  writeContainerConfig(c, parentId, stack.patch(config), { force: true });
+  writeContainerConfig(
+    c,
+    parentId,
+    arrangement.patch(config),
+    { force: true },
+    {
+      host: drawing.host ?? undefined,
+    },
+  );
   trace('store', `show: ${id} in ${parentId} (dropped)`);
   return true;
 }
