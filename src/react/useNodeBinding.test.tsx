@@ -134,7 +134,51 @@ describe('useNodeBinding', () => {
     expect(store.truth.getNode(pane)).toBeUndefined();
   });
 
-  it.each(['begin listener', 'two restores', 'rollback', 'different owner'])(
+  it.each(['neither', 'omission', 'return'])(
+    'keeps preset ownership across an omitted snapshot with %s rolled back',
+    (rollback) => {
+      const store = setupStore();
+      const pane = asNodeId('owned');
+      const root = asNodeId('root');
+      const view = (hidden: boolean) => (
+        <Provider store={store}>
+          <Panel id={pane} parentId={root} hidden={hidden} />
+        </Provider>
+      );
+      const { rerender, unmount } = render(view(false));
+      const full = serialize(store);
+      const empty = serialize(store);
+      empty.nodes = empty.nodes.filter(({ id }) => id !== pane);
+      empty.nodes.find(({ id }) => id === root)!.container!.childOrder = [];
+      const abort = (snapshot: typeof full) => {
+        expect(() =>
+          store.transact(() => {
+            deserialize(store, snapshot);
+            throw new Error('rollback');
+          }),
+        ).toThrow('rollback');
+      };
+      act(() => {
+        if (rollback === 'omission') {
+          const original = store.truth.getNode(pane)?.lifecycle;
+          abort(empty);
+          expect(store.truth.getNode(pane)?.lifecycle).toBe(original);
+        }
+        deserialize(store, empty);
+        if (rollback === 'return') {
+          abort(full);
+          expect(store.truth.getNode(pane)).toBeUndefined();
+        }
+        deserialize(store, full);
+      });
+      rerender(view(true));
+      expect(store.truth.getNode(pane)?.lifecycle.state).toBe('hidden');
+      unmount();
+      expect(store.truth.getNode(pane)).toBeUndefined();
+    },
+  );
+
+  it.each(['begin listener', 'many restores', 'rollback', 'different owner'])(
     'resolves preset ownership after %s',
     (scenario) => {
       const store = setupStore();
@@ -171,8 +215,7 @@ describe('useNodeBinding', () => {
         unmount();
       } else {
         act(() => {
-          deserialize(store, snapshot);
-          deserialize(store, snapshot);
+          for (let i = 0; i < 40; i += 1) deserialize(store, snapshot);
         });
         expect(hasJSXOwner(store, store.truth.getNode(pane)!)).toBe(true);
         unmount();

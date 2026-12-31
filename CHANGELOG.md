@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep mounted React panes connected through snapshot restores that temporarily omit them, and bound restore ownership checks.
+
 - Preserve how legacy stacks distribute remaining height beside explicitly sized panes.
 
 - Migrate saved binarySplit and recursiveSplit layouts to supported strip layouts.
