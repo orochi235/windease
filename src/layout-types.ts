@@ -840,11 +840,12 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every
-   * mention of `from` renamed: its next state, and a patch for its config.
-   * Omit either when nothing there changes: a `state` present but undefined
+   * mention of `from` renamed: its next state, a config patch, and a placement patch
+   * for the incoming child. A placement patch carries the slot without geometry.
+   * Omit a field when nothing there changes: a `state` present but undefined
    * resets it, and `initialState` seeds the next layout. `items` is the row before the
    * replacement, with `from` in its slot even while it is hidden. Pure. A strategy that keeps child
-   * ids in its state or config needs this; without it they go stale.
+   * ids in its state, config, or placement needs this; without it they go stale.
    */
   renameChild?: (input: {
     from: ItemId;
@@ -857,7 +858,11 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     hidden?: HiddenItem[];
     state: TState;
     options: Record<string, unknown>;
-  }) => { state?: TState | undefined; options?: Record<string, unknown> };
+  }) => {
+    state?: TState | undefined;
+    options?: Record<string, unknown>;
+    placement?: Record<string, unknown>;
+  };
   /**
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.
@@ -951,7 +956,7 @@ export interface FloatHook<TState = unknown> {
     /** A transferring child, whose sizing is available before it joins this container. */
     incoming?: LayoutItem;
   }) => { placement: Record<string, unknown>; state?: TState };
-  /** The container's next state once child `id` docks out of it, for a
-   *  strategy that keeps positions there. Pure. */
+  /** The container's next state when child `id` stops floating there. Used for in-place
+   *  docks and when the source strategy's hosted `depart` did not handle the move. Pure. */
   release?: (input: { id: string; state: TState }) => TState;
 }

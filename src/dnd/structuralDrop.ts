@@ -3,7 +3,7 @@ import { stackIncludes } from '../focus/arrangement.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
-import { APPLY_DOCK_METADATA } from '../store/options.js';
+import { APPLY_DOCK_METADATA, DEPARTED } from '../store/options.js';
 import { SPLIT_ALLOWS_PINNING, SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
 import { dockedWrapperHints, prepareDock } from '../tear.js';
 import { trace } from '../trace.js';
@@ -32,7 +32,7 @@ export function dropStack(
       store.stackNodes(draggingId, ontoId, {
         id,
         ...(stackConfig ? { config: stackConfig } : {}),
-        ...(dock ? { [APPLY_DOCK_METADATA]: dock.applyMetadata } : {}),
+        ...(dock ? { [APPLY_DOCK_METADATA]: dock.applyMetadata, [DEPARTED]: dock.departed } : {}),
       });
       dock?.release();
     },
@@ -117,6 +117,7 @@ export function dropSplit(store: Store, d: SplitDrop): void {
               id: wrapper,
               hints: splitWrapperHints(dockedWrapperHints(store, d.draggingId, from)),
               applyMetadata: dock?.applyMetadata,
+              departed: dock?.departed,
             },
           }
         : {}),

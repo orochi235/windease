@@ -931,6 +931,20 @@ section below.
 
 - Golden Layout tab selection is typed on stacks. See [Golden Layout tab selection](README.md#golden-layout-tab-selection).
 
+- Strategies can return a placement patch from `renameChild` so ID-bound float placements survive stacking, splitting, and unsplitting before the first layout.
+
+- A successful hosted departure handles float state cleanup once, with float release still available for in-place docks and unhandled departures.
+
+- Float transfers position panes using the placement that survives departure, including the pane’s original fixed size.
+
+- Wrapping a floating pane under a pointer-driven warp preserves its drawn position.
+
+- Tears and drag acceptance retain a pane’s measured size when the pane leaves a source container that stays mounted.
+
+- Docking back into the same paged stack keeps the tab on its assigned page.
+
+- Docking in place only selects a pane when it joins the tab layer, and moving authored desktop icons preserves their coordinates.
+
 - Configuration diagnostics catch misspelled inherited getters and ignore built-in object properties unless the config supplies a value.
 
 - Zooming from a shade preserves the original content height for drag restore, and unzooming uses the current intrinsic width.

@@ -980,6 +980,31 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(landed?.map((id) => store.getPinnedIndex(id) ?? undefined)).toEqual(expected);
   });
 
+  it('checks the arriving pane at the size measured in its surviving source', () => {
+    const s = openStore();
+    const source = asNodeId('p');
+    const parent = asNodeId('z1');
+    const destination = asNodeId('z2');
+    const size = { w: 120, h: 60 };
+    s.showNode(source);
+    s.setHints(source, { sizing: { w: 'content', h: 'content' } });
+    const e = new DragEngine(s, {
+      naturalSizeOf: (container, child) =>
+        child === source && s.truth.getParent(child)?.id === container ? size : undefined,
+    });
+    const acceptPolicy = vi.fn(({ items }: AcceptContext) =>
+      items.every(({ natural }) => !natural || natural.w <= 100),
+    );
+    e.addDropTarget(destination, at(SQUARE, { acceptPolicy }));
+    e.tryBegin(source);
+
+    e.updateHoverByPoint(50, 50);
+
+    expect(acceptPolicy.mock.lastCall?.[0].items[0]?.natural).toEqual(size);
+    expect(e.state()?.hover?.accepted).toBe(false);
+    expect(s.truth.getParent(source)?.id).toBe(parent);
+  });
+
   it('includes measured destination children in the placement policy', () => {
     const s = fullStore();
     const destination = asNodeId('z2');

@@ -643,7 +643,7 @@ export function departureLayout(s: HostState): DepartureLayout | undefined {
 }
 
 /** Hand the strategy a structural departure so it drops that child's state. */
-export function depart(s: HostState, id: NodeId, context?: DepartureLayout): void {
+export function depart(s: HostState, id: NodeId, context?: DepartureLayout): true | undefined {
   if (s.destroyed) return;
   const parent = s.store.truth.getNode(s.parentId);
   const container = parent?.container;
@@ -652,10 +652,11 @@ export function depart(s: HostState, id: NodeId, context?: DepartureLayout): voi
   if (!strategy?.depart) return;
   const installed = captureHostInstallation(s, container, strategy);
   const next = strategy.depart(id, container.state, context);
-  if (next === container.state) return;
+  if (next === container.state) return true;
   if (!installed()) {
     trace('layout', `departure from ${s.parentId}: strategy replaced`);
     return;
   }
   s.store.setContainerState(s.parentId, next, s.stateWrites?.forced ?? FORCE_STATE_WRITE);
+  return true;
 }

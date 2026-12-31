@@ -35,6 +35,8 @@ import { reorderInParent } from './move/reorder.js';
 import { showArrival } from './move/settle.js';
 import {
   APPLY_DOCK_METADATA,
+  DEPARTED,
+  type DepartureAnswer,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
@@ -127,7 +129,7 @@ export function stackNodes(
   ontoId: NodeId,
   opts: { id: NodeId; config?: Record<string, unknown> } & Pick<
     WrapperMoveOptions,
-    'force' | typeof APPLY_DOCK_METADATA
+    'force' | typeof APPLY_DOCK_METADATA | typeof DEPARTED
   >,
 ): void {
   const operation = 'stackNodes';
@@ -155,7 +157,7 @@ export function stackNodes(
     const arrival: WrapperMoveOptions = {
       ...opts,
       [STACK_ARRIVAL]: true,
-      ...(dock ? { [APPLY_DOCK_METADATA]: dock.applyMetadata } : {}),
+      ...(dock ? { [APPLY_DOCK_METADATA]: dock.applyMetadata, [DEPARTED]: dock.departed } : {}),
     };
     store.transact(() => {
       store.moveNode(sourceId, parentId, undefined, arrival);
@@ -220,6 +222,10 @@ export function stackNodes(
     slot.transfer();
     const { replacement: promoted } = moveIntoWrapper(c, t, wrapper, 'end', {
       ...fill,
+      [DEPARTED]: (id, parent, strategy) => {
+        opts[DEPARTED]?.(id, parent, strategy);
+        dock.departed(id, parent, strategy);
+      },
       [APPLY_DOCK_METADATA]: (id) => {
         opts[APPLY_DOCK_METADATA]?.(id);
         dock.applyMetadata(id);
@@ -276,6 +282,7 @@ export type SplitWrapOptions = {
     id: NodeId;
     hints: NodeHints;
     applyMetadata?: ((id: NodeId) => void) | undefined;
+    departed?: DepartureAnswer | undefined;
   };
 } & MutateOptions;
 
@@ -410,6 +417,10 @@ export function splitInto(
       opts.edge,
       {
         ...fill,
+        [DEPARTED]: (id, parent, strategy) => {
+          sourceWrapper?.departed?.(id, parent, strategy);
+          dock.departed(id, parent, strategy);
+        },
         [APPLY_DOCK_METADATA]: dock.applyMetadata,
       },
       { clearExtents: paneWrites, sourceGroup },
