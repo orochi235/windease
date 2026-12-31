@@ -572,7 +572,7 @@ it.each([false, true])(
       split: { ontoId: A, edge: 'start', axis: 'y' },
     } as const;
     const outcome = tryHandPreview(store, Z, request, REGISTRY, new DropTrials(store));
-    expect(outcome).toBeDefined();
+    if (!outcome) throw new Error('expected the hand preview to produce an outcome');
     const host = new ContainerHost(store, Z, REGISTRY, {
       includeChild: ({ id }) => id === mounted,
     });

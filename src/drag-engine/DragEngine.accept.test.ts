@@ -2036,7 +2036,7 @@ it.each([false, true])('admits the survivor from its mounted slot (throttled: %s
     throttled ? new Store({ clock, throttle: { notifyMs: 100 } }) : new Store(),
   );
   store.flushNow();
-  const host = new ContainerHost(store, DEPARTURE_ROOT, new Map([['desktop', desktopStrategy]]), {
+  const host = new ContainerHost(store, DEPARTURE_ROOT, new Map([['desktop', desktopStrategy()]]), {
     includeChild: ({ id }) => id === DEPARTURE_GROUP,
   });
   host.setViewport({ w: 400, h: 300 });

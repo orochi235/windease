@@ -447,9 +447,15 @@ function restoreConfig({ from, to }: Written, current: unknown): unknown {
       return theirs;
     copies ??= new Map();
     let byBase = copies.get(ours);
-    if (!byBase) copies.set(ours, (byBase = new Map()));
+    if (!byBase) {
+      byBase = new Map();
+      copies.set(ours, byBase);
+    }
     let byCurrent = byBase.get(base);
-    if (!byCurrent) byBase.set(base, (byCurrent = new Map()));
+    if (!byCurrent) {
+      byCurrent = new Map();
+      byBase.set(base, byCurrent);
+    }
     const existing = byCurrent.get(theirs);
     if (existing) return existing;
     const merged: Bag = {};

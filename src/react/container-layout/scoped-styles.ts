@@ -6,8 +6,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { isIdentityView, type View } from '../../view.js';
 import { replaceDimensions } from '../../css-length.js';
+import { isIdentityView, type View } from '../../view.js';
 import { canTransition } from '../css-transitions.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';

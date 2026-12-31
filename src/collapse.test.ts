@@ -673,7 +673,7 @@ it('projects the fallback tab on the page settled by departure', () => {
   const pager = pageStrategy(stackStrategy);
   const strategy: typeof pager = {
     ...pager,
-    depart: (id, state, context) => ({ ...pager.depart?.(id, state, context), page: 1 }),
+    depart: (id, state, context) => ({ ...(pager.depart?.(id, state, context) ?? state), page: 1 }),
   };
   const store = scene();
   const before = asNodeId('before');
