@@ -359,25 +359,49 @@ export function previewLayout(
   const placements = new Map<NodeId, PlacedRect>();
   const channels = new Map<NodeId, Record<string, number>>();
   const channelRects = new Map<string, RectChannelKeys>();
+  const frames = [result];
+  const projectIds = (id: NodeId, add: (id: NodeId) => void, placedOnly = false): void => {
+    const drawn = drawnAs(id);
+    if (drawn !== undefined) {
+      if (!placedOnly || placements.has(drawn)) add(drawn);
+    } else if (created(id)) {
+      for (const child of tree.getChildren(id)) {
+        if (tree.stateOf(child.lifecycle) === 'visible') projectIds(child.id, add, placedOnly);
+      }
+    }
+  };
   const declareChannelRects = (layout: LayoutResult<NodeId, unknown>) => {
     if (!layout.channels?.size) return;
     for (const def of layout.channelRects ?? []) {
       const key = JSON.stringify([def.x, def.y, def.w, def.h]);
-      const prior = channelRects.get(key);
-      const owners = typeof prior?.enclosing === 'object' ? prior.enclosing.owners : undefined;
       const enclosing = def.enclosing;
-      channelRects.set(
-        key,
-        owners && typeof enclosing === 'object'
-          ? {
-              ...def,
-              enclosing: {
-                ...enclosing,
-                owners: new Map([...owners, ...(enclosing.owners ?? [])]),
-              },
-            }
-          : def,
-      );
+      if (typeof enclosing !== 'object') {
+        channelRects.set(key, def);
+        continue;
+      }
+      const previous = channelRects.get(key)?.enclosing;
+      const prior = typeof previous === 'object' ? previous.owners : undefined;
+      if (!enclosing.owners && !prior) {
+        channelRects.set(key, def);
+        continue;
+      }
+      const owners = new Map(prior);
+      for (const [id, owner] of enclosing.owners ?? []) {
+        let paintedOwner: NodeId | undefined;
+        projectIds(
+          owner as NodeId,
+          (drawn) => {
+            paintedOwner ??= drawn;
+          },
+          true,
+        );
+        if (paintedOwner === undefined) continue;
+        const target = paintedOwner;
+        projectIds(id as NodeId, (drawn) => {
+          if (channels.has(drawn)) owners.set(drawn, target);
+        });
+      }
+      channelRects.set(key, { ...def, enclosing: { ...enclosing, owners } });
     }
   };
   const sticky = new Map<NodeId, StickyInset>();
@@ -408,7 +432,6 @@ export function previewLayout(
       const drawn = drawnAs(id);
       if (drawn !== undefined) sticky.set(drawn, value);
     }
-    declareChannelRects(layout);
   };
   projectUnplaced(result, 0, 0);
   const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
@@ -453,6 +476,7 @@ export function previewLayout(
         inspectPlacements(id, rowWrapper),
         true,
       );
+      frames.push(inner);
       projectUnplaced(inner, rect.x, rect.y);
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       isPreview = inner.isPreview ?? isPreview;
@@ -522,15 +546,6 @@ export function previewLayout(
     }
     reservePreviewDepths(tree, parentId, wrapperPaint);
   }
-  const keyed = <V>(map: ReadonlyMap<NodeId, V> | undefined) => {
-    if (!map) return undefined;
-    const out = new Map<NodeId, V>();
-    for (const [id, value] of map) {
-      const drawn = drawnAs(id);
-      if (drawn !== undefined) out.set(drawn, value);
-    }
-    return out;
-  };
   let live: Map<string, Affordance> | undefined;
   const affordances: Affordance[] = [];
   const drawHandleTarget = (id: string) =>
@@ -545,34 +560,58 @@ export function previewLayout(
     live ??= livePreviewHandles(store, inputs);
     if (sameHandleTargets(handle, live.get(handle.id))) affordances.push(handle);
   }
-  const out: LayoutResult<NodeId, unknown> = { ...result, placements, affordances };
-  if (result.unplaced) {
-    out.unplaced = result.unplaced.flatMap((id) => {
-      const drawn = drawnAs(id);
-      return drawn === undefined ? [] : [drawn];
-    });
-  }
-  if (isPreview !== undefined) out.isPreview = isPreview;
-  if (result.pageMembers) {
-    const members = new Set<NodeId>();
-    for (const id of result.pageMembers) {
-      const drawn = drawnAs(id);
-      if (drawn !== undefined) members.add(drawn);
+  let unplaced: Set<NodeId> | undefined;
+  let withheld: Set<NodeId> | undefined;
+  let pageMembers: Set<NodeId> | undefined;
+  let unplacedMeasureWidths: Map<NodeId, number> | undefined;
+  for (const frame of frames) {
+    if (frame.unplaced) {
+      unplaced ??= new Set();
+      const ids = unplaced;
+      for (const id of frame.unplaced) projectIds(id, (drawn) => ids.add(drawn));
     }
-    out.pageMembers = members;
+    if (frame.withheld) {
+      withheld ??= new Set();
+      const ids = withheld;
+      for (const id of frame.withheld) projectIds(id, (drawn) => ids.add(drawn));
+    }
+    if (frame.pageMembers) {
+      pageMembers ??= new Set();
+      const ids = pageMembers;
+      for (const id of frame.pageMembers) {
+        const drawn = drawnAs(id);
+        if (drawn !== undefined) ids.add(drawn);
+        else projectIds(id, (pane) => ids.add(pane), true);
+      }
+    }
+    if (frame.unplacedMeasureWidths) {
+      unplacedMeasureWidths ??= new Map();
+      const widths = unplacedMeasureWidths;
+      for (const [id, width] of frame.unplacedMeasureWidths) {
+        const drawn = drawnAs(id);
+        if (drawn !== undefined) widths.set(drawn, width);
+      }
+    }
+    declareChannelRects(frame);
   }
-  const measurement = keyed(result.unplacedMeasureWidths);
-  if (measurement) out.unplacedMeasureWidths = measurement;
-  if (channels.size) out.channels = channels;
-  else delete out.channels;
-  if (channels.size && channelRects.size) out.channelRects = [...channelRects.values()];
-  else delete out.channelRects;
-  if (sticky.size) out.sticky = sticky;
-  else delete out.sticky;
-  if (result.overflow || overflow.w || overflow.h || overflow.left || overflow.top) {
-    out.overflow = overflow;
-  }
-  return out;
+  // Every result field must be accounted for when leaving the trial's ID space.
+  const projected = {
+    placements,
+    affordances,
+    ...(unplaced ? { unplaced: [...unplaced] } : {}),
+    ...(withheld ? { withheld } : {}),
+    ...(pageMembers ? { pageMembers } : {}),
+    ...(unplacedMeasureWidths ? { unplacedMeasureWidths } : {}),
+    ...(isPreview !== undefined ? { isPreview } : {}),
+    ...(channels.size ? { channels } : {}),
+    ...(channels.size && channelRects.size ? { channelRects: [...channelRects.values()] } : {}),
+    ...(sticky.size ? { sticky } : {}),
+    ...(result.overflow || overflow.w || overflow.h || overflow.left || overflow.top
+      ? { overflow }
+      : {}),
+  };
+  return projected satisfies LayoutResult<NodeId> &
+    Record<Exclude<keyof LayoutResult, keyof typeof projected>, never>;
 }
 
 interface PreviewPaint {

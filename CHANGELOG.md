@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve withheld tabs, page membership, and channel owners when flattening drop previews.
+
 - Use live placement controls and explicit headless state when checking preview handles.
 
 - Keep sticky panes inside previewed splits positioned relative to their new split.

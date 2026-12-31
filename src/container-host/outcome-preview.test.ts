@@ -595,6 +595,28 @@ describe('previewLayout', () => {
     host.destroy();
   });
 
+  it('includes both flattened split panes in the current page', () => {
+    const { store, z, a, p } = sideBySide();
+    store.setStrategy(z, 'pages');
+    store.updateContainerConfig(z, { mode: 'flowed', inner: { cell: { w: 100, h: 100 } } });
+    const host = new ContainerHost(
+      store,
+      z,
+      new Map([...registry, ['pages', pageStrategy(gridStrategy) as never]]),
+    );
+    host.setViewport(viewport);
+    host.setPreview({
+      insertId: p,
+      cursor: { x: 150, y: 20 },
+      split: { ontoId: a, edge: 'start', axis: 'x' },
+    });
+    const layout = host.layout();
+    expect(layout.isPreview).toBe(true);
+    expect(layout.pageMembers?.has(a)).toBe(true);
+    expect(layout.pageMembers?.has(p)).toBe(true);
+    host.destroy();
+  });
+
   it('places a new stack’s active tab in its body, below the header', async () => {
     const { store, z, a, b, p } = sideBySide();
     const plan = {
@@ -638,6 +660,9 @@ describe('previewLayout', () => {
     await Promise.resolve();
     const slot = layoutOutcome(store.published, z, inputs).placements.get(plan.wrapperId)!;
     const committed = layoutOutcome(store.published, plan.wrapperId, { viewport: slot, registry });
+    expect(committed.unplaced).toHaveLength(1);
+    expect(preview?.unplaced).toEqual(committed.unplaced);
+    expect(preview?.withheld).toEqual(committed.withheld);
     for (const id of [a, p]) {
       const bar = committed.channels?.get(id);
       expect(bar).toBeDefined();
@@ -698,6 +723,27 @@ describe('previewLayout', () => {
     pane(store, t, z);
     return { store, z, o, g, p, s, t };
   }
+
+  it('names the drawn group slot as the owner of a withheld tab band', () => {
+    const { store, z, o, g, p, t } = column();
+    store.setStrategy(z, 'stack');
+    store.updateContainerConfig(z, { activeId: g, headerSize: 20 });
+    const plan = {
+      kind: 'insert',
+      draggingId: p,
+      targetId: o,
+      index: undefined,
+      clearCell: false,
+    } as const;
+    const trial = runTrial(store, () => applyDrop(world(store), plan, admits));
+    const preview = previewLayout(store, trial, { ...inputs, sourceId: p, parentId: z });
+    expect(preview?.placements.has(g)).toBe(true);
+    expect(preview?.channelRects).toContainEqual(
+      expect.objectContaining({
+        enclosing: { pane: true, owners: new Map([[t, g]]) },
+      }),
+    );
+  });
 
   it('gives a dissolving group the rect its survivor takes', async () => {
     const { store, z, o, g, p, s, t } = column();
