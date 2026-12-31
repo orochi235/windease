@@ -342,6 +342,10 @@ test.describe('the measurement box', () => {
     for (const card of cards) {
       await expect.poll(async () => (await boxOf(card.locator('.cs-badge'))).w).toBe(80);
     }
+    const [chromeBadge, panelBadge] = await Promise.all(
+      cards.map((card) => settledBox(card.locator('.cs-badge'))),
+    );
+    expect(chromeBadge!.y + chromeBadge!.h).toBeLessThanOrEqual(panelBadge!.y);
   });
 
   test('a turned panel keeps its size when its border is measured again', async ({ page }) => {

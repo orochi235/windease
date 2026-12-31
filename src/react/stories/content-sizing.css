@@ -81,6 +81,10 @@
   visibility: visible;
 }
 
+.cs-hand-container .cs-badge {
+  bottom: 56px;
+}
+
 .cs-turned {
   box-sizing: border-box;
   height: 100%;
