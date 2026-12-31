@@ -4,6 +4,7 @@ import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import {
+  CASCADE_FOOTPRINT,
   dispatchControl,
   moveDesktopRecords,
   parseControl,
@@ -15,10 +16,11 @@ import {
 } from '../desktop-controls.js';
 import { dragDelta, itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
-import { placementOf, withPlacement } from '../placement-of.js';
+import { placementOf } from '../placement-of.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
   type AtomicPlacementProposals,
+  HAND_OFF_COMMITTED_PLACEMENT,
   REQUIRES_UNLOCKED_MOVE,
 } from '../placement-proposal.js';
 import {
@@ -29,7 +31,7 @@ import {
   type DesktopConfig,
 } from './config.js';
 import { type desktopGeometry, dragAxes } from './layout.js';
-import { clampWindow, placeWindows } from './place.js';
+import { cascadeFootprint, clampWindow, type placeWindows } from './place.js';
 import {
   applyResizeAxis,
   EDGES,
@@ -76,34 +78,6 @@ function holdWindowPositions(
     }
   } while (added);
   return held;
-}
-
-function holdCascade(
-  ctx: DispatchContext,
-  shown: PlacedWindows,
-  order: readonly NodeId[],
-  moving?: PlacementProposal,
-) {
-  const { store, container, options } = ctx;
-  const before = new Map(shown.map(({ item }) => [asNodeId(item.id), item]));
-  const items = order.flatMap((id) => {
-    const item = before.get(id);
-    if (!item) return [];
-    return moving?.id === id ? withPlacement(item, moving.patch) : item;
-  });
-  return holdWindowPositions(
-    shown,
-    (held) =>
-      placeWindows(
-        items.map((item) => {
-          const hold = held.get(asNodeId(item.id));
-          return hold ? withPlacement(item, { ...hold }) : item;
-        }),
-        options as DesktopConfig,
-        container,
-      ).windows,
-    (item, id) => !itemWant(item) && (!moving || store.truth.isLocked(id, 'move')),
-  );
 }
 
 /** Keep a shade where the window was and preserve locked neighbors through either layer's toggle. */
@@ -164,27 +138,19 @@ function groupPlacementHolds(
   return changes;
 }
 
-function withCascadeHolds(
-  ctx: DispatchContext,
-  shown: PlacedWindows,
-  item: LayoutItem,
+/** A changed automatic window still consumes the same part of the cascade. */
+function withCascadeSlot(
+  { item, rect }: PlacedWindows[number],
   patch: Record<string, unknown>,
 ): PlacementProposal[] {
-  const move = { id: asNodeId(item.id), patch };
-  if (itemWant(item) && itemWant(withPlacement(item, patch))) return [move];
-  const holds = holdCascade(
-    ctx,
-    shown,
-    shown.map(({ item }) => asNodeId(item.id)),
-    move,
-  );
-  const own = holds.get(move.id);
-  holds.delete(move.id);
-  const proposals = [
-    own ? { ...move, patch: { ...patch, ...own } } : move,
-    ...Array.from(holds, ([id, hold]) => ({ id, patch: { ...hold } })),
-  ];
-  return groupPlacementHolds(proposals);
+  const id = asNodeId(item.id);
+  if (itemWant(item) || cascadeFootprint(placementOf(item)[CASCADE_FOOTPRINT]))
+    return [{ id, patch }];
+  // Hand off the first explicit placement and its reserved slot as one write.
+  patch[CASCADE_FOOTPRINT] = { w: rect.w, h: rect.h };
+  return Object.assign([{ id, patch }], {
+    [HAND_OFF_COMMITTED_PLACEMENT]: true,
+  });
 }
 
 /** How far a drag carries its handle. A pointer drag resolves against the
@@ -253,7 +219,7 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
     'layout',
     `desktop: ${id} resized from ${edge} to ${next.w}x${next.h} at ${next.x},${next.y}`,
   );
-  return withCascadeHolds(ctx, windows, item, patch);
+  return withCascadeSlot(shown, patch);
 }
 
 /** `desktopStrategy.dispatchAffordance` for the desktop's own affordances: a
@@ -327,9 +293,7 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     );
     const zoom = proposals?.[0];
     const window = windows?.find(({ item }) => item.id === control.id);
-    return windows && zoom && window
-      ? withCascadeHolds(ctx, windows, window.item, zoom.patch)
-      : proposals;
+    return windows && zoom && window ? withCascadeSlot(window, zoom.patch) : proposals;
   }
   if (event.kind !== 'drag') return;
   const {
@@ -398,7 +362,7 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
   const patch = unzoom
     ? { ...unzoom.patch, ...moved }
     : { ...moved, ...moveDesktopRecords(item, moved) };
-  return Object.assign(withCascadeHolds(ctx, windows, item, patch), {
+  return Object.assign(withCascadeSlot(shown, patch), {
     [REQUIRES_UNLOCKED_MOVE]: id,
   });
 }

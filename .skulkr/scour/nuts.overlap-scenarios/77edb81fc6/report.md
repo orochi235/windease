@@ -4,8 +4,8 @@ Repeated blind reviews of the area `nuts.overlap-scenarios` (16 files, 961 lines
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.53, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.53. `skulkr ledger report nuts.overlap-scenarios` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.43, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.55. `skulkr ledger report nuts.overlap-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -43,7 +43,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         9 |       11 |       16.3 |    5.3 |    26.7% |       – |
 | all sources | Chao2     |        23 |       36 |       20.0 |    9.4 |    16.4% |       – |
 
 ## Defects

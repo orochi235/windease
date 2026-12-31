@@ -40,6 +40,42 @@ section below.
 
 - Keep ongoing subtypes off one-shot spells in the duel board.
 
+- Resume intrinsic-width observation after reinserting a measurement element and follow font events in its current document.
+
+- Recheck the resting pointer when a container switches between box and pane observation.
+
+- Exclude persistent scrollbar gutters from natural content-width measurements.
+
+- Use the visible position of a sticky split slot to map the pointer and preview cursor.
+
+- Recheck pending publication groups when host layout inputs change, including during a publication wave.
+
+- Keep a new floating position when a docking hook floats the pane back into its source.
+
+- Measure max-content widths without starting CSS width transitions on the measurement element.
+
+- Restore a pane’s natural size when a transaction rolls back a replacement using its ID.
+
+- Keep desktop cascade slots through window gestures and let the Explorer preset wrap at the current viewport.
+
+- Refresh observed scroll clips when styles change the padding box without resizing the border or content boxes.
+
+- Preserve Golden Layout split-slot minimums when closing tabs promotes a pane into another strip.
+
+- Preserve the paint order of overlapping panes and slots in flattened split previews.
+
+- Preserve withheld tabs, page membership, and channel owners when flattening drop previews.
+
+- Use live placement controls and explicit headless state when checking preview handles.
+
+- Keep sticky panes inside previewed splits positioned relative to their new split.
+
+- Refresh ancestor size limits when measuring a nested view changes which view supplies those limits.
+
+- Suppress drop-preview reveal handles when they require a different drag direction from the live handle.
+
+- Restore the measurement element’s original style attribute presence when releasing a natural-size binding.
+
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.
 - Refuse strict cell drops on flowed page switchers while allowing ordered drops in the content area.
 

@@ -1040,7 +1040,8 @@ describe('Golden Layout configs', () => {
       TEST_PRESET,
     );
     const tree = presetTree(preset);
-    expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 84 });
+    expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 80, h: 84 });
+    expect(find(tree, 'stack-editor')?.placement?.minMain).toBe(200);
     const store = presetToStore(preset);
     expect(limitHints(store.truth, store.truth.getNode(id('column'))!)?.minSize).toEqual({
       w: 80,
@@ -1137,6 +1138,38 @@ describe('Golden Layout configs', () => {
     expect(store.getContainerView(id('stack-main-ts'))?.config).toMatchObject({
       activeId: 'store-ts',
     });
+  });
+
+  it.each([
+    ['240px', undefined, 240],
+    [undefined, '180px', 180],
+  ] as const)('keeps the promoted Golden Layout slot floor (%s, %s)', (outer, inner, width) => {
+    const preset = fromGoldenLayout(
+      {
+        root: {
+          type: 'row',
+          content: [
+            {
+              type: 'column',
+              id: 'column',
+              size: '25%',
+              ...(outer ? { minSize: outer } : {}),
+              content: [
+                { type: 'component', id: 'close' },
+                { type: 'component', id: 'keep', ...(inner ? { minSize: inner } : {}) },
+              ],
+            },
+            { type: 'component', id: 'side', size: '75%' },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    store.unregisterNode(id('close'));
+    expect(store.getNode(id('column'))).toBeUndefined();
+    expect(rectOf(laidOut(preset, store).rects, 'stack-keep').w).toBeCloseTo(width);
+    expect(store.getNode(id('stack-keep'))?.hints?.minSize?.h).toBeLessThan(180);
   });
 
   it('collapses a column left with one child into its row, and takes no pins', () => {

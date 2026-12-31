@@ -9,6 +9,7 @@ import { projectedRows, recollapse, rowKey } from './inputs.js';
 import { type PreviewRun, runPreview } from './outcome-preview.js';
 import { affectsResizeLocked } from './placement.js';
 import {
+  contextOf,
   type HostState,
   holdNotices,
   hostOptions,
@@ -126,6 +127,8 @@ function runHostPreview(s: HostState, viewport: Size): PreviewRun | undefined {
     preview,
     {
       viewport,
+      rendererContext: contextOf(s),
+      visible: visibleRect(s.scroll, s.view, viewport, s.clip),
       registry: s.registry,
       natural: s.natural,
       ...(s.includeChild ? { includeChild: s.includeChild } : {}),

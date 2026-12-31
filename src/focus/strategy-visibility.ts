@@ -56,8 +56,9 @@ const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 const storeWatchers = new WeakMap<Store, Set<() => void>>();
 
 /** Refresh the default choice when attachments or the presence of a viewport change. */
-export function hostMeasurementChanged(store: Store, parentId: NodeId): void {
+export function hostMeasurementChanged(store: Store, parentId: NodeId): boolean {
   const group = attached.get(store)?.get(parentId);
+  const previous = group?.measured ?? group?.latest;
   if (group) {
     group.latest = undefined;
     group.measured = undefined;
@@ -66,7 +67,9 @@ export function hostMeasurementChanged(store: Store, parentId: NodeId): void {
       if (host.viewport()) group.measured = host;
     }
   }
+  const changed = previous !== (group?.measured ?? group?.latest);
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+  return changed;
 }
 
 /**
@@ -200,14 +203,17 @@ export function registerFocusStrategies(
     containers.set(parentId, group);
   }
   const { hosts } = group;
+  const core = coreOf(store);
   hosts.add(host);
   hostMeasurementChanged(store, parentId);
+  if (!core.trial) core.publisher.layoutInputsChanged(parentId);
   nestedHostChanged(store, parentId);
   return () => {
     if (!hosts.delete(host)) return;
     const last = hosts.size === 0;
     if (last && containers.get(parentId) === group) containers.delete(parentId);
     hostMeasurementChanged(store, parentId);
+    if (!core.trial) core.publisher.layoutInputsChanged(parentId);
     nestedHostChanged(store, parentId, last ? 'last-detached' : 'updated');
   };
 }
@@ -494,7 +500,10 @@ export function noteHeadlessStrategy(
       };
     }
     nestedHostChanged(store, parent.id);
-    if (noted.inputIdentity !== previous?.inputIdentity) notifyHeadless();
+    if (!unchanged) {
+      core.publisher.layoutInputsChanged(parent.id);
+      notifyHeadless();
+    }
   };
   core.journal.note(entries, lifecycle, () => {
     restore();

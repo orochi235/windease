@@ -745,10 +745,9 @@ describe('placement transaction inputs', () => {
         payload: { dx: 40, dy: 10 },
       });
       expect(s.isLocked(P1, 'move')).toBe(true);
-      expect([s.getPlacement(P1), s.getPlacement(P2)]).toEqual([
-        { x: 40, y: 10 },
-        { x: 24, y: 24 },
-      ]);
+      expect(s.getPlacement(P1)).toMatchObject({ x: 40, y: 10 });
+      expect(s.getPlacement(P2)).toEqual({});
+      expect(h.layout().placements.get(P2)).toMatchObject({ x: 24, y: 24 });
     }
     h.destroy();
   });
@@ -1615,6 +1614,43 @@ it.each([0, 0.3])('keeps the replacement’s measurement within the deadband (%s
   });
   store.unregisterNode(P1);
   expect(h.naturalSize(P1)).toEqual({ w: 30, h: 30 });
+  h.destroy();
+});
+
+it.each([{ w: 160, h: 80 }, { w: 80.25, h: 80 }, null])(
+  'restores the displaced natural measurement after a nested replacement rolls back (%j)',
+  (sample) => {
+    const store = build();
+    const h = host(store);
+    h.setNaturalSize(P1, { w: 80, h: 80 });
+    store.transact(() => {
+      expect(() =>
+        store.transact(() => {
+          store.unregisterNode(P1);
+          store.registerNode(createNode({ id: P1, parentId: Z }));
+          h.setNaturalSize(P1, sample);
+          throw new Error('undo replacement');
+        }),
+      ).toThrow('undo replacement');
+      expect(h.naturalSize(P1)).toEqual({ w: 80, h: 80 });
+    });
+    store.unregisterNode(P1);
+    expect(h.naturalSize(P1)).toBeUndefined();
+    h.destroy();
+  },
+);
+
+it('keeps a natural observation of the surviving pane after rollback', () => {
+  const store = build();
+  const h = host(store);
+  h.setNaturalSize(P1, { w: 80, h: 80 });
+  expect(() =>
+    store.transact(() => {
+      h.setNaturalSize(P1, { w: 160, h: 80 });
+      throw new Error('undo operation');
+    }),
+  ).toThrow('undo operation');
+  expect(h.naturalSize(P1)).toEqual({ w: 160, h: 80 });
   h.destroy();
 });
 

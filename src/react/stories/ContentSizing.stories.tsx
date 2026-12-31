@@ -447,7 +447,7 @@ export const TurnedPanel: Story = () => {
   );
 };
 
-const intrinsicChanges = ['attribute', 'detached', 'query', 'shadow'] as const;
+const intrinsicChanges = ['attribute', 'detached', 'query', 'shadow', 'transition'] as const;
 type IntrinsicChange = (typeof intrinsicChanges)[number];
 
 function IntrinsicWidthCase({ change }: { change: IntrinsicChange }) {
@@ -461,6 +461,9 @@ function IntrinsicWidthCase({ change }: { change: IntrinsicChange }) {
     const id = asNodeId('measured');
     const measure = document.createElement('div');
     measure.className = 'intrinsic-test-measure';
+    measure.addEventListener('transitionrun', () =>
+      measure.setAttribute('data-transition-ran', ''),
+    );
     const line = document.createTextNode('short');
     text.current = line;
     if (change === 'shadow') measure.attachShadow({ mode: 'open' }).append(line);
@@ -505,10 +508,73 @@ export const IntrinsicWidthObservation: Story = () => {
     <>
       <style>{`
       .intrinsic-test-measure { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }
+      [data-intrinsic='transition'] .intrinsic-test-measure { interpolate-size: allow-keywords; transition: width 10s }
       [data-wide] .intrinsic-test-measure, .intrinsic-test-wide .intrinsic-test-measure { letter-spacing: 8px }
       @container (min-width: 250px) { .intrinsic-test-measure { letter-spacing: 8px } }
     `}</style>
       <IntrinsicWidthCase change={change} />
+    </>
+  );
+};
+
+export const ScrollbarMeasurement: Story = () => {
+  const shell = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [sample, setSample] = useState({ w: 0, h: 0 });
+  const query = new URLSearchParams(window.location.search);
+  const maxContent = query.get('probe') === 'intrinsic';
+  const boxSizing = query.get('box') === 'content-box' ? 'content-box' : 'border-box';
+  useEffect(() => {
+    const host = new ContainerHost(new Store(), asNodeId('zone'), new Map());
+    const id = asNodeId('measure');
+    host.layout();
+    host.subscribe(() => {
+      host.layout();
+      const size = host.naturalSize(id);
+      if (size) setSample(size);
+    });
+    host.observeNatural(
+      id,
+      box.current!,
+      shell.current!,
+      maxContent ? { width: 'max-content' } : undefined,
+    );
+    return () => host.destroy();
+  }, [maxContent]);
+  return (
+    <>
+      {/* A styled scrollbar takes layout space even where the platform draws overlay scrollbars. */}
+      <style>{'.scroll-measure::-webkit-scrollbar { width: 15px }'}</style>
+      <div ref={shell}>
+        <div
+          ref={box}
+          className="scroll-measure"
+          data-testid="scroll-measure"
+          data-probe={maxContent ? 'max-content' : 'content-box'}
+          style={{
+            boxSizing,
+            width: 180,
+            height: 30,
+            border: '2px solid',
+            padding: 5,
+            overflowX: 'hidden',
+            overflowY: 'scroll',
+            scrollbarGutter: 'stable',
+          }}
+        >
+          <div style={{ width: 123, height: 80 }} />
+        </div>
+      </div>
+      <output data-testid="reported-width">{sample.w}</output>
+      <output data-testid="reported-height">{sample.h}</output>
+      <button
+        type="button"
+        onClick={() => {
+          shell.current!.style.paddingTop = '8px';
+        }}
+      >
+        Pad shell
+      </button>
     </>
   );
 };

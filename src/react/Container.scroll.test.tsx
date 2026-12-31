@@ -47,6 +47,49 @@ it('remaps a held preview through a replaced pointer surface without a new sampl
   }
 });
 
+it('rechecks a resting pointer when the observation criterion changes', () => {
+  const store = makeStore();
+  const layout = vi.fn(stripStrategy.layout);
+  const strategies = { strip: { ...stripStrategy, layout } as never };
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 200, 100));
+  function Surface({ pointer }: { pointer: true | 'panes' }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropContainerLayout(Z, ref, { w: 200, h: 100 }, undefined, pointer);
+    return <div ref={ref} data-testid="surface" />;
+  }
+  const tree = (pointer: true | 'panes') => (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={strategies}>
+        <Surface pointer={pointer} />
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  try {
+    const { getByTestId, rerender } = render(tree(true));
+    act(() => {
+      getByTestId('surface').dispatchEvent(
+        new MouseEvent('pointermove', {
+          bubbles: true,
+          clientX: 20,
+          clientY: 10,
+        }),
+      );
+    });
+    expect(layout.mock.lastCall?.[0].pointer).toEqual({ x: 20, y: 10 });
+    layout.mockClear();
+    rerender(tree('panes'));
+    act(() => store.updateContainerConfig(Z, { gap: 1 }));
+    expect(layout).toHaveBeenCalled();
+    expect(
+      layout.mock.calls.every(([input]) => input.pointer?.x === 20 && input.pointer.y === 10),
+    ).toBe(true);
+  } finally {
+    rect.mockRestore();
+  }
+});
+
 it('receives later layout updates after a Suspense hide and reveal', () => {
   const store = makeStore();
   const pending = new Promise<never>(() => {});

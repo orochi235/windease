@@ -346,6 +346,7 @@ const HINT_KEYS = ['minSize', 'maxSize', 'preferredSize', 'sizing', 'aspect', 't
 const PLACEMENT_KEYS = [
   'size',
   'share',
+  'minMain',
   'fill',
   'span',
   'cell',

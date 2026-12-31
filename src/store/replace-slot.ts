@@ -97,6 +97,12 @@ export interface CapturedSlot {
   restore(promoted?: ReturnType<typeof projectDeparture>['replacement']): void;
 }
 
+/** Carry the outer floor, or let the promoted pane's floor follow it onto the new axis. */
+export function inheritSlotFloor(placement: Record<string, unknown>, survivor: Node): void {
+  const floor = survivor.membership?.placement.minMain;
+  if (placement.minMain === undefined && floor !== undefined) placement.minMain = floor;
+}
+
 /**
  * `incoming` is about to take over `outgoing`'s slot. The only way one child
  * replaces another (`scripts/one-slot-replacement.grit`): everything a parent
@@ -123,8 +129,10 @@ export function captureSlot(
   const float = prepareFloatSlot(store, node, incoming, row);
   // A survivor promoted out of its group is already a node, with hints of its own.
   const survivor = store.truth.getNode(incoming);
-  if (survivor) rebaseFloatSizeRecord(placement, survivor, float?.size);
-  else float?.applyRecord(placement);
+  if (survivor) {
+    inheritSlotFloor(placement, survivor);
+    rebaseFloatSizeRecord(placement, survivor, float?.size);
+  } else float?.applyRecord(placement);
   const request = !survivor && row && turnedSlotRequest(store.truth, parent, node, row);
   const inheritedSize = isRecord(placement.size) ? placement.size : {};
   if (request) placement.size = { ...inheritedSize, [request.key]: request.extent };
