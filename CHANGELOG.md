@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep settle transitions enabled in independent React stores during an outer resize.
+
 - Keep ongoing subtypes off one-shot spells in the duel board.
 
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.

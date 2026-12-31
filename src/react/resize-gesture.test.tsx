@@ -74,6 +74,26 @@ function SettleProbe() {
 const settleOf = (root: HTMLElement) => root.querySelector('[data-testid="settle"]')?.textContent;
 
 describe('a container inside one being resized by a drag', () => {
+  it('keeps settle enabled in an independent store', () => {
+    const { container } = render(
+      <Provider store={new Store()}>
+        <ResizeGestureContext.Provider value={true}>
+          <Provider store={makeStore()}>
+            <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+              <Container
+                parentId={asNodeId('z')}
+                chrome={() => null}
+                viewport={{ w: 200, h: 100 }}
+                settleMs={200}
+              />
+            </StrategyRegistryProvider>
+          </Provider>
+        </ResizeGestureContext.Provider>
+      </Provider>,
+    );
+    expect(child(container).style.transition).toContain('200ms');
+  });
+
   it('drops its settle transition, since the pointer is the motion', () => {
     expect(child(renderContainer(true).container).style.transition).toBe('');
   });

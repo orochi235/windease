@@ -15,6 +15,8 @@ import { DragContext } from './dnd/DragContext.js';
 import { FocusBindingContext } from './focus/FocusBindingContext.js';
 import { BuryArmContext, EMPTY_LAYOUT, LayoutScope } from './LayoutContext.js';
 
+import { ResizeGestureContext } from './resize-gesture.js';
+
 export const ParentContext = createContext<NodeId | null>(null);
 
 type DeferInitialHide = (hide: () => void) => void;
@@ -140,7 +142,9 @@ export function DetachedScope({ children }: { children: ReactNode }) {
           <BuryArmContext.Provider value={null}>
             <DragContext.Provider value={null}>
               <FocusBindingContext.Provider value={null}>
-                <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+                <ResizeGestureContext.Provider value={false}>
+                  <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+                </ResizeGestureContext.Provider>
               </FocusBindingContext.Provider>
             </DragContext.Provider>
           </BuryArmContext.Provider>
