@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Project each warped grid divider band through its bordering cells and keep empty bands whole.
+
 - Invert warped divider slices at their shared anchor and tall custom grips at their drawn depth.
 
 - Let rectangle channels name the owning pane for withheld children, including overlapping tab bands.

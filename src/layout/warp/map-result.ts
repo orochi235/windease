@@ -18,6 +18,8 @@ import {
   RESULT_FIELDS,
 } from '../frame-fields.js';
 import {
+  GRID_BAND_AFTER,
+  GRID_BAND_BEFORE,
   GRID_SEAM_BANDS,
   GRID_SEAM_NEIGHBORS,
   type GridSeam,
@@ -196,6 +198,7 @@ export function mapResult(
     h: rect.h * mappedScale(original, shown, 'h'),
     z: shown.z + (rect.z - original.z),
   });
+  const bandSides = [GRID_BAND_BEFORE, GRID_BAND_AFTER] as const;
   const affordances = result.affordances.map((affordance: GridSeam & RevealAffordance) => {
     const { childId, rect: at, id } = affordance;
     const child = affordance[REVEAL_ANCHOR] ?? childId;
@@ -241,26 +244,55 @@ export function mapResult(
     const axis = affordance.kind === 'resize-y' ? 'y' : 'x';
     const cross = axis === 'x' ? 'y' : 'x';
     const size = cross === 'x' ? 'w' : 'h';
+    const bandOwner = (band: GridSeamBand, inset: StickyInset | undefined) => {
+      const before = band[GRID_BAND_BEFORE];
+      const after = band[GRID_BAND_AFTER];
+      if (!before || !after || !inset) return before ?? after;
+      const frozenBefore = result.sticky?.get(before);
+      const frozenAfter = result.sticky?.get(after);
+      const heldBefore = inset[axis] !== undefined && frozenBefore?.[axis] !== undefined;
+      const heldAfter = inset[axis] !== undefined && frozenAfter?.[axis] !== undefined;
+      if (heldBefore !== heldAfter) return heldBefore ? before : after;
+      if (inset[cross] !== undefined && frozenBefore?.[cross] === undefined && frozenAfter?.[cross] !== undefined)
+        return after;
+      return before;
+    };
     const bandAt = (from: GridSeamBand, neighbor: string | undefined): GridSeamBand => {
       const inset = from.sticky ?? affordance.sticky;
+      const moved = project(from, id).rect;
       const old = neighbor === undefined ? undefined : result.placements.get(neighbor);
       const pane = neighbor === undefined ? undefined : placements.get(neighbor);
-      const moved = project(from, id).rect;
       const edge = old && pane ? paneMap(from, old, pane) : moved;
-      const span =
-        old && pane
-          ? paneSpan(from, old, pane, cross, size)
-          : seamSpan(from, moved, cross, neighbors, result.placements, placements);
-      const shown = { ...edge, [cross]: span.start, [size]: span.size, z: moved.z };
+      let start = Infinity;
+      let end = -Infinity;
+      const frozenCross = neighbor !== undefined && inset?.[cross] !== undefined &&
+        result.sticky?.get(neighbor)?.[cross] !== undefined;
+      for (const side of bandSides) {
+        const id = from[side];
+        if (id === undefined || (frozenCross && result.sticky?.get(id)?.[cross] === undefined)) continue;
+        const flat = result.placements.get(id);
+        const drawn = placements.get(id);
+        if (!flat || !drawn) continue;
+        const span = paneSpan(from, flat, drawn, cross, size);
+        if (span.size < 0) continue;
+        start = Math.min(start, span.start);
+        end = Math.max(end, span.start + span.size);
+      }
+      const shown = {
+        ...edge,
+        [cross]: start <= end ? start : moved[cross],
+        [size]: start <= end ? end - start : moved[size],
+        z: moved.z,
+      };
       const next = insetFor(from, shown, inset, neighbor);
-      return { ...shown, ...(next ? { sticky: next } : {}) };
+      return { ...from, ...shown, ...(next ? { sticky: next } : {}) };
     };
     const bands = affordance[GRID_SEAM_BANDS]?.map((band) =>
-      bandAt(band, gridBandOwner(band, neighbors, result, band.sticky ?? affordance.sticky, axis)),
+      bandAt(band, bandOwner(band, band.sticky ?? affordance.sticky)),
     );
     const split = (affordance as Partial<TrackBand>)[FLAT_TRACK_SEAM] !== undefined;
     if (split) {
-      const owner = gridBandOwner(at, neighbors, result, affordance.sticky, axis) ?? child;
+      const owner = bandOwner(at, affordance.sticky);
       const { sticky: inset, ...rect } = bandAt(at, owner);
       const seam = warpSeam(affordance, { rect, inset, bands, reach });
       if (rememberSeamOwners && owner !== undefined) {
@@ -338,43 +370,6 @@ function paneSpan(from: Rect, before: Rect, after: Rect, axis: 'x' | 'y', extent
   const high = Math.min(from[axis] + from[extent], before[axis] + before[extent]);
   const scale = mappedScale(before, after, extent);
   return { start: after[axis] + (low - before[axis]) * scale, size: (high - low) * scale };
-}
-
-function gridBandOwner(
-  band: Rect,
-  neighbors: readonly string[] | undefined,
-  result: LayoutResult<string>,
-  sticky: StickyInset | undefined,
-  axis: 'x' | 'y',
-): string | undefined {
-  let best: { id: string; distance: number; overlap: number; matchesInset: boolean } | undefined;
-  const cross = axis === 'x' ? 'y' : 'x';
-  const mainSize = axis === 'x' ? 'w' : 'h';
-  const crossSize = axis === 'x' ? 'h' : 'w';
-  const center = band[axis] + band[mainSize] / 2;
-  for (const id of neighbors ?? []) {
-    const pane = result.placements.get(id);
-    const inset = result.sticky?.get(id);
-    if (!pane || (sticky?.[axis] !== undefined && inset?.[axis] === undefined)) continue;
-    const matchesInset = sticky?.[cross] === undefined || inset?.[cross] !== undefined;
-    const overlap =
-      Math.min(band[cross] + band[crossSize], pane[cross] + pane[crossSize]) -
-      Math.max(band[cross], pane[cross]);
-    if (overlap <= 0) continue;
-    const distance = Math.min(
-      Math.abs(center - pane[axis]),
-      Math.abs(center - pane[axis] - pane[mainSize]),
-    );
-    if (
-      !best ||
-      (matchesInset && !best.matchesInset) ||
-      (matchesInset === best.matchesInset &&
-        (distance < best.distance || (distance === best.distance && overlap > best.overlap)))
-    ) {
-      best = { id, distance, overlap, matchesInset };
-    }
-  }
-  return best?.id;
 }
 
 function seamSpan(

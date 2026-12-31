@@ -1002,6 +1002,49 @@ describe('warp uses the geometry that is drawn', () => {
     expect(reveal.rect.x).toBeCloseTo(seam.rect.x + seam.rect.w);
   });
 
+  it('keeps an empty tilted band whole when another row overlaps it', () => {
+    const pass = tilt({ tilt: 1 });
+    const input = {
+      items: [
+        { id: 'a', placement: { cell: { col: 0, row: 0 } } },
+        { id: 'b', placement: { cell: { col: 2, row: 1 } } },
+      ],
+      container: { w: 400, h: 400 }, state: undefined,
+      options: { gap: -20, cols: 3, resizable: true, tracks: { cols: [100, 100, 100], rows: [100, 100] } },
+    };
+    const id = 'track-x-0:row-1';
+    const flat = splitGridSeams(gridStrategy.layout(input)).affordances.find((a) => a.id === id)!;
+    const alone = pass.apply({ ...resultOf({}), affordances: [flat] }, args(input)).affordances[0]!;
+    const shown = warp(gridStrategy, [pass]).layout(input).affordances.find((a) => a.id === id)!;
+    expect(shown.rect.h).toBeCloseTo(alone.rect.h);
+  });
+
+  it('covers both drawn edges of a divider between cells under swell', () => {
+    const result = warp(gridStrategy, [swell({ gain: 2, reach: 50 })]).layout({
+      items: [item('a'), item('b')], container: { w: 200, h: 100 },
+      pointer: { x: 150, y: 50 }, state: undefined,
+      options: { cols: 2, gap: 0, resizable: true, tracks: { cols: [100, 100], rows: [100] } },
+    });
+    const handle = result.affordances.find(({ id }) => id === 'track-x-0')!.rect;
+    const larger = result.placements.get('b')!;
+    expect(handle.y).toBeCloseTo(larger.y);
+    expect(handle.h).toBeCloseTo(larger.h);
+  });
+
+  it('keeps a tilted divider stable when explicitly placed cells are reordered', () => {
+    const items = [
+      { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { rows: 2 } } },
+      { id: 'b', placement: { cell: { col: 1, row: 0 } } },
+      { id: 'c', placement: { cell: { col: 1, row: 1 } } },
+    ];
+    const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
+    const band = (items: LayoutItem[]) => strategy.layout({
+      items, container: { w: 400, h: 400 }, state: undefined,
+      options: { cols: 2, gap: 0, resizable: true, tracks: { cols: [100, 100], rows: [100, 100] } },
+    }).affordances.find(({ id }) => id === 'track-x-0:row-0')!.rect;
+    expect(band(items)).toEqual(band([...items].reverse()));
+  });
+
   it('gives a swelling row seam one hit region per visible column and one keyboard group', () => {
     const strategy = warp(gridStrategy, [swell({ reach: 80, lift: 40 })]);
     const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
