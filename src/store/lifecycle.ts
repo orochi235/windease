@@ -38,7 +38,13 @@ import {
   withRemovalFocus,
 } from './focus/succession.js';
 import { arrange } from './move/order.js';
-import { captureStandings, coalesceParent, fallback, settle } from './move/settle.js';
+import {
+  captureCascadeStandings,
+  captureStandings,
+  coalesceParent,
+  fallback,
+  settle,
+} from './move/settle.js';
 import { observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
@@ -173,12 +179,14 @@ export function registerSnapshotNode(
 }
 
 interface DepartureStanding {
-  readonly parent: Node;
+  readonly parent: RecordRef;
   readonly siblings: readonly NodeId[];
   readonly standings: ReturnType<typeof captureStandings>;
 }
 
-interface DepartureRecord extends DepartureStanding {
+interface DepartureRecord {
+  readonly parent: Node;
+  readonly tabs: DepartureStanding | undefined;
   readonly layouts: ReturnType<typeof captureDeparture>;
 }
 
@@ -188,10 +196,10 @@ const detaching = new WeakSet<LifecycleCap>();
 function readDeparture(c: StoreCore, node: Node): DepartureRecord | undefined {
   const parent = node.membership && c.nodes.get(node.membership.parentId);
   if (!parent?.container) return undefined;
+  const standings = captureCascadeStandings(c.store.truth, parent, node);
   return {
     parent,
-    siblings: parent.container.childOrder,
-    standings: captureStandings(c.store.truth, parent, [node]),
+    tabs: standings && { parent, siblings: parent.container.childOrder, standings },
     layouts: captureDeparture(c, parent.id),
   };
 }
@@ -237,7 +245,7 @@ function observeLifecycle(
     const parentId = live.membership?.parentId;
     const record = departureRecords.get(lifecycle);
     const parent = record?.parent ?? (parentId === undefined ? undefined : c.nodes.get(parentId));
-    const siblings = record?.siblings ?? parent?.container?.childOrder;
+    const siblings = record?.tabs?.siblings ?? parent?.container?.childOrder;
     const leaves =
       (to === 'hidden' || to === 'destroyed') &&
       // Its own removal chooses what is shown and focused next.
@@ -246,8 +254,9 @@ function observeLifecycle(
     const departure =
       leaves &&
       parent &&
-      (record?.standings ??
-        captureStandings(c.store.truth, parent, [live], () => from === 'visible'));
+      (record
+        ? record.tabs?.standings
+        : captureStandings(c.store.truth, parent, [live], () => from === 'visible'));
     const depart = () => {
       announce();
       if (to === 'destroyed') departFrom(c, parentId, id, record?.layouts);
@@ -480,7 +489,8 @@ function unregisterSubtree(
   node: Node,
   opts?: BindingRehomeOptions,
 ): Removal | undefined {
-  const losses: DepartureStanding[] = [];
+  const tabLosses: DepartureStanding[] = [];
+  const settledParents = new Map<LifecycleCap, RecordRef>();
   const fallbackAfter = ({ parent, siblings, standings }: DepartureStanding) => {
     fallback(c, parent, standings, siblings, 'unregistered');
   };
@@ -513,7 +523,8 @@ function unregisterSubtree(
     if (!removal) continue;
     settled += 1;
     descendantIds.push(child.id);
-    if (removal.departure) losses.push(removal.departure);
+    if (removal.departure) tabLosses.push(removal.departure);
+    if (removal.parent) settledParents.set(removal.parent.lifecycle, removal.parent);
     emitUnregistered(c.store.events, child.id, removal.parent?.id);
   }
   if (descendantIds.length > 0) {
@@ -531,14 +542,11 @@ function unregisterSubtree(
       trace('store', `unregister: ${id}`);
     }
   }
-  const rescued = new Map<LifecycleCap, Node>();
-  for (const loss of losses) {
-    const { parent } = loss;
-    if (!isSameRecord(c, parent.id, parent.lifecycle) || isBeingRemoved(c, parent.id)) continue;
-    fallbackAfter(loss);
-    rescued.set(parent.lifecycle, parent);
-  }
-  if (rescued.size) settle(c, { removedFrom: [...rescued.values()], moved: [] });
+  const survives = ({ id, lifecycle }: RecordRef) =>
+    isSameRecord(c, id, lifecycle) && !isBeingRemoved(c, id);
+  for (const loss of tabLosses) if (survives(loss.parent)) fallbackAfter(loss);
+  const rescued = [...settledParents.values()].filter(survives);
+  if (rescued.length > 0) settle(c, { removedFrom: rescued, moved: [] });
   return removal;
 }
 
@@ -596,14 +604,5 @@ function detachAndRemove(c: StoreCore, expected: Node): Removal | undefined {
   markGlobalsDirty(c);
   // Last, so the blur above still belongs to the operation.
   writeSubscription(c, id, undefined);
-  return {
-    parent,
-    ...(departure && {
-      departure: {
-        parent: departure.parent,
-        siblings: departure.siblings,
-        standings: departure.standings,
-      },
-    }),
-  };
+  return { parent, ...(departure?.tabs ? { departure: departure.tabs } : {}) };
 }

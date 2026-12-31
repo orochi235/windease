@@ -223,8 +223,28 @@ export function captureStandings(
   leaving: readonly Node[],
   wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
 ): Departure {
-  const selection = selectionWrite(parent.lifecycle);
+  return readStandings(view, parent, leaving, effectiveStack(view, parent), wasVisible);
+}
+
+/** Before a cascade detaches a child, retain tab history only for rows with a selection. */
+export function captureCascadeStandings(
+  view: StoreView,
+  parent: Node,
+  child: Node,
+): Departure | undefined {
   const stack = effectiveStack(view, parent);
+  if (!stack && configKey(parent.container?.config, 'activeId') === undefined) return undefined;
+  return readStandings(view, parent, [child], stack);
+}
+
+function readStandings(
+  view: StoreView,
+  parent: Node,
+  leaving: readonly Node[],
+  stack: ReturnType<typeof effectiveStack>,
+  wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
+): Departure {
+  const selection = selectionWrite(parent.lifecycle);
   const standings = new Map<NodeId, Standing>();
   const shown = new Map<NodeId, Node>();
   for (const child of leaving) {
