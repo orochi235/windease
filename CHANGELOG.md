@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Select projected stack fallback tabs on the page left by the departure hook.
+
 - Use the mounted slot for drop admission and wrapper previews when an automatic unsplit promotes a pane.
 
 - Restore pending controlled placement answers when an affordance step rolls back.

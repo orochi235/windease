@@ -3,12 +3,16 @@ import {
   type CollapsePolicy,
   collapse,
   isEmptyContainer,
+  projectContainerDeparture,
   resolveCollapse,
   stay,
 } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { beforePromotion, projectDeparture } from './drop-departure.js';
+import { pageStrategy } from './layout/page.js';
+import { stackStrategy } from './layout/stack.js';
+
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type ContainerCap } from './node.js';
@@ -664,3 +668,46 @@ it.each([false, true])(
     host.destroy();
   },
 );
+
+it('projects the fallback tab on the page settled by departure', () => {
+  const pager = pageStrategy(stackStrategy);
+  const strategy: typeof pager = {
+    ...pager,
+    depart: (id, state, context) => ({ ...pager.depart?.(id, state, context), page: 1 }),
+  };
+  const store = scene();
+  const before = asNodeId('before');
+  const after = asNodeId('after');
+  store.setStrategy(ROOT, 'paged-stack');
+  for (const [id, page] of [
+    [before, 0],
+    [after, 1],
+  ] as const) {
+    store.registerNode(createNode({ id, parentId: ROOT, placement: { page } }));
+    store.showNode(id);
+  }
+  store.patchPlacement(MAIN, { page: 0 });
+  store.patchPlacement(SIDE, { page: 0 });
+  store.updateContainerConfig(ROOT, { inner: { activeId: MAIN, fallback: 'next' } });
+  store.setContainerState(ROOT, { page: 0 });
+  const host = new ContainerHost(store, ROOT, new Map([['paged-stack', strategy]]));
+  host.setViewport({ w: 300, h: 200 });
+  try {
+    const node = store.truth.getNode(ROOT)!;
+    const departing = new Set([MAIN]);
+    const projection = projectContainerDeparture(
+      store.truth,
+      (id) => store.truth.getNode(id),
+      node,
+      node.container!.childOrder.filter((id) => !departing.has(id)),
+      departing,
+      (id) => departing.has(id),
+    );
+    store.moveNode(MAIN, SIDE);
+    const live = store.truth.getNode(ROOT)?.container;
+    expect(live?.config).toMatchObject({ inner: { activeId: after } });
+    expect(projection.config).toEqual(live?.config);
+  } finally {
+    host.destroy();
+  }
+});
