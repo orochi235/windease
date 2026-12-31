@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Include in-flow children of boxless panes with a positioning declaration in drop seams.
+
 - Preserve the explicit Zone view when fit has no designed viewport.
 
 - Report delayed controlled sizes and keyboard hide restorations when their owners apply them, even after the handle detaches.

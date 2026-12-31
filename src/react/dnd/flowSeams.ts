@@ -60,9 +60,11 @@ function isFlex(
 
 /** The inline or block role of the pane's in-flow box, if it has one. */
 export function flowInline(el: Element, css: CSSStyleDeclaration | undefined): boolean | undefined {
-  if (css?.position === 'absolute' || css?.position === 'fixed' || css?.display === 'none')
-    return undefined;
-  if (css?.display !== 'contents') return css?.display.startsWith('inline') ?? false;
+  if (css?.display !== 'contents') {
+    if (css?.position === 'absolute' || css?.position === 'fixed' || css?.display === 'none')
+      return undefined;
+    return css?.display.startsWith('inline') ?? false;
+  }
   let inline: boolean | undefined;
   const view = el.ownerDocument.defaultView;
   for (const child of renderedChildren(el)) {
