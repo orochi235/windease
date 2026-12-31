@@ -41,6 +41,7 @@ import {
   SPLIT_STRATEGY_ID,
   STACK_ARRIVAL,
   STACK_STRATEGY_ID,
+  RELEASE_INHERITED_PIN,
   type WrapperMoveOptions,
 } from './options.js';
 import { captureSlot } from './replace-slot.js';
@@ -447,12 +448,12 @@ function moveIntoWrapper(
   // Moving a descendant can empty the target before its own move.
   if (sourceInsideTarget) keepSource.add(ontoId);
   const store = c.store;
-  const options: WrapperMoveOptions = { ...fill, [KEEP_REPLACED_SLOT_PARENT]: keepSource };
-  const move = (id: NodeId, at?: number) => {
-    store.moveNode(id, wrapperId, at, options);
-    // The original pin must not route the other pane away from its edge.
-    store.unpin(id, { force: true });
+  const options: WrapperMoveOptions = {
+    ...fill,
+    [KEEP_REPLACED_SLOT_PARENT]: keepSource,
+    [RELEASE_INHERITED_PIN]: true,
   };
+  const move = (id: NodeId, at?: number) => store.moveNode(id, wrapperId, at, options);
   const sourceFirst = edge === 'start' || sourceInsideTarget;
   const first = sourceFirst ? source : onto;
   const second = sourceFirst ? onto : source;

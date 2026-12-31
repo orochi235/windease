@@ -62,7 +62,11 @@ export type GroupReplacementMoveOptions = MoveOptions & {
   [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
 };
 
+/** Transfer the previous slot to the wrapper before its pane moves. */
+export const RELEASE_INHERITED_PIN = Symbol('releaseInheritedPin');
+
 export type WrapperMoveOptions = MoveOptions & {
+  [RELEASE_INHERITED_PIN]?: true;
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [FILL_NEW_WRAPPER]?: NodeId;
   [PLACE_ARRIVAL]?: (id: NodeId) => void;

@@ -5,6 +5,7 @@ import type { Store } from '../store/index.js';
 import {
   APPLY_DOCK_METADATA,
   KEEP_REPLACED_SLOT_PARENT,
+  RELEASE_INHERITED_PIN,
   type WrapperMoveOptions,
 } from '../store/options.js';
 import { stripConfig } from './config.js';
@@ -125,10 +126,10 @@ export function moveIntoSplit(
   );
   const options: WrapperMoveOptions = {
     force: true,
+    [RELEASE_INHERITED_PIN]: true,
     arrivalPlacement,
     [APPLY_DOCK_METADATA]: applyDockMetadata,
     ...(membership ? { [KEEP_REPLACED_SLOT_PARENT]: new Set([membership.parentId]) } : {}),
   };
   store.moveNode(id, parentId, 0, options);
-  store.unpin(id, { force: true });
 }

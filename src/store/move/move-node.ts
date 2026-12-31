@@ -22,6 +22,7 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   PLACE_ARRIVAL,
   STACK_ARRIVAL,
+  RELEASE_INHERITED_PIN,
   type WrapperMoveOptions,
 } from '../options.js';
 import { captureDeparture, departFrom, landOn } from '../participants.js';
@@ -112,7 +113,7 @@ function moveOne(
   const departed = captureStandings(c.store.truth, source, [node]);
   const beforeDeparture = captureDeparture(c, fromParentId);
   // While the slot it reports is still the one it held.
-  if (!newParent.container?.allowsPinning) releasePin(c, id);
+  if (opts?.[RELEASE_INHERITED_PIN] || !newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
   replaceMembership(c, id, (s) => ({ ...s, parentId: newParentId }));
   const visit = recordArrival(c, node.lifecycle);

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve pins set by departure hooks when splitting or stacking panes into a wrapper.
+
 - Roll back a split when a hook moves or replaces its original pane or wrapper.
 
 - Use registered row and grid layouts for strict admission, and check split pane floors in the settled built-in row.
