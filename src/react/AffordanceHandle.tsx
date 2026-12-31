@@ -685,12 +685,18 @@ export function AffordanceHandle({
       const report = unreported.current;
       if (undo && report) {
         unreported.current = null;
-        restored = undoDrag(
-          store,
-          parentId,
-          report.log,
-          writePlacement && ((id, patch, opts) => writePlacement(id, patch, affordance.id, opts)),
-        );
+        try {
+          restored = undoDrag(
+            store,
+            parentId,
+            report.log,
+            writePlacement && ((id, patch, opts) => writePlacement(id, patch, affordance.id, opts)),
+          );
+        } catch (error) {
+          unreported.current = report;
+          reportResize();
+          throw error;
+        }
         if (!restored) unreported.current = report;
       }
       // A drag that ended any other way kept its sizes, so it is still reported.

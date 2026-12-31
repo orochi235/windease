@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report resize changes that stand when cancellation fails to restore a controlled pane.
+
 - Report surviving pane sizes when the first pane of a resize is removed.
 
 - Keep hit-testing the original overlay panes while a drop preview moves them out of view.
