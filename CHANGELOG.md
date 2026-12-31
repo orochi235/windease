@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Clarify viewport sizing for both forms of React Container.
+
 - Avoid retaining IDs from abandoned React renders in mounted child registries.
 
 - Keep settle transitions enabled in independent React stores during an outer resize.

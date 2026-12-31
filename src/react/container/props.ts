@@ -24,13 +24,14 @@ export type OverlayRenderer = (ctx: OverlayContext) => ReactNode;
 interface ContainerBoxProps {
   /** The container node whose children to render. */
   parentId: NodeId;
-  /** Fixed viewport; omit to auto-measure via ResizeObserver. */
   viewport?: { w: number; h: number };
   className?: string;
   style?: CSSProperties;
 }
 
 export interface StoreContainerProps extends ContainerBoxProps {
+  /** Fixed viewport. Omit to auto-measure via ResizeObserver. */
+  viewport?: ContainerBoxProps['viewport'];
   /** A `(args) => ReactNode` handler, or a role-keyed map (see `Chrome`). */
   chrome?: Chrome;
   children?: never;
@@ -211,6 +212,8 @@ export interface StoreContainerProps extends ContainerBoxProps {
 }
 
 export type DeclarativeContainerProps = ContainerBoxProps & {
+  /** Fixed CSS size. Omit to fill the parent. This form measures and publishes no viewport. */
+  viewport?: ContainerBoxProps['viewport'];
   /** Renders a declarative tree of Panel and Zone presets under parentId. */
   children: Exclude<ReactNode, undefined>;
   /**
